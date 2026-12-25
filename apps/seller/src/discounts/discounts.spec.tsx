@@ -310,9 +310,7 @@ describe('the page of one discount', () => {
     expect(screen.getByText('312')).toBeTruthy();
     expect(screen.getByText('$1,680.40')).toBeTruthy();
     expect(screen.getByText(/84% of the budget is used/)).toBeTruthy();
-    expect(
-      screen.getByText('Buyers see this discount in the cart only, not on product pages.'),
-    ).toBeTruthy();
+    expect(screen.queryByText(/in the cart only/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
       `/discounts/${id('a1')}/edit`,
     );
@@ -398,7 +396,7 @@ describe('the page of one discount', () => {
   it('sends an exclusive perk to its own settings page', () => {
     page(detail({ type: 'CASHBACK', code: null }));
     expect(screen.getByRole('link', { name: 'Open Exclusive perks' }).getAttribute('href')).toBe(
-      '/settings/exclusive-perks',
+      '/exclusive-perks',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();

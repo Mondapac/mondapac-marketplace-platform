@@ -72,7 +72,7 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
-- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+- On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
   seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
@@ -727,8 +727,6 @@ a reward, a budget or a funding split.
   edit keeps it.
 - Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
   the clear only in that answer.
-- The form says that buyers see the discount in the cart only, until prices on the product page
-  follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
@@ -854,12 +852,12 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
-- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+- Seller panel: Marketing > Discounts (`/discounts`), a super list, one page per discount, and one
   form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
   While promotions are off in the Market the page says so.
 - Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
   CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
-  Settings > Exclusive perks.
+  Marketing > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
   `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
@@ -873,12 +871,10 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
-- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
-  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
-- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+- Seller panel: Marketing > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
   (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
   Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
 - It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
@@ -901,10 +897,27 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
 - A running campaign cannot be left by the seller; the dialog says so before joining.
 - `minSpend` is not shown: the engine ignores it for these campaigns.
-- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
-  `campaigns-campaignId`.
+- Where buyers see it: in the cart for most campaigns, because the discount depends on the order's
+  commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
+
+## The Marketing menu group of the seller panel (seller panel upgrade PR 0.5, 2026-12-24)
+
+- Seller menu, after Catalogue: Discounts (`/discounts`), Campaigns (`/campaigns`), Invite customers
+  (`/invite-customers`) and Exclusive perks (`/exclusive-perks`). Code: `apps/seller/src/nav.ts`; the
+  last two pages share the gate `src/server/marketing-page.tsx`. Refer a seller joins the group with
+  marketing 3.8. No key, API route or migration changed.
+- Invite customers and Exclusive perks were Settings pages. `/settings/invite-customers` and
+  `/settings/exclusive-perks` redirect for good (308, `settingsRedirects` in
+  `apps/seller/next.config.ts`), the query string kept. Settings has no Customers group any more, so a
+  member who holds only the keys of these two pages no longer sees Settings.
+- Two or more visible items show as a group, one shows flat: a member with only
+  `commission-payouts.earnings.view` gets Exclusive perks alone, with an intro about the lower
+  commission only.
+- A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
+  the menu entry and is kept in the browser. The member pins the page again.
+- Deferred: FE-20261224-seller-perks-intro-by-commission-rule, FE-20261224-seller-marketing-menu-icons.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
@@ -918,3 +931,37 @@ For the campaign budget check, two more methods answer the system actor only: `p
 platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
 campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
 only an admin starts them again). Nothing else here changes a promotion.
+
+## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
+
+- **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
+  page show a seller's sale as the price. `PromotionsFacade.salePrices(context, units)` answers it for
+  at most 200 units; `search` is the only caller (`FacadeSalePrices`). Rule `anonymous`: the answer is
+  a price and an end, never a promotion id, name, budget or who pays.
+- **No second engine.** Each unit is priced by `calculateDiscounts`, as a cart of one line with one
+  unit (`application/sale-prices-flow.ts`), from the same live records, switch, opt-ins and flash
+  quota as the cart. Everything stays behind the Market switch; off means no sale anywhere.
+- **A price is a promise**, so only what every buyer gets on every unit is shown: SELLER_SALE,
+  FLASH_SALE and CO_FUNDED_CAMPAIGN with no code, that combine with other offers. A sale stays in the
+  cart only when it has a limit per customer, a maximum discount or a maximum per order; when its
+  budget cannot pay for one more unit; when it does not combine; and when a campaign's discount
+  depends on the order's commission (FE-20261224-campaign-price-on-product-cards). If an offer that is
+  not a promise would win over the sale in the cart, no sale price is shown for that unit.
+- **Codes, several items, minimum spend, groups and followers** are never a price.
+- **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
+  currency shows the price without a sale; the page never fails for it.
+- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+  `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
+  its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
+  window has no struck-through price. A record is exact only since its last change (`updatedAt`);
+  before that it counts as running for every product of the seller, a part day counts as a whole
+  one, and more than 500 sales or a failed read is "no". So a price nobody paid is never struck
+  through, and after an edit or a pause a true one may be missing for a while.
+- **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
+  and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
+  cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
+- The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
+  the seller's discount page and the help text; the help says which discounts show in the cart.
+- **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
+  now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
+  price such a sale counts for every product of the seller: what was in the group earlier is not kept.

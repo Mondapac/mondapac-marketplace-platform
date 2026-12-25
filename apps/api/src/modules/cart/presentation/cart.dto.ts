@@ -189,6 +189,17 @@ export class CartViewBody {
       '(show no figure then) or when there is none. Checkout works out the tax of the order itself.',
   })
   includedTax!: MoneyView | null;
+
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      'For display only: what the buyable lines get off without a code and whoever buys (sales ' +
+      'and offers of the sellers), so the cart agrees with the sale prices shown on the site. ' +
+      "Null when there is none or it cannot be told. A signed-in buyer's own discounts and codes " +
+      'are in the order summary; checkout prices the order itself.',
+  })
+  discount!: MoneyView | null;
 }
 
 export class RemovedView {

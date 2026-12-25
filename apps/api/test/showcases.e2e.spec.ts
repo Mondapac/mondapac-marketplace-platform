@@ -72,6 +72,13 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
         onlyLeft: null,
         price: { amount: 800n, currency },
         priceFrom: false,
+        sale: {
+          from: { amount: 640n, currency },
+          varies: false,
+          was: { amount: 1000n, currency },
+          endsAt: null,
+          promotionId: 'must-not-appear',
+        },
         cartVariantId: id<'Variant'>(4),
         special: {
           variantId: id<'Variant'>(4),
@@ -170,6 +177,12 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
               onlyLeft: null,
               price: { amount: '800', currency },
               priceFrom: false,
+              sale: {
+                from: { amount: '640', currency },
+                varies: false,
+                was: { amount: '1000', currency },
+                endsAt: null,
+              },
               cartVariantId: items[0]!.cartVariantId,
               special: {
                 variantId: items[0]!.cartVariantId,

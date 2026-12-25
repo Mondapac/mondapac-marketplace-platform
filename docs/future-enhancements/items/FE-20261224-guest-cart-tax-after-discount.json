@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-guest-cart-tax-after-discount",
+  "area": "storefront",
+  "title": "Guest cart: included tax after the automatic discount",
+  "desc": "When a sale is taken off a guest cart the cart hides the included-tax line, because the figure of GET /cart is before the discount. Needs the discount per line from promotions and the preview of tax on the reduced amounts. Checkout already taxes the order right.",
+  "src": "Marketing PR 2.5, 24 Dec 2026; docs/design/domain/cart.md",
+  "date": "2026-12-24",
+  "trig": "When a guest asks for the GST of a discounted cart, or guest checkout is built",
+  "prio": "پایین",
+  "status": "موکول"
+}

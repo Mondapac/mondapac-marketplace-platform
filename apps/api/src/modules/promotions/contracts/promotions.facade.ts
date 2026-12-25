@@ -87,6 +87,31 @@ export interface StoreOffer {
   readonly needsEveryProduct: boolean;
 }
 
+/** At most this many units per {@link PromotionsFacade.salePrices} call. */
+export const MAX_SALE_UNITS = 200;
+
+/** One sellable unit (an Offer's Variant) with the price `pricing` answers for it now. */
+export interface SaleUnit {
+  readonly offerId: Id<'Offer'>;
+  readonly variantId: Id<'Variant'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly productId: Id<'Product'>;
+  readonly price: Money;
+}
+
+/** The map key of a {@link SaleUnit}. */
+export const saleUnitKeyOf = (unit: Pick<SaleUnit, 'offerId' | 'variantId'>): string =>
+  `${unit.offerId}/${unit.variantId}`;
+
+/** What one unit costs any buyer now, below its price, and when that ends (null: no end set). */
+export interface SalePrice {
+  readonly price: Money;
+  readonly endsAt: Temporal.Instant | null;
+}
+
+/** A line of a cart nobody is known for ({@link PromotionsFacade.automaticDiscount}). */
+export type AutomaticDiscountLine = QuoteLine;
+
 export interface QuoteLine {
   /** The caller's reference for the line; the allocation of every discount is keyed by it. */
   readonly id: string;
@@ -221,6 +246,14 @@ export type RedemptionSweepFailure =
 /** What the safety sweep says became of an order: paid confirms, cancelled releases. */
 export type RedemptionSettlement = 'paid' | 'cancelled';
 
+/** The unit of a was-price question: the seller and the product find the sales it was in. */
+export interface WasPriceUnit {
+  readonly offerId: Id<'Offer'>;
+  readonly variantId: Id<'Variant'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly productId: Id<'Product'>;
+}
+
 /**
  * The public facade of `promotions`. Every method takes the caller's `CallContext` first,
  * unchanged, and is a thin call of one use case, so the gate runs. Other modules inject
@@ -286,11 +319,11 @@ export interface PromotionsFacade {
   /**
    * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price: it sold at
    * `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
-   * last 90), as `pricing` measures it. Rule `anonymous`. Unknown history is `false`.
+   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule `anonymous`. Unknown history is `false`.
    */
   wasPriceEligible(
     context: CallContext,
-    unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
+    unit: WasPriceUnit,
     price: Money,
   ): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>>;
 
@@ -364,6 +397,30 @@ export interface PromotionsFacade {
     context: CallContext,
     ask: { readonly zoneCode: string; readonly sellerIds: readonly Id<'Seller'>[] },
   ): Promise<Result<FreeDeliveryTerms | null, PromotionsFacadeFailure>>;
+
+  /**
+   * The sale price of single units, for search, the product card and the product page (rule
+   * `anonymous`, marketing plan PR 2.5), keyed by {@link saleUnitKeyOf}: what ONE unit costs every
+   * buyer now, by the cart's own calculation. Only a sale any cart gives is answered: nothing that
+   * needs a code, a customer, more units or a sum, that is limited per customer or per order, or
+   * that is not used with other discounts. A unit without one is absent. The struck-through earlier
+   * price is a separate question ({@link wasPriceEligible}). At most {@link MAX_SALE_UNITS} units.
+   * In-process.
+   */
+  salePrices(
+    context: CallContext,
+    units: readonly SaleUnit[],
+  ): Promise<Result<ReadonlyMap<string, SalePrice>, PromotionsFacadeFailure>>;
+
+  /**
+   * What a cart gets off its goods without a code and without knowing the customer (rule
+   * `anonymous`, marketing plan PR 2.5), so a guest's cart agrees with the sale prices shown. Null
+   * for nothing. The prices are the server's, never a browser's. In-process.
+   */
+  automaticDiscount(
+    context: CallContext,
+    lines: readonly AutomaticDiscountLine[],
+  ): Promise<Result<Money | null, PromotionsFacadeFailure>>;
 }
 
 /** How free delivery is earned (see {@link PromotionsFacade.freeShippingTerms}). */
