@@ -154,6 +154,7 @@ model SellersSellerFile {
   offerReviewFlagChanges         SellersOfferReviewFlagChange[]
   cultures                       SellersSellerCulture[]
   orderAlerts                    SellersSellerOrderAlerts?
+  storeHours                     SellersStoreHours?
   healthDays                     SellersSellerHealthDay[]
   healthSnapshots                SellersSellerHealthSnapshot[]
   healthRequests                 SellersSellerHealthRequest[]
@@ -902,5 +903,122 @@ model SellersSellerOrderAlerts {
 
   @@id([marketId, sellerId])
   @@map("seller_order_alerts")
+  @@schema("sellers")
+}
+
+/// The hours and status of one store (ADR-0064). The row is the store's lock: every save of its hours
+/// or its status updates it first. A store that never saved either has no row and follows the
+/// Market's hours; so does one with a row and no weekly period. The CHECKs of the four tables are
+/// hand-written in the migration.
+model SellersStoreHours {
+  marketId           String                    @map("market_id") @db.VarChar(8)
+  tenantId           String                    @map("tenant_id")
+  sellerId           String                    @map("seller_id") @db.Uuid
+  /// Rises with every change of the hours or the status: what a reader of the schedule compares.
+  version            Int
+  /// Rises with a save of the weekly hours and special days only: what that save must name, so that
+  /// a short pause does not make an open Opening hours page stale. 0: never saved.
+  hoursVersion       Int                       @map("hours_version")
+  updatedAt          DateTime                  @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String                    @map("updated_by_account_id") @db.Uuid
+  sellerFile         SellersSellerFile         @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  periods            SellersStoreHoursPeriod[]
+  specialDays        SellersStoreSpecialDay[]
+  statusPeriods      SellersStoreStatusPeriod[]
+
+  @@id([marketId, sellerId])
+  @@map("store_hours")
+  @@schema("sellers")
+}
+
+/// One weekly opening period: it belongs to the day it starts on, also past midnight. Overlap spans
+/// rows and the turn of the week, so the save refuses it under the store's lock.
+model SellersStoreHoursPeriod {
+  marketId      String            @map("market_id") @db.VarChar(8)
+  tenantId      String            @map("tenant_id")
+  sellerId      String            @map("seller_id") @db.Uuid
+  /// ISO weekday, 1 Monday to 7 Sunday.
+  startDay      Int               @map("start_day") @db.SmallInt
+  /// Minutes after local midnight, 0 to 1439.
+  startMinute   Int               @map("start_minute") @db.SmallInt
+  /// Wall-clock minutes, 1 to 1440.
+  lengthMinutes Int               @map("length_minutes") @db.SmallInt
+  hours         SellersStoreHours @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId, startDay, startMinute])
+  @@map("store_hours_periods")
+  @@schema("sellers")
+}
+
+/// A date with its own hours, in the store's zone: a local date, never an instant. It replaces the
+/// week's entry of that date.
+model SellersStoreSpecialDay {
+  marketId  String                         @map("market_id") @db.VarChar(8)
+  tenantId  String                         @map("tenant_id")
+  sellerId  String                         @map("seller_id") @db.Uuid
+  localDate DateTime                       @map("local_date") @db.Date
+  /// True: closed that day, with no period. False: the periods are the hours of the day.
+  closed    Boolean
+  /// Public: the name buyers read beside the date (1 to 60 characters).
+  label     String?
+  hours     SellersStoreHours              @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  periods   SellersStoreSpecialDayPeriod[]
+
+  @@id([marketId, sellerId, localDate])
+  @@map("store_special_days")
+  @@schema("sellers")
+}
+
+/// One opening period of a special day, as a weekly one.
+model SellersStoreSpecialDayPeriod {
+  marketId      String                 @map("market_id") @db.VarChar(8)
+  tenantId      String                 @map("tenant_id")
+  sellerId      String                 @map("seller_id") @db.Uuid
+  localDate     DateTime               @map("local_date") @db.Date
+  startMinute   Int                    @map("start_minute") @db.SmallInt
+  lengthMinutes Int                    @map("length_minutes") @db.SmallInt
+  day           SellersStoreSpecialDay @relation(fields: [marketId, sellerId, localDate], references: [marketId, sellerId, localDate], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId, localDate, startMinute])
+  @@map("store_special_day_periods")
+  @@schema("sellers")
+}
+
+/// One time a store was busy, paused or closed for days (ADR-0064 decision 2). A row is kept as
+/// history: the admin sees the total pause of the last 30 days. It is open while `ended_at` is null;
+/// partial unique indexes (raw SQL) allow one open busy or paused row and one open closing a store.
+/// Which columns each kind fills is a hand-written CHECK.
+model SellersStoreStatusPeriod {
+  id                 String            @db.Uuid
+  marketId           String            @map("market_id") @db.VarChar(8)
+  tenantId           String            @map("tenant_id")
+  sellerId           String            @map("seller_id") @db.Uuid
+  /// busy, paused or closed (CHECK).
+  kind               String
+  /// When it took effect; null for a closing planned for a later date, which removes that date's
+  /// opening and stops nothing at an instant.
+  startsAt           DateTime?         @map("starts_at") @db.Timestamptz(6)
+  /// Busy and paused only: the instant it passes by itself.
+  until              DateTime?         @db.Timestamptz(6)
+  /// Busy only: the minutes added to the preparation time of new orders.
+  extraMinutes       Int?              @map("extra_minutes") @db.SmallInt
+  /// Closed only: local dates of the store, both included.
+  firstDate          DateTime?         @map("first_date") @db.Date
+  lastDate           DateTime?         @map("last_date") @db.Date
+  /// Paused only: a code (CHECK) for Mondapac and the store's team, never shown to buyers.
+  reason             String?
+  /// Closed only, public: what buyers read (1 to 140 characters, CHECK).
+  message            String?
+  createdAt          DateTime          @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String            @map("created_by_account_id") @db.Uuid
+  /// When it stopped counting: ended by a member, replaced by another, or passed.
+  endedAt            DateTime?         @map("ended_at") @db.Timestamptz(6)
+  /// The member who ended or replaced it; null when it had passed by itself.
+  endedByAccountId   String?           @map("ended_by_account_id") @db.Uuid
+  hours              SellersStoreHours @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@index([marketId, sellerId, createdAt])
+  @@map("store_status_periods")
   @@schema("sellers")
 }

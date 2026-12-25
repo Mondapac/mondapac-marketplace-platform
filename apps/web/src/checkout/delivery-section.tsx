@@ -141,6 +141,7 @@ export function scheduleOf(options: SellerDeliveryOptions, now: Date) {
       daysAhead: options.scheduledDaysAhead,
       windowMinutes: options.scheduledWindowMinutes,
       earliestStart: options.earliestWindowStart,
+      openTimes: options.scheduledOpenTimes,
     },
     now,
   );

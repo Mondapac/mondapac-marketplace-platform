@@ -6,6 +6,10 @@ export const CUSTOMERS_VIEW_PERMISSION = 'customers.seller-customers.view';
 export const CUSTOMERS_EXPORT_PERMISSION = 'customers.seller-customers.export';
 export const INVITE_LINK_PERMISSION = 'customers.seller-invite-link.manage';
 
+// Both under Marketing in the menu. next.config.ts sends their old /settings addresses here.
+export const INVITE_CUSTOMERS_HREF = '/invite-customers';
+export const EXCLUSIVE_PERKS_HREF = '/exclusive-perks';
+
 export const CUSTOMER_VIEWS = ['all', 'buyers', 'followers', 'referred'] as const;
 export type CustomerView = (typeof CUSTOMER_VIEWS)[number];
 

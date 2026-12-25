@@ -72,3 +72,19 @@ export function parseAboutText(raw: unknown): Result<string, AboutInvalid> {
   }
   return ok(text);
 }
+
+/**
+ * One short public line of a store, such as the name of a special day or the message of a closing:
+ * the rules of {@link parseAboutText}, on one line of at most `maxLength` characters. Empty: none.
+ */
+export function parseStoreLine(
+  raw: unknown,
+  maxLength: number,
+): Result<string | null, AboutInvalid> {
+  if (raw === null || raw === undefined) return ok(null);
+  const parsed = parseAboutText(raw);
+  if (!parsed.ok) return parsed;
+  if (parsed.value.includes(LINE_FEED)) return err({ code: 'about.invalid', rule: 'characters' });
+  if ([...parsed.value].length > maxLength) return err({ code: 'about.invalid', rule: 'length' });
+  return ok(parsed.value === '' ? null : parsed.value);
+}

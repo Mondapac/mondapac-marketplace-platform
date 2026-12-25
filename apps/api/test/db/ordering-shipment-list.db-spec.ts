@@ -169,6 +169,8 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
           acceptedAt: paid ? now : null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,

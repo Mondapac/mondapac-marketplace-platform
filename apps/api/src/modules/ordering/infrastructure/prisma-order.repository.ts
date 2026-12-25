@@ -22,7 +22,11 @@ import {
 import { ORDER_STAGES, type OrderStageCounts } from '../domain/fulfilment-stage';
 import { orderStageWhere } from './fulfilment-stage-where';
 import { readyDeadlineOf } from '../domain/acceptance';
-import { isOrderReferenceCode } from '../domain/order-reference';
+import {
+  formatSellerOrderReference,
+  isOrderReferenceCode,
+  type OrderReferenceCode,
+} from '../domain/order-reference';
 import type {
   CancelKind,
   CancelReason,
@@ -102,6 +106,8 @@ interface OrderRow {
     readonly acceptedAt: Date | null;
     readonly acceptBy: Date | null;
     readonly acceptTargetAt: Date | null;
+    readonly readyDeadlineAt: Date | null;
+    readonly collectDeadlineAt: Date | null;
     readonly readyAt: Date | null;
     readonly readyPrepMinutes: number | null;
     readonly cancelledAt: Date | null;
@@ -174,6 +180,8 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   acceptedAt: optionalInstant(s.acceptedAt),
   acceptBy: optionalInstant(s.acceptBy),
   acceptTargetAt: optionalInstant(s.acceptTargetAt),
+  readyDeadlineAt: optionalInstant(s.readyDeadlineAt),
+  collectDeadlineAt: optionalInstant(s.collectDeadlineAt),
   readyAt: optionalInstant(s.readyAt),
   readyPrepMinutes: s.readyPrepMinutes,
   cancelledAt: optionalInstant(s.cancelledAt),
@@ -443,6 +451,7 @@ export class PrismaOrderRepository implements OrderRepository {
         acceptedAt: s.acceptedAt === null ? null : toDate(s.acceptedAt),
         acceptBy: s.acceptBy === null ? null : toDate(s.acceptBy),
         acceptTargetAt: s.acceptTargetAt === null ? null : toDate(s.acceptTargetAt),
+        readyDeadlineAt: s.readyDeadlineAt === null ? null : toDate(s.readyDeadlineAt),
         ledgerState: s.ledgerState,
         deliveryMethod: s.deliveryMethod,
         deliveryWindowStart: s.deliveryWindow === null ? null : toDate(s.deliveryWindow.start),
@@ -889,6 +898,8 @@ export class PrismaOrderRepository implements OrderRepository {
             acceptedAt: seller.acceptedAt === null ? null : toDate(seller.acceptedAt),
             acceptBy: seller.acceptBy === null ? null : toDate(seller.acceptBy),
             acceptTargetAt: seller.acceptTargetAt === null ? null : toDate(seller.acceptTargetAt),
+            readyDeadlineAt:
+              seller.readyDeadlineAt === null ? null : toDate(seller.readyDeadlineAt),
           },
         });
       }
@@ -1276,6 +1287,54 @@ export class PrismaOrderRepository implements OrderRepository {
     );
   }
 
+  async openOrdersOfSeller(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        paidAt: { not: null },
+        fulfilment: 'to-ship',
+        cancelledAt: null,
+        refundedInFull: false,
+      },
+      select: {
+        position: true,
+        deliveryMethod: true,
+        deliveryWindowStart: true,
+        deliveryWindowEnd: true,
+        paidAt: true,
+        acceptBy: true,
+        acceptedAt: true,
+        readyAt: true,
+        readyPrepMinutes: true,
+        readyDeadlineAt: true,
+        collectDeadlineAt: true,
+        order: { select: { reference: true } },
+      },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    const at = (date: Date | null) => (date === null ? null : toInstant(date));
+    return rows.map((row) => ({
+      reference: formatSellerOrderReference(
+        row.order.reference as OrderReferenceCode,
+        row.position,
+      ),
+      deliveryMethod: row.deliveryMethod as DeliveryMethod,
+      deliveryWindow:
+        row.deliveryWindowStart === null || row.deliveryWindowEnd === null
+          ? null
+          : { start: toInstant(row.deliveryWindowStart), end: toInstant(row.deliveryWindowEnd) },
+      paidAt: toInstant(row.paidAt!),
+      acceptBy: at(row.acceptBy),
+      acceptedAt: at(row.acceptedAt),
+      readyAt: at(row.readyAt),
+      readyPrepMinutes: row.readyPrepMinutes,
+      readyDeadlineAt: at(row.readyDeadlineAt),
+      collectDeadlineAt: at(row.collectDeadlineAt),
+    }));
+  }
+
   async sellerHealthRows(
     market: MarketContext,
     sellerId: Id<'Seller'>,
@@ -1398,7 +1457,11 @@ export class PrismaOrderRepository implements OrderRepository {
         acceptedAt: { not: null },
         cancelledAt: null,
       },
-      data: { readyAt: toDate(sellerOrder.readyAt) },
+      data: {
+        readyAt: toDate(sellerOrder.readyAt),
+        collectDeadlineAt:
+          sellerOrder.collectDeadlineAt === null ? null : toDate(sellerOrder.collectDeadlineAt),
+      },
     });
     return updated.count === 0 ? 'stale' : 'saved';
   }
@@ -1416,7 +1479,11 @@ export class PrismaOrderRepository implements OrderRepository {
         acceptedAt: null,
         cancelledAt: null,
       },
-      data: { acceptedAt: toDate(sellerOrder.acceptedAt) },
+      data: {
+        acceptedAt: toDate(sellerOrder.acceptedAt),
+        readyDeadlineAt:
+          sellerOrder.readyDeadlineAt === null ? null : toDate(sellerOrder.readyDeadlineAt),
+      },
     });
     return updated.count === 0 ? 'stale' : 'saved';
   }
@@ -1694,10 +1761,12 @@ export class PrismaOrderRepository implements OrderRepository {
     // is due once its acceptance plus its frozen prep minutes (at most 2880) is past it: the
     // oldest acceptances come first and are read a few batches deep, then the domain's
     // readyDeadlineOf decides (and the cancelling unit decides again). No raw SQL (ADR-0030).
+    // A stored deadline (ADR-0064) is due by itself, through the partial index
+    // seller_orders_market_id_ready_deadline_open_idx; the two reads above skip those rows.
     const cutoff = toDate(now.subtract({ hours: graceHours }));
     const open = {
       marketId: market.marketId,
-      acceptedAt: { lte: cutoff },
+      acceptedAt: { not: null },
       readyAt: null,
       cancelledAt: null,
       fulfilment: 'to-ship',
@@ -1720,22 +1789,30 @@ export class PrismaOrderRepository implements OrderRepository {
       deliveryMethod: true,
       deliveryWindowStart: true,
       readyPrepMinutes: true,
+      readyDeadlineAt: true,
     } as const;
-    const [scheduled, others] = await Promise.all([
+    const unstored = { ...open, acceptedAt: { lte: cutoff }, readyDeadlineAt: null };
+    const [stored, scheduled, others] = await Promise.all([
       this.prisma.tx(market).orderingSellerOrder.findMany({
-        where: { ...open, deliveryMethod: 'scheduled', deliveryWindowStart: { lte: cutoff } },
+        where: { ...open, readyDeadlineAt: { not: null, lte: toDate(now) } },
+        select,
+        orderBy: [{ readyDeadlineAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      }),
+      this.prisma.tx(market).orderingSellerOrder.findMany({
+        where: { ...unstored, deliveryMethod: 'scheduled', deliveryWindowStart: { lte: cutoff } },
         select,
         orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
         take: limit,
       }),
       this.prisma.tx(market).orderingSellerOrder.findMany({
-        where: { ...open, deliveryMethod: { not: 'scheduled' } },
+        where: { ...unstored, deliveryMethod: { not: 'scheduled' } },
         select,
         orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
         take: limit * READY_OVERDUE_SCAN_FACTOR,
       }),
     ]);
-    return [...scheduled, ...others]
+    return [...stored, ...scheduled, ...others]
       .filter((row) => {
         const deadline = readyDeadlineOf(
           {
@@ -1746,6 +1823,7 @@ export class PrismaOrderRepository implements OrderRepository {
                 ? null
                 : { start: toInstant(row.deliveryWindowStart) },
             readyPrepMinutes: row.readyPrepMinutes,
+            readyDeadlineAt: optionalInstant(row.readyDeadlineAt),
           },
           graceHours,
         );
@@ -1769,34 +1847,53 @@ export class PrismaOrderRepository implements OrderRepository {
     // index seller_orders_market_id_pickup_ready_open_idx holds the ready pickups still waiting for
     // their buyer, by ready time. Only orders the core can refund, and none with a refund still
     // waiting for Stripe (the core answers ordering.refund-in-progress), so a run of those at the
-    // head of the queue never starves the batch (review, Sajad). No raw SQL (ADR-0030).
-    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
-      where: {
-        marketId: market.marketId,
-        deliveryMethod: 'pickup',
-        fulfilment: 'to-ship',
-        readyAt: { not: null, lte: toDate(now.subtract({ hours: graceHours })) },
-        cancelledAt: null,
-        acceptedAt: { not: null },
-        paidAt: { not: null },
-        // Never a pickup paid before the automatic cancels existed (owner decision of 30 Nov 2026,
-        // only new orders): 20261130100000 gave it its payment time as `accepted_at`.
-        autoCancelApplies: true,
-        refunds: { none: { state: 'pending' } },
-        order: {
-          status: 'confirmed',
-          paymentState: 'captured',
-          stripePaymentIntentId: { not: null },
-        },
+    // head of the queue never starves the batch (review, Sajad). No raw SQL (ADR-0030). A stored
+    // deadline (ADR-0064) is due by itself, through the partial index
+    // seller_orders_market_id_collect_deadline_open_idx.
+    const waiting = {
+      marketId: market.marketId,
+      deliveryMethod: 'pickup',
+      fulfilment: 'to-ship',
+      readyAt: { not: null },
+      cancelledAt: null,
+      acceptedAt: { not: null },
+      paidAt: { not: null },
+      // Never a pickup paid before the automatic cancels existed (owner decision of 30 Nov 2026,
+      // only new orders): 20261130100000 gave it its payment time as `accepted_at`.
+      autoCancelApplies: true,
+      refunds: { none: { state: 'pending' } },
+      order: {
+        status: 'confirmed',
+        paymentState: 'captured',
+        stripePaymentIntentId: { not: null },
       },
-      select: { orderId: true, id: true },
-      orderBy: [{ readyAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-    });
-    return rows.map((row) => ({
-      orderId: row.orderId as Id<'Order'>,
-      sellerOrderId: row.id as Id<'SellerOrder'>,
-    }));
+    } as const;
+    const select = { orderId: true, id: true, readyAt: true } as const;
+    const [stored, unstored] = await Promise.all([
+      this.prisma.tx(market).orderingSellerOrder.findMany({
+        where: { ...waiting, collectDeadlineAt: { not: null, lte: toDate(now) } },
+        select,
+        orderBy: [{ collectDeadlineAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      }),
+      this.prisma.tx(market).orderingSellerOrder.findMany({
+        where: {
+          ...waiting,
+          readyAt: { not: null, lte: toDate(now.subtract({ hours: graceHours })) },
+          collectDeadlineAt: null,
+        },
+        select,
+        orderBy: [{ readyAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      }),
+    ]);
+    return [...stored, ...unstored]
+      .sort((a, b) => a.readyAt!.getTime() - b.readyAt!.getTime() || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map((row) => ({
+        orderId: row.orderId as Id<'Order'>,
+        sellerOrderId: row.id as Id<'SellerOrder'>,
+      }));
   }
 
   async findStockToRelease(market: MarketContext, limit: number) {
