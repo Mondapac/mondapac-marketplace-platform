@@ -247,8 +247,31 @@ export function parseIdentifierCheckBody(
   return problems.length > 0 ? problems : { identifier: identifier as string };
 }
 
+export interface SubmitBody {
+  readonly sellerTerms: number;
+  readonly licenceStatement: number;
+  readonly detailsStatement: number;
+}
+
+const SUBMIT_FIELDS = ['sellerTerms', 'licenceStatement', 'detailsStatement'] as const;
+
+/** The body of `POST my-file/submit`: the version of each text the seller ticked, all of them. */
+export function parseSubmitBody(body: unknown): SubmitBody | readonly FieldProblem[] {
+  if (body !== undefined && body !== null && !isRecord(body)) return [{ path: '', code: 'type' }];
+  const given = body ?? {};
+  const problems = unknownFields(given, SUBMIT_FIELDS);
+  for (const path of SUBMIT_FIELDS) {
+    const versionNo = valueOf(given, path);
+    if (versionNo === undefined || versionNo === null) problems.push({ path, code: 'required' });
+    else if (!Number.isSafeInteger(versionNo) || (versionNo as number) < 1) {
+      problems.push({ path, code: 'type' });
+    }
+  }
+  return problems.length > 0 ? problems : (given as unknown as SubmitBody);
+}
+
 /**
- * The body of a route that takes nothing (submit, withdraw): absent, or an object with no field.
+ * The body of a route that takes nothing (withdraw): absent, or an object with no field.
  * Any field is `unknown-field`; the seller, the Market and every state come from the session and
  * the file, never from the request (AC 16).
  */

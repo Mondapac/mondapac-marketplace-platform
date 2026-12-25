@@ -183,6 +183,23 @@ describe('popups list', () => {
     expect(reads).toHaveLength(1);
   });
 
+  it('names a sign-up form, says it has no end date, and filters by it', async () => {
+    const form = row('0190a000-0000-7000-8000-0000000000a4', 'Guest sign-up', 'draft');
+    answerWith([{ ...form, layout: 'sign-up', endsAt: '9999-12-31T00:00:00Z', noEnd: true }]);
+    mount([]);
+    await screen.findAllByText('Guest sign-up');
+    const cells = cellsOf('Guest sign-up').join('|');
+    expect(cells).toContain('Sign-up form');
+    expect(cells).toMatch(/1 Dec[^|]* – no end date/u);
+    expect(cells).not.toContain('9999');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = within(await screen.findByRole('dialog', { name: /^Filter/u }));
+    fireEvent.change(panel.getByLabelText('Field'), { target: { value: 'kind' } });
+    expect(
+      within(panel.getByLabelText('Value')).getByRole('option', { name: 'Sign-up form' }),
+    ).toBeTruthy();
+  });
+
   it('marks a popup the site does not show where it is aimed, and has a Needs attention view', async () => {
     mount([]);
     expect((await screen.findAllByText('Partly or not shown on the site')).length).toBeGreaterThan(

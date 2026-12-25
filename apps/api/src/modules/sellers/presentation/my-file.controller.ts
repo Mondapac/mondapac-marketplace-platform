@@ -29,6 +29,7 @@ import { FormDescriptorsRead } from '../application/use-cases/form-descriptors-r
 import { MyFileActivitiesRead } from '../application/use-cases/my-file-activities-read.use-case';
 import { MyFileActivitiesSave } from '../application/use-cases/my-file-activities-save.use-case';
 import { MyFileCheckSlug } from '../application/use-cases/my-file-check-slug.use-case';
+import { MyFileDocumentsRead } from '../application/use-cases/my-file-documents-read.use-case';
 import { MyFileRead } from '../application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../application/use-cases/my-file-save-identifier.use-case';
@@ -46,6 +47,7 @@ import {
   parseIdentifierSaveBody,
   parseEmptyBody,
   parseSlugBody,
+  parseSubmitBody,
   parseTaxRegistrationBody,
   type FieldProblem,
 } from './my-file.body';
@@ -58,6 +60,7 @@ import {
   IdentifierCheckBody,
   IdentifierSavedBody,
   MyFileBody,
+  MyFileDocumentsBody,
   SaveAddressRequest,
   SaveGeneralRequest,
   SaveIdentifierRequest,
@@ -68,6 +71,7 @@ import {
   MyActivitiesBody,
   SellersErrorBody,
   SlugCheckBody,
+  SubmitRequest,
   SubmittedBody,
   WithdrawnBody,
 } from './my-file.dto';
@@ -109,6 +113,7 @@ export class MyFileController {
     private readonly saveIdentifier: MyFileSaveIdentifier,
     private readonly validateIdentifier: MyFileValidateIdentifier,
     private readonly formDescriptors: FormDescriptorsRead,
+    private readonly readDocuments: MyFileDocumentsRead,
     private readonly submitFile: MyFileSubmit,
     private readonly withdrawFile: MyFileWithdraw,
   ) {}
@@ -639,6 +644,39 @@ export class MyFileController {
     return this.settle('sellers.my-file-validate-identifier', context, response, result, 'valid');
   }
 
+  @Get('documents')
+  @ApiOperation({
+    summary: 'What the seller agrees to when submitting',
+    description:
+      'The published version of the Seller terms, the licence statement and the statement that ' +
+      'the details are true. Submit names the versions shown. For the Seller Owner.',
+  })
+  @ApiOkResponse({ type: MyFileDocumentsBody })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description:
+      'terms.unavailable (no Seller terms are published or they cannot be read), ' +
+      'sellers.unavailable or access.unavailable',
+  })
+  async documents(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<MyFileDocumentsBody> {
+    response.setHeader('Cache-Control', NO_STORE);
+    const result = await this.readDocuments.execute(context, {});
+    const view = this.settle('sellers.my-file-documents-read', context, response, result, 'read');
+    const { sellerTerms } = view;
+    return {
+      ...view,
+      sellerTerms: { ...sellerTerms, publishedAt: sellerTerms.publishedAt.toString() },
+    };
+  }
+
   @Post('submit')
   @HttpCode(200)
   @ApiOperation({
@@ -648,16 +686,20 @@ export class MyFileController {
       'draft must be complete, the address inside an area that takes new sellers, the slug ' +
       'holdable and the business number not definitely refused by the register (a number with no ' +
       'current result is asked of the register first). At most 5 submissions a day per file. ' +
-      'The body is empty. Refused for an account that is not waiting for a decision ' +
+      'The body names the version of each text the seller ticked (GET sellers/my-file/documents); ' +
+      'their acceptance is recorded before the submission. ' +
+      'Refused for an account that is not waiting for a decision ' +
       '(seller-access.wrong-state) and for a file that already has an approved revision. A ' +
       'rejected seller submits again: that is its re-application, which the Market limits ' +
       '(seller-access.reapply-limit).',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiBody({ type: SubmitRequest })
   @ApiOkResponse({ type: SubmittedBody })
   @ApiBadRequestResponse({
     type: SellersErrorBody,
-    description: 'validation.failed (a body with fields), slug.format or slug.reserved',
+    description:
+      'validation.failed (details.fields: a tick is missing), slug.format or slug.reserved',
   })
   @ApiUnauthorizedResponse({
     type: SellersErrorBody,
@@ -669,8 +711,8 @@ export class MyFileController {
     type: SellersErrorBody,
     description:
       'file.incomplete (details.fields), address.outside-service-area, ' +
-      'tax.effective-from-future, identifier.not-matched, ' +
-      'slug.taken, file.already-submitted, seller-access.wrong-state, seller-access.reapply-limit, ' +
+      'tax.effective-from-future, terms.outdated (details.document, details.currentVersionNo: ' +
+      'show the current text and ask again), identifier.not-matched, slug.taken, file.already-submitted, seller-access.wrong-state, seller-access.reapply-limit, ' +
       'file.change-request-required or conflict.stale (read again and retry)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
@@ -682,7 +724,7 @@ export class MyFileController {
   })
   @ApiServiceUnavailableResponse({
     type: SellersErrorBody,
-    description: 'sellers.unavailable or access.unavailable',
+    description: 'terms.unavailable, sellers.unavailable or access.unavailable',
   })
   async postSubmit(
     @Call() context: CallContext,
@@ -691,9 +733,17 @@ export class MyFileController {
     @Body() body: unknown,
   ): Promise<SubmittedBody> {
     response.setHeader('Cache-Control', NO_STORE);
-    this.shapeOf('sellers.my-file-submit', context, request, body, parseEmptyBody, true);
+    const agreed = this.shapeOf(
+      'sellers.my-file-submit',
+      context,
+      request,
+      body,
+      parseSubmitBody,
+      true,
+    );
     // The origin is the resolved client address (ADR-0037), never the body or a forwarded header.
     const result = await this.submitFile.execute(context, {
+      agreed,
       origin: clientOriginOf(clientAddressFrom(request)),
     });
     const submitted = this.settle('sellers.my-file-submit', context, response, result, 'submitted');
@@ -781,7 +831,7 @@ export class MyFileController {
     parse: (body: unknown) => T | readonly FieldProblem[],
     bodyOptional = false,
   ): T {
-    // A route that takes nothing (submit, withdraw) may come with no body at all, and then has no
+    // A route whose body may be absent (submit, withdraw) may come with no body at all, and then has no
     // content type to check; one that comes with a body must send JSON like every other route.
     const hasBody =
       !bodyOptional ||

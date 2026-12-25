@@ -3,8 +3,10 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Problems } from '../domain/fields';
 import {
   nextChange,
+  PAGE_NUMBER_MIN,
   parsePopupAsk,
   picturesOf,
+  partsFit,
   readContent,
   readTargeting,
   readTiming,
@@ -39,8 +41,9 @@ import type { Temporal } from '@mondapac/shared-kernel';
 // meets the page. Its words are in the language asked for where a Reviewed translation exists. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
 // popup in the browser). The reply varies by the asked page, so a cache keys on the whole query,
-// and it says when it next changes, so a cache never holds it past a start or an end. This phase
-// answers the audience `everyone` only, so the answer holds no buyer data and may be cached.
+// and it says when it next changes, so a cache never holds it past a start or an end. It never asks
+// who the buyer is: a sign-up form is in the answer for everyone and the browser keeps it for
+// guests, so the answer holds no buyer data and may be cached.
 
 export const MAX_PUBLIC_AGE_SECONDS = 60;
 /** Popups read for one Market; far above what an admin team keeps approved at once. */
@@ -80,7 +83,7 @@ export interface PublishedPopupPicture {
 
 /**
  * A `card` always has its `headline`, `ctaLabel` and `href`; a `picture` has its `picture` and, when
- * it is a link, its `href`.
+ * it is a link, its `href`; a `sign-up` has its `headline` and `signUp`.
  */
 export interface PublishedPopup {
   readonly id: string;
@@ -105,6 +108,8 @@ export interface PublishedPopup {
       })
     | null;
   readonly picture: PublishedPopupPicture | null;
+  /** Of a sign-up form only, so the answer about any other popup is as it always was. */
+  readonly signUp?: PublishedSignUp;
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
   readonly restDays: number | null;
@@ -118,6 +123,18 @@ export interface PublishedPopup {
    * two texts are always English. Null: no offer.
    */
   readonly offer: PublishedPopupOffer | null;
+}
+
+/**
+ * What a sign-up form has beside its texts and its timing. It is for guests: the browser, which
+ * alone knows whether somebody is signed in, keeps it from everyone else.
+ */
+export interface PublishedSignUp {
+  readonly benefits: readonly string[];
+  /** From which page of the visit on it may open. */
+  readonly pageNumber: number;
+  /** The per cent of guests whose browser does not show it; never sent back with a person. */
+  readonly holdoutPercent: number;
 }
 
 /** An offer's line as the slides carry it, with the product a special price is for. */
@@ -135,9 +152,15 @@ const publishedOffer = (facts: PopupOfferFacts): PublishedPopupOffer => ({
 });
 
 export interface PublishedPopupAnswer {
-  /** Up to {@link MAX_PUBLIC_POPUPS} popups, best first; the browser shows the first it allows. */
+  /**
+   * Up to {@link MAX_PUBLIC_POPUPS} popups, best first, and in its own place among them at most one
+   * sign-up form more; the browser shows the first it allows.
+   */
   readonly popups: readonly PublishedPopup[];
-  /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
+  /**
+   * The first of `popups` that is no sign-up form, or null: kept for a buyer site that predates the
+   * ranked list.
+   */
   readonly popup: PublishedPopup | null;
   /**
    * The request names no delivery area, and a popup aimed at areas would otherwise meet it: the site
@@ -254,6 +277,7 @@ export function publishedPopupOf(
     readonly format: PopupFormat;
     readonly content: PopupContent;
     readonly timing: PopupTiming;
+    readonly holdoutPercent: number | null;
     readonly offer: PopupOfferFacts | null;
     readonly library: Library;
   },
@@ -280,6 +304,15 @@ export function publishedPopupOf(
       content.picture === null
         ? null
         : publishedWhole(context.market.marketId, content.picture, popup.library),
+    ...(content.layout === 'sign-up'
+      ? {
+          signUp: {
+            benefits: content.benefits,
+            pageNumber: timing.pageNumber ?? PAGE_NUMBER_MIN,
+            holdoutPercent: popup.holdoutPercent ?? 0,
+          },
+        }
+      : {}),
     trigger: timing.trigger,
     delaySeconds: timing.delaySeconds,
     restDays: timing.restDays,
@@ -333,6 +366,7 @@ async function readPublishedPopup(
         const timing = readTiming(version.timing);
         // A row that no longer passes the checks is not served.
         if (content === null || targeting === null || timing === null) continue;
+        if (!partsFit(content, targeting, timing)) continue;
         candidates.push({ record, versionNo: version.versionNo, content, targeting, timing });
       }
       return ok({ settings, all, candidates });
@@ -376,10 +410,19 @@ async function readPublishedPopup(
   // and keeps the answer out of every cache.
   const chosen: { readonly candidate: Candidate; readonly offer: PopupOfferFacts | null }[] = [];
   let lookups = 0;
+  let promos = 0;
+  let hasSignUp = false;
   for (const candidate of matching) {
-    if (chosen.length >= MAX_PUBLIC_POPUPS) break;
+    if (candidate.content.layout === 'sign-up') {
+      // One more, never in the place of a promotion: a buyer who is signed in does not see it.
+      if (!hasSignUp) chosen.push({ candidate, offer: null });
+      hasSignUp = true;
+      continue;
+    }
+    if (promos >= MAX_PUBLIC_POPUPS) continue;
     const ref = candidate.content.offer;
     if (ref === null) {
+      promos += 1;
       chosen.push({ candidate, offer: null });
       continue;
     }
@@ -397,6 +440,7 @@ async function readPublishedPopup(
     ) {
       continue;
     }
+    promos += 1;
     chosen.push({ candidate, offer: found.offer });
   }
   // The answer changes at the next start or end of a popup or of its campaign, or when a served
@@ -441,12 +485,13 @@ async function readPublishedPopup(
       format: candidate.record.format,
       content: popupWordsIn(candidate.record.id, candidate.content, translated),
       timing: candidate.timing,
+      holdoutPercent: candidate.targeting.holdoutPercent,
       offer,
       library,
     }),
   );
   // A picture-only popup without its picture is nothing to show.
-  const popups = drawn.filter(({ layout, picture }) => layout === 'card' || picture !== null);
+  const popups = drawn.filter(({ layout, picture }) => layout !== 'picture' || picture !== null);
   const withOffer = chosen.some(({ offer }) => offer !== null);
 
   const untilChange =
@@ -455,7 +500,7 @@ async function readPublishedPopup(
       : Math.max(0, Math.floor(next.epochMilliseconds / 1000 - now.epochMilliseconds / 1000));
   return ok({
     popups,
-    popup: popups[0] ?? null,
+    popup: popups.find(({ layout }) => layout !== 'sign-up') ?? null,
     byArea: candidates.some((c) => waitsForArea(c.targeting, ask, chain)),
     globalRestDays: settings.restDays,
     holdWithCart: settings.holdWithCart,

@@ -29,6 +29,7 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.courier-invoice-undecided': 409,
   'shipping.courier-invoice-total-mismatch': 409,
   'shipping.courier-invoice-charge-taken': 409,
+  'shipping.courier-invoice-gst-known': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'shipping.courier-invoice-no-lines': 422,

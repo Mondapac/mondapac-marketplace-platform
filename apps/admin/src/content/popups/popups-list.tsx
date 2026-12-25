@@ -165,7 +165,12 @@ export function PopupsList({
     [locale],
   );
   const formatOf = useCallback(
-    (row: PopupRow) => (isKnownFormat(row.format) ? t(`format.${row.format}`) : row.format),
+    (row: PopupRow) =>
+      row.layout === 'sign-up'
+        ? t('format.sign-up')
+        : isKnownFormat(row.format)
+          ? t(`format.${row.format}`)
+          : row.format,
     [t],
   );
   const columnDefs = useCallback(
@@ -283,7 +288,7 @@ export function PopupsList({
             header,
             headClassName: 'min-w-40',
             cell: (row) =>
-              tl('window', {
+              tl(row.noEnd === true ? 'window-no-end' : 'window', {
                 from: shortInstantInZone(row.startsAt, locale, zone),
                 to: shortInstantInZone(row.endsAt, locale, zone),
               }),
@@ -414,7 +419,10 @@ export function PopupsList({
       {
         id: 'kind',
         label: tl('filter.name.kind'),
-        options: POPUP_FORMATS.map((value) => ({ value, label: t(`format.${value}`) })),
+        options: [...POPUP_FORMATS, 'sign-up' as const].map((value) => ({
+          value,
+          label: t(`format.${value}`),
+        })),
       },
       ends.field,
     ],

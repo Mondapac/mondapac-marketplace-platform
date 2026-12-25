@@ -48,6 +48,7 @@ export const MY_FILE_STATUS = {
   'review.no-revision': 409,
   'address.outside-service-area': 409,
   'tax.effective-from-future': 409,
+  'terms.outdated': 409,
   'seller-access.wrong-state': 409,
   'seller-access.reapply-limit': 409,
   'identifier.not-matched': 409,
@@ -57,6 +58,7 @@ export const MY_FILE_STATUS = {
   'store-status.orders-changed': 409,
   'request.throttled': 429,
   'lookup.limit': 429,
+  'terms.unavailable': 503,
   'sellers.unavailable': 503,
   'access.unavailable': 503,
 } as const;
@@ -73,6 +75,11 @@ export type MyFileError =
   | { readonly code: 'file.incomplete'; readonly missing: readonly string[] }
   | { readonly code: 'review.checklist-incomplete'; readonly missing: readonly string[] }
   | {
+      readonly code: 'terms.outdated';
+      readonly document: string;
+      readonly currentVersionNo: number;
+    }
+  | {
       readonly code: 'request.throttled' | 'lookup.limit';
       readonly retryAfterSeconds: number;
     }
@@ -82,6 +89,7 @@ export type MyFileError =
         | 'validation.failed'
         | 'file.incomplete'
         | 'review.checklist-incomplete'
+        | 'terms.outdated'
         | 'request.throttled'
         | 'lookup.limit'
       >;
@@ -101,6 +109,11 @@ export function errorOf(error: MyFileError, response: Response): HttpException {
     case 'review.checklist-incomplete':
       // The ids of the items left, so the page can point at them.
       return fail(MY_FILE_STATUS[error.code], error.code, { missing: error.missing });
+    case 'terms.outdated':
+      return fail(MY_FILE_STATUS[error.code], error.code, {
+        document: error.document,
+        currentVersionNo: error.currentVersionNo,
+      });
     case 'request.throttled':
     case 'lookup.limit':
       response.setHeader('Retry-After', String(error.retryAfterSeconds));

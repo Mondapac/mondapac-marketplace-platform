@@ -45,6 +45,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { TEST_AGREEMENT } from '../support/seller-agreement';
 
 // Sellers slice 5a on PostgreSQL (sellers data design 3.1, 3.2, 3.4, 8, section 22), for both
 // Market fixtures, as the application role: the revision table's CHECKs, keys and grants; the
@@ -225,6 +226,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
       contentHash: HASH(1) as never,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
+      agreement: TEST_AGREEMENT,
       now: T0,
       ...overrides,
     });
@@ -281,6 +283,15 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
     );
   }
 
+  const ACCEPTANCES = [
+    TEST_AGREEMENT.sellerTermsAcceptanceId,
+    TEST_AGREEMENT.licenceStatementAcceptanceId,
+  ] as const;
+  const AGREEMENT_ROW: Row = {
+    seller_terms_acceptance_id: ACCEPTANCES[0],
+    licence_statement_acceptance_id: ACCEPTANCES[1],
+    details_statement_version_no: 1,
+  };
   const refuses = async (promise: Promise<unknown>, constraint: string): Promise<void> => {
     await expect(promise).rejects.toMatchObject({ code: '23514', constraint });
   };
@@ -297,6 +308,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
     it('accepts a pending row of each kind and refuses a bad value of every CHECK', async () => {
       const sellerId = await newFile();
       await insertRaw(sellerId);
+      await insertRaw(await newFile(), AGREEMENT_ROW);
       await insertRaw(await newFile(), {
         kind: 'identity-change',
         author_kind: 'admin',
@@ -349,6 +361,13 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         [{ reject_reason_code: 'incomplete' }, c('reject_reason_code')],
         [{ operating_postcode: '4109;--' }, c('operating_postcode')],
         [{ operating_postcode: '' }, c('operating_postcode')],
+        ...[
+          { seller_terms_acceptance_id: ACCEPTANCES[0] },
+          { seller_terms_acceptance_id: ACCEPTANCES[0], details_statement_version_no: 1 },
+          { details_statement_version_no: 1 },
+          { ...AGREEMENT_ROW, details_statement_version_no: 0 },
+          { ...AGREEMENT_ROW, licence_statement_acceptance_id: ACCEPTANCES[0] },
+        ].map((row): [Row, string] => [row, c('agreement')]),
         [{ withdraw_cause: 'edited' }, c('withdrawn')],
         [
           { withdraw_cause: 'edited', withdrawn_by_kind: 'seller', withdrawn_at: T0.toString() },

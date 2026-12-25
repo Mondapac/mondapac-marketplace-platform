@@ -157,6 +157,8 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
           periodFrom: null,
           periodTo: null,
           amountsIncludedGst: true,
+          noGst: false,
+          enteredGst: null,
           version: 1,
           createdAt: clock.now(),
           createdBy: account,

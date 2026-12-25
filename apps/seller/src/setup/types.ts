@@ -1,3 +1,5 @@
+import type { TermsBlock } from './seller-terms.ts';
+
 // The shapes of the sellers `my-file` answers that the setup pages read (apps/api sellers
 // presentation, my-file.dto.ts). Fields the pages do not use are left out.
 
@@ -134,3 +136,14 @@ export interface MyActivities {
 
 /** The most extra activities beside the main one (the API's own bound). */
 export const MAX_EXTRA_ACTIVITIES = 9;
+
+/** What the seller agrees to on the review step, each with the version on show (VER-11). */
+export interface SubmitDocuments {
+  readonly sellerTerms: {
+    readonly versionNo: number;
+    readonly publishedAt: string;
+    readonly blocks: readonly TermsBlock[];
+  };
+  readonly licenceStatement: { readonly versionNo: number; readonly text: string };
+  readonly detailsStatement: { readonly versionNo: number; readonly text: string };
+}

@@ -8,6 +8,7 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
   eyebrow: 'New',
   headline: "It's here",
   body: null,
+  benefits: [],
   ctaLabel: 'Shop now',
   ctaPath: '/offers',
   dismissLabel: 'Not now',
@@ -19,6 +20,29 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
 });
 
 describe('the words of a popup in another language (popup upgrade PR 4.3)', () => {
+  it('has each benefit of a sign-up form as a text of its own', () => {
+    const form = content({
+      layout: 'sign-up',
+      eyebrow: null,
+      headline: 'Make your next shop easier',
+      benefits: ['Keep your cart', "Follow the stores you're into"],
+      ctaLabel: null,
+      ctaPath: null,
+      dismissLabel: null,
+      image: null,
+    });
+    expect(popupTextsOf(ID, form)).toEqual([
+      { key: `${P}headline`, english: 'Make your next shop easier' },
+      { key: `${P}benefit-1`, english: 'Keep your cart' },
+      { key: `${P}benefit-2`, english: "Follow the stores you''re into" },
+    ]);
+    // One that is not translated yet stays English, in its place.
+    expect(popupWordsIn(ID, form, { [`${P}benefit-2`]: 'fa' }).benefits).toEqual([
+      'Keep your cart',
+      'fa',
+    ]);
+  });
+
   it('asks a translator for each word that is set, as an ICU literal', () => {
     expect(popupTextsOf(ID, content())).toEqual([
       { key: `${P}eyebrow`, english: 'New' },

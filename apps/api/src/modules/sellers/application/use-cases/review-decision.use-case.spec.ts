@@ -61,6 +61,7 @@ import { ReconcileDecisions } from './reconcile-decisions.use-case';
 import { ReviewApprove } from './review-approve.use-case';
 import { ReviewRecordManualCheck } from './review-record-manual-check.use-case';
 import { ReviewReject } from './review-reject.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The reviewer's decision of slice 7a-decide (sellers design 3.1, 3.4, 3.6, 7.3; AC 10, 21, 22, 31,
 // 32), on both Market fixtures, in memory: the two units around the call into `identity`, the
@@ -270,6 +271,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       contentHash: sealed.value.contentHash,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
+      agreement: TEST_AGREEMENT,
       now: START,
     });
     await revisions.add(market, revision, sealed.value);
