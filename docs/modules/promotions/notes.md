@@ -927,8 +927,11 @@ customer's Overview, code in `apps/admin/src/coupons`.
   promotion's own budget rules (PR 1.2). The own-account check compares emails, so a second address
   passes it: it is a deterrent, and the audit log is the control.
 - **Deploy and rollback.** API and worker first, then the panel: an older worker does not blank the notes
-  of a deleted account. After a rollback of the application, run `promotions.forget-coupon-owner` again
-  for the accounts that were deleted meanwhile (it is safe to repeat). `down.sql` refuses while there is
+  of a deleted account. After a rollback of the application, and once this
+  version runs again, the accounts that were deleted meanwhile need `promotions.forget-coupon-owner`
+  once more (safe to repeat; the older version of it leaves the apologies alone). No command runs it for
+  an operator: it is a system use case behind `PromotionsPrivacyFacade`, so it takes a small script.
+  `down.sql` refuses while there is
   an apology, because the limits would start from zero again.
 
 ## Codes in the customer's account (marketing phase 1, PR 1.2 part 2, 2026-12-25)

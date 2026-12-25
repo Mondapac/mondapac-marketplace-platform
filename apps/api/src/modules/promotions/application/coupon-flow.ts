@@ -42,7 +42,7 @@ import { auditMoney, locked, spendPlatformFundingProof } from './shared';
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const MAX_OWN = 200;
-export const ISSUE_KEY = /^[A-Za-z0-9:_-]{8,100}$/;
+const ISSUE_KEY = /^[A-Za-z0-9:_-]{8,100}$/;
 
 export const invalid = (path: string, code: string): PromotionsFailure => ({
   code: 'validation.failed',
@@ -53,6 +53,8 @@ export const idOf = <T extends string>(raw: unknown): Id<T> | null => {
   const parsed = typeof raw === 'string' ? parseId<T>(raw) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
 };
+
+export { ISSUE_KEY };
 
 export interface GrantCouponInput {
   readonly promotionId?: unknown;
