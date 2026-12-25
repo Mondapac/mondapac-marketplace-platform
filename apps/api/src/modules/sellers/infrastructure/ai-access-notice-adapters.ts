@@ -1,4 +1,5 @@
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { marketIntlLocale } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { IdentityFacade } from '../../identity';
 import type {
@@ -28,5 +29,23 @@ export class ConfigSellerMailPolicy implements SellerMailPolicy {
   sender(market: MarketContext): { readonly address: string; readonly name: string } {
     const { fromAddress, fromName } = this.markets.get(market.marketId).identity.mail;
     return { address: fromAddress, name: fromName };
+  }
+
+  signInPage(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).identity.links.targets.seller?.['sign-in'] ?? null;
+  }
+
+  /** "25 December 2026 at 11:00 am AEST": the Market's own English, else plain English. */
+  dateTime(market: MarketContext, instant: Temporal.Instant, timeZone: string): string {
+    const locale = new Intl.Locale(marketIntlLocale(this.markets.get(market.marketId)));
+    return new Intl.DateTimeFormat(locale.language === 'en' ? locale : 'en', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+      timeZone,
+    }).format(new Date(instant.epochMilliseconds));
   }
 }

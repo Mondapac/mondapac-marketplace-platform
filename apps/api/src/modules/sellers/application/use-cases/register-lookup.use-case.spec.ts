@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -54,6 +54,7 @@ import type { SellerFileRepository } from '../ports/seller-file.repository';
 import { MyFileRead } from './my-file-read.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { ReviewRegisterCheckRead } from './review-register-check-read.use-case';
+import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
 
 // The register lookup of slice 4a (sellers design 3.4, 7.7, 6.5; data design 3.4), on both Market
 // fixtures: the seller's save asks the Market's register through the `fake` adapter (no network),
@@ -142,8 +143,9 @@ class FakeFiles implements SellerFileRepository {
   }
   /** When set, the next `saveDraft` loses to a concurrent writer (optimistic version check). */
   conflictOnNextSave = false;
-  hold(): Promise<boolean> {
-    return Promise.reject(new Error('not used here'));
+  hold(market: MarketContext, file: SellerFile): Promise<boolean> {
+    const current = this.stored.get(`${market.marketId}|${file.state.sellerId}`);
+    return Promise.resolve(current?.version === file.persistedVersion);
   }
 
   recordDecision(): Promise<boolean> {
@@ -277,7 +279,32 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
   const access = new FakeAccess();
   const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox };
   const identifierSchemes = new MarketConfigIdentifierSchemes(markets);
+  const audits: { readonly by: string | null; readonly entry: AuditEntry }[] = [];
+  const relookupDeps = {
+    unitOfWork,
+    files,
+    registerChecks,
+    registerLookups,
+    registerPolicy,
+    counters,
+    counterKeys,
+    taxProfiles,
+    addressFormats: formats,
+    identifierSchemes,
+    cipher,
+    audit: {
+      record: (context: CallContext, entry: AuditEntry) => {
+        const { actor } = context;
+        audits.push({ by: actor.kind === 'authenticated' ? actor.accountId : null, entry });
+        return Promise.resolve();
+      },
+    },
+    clock,
+  };
   return {
+    audits,
+    relookupDeps,
+    relookup: new ReviewRegisterRelookup(gate, relookupDeps),
     clock,
     ids,
     files,
@@ -1256,6 +1283,342 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       for (const answer of answers) {
         expect(answer).toEqual(err({ code: 'file.not-found' }));
       }
+    });
+  });
+
+  describe('the reviewer asks again (review.register-relookup, design 6.5, 7.7)', () => {
+    /** A register whose answer for one number a test changes between two calls. */
+    const changing = (number: string, first: RegisterAnswer) => {
+      const answers = new Map<string, RegisterAnswer>([[number, first]]);
+      return {
+        t: setUp(code, { answers }),
+        answer: (next: RegisterAnswer) => answers.set(number, next),
+      };
+    };
+    const ACTIVE: RegisterAnswer = {
+      outcome: 'active',
+      values: {
+        businessName: null,
+        registeredForIndirectTax: null,
+        postcode: null,
+        entityKind: null,
+        indirectTaxRegisteredFrom: null,
+      },
+    };
+    const rowOf = (t: Setup, sellerId: Id<'Seller'>, number: string) =>
+      t.registerChecks.find(market(code), sellerId, indexOf(t, code, number));
+
+    it('clears a sticky "not found" and a "cancelled" when the register now says active', async () => {
+      for (const outcome of ['not-found', 'cancelled'] as const) {
+        const [number] = activeNumbers(code, 1);
+        const { t, answer } = changing(number!, { outcome });
+        const owner = seller(t, code);
+        await save(t, owner.context, number);
+        // A negative never ages, and the seller saving the same number again asks nothing.
+        t.clock.set(START.add({ hours: 24 }));
+        await save(t, owner.context, number);
+        expect(t.fake.calls).toHaveLength(1);
+        answer(ACTIVE);
+        const admin = reviewer(t, code);
+
+        const asked = await t.relookup.execute(admin, { sellerId: owner.sellerId });
+
+        expect(asked).toEqual(ok({ answer: 'active', state: 'active' }));
+        const adminId = admin.actor.kind === 'authenticated' ? admin.actor.accountId : null;
+        expect(await rowOf(t, owner.sellerId, number!)).toMatchObject({
+          outcome: 'active',
+          definiteNegativeAt: null,
+          checkedAt: START.add({ hours: 24 }),
+          checkedBy: { kind: 'reviewer', accountId: adminId },
+        });
+        const view = await t.review.execute(admin, { sellerId: owner.sellerId });
+        expect(view.ok && view.value).toMatchObject({
+          state: 'active',
+          checkedBy: 'reviewer',
+          blocksSubmit: false,
+          blocksApproval: false,
+        });
+        expect(t.audits).toEqual([
+          {
+            by: adminId,
+            entry: expect.objectContaining({
+              action: 'sellers.register.relookup-requested',
+              before: { state: 'negative' },
+              after: { answer: 'active', state: 'active' },
+            }) as unknown,
+          },
+        ]);
+      }
+    });
+
+    it('asks whatever the age of the last answer, and a new "not found" replaces an active one', async () => {
+      const [number] = activeNumbers(code, 1);
+      const { t, answer } = changing(number!, ACTIVE);
+      const owner = seller(t, code);
+      await save(t, owner.context, number);
+      answer({ outcome: 'not-found' });
+
+      const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(asked).toEqual(ok({ answer: 'not-found', state: 'negative' }));
+      expect(t.fake.calls).toHaveLength(2);
+    });
+
+    it('leaves the earlier answer as it was when the register cannot be reached, and audits the try', async () => {
+      const cases = [
+        [{ outcome: 'not-found' }, 'negative'],
+        [ACTIVE, 'active'],
+      ] as const;
+      for (const [first, state] of cases) {
+        for (const broken of [false, true]) {
+          const [number] = activeNumbers(code, 1);
+          const { t, answer } = changing(number!, first);
+          const owner = seller(t, code);
+          await save(t, owner.context, number);
+          const earlier = await rowOf(t, owner.sellerId, number!);
+          if (broken) t.fake.failWith = new Error('connection reset');
+          else answer({ outcome: 'unavailable' });
+
+          const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+          expect(asked).toEqual(ok({ answer: 'unavailable', state }));
+          expect(await rowOf(t, owner.sellerId, number!)).toEqual(earlier);
+          expect(t.audits.map(({ entry }) => entry.after)).toEqual([
+            { answer: 'unavailable', state },
+          ]);
+        }
+      }
+    });
+
+    it('records "could not be reached" when there was no real answer before', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      await save(t, owner.context, unavailableNumber(code));
+      t.clock.set(START.add({ minutes: 5 }));
+
+      const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(asked).toEqual(ok({ answer: 'unavailable', state: 'unavailable' }));
+      expect(await rowOf(t, owner.sellerId, unavailableNumber(code))).toMatchObject({
+        checkedAt: START.add({ minutes: 5 }),
+        checkedBy: { kind: 'reviewer' },
+      });
+    });
+
+    it('allows 30 calls a day per admin, whichever the seller, and counts another admin apart', async () => {
+      const t = setUp(code);
+      const owners = [seller(t, code), seller(t, code)];
+      const [number] = activeNumbers(code, 1);
+      for (const owner of owners) await save(t, owner.context, number);
+      const before = t.fake.calls.length;
+      const admin = reviewer(t, code);
+      for (let n = 0; n < 30; n += 1) {
+        const asked = await t.relookup.execute(admin, { sellerId: owners[n % 2]!.sellerId });
+        expect(asked.ok).toBe(true);
+      }
+
+      const refused = await t.relookup.execute(admin, { sellerId: owners[0]!.sellerId });
+
+      expect(refused).toEqual(err({ code: 'lookup.limit', retryAfterSeconds: 86_400 }));
+      expect(t.fake.calls).toHaveLength(before + 30);
+      expect(t.audits).toHaveLength(30);
+      // A reviewer's calls never spend the sellers' own limits.
+      expect(t.counters.top('lookup.account')).toBe(1);
+      expect(t.counters.top('lookup.origin')).toBe(2);
+      const colleague = await t.relookup.execute(reviewer(t, code), {
+        sellerId: owners[0]!.sellerId,
+      });
+      expect(colleague.ok).toBe(true);
+      t.clock.set(START.add({ hours: 24 }));
+      expect((await t.relookup.execute(admin, { sellerId: owners[0]!.sellerId })).ok).toBe(true);
+    });
+
+    it('refuses with the wait, asks nothing and changes nothing once the Market budget is spent', async () => {
+      const t = setUp(code, { settings: { [code]: { ...settings, marketDailyBudget: 1 } } });
+      const owner = seller(t, code);
+      const number = notFoundNumber(code);
+      await save(t, owner.context, number);
+      const earlier = await rowOf(t, owner.sellerId, number);
+
+      const refused = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(refused).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 86_400 }));
+      expect(t.fake.calls).toHaveLength(1);
+      expect(await rowOf(t, owner.sellerId, number)).toEqual(earlier);
+      expect(t.audits).toHaveLength(0);
+    });
+
+    it('fails closed when the counters are down', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      await save(t, owner.context, notFoundNumber(code));
+      t.counters.failing = true;
+      expect(await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId })).toEqual(
+        err({ code: 'access.unavailable' }),
+      );
+      expect(t.fake.calls).toHaveLength(1);
+    });
+
+    it('refuses before any quota: no register, no number, an approved seller, a decision under way', async () => {
+      const none = setUp(code, { settings: {} });
+      const unlisted = seller(none, code);
+      await save(none, unlisted.context, activeNumbers(code, 1)[0]);
+      expect(
+        await none.relookup.execute(reviewer(none, code), { sellerId: unlisted.sellerId }),
+      ).toEqual(err({ code: 'review.no-register-lookup' }));
+
+      const t = setUp(code);
+      const empty = seller(t, code);
+      const admin = reviewer(t, code);
+      expect(await t.relookup.execute(admin, { sellerId: empty.sellerId })).toEqual(
+        err({ code: 'file.incomplete', missing: ['identifier'] }),
+      );
+
+      const owner = seller(t, code);
+      await save(t, owner.context, notFoundNumber(code));
+      const key = `${code}|${owner.sellerId}`;
+      const state = t.files.stored.get(key)!;
+      t.files.stored.set(key, { ...state, hasApprovedRevision: true });
+      expect(await t.relookup.execute(admin, { sellerId: owner.sellerId })).toEqual(
+        err({ code: 'seller-access.wrong-state' }),
+      );
+      t.files.stored.set(key, {
+        ...state,
+        decisionIntent: { kind: 'approve-requested' } as unknown as typeof state.decisionIntent,
+      });
+      expect(await t.relookup.execute(admin, { sellerId: owner.sellerId })).toEqual(
+        err({ code: 'file.decision-in-progress' }),
+      );
+      for (const setup of [none, t]) expect(setup.counters.kinds('lookup.admin')).toBe(0);
+      expect(t.fake.calls).toHaveLength(1);
+    });
+
+    it('answers file.not-found, byte-identical, for an unknown or malformed id and another Market`s seller', async () => {
+      const t = setUp(code);
+      const stranger = seller(t, code === 'AU' ? 'ZZ' : 'AU');
+      for (const sellerId of [
+        t.ids.next<'Seller'>(),
+        'not-an-id',
+        42,
+        undefined,
+        stranger.sellerId,
+      ]) {
+        expect(await t.relookup.execute(reviewer(t, code), { sellerId })).toEqual(
+          err({ code: 'file.not-found' }),
+        );
+      }
+      expect(t.counters.kinds('lookup.admin')).toBe(0);
+    });
+
+    it('answers conflict.stale when the seller saves another number while the register is asked', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      const number = notFoundNumber(code);
+      const [other] = activeNumbers(code, 1);
+      await save(t, owner.context, number);
+      t.fake.whileWaiting = async () => {
+        t.fake.whileWaiting = null;
+        await save(t, owner.context, other);
+      };
+
+      const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(asked).toEqual(err({ code: 'conflict.stale' }));
+      // The new number keeps its own answer.
+      expect(await rowOf(t, owner.sellerId, other!)).toMatchObject({
+        outcome: 'active',
+        checkedBy: { kind: 'seller' },
+      });
+    });
+
+    it('never lets a late answer replace one that was stored while it waited', async () => {
+      const [number] = activeNumbers(code, 1);
+      const { t, answer } = changing(number!, { outcome: 'unavailable' });
+      const owner = seller(t, code);
+      await save(t, owner.context, number);
+      // The slow call gets "active"; a second reviewer's call starts later and stores "not found".
+      t.fake.whileWaiting = async () => {
+        t.fake.whileWaiting = null;
+        t.clock.set(START.add({ seconds: 2 }));
+        answer({ outcome: 'not-found' });
+        const second = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+        expect(second).toEqual(ok({ answer: 'not-found', state: 'negative' }));
+        answer(ACTIVE);
+      };
+
+      const slow = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(slow).toEqual(err({ code: 'conflict.stale' }));
+      expect((await rowOf(t, owner.sellerId, number!))?.outcome).toBe('not-found');
+      expect(t.audits.map(({ entry }) => entry.after)).toEqual([
+        { answer: 'not-found', state: 'negative' },
+        { answer: 'active', state: 'negative' },
+      ]);
+    });
+
+    it('warns with the seller when a negative arrives while an approval is under way', async () => {
+      const [number] = activeNumbers(code, 1);
+      const { t, answer } = changing(number!, ACTIVE);
+      const owner = seller(t, code);
+      await save(t, owner.context, number);
+      answer({ outcome: 'cancelled' });
+      t.fake.whileWaiting = () => {
+        const key = `${code}|${owner.sellerId}`;
+        t.files.stored.set(key, { ...t.files.stored.get(key)!, hasApprovedRevision: true });
+      };
+
+      const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+
+      expect(asked).toEqual(ok({ answer: 'cancelled', state: 'negative' }));
+      const warning = logged.find((line) => line.includes('negative-during-decision'));
+      expect(warning).toContain(owner.sellerId);
+    });
+
+    it('logs who asked for whom when the answer and its audit row cannot be stored', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      await save(t, owner.context, notFoundNumber(code));
+      t.registerChecks.failing = true;
+      const admin = reviewer(t, code);
+
+      const asked = await t.relookup.execute(admin, { sellerId: owner.sellerId });
+
+      expect(asked).toEqual(err({ code: 'sellers.unavailable' }));
+      const line = logged.find((text) => text.includes('not-audited'));
+      expect(line).toContain(owner.sellerId);
+      expect(line).toContain(admin.actor.kind === 'authenticated' ? admin.actor.accountId : '-');
+    });
+
+    it('is refused without the reviewer permission, and to a seller', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      await save(t, owner.context, notFoundNumber(code));
+      const deny: AuthorisationCheck = {
+        check: () => Promise.resolve({ allowed: false, denial: { code: 'access.denied' } }),
+      };
+      const strict = new ReviewRegisterRelookup(createUseCaseGate(markets, deny), t.relookupDeps);
+      for (const context of [reviewer(t, code), owner.context]) {
+        expect(await strict.execute(context, { sellerId: owner.sellerId })).toEqual(
+          err({ code: 'access.denied' }),
+        );
+      }
+      expect(t.fake.calls).toHaveLength(1);
+    });
+
+    it('never puts the number, its index or a register value in a log or an audit row', async () => {
+      const t = setUp(code);
+      const owner = seller(t, code);
+      const [number] = activeNumbers(code, 1);
+      await save(t, owner.context, number);
+      t.fake.failWith = new Error(`boom ${number}`);
+      await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+      t.fake.failWith = null;
+      const asked = await t.relookup.execute(reviewer(t, code), { sellerId: owner.sellerId });
+      const text = [...logged, JSON.stringify([t.audits, asked])].join('\n');
+      expect(text).toContain('sellers.review-register-relookup');
+      expect(text).not.toContain(number);
+      expect(text).not.toContain(Buffer.from(indexOf(t, code, number!)).toString('hex'));
+      expect(text).not.toContain('Fake Trading');
     });
   });
 

@@ -103,6 +103,19 @@ export class PrismaAccessDecisionRepository implements AccessDecisionRepository 
     return row === null ? null : this.read(market, row);
   }
 
+  async wasEverApproved(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean> {
+    // On the index (market_id, seller_id, decided_at); a seller has a handful of decisions.
+    const row = await this.prisma.tx(market).identityAccessDecision.findFirst({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        decision: { in: ['approved', 'suspended', 'reinstated'] },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async latestOf(
     market: MarketContext,
     sellerId: Id<'Seller'>,

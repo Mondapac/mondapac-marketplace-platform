@@ -53,7 +53,11 @@ function setUp(options: { enabled: boolean | null; address: string | null; handl
     aiAccessSetting,
     contacts: { emailOf: () => Promise.resolve(options.address) },
     transport,
-    mailPolicy: { sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }) },
+    mailPolicy: {
+      sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }),
+      signInPage: () => null,
+      dateTime: () => '',
+    },
   });
   return { useCase, sent, ids };
 }

@@ -490,3 +490,27 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Only the text's form is checked, not its meaning (Hassan, PR 2005): a second admin's review or a preview
   before the switch goes on in production is register item FE-20261220-food-texts-second-review. "English"
   means the site's default language (`DEFAULT_LOCALE`), the same for every Market today.
+
+### Buyer sign-in providers (owner request of 25 Dec 2026)
+
+- Settings › Buyer accounts › Buyer sign-in decides which sign-in providers the buyer site offers: one switch
+  per provider, `buyer-sign-in-google` (`off`/`on`; on by default, as before the setting; safe value off)
+  and `buyer-sign-in-facebook` (off by default, owner decision; safe value off).
+  No migration (definitions in code, rows in `market_settings`).
+- Email (one-time code or password) has no switch, so no buyer is ever locked out. A buyer who joined with a
+  provider that is off now logs in with a code sent to the account's email, which that provider or an emailed code had verified. A Market with
+  `socialSignIn` must have `emailCode` (checked at start-up). Codes share the Market's hourly mail cap, so
+  after a provider with many buyers goes off, watch the cap. Open sessions stay open when a provider goes
+  off, and connected accounts work again when it is back on.
+- A provider works when three things hold: its switch is on, the server holds its keys, and the Market names
+  its redirect URI. `identity` checks all three when it lists the providers, at the start and at the callback
+  (sign-in and connect), so a switch turned off while a person is at the provider ends that flow before the
+  code is spent. Hiding the button is never the control.
+- Keys `settings.sign-in-methods.view` and `.manage`, both protected. `GET settings/admin/sign-in-methods`
+  answers the switches and, per provider, `ready` (keys and redirect URI are there; null when it cannot be
+  told). `PUT` (`changes` + `note`) spends a fresh two-step code on every change
+  (`settings.sign-in-methods.change`) and audits `market-setting.changed`. Reverting a change on the review
+  page never switches a provider on again.
+- Facade: `SettingsFacade.signInMethods(context)`, never an error; every provider off on an unreadable store.
+  `settings` imports `identity`, so `SignInSwitchesBindingModule` hands the switches to identity at start
+  through a restricted contract (`IDENTITY_SIGN_IN_SWITCHES`); unbound, every provider is off.

@@ -133,6 +133,9 @@ import {
   ViewFoodDataSettings,
   labelReadStatus,
 } from './use-cases/view-food-data-settings.use-case';
+import { ReadSignInMethods } from './use-cases/read-sign-in-methods.use-case';
+import { ChangeSignInMethods } from './use-cases/change-sign-in-methods.use-case';
+import { ViewSignInMethods } from './use-cases/view-sign-in-methods.use-case';
 import { ReadFoodDataSettings } from './use-cases/read-food-data-settings.use-case';
 import { ReadFoodDataSettingsSystem } from './use-cases/read-food-data-settings-system.use-case';
 import { ReadPublicStorefrontListing } from './use-cases/read-public-storefront-listing.use-case';
@@ -4450,6 +4453,120 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(keyOf(ChangeOrderAlertsSettings)).toEqual(needs('settings.order-alerts.manage'));
       expect(keyOf(ViewAdminAlertsSettings)).toEqual(needs('settings.admin-alerts.view'));
       expect(keyOf(ChangeAdminAlertsSettings)).toEqual(needs('settings.admin-alerts.manage'));
+    });
+  });
+
+  describe('Buyer sign-in (which providers the buyer site offers)', () => {
+    const save = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeSignInMethods(gate, deps).execute(context, input);
+    const view = (ready: readonly string[] | null) =>
+      new ViewSignInMethods(gate, {
+        settings: deps,
+        readiness: { ready: () => Promise.resolve(ready) },
+      }).execute(adminCtx(), {});
+    const read = (context = anonymous) => new ReadSignInMethods(gate, deps).execute(context, {});
+    const off = { code: 'buyer-sign-in-google', value: 'off', expectedVersion: 0 };
+
+    it('starts with Google on, Facebook off, and says whether the server is set up for each', async () => {
+      const shown = await view(['google']);
+      expect(shown).toMatchObject({
+        ok: true,
+        value: {
+          settings: [
+            { code: 'buyer-sign-in-google', value: 'on', version: 0 },
+            { code: 'buyer-sign-in-facebook', value: 'off', version: 0 },
+          ],
+          methods: [
+            { method: 'google', code: 'buyer-sign-in-google', ready: true },
+            { method: 'facebook', code: 'buyer-sign-in-facebook', ready: false },
+          ],
+        },
+      });
+      expect(await view([])).toMatchObject({
+        value: { methods: [{ ready: false }, { ready: false }] },
+      });
+      expect(await view(null)).toMatchObject({
+        value: { methods: [{ ready: null }, { ready: null }] },
+      });
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: false } });
+    });
+
+    it('switches a provider off and on with a fresh code each time, audited, live at once', async () => {
+      expect((await save({ changes: [off] })).ok).toBe(true);
+      expect(await read()).toEqual({ ok: true, value: { google: false, facebook: false } });
+      expect((await save({ changes: [{ ...off, value: 'on', expectedVersion: 1 }] })).ok).toBe(
+        true,
+      );
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: false } });
+      expect(spentProofs).toEqual([
+        'settings.sign-in-methods.change',
+        'settings.sign-in-methods.change',
+      ]);
+      expect(audit.entries.map(({ action, targetId }) => [action, targetId])).toEqual([
+        ['settings.market-setting.changed', 'buyer-sign-in-google'],
+        ['settings.market-setting.changed', 'buyer-sign-in-google'],
+      ]);
+    });
+
+    it('switches Facebook on by itself', async () => {
+      const on = { code: 'buyer-sign-in-facebook', value: 'on', expectedVersion: 0 };
+      expect((await save({ changes: [on] })).ok).toBe(true);
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: true } });
+    });
+
+    it('saves nothing without a fresh code, for a stale version, another setting or value', async () => {
+      proofLeft = false;
+      expect(await save({ changes: [off] })).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.sign-in-methods.change' },
+      });
+      proofLeft = true;
+      expect(await save({ changes: [{ ...off, expectedVersion: 4 }] })).toMatchObject({
+        error: { code: 'settings.conflict' },
+      });
+      for (const change of [
+        { ...off, value: 'maybe' },
+        { ...off, code: 'food-buyer-display' },
+      ]) {
+        expect(await save({ changes: [change] })).toMatchObject({
+          error: { code: 'validation.failed' },
+        });
+      }
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('lets a review revert switch a provider off again, never on', async () => {
+      const revert = (before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(0x5e9),
+          subjectRef: 'buyer-sign-in-google',
+          before: { value: before },
+          after: { value: after },
+        });
+      await save({ changes: [off] });
+      expect(await revert('on', 'off')).toBe('not-permitted');
+      expect(await read()).toMatchObject({ value: { google: false } });
+      await save({ changes: [{ ...off, value: 'on', expectedVersion: 1 }] });
+      expect(await revert('off', 'on')).toBe('reverted');
+      expect(await read()).toMatchObject({ value: { google: false } });
+    });
+
+    it('is behind its own protected keys and read by any caller through the facade', () => {
+      const needs = (key: string) => ({ kind: 'permissions', allOf: [key] });
+      expect(ViewSignInMethods.access.rule).toEqual(needs('settings.sign-in-methods.view'));
+      expect(ChangeSignInMethods.access.rule).toEqual(needs('settings.sign-in-methods.manage'));
+      expect(ReadSignInMethods.access.rule).toEqual({ kind: 'anonymous' });
+    });
+
+    it('answers every provider off when the store cannot be read', async () => {
+      const broken = {
+        ...deps,
+        settings: { ...deps.settings, list: () => Promise.reject(new Error('down')) },
+      } as unknown as typeof deps;
+      expect(await new ReadSignInMethods(gate, broken).execute(anonymous, {})).toEqual({
+        ok: true,
+        value: { google: false, facebook: false },
+      });
     });
   });
 

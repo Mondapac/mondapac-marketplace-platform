@@ -110,7 +110,11 @@ function setUp(options: {
         Promise.resolve(options.address === undefined ? 'owner@example.test' : options.address),
     },
     transport,
-    mailPolicy: { sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }) },
+    mailPolicy: {
+      sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }),
+      signInPage: () => null,
+      dateTime: () => '',
+    },
   });
   return { useCase, sent, input: { delivery, requestId, sellerId } };
 }

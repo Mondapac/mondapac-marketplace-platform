@@ -1,5 +1,5 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
   testCallContext,
@@ -16,6 +16,8 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { LedgerReportDependencies } from './ledger-report-flow';
 import type { LedgerReportReader } from './ports/ledger-report.reader';
+import type { CommissionPolicy } from './ports/commission-policy';
+import { CommissionRewardCostQuery } from './use-cases/commission-reward-cost.use-case';
 import { DeliveryCreditsQuery } from './use-cases/delivery-credits.use-case';
 import { LedgerEntriesRecordedQuery } from './use-cases/ledger-entries-recorded.use-case';
 import { LedgerNetRevenueEntriesQuery } from './use-cases/ledger-net-revenue-entries.use-case';
@@ -58,6 +60,10 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
       entriesRecorded: () => {
         reads += 1;
         return Promise.resolve({ entries: [], next: null } as never);
+      },
+      rewardCost: () => {
+        reads += 1;
+        return Promise.resolve({ orders: 1, uses: 2, amount: 30n });
       },
     };
     deps = {
@@ -107,6 +113,54 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
       await new LedgerNetRevenueEntriesQuery(gate, deps).execute(context, entriesInput),
     ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
     expect(reads).toBe(0);
+  });
+
+  describe('the cost of the commission rewards', () => {
+    const window = {
+      from: Temporal.Instant.from('2026-11-01T00:00:00Z'),
+      to: Temporal.Instant.from('2026-11-08T00:00:00Z'),
+    };
+    const ask = (
+      context: CallContext,
+      request: { window: typeof window; currency: string } = { window, currency: 'AUD' },
+      rewardsAllowed = true,
+    ) => {
+      const policy = { settings: () => ({ rewardsAllowed }) } as unknown as CommissionPolicy;
+      return new CommissionRewardCostQuery(gate, { ...deps, policy }).execute(context, request);
+    };
+
+    it('is for a platform admin as themselves, and says whether rewards are given now', async () => {
+      const admin = actor('admin', 0xa1);
+      const totals = { orders: 1, uses: 2, amount: 30n };
+      expect(await ask(admin)).toEqual(ok({ allowed: true, ...totals }));
+      expect(await ask(admin, undefined, false)).toEqual(ok({ allowed: false, ...totals }));
+      expect(reads).toBe(2);
+      const actingAs = Object.assign(
+        Object.create(Object.getPrototypeOf(admin) as object) as object,
+        admin,
+        { actor: { ...admin.actor, actingAs: { sellerId: id(0x5e12) } } },
+      ) as typeof admin;
+      for (const context of [actor('seller', 0xb1), actor('customer', 0xc1), actingAs]) {
+        expect(await ask(context)).toMatchObject({ ok: false, error: { code: 'access.denied' } });
+      }
+      expect(reads).toBe(2);
+    });
+
+    it('refuses an empty, turned or too long window and a bad currency before any read', async () => {
+      const admin = actor('admin', 0xa1);
+      for (const request of [
+        { window: { from: window.from, to: window.from }, currency: 'AUD' },
+        { window: { from: window.to, to: window.from }, currency: 'AUD' },
+        {
+          window: { from: window.from, to: window.from.add({ hours: 401 * 24 }) },
+          currency: 'AUD',
+        },
+        { window, currency: 'aud' },
+      ]) {
+        expect(await ask(admin, request)).toEqual(err({ code: 'validation.failed' }));
+      }
+      expect(reads).toBe(0);
+    });
   });
 
   it('answers the system actor', async () => {

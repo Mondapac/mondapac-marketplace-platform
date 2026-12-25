@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { LinkTargets } from '../ports/link-secrets';
+import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type {
   SignInProviderFlowSecrets,
   SignInProviderIntent,
@@ -25,6 +26,7 @@ export type StartSocialSignInFailure = { readonly code: 'sign-in-provider.not-co
 
 export interface StartSocialSignInDependencies {
   readonly signInProviders: SignInProviders;
+  readonly signInSwitches: SignInMethodSwitches;
   readonly flowSecrets: SignInProviderFlowSecrets;
   readonly targets: LinkTargets;
 }
@@ -33,7 +35,7 @@ export interface StartSocialSignInDependencies {
  * The first step of social sign-in (rule `anonymous`; the link intent is checked at the callback,
  * against the session that comes back with it): a new flow secret, and the provider's
  * authorisation URL carrying the state, the nonce and the PKCE challenge derived from it. A
- * provider that is not configured for the Market, or a Market without a customer sign-in page to
+ * provider that is not configured for the Market or is switched off, or a Market without a customer sign-in page to
  * return to, answers `sign-in-provider.not-configured`. Nothing is stored.
  */
 export class StartSocialSignIn extends UseCase<
@@ -53,21 +55,21 @@ export class StartSocialSignIn extends UseCase<
     super(gate);
   }
 
-  protected handle(
+  protected async handle(
     context: CallContext,
     input: StartSocialSignInInput,
   ): Promise<Result<StartSocialSignInOutput, StartSocialSignInFailure>> {
     const { market } = context;
-    const { signInProviders, flowSecrets, targets } = this.deps;
+    const { signInProviders, signInSwitches, flowSecrets, targets } = this.deps;
     const notConfigured = err({ code: 'sign-in-provider.not-configured' as const });
-    if (targets.target(market, 'customer', 'sign-in') === null)
-      return Promise.resolve(notConfigured);
+    if (targets.target(market, 'customer', 'sign-in') === null) return notConfigured;
+    if (!(await signInSwitches.switchedOn(context)).includes(input.provider)) return notConfigured;
     const flowSecret = flowSecrets.issue();
     const flow = flowSecrets.derive(flowSecret, market, input.provider, input.intent);
     if (flow === null) throw new Error('StartSocialSignIn: a new flow secret does not derive');
     const authorizationUrl = signInProviders.authorizationUrl(market, input.provider, flow);
-    if (authorizationUrl === null) return Promise.resolve(notConfigured);
-    return Promise.resolve(ok({ authorizationUrl, flowSecret }));
+    if (authorizationUrl === null) return notConfigured;
+    return ok({ authorizationUrl, flowSecret });
   }
 }
 

@@ -79,6 +79,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.offer-review.change',
   'settings.order-acceptance.change',
   'settings.reviews.change',
+  'settings.sign-in-methods.change',
   'shipping.courier-invoice.confirm',
   'shipping.courier-invoice.void',
   'storefront.legal-page.publish',

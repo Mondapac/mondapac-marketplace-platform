@@ -7,14 +7,17 @@ import { Icon } from '../icons/icon.tsx';
 import { readSignInProviders } from './customer-api.ts';
 import { keepPath, takePath } from './return-path.ts';
 
-/** Google only (john, 3 Dec 2026). Apple, Facebook and passkeys are future items. */
-export const SOCIAL_PROVIDERS = ['google'] as const;
+/** Google (john, 3 Dec 2026) and Facebook (25 Dec 2026). Apple and passkeys are future items. */
+export const SOCIAL_PROVIDERS = ['google', 'facebook'] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 /** How a provider round trip ended: signed in, refused or failed, or closed by the buyer. */
 export type SocialResult = 'signed-in' | 'failed' | 'cancelled';
 
-const isProvider = (value: string): value is SocialProvider =>
+export const isSocialProvider = (value: string): value is SocialProvider =>
   (SOCIAL_PROVIDERS as readonly string[]).includes(value);
+
+/** Sample: Google alone, as the site opens with. */
+const SAMPLE_PROVIDERS: readonly SocialProvider[] = ['google'];
 
 /** Sample: every provider signs in to the sample account after a short wait. */
 export function sampleSocialSignIn(): Promise<SocialResult> {
@@ -67,18 +70,18 @@ export function forgetSignInProviders(): void {
 /**
  * The providers to show. Live: the Market's configured ones, read once per page load (none until
  * the answer, so no button shows and then disappears); none at all without john's Google Cloud
- * client. Sample: Google.
+ * client or Facebook app, or with the admin's switch off. Sample: Google.
  */
 export function useSignInProviders(live: boolean): readonly SocialProvider[] {
   const [providers, setProviders] = useState<readonly SocialProvider[]>(
-    live ? [] : SOCIAL_PROVIDERS,
+    live ? [] : SAMPLE_PROVIDERS,
   );
   useEffect(() => {
     if (!live) return;
     let current = true;
     providersRead ??= readSignInProviders();
     void providersRead.then((read) => {
-      if (current) setProviders(read.filter(isProvider));
+      if (current) setProviders(read.filter(isSocialProvider));
     });
     return () => {
       current = false;
@@ -93,10 +96,10 @@ const legalLinks = {
 };
 
 /**
- * Continue with Google, beside the email forms of Log in and Create account. While the provider
+ * Continue with Google or Facebook, beside the email forms of Log in and Create account. While the provider
  * opens the button waits; a failure says so and leaves the email form to use. `providers` empty
  * draws nothing. `separator`: the "or use your email" line under the button (the password form,
- * where Google sits above); the code step draws its own "or" above it.
+ * where the providers sit above); the code step draws its own "or" above it.
  */
 export function SocialSignIn({
   providers,
@@ -141,7 +144,7 @@ export function SocialSignIn({
           aria-busy={busy === provider || undefined}
           onClick={() => press(provider)}
         >
-          <GoogleMark />
+          {MARKS[provider]}
           <span>
             {busy === provider
               ? t('connecting', { provider: name(provider) })
@@ -188,3 +191,20 @@ function GoogleMark() {
     </svg>
   );
 }
+
+/** Facebook's round f in its brand blue (its brand guidelines). */
+function FacebookMark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#1877F2"
+        d="M24 12a12 12 0 10-13.9 11.9v-8.4h-3V12h3V9.4c0-3 1.8-4.7 4.6-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.3l-.5 3.5h-2.8v8.4A12 12 0 0024 12z"
+      />
+    </svg>
+  );
+}
+
+const MARKS: Readonly<Record<SocialProvider, ReactNode>> = {
+  google: <GoogleMark />,
+  facebook: <FacebookMark />,
+};

@@ -314,7 +314,7 @@ export class AcceptSellerInvitation extends UseCase<
           return ok(null);
         }
         const access = await this.deps.sellerAccess.findById(market, sellerId);
-        if (access === null) return ok(null);
+        if (access === null || !access.isRegistered) return ok(null);
         if (staff) {
           // 3.4: the seller is still approved, the role is still one of this seller's (R12, R9)
           // and the inviter is still an active, verified Seller Owner who could still grant it.
