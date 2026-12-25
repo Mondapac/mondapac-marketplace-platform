@@ -51,6 +51,8 @@ export interface IdentityMarketPolicy {
   ): SessionLifetime | null;
   /** Whether a new seller starts `pending` (identity design 3.3, 15; SEL-03, AC 5). */
   sellerApprovalRequired(market: MarketContext): boolean;
+  /** The scheme of the business number a seller gives (`abn`); null when the Market has none. */
+  sellerIdentifierScheme(market: MarketContext): string | null;
   signInThrottles(market: MarketContext): SignInThrottleRules;
   mailThrottles(market: MarketContext): MailThrottleRules;
   /** Sign-in records are deleted this many days after the attempt (H3). */

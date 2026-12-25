@@ -288,6 +288,18 @@ describe('seller sign-up card', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('says sign-up is closed when it closed while the form was open', async () => {
+    renderCard(() => Promise.resolve({ kind: 'closed' }));
+    fill();
+    create();
+    const title = await screen.findByRole('heading', {
+      name: "We're not taking new sellers right now",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(SIGN_IN);
+  });
+
   it('on a server error says nothing was saved and keeps what was typed', async () => {
     renderCard(() => Promise.reject(new Error('down')));
     fill();

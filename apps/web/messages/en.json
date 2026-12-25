@@ -2520,6 +2520,18 @@
     "heading": "Sell your products to local shoppers",
     "lead": "Open a seller account, add your products and reach shoppers in {area} who look for local food they can trust.",
     "lead-unnamed": "Open a seller account, add your products and reach shoppers near you who look for local food they can trust.",
+    "identifier": {
+      "abn": "ABN",
+      "other": "business number"
+    },
+    "closed": {
+      "lead": "Local sellers use Mondapac to reach shoppers who look for local food they can trust.",
+      "title": "We're not taking new sellers right now",
+      "body": "Please check this page again later.",
+      "existing": "Already have a seller account?",
+      "sign-in": "Sign in",
+      "contact": "Have a question? <link>Contact us</link>"
+    },
     "benefits": {
       "certificate-title": "Certificate labels, checked by us",
       "certificate-body": "Upload your certificates. Once our team reviews them, shoppers see the certificate label on your products.",

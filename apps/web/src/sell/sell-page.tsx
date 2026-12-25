@@ -4,6 +4,7 @@ import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import type { SellerSignUpSetup } from '../storefront/types.ts';
 import { SellFaq } from './sell-faq.tsx';
+import { SellerSignUpClosed } from './seller-sign-up-closed.tsx';
 import { SellerSignUpCard } from './seller-sign-up-card.tsx';
 
 const BENEFITS: readonly { readonly key: string; readonly icon: IconName }[] = [
@@ -18,7 +19,9 @@ const STEPS = ['account', 'confirm', 'details', 'review'] as const;
  * The public seller sign-up page (handoffs/seller-signup.md). From a 900px page area (1140px with
  * the rail): the heading, benefits and questions on the left, the form card on the right.
  * Narrower: heading, form card, benefits, questions. "How it works" runs full width below. Area
- * and business identifier come from the Market. No commission or fee is stated here (not decided).
+ * and business identifier come from the Market. While the Market takes no new sellers, a message
+ * stands in the form's place, and what only helps someone signing up now (the plans line, the
+ * steps) is left out. No commission or fee is stated here (not decided).
  */
 export async function SellPage({
   setup,
@@ -32,29 +35,39 @@ export async function SellPage({
   readonly plansLive?: boolean;
 }) {
   const t = await getTranslations('sell');
-  const identifier = setup.businessIdentifier;
+  const scheme = setup.businessIdentifier;
+  const known = scheme !== null && t.has(`identifier.${scheme}`);
+  const identifier = known ? t(`identifier.${scheme}`) : t('identifier.other');
   return (
     <div className="sg">
       <section className="sg-hero" aria-labelledby="sg-title">
         <div className="sg-copy">
           <h1 id="sg-title">{t('heading')}</h1>
           <p>
-            {setup.serviceArea === null
-              ? t('lead-unnamed')
-              : t('lead', { area: setup.serviceArea })}
+            {!setup.open
+              ? t('closed.lead')
+              : setup.serviceArea === null
+                ? t('lead-unnamed')
+                : t('lead', { area: setup.serviceArea })}
           </p>
-          {plansLive ? (
+          {setup.open && plansLive ? (
             <p>
               <Link href="/sell/plans">{t('plans')}</Link>
             </p>
           ) : null}
         </div>
-        <SellerSignUpCard
-          passwordMin={setup.passwordMinLength}
-          passwordMax={setup.passwordMaxLength}
-          signInUrl={setup.sellerSignInUrl}
-          sellerTermsLive={sellerTermsLive}
-        />
+        {setup.open ? (
+          <SellerSignUpCard
+            passwordMin={setup.passwordMinLength}
+            passwordMax={setup.passwordMaxLength}
+            signInUrl={setup.sellerSignInUrl}
+            sellerTermsLive={sellerTermsLive}
+          />
+        ) : (
+          <div className="sg-card">
+            <SellerSignUpClosed signInUrl={setup.sellerSignInUrl} />
+          </div>
+        )}
         <ul className="sg-pts">
           {BENEFITS.map(({ key, icon }) => (
             <li key={key}>
@@ -78,17 +91,19 @@ export async function SellPage({
           />
         </section>
       </section>
-      <section className="sg-sec" aria-labelledby="sg-how">
-        <h2 id="sg-how">{t('how')}</h2>
-        <ol className="sg-steps">
-          {STEPS.map((key) => (
-            <li key={key}>
-              <b>{t(`steps.${key}-title`)}</b>
-              <span>{t(`steps.${key}-body`, { identifier })}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {setup.open ? (
+        <section className="sg-sec" aria-labelledby="sg-how">
+          <h2 id="sg-how">{t('how')}</h2>
+          <ol className="sg-steps">
+            {STEPS.map((key) => (
+              <li key={key}>
+                <b>{t(`steps.${key}-title`)}</b>
+                <span>{t(`steps.${key}-body`, { identifier })}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </div>
   );
 }

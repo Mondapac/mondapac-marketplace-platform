@@ -15,6 +15,7 @@ import { AcField, PasswordField } from '../account/fields.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerSignUpAnswer, SellerSignUpField } from '../storefront/types.ts';
 import { resendSellerEmail, signUpSeller } from './actions.ts';
+import { SellerSignUpClosed } from './seller-sign-up-closed.tsx';
 import {
   SIGN_UP_FIELDS,
   checkSignUp,
@@ -68,6 +69,7 @@ export function SellerSignUpCard({
   const [errors, setErrors] = useState<SellerSignUpErrors>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState<Resend>({ kind: 'idle' });
   const [pending, startTransition] = useTransition();
@@ -150,6 +152,12 @@ export function SellerSignUpCard({
         case 'throttled':
           setBanner({ kind: 'throttled', minutes: minutesOf(answer.retryAfterSeconds) });
           return;
+        case 'closed':
+          // Sign-up closed while the form was open: the closed message takes its place.
+          setClosed(true);
+          setPassword('');
+          focusNext.current = '.sg-mail h2';
+          return;
         default:
           setBanner({ kind: 'failed' });
       }
@@ -179,6 +187,13 @@ export function SellerSignUpCard({
     setBanner(null);
     focusNext.current = '[name="email"]';
   };
+
+  if (closed)
+    return (
+      <div className="sg-card" ref={card}>
+        <SellerSignUpClosed signInUrl={signInUrl} />
+      </div>
+    );
 
   if (sentTo !== null)
     return (

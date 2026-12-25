@@ -100,6 +100,11 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
     expect(policy.target(zz, 'seller', 'sign-in')).toBe('https://seller.zz.test/konto/anmelden');
   });
 
+  it('names the business number scheme of each Market', () => {
+    expect(policy.sellerIdentifierScheme(testMarketContext('AU', 'default'))).toBe('abn');
+    expect(policy.sellerIdentifierScheme(testMarketContext('ZZ', 'default'))).toBe('zz-corp-no');
+  });
+
   it('reads each Market its own throttles and retention (identity design 6.8, H3)', () => {
     const au = testMarketContext('AU', 'default');
     const zz = testMarketContext('ZZ', 'default');

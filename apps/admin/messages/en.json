@@ -9816,6 +9816,7 @@
       "no-access-body": "Your role doesn't include any settings page. Ask an admin who manages roles to add one.",
       "group": {
         "general": "General",
+        "sellers": "Sellers",
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
@@ -9844,6 +9845,7 @@
         "roles": "Roles & permissions",
         "lists": "List paging",
         "business-details": "Business details",
+        "seller-sign-up": "Seller sign-up",
         "ai": "Write with AI",
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
@@ -9873,6 +9875,7 @@
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
+        "seller-sign-up": "Registration,register,new sellers,open,closed,sign up",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
@@ -9900,6 +9903,7 @@
         "service-areas": "Names customers and sellers see for each area",
         "lists": "Page numbers or previous and next in lists",
         "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
+        "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
         "tax": "How the tax of an order line is worked out",
@@ -16309,6 +16313,9 @@
         },
         "business-details": {
           "change": "change the business details"
+        },
+        "seller-sign-up": {
+          "change": "open or close seller sign-up"
         }
       },
       "assistant": {
@@ -25497,6 +25504,31 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "seller-sign-up-setting": {
+    "title": "Seller sign-up",
+    "permission-view": "Seller sign-up: view",
+    "load-failed": "Couldn't load this setting.",
+    "read-only": "You can view this setting but not change it.",
+    "section": "New sellers",
+    "intro": "Sellers who already have an account are not affected.",
+    "review-section": "Review",
+    "version-defaults": "Not changed yet. The default is in force.",
+    "version": "Version {version}",
+    "saved": "Saved.",
+    "label": "Accept new sellers",
+    "help": "When closed, the Sell page and the seller panel say you are not taking new sellers, and nobody can create a seller account there. Team invitations keep working. Changing this asks for your two-step code.",
+    "open": "Open",
+    "closed": "Closed",
+    "error": {
+      "invalid": "This value isn't allowed.",
+      "conflict": "Someone changed this setting. Reload the page and try again.",
+      "denied": "You don't have permission to change this setting.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "variants": {
     "title": "Variants",
     "no-access": "You need the catalog.variant.view permission to see variants.",
@@ -30817,6 +30849,17 @@
           "Saving asks for your two-step code.",
           "The ABN's check digits are verified before it is saved.",
           "Each change is kept in the history and the audit log, with the text on the history row only."
+        ],
+        "related": []
+      },
+      "settings-seller-sign-up": {
+        "title": "Seller sign-up",
+        "about": "Whether people can create a seller account themselves. When it is closed, the Sell page and the seller panel say so, and the server refuses new accounts.",
+        "good": [
+          "Sellers who already have an account sign in, confirm their email and finish their application as before.",
+          "Invitations to a store's team keep working.",
+          "Saving asks for your two-step code.",
+          "A change is in force at once and is kept in the audit log."
         ],
         "related": []
       },
