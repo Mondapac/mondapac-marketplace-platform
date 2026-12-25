@@ -46,10 +46,10 @@ const ATTEMPTS = 4;
 const LATEST_HOURS = 48;
 
 /**
- * The longest time between what a decision read and its write. Loyalty asks again after two minutes;
- * a try that stalled for so long must not give months after a later one refused them.
+ * How long one call may go on until it writes, however often it reads again. Loyalty asks again after
+ * two minutes; a call that stalled must not give months after a later one refused them.
  */
-const FRESH_SECONDS = 20;
+const CALL_SECONDS = 20;
 
 const between = (value: number, least: number, most: number): boolean =>
   Number.isInteger(value) && value >= least && value <= most;
@@ -149,7 +149,9 @@ export async function givePlanMonths(
     return refuse('memberships.buyer-gone');
   };
 
-  for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+  const deadline = deps.clock.now().add({ seconds: CALL_SECONDS });
+  const isLate = () => Temporal.Instant.compare(deps.clock.now(), deadline) > 0;
+  for (let attempt = 0; attempt < ATTEMPTS && !isLate(); attempt += 1) {
     const now = deps.clock.now();
     const read = await deps.unitOfWork.run<Read, never>(
       market,
@@ -220,8 +222,7 @@ export async function givePlanMonths(
       member.purchases,
     );
     const written = await deps.unitOfWork.run<null, 'conflict'>(market, async () => {
-      const latest = now.add({ seconds: FRESH_SECONDS });
-      if (Temporal.Instant.compare(deps.clock.now(), latest) > 0) return err('conflict');
+      if (isLate()) return err('conflict');
       const saved = await writeDecision(
         deps,
         market,

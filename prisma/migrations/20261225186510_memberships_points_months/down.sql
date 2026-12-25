@@ -5,8 +5,8 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- In the order in which the code writes them (the member first), so that a running write is waited for
--- and never deadlocks.
+-- In the order in which the code writes them (the member first), so that a running write is waited for.
+-- Only an admin's undo of a move reads the ways in first: if the two meet, one rolls back and is repeated.
 LOCK TABLE "memberships"."members", "memberships"."member_sources", "memberships"."member_changes"
   IN ACCESS EXCLUSIVE MODE;
 

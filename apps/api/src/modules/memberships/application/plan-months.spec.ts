@@ -277,20 +277,24 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     await evaluate();
     clock.advance(Temporal.Duration.from({ hours: 24 * 200 }));
     ledger.failure = 'unavailable';
-    expect(await offered('gold')).toEqual([false]);
-    expect(await give({ requestedAt: clock.now() })).toEqual(again('unavailable'));
+    expect(await offered('silver', 'gold')).toEqual([false, false]);
+    for (const key of ['silver', 'gold']) {
+      const order = { planId: planId(key), requestedAt: clock.now() };
+      expect(await give(order)).toEqual(again('unavailable'));
+    }
     expect(members.sources.filter(({ kind }) => kind === 'points')).toEqual([]);
   });
 
-  it('writes nothing on what it read long ago: the plan may be closed since', async () => {
+  it('writes nothing once the call took too long: a later one may have refused since', async () => {
     const existing = deps.peers.accounts.existing.bind(deps.peers.accounts);
     jest.spyOn(deps.peers.accounts, 'existing').mockImplementationOnce((...args) => {
       clock.advance(Temporal.Duration.from({ seconds: 21 }));
       setProgram('off');
       return existing(...args);
     });
-    expect(await give()).toEqual(refused('plan-closed'));
+    expect(await give()).toEqual(again('conflict'));
     expect(members.sources).toEqual([]);
+    expect(await give()).toEqual(refused('plan-closed'));
   });
 
   it('answers nothing about the months of another buyer', async () => {

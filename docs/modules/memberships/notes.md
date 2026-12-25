@@ -346,8 +346,8 @@ On the buyer site (`apps/web/src/account/club`):
 - **One redemption, one way in.** `member_sources.redemption_id` is unique per Market and is looked up
   before every check, so a repeat, also days later, answers the same way in whatever closed since. The
   member's version orders two redemptions at once: one gives, the other is refused.
-- **Not known is never a refusal.** A decision older than 20 seconds is read again before it is
-  written, so a stalled try does not give what a later one refused. Purchases, the account or the store that cannot be read answer
+- **Not known is never a refusal.** A call writes nothing 20 seconds after its start and
+  answers `retry: true`, so a stalled try does not give what a later one refused. Purchases, the account or the store that cannot be read answer
   `retry: true`; loyalty asks again.
 - **How long.** Whole calendar months in the program's zone, counted from the request, to the end of the
   last day (asked on 31 January: to the end of 28 February). They start when they are given. More than 48
