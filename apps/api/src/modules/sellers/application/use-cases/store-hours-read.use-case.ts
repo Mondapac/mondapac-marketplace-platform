@@ -46,7 +46,7 @@ export class StoreHoursRead extends UseCase<
     if (owner === null) return err({ code: 'access.denied' });
     const { unitOfWork, storeHours, storeHoursLimits, marketHours, revisions, clock } = this.deps;
     return guarded(context, 'sellers.store-hours-read.failed', async () => {
-      const limits = storeHoursLimits.limits(context.market);
+      const limits = await storeHoursLimits.limits(context);
       const market = await marketHours.read(context);
       if (limits === null || market === null) return err({ code: 'sellers.unavailable' });
       return unitOfWork.run<StoreHoursView, StoreHoursFailure>(

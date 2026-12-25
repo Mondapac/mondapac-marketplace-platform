@@ -410,7 +410,10 @@ export const orderingProviders: readonly FactoryProvider[] = [
       areas: ServiceAreaReader,
       settings: SettingsFacade,
     ): OrderingPolicy =>
-      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings)),
+      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings), {
+        read: async (context) =>
+          (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
+      }),
   },
   {
     provide: DELIVERY_METHOD_POLICY,

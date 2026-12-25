@@ -172,6 +172,8 @@ import { BlogAccessSystem } from './application/use-cases/blog-access-system.use
 import { BlogAccess } from './application/use-cases/blog-access.use-case';
 import { BlogAccessSetUseCase } from './application/use-cases/blog-access-set.use-case';
 import { ViewBlogAccessUseCase } from './application/use-cases/view-blog-access.use-case';
+import { ViewStoreHoursUseCase } from './application/use-cases/view-store-hours.use-case';
+import { AdminStoreHoursController } from './presentation/admin-store-hours.controller';
 import { BlogAccessController } from './presentation/blog-access.controller';
 import { BLOG_ACCESS_REPOSITORY } from './application/ports/blog-access.repository';
 import { AI_ACCESS_SETTING_REPOSITORY } from './application/ports/ai-access-setting.repository';
@@ -652,6 +654,7 @@ const REVIEW_DECISION_PORTS = {
     ReviewRegisterCheckController,
     ReviewDecisionController,
     BlogAccessController,
+    AdminStoreHoursController,
     CategoryProposalsSettingController,
     AiAccessSettingController,
     SellerOfferReviewFlagsController,
@@ -1591,6 +1594,7 @@ const REVIEW_DECISION_PORTS = {
     // Diet and allergen plan, decision P2: the allergens handled on site, read by catalog.
     useCaseProvider(HandledAllergens, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(HandledAllergensSystem, { unitOfWork: true, storeProfiles: true }),
+    useCaseProvider(ViewStoreHoursUseCase, STORE_SCHEDULE_PORTS),
     useCaseProvider(ViewBlogAccessUseCase, { unitOfWork: true, blogAccess: true }),
     useCaseProvider(BlogAccessSetUseCase, {
       unitOfWork: true,

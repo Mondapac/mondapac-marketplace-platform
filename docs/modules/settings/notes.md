@@ -152,9 +152,17 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   `settings.order-acceptance.view` (Viewer role, seed 40) and `.manage` (protected); every change
   spends a fresh two-step code (`settings.order-acceptance.change`).
 - `order-acceptance-store-hours` (`off`, `on`; default off; ADR-0064 decision 10, seller panel upgrade
-  PR 1.2): orders follow each store's own opening hours and status instead of the business hours. No
-  page shows or saves it before PR 1.7 (it is not in `ORDER_ACCEPTANCE_CODES`), and it goes on only
-  when every API and worker node runs PR 1.3. The facade answers it as `storeHoursEnabled`.
+  PR 1.2): orders follow each store's own opening hours and status instead of the business hours. It goes
+  on only when every API and worker node runs PR 1.3, FE-20261224-void-then-crash-committed-stock,
+  FE-20261224-unreadable-hours-unanswered-expiry and FE-20261225-order-for-later-needs-method (registered with PR 1.6) are closed,
+  and it was tried on the real API: the page asks before the save. A revert never switches it on. The
+  facade answers it as `storeHoursEnabled`.
+- The limits of stores' hours and status (PR 1.7), on the same page and routes: `store-hours-pause-max-hours`,
+  `store-hours-busy-steps` (ascending minutes, comma-separated), `store-hours-closed-days-max`,
+  `store-hours-pickup-days-ahead`, `store-hours-periods-per-day`, `store-hours-special-days`. Their initial value is
+  `sellers.storeHours` of the Market file. Special days times periods a day is at most 256, the rows one
+  audit entry holds (`too-many-special-periods`). `SettingsFacade.storeHoursLimits(context)` hands them to
+  `sellers` and `ordering`, strict: null when a value cannot be read.
 - `SettingsFacade.orderAcceptance(context)` hands all eleven to `ordering` (use case
   `settings.read-order-acceptance`, rule `system`, for the payment confirmation and the deadline
   jobs; its twin `settings.read-public-order-acceptance`, rule `anonymous`, for checkout and its

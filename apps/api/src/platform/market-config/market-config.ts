@@ -1209,7 +1209,8 @@ const registerLookupSchema = z.strictObject({
 
 /**
  * The limits of a store's opening hours and status (ADR-0064 decision 10). They are the Market's
- * starting values: the admin settings of these limits come with the seller panel upgrade, PR 1.7.
+ * starting values: an admin changes them in Settings > Orders > Order acceptance, within these same
+ * bounds (settings/domain/definitions.ts). `daysAheadMax` has no setting and is read from here.
  */
 const storeHoursLimitsSchema = z
   .strictObject({
@@ -1217,8 +1218,8 @@ const storeHoursLimitsSchema = z
     specialDaysMax: z.number().int().min(1).max(100),
     /** How far ahead a special day or a closing may lie. */
     daysAheadMax: z.number().int().min(30).max(800),
-    /** The longest busy time or pause. */
-    pauseMaxMinutes: z.number().int().min(30).max(10_080),
+    /** The longest busy time or pause; whole hours, as the admin setting holds it. */
+    pauseMaxMinutes: z.number().int().min(60).max(10_080).multipleOf(60),
     /** The extra preparation minutes a busy store may choose from, ascending. */
     busyStepsMinutes: z
       .array(z.number().int().min(5).max(240))

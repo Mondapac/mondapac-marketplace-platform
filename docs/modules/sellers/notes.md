@@ -88,7 +88,10 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   `nextWorkingDayEnd`: when the first later local date on which the store opens ends.
   `sellers.storeHours.pickupDaysAheadMax` of the Market file
   is how many local days ahead a closed store may open and still take a pickup.
-- **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
+- **Limits** are admin settings of the Market (Settings › Orders › Order acceptance, PR 1.7), read by the port
+  `StoreHoursLimitsPolicy` through `SettingsFacade.storeHoursLimits`; `sellers.storeHours` of the Market
+  file is only their initial value. `daysAheadMax` stays in the Market file. Unreadable limits refuse
+  the save, never guess. A new limit counts from the store's next save; nothing stored is cut.
 - **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
 - **Panel page (PR 1.4).** Settings › Store › Opening hours, `apps/seller/src/store-hours`. Own hours
   off sends `week: null`; special days in a row with the same hours and name are one row. The GET also
@@ -100,6 +103,17 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   once, apart from the page's save bar, and Close works only for the orders of the last preview.
 - **Not built here.** A change history for the page (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
   (FE-20261224-store-hours-default-roles).
+
+## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
+
+- **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key
+  `sellers.seller.view`, admins only): the switch, zone, week and Market week, special days ahead, status now,
+  closing, and `pauses` of the last 30 days. A seller without an approved file is `file.not-found`.
+- **Pauses** (`domain/store-pauses.ts`): the 30 days end now and count only time that has passed. `minutes` is
+  clock time; `openMinutes` is the part inside opening hours, by today's week, because old weeks are not
+  kept; a closing for days takes nothing off it. Busy time is not a pause. `more` says that the read stopped at its row limit and the totals are a minimum.
+- **Panel.** The "Opening hours" card on Selling & delivery (`apps/admin/src/sellers/store-hours-card.tsx`), read
+  only, on the store's clock, and shown with the switch off too, with a note. No card without an approved file.
 
 ## Status of the store: busy, paused, closed for days (ADR-0064; seller panel upgrade PR 1.1b, 2026-12-24)
 
