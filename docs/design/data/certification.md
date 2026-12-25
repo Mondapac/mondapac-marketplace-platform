@@ -712,15 +712,18 @@ a ciphertext under its own destroyable key (Hassan L5, decided 2026-10-08 by the
 | `state` | `text` | no | CHECK `pending`, `approved`, `rejected`, `withdrawn`, `superseded` |
 | `proposer_account_id` | `uuid` | no | C4 |
 | `proposed_at` | `timestamptz(6)` | no | |
-| `decided_by_account_id` | `uuid` | yes | C4. **CHECK `decided_by_account_id IS NULL OR decided_by_account_id <> proposer_account_id`**: a second admin (H1). CHECK `(state IN ('approved', 'rejected')) = (decided_by_account_id IS NOT NULL)` |
+| `decided_by_account_id` | `uuid` | yes | C4. **CHECK `decided_by_account_id IS NULL OR decided_by_account_id <> proposer_account_id OR decision_mode = 'single-admin'`**: a second admin (H1), except a single-admin decision (below). CHECK `(state IN ('approved', 'rejected')) = (decided_by_account_id IS NOT NULL)` |
 | `decided_at` | `timestamptz(6)` | yes | CHECK `(state = 'pending') = (decided_at IS NULL)` |
 | `change_reason_ciphertext` | `text` | yes | As 3.2 (≤ 500 characters in plaintext, CE8) |
+| `decision_mode` | `text` | no | Default `second-admin`. CHECK `second-admin`, `single-admin`. **CHECK: `single-admin` only for `state = 'approved'`, `subject_kind IN ('type-creation', 'type-reactivation')` and `decided_by_account_id = proposer_account_id`** (certificates PR 0.1) |
+| `decision_reason_ciphertext` | `text` | yes | The reason of a single-admin decision, under the proposal's own key with its own label. CHECK `(decision_mode = 'single-admin') = (… IS NOT NULL)` |
 | `version`, `created_at` | | no | |
 
 - **Partial unique `(market_id, subject_kind, subject_id) WHERE state = 'pending'`**: one pending
   proposal per subject (D 7.6); a second save is refused (`review.proposal-pending`) by the insert's
   `P2002`, never read-then-insert.
-- Grants `SELECT, INSERT, UPDATE (state, decided_by_account_id, decided_at, version)`: the proposal
+- Grants `SELECT, INSERT, UPDATE (state, decided_by_account_id, decided_at, decision_mode,
+  decision_reason_ciphertext, version)`: the proposal
   content never changes. The diff the read shape shows (D 7.6) is computed from the two revisions,
   not stored.
 - **The proposer is the author of the proposed revision** (Hassan L-b). No foreign key can say it,
@@ -731,6 +734,20 @@ a ciphertext under its own destroyable key (Hassan L5, decided 2026-10-08 by the
 - The published pointer of the type or policy moves, and the issuer becomes `active`, only in the
   approving unit (the aggregate, 6). The revision row itself exists from the save and is
   insert-only; an unapproved revision is simply never pointed at.
+
+#### 3.20.1 `type_approval_rules` (certificates PR 0.1)
+
+The Market's rule "New certificate types need a second admin": `market_id` (PK), `tenant_id`,
+`second_admin_required`, `version`, `updated_at`, `updated_by_account_id`. No row means a second
+admin is needed, so a Market is closed until an admin opens it. One row per Market, read by its key.
+Not the `certification` area of system-requests' `policy_areas`.
+
+Migration `20261225141000_certification_single_admin_activation` is expand only. Its `down.sql`
+deletes the `single-admin` proposals, because the old CHECK refuses them and a decided proposal is
+frozen; the types they activated stay active and the audit log keeps each decision.
+The reasons and the Market's rule are lost, so before a `down` on a real environment count these rows
+and note the number:
+`SELECT count(*) FROM certification.relaxation_proposals WHERE decision_mode = 'single-admin'`.
 
 ### 3.21 AI outputs (slices 16 and 17; outline only)
 
@@ -1079,7 +1096,8 @@ the expected map of the privilege test changed in the same PR. `GRANT USAGE ON S
 | `product_certifications` | `SELECT, INSERT, UPDATE` | Never (a draft is rejected, not deleted: Q-C2) | |
 | `uploaded_documents` | `SELECT, INSERT, DELETE` as built (PR 382): **no UPDATE** until the scanner package, which then adds a column-level `UPDATE (state, refusal_code, media_type, page_count, clean_sha256, version)` (6.1); the full `UPDATE` of this row is not granted | 4 (draft area only; the guard trigger refuses promoted rows) | The set-once guard still protects identity columns for the owner role |
 | `issuer_requests` | `SELECT, INSERT`, `UPDATE (state, answer_reason_code, issuer_id, answered_at, answered_by_account_id, version)` | Never | Typed name immutable |
-| `relaxation_proposals` | `SELECT, INSERT`, `UPDATE (state, decided_by_account_id, decided_at, version)` | Never | 3.20 |
+| `relaxation_proposals` | `SELECT, INSERT`, `UPDATE (state, decided_by_account_id, decided_at, decision_mode, decision_reason_ciphertext, version)` | Never | 3.20 |
+| `type_approval_rules` | `SELECT, INSERT`, `UPDATE (second_admin_required, version, updated_at, updated_by_account_id)` | Never | 3.20.1 |
 | `claim_basis_policies` | `SELECT, INSERT`, `UPDATE (published_revision_id, version)` | Never | |
 | `platform_subjects` | `SELECT, INSERT` | Never | 3.22; the id never changes or goes |
 | `retired_category_flags` | `SELECT, INSERT`, `UPDATE (cleared_at, cleared_by_account_id)` | Never | |

@@ -111,6 +111,44 @@ Deviations:
 - The badge artwork list is configuration, not a domain constant, so artwork names are not literals
   in core code.
 
+## One admin creates or reactivates a type (certificates build PR 0.1, 2026-12-24)
+
+Owner decision of 24 December 2026: with one admin in the team nobody could approve a new type. A
+Market can now let the proposer approve alone, for a new type and for the reactivation of a type,
+and for nothing else.
+
+- **The rule.** `GET` and `PUT certification/admin/type-approval-rule`:
+  `{ secondAdminRequired, version, updatedAt, updatedBy }`. On (version 0, no row) until an admin
+  changes it. Reading needs `certification.type.view`, changing `certification.type.edit`, the version
+  read and a two-step code (`certification.type-approval-rule.change`), in both directions. Audited as
+  `certification.type-approval-rule.changed`. A save that changes nothing needs no code. It is not
+  the `certification` area of Approval rules, which reviews an edit after it is published.
+- **The approval.** Same routes as a second admin's: `POST types/:typeId/creations/:proposalId/approve`
+  and `.../reactivations/:proposalId/approve`, body `{ version, reason }`. For the proposer the
+  reason is required (400 `reason`/`required`); for a second admin it is refused
+  (`reason`/`not-expected`), so nobody believes it was stored.
+- **The code.** Action `certification.type.self-approve`, `subjectBound`. The subject is
+  `<type id>:<proposal id>:<proposal version>`. The proposal id is there because an edited proposal
+  is a new row that starts at version 1 again: with the type and version alone, a code given for the
+  first text would open the edited one. The panel does not build it: the type read returns
+  `selfApproval: { actionKey, subject }` on the pending proposal when the reader may approve alone,
+  otherwise null.
+- **Order in the unit** (`approve-type-proposal.ts`): rule, version and base revision, reason, type
+  row, proposal row, then the code, whose subject is built from the stored proposal. Any refusal
+  rolls the unit back, so a stale version never costs a code.
+- **Every other subject** (type relaxation, claim policy, issuer reactivation) still goes through
+  `closeProposal`, and product certificates through their own rule: the proposer is refused
+  whatever the setting says. The CHECK `relaxation_proposals_single_admin_check` says the same.
+- **Audit.** `certification.type.created` and `.reactivation-approved` now name the type (target), the
+  proposal id and version, `decisionMode`, whether a reason was given, and the session and time of
+  the code (null for a second admin).
+- **A race that is accepted.** An approval reads the rule without locking it: if an admin turns the
+  rule back on at that moment, an approval already running may be stored just after it.
+- **Release.** An API node of the release before ignores the rule and keeps refusing the proposer.
+- Postponed: showing the decision and its reason on the type page
+  (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
+  (`FE-20261224-type-rule-change-notice`).
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.

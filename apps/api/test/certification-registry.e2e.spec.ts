@@ -17,6 +17,7 @@ import { CLOCK } from '../src/platform/clock/clock.module';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
+import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
 import { MemoryOutbox } from './support/certification-fakes';
 import { FakeRegistryCipher, MemoryRegistry } from './support/certification-registry-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
@@ -80,6 +81,9 @@ describe('certification registry routes over HTTP (integration)', () => {
           .useValue(clock)
           .overrideProvider(OUTBOX_WRITER)
           .useValue(outbox)
+          // Rolls the registry back when a use case refuses, as a transaction does.
+          .overrideProvider(UNIT_OF_WORK)
+          .useValue(registry.unitOfWork)
           .overrideProvider(CERTIFICATION_REGISTRY_REPOSITORY)
           .useValue(registry)
           .overrideProvider(REGISTRY_CIPHER)
@@ -396,6 +400,101 @@ describe('certification registry routes over HTTP (integration)', () => {
         'certification.relaxation-proposed.v1',
         'certification.certification-type-activated.v1',
       ]);
+    }, 30_000);
+
+    it('lets one admin reactivate a type once the rule is off, with a reason and a code (certificates 0.1)', async () => {
+      await boot();
+      await seeded(code);
+      const a = sessionOf(code, EDITOR_A, 15);
+      const session = id<'Session'>(0xf600 + 15);
+      const prove = (action: string, subject?: string) => {
+        const key = `${code}|${session}|${action}`;
+        fakes.stepUpProofs.set(key, clock.now());
+        if (subject === undefined) fakes.stepUpSubjects.delete(key);
+        else fakes.stepUpSubjects.set(key, subject);
+      };
+      fakes.factors.set(EDITOR_A, {
+        id: id<'SecondFactor'>(0xf301),
+        marketId: code as AccountState['marketId'],
+        accountId: EDITOR_A,
+        state: 'active',
+        secretCiphertext: 'sealed',
+        pendingSecretCiphertext: null,
+        lastAcceptedStep: null,
+        activatedAt: START,
+        lockedAt: null,
+        createdAt: START,
+        recoveryCodes: Array.from({ length: 10 }, (_, index) => ({
+          position: index + 1,
+          codeHash: new Uint8Array(32).fill(index + 1),
+          usedAt: null,
+        })),
+        version: 1,
+      });
+      const rule = '/certification/admin/type-approval-rule';
+
+      // The rule: any type viewer reads it; a change takes the edit key, the CSRF token and a code.
+      const viewer = sessionOf(code, VIEWER, 16);
+      expect((await http().get(rule).set(viewer).expect(200)).body).toEqual({
+        secondAdminRequired: true,
+        version: 0,
+        updatedAt: null,
+        updatedBy: null,
+      });
+      const off = { secondAdminRequired: false, version: 0 };
+      await http().put(rule).set(viewer).send(off).expect(403);
+      await http()
+        .put(rule)
+        .set({ ...a, 'x-csrf-token': 'not-the-token' })
+        .send(off)
+        .expect(403);
+      await http()
+        .put(rule)
+        .set(a)
+        .send({ ...off, reason: 'x' })
+        .expect(400);
+      const asked = await http().put(rule).set(a).send(off).expect(403);
+      expect(asked.body).toMatchObject({
+        code: 'second-factor.required',
+        details: { actionKey: 'certification.type-approval-rule.change' },
+      });
+      prove('certification.type-approval-rule.change');
+      const saved = await http().put(rule).set(a).send(off).expect(200);
+      expect(saved.body).toMatchObject({ secondAdminRequired: false, version: 1 });
+      prove('certification.type-approval-rule.change');
+      await http().put(rule).set(a).send({ secondAdminRequired: true, version: 0 }).expect(409);
+
+      // The reactivation, by its own proposer.
+      await http().post(`${types}/${TYPE}/deactivate`).set(a).send({ version: 1 }).expect(200);
+      const waiting = await http()
+        .post(`${types}/${TYPE}/reactivation`)
+        .set(a)
+        .send({ version: 2 })
+        .expect(200);
+      const { proposalId } = waiting.body as { proposalId: string };
+      const approve = `${types}/${TYPE}/reactivations/${proposalId}/approve`;
+      const read = await http().get(`${types}/${TYPE}`).set(a).expect(200);
+      const { selfApproval } = (
+        read.body as {
+          pendingReactivation: { selfApproval: { actionKey: string; subject: string } };
+        }
+      ).pendingReactivation;
+      expect(selfApproval).toEqual({
+        actionKey: 'certification.type.self-approve',
+        subject: `${TYPE}:${proposalId}:1`,
+      });
+      await http().post(approve).set(a).send({ version: 1 }).expect(400);
+      const send = { version: 1, reason: 'Canary-Reason-7Q' };
+      prove(selfApproval.actionKey, `${TYPE}:${proposalId}:2`);
+      const refused = await http().post(approve).set(a).send(send).expect(403);
+      expect(refused.body).toMatchObject({
+        code: 'second-factor.required',
+        details: { actionKey: selfApproval.actionKey },
+      });
+      prove(selfApproval.actionKey, selfApproval.subject);
+      const approved = await http().post(approve).set(a).send(send).expect(200);
+      expect(approved.body).toMatchObject({ status: 'active', typeVersion: 3 });
+      expect(logged.join('')).not.toContain('Canary-Reason-7Q');
     }, 30_000);
 
     it('asks for a note on a published type revision while area certification is reviewed', async () => {

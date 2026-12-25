@@ -671,3 +671,12 @@ reviewed under the revision it was sent with, and a certificate already approved
 Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
 opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
 export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".
+
+### Change log: one admin may create or reactivate a type (2026-12-24)
+
+Owner decision (24 December 2026, Q2 of the certificate structure design). H1 changes for two subjects
+only: while the Market's new rule "New certificate types need a second admin" is off (default on),
+the admin who proposed a new type or a type's reactivation may approve it alone, with a reason and
+a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
+reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
+admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.

@@ -552,6 +552,7 @@ certificate; manufacturer's certificate; seller's claim; confirmed with the issu
 | `change.product-changed · coverage.revision` | The product changed after this certificate was approved. Review the certificate again. · Covers product revision {revision} |
 | `review.check.history · latest` | Earlier results · Latest result |
 | `change.pending.title · body · by · approve · reject · withdraw · own` | Waiting for a second admin · This change isn't live yet. The current settings stay in force. · Proposed by {name} on {date} · Approve change · Reject change · Withdraw proposal · Another admin has to decide this. |
+| `change.pending` for the proposer of a new type or a reactivation, while "New certificate types need a second admin" is off (certificates PR 0.1; screens in PR 0.2) | Approve is offered to the proposer and asks for a reason, then a two-step code |
 | `change.relaxing.notice · types.mode.locked` | This change needs a second admin. It isn't live yet. · To change this, add a new type. |
 | `error.file.malware · scan-failed` | We didn't accept this file because it may be unsafe. Try a different file. · We couldn't check this file. Try uploading it again. |
 | `error.file.too-large · too-many-pages` | This file is larger than {maxSize}. Try a smaller file or a lower-quality photo. · This PDF has more than {maxPages} pages. Split it into smaller files. |

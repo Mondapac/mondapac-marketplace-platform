@@ -14,6 +14,8 @@ import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  RULE_OFF,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -155,6 +157,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
     const catalog = new FakeCatalogReferences();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher,
       audit,
@@ -316,6 +319,8 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
 
     it('holds a relaxing revision for a second admin, never the requester (H1)', async () => {
       const r = rig();
+      // The Market's type approval rule never reaches this subject: off, the refusal is the same.
+      r.registry.state.rules.set(market.marketId, RULE_OFF);
       const author = r.admin();
       const saved = await unwrap(
         r.types.save.execute(author, {
@@ -804,6 +809,8 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
 
     it('reactivates a closed issuer only with a new reference and a second admin (H1)', async () => {
       const r = rig();
+      // The Market's type approval rule never reaches this subject: off, the refusal is the same.
+      r.registry.state.rules.set(market.marketId, RULE_OFF);
       const issuerId = await activeIssuer(r, r.admin());
       await unwrap(r.issuers.closeToNew.execute(r.admin(), { issuerId, version: 2 }));
       const requester = r.admin();

@@ -301,7 +301,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'certification.relaxation_proposals': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'state', 'version'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'decision_mode',
+        'decision_reason_ciphertext',
+        'state',
+        'version',
+      ],
+    },
+    // The Market's rule "New certificate types need a second admin": written on its first change,
+    // never deleted.
+    'certification.type_approval_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['second_admin_required', 'updated_at', 'updated_by_account_id', 'version'],
     },
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
