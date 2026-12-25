@@ -28,15 +28,20 @@ import {
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
 import { ExportTranslations } from '../application/use-cases/export-translations.use-case';
 import { ImportTranslations } from '../application/use-cases/import-translations.use-case';
+import { ListTranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
 import { ListTranslations } from '../application/use-cases/list-translations.use-case';
 import { ListTranslationsToApprove } from '../application/use-cases/list-translations-to-approve.use-case';
 import { SaveTranslation } from '../application/use-cases/save-translation.use-case';
 import { ViewTranslationCoverage } from '../application/use-cases/view-translation-coverage.use-case';
+import { KEY_KINDS } from '../domain/translation';
 import { closedBody, closedQuery, refusal } from './http-answers';
 import {
   ApproveTranslationRequest,
   coverageBody,
+  exportInput,
+  filePartsBody,
   ImportTranslationsRequest,
+  TranslationFilePartsBody,
   TranslationImportReportBody,
   listBody,
   LIST_QUERY_KEYS,
@@ -89,6 +94,7 @@ export class AdminTranslationsController {
     private readonly coverage: ViewTranslationCoverage,
     private readonly save: SaveTranslation,
     private readonly approve: ApproveTranslation,
+    private readonly fileParts: ListTranslationFileParts,
     private readonly exportFile: ExportTranslations,
     private readonly importFile: ImportTranslations,
   ) {}
@@ -149,29 +155,62 @@ export class AdminTranslationsController {
     return listBody(result.value);
   }
 
+  @Get('file-parts')
+  @ApiOperation({
+    summary: 'The parts a translator file can be made for (admin)',
+    description:
+      'Needs languages.translation.edit. Per kind (where the text is shown) and area: how many ' +
+      'active texts it holds. maxRows is the most one file takes.',
+  })
+  @ApiOkResponse({ type: TranslationFilePartsBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async listFileParts(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TranslationFilePartsBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.fileParts.execute(context, {});
+    logRoute(
+      this.#logger,
+      'languages.list-translation-file-parts-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return filePartsBody(result.value);
+  }
+
   @Get('export')
   @ApiOperation({
-    summary: 'Download the translator file of one language (admin)',
+    summary: 'Download a translator file of one language (admin)',
     description:
-      'Needs languages.translation.edit. Query: language (required, not the default language). ' +
+      'Needs languages.translation.edit. Query: language (required, not the default language), ' +
+      'kind and area (one part of the texts; all of them when left out) and part (which file, from ' +
+      '1). A file holds at most 5,000 texts: a larger choice without part is batch.too-large. ' +
       'An XLSX attachment: a sheet named after the language with one row per active key (columns ' +
       '# Type Key English Notes <Language> Fingerprint Status), then a Read me sheet. Every cell is ' +
       'text; a text that a spreadsheet would run as a formula starts with a quote that the import ' +
       'takes off.',
   })
   @ApiQuery({ name: 'language', required: true })
+  @ApiQuery({ name: 'kind', required: false, enum: KEY_KINDS })
+  @ApiQuery({ name: 'area', required: false })
+  @ApiQuery({ name: 'part', required: false })
   @ApiOkResponse({ description: 'An .xlsx file, as an attachment' })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
+  @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max, total)' })
   async downloadFile(
     @Call() context: CallContext,
     @Query() query: Record<string, unknown>,
     @Res() response: Response,
   ): Promise<void> {
-    const unknownQuery = closedQuery(query, ['language']);
-    const result = unknownQuery === null ? await this.exportFile.execute(context, query) : null;
+    const unknownQuery = closedQuery(query, ['language', 'kind', 'area', 'part']);
+    const result =
+      unknownQuery === null ? await this.exportFile.execute(context, exportInput(query)) : null;
     logRoute(
       this.#logger,
       'languages.export-translations-route',
@@ -366,9 +405,10 @@ export class AdminTranslationsController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, jsonOf(body), ['language', 'data', 'asDraft', 'dryRun']);
+    const sent = jsonOf(body);
+    const invalid = closedBody(request, sent, ['language', 'data', 'asDraft', 'dryRun']);
     if (invalid !== null) throw invalid;
-    const result = await this.importFile.execute(context, jsonOf(body) as Record<string, unknown>);
+    const result = await this.importFile.execute(context, sent as Record<string, unknown>);
     logRoute(
       this.#logger,
       'languages.import-translations-route',

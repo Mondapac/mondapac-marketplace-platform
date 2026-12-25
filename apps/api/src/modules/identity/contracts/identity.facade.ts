@@ -378,6 +378,17 @@ export interface IdentityFacade {
   ): Promise<Result<CustomerAccountRef | null, CustomerAccountOfFailure>>;
 
   /**
+   * Whether a customer account is gone from `context.market` (erased), for an admin flow that must
+   * undo what it just wrote when the account was deleted meanwhile. A disabled account is not gone.
+   * A boolean only. Rule `own-resources`; a platform admin that is not acting as a seller, any other
+   * caller `access.denied`. A failed read is `access.unavailable`. Not exposed over HTTP.
+   */
+  customerAccountErased(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, CustomerAccountOfFailure>>;
+
+  /**
    * Whether this customer account has the sign-in address of the admin who asks: one person with
    * both accounts (marketing PR 1.4: nobody gives a coupon to themselves). The admin is the
    * session's. Rule `own-resources`; an admin session only, any other caller `access.denied`. A

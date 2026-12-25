@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatMoney } from '../format/money.ts';
+import { formatNumber } from '../format/number.ts';
 import { Icon, categoryIcon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { heat } from '../seller/rings.tsx';
@@ -53,7 +54,7 @@ export function StoreCard({
             >
               <i style={{ background: heat(ratings.satisfaction) }} />
               {t('satisfaction', { value: ratings.satisfaction })}
-              <small className="num">({ratings.count})</small>
+              <small className="num">({formatNumber(ratings.count, locale)})</small>
             </p>
           ) : null}
         </div>

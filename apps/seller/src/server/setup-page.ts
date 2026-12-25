@@ -11,6 +11,8 @@ export type SetupPage =
       readonly file: MyFile;
       readonly descriptors: FormDescriptors;
     }
+  /** The worker has not created the seller's file yet (right after the email is confirmed). */
+  | { readonly kind: 'preparing'; readonly session: SellerSession }
   | { readonly kind: 'unavailable'; readonly session: SellerSession | null };
 
 /**
@@ -27,6 +29,9 @@ export async function loadSetupPage(): Promise<SetupPage> {
     serverGet<FormDescriptors>('sellers/my-file/form-descriptors'),
   ]);
   if (file.kind === 'signed-out' || descriptors.kind === 'signed-out') redirect('/session-ended');
+  if (file.kind === 'not-found' && file.code === 'file.not-found') {
+    return { kind: 'preparing', session };
+  }
   if (file.kind !== 'ok' || descriptors.kind !== 'ok') return { kind: 'unavailable', session };
   return { kind: 'ok', session, file: file.body, descriptors: descriptors.body };
 }

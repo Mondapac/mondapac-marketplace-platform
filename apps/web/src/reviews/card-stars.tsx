@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { formatNumber } from '../format/number.ts';
 import { cardRatingOf } from './card-ratings.ts';
 import { averageOf, type CardRating } from './reviews-model.ts';
 import { Stars } from './stars.tsx';
@@ -29,7 +30,7 @@ export function CardStars({ productId }: { readonly productId: string }) {
     <div className="rv-cardline">
       <Stars value={rating.averageTimes100 / 100} label={t('average-label', { average })} />
       <span className="num" aria-label={t('card-count', { count: rating.count })}>
-        {average} ({rating.count})
+        {average} ({formatNumber(rating.count, locale)})
       </span>
     </div>
   );

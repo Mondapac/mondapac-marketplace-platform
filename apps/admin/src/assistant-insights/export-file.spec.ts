@@ -15,7 +15,15 @@ describe('export file', () => {
   });
 
   it('keeps buyer text from running as a formula in a spreadsheet', () => {
-    for (const evil of ['=HYPERLINK("http://x")', '+1+1', '-2', '@SUM(A1)', '\tx']) {
+    for (const evil of [
+      '=HYPERLINK("http://x")',
+      '+1+1',
+      '-2',
+      '@SUM(A1)',
+      '\tx',
+      ' =1+1',
+      '＝1+1',
+    ]) {
       expect(safeText(evil).startsWith("'")).toBe(true);
     }
     expect(safeText('kangaroo')).toBe('kangaroo');

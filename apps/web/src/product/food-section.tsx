@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { formatNumber } from '../format/number.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { Collapsible } from './collapsible.tsx';
@@ -48,10 +49,10 @@ const unitOf = (nutrient: Nutrient): 'kj' | 'mg' | 'g' =>
 function useNumber() {
   const locale = useLocale();
   return (value: number, unit: 'kj' | 'mg' | 'g' | 'cal' | 'size') =>
-    new Intl.NumberFormat(locale, {
+    formatNumber(value, locale, {
       minimumFractionDigits: unit === 'g' ? 1 : 0,
       maximumFractionDigits: unit === 'g' || unit === 'size' ? 1 : 0,
-    }).format(value);
+    });
 }
 
 /** A code as words ("tree-nut" → "Tree nut"), when the vocabulary has no name for it. */

@@ -201,7 +201,52 @@
     "promotions": "Promotions",
     "coupons": "Coupons",
     "buyer-referral": "Buyer referral",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "automatic-emails": "Automatic emails"
+  },
+  "automatic-emails": {
+    "title": "Automatic emails",
+    "card": "Emails that go out by themselves",
+    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
+    "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
+    "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
+    "view-only": "You can see this page, but not change it.",
+    "no-access": "You do not have access to this page.",
+    "unavailable": "The automatic emails could not be read. Try again.",
+    "weekly-limit": "{count, number} not sent: two emails in that week already",
+    "on": "On",
+    "off": "Off",
+    "changed": "{who}, {when}",
+    "col": {
+      "email": "Email",
+      "state": "State",
+      "sent": "Sent in the last {days, number} days"
+    },
+    "email": {
+      "welcome": {
+        "name": "Welcome",
+        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
+      },
+      "coupon-ending": {
+        "name": "Coupon ends soon",
+        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
+      },
+      "win-back": {
+        "name": "It has been a while",
+        "when": "60 to 67 days after the last paid order. It has no coupon."
+      }
+    },
+    "done": {
+      "on": "{name} is on",
+      "off": "{name} is off"
+    },
+    "problem": {
+      "changed": "Another admin changed this first. The page now shows the latest.",
+      "network": "There is no connection. Nothing was changed.",
+      "denied": "You are not allowed to do this.",
+      "generic": "Something went wrong. Check the switch and try again."
+    }
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -29900,9 +29945,29 @@
         "good": [
           "Keys with the same English text and the same translation are one row; the Uses column counts them, and saving writes the translation for all of them.",
           "Click a translation to edit it. Enter saves and moves down, Tab saves and moves to the next empty text, Esc cancels.",
-          "A text with a claim word (halal, allergens, gluten free…) or legal wording waits for a second person; the English shows meanwhile."
+          "A text with a claim word (halal, allergens, gluten free…) or legal wording waits for a second person; the English shows meanwhile.",
+          "Translator file, at the top right, downloads the texts of one area as an Excel file and takes the filled-in file back."
         ],
         "related": [
+          {
+            "label": "Languages",
+            "href": "/settings/languages"
+          }
+        ]
+      },
+      "content-translations-import": {
+        "title": "Upload a translator file",
+        "about": "Take back the Excel file a translator filled in. You see what it would do before anything is saved.",
+        "good": [
+          "A row whose English changed after the file was made is refused, so an old translation never sits beside new English.",
+          "Refused rows are left out and listed with the reason. The other rows can still be saved.",
+          "Rows without a translation are skipped; they never remove a saved text."
+        ],
+        "related": [
+          {
+            "label": "Translations",
+            "href": "/content/translations"
+          },
           {
             "label": "Languages",
             "href": "/settings/languages"
@@ -31008,6 +31073,20 @@
             "label": "Promotion rules",
             "href": "/settings/promotions"
           }
+        ]
+      },
+      "automatic-emails": {
+        "title": "Automatic emails",
+        "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
+        "good": [
+          "They go only to customers who agreed to offers by email.",
+          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A small part of the customers is left out of each email, so that its effect can be measured later.",
+          "Switching one on asks for a two-step code. Switching one off does not."
+        ],
+        "related": [
+          { "label": "Campaigns", "href": "/campaigns" },
+          { "label": "Coupons", "href": "/coupons" }
         ]
       },
       "campaigns": {
@@ -33470,13 +33549,13 @@
       "text-bidi-control": "The text holds a hidden direction mark. Remove it.",
       "icu-syntax": "The braces do not match. Check every { and }.",
       "icu-source-invalid": "The English text could not be read.",
-      "icu-placeholder-missing": "Missing placeholder {name}.",
-      "icu-placeholder-extra": "Unknown placeholder {name}.",
-      "icu-placeholder-type": "Placeholder {name} has the wrong kind.",
-      "icu-select-branches": "The choices of {name} do not match the English.",
-      "icu-plural-forms": "The plural forms of {name} do not fit this language.",
-      "icu-tags": "The tags do not match the English: {name}.",
-      "claim-new-claim": "The translation makes a claim ({name}) that the English does not make.",
+      "icu-placeholder-missing": "Missing placeholder “{name}”.",
+      "icu-placeholder-extra": "Unknown placeholder “{name}”.",
+      "icu-placeholder-type": "Placeholder “{name}” has the wrong kind.",
+      "icu-select-branches": "The choices of “{name}” do not match the English.",
+      "icu-plural-forms": "The plural forms of “{name}” do not fit this language.",
+      "icu-tags": "The tags do not match the English: “{name}”.",
+      "claim-new-claim": "The translation makes a claim that the English does not make.",
       "claim-check-unavailable": "The claim check is not available. Try again shortly."
     },
     "approve": {
@@ -33621,6 +33700,129 @@
       },
       "no-access": "You can't see translations.",
       "title": "Translations"
+    },
+    "file": {
+      "menu": "Translator file",
+      "download": "Download translator file…",
+      "upload": "Upload translator file…",
+      "dialog": {
+        "title": "Download the {language} translator file",
+        "body": "An Excel file for the translator, with the English and the {language} texts saved now. When the translator has filled it in, upload it from Translator file › Upload translator file.",
+        "loading": "Counting the texts…",
+        "load-failed": "The texts could not be counted.",
+        "retry": "Try again",
+        "nothing": "There are no texts to put in a file yet.",
+        "where": "Where",
+        "area": "Area",
+        "all-areas": "All areas ({count, plural, one {# text} other {# texts}})",
+        "one-area": "{area} ({count, plural, one {# text} other {# texts}})",
+        "file": "File",
+        "file-n": "File {n} of {count}",
+        "file-help": "One file holds at most {max, number} texts, so this part is {count} files. Download them one by one.",
+        "cancel": "Cancel",
+        "confirm": "Download",
+        "done": "File downloaded",
+        "error": {
+          "denied": "Your role cannot download this file, or you are signed out. Reload the page.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "next": "File {n} is downloaded. File {next} is next."
+      },
+      "title": "Upload a translator file",
+      "no-access": "Your role cannot upload translations.",
+      "back": "Translations",
+      "choose": {
+        "title": "Choose the {language} file",
+        "sub": "Use the file you downloaded from Translations, filled in by the translator. It is checked first; nothing is saved until you confirm.",
+        "button": "Choose a file",
+        "another": "Choose another file",
+        "limits": "XLSX, up to {size} MB and 5,000 rows, without formulas."
+      },
+      "checking": "Checking {name}…",
+      "saving": "Saving. A large file can take a minute. Keep this page open.",
+      "check-again": "Check the file again",
+      "announce": {
+        "checking": "Checking the file"
+      },
+      "rows": "{count, plural, one {# row read} other {# rows read}}",
+      "result": {
+        "ready": "Every row passed the checks. {count, plural, one {# text is} other {# texts are}} ready to save. Nothing is saved yet.",
+        "some": "{count, plural, one {# text is} other {# texts are}} ready to save. {refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
+        "nothing": "This file has nothing to save.",
+        "saved": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}}",
+        "saved-some": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}} {refused, plural, one {# row was} other {# rows were}} refused and not saved."
+      },
+      "tile": {
+        "done": "Done",
+        "approval": "Need second approval",
+        "approval-note": "Claims, legal and other sensitive texts",
+        "drafts": "Drafts",
+        "same": "No change",
+        "same-note": "{count, plural, one {# row has no translation} other {# rows have no translation}}",
+        "refused": "Refused"
+      },
+      "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
+      "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
+      "confirms": "{count, plural, one {# text is} other {# texts are}} the same as the saved draft or older translation, and will be saved again.",
+      "confirmed": "{count, plural, one {# text was} other {# texts were}} the same as the saved draft or older translation, and saved again.",
+      "mode": {
+        "legend": "Save the texts as",
+        "use": "Finished translations",
+        "use-help": "A person has checked them. Claims, legal and other sensitive texts still wait for a second person.",
+        "draft": "Drafts",
+        "draft-help": "To check later in the list. English is shown for a draft."
+      },
+      "save": "Save {count, plural, one {# text} other {# texts}}…",
+      "open-list": "Open Translations",
+      "confirm": {
+        "title": "Save {count, plural, one {# {language} text?} other {# {language} texts?}}",
+        "cancel": "Cancel",
+        "save": "Save",
+        "draft": "The texts are saved as drafts. English is shown for them until someone finishes them in the list.",
+        "published": "The finished texts are live within seconds. Texts that need a second approval show in English until then, even if a translation is live now.",
+        "unpublished": "{language} is not published, so the texts are not live yet."
+      },
+      "refused": {
+        "caption": "Refused rows",
+        "row": "Row",
+        "key": "Key",
+        "no-key": "No key",
+        "reason": "Reason",
+        "showing": "{shown, number} of {count, plural, one {# refused row} other {# refused rows}}",
+        "download": "Download refused rows",
+        "code": {
+          "unknown-key": "This text is not used any more, or the key was changed in the file.",
+          "english-changed": "The English changed after the file was made. Download a new file for this text.",
+          "duplicate-key": "This key is in the file more than once. The first row counts.",
+          "incomplete-row": "The key or the fingerprint is missing. Do not change those columns.",
+          "rejected": "The text did not pass the checks.",
+          "conflict": "Someone changed this text during the upload. Upload the file again."
+        },
+        "showing-first": "The first {shown, number} of {count, number} refused rows. Fix these and upload the file again to see the rest.",
+        "download-first": "Download these {shown, number} rows"
+      },
+      "problem": {
+        "too-large": "The file is too large. It can be at most {size} MB.",
+        "not-xlsx": "This is not an XLSX file. Save it as an Excel workbook (.xlsx) and try again.",
+        "no-rows": "The file has no rows.",
+        "sheet": "The file has no {language} sheet. It may be the file of another language, or the sheet was renamed.",
+        "formula": "The file holds a formula. Replace it with plain text and try again.",
+        "formula-row": "Row {row} holds a formula. Replace it with plain text and try again.",
+        "cell": "A cell of the file is too long.",
+        "rows": "The file has more than 5,000 rows. Split it and upload the parts one by one.",
+        "columns": "These columns are missing or are there twice: {columns}. Use the file you downloaded and keep its header row.",
+        "unreadable": "The file could not be read. Open it, save it again as XLSX and try again.",
+        "language": "{language} is no longer in this Market.",
+        "busy": "Other files are being checked right now.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "denied": "Your role cannot upload translations.",
+        "unavailable": "The file could not be checked. Nothing was saved.",
+        "stopped": "The upload stopped before the end. Some texts may be saved already. Checking again shows what is left.",
+        "unpacked": "The file is too large once it is unpacked. Remove pictures and extra sheets and try again.",
+        "many-columns": "The file has too many columns. Use the file you downloaded and add no columns.",
+        "cell-row": "A cell in row {row} is too long."
+      },
+      "new-claims": "{count, plural, one {# panel text has} other {# panel texts have}} a claim word that the English does not have. Check {count, plural, one {it} other {them}} in the list."
     }
   },
   "blocked-words": {
@@ -35709,6 +35911,7 @@
         "FAILED": "Not paid"
       },
       "failure": {
+        "promotions-account-deleted": "The customer’s account was deleted.",
         "wallet-disabled": "Store credit is off in this market.",
         "wallet-account-not-active": "The customer’s account is not active.",
         "wallet-frozen": "The customer’s wallet is frozen.",

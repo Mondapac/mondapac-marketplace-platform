@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { formatDate } from '../../format/date.ts';
 import { formatMoney } from '../../format/money.ts';
-import { isolate, ltr } from '../../i18n/bidi.ts';
+import { formatBps } from '../../format/number.ts';
+import { isolate } from '../../i18n/bidi.ts';
 import { dateLocale, intlLocale, languageTag } from '../../i18n/locale.ts';
 import type { Money } from '../../storefront/types.ts';
 import type { Club, ClubBenefit, ClubCondition, ClubConditions, ClubPlan } from './club-api.ts';
@@ -74,13 +75,7 @@ export function useClubWords(): {
   const name = (plan: ClubPlan) => isolate(planName(plan, locale), locale);
   const listOf = (type: 'conjunction' | 'disjunction', parts: readonly string[]) =>
     new Intl.ListFormat(tag, { type }).format(parts);
-  const percent = (bps: number) =>
-    ltr(
-      new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 2 }).format(
-        bps / 10_000,
-      ),
-      locale,
-    );
+  const percent = (bps: number) => formatBps(bps, locale);
 
   function wordsOf(club: Club, ordered: boolean): ClubWords {
     const money = (amount: number) =>

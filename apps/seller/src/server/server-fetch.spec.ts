@@ -27,6 +27,25 @@ describe('serverGet', () => {
     await expect(serverGet('x')).resolves.toEqual({ kind: 'ok', body: { ok: 1 } });
   });
 
+  it('passes on which thing a 404 says is missing, when the body tells', async () => {
+    const missing = (body: string) =>
+      mocks.fetch.mockResolvedValue(new Response(body, { status: 404 }));
+    missing(JSON.stringify({ statusCode: 404, code: 'file.not-found' }));
+    await expect(serverGet('x')).resolves.toEqual({ kind: 'not-found', code: 'file.not-found' });
+    missing('not json');
+    await expect(serverGet('x')).resolves.toEqual({ kind: 'not-found' });
+  });
+
+  it('answers unavailable when the deadline passes in the body of a 404', async () => {
+    const body = new ReadableStream({
+      start: (stream) => stream.error(new DOMException('late', 'TimeoutError')),
+    });
+    mocks.fetch.mockResolvedValue(new Response(body, { status: 404 }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await expect(serverGet('x')).resolves.toEqual({ kind: 'unavailable' });
+    log.mockRestore();
+  });
+
   it('sets no deadline unless one is asked for', async () => {
     await serverGet('x');
     const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { lowerInSentence } from '../i18n/locale.ts';
 import { readMyFoodPreferences } from '../account/food-preferences-api.ts';
 import { COMPUTED_DIETS, FOOD_GROUP_CODES } from '../account/food-vocabulary.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -130,7 +131,7 @@ const NO_NAMES: FoodNames = { allergens: {}, diets: {} };
 export function useFoodWords(names: FoodNames) {
   const t = useTranslations('product.food');
   const locale = useLocale();
-  const lower = (text: string) => text.toLocaleLowerCase(locale);
+  const lower = (text: string) => lowerInSentence(text, locale);
   const own = (words: Readonly<Record<string, string>>, code: string) =>
     Object.hasOwn(words, code) ? words[code]! : code.replace(/-/g, ' ');
   const allergenName = (code: string) =>

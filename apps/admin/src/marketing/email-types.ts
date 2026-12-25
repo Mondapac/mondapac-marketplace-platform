@@ -45,6 +45,17 @@ export interface EmailTexts {
   readonly button: string;
 }
 
+/** What became of the emails, in numbers; never who got one. */
+export interface EmailRecipients {
+  readonly sent: number;
+  readonly heldOut: number;
+  readonly weeklyLimit: number;
+  readonly noConsent: number;
+  readonly noAddress: number;
+  readonly failed: number;
+  readonly uncertain: number;
+}
+
 /** What a phone shows, one line each. */
 export interface PushTexts {
   readonly title: string;
@@ -70,15 +81,7 @@ export interface CampaignEmail {
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
   readonly halt: EmailHalt | null;
-  readonly recipients: {
-    readonly sent: number;
-    readonly heldOut: number;
-    readonly weeklyLimit: number;
-    readonly noConsent: number;
-    readonly noAddress: number;
-    readonly failed: number;
-    readonly uncertain: number;
-  };
+  readonly recipients: EmailRecipients;
   /** What a draft still needs before it is scheduled, and a waiting one before a yes. */
   readonly blockers: readonly EmailBlocker[];
   /** The signed-in admin may be its second person. */

@@ -1210,6 +1210,17 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   isActiveCustomer() {
     return Promise.resolve(this.answer);
   }
+  /** The accounts that were erased, for the platform itself. */
+  readonly erased = new Set<string>();
+  /** Whether an account is there cannot be read. */
+  down = false;
+  isStillThereForAdmin(context: CallContext, accountId: Id<'Account'>) {
+    return this.isStillThere(context, accountId);
+  }
+  isStillThere(_context: CallContext, accountId: Id<'Account'>) {
+    if (this.down) return Promise.resolve('unknown' as const);
+    return Promise.resolve(this.erased.has(accountId) ? ('erased' as const) : ('there' as const));
+  }
   isOwnAccount() {
     return Promise.resolve(this.own);
   }

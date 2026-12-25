@@ -380,6 +380,12 @@
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
   "(shell)/settings/wallet": ["settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
+  "(shell)/automatic-emails": [
+    "automatic-emails",
+    "campaigns.emails.result",
+    "settings.history",
+    "settings.last-changed"
+  ],
   "(shell)/catalog/products": [
     "attributes.select",
     "catalog",
@@ -617,6 +623,7 @@
   ],
   "(shell)/settings/order-acceptance": ["order-acceptance-settings"],
   "(shell)/settings/seller-assistant": ["settings.seller-assistant"],
+  "(shell)/content/translations/import": ["catalog.import"],
   "(shell)/catalog/business-activities": [
     "bulk-decide",
     "business-activities",

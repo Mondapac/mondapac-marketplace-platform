@@ -15,7 +15,10 @@ describe('supportEmail', () => {
   it('shows the address an admin set, read from the public route', async () => {
     serverGet.mockResolvedValue({ kind: 'ok', body: { email: 'help@example.com' } });
     await expect(supportEmail()).resolves.toBe('help@example.com');
-    expect(serverGet).toHaveBeenCalledWith('notifications/support-contact', { anonymous: true });
+    expect(serverGet).toHaveBeenCalledWith('notifications/support-contact', {
+      anonymous: true,
+      timeoutMs: 1_500,
+    });
   });
 
   it.each([

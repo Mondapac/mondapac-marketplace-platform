@@ -139,7 +139,8 @@ export interface SellerSummary {
   readonly id: string;
   readonly name: string;
   readonly initials: string;
-  readonly minimumOrder: string;
+  /** Null: the store asks for none. */
+  readonly minimumOrder: Money | null;
   /** Key of a sample logo; a real store's own logo is `logoImage`. */
   readonly logo?: string;
 }
@@ -149,7 +150,7 @@ export interface SellerSummary {
  * optional here. A seller sets no delivery window or fee: delivery is priced at checkout.
  */
 export type HomeSeller = Omit<SellerSummary, 'minimumOrder'> & {
-  readonly minimumOrder?: string;
+  readonly minimumOrder?: Money | null;
   /** The logo the store uploaded; the initials stand in without one. */
   readonly logoImage?: StoreImage;
 };

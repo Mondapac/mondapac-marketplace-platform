@@ -1,4 +1,5 @@
 import 'server-only';
+import { formatMoney } from '../format/money.ts';
 import { sampleBrandOf } from './sample-brands.ts';
 import { SAMPLE_CERTIFICATION_NAMES, SAMPLE_PRODUCTS, sampleSellerId } from './sample-catalog.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
@@ -62,6 +63,13 @@ function profileOf(id: string, certified: readonly string[]): SellerProfile {
   };
 }
 
+/** The sample data is English, like its names and descriptions. */
+function sampleMinimum(minimum: Money | null): string {
+  return minimum === null
+    ? 'No minimum order'
+    : `${formatMoney(minimum, 'en', { whole: true })} minimum order`;
+}
+
 /** The offer a product card shows: its seller's, with the seller's delivery promise. */
 function featuredOffer(product: ProductCard): ProductOffer {
   const sellerId = sampleSellerId(product)!;
@@ -78,7 +86,9 @@ function featuredOffer(product: ProductCard): ProductOffer {
     ...(product.onSpecial === true || product.wasPrice ? { onSpecial: true } : {}),
     certifications: product.certifications,
     ...(product.lowStock === undefined ? {} : { lowStock: product.lowStock }),
-    minimumOrder: summary.minimumOrder,
+    ...(summary.minimumOrder === undefined
+      ? {}
+      : { minimumOrder: sampleMinimum(summary.minimumOrder) }),
   };
 }
 

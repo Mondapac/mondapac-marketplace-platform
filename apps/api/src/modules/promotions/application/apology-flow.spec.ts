@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -392,6 +393,62 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
       await forgetCouponOwner(deps, system, { accountId: OWNER });
       expect(await listed()).toEqual({ total: 0, items: [], seesCustomers: true });
       expect([...phase3.apologies.rows.values()]).toMatchObject([{ status: 'CLOSED', note: null }]);
+    });
+  });
+
+  describe('for an account that is deleted meanwhile', () => {
+    const gone = { error: { fields: [{ path: 'customerAccountId', code: 'not-found' }] } };
+    const then = (after: 'gone' | 'unknown') => {
+      if (after === 'gone') phase3.customerAccounts.erased.add(OWNER);
+      else phase3.customerAccounts.down = true;
+    };
+
+    it('leaves no open coupon and no note', async () => {
+      then('gone');
+      expect(await ask({ note: 'Call them' })).toMatchObject(gone);
+      expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([true]);
+      expect([...phase3.apologies.rows.values()]).toMatchObject([{ status: 'GIVEN', note: null }]);
+    });
+
+    it('closes the one that waits for a second admin', async () => {
+      then('gone');
+      expect(await ask({ amountMinor: overOrder, note: 'Call them' })).toMatchObject(gone);
+      expect(coupons.rows.size).toBe(0);
+      expect([...phase3.apologies.rows.values()]).toMatchObject([{ status: 'CLOSED', note: null }]);
+    });
+
+    it('ends the coupon of one that was approved', async () => {
+      const one = await waiting();
+      stepUp.fresh = true;
+      then('gone');
+      expect(await approveApology(deps, second, { apologyId: one.id })).toMatchObject(gone);
+      expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([true]);
+    });
+
+    it('keeps everything of an account that was only closed: it can be opened again', async () => {
+      jest
+        .spyOn(phase3.customerAccounts, 'isActiveCustomer')
+        .mockResolvedValue('not-found')
+        .mockResolvedValueOnce('active');
+      expect(await ask({ note: 'Call them' })).toMatchObject({ ok: true });
+      expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([false]);
+    });
+
+    it('logs a clean-up that fails, and still says the customer is gone', async () => {
+      then('gone');
+      jest.spyOn(coupons, 'cancelAllOf').mockRejectedValue(new Error('database down'));
+      const logged = jest.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+      expect(await ask({ note: 'Call them' })).toMatchObject(gone);
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'promotions.coupon.owner-not-forgotten' }),
+      );
+      logged.mockRestore();
+    });
+
+    it('keeps the coupon when the account cannot be read afterwards', async () => {
+      then('unknown');
+      expect(await ask({ note: 'Call them' })).toMatchObject({ ok: true });
+      expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([false]);
     });
   });
 

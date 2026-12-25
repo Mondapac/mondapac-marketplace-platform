@@ -4,6 +4,7 @@
 // ./language-choice.ts). No URL prefix, no redirect and no Accept-Language: a crawler, a shared link
 // and a guest who picked nothing get English.
 
+import { platformLanguage } from '@mondapac/ui/languages';
 import { registryDirection } from './supported-languages.ts';
 
 export const DEFAULT_LOCALE = 'en';
@@ -63,6 +64,24 @@ export function directionOf(locale: string): 'ltr' | 'rtl' {
 /** The language tag without Unicode extensions: what `lang` and the catalogue name carry. */
 export function languageTag(locale: string): string {
   return locale.replace(/-u-.*$/i, '');
+}
+
+/**
+ * The value of an HTML `lang` attribute: the registry's own (`zh-Hans` for `zh`, so a browser and a
+ * screen reader take the Simplified shapes and voice), else the bare tag.
+ */
+export function htmlLang(locale: string): string {
+  const tag = languageTag(locale);
+  return platformLanguage(tag)?.htmlLang ?? tag;
+}
+
+/**
+ * A name as it stands inside a sentence: lower case, except in German, which writes every noun with a
+ * capital ("enthält Milch").
+ */
+export function lowerInSentence(text: string, locale: string): string {
+  const tag = languageTag(locale);
+  return new Intl.Locale(tag).language === 'de' ? text : text.toLocaleLowerCase(tag);
 }
 
 /**

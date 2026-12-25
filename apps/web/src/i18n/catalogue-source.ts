@@ -8,6 +8,7 @@
 // Any failure answers "English alone" / "no catalogue" (the caller then shows English); a failure
 // is remembered for a moment only, so a recovered API is noticed quickly and a down one is not
 // hammered. No server-only marker: the proxy imports it too, and it holds no secret.
+import { PLATFORM_LANGUAGES } from '@mondapac/ui/languages';
 import { headers } from 'next/headers';
 import { apiGetWith, type ApiRead } from '../storefront/api.ts';
 import { storefrontApiConfig, storefrontHostFor } from '../storefront/config.ts';
@@ -18,8 +19,15 @@ import { DEFAULT_LOCALE } from './locale.ts';
 export const TTL_MS = 5_000;
 /** How long a failed read is remembered. */
 export const FAILURE_TTL_MS = 2_000;
-/** The catalogue bodies kept per process; the oldest go first. */
-export const MAX_BODIES = 8;
+/**
+ * The catalogue bodies kept per process; the oldest go first. Room for every language of the registry
+ * in two versions (the live one, and the next while it spreads) for each Market the site serves, so
+ * no published language is read again and again because the others pushed it out.
+ */
+export function maxBodies(config: StorefrontApiConfig): number {
+  const markets = new Set(config.hosts.map((host) => host.marketId)).size;
+  return PLATFORM_LANGUAGES.length * 2 * markets;
+}
 /** The most texts a body may hold and the longest text, so a faulty answer cannot fill memory. */
 const MAX_MESSAGES = 20_000;
 const MAX_TEXT = 8_000;
@@ -196,7 +204,7 @@ export async function readCatalogueWith(
     const key = Number.isSafeInteger(carried) ? `${versionKey}\u0000${String(carried)}` : bodyKey;
     state.bodies.set(key, messages);
     state.bodies.set(bodyKey, messages);
-    while (state.bodies.size > MAX_BODIES) {
+    while (state.bodies.size > maxBodies(config)) {
       const oldest = state.bodies.keys().next().value;
       if (oldest === undefined) break;
       state.bodies.delete(oldest);

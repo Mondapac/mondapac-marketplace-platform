@@ -1,7 +1,8 @@
 import type { useTranslations } from 'next-intl';
 import { formatMoney } from '../format/money.ts';
-import { isolate, ltr } from '../i18n/bidi.ts';
-import { DEFAULT_LOCALE, dateLocale, intlLocale, languageTag } from '../i18n/locale.ts';
+import { formatBps } from '../format/number.ts';
+import { isolate } from '../i18n/bidi.ts';
+import { DEFAULT_LOCALE, dateLocale, languageTag } from '../i18n/locale.ts';
 import { isObject } from '../storefront/checks.ts';
 import { offerLineOf } from '../storefront/slider-source.ts';
 import { plainText } from '../storefront/slides.ts';
@@ -63,13 +64,7 @@ export function wordOfferIn(locale: string, t: Words): WordOffer {
       offerText =
         line.reward.kind === 'percent'
           ? t('offer-percent', {
-              percent: ltr(
-                new Intl.NumberFormat(intlLocale(locale), {
-                  style: 'percent',
-                  maximumFractionDigits: 2,
-                }).format(line.reward.bps / 10_000),
-                locale,
-              ),
+              percent: formatBps(line.reward.bps, locale),
             })
           : t('offer-fixed', { amount: money(line.reward.amount) });
       parts.push(...conditionsOf(line, t, money));
