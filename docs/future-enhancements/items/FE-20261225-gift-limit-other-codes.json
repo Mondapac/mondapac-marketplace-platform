@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-limit-other-codes",
+  "area": "admin",
+  "title": "Limits for codes that work like a gift",
+  "desc": "The gift limits cover coupons given to one customer. An admin who manages promotions can still generate codes, make a public code, or make a code for a customer group with one person, with no monthly limit and no second admin.",
+  "src": "Gift coupon limits, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "Before the tax ruling is switched on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

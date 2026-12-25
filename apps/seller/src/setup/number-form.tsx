@@ -29,6 +29,8 @@ export function NumberForm({
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
   const { labelKey, required, maxLength, scheme } = descriptors.identifier;
+  // The Market configuration names the text.
+  // messages: sellers.business-identifier
   const identifierLabel = t.has(labelKey) ? t(labelKey) : t('sellers.number.title');
   const helpKey = `sellers.number.help.${scheme}`;
   const [value, setValue] = useState(file.identifier?.display ?? '');

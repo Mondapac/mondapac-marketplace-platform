@@ -2,7 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { joinByFriend, readReceived, type JoinAnswer } from '../account/invite/invite-api.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -67,6 +68,45 @@ export function FriendInvite({
           </li>
         </ol>
         <p className="rw-note ivp-text">{t('friend.new-only')}</p>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The same page while it cannot be read what the invite gives. Nothing says that the link is over:
+ * Try again reads the page again at the link's own address.
+ */
+export function FriendInviteUnread() {
+  const t = useTranslations('invite.friend');
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [isTried, setTried] = useState(false);
+  const again = () => {
+    setTried(true);
+    startTransition(() => router.refresh());
+  };
+  return (
+    <div className="invf">
+      <section className="invf-hero" aria-labelledby="invf-h">
+        <span className="invf-ic" aria-hidden="true">
+          <Icon name="gift" />
+        </span>
+        <h1 id="invf-h">{t('unread-title')}</h1>
+        <p className="invf-lead">{t('unread')}</p>
+        <div className="ac-acts">
+          <button
+            className="btn"
+            type="button"
+            aria-disabled={pending}
+            onClick={pending ? undefined : again}
+          >
+            {t(pending ? 'unread-trying' : 'unread-again')}
+          </button>
+        </div>
+        <p className="invf-lead" role="status">
+          {isTried && !pending ? t('unread-still') : null}
+        </p>
       </section>
     </div>
   );

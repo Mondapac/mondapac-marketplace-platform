@@ -171,8 +171,12 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
     await inUnit(() => links.replace(market, link, T0));
     return link;
   };
-  const codeOf = async (referrer: Id<'Account'>) =>
-    valueOf(await new ViewMyReferral(gate, promotions).execute(as('customer', referrer), {})).code;
+  const codeOf = async (referrer: Id<'Account'>) => {
+    // Only a buyer who has ordered may invite.
+    facts.orderHistory.lastOrder.set(referrer, T0);
+    const view = await new ViewMyReferral(gate, promotions).execute(as('customer', referrer), {});
+    return valueOf(view).code!;
+  };
   const apply = (who: Id<'Account'>, text: string) =>
     new ApplyReferralCode(gate, promotions).execute(as('customer', who), { code: text });
   const join = (who: Id<'Account'>, token: string) =>
@@ -198,6 +202,7 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       rejectReason: null,
       holdReasons: null,
       heldAt: null,
+      dueAt: null,
       createdAt,
       expiresAt: T0.add({ hours: 24 * 30 }),
       decidedAt: null,

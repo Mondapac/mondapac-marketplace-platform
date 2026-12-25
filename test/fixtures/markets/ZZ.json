@@ -91,7 +91,8 @@
       "costCheck": { "exampleOrderMinor": 6000, "paymentFeeBps": 200, "paymentFeeFixedMinor": 25 }
     },
     "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 },
-    "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 }
+    "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 },
+    "giftCoupons": { "perCustomerMonthlyMinor": 3000 }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,

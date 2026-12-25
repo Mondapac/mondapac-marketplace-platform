@@ -32,7 +32,15 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const name of ['list', 'detail', 'new', 'activate']) {
+    for (const name of [
+      'list',
+      'detail',
+      'empty',
+      'new',
+      'activate',
+      'add-contact',
+      'remove-contact',
+    ]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -53,12 +61,20 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('button', { name: 'Activate' }).click();
         await page.getByRole('dialog').waitFor();
       }
+      if (name === 'add-contact') {
+        await page.getByRole('button', { name: 'Add contact' }).click();
+        await page.getByRole('dialog').waitFor();
+      }
+      if (name === 'remove-contact') {
+        await page.getByRole('button', { name: 'Remove certifier.example' }).click();
+        await page.getByRole('dialog').waitFor();
+      }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      const dialog = name === 'new' || name === 'activate' ? page.getByRole('dialog') : null;
+      const dialog = ['list', 'detail', 'empty'].includes(name) ? null : page.getByRole('dialog');
       if (dialog) await dialog.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
       else
         await page.screenshot({

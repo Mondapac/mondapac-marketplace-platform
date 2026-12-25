@@ -50,6 +50,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own notices (reviews v2 phase 5; `?before=&show=` only) and their unread count.
     'notifications/me/notices',
     'notifications/me/notices/unread-count',
+    // The buyer's own devices with marketing notifications (marketing plan PR 5.5).
+    'notifications/me/push',
     // The buyer's own store credit: balance, held and expiring soon ("You" hub PR 3). Read only;
     // the API takes the customer from the session and answers 404 while the wallet is off.
     'wallet/me',
@@ -63,6 +65,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // 3.4). The admin's referral routes stay out.
     'promotions/referral/me',
     'promotions/referral/invite',
+    // What the buyer saved this year, and their history of rewards (marketing plan PR 3.9).
+    'orders/savings',
+    'promotions/rewards/history',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.
@@ -74,6 +79,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'assistant/list-photos',
     // The buyer marks every own notice read (opening Notifications).
     'notifications/me/notices/read-all',
+    // Turn marketing notifications on in this browser (the consent, with the version of its words),
+    // and keep one that is on when the site opens.
+    'notifications/me/push/devices',
+    'notifications/me/push/devices/confirm',
     'cart/items',
     'cart/merge',
     'cart/saved',
@@ -153,6 +162,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/me/deletion-requests/current',
     // Remove the food preferences (withdraws the consent).
     'customers/me/food-preferences',
+    // Stop marketing notifications on every device (withdraws the consent).
+    'notifications/me/push',
   ]),
 };
 
@@ -213,6 +224,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/products/:id/photos/:id',
     // The buyer deletes one of their own assistant conversations.
     'assistant/conversations/:id',
+    // The buyer turns marketing notifications off on one own device.
+    'notifications/me/push/devices/:id',
   ],
 };
 
@@ -315,7 +328,7 @@ export function assistantQuery(url: string): string {
 const CURSOR_SHAPE = /^[A-Za-z0-9._~=-]{1,300}$/;
 const LIMIT_SHAPE = /^[0-9]{1,3}$/;
 
-/** My stores' query: `cursor` and `limit`, each only when well shaped, and nothing else. */
+/** The query of a buyer's own paged list: `cursor` and `limit`, each only when well shaped, and nothing else. */
 export function myStoresQuery(url: string): string {
   let params: URLSearchParams;
   try {
@@ -835,7 +848,9 @@ export async function relaySession(
     const query =
       target === 'assistant/storefront'
         ? assistantQuery(request.url)
-        : target === 'customers/me/followed-stores' || target === 'assistant/conversations'
+        : target === 'customers/me/followed-stores' ||
+            target === 'assistant/conversations' ||
+            target === 'promotions/rewards/history'
           ? myStoresQuery(request.url)
           : target === 'notifications/me/notices'
             ? noticesQuery(request.url)

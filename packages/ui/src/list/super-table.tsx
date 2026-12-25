@@ -160,7 +160,7 @@ export function SuperTable<Row>({
           actions === undefined
           ? corner
           : 'px-4 py-3 align-top max-lg:col-span-2 max-lg:p-0'
-        : `${labelled} ${column.numeric === true ? 'lg:text-end lg:tabular-nums' : ''}`;
+        : `${labelled} ${column.numeric === true ? 'lg:text-end lg:tabular-nums lg:rtl:text-start' : ''}`;
   const skeletonCells: readonly ListSkeletonCell[] = [
     ...(selection === undefined ? [] : [{ kind: 'select' as const, className: SELECT_CELL }]),
     ...columns.map((column): ListSkeletonCell => ({
@@ -217,7 +217,7 @@ export function SuperTable<Row>({
               <th
                 key={column.id}
                 scope="col"
-                className={`px-4 py-3 font-medium ${column.primary === true ? '' : 'whitespace-nowrap'} ${column.numeric === true ? 'text-end' : ''} ${column.headClassName ?? ''}`}
+                className={`px-4 py-3 font-medium ${column.primary === true ? '' : 'whitespace-nowrap'} ${column.numeric === true ? 'text-end rtl:text-start' : ''} ${column.headClassName ?? ''}`}
               >
                 {column.header}
               </th>

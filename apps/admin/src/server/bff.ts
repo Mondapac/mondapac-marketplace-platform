@@ -338,6 +338,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/coupon-options',
     'promotions/admin/apology-coupons/options',
     'promotions/admin/apology-coupons/pending',
+    'promotions/admin/gift-coupons/pending',
     // The buyer referral reward with its versions and the promotions its coupon can come from, and
     // the referrals with their tab counts and file (marketing plan PR 3.3).
     'promotions/admin/referral-program',
@@ -965,6 +966,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/coupons/:id/cancel',
     'promotions/admin/apology-coupons/:id/approve',
     'promotions/admin/apology-coupons/:id/decline',
+    'promotions/admin/gift-coupons/:id/approve',
+    'promotions/admin/gift-coupons/:id/decline',
     // A buyer referral that waits for a person: compared again, released or refused (promotions,
     // marketing plan PR 3.3).
     'promotions/admin/referrals/:id/check',
@@ -1192,6 +1195,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/admin/issuers/:id/reactivations/:id/approve',
     'certification/admin/issuers/:id/proposals/:id/reject',
     'certification/admin/issuers/:id/proposals/:id/withdraw',
+    // The registered contacts of an issuer (certification): add one, take one out of use.
+    'certification/admin/issuers/:id/contacts',
+    'certification/admin/issuers/:id/contacts/:id/retire',
     // Answer one issuer request: issuer added or not accepted, under the version read (certification).
     'certification/admin/issuer-requests/:id/answer',
     // Add a photo to a platform product's library (catalog, P1): a base64 photo, so the body cap
@@ -2581,6 +2587,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'q',
     'area',
+    'kind',
     'status',
     'claim',
     'placeholders',
@@ -2619,6 +2626,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'language',
     'q',
     'area',
+    'kind',
     'status',
     'claim',
     'placeholders',
@@ -2631,6 +2639,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'q',
     'area',
+    'kind',
     'status',
     'claim',
     'placeholders',
@@ -4194,6 +4203,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
     q: /^.{1,200}$/s,
     area: /^[a-z][a-z0-9-]{0,63}$/,
+    kind: /^(site|email|page)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,
@@ -4238,6 +4248,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     language: /^[a-z]{2,3}$/,
     q: /^.{1,200}$/s,
     area: /^[a-z][a-z0-9-]{0,63}$/,
+    kind: /^(site|email|page)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,
@@ -4251,6 +4262,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
     q: /^.{1,200}$/s,
     area: /^[a-z][a-z0-9-]{0,63}$/,
+    kind: /^(site|email|page)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,

@@ -28,11 +28,14 @@ import {
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
+import { PhoneNotificationsCard, usePhoneNotifications } from '../push/phone-notifications.tsx';
+import { SettingToggle } from './setting-toggle.tsx';
 import { languageLabel, siteLanguage } from '../i18n/supported-languages.ts';
 
 /**
  * Settings: Profile, Password (always open), Appearance (saved to the account, john 19 Oct; the
- * browser keeps a copy for first paint), Emails and Privacy. Delete account is in Privacy, and only
+ * browser keeps a copy for first paint), Emails, Notifications on this device (while the Market has
+ * them on) and Privacy. Delete account is in Privacy, and only
  * while the Market has switched it on (Off by default; otherwise a line pointing to support). A copy
  * of the buyer's data is asked for by email too: there is no self-service export yet.
  * Live: the name, password and look go to the API; the email is read-only and the mobile field is
@@ -55,6 +58,7 @@ export function AccountSettings({
   readonly foodPreferences?: boolean;
 }) {
   const title = useTranslations('account.titles')('settings');
+  const phone = usePhoneNotifications(useAccount().source.live);
   return (
     <AccountFrame title={title}>
       <ProfileCard />
@@ -63,7 +67,8 @@ export function AccountSettings({
       ) : null}
       <PasswordCard />
       <AppearanceCard palette={palette} textSize={textSize} />
-      <EmailsCard />
+      <EmailsCard only={phone === null} />
+      {phone === null ? null : <PhoneNotificationsCard phone={phone} />}
       <PrivacyCard foodPreferences={foodPreferences} />
     </AccountFrame>
   );
@@ -530,7 +535,12 @@ const NO_EMAIL: EmailChoices = { marketing: false, kinds: null };
  * on change; a save that failed puts it back and says so. Until the consent is read there is no
  * switch, so it never shows a state the account may not have.
  */
-function EmailsCard() {
+function EmailsCard({
+  only,
+}: {
+  /** Email is the only way we write: false while the buyer can get notifications too. */
+  readonly only: boolean;
+}) {
   const t = useTranslations('account.settings');
   const { setCustomer } = useStore();
   const { live } = useAccount().source;
@@ -573,9 +583,9 @@ function EmailsCard() {
     <section className="ac-card" aria-labelledby="settings-emails">
       <h2 id="settings-emails">{t('emails')}</h2>
       <div>
-        <Toggle title={t('email-order')} body={t('email-order-body')} on locked />
+        <SettingToggle title={t('email-order')} body={t('email-order-body')} on locked />
         {state === 'loading' || state === 'load-failed' ? null : kinds === null ? (
-          <Toggle
+          <SettingToggle
             title={t('email-offers')}
             body={t('email-marketing-body')}
             on={choices.marketing}
@@ -583,7 +593,7 @@ function EmailsCard() {
           />
         ) : (
           EMAIL_KINDS.map((kind) => (
-            <Toggle
+            <SettingToggle
               key={kind}
               title={t(`email-kinds.${kind}`)}
               body={t(`email-kinds.${kind}-body`)}
@@ -642,42 +652,8 @@ function EmailsCard() {
           <span>{t('save-failed')}</span>
         </p>
       ) : null}
-      <small className="ac-sub">{t('email-only')}</small>
+      {only ? <small className="ac-sub">{t('email-only')}</small> : null}
     </section>
-  );
-}
-
-function Toggle({
-  title,
-  body,
-  on,
-  locked = false,
-  onChange,
-}: {
-  readonly title: string;
-  readonly body: string;
-  readonly on: boolean;
-  readonly locked?: boolean;
-  readonly onChange?: (on: boolean) => void;
-}) {
-  return (
-    <div className="ac-tg">
-      <div>
-        <b>{title}</b>
-        <small>{body}</small>
-      </div>
-      <label className="ac-sw2">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={on}
-          disabled={locked}
-          aria-label={title}
-          onChange={(event) => onChange?.(event.target.checked)}
-        />
-        <i />
-      </label>
-    </div>
   );
 }
 

@@ -1183,6 +1183,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'status',
       ],
     },
+    // The gift coupons of the admins: the same life as an apology.
+    'promotions.promotion_gift_coupons': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
     'promotions.promotion_apology_locks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['locked_at'],
@@ -1205,6 +1217,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cost_minor',
         'decided_at',
         'decided_by_account_id',
+        'due_at',
         'held_at',
         'hold_reasons',
         'qualifying_order_id',
@@ -1792,11 +1805,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // insert-only, and the catalogue version moves.
     'languages.translation_keys': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['english', 'fingerprint', 'last_release', 'state', 'updated_at'],
+      columnUpdate: [
+        'area',
+        'claim_word',
+        'english',
+        'fingerprint',
+        'last_release',
+        'state',
+        'updated_at',
+      ],
     },
     'languages.translation_release': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['manifest_hash', 'release', 'synced_at'],
+      columnUpdate: ['manifest_hash', 'release', 'synced_at', 'syncing_release'],
     },
     'languages.translations': {
       table: ['INSERT', 'SELECT'],

@@ -20,7 +20,8 @@ import { call, isRecord, type ApiResult } from '../customer-api.ts';
 
 /** The buyer's own code, what it gives and how their invites stand. */
 export interface MyInvites {
-  readonly code: string;
+  /** Null until the buyer has an order of their own: only then may they invite. */
+  readonly code: string | null;
   /** What the buyer gets for each friend. */
   readonly mine: InviteReward;
   /** What the friend gets, and the order it takes. */
@@ -50,8 +51,7 @@ export function myInvitesOf(json: Record<string, unknown>): MyInvites | null | u
   const maxRewarded = daysOf(json.maxRewarded);
   const earned = amountOf(json.earnedMinor, currency);
   if (
-    typeof code !== 'string' ||
-    !FRIEND_CODE_SHAPE.test(code) ||
+    (code !== null && (typeof code !== 'string' || !FRIEND_CODE_SHAPE.test(code))) ||
     mine === undefined ||
     friend === undefined ||
     waiting === undefined ||

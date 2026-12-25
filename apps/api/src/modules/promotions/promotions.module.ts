@@ -27,7 +27,7 @@ import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identit
 import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
-import { WalletModule } from '../wallet';
+import { WALLET_FACADE, WalletModule } from '../wallet';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { BATCH_CODE_CRYPTO } from './application/ports/batch-code-crypto';
 import { CREDIT_REPOSITORY, REFERRAL_REPOSITORY } from './application/ports/credit.repository';
@@ -58,6 +58,7 @@ import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledg
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
+import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
@@ -65,6 +66,10 @@ import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
 import { SAVED_CODE_REPOSITORY } from './application/ports/saved-code.repository';
 import { CUSTOMER_ACCOUNTS } from './application/ports/customer-accounts';
 import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
+import { REWARD_HISTORY_READER } from './application/ports/reward-history.reader';
+import type { RewardHistoryDependencies } from './application/reward-history-flow';
+import { ViewRewardHistory } from './application/use-cases/view-reward-history.use-case';
+import { RewardHistoryController } from './presentation/reward-history.controller';
 import { WALLET_CREDIT } from './application/ports/wallet-credit';
 import { BATCH_CODE_REPOSITORY } from './application/ports/batch-code.repository';
 import { FLASH_SALES } from './application/ports/flash-sales';
@@ -93,7 +98,9 @@ import type {
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
+import { DecideDueReferrals } from './application/use-cases/decide-due-referrals.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
+import { decideDueReferralsJob } from './presentation/jobs/decide-due-referrals.job';
 import { grantDueCreditsJob } from './presentation/jobs/grant-due-credits.job';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -189,15 +196,18 @@ import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-m
 import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
+import { ApproveGiftCoupon } from './application/use-cases/approve-gift-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
 import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
 import { ViewCouponFigures } from './application/use-cases/view-coupon-figures.use-case';
 import { CustomerDataProbe } from './application/use-cases/customer-data-probe.use-case';
 import { DeclineApologyCoupon } from './application/use-cases/decline-apology-coupon.use-case';
+import { DeclineGiftCoupon } from './application/use-cases/decline-gift-coupon.use-case';
 import { ExportAdminCoupons } from './application/use-cases/export-admin-coupons.use-case';
 import { GiveApologyCoupon } from './application/use-cases/give-apology-coupon.use-case';
 import { ListAdminCoupons } from './application/use-cases/list-admin-coupons.use-case';
 import { ListPendingApologyCoupons } from './application/use-cases/list-pending-apology-coupons.use-case';
+import { ListPendingGiftCoupons } from './application/use-cases/list-pending-gift-coupons.use-case';
 import { ViewApologyCouponOptions } from './application/use-cases/view-apology-coupon-options.use-case';
 import { ViewCouponOptions } from './application/use-cases/view-coupon-options.use-case';
 import { ViewReferralProgram } from './application/use-cases/view-referral-program.use-case';
@@ -243,6 +253,7 @@ import {
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
 import { AdminReferralProgramController } from './presentation/admin-referral-program.controller';
 import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
@@ -294,6 +305,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeTries', CODE_TRY_COUNTERS],
   ['apologies', APOLOGY_REPOSITORY],
   ['apologyOrders', APOLOGY_ORDERS],
+  ['gifts', GIFT_COUPON_REPOSITORY],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -522,6 +534,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminCouponsController,
     AdminCouponListController,
     AdminApologyCouponsController,
+    AdminGiftCouponsController,
     AdminReferralProgramController,
     AdminReferralListController,
     SellerPromotionListController,
@@ -530,6 +543,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     ReferralOfferController,
     CustomerCashbackController,
     CustomerCouponsController,
+    RewardHistoryController,
     StoreFollowGiftController,
   ],
   providers: [
@@ -570,6 +584,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     couponListUseCaseProvider(CountAdminCoupons),
     couponListUseCaseProvider(ExportAdminCoupons),
     couponListUseCaseProvider(ListPendingApologyCoupons),
+    couponListUseCaseProvider(ListPendingGiftCoupons),
+    couponListUseCaseProvider(ApproveGiftCoupon),
     listUseCaseProvider(ListAdminPromotions),
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
@@ -579,6 +595,23 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(CountReviewQueue),
     listUseCaseProvider(ExportReviewQueue),
     listUseCaseProvider(ViewPromotionReview),
+    {
+      provide: ViewRewardHistory,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        PROMOTIONS_POLICY,
+        REWARD_HISTORY_READER,
+        WALLET_FACADE,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: RewardHistoryDependencies['unitOfWork'],
+        policy: RewardHistoryDependencies['policy'],
+        history: RewardHistoryDependencies['history'],
+        wallet: RewardHistoryDependencies['wallet'],
+      ) => new ViewRewardHistory(gate, { unitOfWork, policy, history, wallet }),
+    },
     {
       provide: ListMyCoupons,
       inject: [USE_CASE_GATE, PUBLIC_STORES, ...PORTS.map(([, token]) => token)],
@@ -617,6 +650,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       GiveApologyCoupon,
       ApproveApologyCoupon,
       DeclineApologyCoupon,
+      DeclineGiftCoupon,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,
@@ -685,6 +719,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ReleaseReferral,
       RefuseReferral,
       CheckHeldReferral,
+      DecideDueReferrals,
       GrantDueCredits,
       ClawBackOnRefund,
       CountGroupSegmentUses,
@@ -693,6 +728,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Customers phase 4c: the cashback that waited for its seller order's payout release.
     registerJobsFrom('promotions', [GrantDueCredits], (grantDue: GrantDueCredits) => [
       grantDueCreditsJob(grantDue),
+    ]),
+    // The friend referrals whose order can no longer be returned.
+    registerJobsFrom('promotions', [DecideDueReferrals], (decideDue: DecideDueReferrals) => [
+      decideDueReferralsJob(decideDue),
     ]),
     {
       provide: PROMOTIONS_FACADE,

@@ -2,10 +2,10 @@
   "id": "FE-20261205-language-ai-draft-translation",
   "area": "content",
   "title": "AI draft translations in admin Translations",
-  "desc": "Translations page fills drafts with AI; a native reviewer still approves each row (owner decision D5). Until then translators use the XLSX export/import (owner decision 5 Dec, Q2).",
+  "desc": "Translations page fills drafts with AI; a person approves each one (ADR-0068 decision 5). Built in translation plan 2.1 (author kind, import mode) and 2.6 (nightly drafts through platform/ai).",
   "src": "Language module design 5 Dec 2026 (design/content/language-module)",
   "date": "2026-12-05",
-  "trig": "when AI is switched on (FE-278, security approval, AWS evidence)",
+  "trig": "translation plan 2.1 and 2.6",
   "prio": "پایین",
   "status": "موکول"
 }

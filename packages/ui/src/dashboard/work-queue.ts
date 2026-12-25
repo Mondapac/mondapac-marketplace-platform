@@ -1,3 +1,5 @@
+import { numberFormat } from '../format/index.ts';
+
 // The work queue of a panel's dashboard (dashboards upgrade phase 2, design section 2): the rows a
 // panel builds from `GET dashboard/{admin/work-queue,seller/tasks}` and how they are grouped and
 // put in order. Pure functions, shared by the "Needs action" card, the seller's "Today's tasks"
@@ -216,9 +218,7 @@ export function shortAge(minutes: number, locale: string): string {
       : minutes < 48 * 60
         ? [Math.floor(minutes / 60), 'hour']
         : [Math.floor(minutes / (24 * 60)), 'day'];
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(
-    value,
-  );
+  return numberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value);
 }
 
 /** One level's tile of the card: how many items wait in it and in how many queues. */

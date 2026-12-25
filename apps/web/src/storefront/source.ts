@@ -448,13 +448,17 @@ export async function loadInvitedStoreSlug(token: string): Promise<string | unde
 }
 
 /**
- * What a friend's invite gives (`GET promotions/referral-offer`, anonymous), or undefined while no
- * program is on (one in test mode counts as none), for an outage and in the sample store. The API is
- * not told of the code, and never says whether one exists.
+ * What a friend's invite gives (`GET promotions/referral-offer`, anonymous). `none` while no program
+ * is on (one in test mode counts as none) and in the sample store; `unreadable` when the API did not
+ * say so itself: the link may well be good. The API is not told of the code, and never says whether
+ * one exists.
  */
-export async function loadFriendOffer(): Promise<FriendOffer | undefined> {
+export async function loadFriendOffer(): Promise<FriendOffer | 'none' | 'unreadable'> {
   const answer = await apiGet<unknown>('promotions/referral-offer');
-  return answer.kind === 'ok' ? friendOfferOf(answer.body) : undefined;
+  if (answer.kind === 'off') return 'none';
+  if (answer.kind === 'ok') return friendOfferOf(answer.body) ?? 'unreadable';
+  const isOff = answer.code === 'promotions.not-found' || answer.code === 'promotions.disabled';
+  return isOff ? 'none' : 'unreadable';
 }
 
 /** The store page's opening hours: absent while the Market does not use them. */

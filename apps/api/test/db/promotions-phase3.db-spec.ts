@@ -6,6 +6,7 @@ import {
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { ReferralDecision } from '../../src/modules/promotions/application/ports/credit.repository';
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { ApplyReferralCode } from '../../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from '../../src/modules/promotions/application/use-cases/cashback-on-delivery.use-case';
@@ -752,10 +753,10 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       const repository = deps.referrals;
       const at = clock.now();
       const first = await db.unitOfWork.run(market, async () =>
-        ok(await repository.decide(market, row.id as never, { status: 'EXPIRED' }, at)),
+        ok(await repository.decide(market, row.id as never, { status: 'EXPIRED' }, at, 'PENDING')),
       );
       const second = await db.unitOfWork.run(market, async () =>
-        ok(await repository.decide(market, row.id as never, { status: 'EXPIRED' }, at)),
+        ok(await repository.decide(market, row.id as never, { status: 'EXPIRED' }, at, 'PENDING')),
       );
       expect([first, second]).toEqual([ok(true), ok(false)]);
     });
@@ -789,6 +790,81 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         ]),
       );
 
+    it('waits for the return period of one order, then is opened again, held or decided', async () => {
+      const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
+        const done = await db.unitOfWork.run<T, never>(market, async () => ok(await work()));
+        if (!done.ok) throw new Error('unit');
+        return done.value;
+      };
+      const order = { orderId: ids.next<'Order'>(), sellerOrderId: ids.next<'SellerOrder'>() };
+      const dueAt = clock.now().add({ hours: 168 });
+      const waiting = async () => {
+        const row = newReferral();
+        await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
+        const start = () => inUnit(() => deps.referrals.startWaiting(market, row.id, order, dueAt));
+        expect([await start(), await start()]).toEqual([true, false]);
+        return row.id;
+      };
+      const find = (id: Id<'Referral'>) => inUnit(() => deps.referrals.find(market, id));
+      const first = await waiting();
+      expect(await find(first)).toMatchObject({
+        status: 'WAITING',
+        dueAt,
+        decidedAt: null,
+        qualifyingOrderId: order.orderId,
+      });
+      const due = async (now: Temporal.Instant) =>
+        (await inUnit(() => deps.referrals.listDue(market, now, 10))).map((one) => one.id);
+      expect(await due(dueAt.subtract({ seconds: 1 }))).not.toContain(first);
+      expect(await due(dueAt)).toContain(first);
+      expect(
+        await inUnit(() => deps.referrals.postpone(market, first, dueAt.add({ hours: 6 }))),
+      ).toBe(true);
+      expect(await due(dueAt)).not.toContain(first);
+
+      // Never another order, never without its wait, and no reward of a person's making.
+      const other = ids.next<'SellerOrder'>();
+      expect(await update(first, `qualifying_seller_order_id = $3`, [other])).toBe(RESTRICT);
+      expect(await update(first, `due_at = NULL`)).toBe(CHECK);
+      expect(
+        await update(
+          first,
+          `status = 'QUALIFIED', due_at = NULL, decided_at = $3, qualifying_seller_order_id = $4`,
+          [at, other],
+        ),
+      ).toBe(RESTRICT);
+      expect(await update(first, `status = 'PENDING', due_at = NULL`)).toBe(CHECK);
+
+      // Returned: open again, without the order; and it can wait for the next one.
+      expect(await inUnit(() => deps.referrals.reopen(market, first))).toBe(true);
+      expect(await find(first)).toMatchObject({
+        status: 'PENDING',
+        dueAt: null,
+        qualifyingOrderId: null,
+        qualifyingSellerOrderId: null,
+      });
+      expect(await inUnit(() => deps.referrals.startWaiting(market, first, order, dueAt))).toBe(
+        true,
+      );
+      const decide = (id: Id<'Referral'>, decision: ReferralDecision) =>
+        inUnit(() => deps.referrals.decide(market, id, decision, clock.now(), 'WAITING'));
+      expect(await decide(first, { status: 'QUALIFIED', ...order, costMinor: null })).toBe(true);
+      expect(await decide(first, { status: 'EXPIRED' })).toBe(false);
+      expect(await find(first)).toMatchObject({ status: 'QUALIFIED', dueAt: null });
+
+      const refused = await waiting();
+      expect(await decide(refused, { status: 'REJECTED', reason: 'ORDER_RETURNED' })).toBe(true);
+      expect(await find(refused)).toMatchObject({ qualifyingOrderId: order.orderId });
+      const expired = await waiting();
+      expect(await decide(expired, { status: 'EXPIRED' })).toBe(true);
+      expect(await find(expired)).toMatchObject({ qualifyingOrderId: null });
+      const held = await waiting();
+      expect(await decide(held, { status: 'HELD', ...order, reasons: ['SAME_ADDRESS'] })).toBe(
+        true,
+      );
+      expect(await update(held, `status = 'WAITING', due_at = $3`, [at])).toBe(RESTRICT);
+    });
+
     it('is held once with its order and reasons, then only decided', async () => {
       const row = newReferral();
       await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
@@ -800,7 +876,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       } as const;
       const held = () =>
         db.unitOfWork.run(market, async () =>
-          ok(await deps.referrals.decide(market, row.id, hold, clock.now())),
+          ok(await deps.referrals.decide(market, row.id, hold, clock.now(), 'PENDING')),
         );
       expect([await held(), await held()]).toEqual([ok(true), ok(false)]);
       const read = await db.unitOfWork.run(market, async () =>
@@ -1918,6 +1994,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
             }),
             'promo3-db-customer-1',
           );
+        facts.orderHistory.lastOrder.set(referrer, clock.now());
         const mine = await make(ViewMyReferral).execute(as(referrer), {});
         if (!mine.ok) throw new Error(`view failed ${JSON.stringify(mine.error)}`);
         const again = await make(ViewMyReferral).execute(as(referrer), {});
@@ -2051,6 +2128,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       const referralFlow = async () => {
         const referrer = ids.next<'Account'>();
         const newcomer = ids.next<'Account'>();
+        facts.orderHistory.lastOrder.set(referrer, clock.now());
         const mine = await make(ViewMyReferral).execute(asCustomer(referrer), {});
         if (!mine.ok) throw new Error(`view failed ${JSON.stringify(mine.error)}`);
         facts.orderHistory.lastOrder.set(newcomer, null);

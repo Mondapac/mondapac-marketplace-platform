@@ -53,8 +53,8 @@ export const SLIDER_LIMITS = {
   text: 160,
   buttonLabel: 24,
   alt: 160,
-  /** The pictures of one slide for other languages. */
-  languages: 10,
+  /** The pictures of one slide for other languages: room for every one of the registry (ADR-0068). */
+  languages: 20,
   /** Categories, and stores, one slide may be limited to (PR 3.1). */
   showTargets: 20,
   minSeconds: 5,

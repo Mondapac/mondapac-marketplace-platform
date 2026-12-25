@@ -263,7 +263,10 @@ async function lookInUnit(
     findings.push('SAME_CARD');
   }
   if (broughtBy === 'no') findings.push('OTHER_SOURCE');
-  if (anchor.onHold) findings.push('ORDER_ON_HOLD');
+  // Its return period is not over, or its payout is held: it can still be returned.
+  if (anchor.onHold || anchor.eligibleAt.epochMilliseconds > now.epochMilliseconds) {
+    findings.push('ORDER_ON_HOLD');
+  }
   if (anchor.disputeLost) findings.push('ORDER_DISPUTED');
   const kept = order.goodsPaid.amount;
   if (kept < 1n || (program !== null && kept < minFirstOrderOf(program))) {

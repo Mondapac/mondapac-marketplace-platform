@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
-import { applyReferralCode, type AppliedReferral } from '../referral-flow';
+import { applyReferralCode, type AppliedReferral, type ApplyReferralInput } from '../referral-flow';
 
 export type { AppliedReferral };
 
@@ -13,7 +13,7 @@ export type { AppliedReferral };
  * must not have been referred already.
  */
 export class ApplyReferralCode extends UseCase<
-  { readonly code?: unknown },
+  ApplyReferralInput,
   AppliedReferral,
   PromotionsFailure
 > {
@@ -32,7 +32,7 @@ export class ApplyReferralCode extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly code?: unknown },
+    input: ApplyReferralInput,
   ): Promise<Result<AppliedReferral, PromotionsFailure>> {
     return applyReferralCode(this.deps, context, input);
   }

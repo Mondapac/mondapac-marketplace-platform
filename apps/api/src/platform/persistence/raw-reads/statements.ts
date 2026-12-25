@@ -118,6 +118,61 @@ export interface ManufacturerBasisRow {
   readonly verifiedWithIssuer: boolean;
 }
 
+/** The counts per view that every row of `languages.translation-groups` repeats. */
+export interface TranslationGroupCounts {
+  readonly toTranslate: number;
+  readonly needsApproval: number;
+  readonly englishChanged: number;
+  readonly all: number;
+  readonly myEdits: number;
+}
+
+/**
+ * One row of `languages.translation-groups`: the counts over every group the filters keep, and one
+ * group of the page. A page without a group gives one row whose `group` is null.
+ */
+export interface TranslationGroupPageRow {
+  readonly counts: TranslationGroupCounts;
+  readonly group: {
+    /** The group's keys in key order, and the version of each key's translation (0: none). */
+    readonly keys: readonly string[];
+    readonly versions: readonly number[];
+    readonly kind: string;
+    readonly english: string;
+    readonly status: string;
+    readonly text: string | null;
+    readonly sensitive: boolean;
+    readonly mine: boolean;
+    readonly updatedAt: Date | null;
+  } | null;
+}
+
+/**
+ * One row of `languages.translation-rows`: the keys the filters keep (`total`), the keys per status
+ * without the filters, and one key of the page. A page without a key gives one row whose `key` is
+ * null.
+ */
+export interface TranslationKeyPageRow {
+  readonly total: number;
+  readonly missing: number;
+  readonly draft: number;
+  readonly reviewed: number;
+  readonly needsApproval: number;
+  readonly changed: number;
+  readonly obsolete: number;
+  readonly key: {
+    readonly key: string;
+    readonly kind: string;
+    readonly english: string;
+    readonly status: string;
+    readonly text: string | null;
+    readonly sensitive: boolean;
+    readonly version: number;
+    readonly mine: boolean;
+    readonly updatedAt: Date | null;
+  } | null;
+}
+
 /** One row of `search.offer-search` and `search.offer-browse` (a storefront result). */
 export interface OfferSearchRow {
   readonly offerId: string;
@@ -316,6 +371,38 @@ export interface RawReadStatements {
     };
     readonly row: OfferScopeRow;
   };
+  readonly 'languages.translation-groups': {
+    readonly params: {
+      readonly language: string;
+      readonly viewer: string;
+      readonly view: string;
+      readonly area: string;
+      readonly kind: string;
+      readonly status: string;
+      readonly claim: string;
+      readonly placeholders: string;
+      readonly search: string;
+      readonly ids: readonly string[];
+      readonly order: string;
+      readonly limit: string;
+      readonly offset: string;
+    };
+    readonly row: TranslationGroupPageRow;
+  };
+  readonly 'languages.translation-rows': {
+    readonly params: {
+      readonly language: string;
+      readonly viewer: string;
+      readonly statuses: readonly string[];
+      readonly area: string;
+      readonly mine: string;
+      readonly search: string;
+      readonly order: string;
+      readonly limit: string;
+      readonly offset: string;
+    };
+    readonly row: TranslationKeyPageRow;
+  };
   readonly 'search.store-search': {
     readonly params: {
       readonly textSearchConfig: string;
@@ -420,6 +507,68 @@ const textList = (value: unknown): string[] => {
 };
 /** A text array that a LEFT JOIN may leave null: none. */
 const textListOrNone = (value: unknown): string[] => (value === null ? [] : textList(value));
+const wholeNumber = (value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new Error('row');
+  return value;
+};
+const dateOrNull = (value: unknown): Date | null => {
+  if (value === null) return null;
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) throw new Error('row');
+  return value;
+};
+const parseTranslationGroupPageRow = (raw: unknown): TranslationGroupPageRow => {
+  const row = asRecord(raw);
+  const counts: TranslationGroupCounts = {
+    toTranslate: wholeNumber(row['to_translate']),
+    needsApproval: wholeNumber(row['needs_approval']),
+    englishChanged: wholeNumber(row['english_changed']),
+    all: wholeNumber(row['all_groups']),
+    myEdits: wholeNumber(row['my_edits']),
+  };
+  if (row['id'] === null) return { counts, group: null };
+  const versions = row['versions'];
+  if (!Array.isArray(versions)) throw new Error('row');
+  return {
+    counts,
+    group: {
+      keys: textList(row['keys']),
+      versions: versions.map(wholeNumber),
+      kind: text(row['kind']),
+      english: text(row['english']),
+      status: text(row['status']),
+      text: textOrNull(row['text']),
+      sensitive: flag(row['sensitive']),
+      mine: flag(row['mine']),
+      updatedAt: dateOrNull(row['updated_at']),
+    },
+  };
+};
+const parseTranslationKeyPageRow = (raw: unknown): TranslationKeyPageRow => {
+  const row = asRecord(raw);
+  return {
+    total: wholeNumber(row['total']),
+    missing: wholeNumber(row['missing']),
+    draft: wholeNumber(row['draft']),
+    reviewed: wholeNumber(row['reviewed']),
+    needsApproval: wholeNumber(row['needs_approval']),
+    changed: wholeNumber(row['changed']),
+    obsolete: wholeNumber(row['obsolete']),
+    key:
+      row['key'] === null
+        ? null
+        : {
+            key: text(row['key']),
+            kind: text(row['kind']),
+            english: text(row['english']),
+            status: text(row['status']),
+            text: textOrNull(row['text']),
+            sensitive: flag(row['sensitive']),
+            version: wholeNumber(row['version']),
+            mine: flag(row['mine']),
+            updatedAt: dateOrNull(row['updated_at']),
+          },
+  };
+};
 const parseOfferSearchRow = (raw: unknown): OfferSearchRow => {
   const row = asRecord(raw);
   return {
@@ -485,6 +634,116 @@ const parseOfferNumberRow = (raw: unknown): OfferNumberRow => {
   const row = asRecord(raw);
   return { attr: text(row['attr']), value: text(row['value']) };
 };
+
+// The Translations list. Both statements start from the same rows: every active key of the Market
+// with its translation into `$2`, or none, and an obsolete key only while it has a translation.
+// `''` means a filter is not set. Text is compared and sorted with ICU collations, so the letter
+// case and the order do not depend on the database's own locale; keys are ordered by code point.
+const TRANSLATION_ROWS_CTE = `listed AS (
+  SELECT k.key, k.kind, k.english, k.area, (k.claim_word IS NOT FALSE) AS claim,
+         COALESCE(t.status, 'missing') AS status, t.text,
+         COALESCE(t.sensitive, false) AS sensitive, COALESCE(t.version, 0) AS version,
+         t.updated_at, COALESCE(t.author_account_id = $3::uuid, false) AS mine
+    FROM "languages"."translation_keys" k
+    LEFT JOIN "languages"."translations" t
+      ON t.market_id = $1 AND t.language = $2::text AND t.key = k.key
+   WHERE k.market_id = $1 AND (k.state = 'active' OR t.key IS NOT NULL)
+)`;
+
+// The order of the groups; the first key (`id`) always breaks a tie, going up.
+const TRANSLATION_GROUP_ORDER = (
+  alias: 'g' | 'p',
+): string => `CASE WHEN $12::text = 'area:desc' THEN ${alias}.id END COLLATE "C" DESC,
+          CASE WHEN $12::text = 'uses:asc' THEN ${alias}.uses END ASC,
+          CASE WHEN $12::text = 'uses:desc' THEN ${alias}.uses END DESC,
+          CASE WHEN $12::text = 'updated:asc' THEN ${alias}.updated_at END ASC NULLS FIRST,
+          CASE WHEN $12::text = 'updated:desc' THEN ${alias}.updated_at END DESC NULLS LAST,
+          CASE WHEN $12::text = 'english:asc' THEN ${alias}.english END COLLATE "en-x-icu" ASC,
+          CASE WHEN $12::text = 'english:desc' THEN ${alias}.english END COLLATE "en-x-icu" DESC,
+          ${alias}.id COLLATE "C" ASC`;
+
+const TRANSLATION_GROUPS_SQL = `WITH ${TRANSLATION_ROWS_CTE},
+groups AS (
+  SELECT min(l.key COLLATE "C") AS id, array_agg(l.key ORDER BY l.key COLLATE "C") AS keys,
+         array_agg(l.version ORDER BY l.key COLLATE "C") AS versions,
+         l.kind, l.english, l.status, l.text, l.sensitive, l.mine,
+         count(*) AS uses, max(l.updated_at) AS updated_at
+    FROM listed l
+   GROUP BY l.kind, l.english, l.status, l.text, l.sensitive, l.mine
+  HAVING ($5::text = '' OR count(*) FILTER (WHERE l.area = $5::text) > 0)
+     AND ($6::text = '' OR l.kind = $6::text)
+     AND ($7::text = '' OR l.status = $7::text)
+     AND ($8::text = '' OR count(*) FILTER (WHERE l.claim) > 0)
+     AND ($9::text = '' OR l.english LIKE '%{%' OR l.english LIKE '%<%')
+     AND ($10::text = '' OR l.english COLLATE "und-x-icu" ILIKE $10::text
+          OR l.text COLLATE "und-x-icu" ILIKE $10::text
+          OR count(*) FILTER (WHERE l.key COLLATE "und-x-icu" ILIKE $10::text) > 0)
+),
+totals AS (
+  SELECT count(*) AS all_groups,
+         count(*) FILTER (WHERE g.status IN ('missing', 'draft')) AS to_translate,
+         count(*) FILTER (WHERE g.status = 'needs-approval') AS needs_approval,
+         count(*) FILTER (WHERE g.status = 'changed') AS english_changed,
+         count(*) FILTER (WHERE g.mine) AS my_edits
+    FROM groups g
+),
+page AS (
+  SELECT g.*
+    FROM groups g
+   WHERE $4::text = 'all'
+      OR ($4::text = 'to-translate' AND g.status IN ('missing', 'draft'))
+      OR ($4::text = 'needs-approval' AND g.status = 'needs-approval')
+      OR ($4::text = 'english-changed' AND g.status = 'changed')
+      OR ($4::text = 'my-edits' AND g.mine)
+      OR ($4::text = 'ids' AND g.id = ANY ($11::text[]))
+   ORDER BY ${TRANSLATION_GROUP_ORDER('g')}
+   LIMIT $13::text::int4 OFFSET $14::text::int4
+)
+SELECT n.all_groups::int4 AS all_groups, n.to_translate::int4 AS to_translate,
+       n.needs_approval::int4 AS needs_approval, n.english_changed::int4 AS english_changed,
+       n.my_edits::int4 AS my_edits, p.id::text AS id, p.keys::text[] AS keys, p.versions, p.kind,
+       p.english, p.status, p.text, p.sensitive, p.mine, p.updated_at
+  FROM totals n
+  LEFT JOIN page p ON true
+ ORDER BY ${TRANSLATION_GROUP_ORDER('p')}`;
+
+const TRANSLATION_KEY_ROWS_SQL = `WITH ${TRANSLATION_ROWS_CTE},
+kept AS (
+  SELECT l.key, l.kind, l.english, l.status, l.text, l.sensitive, l.version, l.updated_at, l.mine
+    FROM listed l
+   WHERE l.status = ANY ($4::text[])
+     AND ($5::text = '' OR l.area = $5::text)
+     AND ($6::text = '' OR l.mine)
+     AND ($7::text = '' OR l.english COLLATE "und-x-icu" ILIKE $7::text
+          OR l.text COLLATE "und-x-icu" ILIKE $7::text
+          OR l.key COLLATE "und-x-icu" ILIKE $7::text)
+),
+statuses AS (
+  SELECT count(*) FILTER (WHERE l.status = 'missing') AS missing,
+         count(*) FILTER (WHERE l.status = 'draft') AS draft,
+         count(*) FILTER (WHERE l.status = 'reviewed') AS reviewed,
+         count(*) FILTER (WHERE l.status = 'needs-approval') AS needs_approval,
+         count(*) FILTER (WHERE l.status = 'changed') AS changed,
+         count(*) FILTER (WHERE l.status = 'obsolete') AS obsolete
+    FROM listed l
+),
+totals AS (SELECT count(*) AS total FROM kept),
+page AS (
+  SELECT r.*
+    FROM kept r
+   ORDER BY CASE WHEN $8::text = 'updated' THEN r.updated_at END DESC NULLS LAST,
+            r.key COLLATE "C"
+   LIMIT $9::text::int4 OFFSET $10::text::int4
+)
+SELECT n.total::int4 AS total, s.missing::int4 AS missing, s.draft::int4 AS draft,
+       s.reviewed::int4 AS reviewed, s.needs_approval::int4 AS needs_approval,
+       s.changed::int4 AS changed, s.obsolete::int4 AS obsolete, p.key, p.kind, p.english,
+       p.status, p.text, p.sensitive, p.version, p.updated_at, p.mine
+  FROM totals n
+  JOIN statuses s ON true
+  LEFT JOIN page p ON true
+ ORDER BY CASE WHEN $8::text = 'updated' THEN p.updated_at END DESC NULLS LAST,
+          p.key COLLATE "C"`;
 
 const SELLER_BASIS_SQL = `SELECT q.ord::int4 AS ord, t.id AS type_id, c.id AS certification_id, c.status,
        s.id AS submission_id, s.issuer_id, s.expiry_date::text AS expiry_date, s.type_revision_id,
@@ -1127,5 +1386,49 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
       { name: 'limit', type: 'text' },
     ],
     parseRow: parseOfferNumberRow,
+  },
+  {
+    id: 'languages.translation-groups',
+    owner: 'languages',
+    reason:
+      'the Translations list at 37,000 keys per language: keys that share an English text and a translation are one row, counted per view and paged; a GROUP BY over a LEFT JOIN is not in Prisma',
+    design: 'docs/modules/languages/notes.md',
+    sql: TRANSLATION_GROUPS_SQL,
+    params: [
+      { name: 'language', type: 'text' },
+      { name: 'viewer', type: 'uuid' },
+      { name: 'view', type: 'text' },
+      { name: 'area', type: 'text' },
+      { name: 'kind', type: 'text' },
+      { name: 'status', type: 'text' },
+      { name: 'claim', type: 'text' },
+      { name: 'placeholders', type: 'text' },
+      { name: 'search', type: 'text' },
+      { name: 'ids', type: 'text[]', maxLength: 200 },
+      { name: 'order', type: 'text' },
+      { name: 'limit', type: 'text' },
+      { name: 'offset', type: 'text' },
+    ],
+    parseRow: parseTranslationGroupPageRow,
+  },
+  {
+    id: 'languages.translation-rows',
+    owner: 'languages',
+    reason:
+      'the translations of a language per key, with the keys that have none, counted per status and paged; a LEFT JOIN sorted by its right side with counts of the same rows is not in Prisma',
+    design: 'docs/modules/languages/notes.md',
+    sql: TRANSLATION_KEY_ROWS_SQL,
+    params: [
+      { name: 'language', type: 'text' },
+      { name: 'viewer', type: 'uuid' },
+      { name: 'statuses', type: 'text[]', maxLength: 6 },
+      { name: 'area', type: 'text' },
+      { name: 'mine', type: 'text' },
+      { name: 'search', type: 'text' },
+      { name: 'order', type: 'text' },
+      { name: 'limit', type: 'text' },
+      { name: 'offset', type: 'text' },
+    ],
+    parseRow: parseTranslationKeyPageRow,
   },
 ];

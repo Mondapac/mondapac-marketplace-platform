@@ -78,7 +78,7 @@ export function NotificationBell({ unread, expanded, onClick, label }: Notificat
             aria-hidden="true"
             className="absolute -end-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-critical-solid px-1 text-[10.5px] font-bold leading-none text-on-accent ring-2 ring-surface"
           >
-            {count}
+            <bdi>{count}</bdi>
           </span>
         )
       }
@@ -254,7 +254,7 @@ export function NotificationDrawer({
             </h2>
             {unread > 0 && aside === '' ? (
               <Badge tone="info">
-                <span aria-hidden="true">{badgeCount(unread)}</span>
+                <bdi aria-hidden="true">{badgeCount(unread)}</bdi>
                 <span className="sr-only">{labels.unreadCount}</span>
               </Badge>
             ) : null}

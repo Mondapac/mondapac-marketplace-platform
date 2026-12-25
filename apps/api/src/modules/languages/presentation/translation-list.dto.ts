@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { TRANSLATION_LIST_STATUSES } from '../domain/translation';
+import { KEY_KINDS, TRANSLATION_LIST_STATUSES } from '../domain/translation';
 import { TRANSLATION_VIEWS } from '../domain/translation-list';
 
 export class TranslationGroupKeyBody {
@@ -11,7 +11,7 @@ export class TranslationGroupKeyBody {
 export class TranslationGroupRowBody {
   @ApiProperty({ description: 'The first key of the row' }) id!: string;
   @ApiProperty({ type: [TranslationGroupKeyBody] }) keys!: TranslationGroupKeyBody[];
-  @ApiProperty({ enum: ['site', 'email', 'page'] }) kind!: string;
+  @ApiProperty({ enum: KEY_KINDS }) kind!: string;
   @ApiProperty({ type: [String] }) areas!: string[];
   @ApiProperty() english!: string;
   @ApiProperty({ enum: TRANSLATION_LIST_STATUSES }) status!: string;

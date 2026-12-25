@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ISSUER_REQUEST_OUTCOME_VALUES, SUBMISSION_KINDS } from './events';
+import { ISSUER_CONTACT_KINDS } from './issuer-contact';
 import { DECISION_MODES, PROPOSAL_SUBJECTS } from './registry';
 
 // The audited actions of certification's admin review (design 11; AC 22), registered at boot with
@@ -428,6 +429,25 @@ export const IssuerExpertReferenceViewedAudit = defineAuditAction({
   after: { proposalId: auditField.optional(auditField.id()) },
 });
 
+/**
+ * A contact of an issuer was registered: from then on a reviewer may confirm a certificate through
+ * it (design 3.2 rule 7). The value is not here: it is on the contact's row, which is insert-only.
+ */
+export const IssuerContactAddedAudit = defineAuditAction({
+  action: 'certification.issuer.contact-added',
+  targetType: ISSUER_TARGET,
+  actors: ['authenticated'],
+  after: { contactId: auditField.id(), kind: auditField.enumOf(ISSUER_CONTACT_KINDS) },
+});
+
+/** A contact of an issuer was taken out of use; its row stays (data design 3.7). */
+export const IssuerContactRetiredAudit = defineAuditAction({
+  action: 'certification.issuer.contact-retired',
+  targetType: ISSUER_TARGET,
+  actors: ['authenticated'],
+  after: { contactId: auditField.id(), kind: auditField.enumOf(ISSUER_CONTACT_KINDS) },
+});
+
 /** Another admin rejected a pending proposal (design 7.6). */
 export const RelaxationProposalRejectedAudit = defineAuditAction({
   action: 'certification.relaxation-proposal.rejected',
@@ -700,6 +720,8 @@ export const CERTIFICATION_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Obj
   IssuerReactivationRequestedAudit,
   IssuerReactivationApprovedAudit,
   IssuerExpertReferenceViewedAudit,
+  IssuerContactAddedAudit,
+  IssuerContactRetiredAudit,
   RelaxationProposalRejectedAudit,
   RelaxationProposalWithdrawnAudit,
   ClaimPolicyRevisedAudit,

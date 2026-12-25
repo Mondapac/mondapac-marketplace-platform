@@ -5,7 +5,11 @@ import {
   type ListQueryField,
 } from '../../../lists';
 import { LANGUAGES_LANGUAGE_MANAGE, LANGUAGES_TRANSLATION_EDIT } from '../../contracts/permissions';
-import { TRANSLATION_SORTS, TRANSLATION_VIEWS } from '../../domain/translation-list';
+import {
+  TRANSLATION_FILTER_KEYS,
+  TRANSLATION_SORTS,
+  TRANSLATION_VIEWS,
+} from '../../domain/translation-list';
 import { parseTranslationSelector } from '../translation-list-flow';
 
 // The Translations list registers with `lists` (build phase 7; CLAUDE.md rule 14) so it has saved
@@ -25,7 +29,7 @@ const TRANSLATIONS: ListDefinition = {
   shareKey: LANGUAGES_LANGUAGE_MANAGE.key,
   parsePayload: savedListPayloadParser({
     views: TRANSLATION_VIEWS,
-    filterKeys: ['area', 'status', 'claim', 'placeholders'],
+    filterKeys: TRANSLATION_FILTER_KEYS,
     sorts: TRANSLATION_SORTS,
     read(query) {
       const selector = parseTranslationSelector(query);
@@ -39,6 +43,7 @@ const TRANSLATIONS: ListDefinition = {
         canonical: canonicalQuery({
           q: value.q,
           area: value.area,
+          kind: value.kind,
           status: value.status,
           claim: value.claim ? 'yes' : null,
           placeholders: value.placeholders ? 'yes' : null,

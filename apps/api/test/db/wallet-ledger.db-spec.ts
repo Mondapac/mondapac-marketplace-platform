@@ -29,6 +29,9 @@ import { ReleaseHold } from '../../src/modules/wallet/application/use-cases/rele
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
 import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/set-wallet-status.use-case';
 import { WalletStatusReverter } from '../../src/modules/wallet/application/wallet-reverter';
+import { OwnCreditMovements } from '../../src/modules/wallet/application/use-cases/own-credit-movements.use-case';
+import { OwnPromoCreditSpent } from '../../src/modules/wallet/application/use-cases/own-promo-credit-spent.use-case';
+import { PrismaOwnCreditReader } from '../../src/modules/wallet/infrastructure/prisma-own-credit.reader';
 import { ViewMyHistory } from '../../src/modules/wallet/application/use-cases/view-my-history.use-case';
 import { ViewMyWallet } from '../../src/modules/wallet/application/use-cases/view-my-wallet.use-case';
 import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
@@ -2184,6 +2187,92 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
         { source: 'refund', remaining: '300' },
       ]);
       expect((await turn('active')).ok).toBe(true);
+    });
+
+    it('tells a customer what came and went, and the promo credit their orders took (marketing 3.9)', async () => {
+      await turn('active');
+      const today = new FixedClock(Temporal.Now.instant());
+      const now = { ...deps, clock: today, credit: new PrismaOwnCreditReader(db.service) };
+      const customer = ids.next<'Account'>();
+      const [paid, dropped] = [ids.next<'Order'>(), ids.next<'Order'>()];
+      const step = async (result: Promise<{ readonly ok: boolean }>) => {
+        expect((await result).ok).toBe(true);
+        today.advance(Temporal.Duration.from({ minutes: 1 }));
+      };
+      const give = (minor: bigint, source: 'promo' | 'refund') =>
+        new GrantCredit(gate, now).execute(system, {
+          customerAccountId: customer,
+          source,
+          amount: amount(minor),
+          reasonCode: 'welcome',
+          idempotencyKey: key('grant'),
+        });
+      const holdFor = (orderId: Id<'Order'>, minor: bigint) =>
+        new PlaceHold(gate, now).execute(system, {
+          customerAccountId: customer,
+          orderId,
+          amount: amount(minor),
+          expiresAt: today.now().add({ hours: 2 }),
+          idempotencyKey: key('hold'),
+        });
+      const order = (orderId: Id<'Order'>) => ({
+        customerAccountId: customer,
+        orderId,
+        idempotencyKey: key('settle'),
+      });
+      const start = today.now();
+      await step(give(300n, 'promo'));
+      await step(give(300n, 'refund'));
+      await step(holdFor(paid, 400n));
+      const captureAt = today.now();
+      await step(new CaptureHold(gate, now).execute(system, order(paid)));
+      // Set aside for an order that was never paid: it came back, so nothing happened.
+      await step(holdFor(dropped, 100n));
+      await step(new ReleaseHold(gate, now).execute(system, order(dropped)));
+
+      const list = async (
+        page: { limit: number; before: { at: Temporal.Instant; id: string } | null },
+        accountId = customer,
+      ) => {
+        const read = await new OwnCreditMovements(gate, now).execute(customerCtx(accountId), page);
+        if (!read.ok) throw new Error(read.error.code);
+        return read.value;
+      };
+      const spent = (from: Temporal.Instant, to: Temporal.Instant, accountId = customer) =>
+        new OwnPromoCreditSpent(gate, now).execute(customerCtx(accountId), { from, to });
+      expect(await spent(start, today.now())).toEqual(ok(amount(300n)));
+
+      // The refund gives back 250: the part it returns to the promo credit is no saving any more.
+      await step(
+        new ReturnCredit(gate, now).execute(system, {
+          ...order(paid),
+          amount: amount(250n),
+          reasonCode: 'order-refund',
+        }),
+      );
+      const [promoLeft] = await rows(
+        `SELECT l.remaining_minor::text AS remaining FROM wallet.lots l
+           JOIN wallet.accounts a ON a.id = l.wallet_account_id
+          WHERE a.customer_account_id = $1 AND l.source = 'promo'`,
+        [customer],
+      );
+      const still = 300n - BigInt(promoLeft!.remaining as string);
+      expect(await spent(start, today.now())).toEqual(ok(amount(still)));
+      expect(await spent(captureAt.add({ minutes: 1 }), today.now())).toEqual(ok(amount(0n)));
+
+      const all = await list({ limit: 10, before: null });
+      expect(all.map((row) => [row.kind, row.amountMinor, row.orderId])).toEqual([
+        ['returned', 250n, paid],
+        ['used', -400n, paid],
+        ['refund', 300n, null],
+        ['given', 300n, null],
+      ]);
+      const first = await list({ limit: 3, before: null });
+      expect([...first, ...(await list({ limit: 3, before: first.at(-1)! }))]).toEqual(all);
+
+      const someoneElse = ids.next<'Account'>();
+      expect(await list({ limit: 10, before: null }, someoneElse)).toEqual([]);
+      expect(await spent(start, today.now(), someoneElse)).toEqual(ok(amount(0n)));
     });
 
     it('a lot partly clawed back takes back what was spent of it, and no more (marketing 3.1a)', async () => {
