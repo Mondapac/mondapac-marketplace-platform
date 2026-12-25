@@ -23,6 +23,7 @@ import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketp
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
+import type { CouponsAnswer } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { DeliveryCostsAnswer } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
@@ -95,7 +96,7 @@ export type { RangeNetRevenue } from '../application/use-cases/view-marketplace-
 export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figure';
 export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
-export type { NewBuyersAnswer, RunningDiscountsAnswer };
+export type { CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -111,7 +112,13 @@ export type { Delta } from '../domain/period';
 export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
 export type { RunningFigures } from '../domain/running-discounts';
-export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/discount-cost';
+export type { CouponUse } from '../domain/coupons';
+export type {
+  CostKind,
+  DiscountCost,
+  DiscountKind,
+  DiscountKindCost,
+} from '../domain/discount-cost';
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
 export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
@@ -239,6 +246,16 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<RunningDiscountsAnswer, KpiFailure>>;
+
+  /**
+   * How codes and coupons did in the period, what of them can be used now, and what apology coupons
+   * took (marketing plan PR 1.6). The same keys; the apologies also need
+   * `promotions.promotion.view`. `off` when there is nothing to show.
+   */
+  marketplaceCoupons(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<CouponsAnswer, KpiFailure>>;
 
   /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the

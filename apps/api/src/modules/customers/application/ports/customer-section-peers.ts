@@ -86,6 +86,7 @@ export interface SectionConsentState {
   readonly channel: string;
   readonly granted: boolean;
   readonly source: string | null;
+  readonly kinds: readonly string[];
   readonly changedAt: string | null;
 }
 
@@ -93,6 +94,8 @@ export interface SectionConsentChange {
   readonly channel: string;
   readonly granted: boolean;
   readonly source: string;
+  readonly kinds: readonly string[];
+  readonly wording: string | null;
   readonly occurredAt: string;
 }
 

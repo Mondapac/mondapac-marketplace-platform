@@ -158,6 +158,8 @@ describe.each(TEST_MARKETS)('customer page activity sections over HTTP in market
         channel: 'email',
         granted: true,
         source: 'sign-up',
+        kinds: null,
+        wording: null,
         changedAt: START.subtract({ hours: 3 }),
         createdAt: START.subtract({ hours: 3 }),
       },
@@ -167,6 +169,8 @@ describe.each(TEST_MARKETS)('customer page activity sections over HTTP in market
         channel: 'email',
         granted: true,
         source: 'sign-up',
+        kinds: null,
+        wording: null,
         occurredAt: START.subtract({ hours: 3 }),
       },
     );

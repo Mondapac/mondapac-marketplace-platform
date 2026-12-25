@@ -14,6 +14,7 @@ import { catalogStateFor } from '../catalog/catalog-states.tsx';
 import { panelHostFor } from './bff.ts';
 import type { catalogGate } from './catalog-page.ts';
 import { panelConfig } from './config.ts';
+import { readSellerZone } from './seller-zone.ts';
 import { SellerShell } from './seller-shell.tsx';
 import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
@@ -22,6 +23,8 @@ const ACTIVE_ID = 's_campaigns';
 
 export interface CampaignsPageReads {
   readonly session: SellerSession;
+  /** The zone of the page's times (ADR-0005): the member's own, else the store's. */
+  readonly zone: string | null;
   readonly campaigns: SellerCampaigns;
   /** The campaign the address names; null when the page asks for none. */
   readonly campaign: SellerCampaign | null;
@@ -69,5 +72,6 @@ export async function campaignsPage(
     return catalogStateFor({ kind: 'not-found', session }, ACTIVE_ID, title);
   }
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
-  return shell(render({ session, campaigns: read.body, campaign, marketId }));
+  const zone = session.timezone ?? (await readSellerZone());
+  return shell(render({ session, zone, campaigns: read.body, campaign, marketId }));
 }

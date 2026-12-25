@@ -24,6 +24,7 @@ vi.mock('../../../step-up/step-up.tsx', async () => {
 });
 
 import { callApi, type ApiResult } from '../../../api/client.ts';
+import type { AdminOrderPage, AdminOrderRow } from '../../../orders/types.ts';
 import { AddInvoice } from './add-invoice.tsx';
 import { InvoiceCheck } from './invoice-check.tsx';
 import {
@@ -38,6 +39,9 @@ import {
 } from './invoice.fixture.ts';
 import { InvoicesTab } from './invoices-tab.tsx';
 import type { InvoiceDetail } from './invoice-types.ts';
+
+/** The orders list as the API names it: its rows are `orders`, not `items`. */
+type OrdersAnswer = Record<keyof Pick<AdminOrderPage, 'orders'>, readonly Partial<AdminOrderRow>[]>;
 
 const call = vi.mocked(callApi);
 const ok = <T,>(body: T): ApiResult<T> => ({ ok: true, status: 200, body });
@@ -281,7 +285,9 @@ describe('the check page', () => {
 
   it('opens the order of a line by its reference', async () => {
     serve((_, path) =>
-      path.startsWith('ordering/admin/orders?') ? ok({ items: [{ orderId: 'o-1' }] }) : undefined,
+      path.startsWith('ordering/admin/orders?')
+        ? ok({ orders: [{ orderId: 'o-1' }] } satisfies OrdersAnswer)
+        : undefined,
     );
     check();
     await rowOf('MP-7K3D-9QX1-1');
@@ -289,7 +295,7 @@ describe('the check page', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Open order' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/orders/o-1'));
     expect(asked('GET', 'ordering/')[0]![1]).toBe(
-      'ordering/admin/orders?q=MP-7K3D-9QX1-1&pageSize=1',
+      'ordering/admin/orders?q=MP-7K3D-9QX1-1&page=1&pageSize=1',
     );
   });
 

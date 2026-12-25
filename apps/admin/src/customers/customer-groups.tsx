@@ -15,6 +15,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { SELLER_VIEW_PERMISSION } from '../offer-review/standing.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { dayOf } from './format.ts';
 import { GroupArchiveDialog, GroupDialog } from './group-dialog.tsx';
@@ -28,9 +29,9 @@ type Load =
 type Shown = 'live' | 'archived';
 
 /**
- * Customer groups (customers management phase 2a): the Market's manual groups, at most 500, live
- * or archived, newest first. A simple list (spec section 7): it becomes a super list if a Market
- * passes 50 groups. "New group…", and a row's Actions: Open, Rename…, Archive… or Restore…, for
+ * Customer groups (customers management phase 2a): the Market's groups, manual or with conditions
+ * (marketing plan PR 5.2), at most 500, live or archived, newest first. A simple list (spec section 7): it becomes a super list if a Market
+ * passes 50 groups. "New group…", and a row's Actions: Open, Rename… (Edit… with conditions), Archive… or Restore…, for
  * an admin with `customers.groups.manage`. A group's members are the Customers list scoped to it.
  */
 export function CustomerGroups({
@@ -49,10 +50,11 @@ export function CustomerGroups({
   const [editing, setEditing] = useState<CustomerGroup | 'new' | null>(null);
   const [archiving, setArchiving] = useState<CustomerGroup | null>(null);
   const canManage = permissionKeys.includes(GROUPS_MANAGE);
+  const canReadAreas = permissionKeys.includes(SELLER_VIEW_PERMISSION);
 
   const read = useCallback(async () => {
     setLoad({ state: 'loading' });
-    const result = await callApi<CustomerGroupsAnswer>('GET', 'customers/admin/groups');
+    const result = await callApi<CustomerGroupsAnswer>('GET', 'customers/admin/groups?counts=live');
     if (result.ok) {
       setLoad({ state: 'ready', items: result.body.items });
       return;
@@ -95,7 +97,12 @@ export function CustomerGroups({
       id: 'members',
       header: t('col.members'),
       numeric: true,
-      cell: (group) => number(group.memberCount),
+      cell: (group) => (group.memberCount === null ? '—' : number(group.memberCount)),
+    },
+    {
+      id: 'kind',
+      header: t('col.kind'),
+      cell: (group) => t(`kind.${group.kind}`),
     },
     {
       id: 'description',
@@ -134,7 +141,11 @@ export function CustomerGroups({
     { id: 'open', label: t('row.open'), onSelect: () => open(group) },
     ...(canManage
       ? [
-          { id: 'rename', label: t('row.rename'), onSelect: () => setEditing(group) },
+          {
+            id: 'rename',
+            label: t(group.kind === 'rule' ? 'row.edit' : 'row.rename'),
+            onSelect: () => setEditing(group),
+          },
           group.archived
             ? { id: 'restore', label: t('row.restore'), onSelect: () => setArchiving(group) }
             : {
@@ -226,6 +237,7 @@ export function CustomerGroups({
       <GroupDialog
         open={editing !== null}
         group={editing === 'new' ? null : editing}
+        canReadAreas={canReadAreas}
         csrfToken={csrfToken}
         onClose={() => setEditing(null)}
         onSaved={saved}

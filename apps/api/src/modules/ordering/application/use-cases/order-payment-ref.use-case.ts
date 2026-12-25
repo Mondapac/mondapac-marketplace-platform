@@ -2,6 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OrderPaymentRef, OrderPaymentRefFailure } from '../../contracts';
+import { cardDueOf } from '../../domain/order';
 import type { OrderingDependencies } from '../checkout-flow';
 
 interface OrderPaymentRefInput {
@@ -42,7 +43,11 @@ export class OrderPaymentRefQuery extends UseCase<
       async () => {
         const order = await this.deps.orders.findById(context.market, orderId.value);
         if (order === null) return err({ code: 'ordering.order-not-found' } as const);
-        return ok({ orderId: order.id, paymentIntentId: order.stripePaymentIntentId });
+        return ok({
+          orderId: order.id,
+          paymentIntentId: order.stripePaymentIntentId,
+          withoutCard: cardDueOf(order) === 0n,
+        });
       },
       { readOnly: true },
     );

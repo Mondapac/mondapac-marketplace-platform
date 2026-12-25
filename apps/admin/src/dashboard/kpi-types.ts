@@ -28,6 +28,7 @@ export type KpiSectionName =
   | 'discount-cost'
   | 'new-buyers'
   | 'running-discounts'
+  | 'coupons'
   | 'delivery-costs'
   | 'net-revenue'
   | 'commission'
@@ -491,7 +492,7 @@ export interface ZeroResultSearchesKpis {
 }
 
 export interface DiscountKindCost {
-  readonly kind: 'promotion' | 'first-order' | 'free-shipping';
+  readonly kind: 'promotion' | 'first-order' | 'free-shipping' | 'coupon';
   /** Null: 1 to 4 uses, every figure of the kind held back ("fewer than 5"), never 0. */
   readonly uses: number | null;
   readonly amount: KpiMoney | null;
@@ -605,6 +606,30 @@ export interface RunningDiscountsKpis {
   /** At most five, the most sales first. */
   readonly rows: readonly RunningDiscount[];
 }
+
+/** `off`: coupons are off in the Market and left nothing to tell, so there is no card. */
+export type CouponsKpis =
+  | { readonly status: 'off' }
+  | {
+      readonly status: 'available';
+      /** Uses of codes and coupons, the `coupon` row of the cost; 1 to 4 are too few to show. */
+      readonly uses: number;
+      /** Of them, uses of a code anybody may type. */
+      readonly publicUses: number;
+      readonly previousUses: number;
+      readonly change: KpiDelta;
+      /** Null: 1 to 4 uses, held back. */
+      readonly amount: KpiMoney | null;
+      /** Coupons that ended in the period without one use. */
+      readonly endedUnused: number;
+      /** Null without `promotions.promotion.view`; `amount` is part of the amount above. */
+      readonly apology: { readonly uses: number; readonly amount: KpiMoney | null } | null;
+      /** Now, whatever the period; null while coupons are off. */
+      readonly now: { readonly ready: number; readonly endingSoon: number } | null;
+      readonly endsSoonDays: number;
+      /** False while refunded discounts are still in `amount`. */
+      readonly refundsCounted: boolean;
+    };
 
 export interface AbandonedCartsKpis {
   readonly status: 'available' | 'not-enough-data';
@@ -728,7 +753,7 @@ export interface AnalyticsHighlights {
         readonly change: KpiDelta;
       }
   > | null;
-  /** Discount cost. */
+  /** Marketing cost: every discount, coupons too. */
   readonly marketing: KpiSection<
     | { readonly status: 'not-enough-data'; readonly orders: number; readonly minimum: number }
     | {
@@ -770,6 +795,7 @@ export interface AdminKpis {
   readonly discountCost?: KpiSection<DiscountCostKpis> | null;
   readonly newBuyers?: KpiSection<NewBuyersKpis> | null;
   readonly runningDiscounts?: KpiSection<RunningDiscountsKpis> | null;
+  readonly coupons?: KpiSection<CouponsKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;

@@ -249,6 +249,77 @@ describe('the marketing email choice', () => {
   });
 });
 
+describe('the marketing email choice per kind', () => {
+  const PATH = 'customers/me/email-preferences';
+  const NONE = { offers: false, news: false, 'cart-reminders': false, 'review-requests': false };
+  const kept = (kinds: Partial<typeof NONE>) => ({
+    status: 200,
+    body: {
+      marketing: Object.values(kinds).includes(true),
+      kinds: { ...NONE, ...kinds },
+      changedAt: null,
+    },
+  });
+  const toggle = (name: string) => within(main()).findByRole('switch', { name });
+
+  it('shows a switch per kind, each as the account holds it', async () => {
+    signedIn({ [`GET ${PATH}`]: kept({ news: true }) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    await toggle('News');
+    expect(
+      within(main())
+        .getAllByRole<HTMLInputElement>('switch')
+        .map((s) => [s.getAttribute('aria-label'), s.checked]),
+    ).toEqual([
+      ['Order updates', true],
+      ['Offers and coupons', false],
+      ['News', true],
+      ['Cart reminders', false],
+      ['Review invitations', false],
+    ]);
+  });
+
+  it('saves only the kind that changed, with the version of the words', async () => {
+    signedIn({
+      [`GET ${PATH}`]: kept({ news: true }),
+      [`PUT ${PATH}`]: kept({ news: true, offers: true }),
+    });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await toggle('Offers and coupons'));
+    expect(await within(main()).findByText('Saved')).toBeTruthy();
+    expect(called('PUT', PATH)[0]?.body).toEqual({
+      kinds: { offers: true },
+      wording: 'kinds-1',
+      source: 'account',
+    });
+    expect(await toggle('Offers and coupons')).toHaveProperty('checked', true);
+    expect(await toggle('News')).toHaveProperty('checked', true);
+  });
+
+  it('turns every kind off with one button', async () => {
+    signedIn({ [`GET ${PATH}`]: kept({ news: true, offers: true }), [`PUT ${PATH}`]: kept({}) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    await toggle('News');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Turn off all marketing emails' }));
+    expect(await within(main()).findByText('Saved')).toBeTruthy();
+    expect(called('PUT', PATH)[0]?.body).toEqual({ marketing: false, source: 'account' });
+    expect(await toggle('News')).toHaveProperty('checked', false);
+    // Nothing is left to turn off: the button says so and saves nothing.
+    const none = within(main()).getByRole('button', { name: 'Turn off all marketing emails' });
+    expect(none.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(none);
+    expect(called('PUT', PATH)).toHaveLength(1);
+  });
+
+  it('puts a switch back when the save fails', async () => {
+    signedIn({ [`GET ${PATH}`]: kept({ news: true }), [`PUT ${PATH}`]: { status: 503 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await toggle('News'));
+    expect(await within(main()).findByRole('alert')).toBeTruthy();
+    expect(await toggle('News')).toHaveProperty('checked', true);
+  });
+});
+
 describe('session', () => {
   it('reads the session on first load, signs the buyer in and applies the account look', async () => {
     signedIn({

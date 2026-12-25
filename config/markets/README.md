@@ -337,6 +337,9 @@ and an audit row. A Market without the section shows no address until an admin s
 `<page>?token=<token>` (same URL rules). `oneClickUnsubscribeUrl`: the API's one-click route of this
 Market, `.../notifications/unsubscribe/<MARKET>`, sent in the `List-Unsubscribe` header (RFC 8058)
 as `<url>?token=<token>`. A Market without both sends no marketing mail (personalization 1b).
+`emailKinds.enabled`: whether a customer chooses the kinds of marketing email in Settings (offers,
+news, cart reminders, review invitations; read by `legal`). Off (AU) or absent, there is one choice
+for all; the kinds a customer already chose are respected either way (marketing plan PR 5.1).
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).

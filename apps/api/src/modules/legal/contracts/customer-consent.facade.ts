@@ -7,6 +7,8 @@ export interface AdminConsentState {
   /** Express opt-in: false until the customer agreed. */
   readonly granted: boolean;
   readonly source: string | null;
+  /** The kinds of mail agreed to; empty without consent. */
+  readonly kinds: readonly string[];
   /** ISO instant. */
   readonly changedAt: string | null;
 }
@@ -16,6 +18,10 @@ export interface AdminConsentChange {
   readonly channel: string;
   readonly granted: boolean;
   readonly source: string;
+  /** The kinds of mail agreed to after the change; empty after a withdrawal. */
+  readonly kinds: readonly string[];
+  /** The version of the words agreed to; null after a withdrawal and on changes older than it. */
+  readonly wording: string | null;
   /** ISO instant. */
   readonly occurredAt: string;
 }

@@ -1036,6 +1036,30 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
     });
 
+    it('claims the one source of the account first; a shop that brought it refuses the code', async () => {
+      const notEligible = { ok: false, error: { code: 'promotions.referral-not-eligible' } };
+      expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);
+      expect(p3.accountSources.rows.get(NEWBIE)).toEqual({ kind: 'FRIEND', accountId: REFERRER });
+      // Refused before any look at the code, so an unknown one gets the same answer.
+      p3.accountSources.rows.set(NEWBIE_2, { kind: 'SELLER', sellerId: SELLER });
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
+      expect(await apply(NEWBIE_2, 'A'.repeat(referrerCode.length))).toEqual(notEligible);
+      p3.accountSources.rows.delete(NEWBIE_2);
+      p3.accountSources.broken = true;
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      p3.accountSources.broken = false;
+      // A wrong code or the own code claims nothing.
+      const claims = p3.accountSources.claims.length;
+      await apply(NEWBIE_2, 'A'.repeat(referrerCode.length));
+      p3.orderHistory.lastOrder.set(REFERRER, null);
+      await apply(REFERRER, referrerCode);
+      expect(p3.accountSources.claims).toHaveLength(claims);
+      expect(p3.referrals.rows.size).toBe(1);
+    });
+
     it('refuses when the order history cannot be read (fail closed)', async () => {
       p3.orderHistory.broken = true;
       expect(await apply(NEWBIE, referrerCode)).toEqual({
@@ -2081,6 +2105,32 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           value: { outcome: 'nothing' },
         });
         expect(credits()).toHaveLength(0);
+      });
+
+      it('pays only the referrer who is the one source of the buyer; an unreadable source waits', async () => {
+        const rejected = { ok: true, value: { outcome: 'rejected' } };
+        await applyAs(NEWBIE);
+        p3.accountSources.broken = true;
+        const order = deliverOrder(1, NEWBIE, 5000n);
+        expect((await qualify(order)).ok).toBe(false);
+        p3.accountSources.broken = false;
+        p3.accountSources.rows.set(NEWBIE, { kind: 'SELLER', sellerId: SELLER });
+        expect(await qualify(order)).toEqual(rejected);
+        expect([...p3.referrals.rows.values()][0]).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'OTHER_SOURCE',
+        });
+        // An older referral marketing has not copied: a shop's invite before the code wins, and one
+        // that cannot be read waits.
+        await applyAs(NEWBIE_2);
+        p3.accountSources.rows.delete(NEWBIE_2);
+        p3.exclusiveCustomers.broken = true;
+        const second = deliverOrder(2, NEWBIE_2, 5000n);
+        expect((await qualify(second)).ok).toBe(false);
+        p3.exclusiveCustomers.broken = false;
+        p3.exclusiveCustomers.sellers.set(NEWBIE_2, SELLER);
+        expect(await qualify(second)).toEqual(rejected);
+        expect(p3.walletCredit.grants).toHaveLength(0);
       });
 
       it('rejects a referral of the same household or the same payment, and never rewards it', async () => {

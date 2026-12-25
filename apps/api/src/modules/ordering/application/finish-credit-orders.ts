@@ -37,8 +37,8 @@ export interface CreditOrdersFinished {
 }
 
 /**
- * `ordering.finish-credit-orders`: finishes every order with store credit whose card holds the money
- * but that was not confirmed ten minutes later. Its credit may be taken already, and Stripe may have
+ * `ordering.finish-credit-orders`: finishes every order with store credit whose money is held
+ * (by the card and the wallet, or by the wallet alone) but that was not confirmed ten minutes later. Its credit may be taken already, and Stripe may have
  * stopped repeating its event, so nobody else would finish it. It runs the very steps of the payment
  * event with the same keys. It never gives up by itself: the wait grows, and the admins get one
  * notice when the tenth run did not help.
@@ -61,17 +61,17 @@ export async function finishCreditOrders(
     try {
       const order = await claim(deps, context, waiting);
       if (order === null) continue;
-      if (order.stripePaymentIntentId !== null) {
-        // Money already taken decides what a store without an acceptance deadline means.
-        const money = await deps.gateway.paymentIntentState(order.stripePaymentIntentId);
-        if (money.ok) {
-          const done = await completePayment(deps, context, order, {
-            paymentIntentId: order.stripePaymentIntentId,
-            captured: money.value === 'taken',
-            attempt: waiting.attempts + 1,
-          });
-          if (done.ok) outcome = done.value === 'voided' ? 'voided' : 'confirmed';
-        }
+      // Money the card already paid decides what a store without an acceptance deadline means. Credit
+      // alone never does: it goes back whole when the order is cancelled.
+      const intent = order.stripePaymentIntentId;
+      const card = intent === null ? null : await deps.gateway.paymentIntentState(intent);
+      if (card === null || card.ok) {
+        const done = await completePayment(deps, context, order, {
+          paymentIntentId: intent,
+          captured: card !== null && card.value === 'taken',
+          attempt: waiting.attempts + 1,
+        });
+        if (done.ok) outcome = done.value === 'voided' ? 'voided' : 'confirmed';
       }
     } catch (error: unknown) {
       logger.error({

@@ -75,7 +75,13 @@ export function useLabels(): WorkQueueCardLabels {
   };
 }
 
-function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
+function Card({
+  widget,
+  zone,
+}: {
+  readonly widget: Widget<WorkQueueAnswer>;
+  readonly zone: string | null;
+}) {
   const t = useTranslations('tasks');
   const td = useTranslations('dashboard');
   const locale = useLocale();
@@ -112,6 +118,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
       labels={labels}
       locale={locale}
       now={Number.isNaN(generated) ? Date.now() : generated}
+      zone={zone}
       open={{
         href: TASKS_PAGE,
         label: t('open', { count: waiting }),
@@ -129,9 +136,12 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
  */
 export function TodaysTasks({
   source,
+  zone,
   layout,
 }: {
   readonly source: DashboardSource<Widget<WorkQueueAnswer> | null> | null;
+  /** The IANA zone of the counted time (ADR-0005). */
+  readonly zone: string | null;
   /** Places the card in a DashboardGrid (span, phone order). */
   readonly layout?: GridLayout;
 }) {
@@ -152,7 +162,7 @@ export function TodaysTasks({
         />
       }
     >
-      {(widget) => (widget === null ? null : <Card widget={widget} />)}
+      {(widget) => (widget === null ? null : <Card widget={widget} zone={zone} />)}
     </DashboardSlot>
   );
 }

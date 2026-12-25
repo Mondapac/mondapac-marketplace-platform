@@ -189,6 +189,7 @@ export class SendCartReminders extends UseCase<
       );
       return await sendMarketingMail(this.deps, context, {
         accountId: cart.accountId,
+        kind: 'cart-reminders',
         translated,
         subject: mail.subject,
         text: mail.text,

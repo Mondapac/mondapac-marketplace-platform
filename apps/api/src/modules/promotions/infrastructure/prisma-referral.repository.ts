@@ -114,6 +114,23 @@ export class PrismaReferralRepository implements ReferralRepository {
     return row === null ? null : toRecord(row);
   }
 
+  async listAfter(
+    market: MarketContext,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]> {
+    // The unique key (market_id, referee_account_id) in order.
+    const rows = await this.prisma.tx(market).promotionsReferral.findMany({
+      where: {
+        marketId: market.marketId,
+        ...(after === null ? {} : { refereeAccountId: { gt: after } }),
+      },
+      orderBy: { refereeAccountId: 'asc' },
+      take: limit,
+    });
+    return rows.map(toRecord);
+  }
+
   async insert(market: MarketContext, record: ReferralRecord): Promise<'inserted' | 'duplicate'> {
     const created = await this.prisma.tx(market).promotionsReferral.createMany({
       data: [

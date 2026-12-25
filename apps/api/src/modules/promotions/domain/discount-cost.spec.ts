@@ -1,4 +1,4 @@
-import { discountCostOf, type DiscountCostGroup } from './discount-cost';
+import { codeKindOf, discountCostOf, type DiscountCostGroup } from './discount-cost';
 
 const group = (
   kind: DiscountCostGroup['kind'],
@@ -6,8 +6,10 @@ const group = (
   rows: number,
   platformShare: bigint,
   sellerShare: bigint,
+  code: DiscountCostGroup['code'] = null,
 ): DiscountCostGroup => ({
   kind,
+  code,
   status,
   rows,
   amount: platformShare + sellerShare,
@@ -25,8 +27,31 @@ describe('discountCostOf', () => {
         { kind: 'FIRST_ORDER', uses: 0, ...zero },
         { kind: 'FREE_SHIPPING', uses: 0, ...zero },
       ],
+      codes: { ...zero, uses: 0, publicUses: 0 },
       released: { ...zero, orders: 0 },
     });
+  });
+
+  it('tells the part of the promotions that came with a code, a given-back one left out', () => {
+    const out = discountCostOf([
+      group('PROMOTION', 'CONFIRMED', 4, 300n, 700n),
+      group('PROMOTION', 'CONFIRMED', 3, 0n, 90n, 'public'),
+      group('PROMOTION', 'CONFIRMED', 2, 50n, 0n, 'generated'),
+      group('PROMOTION', 'RELEASED', 1, 25n, 0n, 'generated'),
+    ]);
+    expect(out.codes).toEqual({
+      uses: 5,
+      publicUses: 3,
+      amount: 140n,
+      platformShare: 50n,
+      sellerShare: 90n,
+    });
+    expect(out.byKind[0]).toMatchObject({ uses: 9, amount: 1_140n });
+    expect(['CART_CODE', 'BATCH_CODE', 'CART_DISCOUNT'].map(codeKindOf)).toEqual([
+      'public',
+      'generated',
+      null,
+    ]);
   });
 
   it('counts the orders by their head rows and keeps the released discounts apart', () => {

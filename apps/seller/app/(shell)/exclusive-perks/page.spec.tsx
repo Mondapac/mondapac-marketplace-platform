@@ -8,7 +8,7 @@ import { sellerNavItems } from '../../../src/nav.ts';
 import { sellerOwnerKeys } from '../../../test/declared-permissions.ts';
 import { servePerks } from '../../../test/serve-perks.ts';
 
-const mocks = vi.hoisted(() => ({ session: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), storeZone: vi.fn() }));
 
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve(createTranslator({ locale: 'en-AU', messages })),
@@ -20,23 +20,28 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('../../../src/server/session.ts', () => ({ requireSession: mocks.session }));
+vi.mock('../../../src/server/seller-zone.ts', () => ({ readSellerZone: mocks.storeZone }));
 vi.mock('../../../src/server/seller-shell.tsx', () => ({
   SellerShell: ({ children }: { readonly children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('../../../src/api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../../src/api/client.ts';
+import { marketingPage } from '../../../src/server/marketing-page.tsx';
 import ExclusivePerksPage from './page.tsx';
 
 const call = vi.mocked(callApi);
 const perks = messages.customers.perks;
 const PROMOTION_CARDS = [perks.discount.title, perks.cashback.title];
 
-async function show(permissionKeys: readonly string[]) {
+function signIn(permissionKeys: readonly string[], timezone: string | null = null) {
   mocks.session.mockResolvedValue({
     kind: 'ok',
-    session: { sellerAccessState: 'approved', permissionKeys, csrfToken: 'c', timezone: null },
+    session: { sellerAccessState: 'approved', permissionKeys, csrfToken: 'c', timezone },
   });
+}
+async function show(permissionKeys: readonly string[]) {
+  signIn(permissionKeys);
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
       {await ExclusivePerksPage()}
@@ -46,7 +51,10 @@ async function show(permissionKeys: readonly string[]) {
 const inMenu = (keys: readonly string[]) =>
   sellerNavItems('approved', keys).some((item) => item.href === '/exclusive-perks');
 
-beforeEach(() => servePerks(call, {}));
+beforeEach(() => {
+  servePerks(call, {});
+  mocks.storeZone.mockReset().mockResolvedValue('Australia/Brisbane');
+});
 afterEach(() => {
   cleanup();
   call.mockReset();
@@ -100,7 +108,28 @@ describe('Exclusive perks page by the keys of the session', () => {
       await show(keys);
       expect(screen.getByText(perks['no-access'].title)).toBeTruthy();
       expect(call).not.toHaveBeenCalled();
+      expect(mocks.storeZone).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+
+  it("gives the page the member's own zone, else the store's", async () => {
+    const zoneOf = async (own: string | null) => {
+      signIn(['commission-payouts.earnings.view'], own);
+      const page = await marketingPage({
+        activeId: 's_perks',
+        titleKey: 'customers.perks.title',
+        noAccessKey: 'customers.perks.no-access',
+        viewKeys: ['commission-payouts.earnings.view'],
+        render: (_session, zone) => <output>{zone}</output>,
+      });
+      render(page);
+      const shown = screen.getByRole('status').textContent;
+      cleanup();
+      return shown;
+    };
+    expect(await zoneOf('Asia/Tehran')).toBe('Asia/Tehran');
+    expect(mocks.storeZone).not.toHaveBeenCalled();
+    expect(await zoneOf(null)).toBe('Australia/Brisbane');
   });
 });

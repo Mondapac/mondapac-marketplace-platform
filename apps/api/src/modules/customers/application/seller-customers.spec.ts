@@ -20,7 +20,6 @@ import {
 } from '../domain/seller-customers';
 import { RandomCustomerCodes } from '../infrastructure/random-customer-codes';
 import type {
-  CustomerReadModelPeers,
   SellerCustomerOrderPeerValue,
   SellerOrderTotalsPeerValue,
 } from './ports/customer-read-model-peers';
@@ -70,7 +69,10 @@ const delivery = (n: number): EventDelivery => ({
   attempt: 1,
 });
 
-class FakePeers implements CustomerReadModelPeers {
+class FakePeers implements Pick<
+  SellerCustomerDependencies,
+  'identity' | 'ordering' | 'engagement'
+> {
   totals = new Map<string, SellerOrderTotalsPeerValue[]>();
   follows = new Map<string, { sellerId: Id<'Seller'>; followedAt: Temporal.Instant }[]>();
   orders: SellerCustomerOrderPeerValue[] = [];

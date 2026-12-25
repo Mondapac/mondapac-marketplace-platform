@@ -317,7 +317,9 @@ export class OrdersController {
       'prices everything again; the client never sends a price, fee, discount or tax. Visa and ' +
       'Mastercard only (read from Stripe, not from the client). The money is only held here ' +
       '(manual capture); the order is confirmed and captured when the signed Stripe event ' +
-      'arrives. A customer has a few attempts per ten minutes.',
+      'arrives. Store credit can pay a part, or the whole order: then no card is used, no ' +
+      'ConfirmationToken is sent, and the order is confirmed a moment later all the same. A ' +
+      'customer has a few attempts per ten minutes.',
   })
   @ApiHeader(CSRF)
   @ApiHeader({
@@ -333,7 +335,7 @@ export class OrdersController {
     ...ERROR,
     description:
       'validation.failed (details.fields: confirmationToken required, format or invalid; ' +
-      'expectedTotal format; useCredit type; expectedCredit required or format; addressId required or format; sellerNotes type, range, format or ' +
+      'expectedTotal required (with useCredit) or format; useCredit type; expectedCredit required or format; addressId required or format; sellerNotes type, range, format or ' +
       'length; deliveryMethods.<sellerId>.method, windowStart, windowEnd or quoteId; code format)',
   })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

@@ -126,7 +126,8 @@ refuses or pays anything, and no partner is paid automatically.
   checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
   keeps both facts, the partner of the code and the last link of the 7 days before; an order from
   neither has no row. `sourceOf` gives the one source: **the code the buyer typed, then the link**.
-  A friend's invite (first order only) goes between the two when PR 3.2 builds its claims. A row
+  A friend's invite (first order only) goes between the two with PR 4.4, which reads the orders: the
+  buyer's `FRIEND` source is in `marketing.account_sources` (below). A row
   says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
   refunded orders by the order's own state.
 - **It never fails an order** and never holds one up: ordering's `FacadeOrderSources` waits one
@@ -158,6 +159,32 @@ refuses or pays anything, and no partner is paid automatically.
   switch per link that saves at once; the address of a link cannot be edited; a page address copied
   from our own site loses its origin. The whole address needs the panel's `storefrontOrigin`; without
   it the table shows `/go/<slug>`. Orders per link and partner come with the results of PR 4.4.
+
+## Who brought whom (PR 3.2; ADR-0065)
+
+`marketing.account_sources` holds the one source of a buyer account: another buyer (`FRIEND`) or a
+shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, another shop.
+
+- **Claims.** `promotions` (a friend's code) and `customers` (a shop's invite) claim through the
+  registry `ACCOUNT_SOURCE_REGISTRY`, which `customers` publishes and `MarketingModule` joins at start.
+  They claim after their own checks and before their own row. `held`: it is theirs, now or already;
+  `taken`: another came first, and their door answers "not eligible" as before. No claim is made for a
+  wrong code, the own code, an old account or a member of the shop's own team.
+- **Half-made.** A claim whose door then failed stays. The same code or link works again; another one
+  does not. The buyer was brought by the first, so nobody takes a claim over.
+- **Older rows.** `marketing.move-account-sources` (every 6 hours, rule `system`) copies the friend
+  referrals and the active attributions of buyers without a source; the earlier of two wins. A stored
+  source never changes. An attribution an admin rejected is not copied; if it is restored, the next run
+  copies it only when the buyer has no source. Until a row is copied, a claim asks both owners first, and a referral is not paid when an invite came before the
+  code. The log shows `read` and `added`.
+- **Deploy** the worker before or with the API: an old worker does not check the source before a reward.
+- **No switch.** The rule only decides which of two existing doors counts, so it holds in every Market.
+- **For PR 3.3**: a referral refused here is `REJECTED` with `OTHER_SOURCE`.
+- **For PR 3.5**: its use cases live in `marketing` (`sellers` cannot import it). `MARKETING_SOURCES_FACADE.claimOwnSellerSource` as the new shop (it need not be
+  approved). Check before it that the referral is valid and that the shop has not sold yet.
+- **For PR 4.5 and 6.1**: ask `ACCOUNT_SOURCE_REGISTRY.sourceOf` as the system, after the copy has
+  finished once: null also means "not copied yet". In `sourceOf` of an
+  order the friend's invite goes between the partner code and the link, for the first order only.
 
 ## Occasions
 
@@ -201,6 +228,13 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
   confirmed here.
 - The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
 
+## Email consent per kind (PR 5.1)
+
+The customer chooses offers, news, cart reminders and review invitations one by one; `legal` holds the
+consent and `notifications` asks it before each mail. Switch: Market config
+`notifications.emailKinds.enabled`, off for AU. A campaign mail (5.3) is of the kind `offers` or
+`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email".
+
 ## Later
 
 - FE-20261224-marketing-friend-invite-source: the friend's invite as a source, with PR 3.2.
@@ -215,4 +249,7 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
   of that answer is hidden, also those in no campaign and the fallback slide, so the top of the home
   page is empty until the next read. Before the switch goes on, connect an alert to the log line
   `storefront.campaign-display.unavailable`.
+- FE-20261225-stop-copying-older-sources: end the copy job once no older row is left.
+- PR 4.2, part 2 (owner, 24 Dec 2026): a linked popup, slide or showcase shows only while a planned
+  campaign that holds it runs, behind a Market switch that starts off.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.

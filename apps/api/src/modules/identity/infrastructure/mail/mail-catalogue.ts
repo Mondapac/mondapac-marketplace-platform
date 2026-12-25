@@ -126,6 +126,10 @@ export const MAIL_KEYS = [
   'identity.mail.sign-in-code.customer.heading',
   'identity.mail.sign-in-code.customer.body',
   'identity.mail.sign-in-code.customer.details',
+  'identity.mail.credit-confirmation-code.customer.subject',
+  'identity.mail.credit-confirmation-code.customer.heading',
+  'identity.mail.credit-confirmation-code.customer.body',
+  'identity.mail.credit-confirmation-code.customer.details',
   'identity.mail.common.contact-support',
   'identity.mail.common.account-line.customer',
   'identity.mail.common.account-line.seller',
@@ -225,7 +229,9 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       return name as MailKey;
     };
     const values: Record<string, string> = {};
-    if (mail.template === 'sign-in-code') return this.composeSignInCode(market, locale, mail);
+    if (mail.template === 'sign-in-code' || mail.template === 'credit-confirmation-code') {
+      return this.composeCode(market, locale, mail);
+    }
     if (
       mail.template === 'confirm-email' ||
       mail.template === 'reset-password' ||
@@ -309,14 +315,15 @@ export class CatalogueMailComposer implements IdentityMailComposer {
   }
 
   /**
-   * The sign-in code (buyer sign-in phase 1): heading, the body with the code and its lifetime,
-   * the time of the request, "ignore this", the footer. The code is filled into the body only;
-   * the constructor's checks keep it out of the subject like any value.
+   * The sign-in code (buyer sign-in phase 1) and the credit confirmation code (marketing 3.1e):
+   * heading, the body with the code and its lifetime, the time of the request, "ignore this" or
+   * "if this wasn't you", the footer. The code is filled into the body only; a subject is shown in
+   * notifications and lists.
    */
-  private composeSignInCode(
+  private composeCode(
     market: MarketContext,
     locale: string,
-    mail: Extract<IdentityMail, { template: 'sign-in-code' }>,
+    mail: Extract<IdentityMail, { template: 'sign-in-code' | 'credit-confirmation-code' }>,
   ): ComposedMail {
     const catalogue = this.catalogueOf(market.marketId);
     const timezone = this.markets.get(market.marketId).timezone;
@@ -331,16 +338,21 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         if (value === undefined) throw new Error(`mail placeholder {${key}} has no value`);
         return value;
       });
-    const subject = line('identity.mail.sign-in-code.customer.subject');
-    if (subject.includes(mail.code))
-      throw new Error('the sign-in code mail puts the code in its subject');
+    const own = `identity.mail.${mail.template}.customer` as const;
+    const subject = line(`${own}.subject`);
+    if (subject.includes(mail.code)) throw new Error('a code mail puts the code in its subject');
     const text = [
-      line('identity.mail.sign-in-code.customer.heading'),
-      line('identity.mail.sign-in-code.customer.body'),
+      line(`${own}.heading`),
+      line(`${own}.body`),
       mail.code,
-      line('identity.mail.sign-in-code.customer.details'),
+      line(`${own}.details`),
       line('identity.mail.common.account-line.customer'),
-      line('identity.mail.common.ignore'),
+      // A confirmation is asked for inside a signed-in session: someone else asking is a warning.
+      line(
+        mail.template === 'sign-in-code'
+          ? 'identity.mail.common.ignore'
+          : 'identity.mail.common.not-you',
+      ),
       line('identity.mail.common.footer'),
     ].join('\n\n');
     return { subject, text: `${text}\n`, family: identityMailFamily(mail) };

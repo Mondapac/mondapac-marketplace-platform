@@ -298,6 +298,10 @@ describe('planRefund and priceRefund', () => {
       'ordering.refund-not-allowed',
     );
     expect(code({ ...inclusive, paymentIntentId: null })).toBe('ordering.refund-not-allowed');
+    // No card to give back to: only credit for all of it makes that right.
+    const byCredit = (credit: bigint) => code({ ...inclusive, paymentIntentId: null, credit });
+    expect(byCredit(inclusive.total - 1n)).toBe('ordering.refund-not-allowed');
+    expect(byCredit(inclusive.total)).toBe('ok');
     expect(code({ ...inclusive, pending: true })).toBe('ordering.refund-in-progress');
     expect(code(inclusive, [{ orderLineId: LINE_B, quantity: 1 }])).toBe('ordering.refund-exceeds');
     expect(

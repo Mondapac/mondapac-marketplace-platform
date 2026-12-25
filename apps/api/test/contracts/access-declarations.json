@@ -447,6 +447,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "customers.list-addresses", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "customers.list-invited-customers", "rule": "system" },
   { "name": "customers.read-customer-group-membership", "rule": "system" },
   { "name": "customers.read-customer-last-order", "rule": "system" },
   { "name": "customers.read-customer-seller-last-orders", "rule": "system" },
@@ -615,6 +616,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "identity.check-credit-spend",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.complete-admin-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-agent-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-email-sign-up", "rule": "anonymous" },
@@ -730,6 +736,7 @@
   { "name": "identity.seed-roles", "rule": "system" },
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },
+  { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
   { "name": "identity.send-email-changed-mail", "rule": "system" },
   { "name": "identity.send-email-sign-in-code-mail", "rule": "system" },
@@ -756,6 +763,11 @@
   },
   { "name": "identity.start-admin-invitation-acceptance", "rule": "anonymous" },
   { "name": "identity.start-agent-invitation-acceptance", "rule": "anonymous" },
+  {
+    "name": "identity.start-credit-confirmation",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.start-email-sign-in", "rule": "anonymous" },
   { "name": "identity.start-second-factor-enrolment", "rule": "anonymous" },
   {
@@ -776,6 +788,11 @@
   },
   {
     "name": "identity.verify-admin-step-up",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "identity.verify-credit-confirmation",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -896,7 +913,25 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
+  {
+    "name": "marketing.claim-own-account-source",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "marketing.claim-own-seller-source",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "marketing.move-account-sources", "rule": "system" },
   { "name": "marketing.open-campaign-link", "rule": "anonymous" },
+  { "name": "marketing.read-account-source", "rule": "system" },
+  {
+    "name": "marketing.read-own-account-source",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "marketing.read-seller-source", "rule": "system" },
   {
     "name": "marketing.record-order-source",
     "rule": "own-resources",
@@ -1001,8 +1036,10 @@
   { "name": "ordering.captured-payments", "rule": "system" },
   { "name": "ordering.checkout-summary", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.checkouts-started", "rule": "system" },
+  { "name": "ordering.confirm-credit-order", "rule": "system" },
   { "name": "ordering.confirm-payment", "rule": "system" },
   { "name": "ordering.count-own-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.customer-audience-facts", "rule": "system" },
   {
     "name": "ordering.customer-cancel-seller-order",
     "rule": "own-resources",
@@ -1151,6 +1188,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
+  { "name": "promotions.list-referred-customers", "rule": "system" },
   { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-sale-scopes", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
@@ -1159,6 +1197,11 @@
   { "name": "promotions.quote-discounts", "rule": "system" },
   {
     "name": "promotions.quote-own-discounts",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "promotions.read-own-referral",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1531,6 +1574,7 @@
   { "name": "shipping.delivery-choice", "rule": "anonymous" },
   { "name": "shipping.delivery-regions", "rule": "system" },
   { "name": "shipping.delivery-report-costs", "rule": "system" },
+  { "name": "shipping.delivery-service-areas", "rule": "system" },
   {
     "name": "shipping.pickup-availability",
     "rule": "own-resources",

@@ -40,6 +40,7 @@ import { ReferralCreditsGivenQuery } from './application/use-cases/referral-cred
 import { ReferralCreditsQuery } from './application/use-cases/referral-credits.use-case';
 import { PROMOTIONS_EVENTS } from './domain/events';
 import {
+  ACCOUNT_SOURCE_REGISTRY,
   CUSTOMER_GROUP_USAGE_REGISTRY,
   CustomersModule,
   type CustomerGroupUsageRegistry,
@@ -57,6 +58,7 @@ import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledg
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
+import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
 import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
@@ -98,6 +100,8 @@ import { ListCustomerPromotionCredits } from './application/use-cases/list-custo
 import { ListCustomerPromotionUsages } from './application/use-cases/list-customer-promotion-usages.use-case';
 import { ListPromotionCredits } from './application/use-cases/list-promotion-credits.use-case';
 import { QualifyReferralOnDelivery } from './application/use-cases/qualify-referral-on-delivery.use-case';
+import { ReadOwnReferral } from './application/use-cases/read-own-referral.use-case';
+import { ListReferredCustomers } from './application/use-cases/list-referred-customers.use-case';
 import { ViewMyReferral } from './application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from './application/use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-gift.use-case';
@@ -158,12 +162,14 @@ import { RedeemDiscounts } from './application/use-cases/redeem-discounts.use-ca
 import { QuoteOwnDiscounts } from './application/use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './application/use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './application/use-cases/list-stale-redemptions.use-case';
+import type { CouponFiguresDependencies } from './application/coupon-figures-flow';
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './application/use-cases/discount-uses-of-orders.use-case';
+import { ListCodePromotions } from './application/use-cases/list-code-promotions.use-case';
 import { ListRunningDiscounts } from './application/use-cases/list-running-discounts.use-case';
 import { SumDiscountCost } from './application/use-cases/sum-discount-cost.use-case';
 import { SettleRedemptions } from './application/use-cases/settle-redemptions.use-case';
@@ -181,6 +187,8 @@ import { SetSellerShippingThreshold } from './application/use-cases/set-seller-s
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
+import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
+import { ViewCouponFigures } from './application/use-cases/view-coupon-figures.use-case';
 import { CustomerDataProbe } from './application/use-cases/customer-data-probe.use-case';
 import { DeclineApologyCoupon } from './application/use-cases/decline-apology-coupon.use-case';
 import { ExportAdminCoupons } from './application/use-cases/export-admin-coupons.use-case';
@@ -205,6 +213,8 @@ import { ViewPromotionsSettings } from './application/use-cases/view-promotions-
 import {
   PROMOTIONS_AUDIT_ACTIONS,
   PROMOTIONS_CAMPAIGN_FACADE,
+  PROMOTIONS_REFERRAL_FACADE,
+  type PromotionsReferralFacade,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
   PROMOTIONS_PRIVACY_FACADE,
@@ -278,6 +288,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['orderFacts', DELIVERED_ORDER_FACTS],
   ['sellerCashbackLedger', SELLER_CASHBACK_LEDGER],
   ['payoutAnchors', PAYOUT_ANCHORS],
+  ['accountSources', ACCOUNT_SOURCE_REGISTRY],
   ['referralSignals', REFERRAL_SIGNALS],
   ['walletCredit', WALLET_CREDIT],
   ['credits', CREDIT_REPOSITORY],
@@ -356,6 +367,37 @@ function discountUseProvider<U>(
         ) as unknown as PromotionsDependencies),
         discountUses,
         sellerNames,
+      }),
+  };
+}
+
+/** The figures of the coupons (marketing plan PR 1.6): the shared ports, two readers, one probe. */
+function couponFiguresProvider<U>(
+  type: new (gate: UseCaseGate, deps: CouponFiguresDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      COUPON_FIGURES_READER,
+      COUPON_LIST_READER,
+      PromotionViewProbe,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      couponFigures: CouponFiguresDependencies['couponFigures'],
+      couponList: CouponFiguresDependencies['couponList'],
+      viewProbe: PromotionViewProbe,
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        couponFigures,
+        couponList,
+        viewProbe,
       }),
   };
 }
@@ -454,6 +496,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       provide: PromotionManageProbe,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new PromotionManageProbe(gate),
+    },
+    {
+      provide: PromotionViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new PromotionViewProbe(gate),
     },
     {
       provide: CustomerDataProbe,
@@ -560,6 +607,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerPromotionCredits,
       ListCustomerPromotionUsages,
       ApplyReferralCode,
+      ReadOwnReferral,
+      ListReferredCustomers,
       ViewMyReferral,
       ViewMyUpcomingCashback,
       ViewStoreFollowGift,
@@ -673,6 +722,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         stop: StopCampaignOffers,
       ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
     },
+    // The friend referrals marketing copies into its account sources (marketing plan PR 3.2).
+    {
+      provide: PROMOTIONS_REFERRAL_FACADE,
+      inject: [ReadOwnReferral, ListReferredCustomers],
+      useFactory: (
+        own: ReadOwnReferral,
+        list: ListReferredCustomers,
+      ): PromotionsReferralFacade => ({
+        ownReferral: (context) => own.execute(context, {}),
+        referredAfter: (context, page) => list.execute(context, page),
+      }),
+    },
     // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
     ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({
       provide: type,
@@ -684,6 +745,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(DiscountedOrdersQuery),
     discountUseProvider(DiscountUsesOfOrdersQuery),
     discountUseProvider(ListRunningDiscounts),
+    couponFiguresProvider(ListCodePromotions),
+    couponFiguresProvider(ViewCouponFigures),
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
@@ -698,6 +761,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         DiscountedOrdersQuery,
         DiscountUsesOfOrdersQuery,
         ListRunningDiscounts,
+        ListCodePromotions,
+        ViewCouponFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
       ],
@@ -709,6 +774,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         discountedOrders: DiscountedOrdersQuery,
         usesOfOrders: DiscountUsesOfOrdersQuery,
         running: ListRunningDiscounts,
+        codePromotions: ListCodePromotions,
+        coupons: ViewCouponFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
       ) =>
@@ -717,7 +784,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           cashback,
           referrals,
           referralsGiven,
-          { discountedOrders, usesOfOrders, running, reviews, budgets },
+          { discountedOrders, usesOfOrders, running, codePromotions, coupons, reviews, budgets },
         ),
     },
   ],
@@ -727,6 +794,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     PROMOTIONS_FACADE,
     PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
+    PROMOTIONS_REFERRAL_FACADE,
     PROMOTIONS_REPORTING_FACADE,
     DELIVERED_ORDER_FACTS,
     APOLOGY_ORDERS,

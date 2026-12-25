@@ -366,6 +366,16 @@ export function countryListOptions(locales: readonly string[]): readonly Country
   return [...countries, multiple];
 }
 
+/**
+ * The words for a country of origin whose free text holds a bare code of the list ("au",
+ * "multiple"), as an import may write it before the attribute becomes the list; any other text is
+ * returned as it is.
+ */
+export function originText(text: string): string {
+  const code = text.toLowerCase();
+  return code === MULTIPLE_COUNTRIES ? MULTIPLE_COUNTRIES_LABEL : (countryName(code) ?? text);
+}
+
 /** Texts people write for a product of several countries. */
 const MULTIPLE_NAMES: ReadonlySet<string> = new Set([
   'multiple',

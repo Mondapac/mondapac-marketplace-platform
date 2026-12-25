@@ -590,6 +590,33 @@ const identitySchema = z
       })
       .optional(),
     /**
+     * The buyer's confirmation before spending store credit (marketing 3.1e), with a code to the
+     * account's email under the rules of `emailCode`. A confirmation lasts `lifetimeMinutes` in its
+     * session (a day at most) and must be at most `freshMinutes` old above the wallet's limit;
+     * credit is locked for `lockHours` (two days at least) after the sign-in details changed. Off
+     * or absent: its routes fail closed and no credit can be spent.
+     */
+    creditConfirmation: z
+      .strictObject({
+        enabled: z.boolean(),
+        lifetimeMinutes: z
+          .number()
+          .int()
+          .min(10)
+          .max(24 * 60),
+        freshMinutes: z.number().int().min(1).max(60),
+        lockHours: z
+          .number()
+          .int()
+          .min(48)
+          .max(7 * 24),
+      })
+      .refine((value) => value.freshMinutes <= value.lifetimeMinutes, {
+        message: 'freshMinutes cannot be longer than lifetimeMinutes',
+        path: ['freshMinutes'],
+      })
+      .optional(),
+    /**
      * The `second-factor.account` counter (identity design 6.8, HF2; slice 7b): at most 10 failed
      * codes in a window of at least 24 hours, then a block of at least 24 hours (never 0: the block
      * is the lock), both at most 7 days.
@@ -700,6 +727,13 @@ const identitySchema = z
         code: 'custom',
         message: 'emailCode needs challenges (the code lifetime and attempts)',
         path: ['emailCode'],
+      });
+    }
+    if (identity.creditConfirmation !== undefined && identity.emailCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'creditConfirmation needs emailCode (the code rules)',
+        path: ['creditConfirmation'],
       });
     }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the
@@ -2531,6 +2565,12 @@ const marketSchema = z
          * marketing mail.
          */
         oneClickUnsubscribeUrl: pageUrl.optional(),
+        /**
+         * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
+         * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
+         * already chose are respected either way.
+         */
+        emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
         /**
          * The abandoned-cart email (personalization 1c): a marketing mail to a signed-in customer
          * with consent whose cart has lines and sat idle about 4 hours, and again about 24 hours.
