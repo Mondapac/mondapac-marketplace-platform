@@ -3211,6 +3211,11 @@
         "help": "Record that you confirmed this certificate with {issuer}. Choose one of the channels the issuer has registered. Plain text only.",
         "channel": "Channel used",
         "channel-placeholder": "Choose a channel",
+        "channel-kind": {
+          "email-domain": "Email domain",
+          "phone": "Phone",
+          "web-page": "Web page"
+        },
         "date": "Date of the confirmation",
         "reference": "Issuer reference",
         "reference-help": "The reference the issuer gave for this confirmation. It is stored encrypted.",
@@ -3738,7 +3743,8 @@
       },
       "dialog": {
         "cancel": "Cancel",
-        "reload": "Reload the page"
+        "reload": "Reload the page",
+        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of this type until one is."
       },
       "deactivate": {
         "title": "Deactivate this type?",
@@ -4016,7 +4022,7 @@
         "proposed-by-other": "Proposed by another admin",
         "on": "on",
         "reason": "Reason",
-        "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
+        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of this type until one is.",
         "add-issuer": "Add an issuer",
         "waiting-self": "Waiting for you to activate it.",
         "own": "You proposed this. Another admin has to approve it.",

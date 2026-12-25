@@ -226,7 +226,8 @@ describe.each([
       images,
       sales,
       wasPrice: {
-        eligible: (_context, unit) => Promise.resolve(wasAllowed.has(unit.variantId)),
+        eligible: (_context, asks) =>
+          Promise.resolve(asks.map(({ variantId }) => wasAllowed.has(variantId))),
       },
     };
   });

@@ -264,7 +264,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
   });
 
   it('passes popularity, specials and store offers through; promotions off means no offers', async () => {
-    const offers = [{ sellerId: a, productIds: [], needsEveryProduct: false }];
+    const offers = [{ sellerId: a, productIds: [], needsEveryProduct: false, terms: null }];
     const on = sourcesWith({
       ranking: { sellerPopularity: () => Promise.resolve(ok(new Map([[a, 2]]))) } as never,
       specials: { offersOnSpecial: () => Promise.resolve(ok(new Set([idOf<'Offer'>(7)]))) },

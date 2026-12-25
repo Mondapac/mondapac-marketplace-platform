@@ -13,6 +13,12 @@ export interface PriceKey {
   readonly variantId: Id<'Variant'>;
 }
 
+/** One question of {@link PricingFacade.daysAtPrice}. */
+export interface PriceDaysAsk {
+  readonly key: PriceKey;
+  readonly price: Money;
+}
+
 /** The map key of a {@link PriceKey}. */
 export function priceKeyOf(key: PriceKey): string {
   return `${key.offerId}/${key.variantId}`;
@@ -69,8 +75,9 @@ export interface PricingFacade {
   >;
 
   /**
-   * How many whole days of the last `windowDays` days (ending now; at most
-   * {@link MAX_PRICE_HISTORY_WINDOW_DAYS}) the effective price of one key was exactly `price`:
+   * For each ask (at most {@link MAX_PRICE_BATCH}), in their order: how many whole days of the last
+   * `windowDays` days (ending now; at most {@link MAX_PRICE_HISTORY_WINDOW_DAYS}) the effective
+   * price of the key was exactly `price`:
    * the fact behind promotions' was-price rule (AU: at least 28 of the last 90). The time at the
    * price is summed over the window and floored to whole 24-hour days. Only prices that were in
    * force count (accepted or approved regular records, specials in force below the regular): a
@@ -81,10 +88,14 @@ export interface PricingFacade {
    */
   daysAtPrice(
     context: CallContext,
-    key: PriceKey,
-    price: Money,
+    asks: readonly PriceDaysAsk[],
     windowDays: number,
-  ): Promise<Result<number | null, AccessDenied | PricingValidationFailed>>;
+  ): Promise<
+    Result<
+      readonly (number | null)[],
+      AccessDenied | PricingValidationFailed | PricingBatchTooLarge
+    >
+  >;
 }
 
 /** Nest token of the {@link PricingFacade}, provided and exported by `PricingModule`. */

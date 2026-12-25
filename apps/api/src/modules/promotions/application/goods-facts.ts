@@ -49,6 +49,30 @@ export async function readGoodsFacts(
   );
 }
 
+/**
+ * The products of the collections these promotions name; one that is gone is absent. Not `known`: the
+ * read failed, and none is told.
+ */
+export async function readCollections(
+  deps: GoodsDependencies,
+  context: CallContext,
+  records: readonly GoodsTargets[],
+): Promise<{
+  readonly known: boolean;
+  readonly products: ReadonlyMap<string, readonly Id<'Product'>[]>;
+}> {
+  let known = true;
+  const ids = [...new Set(records.flatMap((r) => r.collectionIds))].sort();
+  if (ids.length === 0) return { known, products: new Map() };
+  const products = await orUnknown(async () => {
+    known = false;
+    const answer = await deps.goodsGroups.collections(context, ids);
+    known = answer.known;
+    return answer;
+  });
+  return { known, products: products as ReadonlyMap<string, readonly Id<'Product'>[]> };
+}
+
 async function orUnknown<V>(
   read: () => Promise<{ known: true; value: ReadonlyMap<string, V> } | { known: false }>,
 ): Promise<ReadonlyMap<string, V>> {
