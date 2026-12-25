@@ -211,6 +211,8 @@ async function callOnce<T>(
     const refusals =
       path.startsWith('customers/me/deletion-requests') ||
       path.startsWith('reviews/') ||
+      // Ten devices with notifications already.
+      path === 'notifications/me/push/devices' ||
       // Follow limit and "this link cannot be used" are 409s the screens word.
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation' ||

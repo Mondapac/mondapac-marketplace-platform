@@ -1,8 +1,7 @@
 # Notifications: marketing notifications on a customer's device (marketing plan PR 5.5)
 
 A customer can agree to get offers and news as notifications on a phone or computer. This page covers
-the consent, the devices and the sending. The buyer site's switch comes in a later PR of 5.5: until
-then no page offers it. Sellers' order notifications are a separate thing with their
+the consent, the devices, the sending and the buyer site. Sellers' order notifications are a separate thing with their
 own table and rules: [web-push.md](web-push.md). Both use the same server keys and the same accepted
 push services.
 
@@ -83,6 +82,29 @@ The sample goes to the admin as an email, because an admin has no device of the 
 delivery alert of the sellers' notifications does not count these.
 
 While legal or identity cannot answer, nothing is sent and the campaign waits.
+
+## The buyer site
+
+Code in `apps/web/src/push/`; the worker is `apps/web/public/sw.js`. Account > Settings shows the card
+"Notifications on this device" while the Market has them on, or while the buyer still has a device.
+
+- **The words** (john, 25 Dec 2026) are the consent `phone-1`, pinned by
+  `apps/web/test/consent-wording.spec.ts`. Persian, for Settings > Languages: «اعلان روی این دستگاه»،
+  «پیشنهادها و خبرها»، «پیشنهادها، کوپن‌ها و خبرهای ما را روی همین گوشی یا کامپیوتر بگیرید، حتی وقتی سایت بسته
+  است. در هفته حداکثر دو پیام تبلیغاتی می‌فرستیم (ایمیل‌ها هم حساب می‌شوند) و شب‌ها پیامی نمی‌آید. هر وقت
+  بخواهید همین‌جا خاموشش کنید.»
+- **Turning on** asks the browser's permission in the click, subscribes, then sends the consent. When the
+  API refuses, the subscription ends again.
+- **Every visit** of a signed-in buyer confirms a subscribed browser. Without a subscription nothing is
+  asked. A 404 ends the subscription, any other refusal keeps it.
+- **Signing out** ends the subscription in this browser.
+- **iPhone and iPad** can get them only from the Home Screen (iOS 16.4); the card shows how.
+- **The notification** opens its campaign link (`/go/<slug>` of this site, nothing else). "Stop these"
+  ends the subscription in the worker, without a sign-in or a page; the next send finds the address
+  gone and deletes the device. It stops this device only. Safari and Firefox show no such button: there
+  the switch, or the browser's own menu of the notification, does it.
+- A new worker waits for the old tabs to close. Switch the Market on some days after the release, so
+  that no old worker, which knows no push, gets one.
 
 ## Privacy
 

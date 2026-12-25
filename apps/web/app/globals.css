@@ -9380,6 +9380,11 @@ button.login {
   margin-top: 1px;
   color: var(--sf-teal);
 }
+.ac-steps {
+  margin: 6px 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
 .ac-warn {
   background: var(--sf-saffron-soft);
 }

@@ -49,6 +49,7 @@ import { withAnswer } from '../cart/discount-code.ts';
 import { clearInvite } from '../invite/invite-cookie.ts';
 import { TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
 import { applyPalette } from '../preferences/appearance-client.tsx';
+import { confirmHere, forgetAtSignOut } from '../push/this-device.ts';
 import { checkReachable, reachable } from './connection.ts';
 import { coversPage, type OpenLayers } from './open-layers.ts';
 
@@ -678,10 +679,16 @@ export function StoreProvider({
     setDiscount(null);
     setCustomer(null);
   }, [live, readCart]);
+  // Each time the site opens signed in, a browser with notifications on tells the API so; without a
+  // subscription this asks nothing.
+  useEffect(() => {
+    if (live && signedInAs !== null) confirmHere().catch(() => {});
+  }, [live, signedInAs]);
   const signOut = useCallback(async (): Promise<boolean> => {
     if (live) {
       const result = await api.signOut();
       if (result.kind !== 'ok' && result.kind !== 'signed-out') return false;
+      await forgetAtSignOut();
     }
     clearSignedIn();
     return true;
