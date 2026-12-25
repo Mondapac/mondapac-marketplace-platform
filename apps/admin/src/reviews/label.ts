@@ -6,6 +6,7 @@ export function labelOr(
   key: string,
   fallback: string,
 ): string {
+  // messages: by caller
   return t.has(key) ? t(key) : fallback;
 }
 

@@ -79,6 +79,7 @@ async function writeKeys(
       })),
       approvableByYou: rows.some((each) => each.approvableByYou),
       mine: rows.some((each) => each.mine),
+      newClaim: rows.some((each) => each.newClaim),
     };
   };
   for (const key of keysOf) {

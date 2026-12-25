@@ -20,7 +20,8 @@ export class TranslationRowBody {
   @ApiProperty({ enum: KEY_KINDS }) kind!: string;
   @ApiProperty({
     example: 'header',
-    description: 'The first segment of the key; mail keys are `emails`',
+    description:
+      'The first segment of the key, after the prefix of a panel key; mail keys are `emails`',
   })
   area!: string;
   @ApiProperty() english!: string;
@@ -31,7 +32,8 @@ export class TranslationRowBody {
   status!: string;
   @ApiProperty({ type: String, nullable: true }) text!: string | null;
   @ApiProperty({
-    description: 'Holds a claim word or belongs to a legal page: a second person approves it',
+    description:
+      'Holds a claim word or belongs to a legal page; in a panel, its key is on the sensitive list: a second person approves it',
   })
   sensitive!: boolean;
   @ApiProperty({ description: '0 when nothing is saved yet; send it back as expectedVersion' })
@@ -40,6 +42,11 @@ export class TranslationRowBody {
   @ApiProperty({ description: 'Saved by the asking admin' }) mine!: boolean;
   @ApiProperty({ description: 'Waits for a second person and the asking admin did not write it' })
   approvableByYou!: boolean;
+  @ApiProperty({
+    description:
+      'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',
+  })
+  newClaim!: boolean;
 }
 
 export class TranslationRowResultBody {
@@ -63,10 +70,10 @@ export class TranslationListBody {
 
 export class LanguageCoverageBody {
   @ApiProperty() language!: string;
-  @ApiProperty({ description: 'Active keys' }) total!: number;
+  @ApiProperty({ description: 'Active keys of the site, its mails and its pages' }) total!: number;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
   counts!: Record<string, number>;
-  @ApiProperty({ description: 'Whole percent of the active keys that are Reviewed' })
+  @ApiProperty({ description: 'Whole percent of those keys that are Reviewed' })
   percent!: number;
 }
 

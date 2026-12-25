@@ -11,13 +11,13 @@ export interface RoleTranslator {
  * code, a custom role without a name generic, a seed code without a copy key "Role", never the
  * raw code.
  */
-export function roleLabel(t: RoleTranslator, role: TeamRole | null, scope = 'identity'): string {
-  if (role === null) return t(`${scope}.members.role.none`);
+export function roleLabel(t: RoleTranslator, role: TeamRole | null): string {
+  if (role === null) return t('identity.members.role.none');
   const name = role.kind === 'custom' ? (role.name ?? '').trim() : '';
   if (name !== '') return name;
-  const key = `${scope}.role.${role.seedCode ?? ''}`;
+  const key = `identity.role.${role.seedCode ?? ''}`;
   if (role.seedCode !== null && t.has(key)) return t(key);
   return role.kind === 'custom'
-    ? t(`${scope}.members.role.custom`)
-    : t(`${scope}.members.role.unknown`);
+    ? t('identity.members.role.custom')
+    : t('identity.members.role.unknown');
 }

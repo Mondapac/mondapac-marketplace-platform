@@ -10952,6 +10952,7 @@
         "brand": "The brand name",
         "gtin": "8, 12, 13 or 14 digits",
         "unitSize": "For example 500 g",
+        "imageFiles": "Photo file names with | between them, up to 8, for example lamb-1.jpg | lamb-2.jpg",
         "imageUrl": "Not fetched: add the photo on the product",
         "taxCategory": "A tax category code; the market default is used when empty",
         "storageTemperature": "Ambient, Chilled or Frozen; required",
@@ -14571,7 +14572,8 @@
         "of": "{browser} on {system}"
       },
       "channel": {
-        "email": "Email"
+        "email": "Email",
+        "push": "Phone notifications"
       },
       "error": {
         "throttled": "Too many requests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
@@ -16292,6 +16294,9 @@
         },
         "seller-referral-terms": {
           "publish": "publish the seller referral terms"
+        },
+        "seller-referral": {
+          "decide": "make this decision on a seller referral"
         }
       },
       "blog": {
@@ -33415,8 +33420,8 @@
       "turned-off": "Turned off"
     },
     "summary": {
-      "done": "{percent}% done",
-      "left": "{count, plural, one {# unique text left} other {# unique texts left}}",
+      "done": "Site {percent}% done",
+      "left": "{count, plural, one {# unique text left everywhere} other {# unique texts left everywhere}}",
       "waiting": "{count, plural, one {# needs second approval} other {# need second approval}}"
     },
     "status": {
@@ -33425,7 +33430,8 @@
       "reviewed": "Done",
       "needs-approval": "Needs second approval",
       "changed": "English changed",
-      "obsolete": "No longer used"
+      "obsolete": "No longer used",
+      "new-claim": "New claim word: the English has none"
     },
     "cell": {
       "click": "Click to translate",
@@ -33439,7 +33445,7 @@
       "conflict": "Someone saved this text first. Reload the page to see their version.",
       "own-text": "You wrote this text. A second person has to approve it.",
       "not-awaiting": "This text is not waiting for approval any more. Reload the page.",
-      "key-not-found": "This text is not used on the site any more. Reload the page.",
+      "key-not-found": "This text is not used any more. Reload the page.",
       "language-gone": "This language is no longer in the Market. Reload the page.",
       "invalid": "The request was refused. Reload the page and try again.",
       "throttled": "Too many attempts. Wait a moment and try again.",
@@ -33467,6 +33473,9 @@
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
       "body": "{count, plural, one {This text} other {These texts}} hold a claim word or legal wording and {count, plural, one {was} other {were}} written by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
+      "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
+      "left-out": "{count, plural, one {# text with a new claim word was} other {# texts with a new claim word were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",
       "none": "None of the chosen texts waits for your approval. Texts you wrote yourself need a second person.",
       "confirm": "{count, plural, one {Approve # text} other {Approve # texts}}",
       "working": "Approving…",
@@ -33501,7 +33510,9 @@
         "kind": {
           "site": "Site",
           "email": "Emails",
-          "page": "Pages"
+          "page": "Pages",
+          "admin": "Admin panel",
+          "seller": "Seller panel"
         }
       },
       "sort": {
@@ -34173,6 +34184,29 @@
         "larger": "Larger"
       }
     },
+    "store-header": {
+      "title": "Store header",
+      "intro": "What visitors see at the top of the buyer site.",
+      "picker": {
+        "label": "Language picker",
+        "help": "Visitors can choose a language without signing in. Off: guests see English, and signed-in buyers choose their language in their account.",
+        "on": "On",
+        "off": "Off"
+      },
+      "languages": {
+        "label": "Languages in the picker",
+        "help": "Only languages published on the website can be shown. A newly published language appears here unticked.",
+        "always": "Always shown",
+        "off": "Turn on the picker to choose languages.",
+        "needs-one": "Tick at least one more language. The picker stays hidden until then.",
+        "none-published": "No other language is published yet. The picker stays hidden until one is published and ticked.",
+        "resting": "Ticked, but not published now: {languages}. They come back to the picker when they are published again.",
+        "unpublished": "Not published yet: {languages}.",
+        "open": "Open Languages",
+        "unreadable": "The published languages can't be read right now. Reload the page to choose more.",
+        "only-default": "English only"
+      }
+    },
     "look-preview": {
       "title": "Live preview",
       "intro": "The shop palette ({name}), corners and text size as they are in the form now. Nothing is live until you save.",
@@ -34184,6 +34218,7 @@
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
+      "language-unpublished": "A language you ticked for the store header is no longer published. Untick it, or reload the page.",
       "conflict": "Someone changed these settings. Reload the page and try again.",
       "image-missing": "A chosen picture is no longer available. Choose it again.",
       "file-type": "Use a PNG, WebP or JPEG picture.",
@@ -37707,7 +37742,94 @@
         "generic": "Something went wrong. Nothing was changed. Try again."
       },
       "ready": "Ready to schedule.",
-      "back": "Back to draft:"
+      "back": "Back to draft:",
+      "channel": {
+        "email": "Email",
+        "push": "Phone notification"
+      },
+      "channels": {
+        "email": "Emails",
+        "push": "Phone notifications"
+      },
+      "push": {
+        "title": "Emails and phone notifications",
+        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more than two marketing messages in seven days, emails and notifications together, and none at night. {part} of the customers get nothing, so you can compare later.",
+        "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get a notification.",
+        "waiting": "A message needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
+        "empty": "No emails or notifications yet",
+        "empty-help": "Write a draft, wait for the count of its customers, send a test to yourself, then schedule it. A large one also needs a second admin.",
+        "no-link": "First add a campaign link that is switched on. The email or notification opens it.",
+        "add": "Write notification…",
+        "new": "New phone notification",
+        "edit-title": "Edit phone notification",
+        "col": {
+          "email": "Message"
+        },
+        "blocked": "This notification is not ready yet",
+        "blocker": {
+          "sender-unconfigured": "Phone notifications are not set up on this server, or are switched off for customers in this market.",
+          "campaign-not-planned": "Schedule the campaign first. Its messages can’t be scheduled while it is a draft.",
+          "no-recipients": "No customer it is for has turned on notifications yet."
+        },
+        "kind": {
+          "label": "Kind of notification",
+          "help": "It only goes to customers who turned notifications on for a phone or computer. They agree to offers and news together."
+        },
+        "language": {
+          "help": "Customers of a language you leave empty get the notification in {language}."
+        },
+        "title-field": {
+          "label": "Title",
+          "help": "The line in bold, for example: Fresh dates are in"
+        },
+        "body-field": {
+          "label": "Text",
+          "help": "One line of at most {max} characters. Phones cut long lines, so start with what matters. Plain text without web or email addresses."
+        },
+        "link": {
+          "label": "A tap opens"
+        },
+        "error": {
+          "address": "Leave out web and email addresses. A tap opens the link you choose.",
+          "layout": "This would look different on a phone. Write it as a normal sentence."
+        },
+        "sample-help": "By email to your own address, with the title, the text and the page.",
+        "schedule": {
+          "approval": "A fresh sign-in code is needed. If this notification and other messages sent around the same days go to more than {above} customers, a second admin must approve it.",
+          "zone": "Time in {zone}. In the evening and at night no marketing message is sent.",
+          "action": "Schedule notification"
+        },
+        "approve": {
+          "body": "Read the notification and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
+          "body-now": "Read the notification and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed.",
+          "action": "Approve notification"
+        },
+        "stop": {
+          "action": "Stop notification"
+        },
+        "delete": {
+          "body": "This cannot be undone. The draft of this notification and its texts are gone."
+        },
+        "result": {
+          "weeklyLimit": "{count, number} already had two messages this week",
+          "noAddress": "{count, number} without a device any more",
+          "failed": "{count, number} refused by the notification service"
+        },
+        "done": {
+          "schedule": "The notification was scheduled",
+          "approve": "The notification was approved",
+          "unschedule": "The notification is a draft again",
+          "stop": "The notification was stopped",
+          "waits": "Not scheduled yet. A second admin must approve this notification first."
+        },
+        "problem": {
+          "changed": "This notification changed while you were looking. Close this to see the latest.",
+          "too-many": "A campaign can have at most 20 emails and notifications.",
+          "not-ready": "This notification is not ready yet. Close this to see what is missing.",
+          "second-person": "Someone who did not write or schedule this notification must approve it.",
+          "quiet-hours": "No marketing message is sent at this hour. Choose a time during the day."
+        }
+      }
     },
     "dialog": {
       "cancel": "Cancel",

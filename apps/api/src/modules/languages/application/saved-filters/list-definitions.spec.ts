@@ -53,10 +53,12 @@ describe('the languages saved-filter list', () => {
   });
 
   it('keeps where the text is shown, and refuses a place the list does not know', () => {
-    expect(LIST.parsePayload({ ...BASE, filters: { kind: 'email' } })).toEqual({
-      ok: true,
-      value: { ...BASE, filters: { kind: 'email' } },
-    });
+    for (const kind of ['site', 'email', 'page', 'admin', 'seller']) {
+      expect(LIST.parsePayload({ ...BASE, filters: { kind } })).toEqual({
+        ok: true,
+        value: { ...BASE, filters: { kind } },
+      });
+    }
     expect(fieldsOf(LIST.parsePayload({ ...BASE, filters: { kind: 'sms' } }))).toEqual([
       { path: 'payload.filters.kind', code: 'value' },
     ]);

@@ -7,6 +7,7 @@ import {
   daysAfter,
   verdictOf,
   type PublishedReferralTerms,
+  type ReferralFacts,
   type SellerReferral,
 } from '../domain/seller-referral';
 import { reachReferral, type SellerReferralDependencies } from './seller-referral-dependencies';
@@ -176,6 +177,41 @@ async function waitForApproval(
   return write(deps, context, referral, ended, 'expired');
 }
 
+/** What is known of the two shops now; nothing when any part of it cannot be read. */
+async function compareShops(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  { sellerId, referringSellerId, joinedAt }: SellerReferral,
+): Promise<ReferralFacts | 'unavailable'> {
+  const pair = [sellerId, referringSellerId] as const;
+  const business = await deps.shops.sameBusiness(context, ...pair);
+  const owner = await deps.shops.sameOwner(context, ...pair);
+  const selling = await deps.shops.selling(context, pair);
+  const bankAccount = await deps.bankAccounts.same(context, ...pair);
+  if (
+    business === 'unavailable' ||
+    owner === 'unavailable' ||
+    selling === 'unavailable' ||
+    bankAccount === 'unavailable'
+  ) {
+    return 'unavailable';
+  }
+  let bankAccountChanged = false;
+  for (const one of pair) {
+    const change = await deps.bankAccounts.change(context, one, joinedAt);
+    if (change === 'unavailable') return 'unavailable';
+    if (change.changed || change.waiting) bankAccountChanged = true;
+  }
+  return {
+    business,
+    owner,
+    bankAccount,
+    bankAccountChanged,
+    shopSells: selling.has(sellerId),
+    referrerSells: selling.has(referringSellerId),
+  };
+}
+
 /** The goal is reached: the two shops are compared (R16), and the reward is earned or not. */
 async function judge(
   deps: SellerReferralDependencies,
@@ -184,28 +220,23 @@ async function judge(
   terms: PublishedReferralTerms,
   timeZone: string,
 ): Promise<Outcome> {
-  const { sellerId, referringSellerId } = counted;
-  const business = await deps.shops.sameBusiness(context, sellerId, referringSellerId);
-  const selling = await deps.shops.selling(context, [sellerId, referringSellerId]);
-  const bankAccount = await deps.bankAccounts.same(context, sellerId, referringSellerId);
-  if (business === 'unavailable' || selling === 'unavailable' || bankAccount === 'unavailable') {
-    return 'skipped';
-  }
-  const verdict = verdictOf({
-    business,
-    bankAccount,
-    shopSells: selling.has(sellerId),
-    referrerSells: selling.has(referringSellerId),
-  });
+  const facts = await compareShops(deps, context, counted);
+  if (facts === 'unavailable') return 'skipped';
+  const verdict = verdictOf(facts, counted.identityHolds);
   const now = deps.clock.now();
   const reached: SellerReferral = {
     ...counted,
     holdReasons: [],
+    identityHolds: [],
     goalReachedAt: counted.goalReachedAt ?? now,
   };
   const version = counted.version + 1;
   if (verdict.status === 'HELD') {
-    if (counted.status === 'HELD' && sameReasons(counted.holdReasons, verdict.holdReasons)) {
+    if (
+      counted.status === 'HELD' &&
+      sameReasons(counted.holdReasons, verdict.holdReasons) &&
+      sameReasons(counted.identityHolds, verdict.identityHolds)
+    ) {
       await deps.unitOfWork.run(context.market, async () => {
         await deps.referrals.recordCount(context.market, counted, counted.countedMinor, now);
         return ok(null);

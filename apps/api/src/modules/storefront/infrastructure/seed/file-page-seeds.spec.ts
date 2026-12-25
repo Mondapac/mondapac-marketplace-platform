@@ -91,13 +91,18 @@ describe('the checked-in starting texts', () => {
     }
   });
 
-  it('has the AU Terms, Privacy policy (with automated decisions) and Seller terms drafts', () => {
+  it('has the AU Terms, Privacy policy (with automated decisions), Cookie policy and Seller terms drafts', () => {
     const legal = Object.keys(seeds.AU ?? {}).filter((key) => SYSTEM_PAGES.get(key)?.legal);
-    expect(legal.sort()).toEqual(['privacy', 'seller-terms', 'terms']);
+    expect(legal.sort()).toEqual(['cookies', 'privacy', 'seller-terms', 'terms']);
     const words = Object.values(textsOf(seeds.AU!.privacy)).join(' ');
     expect(words).toContain('Decisions made by our systems');
     expect(words).toContain('Decisions our systems make on their own');
     expect(words).toContain('Decisions where our systems play a large part');
+  });
+
+  it('keeps the AU Cookie policy a draft until a lawyer has approved it', () => {
+    const texts = Object.values(textsOf(seeds.AU!.cookies)).join(' ');
+    expect(texts).toContain('{{DRAFT for legal review, drafted with AI.');
   });
 
   it('starts the AU plan pages in the order of the design, with no program and no number', () => {

@@ -166,6 +166,7 @@ export function SectionList<R>(props: SectionListProps<R>) {
     rowActions,
     aside,
   } = props;
+  // messages: by caller
   const t = useTranslations(ns);
   const ts = useTranslations('customers.sections');
   const tl = useTranslations('customers.list');

@@ -14,22 +14,28 @@ import { useSuggestBox } from '../search/suggest-box.tsx';
 import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { DeliveryArea } from '../storefront/types.ts';
 import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
+import { LanguagePicker } from './language-picker.tsx';
 import { Logo } from './logo.tsx';
 import { MegaMenuBar } from './mega-menu-bar.tsx';
 import { MEGA_DRAWER_ID, MegaMenuDrawer } from './mega-menu-drawer.tsx';
 import { useStore } from './store-context.tsx';
 import { useMegaMenu } from './use-mega-menu.ts';
 
+const NO_LANGUAGES: readonly string[] = [];
+
 export function Header({
   delivery,
   logo,
   megaMenu,
+  languages = NO_LANGUAGES,
 }: {
   readonly delivery: DeliveryArea;
   /** The admin's site logo; absent shows the built-in icon and store name. */
   readonly logo?: SiteLogo | undefined;
   /** The mega menu the server read for the first page. */
   readonly megaMenu?: MegaMenuAnswer | undefined;
+  /** The rows of the language picker; none draws no picker. */
+  readonly languages?: readonly string[];
 }) {
   const t = useTranslations('header');
   const tm = useTranslations('mega-menu');
@@ -81,8 +87,13 @@ export function Header({
 
   return (
     <header className="top" ref={ref}>
-      {/* `data-menu`: the delivery pill makes room for the Menu button (mega-menu.css). */}
-      <div className="top-in" data-menu={menu === null ? undefined : ''}>
+      {/* `data-menu` and `data-lang`: the delivery pill makes room for the Menu button
+          (mega-menu.css) and for the language picker (language-picker.css). */}
+      <div
+        className="top-in"
+        data-menu={menu === null ? undefined : ''}
+        data-lang={languages.length === 0 ? undefined : ''}
+      >
         <div className="lead">
           {menu === null ? null : (
             // Phone and tablet only: hidden from 900px by the sheet, where the bar is drawn.
@@ -139,6 +150,7 @@ export function Header({
               <Icon name="chevd" />
             </span>
           </button>
+          {languages.length === 0 ? null : <LanguagePicker languages={languages} />}
           {customer ? (
             <button className="login" type="button" aria-label={t('log-out')} onClick={logOut}>
               <Icon name="out" />
