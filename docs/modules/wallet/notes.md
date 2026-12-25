@@ -465,6 +465,22 @@ The wallet declares the step-up action `wallet.credit.spend` (audience `customer
 spending store credit" in `docs/modules/identity/notes.md`. The wallet itself does not ask for a
 confirmation: the caller that spends (checkout) does, before it places a hold.
 
+How checkout asks (3.1e, part 2):
+
+- After the amounts are compared with the ones the buyer saw, and before anything is reserved, stored,
+  held or charged, Pay with credit calls `IdentityFacade.creditSpendCheck`. A card alone never asks.
+- `409 ordering.credit-locked` (`details.until`): the sign-in details changed lately; paying by card
+  works. `409 ordering.credit-confirmation-required`: the buyer confirms with a code, then sends the same
+  Pay again. No answer from identity, or the orders cannot be read: `503 ordering.payment-unavailable`.
+- `aboveLimit` = the credit of this order plus the credit of the account's orders placed in the last 24
+  hours, cancelled ones left out, is more than `wallet.spendAtCheckout.confirmAboveMinor` (AU 20000). An
+  order that was refunded still counts.
+- `POST /orders/summary` says it early in `credit.confirmation` (`needed`, `not-needed`) and
+  `credit.lockedUntil`. When the check cannot be read, `credit` is null: the card is offered alone.
+- A refused attempt counts as one of the customer's payment attempts.
+- Where credit can be spent, the customer's "password changed" and "email changed" mails say how long
+  the credit is locked.
+
 ## Store credit in ordering: refunds (marketing 3.1b, part 1, 25 Dec 2026)
 
 Spec: store credit is a way to pay, applied last; no total, tax, commission or seller ledger row
@@ -493,9 +509,8 @@ changes. Nothing writes a credit amount yet: checkout does in a later part, behi
   (`credit_alerted_at`). It never goes to the card instead.
 - `findPending` leaves out an order without a PaymentIntent: an order paid wholly by credit is part 3.1c.
 - The audit action `ordering.refund.requested` names the credit part of the amount.
-- Before the switch goes on: the refund emails and the order page still say "goes back to the card you
-  paid with"; they must name store credit where there is some (part 3.1d; the email text needs the
-  owner's approval).
+- The refund emails say that the refund goes back the way the buyer paid: card, store credit or both
+  (text approved by the owner, 25 Dec 2026).
 
 ## Store credit in ordering: payment and cancel (marketing 3.1b, part 2, 25 Dec 2026)
 
@@ -535,8 +550,8 @@ Still dormant: checkout writes no credit and places no hold before part 3.
 ## Store credit in ordering: checkout (marketing 3.1b, part 3, 25 Dec 2026)
 
 Everything is off: `wallet.spendAtCheckout` is `enabled: false` in Australia, and start-up refuses
-`true` until the buyer's fresh confirmation (3.1e) and FE-20261225-wallet-promo-credit-linked-shop are
-built. It also needs `tax.refundCredit.enabled`, or a refund could not give the credit back.
+`true` until FE-20261225-wallet-promo-credit-linked-shop is built. `true` also needs
+`identity.creditConfirmation` switched on, or every payment with credit would stop. It also needs `tax.refundCredit.enabled`, or a refund could not give the credit back.
 
 - Three operations of the customer's own session, `own-resources`, refused to an admin acting as the
   customer: `wallet.own-spendable-credit` (expired credit the sweep has not taken yet is not counted),
@@ -560,7 +575,7 @@ built. It also needs `tax.refundCredit.enabled`, or a refund could not give the 
 - `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
   store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
   not charged.
-- Not built yet: the site (3.1d), and the credit on the order page, document and admin order page.
+- Not built yet: the site's checkout (3.1d part 2).
 
 ## Store credit in ordering: an order credit pays in full (marketing 3.1c, 25 Dec 2026)
 
@@ -584,3 +599,22 @@ Behind the same switch, off. No card, no Stripe call, no ConfirmationToken.
 - Migrations 20261225170000 and 170010 (CHECKs, NOT VALID), 170050 and 170060 (validate them). Their
   downs refuse while such an order exists.
 - Deploy the API and the worker together before the switch: an older worker does not know the event.
+- Before the deploy, this must answer 0, or 20261225170050 stops the migration (a captured order that neither a
+  card nor credit paid; look at each such order by hand):
+  `SELECT count(*) FROM ordering.orders WHERE payment_state = 'captured' AND stripe_payment_intent_id IS
+  NULL AND credit_amount <> total_amount;`
+
+## Store credit on orders and documents (marketing 3.1d part 1, 25 Dec 2026)
+
+Store credit is a way to pay: it is shown under the total and changes neither the total nor the GST.
+
+- `storeCredit` and `cardAmount` on every order body (buyer and admin); together they are `total`. A
+  seller is never told how the buyer paid: its orders have neither, and its document has `payment: null`.
+- The order document has `payment: {storeCredit, card}`; the admin document prints both lines.
+- The admin order page shows both, and on a refund the part that goes back as credit (`storeCredit`).
+- Pages show nothing new for an order paid by card alone, or when an older API leaves the fields out.
+- Texts that said "to your card" have a second version for an order with store credit (en, fa, ar draft).
+- The refund emails still name only the card: their new sentence needs the owner's approval first, and
+  `wallet.spendAtCheckout` must not be switched on before it is live.
+- The seller ledger and the reports get the same figures however an order was paid; a test in
+  `ordering-checkout-credit.db-spec.ts` holds that.

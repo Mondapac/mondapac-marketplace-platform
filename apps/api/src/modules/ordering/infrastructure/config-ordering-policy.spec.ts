@@ -15,11 +15,16 @@ describe('ConfigOrderingPolicy.storeCredit', () => {
       {} as AcceptanceRulesReader,
       {} as PickupDaysAheadReader,
     ).storeCredit(testMarketContext('AU', 'default'));
-  const wallet = (enabled: boolean) => ({ spendAtCheckout: { enabled, minimumCardMinor: 50 } });
+  const wallet = (enabled: boolean) => ({
+    spendAtCheckout: { enabled, minimumCardMinor: 50, confirmAboveMinor: 20000 },
+  });
   const refunds = (enabled: boolean) => ({ refundCredit: { enabled } });
 
   it('is on only with its own switch and with refunds, which must be able to give it back', () => {
-    expect(read({ wallet: wallet(true), tax: refunds(true) })).toEqual({ minimumCardMinor: 50n });
+    expect(read({ wallet: wallet(true), tax: refunds(true) })).toEqual({
+      minimumCardMinor: 50n,
+      confirmAboveMinor: 20000n,
+    });
   });
 
   it.each([

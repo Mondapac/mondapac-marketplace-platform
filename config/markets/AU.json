@@ -39,7 +39,7 @@
     "adminDailyCapMinor": 50000,
     "adminRequestExpiryDays": 7,
     "expiringSoonDays": 30,
-    "spendAtCheckout": { "enabled": false, "minimumCardMinor": 50 }
+    "spendAtCheckout": { "enabled": false, "minimumCardMinor": 50, "confirmAboveMinor": 20000 }
   },
   "blog": {
     "sellerPostsPerMonth": 4,
@@ -187,6 +187,7 @@
         "when": "January or February; it moves each year",
         "categories": ["Fruit", "Sweets", "Noodles", "Gifts"],
         "leadWeeks": 4,
+        "overBy": "03-07",
         "suggestedText": "Fruit, sweets and gifts for Lunar New Year, from sellers near you."
       },
       {
@@ -203,6 +204,7 @@
         "when": "Around 20 March",
         "categories": ["Nuts", "Sweets", "Vegetables", "Fish"],
         "leadWeeks": 4,
+        "overBy": "04-05",
         "suggestedText": "Nuts, sweets and fresh herbs for your Nowruz table."
       },
       {
@@ -211,6 +213,7 @@
         "when": "March or April; it moves each year",
         "categories": ["Bread", "Fish", "Chocolate"],
         "leadWeeks": 3,
+        "overBy": "05-10",
         "suggestedText": "Fresh bread, fish and chocolate for the Easter long weekend."
       },
       {
@@ -227,6 +230,7 @@
         "when": "October or November; it moves each year",
         "categories": ["Sweets", "Nuts", "Spices"],
         "leadWeeks": 4,
+        "overBy": "11-20",
         "suggestedText": "Sweets, nuts and spices to share this Diwali."
       },
       {
@@ -235,6 +239,7 @@
         "when": "November and December",
         "categories": ["Gifts", "Ready baskets", "Meat"],
         "leadWeeks": 6,
+        "overBy": "12-26",
         "suggestedText": "Gifts and ready baskets from local sellers, in time for Christmas."
       }
     ]
@@ -358,6 +363,7 @@
       }
     },
     "signInRecordRetentionDays": 90,
+    "erasedEmailMarkDays": 730,
     "links": {
       "lifetimeMinutes": {
         "verify-email": 1440,

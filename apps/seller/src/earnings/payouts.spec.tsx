@@ -156,7 +156,7 @@ describe('next payout card', () => {
 
   it.each([
     ['below-minimum', 'Your balance is under the minimum payout, so it moves to next week.'],
-    ['awaiting-approval', 'Your first payout is waiting for a check by MondaPac.'],
+    ['awaiting-approval', 'Your first payout is waiting for a check by Mondapac.'],
     ['account-not-ready', 'Your payout account is not ready, so nothing can be paid out yet.'],
     [
       'cooling-off',

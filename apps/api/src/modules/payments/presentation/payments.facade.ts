@@ -2,10 +2,11 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { AbandonTransfer } from '../application/use-cases/abandon-transfer.use-case';
 import type { DisputeOfQuery } from '../application/use-cases/dispute-of.use-case';
 import type { InstructTransfer } from '../application/use-cases/instruct-transfer.use-case';
+import type { CompareOrderCard } from '../application/use-cases/compare-order-card.use-case';
 import type { DisputesOfOrderQuery } from '../application/use-cases/disputes-of-order.use-case';
 import type { PayoutReadinessQuery } from '../application/use-cases/payout-readiness.use-case';
 import type { TransferByKeyQuery } from '../application/use-cases/transfer-by-key.use-case';
-import type { InstructTransferRequest, PaymentsFacade } from '../contracts';
+import type { CardComparisonRequest, InstructTransferRequest, PaymentsFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
 export class PaymentsFacadeImplementation implements PaymentsFacade {
@@ -16,6 +17,7 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
     private readonly byKey: TransferByKeyQuery,
     private readonly abandon: AbandonTransfer,
     private readonly orderDisputes: DisputesOfOrderQuery,
+    private readonly cards: CompareOrderCard,
   ) {}
 
   payoutReadiness(context: CallContext, sellerIds: readonly string[]) {
@@ -40,5 +42,9 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
 
   disputesOfOrder(context: CallContext, orderId: string) {
     return this.orderDisputes.execute(context, orderId);
+  }
+
+  compareOrderCard(context: CallContext, request: CardComparisonRequest) {
+    return this.cards.execute(context, request);
   }
 }

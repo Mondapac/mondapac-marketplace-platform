@@ -34,6 +34,7 @@ import type {
   Result,
 } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
+import type { CreditSpendCheck, IdentityFacade } from '../../src/modules/identity';
 import type {
   HoldResult,
   ReturnCreditRequest,
@@ -282,6 +283,21 @@ class EmptyRefunds implements RefundRepository {
     return this.unexpected('removeRefundLimit');
   }
 }
+/** Identity's answer to "may this buyer spend store credit now" (marketing 3.1e): yes, unless set. */
+export class FakeCreditGuard implements Pick<IdentityFacade, 'creditSpendCheck'> {
+  answer: CreditSpendCheck | 'denied' | 'down' = { code: 'allowed' };
+  /** What each ask said about the Market's limit. */
+  readonly aboveLimit: boolean[] = [];
+
+  creditSpendCheck(_context: CallContext, input: { readonly aboveLimit: boolean }) {
+    this.aboveLimit.push(input.aboveLimit);
+    if (this.answer === 'down') return Promise.reject(new Error('connection lost'));
+    return Promise.resolve(
+      this.answer === 'denied' ? err({ code: 'access.denied' as const }) : ok(this.answer),
+    );
+  }
+}
+
 /**
  * The wallet as ordering calls it (marketing 3.1b): records each return and answers success, or the
  * refusal set in `refuses`, or no answer at all with `down`. A repeated key is recorded again.
@@ -614,6 +630,18 @@ export class MemoryOrders implements OrderRepository {
   hasPaidOrder(_m: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(
       [...this.rows.values()].some((o) => o.accountId === accountId && o.status === 'confirmed'),
+    );
+  }
+  creditSpentSince(_m: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (o) =>
+            o.accountId === accountId &&
+            o.status !== 'cancelled' &&
+            Temporal.Instant.compare(o.createdAt, since) >= 0,
+        )
+        .reduce((sum, o) => sum + (o.credit ?? 0n), 0n),
     );
   }
   findExpiredUnpaid(_m: MarketContext, before: Temporal.Instant, limit: number) {

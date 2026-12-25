@@ -53,6 +53,13 @@ import {
   REVIEWER_CANDIDATE_READER,
   type ReviewerCandidateReader,
 } from '../../src/modules/identity/application/ports/access-reviewers';
+import { EmailMarks } from '../../src/modules/identity/application/accounts/email-marks';
+import {
+  EMAIL_MARKS,
+  type EmailMark,
+  type EmailMarkRepository,
+} from '../../src/modules/identity/application/ports/email-marks';
+import { HmacEmailMarkKeys } from '../../src/modules/identity/infrastructure/email-marks/hmac-email-mark-keys';
 import {
   ACCOUNT_REPOSITORY,
   AccountEmailTakenError,
@@ -320,6 +327,7 @@ export class IdentityFakes {
     this.provider.exchanges.length = 0;
     this.accounts.clear();
     this.emailChangeNotices.clear();
+    this.emailMarkRows.length = 0;
     this.sessions.clear();
     this.throttles.clear();
     this.records.length = 0;
@@ -1294,6 +1302,74 @@ export class IdentityFakes {
       return Promise.resolve();
     },
   };
+
+  /** The marks of customers' addresses (marketing 3.2), as `identity.email_marks` holds them. */
+  readonly emailMarkRows: {
+    readonly marketId: string;
+    accountId: string | null;
+    expiresAt: Temporal.Instant | null;
+    readonly mark: EmailMark;
+  }[] = [];
+
+  readonly emailMarkRepository: EmailMarkRepository = (() => {
+    const same = (a: EmailMark, b: EmailMark) =>
+      a.keyVersion === b.keyVersion && Buffer.from(a.hmac).equals(Buffer.from(b.hmac));
+    const erased = (market: MarketContext, now: Temporal.Instant) =>
+      this.emailMarkRows.filter(
+        (row) =>
+          row.marketId === market.marketId &&
+          row.expiresAt !== null &&
+          Temporal.Instant.compare(row.expiresAt, now) > 0,
+      );
+    const of = (market: MarketContext, accountId: string) =>
+      this.emailMarkRows.filter(
+        (row) => row.marketId === market.marketId && row.accountId === accountId,
+      );
+    return {
+      keep: (market, accountId, mark) => {
+        this.emailMarkRows.push({ marketId: market.marketId, accountId, expiresAt: null, mark });
+        return Promise.resolve();
+      },
+      ofAccount: (market, accountId) =>
+        Promise.resolve(of(market, accountId).map((row) => row.mark)),
+      cutFrom: (market, accountId, versions, expiresAt) => {
+        for (const row of of(market, accountId)) {
+          if (versions.includes(row.mark.keyVersion)) {
+            Object.assign(row, { accountId: null, expiresAt });
+          } else {
+            this.emailMarkRows.splice(this.emailMarkRows.indexOf(row), 1);
+          }
+        }
+        return Promise.resolve();
+      },
+      anyErased: (market, marks, now) =>
+        Promise.resolve(
+          erased(market, now).some((row) => marks.some((mark) => same(mark, row.mark))),
+        ),
+      anyErasedUnder: (market, versions, now) =>
+        Promise.resolve(erased(market, now).some((row) => versions.includes(row.mark.keyVersion))),
+      purgeExpired: (market, now) => {
+        const kept = this.emailMarkRows.filter(
+          (row) =>
+            row.marketId !== market.marketId ||
+            row.expiresAt === null ||
+            Temporal.Instant.compare(row.expiresAt, now) > 0,
+        );
+        const count = this.emailMarkRows.length - kept.length;
+        this.emailMarkRows.splice(0, this.emailMarkRows.length, ...kept);
+        return Promise.resolve(count);
+      },
+    };
+  })();
+
+  /** Under another key ring than the usual one (version 1): a rotation, or no key at all. */
+  emailMarksWith(keys: Readonly<Record<number, string>>, current: number | null): EmailMarks {
+    return new EmailMarks(new HmacEmailMarkKeys(keys, current), this.emailMarkRepository, {
+      erasedEmailMarkDays: () => 730,
+    });
+  }
+
+  readonly emailMarks = this.emailMarksWith({ 1: 'email-mark-test-key-0123456789abcdef' }, 1);
 
   /** The notices of confirmed changes, by `${accountId}|${accountVersion}` (sealed in the real store). */
   readonly emailChangeNotices = new Map<string, EmailChangeNotice>();
@@ -2423,6 +2499,8 @@ export class IdentityFakes {
       .useValue(this.accountRepository)
       .overrideProvider(EMAIL_CHANGE_STORE)
       .useValue(this.emailChangeStore)
+      .overrideProvider(EMAIL_MARKS)
+      .useValue(this.emailMarks)
       .overrideProvider(SESSION_REPOSITORY)
       .useValue(this.sessionRepository)
       .overrideProvider(STEP_UP_REPOSITORY)

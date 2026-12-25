@@ -191,6 +191,8 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       refereeAccountId,
       status: 'PENDING',
       rejectReason: null,
+      holdReasons: null,
+      heldAt: null,
       createdAt,
       expiresAt: T0.add({ hours: 24 * 30 }),
       decidedAt: null,

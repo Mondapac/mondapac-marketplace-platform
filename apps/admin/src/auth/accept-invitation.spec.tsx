@@ -18,7 +18,7 @@ const enrolment = {
   body: {
     code: 'invitation.enrolment-ready',
     secret: 'ABCDEFGHIJKLMNOP',
-    otpauthUri: 'otpauth://totp/MondaPac?secret=ABCDEFGHIJKLMNOP',
+    otpauthUri: 'otpauth://totp/Mondapac?secret=ABCDEFGHIJKLMNOP',
     tag: 'tag-1',
     expiresAt: '2026-10-09T14:00:00Z',
   },

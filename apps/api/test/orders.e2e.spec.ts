@@ -6,7 +6,7 @@ import {
   ADMIN_NOTE_CIPHER,
   ADMIN_ORDER_NOTE_REPOSITORY,
 } from '../src/modules/ordering/application/ports/admin-order-notes';
-import { money, parseId, Temporal } from '@mondapac/shared-kernel';
+import { money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
@@ -14,6 +14,7 @@ import { CART_CHECKOUT_FACADE } from '../src/modules/cart';
 import { CUSTOMERS_CHECKOUT_FACADE } from '../src/modules/customers';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
+import { IdentityFacadeImplementation } from '../src/modules/identity/presentation/identity.facade';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { INVENTORY_ORDERING_PORT } from '../src/modules/inventory/contracts/ordering-port';
@@ -176,6 +177,8 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.delivery-quote-changed': 409,
     'ordering.price-changed': 409,
     'ordering.credit-changed': 409,
+    'ordering.credit-locked': 409,
+    'ordering.credit-confirmation-required': 409,
     'ordering.discount-code-not-applied': 422,
     'ordering.card-not-accepted': 422,
     'ordering.carrier-unavailable': 503,
@@ -1351,7 +1354,11 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     it('pays partly with store credit: the summary, the payment and the refusals', async () => {
       const on = jest
         .spyOn(ConfigOrderingPolicy.prototype, 'storeCredit')
-        .mockReturnValue({ minimumCardMinor: 50n });
+        .mockReturnValue({ minimumCardMinor: 50n, confirmAboveMinor: 20000n });
+      const until = Temporal.Instant.from('2026-10-16T10:00:00Z');
+      const check = jest
+        .spyOn(IdentityFacadeImplementation.prototype, 'creditSpendCheck')
+        .mockResolvedValue(ok({ code: 'confirmation-required' }));
       try {
         const money = (minor: number) => ({ amount: String(minor), currency });
         wallet.spendable = { amount: 1200n, currency };
@@ -1366,6 +1373,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
             usable: money(1200),
             cardAmount: money(2300),
             held: money(0),
+            confirmation: 'needed',
+            lockedUntil: null,
           },
         });
 
@@ -1385,12 +1394,32 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         expect(noTotal.status).toBe(400);
         expect(orders.rows.size).toBe(0);
 
-        const paid = await pay(customer(), { ...seen, expectedCredit: money(1200) });
+        const right = { ...seen, expectedCredit: money(1200) };
+        const unconfirmed = await pay(customer(), right);
+        expect([unconfirmed.status, unconfirmed.body]).toEqual([
+          409,
+          { statusCode: 409, code: 'ordering.credit-confirmation-required' },
+        ]);
+        check.mockResolvedValue(ok({ code: 'locked', until }));
+        const locked = await pay(customer(), right);
+        expect([locked.status, locked.body]).toEqual([
+          409,
+          {
+            statusCode: 409,
+            code: 'ordering.credit-locked',
+            details: { until: '2026-10-16T10:00:00Z' },
+          },
+        ]);
+        expect(orders.rows.size).toBe(0);
+
+        check.mockResolvedValue(ok({ code: 'allowed' }));
+        const paid = await pay(customer(), right);
         expect(paid.status).toBe(200);
         expect(paid.body).toMatchObject({ total: money(3500) });
         expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: 2300n })]);
       } finally {
         on.mockRestore();
+        check.mockRestore();
       }
     });
 

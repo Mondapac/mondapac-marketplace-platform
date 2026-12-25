@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-panel-not-found-page",
+  "area": "seller",
+  "title": "Show a missing page of the seller panel inside the panel",
+  "desc": "The seller panel has no not-found page: an address that does not exist, or a record that is gone on eleven pages, shows a bare 404 without the menu. The admin panel has one since the small-faults change.",
+  "src": "small faults of the browser try, 25 December 2026",
+  "date": "2026-12-25",
+  "trig": "with the next seller panel change",
+  "prio": "پایین",
+  "status": "موکول"
+}

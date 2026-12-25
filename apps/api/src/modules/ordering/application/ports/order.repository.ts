@@ -278,6 +278,16 @@ export interface OrderRepository {
    */
   hasPaidOrder(market: MarketContext, accountId: Id<'Account'>): Promise<boolean>;
 
+  /**
+   * The store credit of the account's orders placed at or after `since`, in minor units, cancelled
+   * ones left out: how much it spent lately, for the buyer's confirmation (marketing 3.1e).
+   */
+  creditSpentSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<bigint>;
+
   /** The account's orders still waiting for payment (to supersede on a new checkout). */
   findPending(market: MarketContext, accountId: Id<'Account'>): Promise<readonly OrderState[]>;
 

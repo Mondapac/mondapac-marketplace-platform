@@ -20,6 +20,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
@@ -123,6 +124,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       audit: NO_AUDIT,
       gateway: new FakeGateway(),
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: testOrderingPolicy(markets),
       cart: new FakeCart(),
       customers: new FakeCustomers(),

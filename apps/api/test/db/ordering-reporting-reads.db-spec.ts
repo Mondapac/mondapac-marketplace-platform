@@ -48,6 +48,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
@@ -134,6 +135,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       refunds: new PrismaRefundRepository(db.service),
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: new RefundsOn(
         markets,
         new FixedServiceAreaReader(testAreas),

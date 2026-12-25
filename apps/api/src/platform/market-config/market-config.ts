@@ -490,6 +490,12 @@ const identitySchema = z
     /** Sign-in records are deleted this many days after the attempt (H3: 90). */
     signInRecordRetentionDays: z.number().int().min(1).max(3650),
     /**
+     * How long the one-way mark of an erased customer's address is kept, so that the same person
+     * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
+     * month in which these days end, so a short one would keep nothing.
+     */
+    erasedEmailMarkDays: z.number().int().min(62).max(1830),
+    /**
      * One-time links (identity design 6.6, 9; slices 3 and 4). `lifetimeMinutes` per purpose,
      * from the issue (HF15: verification 24 hours; SEL-05 and ACC-04: a reset link exactly 60
      * minutes, in every Market); a purpose without one is never issued. `targets`: the page a mail
@@ -2203,9 +2209,10 @@ const marketSchema = z
      * it at runtime (`wallet.market_settings`), off by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
      * credit does not cover the whole order, the card pays at least this much, because the payment
-     * provider refuses a smaller charge (AU 50). Absent means off. `enabled: true` is refused at
-     * start-up until the buyer's fresh confirmation (3.1e) and the linked-shop rule
-     * (FE-20261225-wallet-promo-credit-linked-shop) are built.
+     * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
+     * hours needs a recent confirmation of the buyer (AU 20000). Absent means off. `enabled: true`
+     * needs `identity.creditConfirmation` switched on, and is refused at start-up until the
+     * linked-shop rule (FE-20261225-wallet-promo-credit-linked-shop) is built.
      */
     wallet: z
       .strictObject({
@@ -2219,9 +2226,10 @@ const marketSchema = z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
               message:
-                'Store credit at checkout cannot be switched on before the buyer confirmation and the linked-shop rule are built',
+                'Store credit at checkout cannot be switched on before the linked-shop rule is built',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
           })
           .optional(),
       })
@@ -2483,7 +2491,9 @@ const marketSchema = z
      * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
      * the ready templates of the occasion calendar. `when` says in words when the occasion usually
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
-     * long before the first day the work should start. `categories` and `suggestedText` only fill
+     * long before the first day the work should start. `overBy` (optional): the last day of a year
+     * (`MM-DD`) the occasion can still be on; after it the calendar stops asking for the dates of
+     * that year. Leave it out for one that moves through the whole year. `categories` and `suggestedText` only fill
      * in a new campaign, for the admin to change; a text here never makes a certification claim.
      * `campaignDisplay`: a popup, slide or showcase of a planned campaign shows to buyers only while
      * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
@@ -2508,6 +2518,10 @@ const marketSchema = z
               when: z.string().min(1).max(120),
               categories: z.array(z.string().min(1).max(60)).min(1).max(12),
               leadWeeks: z.number().int().min(0).max(26),
+              overBy: z
+                .string()
+                .regex(/^(0[1-9]|1[0-2])-(0[1-9]|1\d|2[0-8])$/, 'MM-DD, day 01 to 28')
+                .optional(),
               suggestedText: z.string().min(1).max(200),
             }),
           )
@@ -2728,6 +2742,19 @@ const marketSchema = z
           path: ['shipping', 'postcodeRegions', region],
         });
       }
+    }
+  })
+  .superRefine((market, context) => {
+    // Every payment with store credit asks identity first: without its rules none could go on.
+    if (
+      market.wallet?.spendAtCheckout?.enabled === true &&
+      market.identity.creditConfirmation?.enabled !== true
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'wallet.spendAtCheckout needs identity.creditConfirmation switched on',
+        path: ['wallet', 'spendAtCheckout', 'enabled'],
+      });
     }
   })
   .superRefine((market, context) => {

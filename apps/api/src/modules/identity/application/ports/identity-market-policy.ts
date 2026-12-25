@@ -55,6 +55,8 @@ export interface IdentityMarketPolicy {
   mailThrottles(market: MarketContext): MailThrottleRules;
   /** Sign-in records are deleted this many days after the attempt (H3). */
   signInRecordRetentionDays(market: MarketContext): number;
+  /** The mark of an erased customer's address is deleted this many days after the erasure. */
+  erasedEmailMarkDays(market: MarketContext): number;
   /**
    * A link's lifetime from its issue (identity design 6.6; HF15: verification 24 hours), or
    * null when the Market configures none for the purpose: such a link is never issued.

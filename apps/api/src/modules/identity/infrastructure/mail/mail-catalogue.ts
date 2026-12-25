@@ -131,6 +131,7 @@ export const MAIL_KEYS = [
   'identity.mail.credit-confirmation-code.customer.body',
   'identity.mail.credit-confirmation-code.customer.details',
   'identity.mail.common.contact-support',
+  'identity.mail.common.credit-locked',
   'identity.mail.common.account-line.customer',
   'identity.mail.common.account-line.seller',
   'identity.mail.common.account-line.admin',
@@ -265,6 +266,13 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     } else if (mail.template !== 'seller-suspended') {
       values['url'] = (mail as { url: string }).url;
     }
+    // These changes lock the customer's store credit (marketing 3.1e), where it can be spent at all.
+    const creditLock =
+      mail.population === 'customer' &&
+      (mail.template === 'password-changed' || mail.template === 'email-changed')
+        ? this.creditLockMinutes(market)
+        : null;
+    if (creditLock !== null) values['duration'] = formatDuration(locale, creditLock);
     const fill = (template: string): string =>
       template.replace(PLACEHOLDER, (_match, name: string) => {
         const value = values[name];
@@ -304,6 +312,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     const text = [
       line(key('heading')),
       line(key(body)),
+      ...(creditLock === null ? [] : [line('identity.mail.common.credit-locked')]),
       ...action,
       line(accountLine as MailKey),
       ...closing.map(line),
@@ -356,6 +365,15 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       line('identity.mail.common.footer'),
     ].join('\n\n');
     return { subject, text: `${text}\n`, family: identityMailFamily(mail) };
+  }
+
+  /** How long a change of the sign-in details locks store credit; null where none can be spent. */
+  private creditLockMinutes(market: MarketContext): number | null {
+    const config = this.markets.get(market.marketId);
+    const rules = config.identity.creditConfirmation;
+    return config.wallet?.spendAtCheckout?.enabled === true && rules?.enabled === true
+      ? rules.lockHours * 60
+      : null;
   }
 
   private catalogueOf(marketId: MarketContext['marketId']): MailCatalogue {

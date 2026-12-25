@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { BrowseMenuEditor } from './browse-menu-editor.tsx';
 import { LeftMenuEditor } from './left-menu-editor.tsx';
@@ -32,11 +32,11 @@ export async function SiteMenusRoute({ menu }: { readonly menu?: SiteMenu }) {
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone, csrfToken } = gate.session;
+  const { permissionKeys, timezone, marketTimezone, csrfToken } = gate.session;
   if (!permissionKeys.includes(SITE_MENU_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} activeId="menus" />;
   }
-  const zone = displayZone(timezone);
+  const zone = localZone(timezone, marketTimezone);
   const megaMenusLink = permissionKeys.includes(MEGA_MENU_READ_PERMISSION);
   let content = null;
   if (menu === undefined) {

@@ -157,6 +157,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and
     // deleted once by its handler; never updated.
     'identity.email_change_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.2 (R22): the one change of a mark is the cut from its erased account.
+    'identity.email_marks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['account_id', 'expires_at'],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
@@ -727,6 +732,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
     },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
+    // moves with the movements, which are insert-only; a source closes and a hold settles once.
+    'commission_payouts.commission_reward_sources': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['close_reason', 'closed_at', 'version'],
+    },
+    'commission_payouts.commission_rewards': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancelled_at', 'taken_minor'],
+    },
+    'commission_payouts.commission_reward_holds': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['settled_at', 'status', 'version'],
+    },
+    'commission_payouts.commission_reward_entries': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
     // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
@@ -1178,6 +1201,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
+        'held_at',
+        'hold_reasons',
         'qualifying_order_id',
         'qualifying_seller_order_id',
         'reject_reason',

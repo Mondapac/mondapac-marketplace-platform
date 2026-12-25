@@ -231,6 +231,7 @@
       }
     },
     "signInRecordRetentionDays": 60,
+    "erasedEmailMarkDays": 365,
     "links": {
       "lifetimeMinutes": {
         "verify-email": 720,

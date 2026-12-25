@@ -118,6 +118,8 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
     expect(policy.mailThrottles(zz).account.limit).toBe(2);
     expect(policy.signInRecordRetentionDays(au)).toBe(90);
     expect(policy.signInRecordRetentionDays(zz)).toBe(60);
+    expect(policy.erasedEmailMarkDays(au)).toBe(730);
+    expect(policy.erasedEmailMarkDays(zz)).toBe(365);
   });
 
   it('reads each Market its own links, retention of unverified accounts and sender (slice 3)', () => {

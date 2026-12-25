@@ -97,6 +97,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAdminNoteCipher,
@@ -287,6 +288,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ),
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: new RefundsOn(
         markets,
         new FixedServiceAreaReader(testAreas),

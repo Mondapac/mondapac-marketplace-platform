@@ -8,6 +8,7 @@ import { serverGet } from '../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../src/server/session.ts';
 import { localZone } from '../../../src/shared/format.ts';
 import { parseQueueTab } from '../../../src/catalog/review-queue-params.ts';
+import { ruleNameGates } from '../../../src/promotions/rule-name-gates.ts';
 import { ReviewQueueView } from '../../../src/catalog/review-queue-view.tsx';
 import { VIEW_PERMISSION } from '../../../src/catalog/types.ts';
 import { SELLERS_VIEW } from '../../../src/promotions-settings/types.ts';
@@ -90,6 +91,7 @@ export default async function ReviewQueuePage({
       products={products}
       promotions={promotions}
       canOpenSellers={permissionKeys.includes(SELLERS_VIEW)}
+      ruleNames={ruleNameGates(permissionKeys)}
     />,
   );
 }

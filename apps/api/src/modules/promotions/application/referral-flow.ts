@@ -115,7 +115,8 @@ export async function viewMyReferral(
       refereeRewardMinor: program.refereeRewardMinor!,
       currency: program.currency,
       maxRewarded: program.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
-      pending: await mine('PENDING', now),
+      // A referral a person looks at still shows as pending: the buyer is not told of the check.
+      pending: (await mine('PENDING', now)) + (await mine('HELD')),
       qualified: await mine('QUALIFIED'),
     });
   });
@@ -167,6 +168,10 @@ export async function applyReferralCode(
   // The new customer has never ordered: asked of the owner before any unit opens.
   const history = await deps.orderHistory.lastOrderAt(context, customer.accountId);
   if (!history.known || history.value !== null) {
+    return err({ code: 'promotions.referral-not-eligible' });
+  }
+  // Nor somebody who had an account here before and deleted it (R22).
+  if (!(await deps.customerAccounts.isNewPerson(context))) {
     return err({ code: 'promotions.referral-not-eligible' });
   }
 
@@ -236,6 +241,8 @@ export async function applyReferralCode(
       refereeAccountId: customer.accountId,
       status: 'PENDING',
       rejectReason: null,
+      holdReasons: null,
+      heldAt: null,
       createdAt: now,
       expiresAt,
       decidedAt: null,

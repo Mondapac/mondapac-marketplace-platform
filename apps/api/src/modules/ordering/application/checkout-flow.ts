@@ -66,6 +66,7 @@ import {
 import { ledgerLineAmount, NO_DISCOUNT } from '../domain/discounts';
 import { splitCredit } from '../domain/store-credit';
 import {
+  checkCreditSpend,
   holdCheckoutCredit,
   readCheckoutCredit,
   releaseCheckoutCredit,
@@ -91,6 +92,7 @@ import type { OrderProducts } from './ports/order-products';
 import type { OrderSources } from './ports/order-sources';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
+import type { CreditSpendCheck, IdentityFacade } from '../../identity';
 import type { WalletFacade } from '../../wallet';
 import type { OrderReferenceSource } from './ports/order-reference-source';
 import type { RefundRepository } from './ports/refund.repository';
@@ -137,6 +139,8 @@ export interface OrderingDependencies {
     | 'holdOwnCredit'
     | 'releaseOwnCredit'
   >;
+  /** Whether the buyer may spend store credit now (marketing 3.1e). */
+  readonly identity: Pick<IdentityFacade, 'creditSpendCheck'>;
   /** Where the order came from, for marketing (advisory; never inside a unit). */
   readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;
@@ -230,6 +234,10 @@ export type StartCheckoutFailure =
    * could be used now; null when none can.
    */
   | { readonly code: 'ordering.credit-changed'; readonly credit: CheckoutCredit | null }
+  /** The buyer's sign-in details changed lately: no store credit before `until`; a card still pays. */
+  | { readonly code: 'ordering.credit-locked'; readonly until: Temporal.Instant }
+  /** The buyer confirms with an emailed code before this much store credit is spent. */
+  | { readonly code: 'ordering.credit-confirmation-required' }
   /** The discount code the buyer typed gives this cart nothing (unknown, used up, not eligible). */
   | {
       readonly code: 'ordering.discount-code-not-applied';
@@ -453,6 +461,8 @@ export interface PricedCheckout {
   readonly pickupSellers: ReadonlySet<Id<'Seller'>>;
   /** What the buyer could pay with store credit; null when the step did not ask or none can be used. */
   readonly credit: CheckoutCredit | null;
+  /** Whether they may spend it now; null without credit to spend. */
+  readonly creditSpend: CreditSpendCheck | null;
 }
 
 /** The answer of a step that only wanted the prices (the checkout summary): nothing goes on. */
@@ -856,7 +866,17 @@ export async function placeOrder<T>(
   if (asked === 'unreadable' && step.credit === 'spend') {
     return err({ code: 'ordering.check-unavailable' });
   }
-  const credit = asked === 'unreadable' ? null : asked;
+  const readable = asked === 'unreadable' ? null : asked;
+  // Whether they may spend it now (marketing 3.1e). An answer that is missing refuses the credit.
+  const allowance =
+    readable === null || readable.usable.amount === 0n
+      ? null
+      : await checkCreditSpend(deps, context, accountId, readable.usable);
+  if (allowance === 'unavailable' && step.credit === 'spend') {
+    return err({ code: 'ordering.payment-unavailable' });
+  }
+  const credit = allowance === 'unavailable' ? null : readable;
+  const creditSpend = allowance === 'unavailable' ? null : allowance;
   // The payment step may refuse now (the total moved, the card is not accepted): nothing is
   // reserved yet, so a refusal here costs nothing.
   const postcode = typeof input?.postcode === 'string' ? input.postcode : '';
@@ -879,6 +899,7 @@ export async function placeOrder<T>(
             .map((seller) => seller.sellerId),
     ),
     credit,
+    creditSpend,
   });
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });
@@ -887,6 +908,13 @@ export async function placeOrder<T>(
   if (shipToSealed === null) return err({ code: 'ordering.check-unavailable' });
 
   const spent = money(step.credit === 'spend' ? (credit?.usable.amount ?? 0n) : 0n, plan.currency);
+  if (spent.amount > 0n && creditSpend?.code !== 'allowed') {
+    return err(
+      creditSpend?.code === 'locked'
+        ? { code: 'ordering.credit-locked', until: creditSpend.until }
+        : { code: 'ordering.credit-confirmation-required' },
+    );
+  }
   const creditParts = splitCredit(
     spent,
     plan.sellers.map((seller) => sellerTotals.get(seller.sellerId)!),

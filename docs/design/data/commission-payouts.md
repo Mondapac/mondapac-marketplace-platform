@@ -272,6 +272,20 @@ Indexes: `payouts_market_id_open_idx (market_id, state, state_changed_at, id) WH
 
 **`payout_statements`** (V3): `id` PK; `payout_id` FK, unique `(market_id, payout_id)`; `seller_id`; `series`, `document_number` with unique `payout_statements_market_id_series_document_number_key`; `kind` CHECK `statement`, `tax-invoice` (from TX-C1); `issuer_legal_name`, `issuer_tax_number` (copies of `MarketConfig.legalEntity` at `issued_at`: the platform's own entity, not personal, PD12); `issued_at`, `issue_date date`, `issue_zone` (O9; the seller's zone, ADR-0005); totals `gross_minor`, `commission_minor`, `commission_tax_minor`, `seller_share_minor`, `netted_minor`, `transfer_minor`, `currency`. **`payout_statement_lines`** (V3): PK `(market_id, statement_id, line_no)`; `assessment_id` or `assessment_reversal_id` (exactly one, O14); the line's amounts. Both `SELECT, INSERT` only with `reject_mutation()`. No seller identity column today (11.1 L8).
 
+### 3.11 Commission rewards (marketing 3.6, ADR-0067; migrations 20261225176000, 20261225176050)
+
+| Table | What it holds | What the database refuses |
+|---|---|---|
+| `commission_reward_sources` | One row per thing that earned rewards; the lock of a grant and a close | Opening a closed source |
+| `commission_rewards` | A lower rate for a time, or an amount off; `taken_minor` = held + used | A part given twice for one source; two lower-rate periods of one seller at once (EXCLUDE); more taken than the limit; undoing a cancellation |
+| `commission_reward_holds` | One row per seller order that holds something: `HELD`, then `USED` or `RELEASED` | Changing a settled hold |
+| `commission_reward_entries` | `HOLD`, `RELEASE`, `RETURN` per reward and order line; insert-only | A movement written twice, any UPDATE or DELETE |
+
+`ledger_entries.reward_amount` is on `commission` and `refund-commission` rows only: the part a reward took
+off, with `amount + reward_amount + saved_amount` never more than the base. Lock order in one unit: source,
+holds by seller order id, rewards by id; the ledger and the movements are read after it. For each reward,
+`taken_minor` = the sum of `HOLD` less `RELEASE` and `RETURN`.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |
