@@ -211,6 +211,32 @@ describe('review page', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
+  it('copies the contacts of the issuer but not the other data of the answer', () => {
+    const full = withChannels({
+      confirmation: { confirmedOn: '2026-11-10', recordedAt: '2026-11-10T01:00:00.000Z' },
+    });
+    const answer = {
+      ...full,
+      submissions: [{ certificateNumber: 'SECRET-OTHER' }],
+      confirmation: { ...full.confirmation, reference: 'SECRET-REF' },
+      business: { ...full.business, operatingAddress: 'SECRET-ADDRESS' },
+      submission: {
+        ...full.submission,
+        issuer: {
+          ...full.submission.issuer,
+          channels: [
+            { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000', note: 'SECRET-NOTE' },
+          ],
+        },
+      },
+    } as unknown as ReviewPage;
+    const picked = pickReviewPage(answer);
+    expect(picked.submission.issuer?.channels).toEqual([
+      { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000' },
+    ]);
+    expect(JSON.stringify(picked)).not.toContain('SECRET');
+  });
+
   it('words the refusals of a confirmation and does not reload', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });

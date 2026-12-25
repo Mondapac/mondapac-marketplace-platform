@@ -3632,7 +3632,7 @@
       "dialog": {
         "cancel": "Cancel",
         "reload": "Reload the page",
-        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of it until one is."
+        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of this type until one is."
       },
       "deactivate": {
         "title": "Deactivate this type?",
@@ -3910,7 +3910,7 @@
         "proposed-by-other": "Proposed by another admin",
         "on": "on",
         "reason": "Reason",
-        "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
+        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of this type until one is.",
         "add-issuer": "Add an issuer",
         "waiting-self": "Waiting for you to activate it.",
         "own": "You proposed this. Another admin has to approve it.",

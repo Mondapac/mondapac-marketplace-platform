@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
 import { OnlyApproverNote } from './only-approver-note.tsx';
 import { SelfApproveDialog } from './self-approve-dialog.tsx';
-import { API_TYPES, type TypeContent, type TypeProposal } from './types.ts';
+import { API_TYPES, typeIssuersPath, type TypeContent, type TypeProposal } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
 
 type Answer = 'approve' | 'reject' | 'withdraw';
@@ -131,7 +131,7 @@ export function TypeCreationCard({
         <Banner tone="attention">
           {t('no-issuer')}{' '}
           {canViewIssuers ? (
-            <a className="font-medium underline" href="/certificates/issuers">
+            <a className="font-medium underline" href={typeIssuersPath(typeId)}>
               {t('add-issuer')}
             </a>
           ) : null}

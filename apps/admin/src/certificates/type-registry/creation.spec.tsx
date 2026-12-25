@@ -266,6 +266,7 @@ const view = (
     accountId?: string;
     canEdit?: boolean;
     activeIssuers?: number;
+    canViewIssuers?: boolean;
     onlyApprover?: boolean;
     canOpenRule?: boolean;
     done?: string;
@@ -278,7 +279,7 @@ const view = (
       canEdit={extra.canEdit ?? true}
       csrfToken="c"
       accountId={extra.accountId ?? 'me'}
-      canViewIssuers
+      canViewIssuers={extra.canViewIssuers ?? true}
       onlyApprover={extra.onlyApprover ?? false}
       canOpenRule={extra.canOpenRule ?? false}
       done={extra.done ?? null}
@@ -367,8 +368,12 @@ describe('Proposed type page', () => {
     view(proposed(proposal()), { activeIssuers: 0 });
     expect(screen.getByText(/No issuer of this type is active/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add an issuer' }).getAttribute('href')).toBe(
-      '/certificates/issuers',
+      `/certificates/issuers?type=${TYPE}`,
     );
+    cleanup();
+    view(proposed(proposal()), { activeIssuers: 0, canViewIssuers: false });
+    expect(screen.getByText(/No issuer of this type is active/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add an issuer' })).toBeNull();
   });
 
   it('shows the rule of no other admin when the server says so', () => {
@@ -557,7 +562,7 @@ describe('One admin activates a type', () => {
     ]);
   });
 
-  const noIssuer = /Sellers can't send a certificate of it until one is/;
+  const noIssuer = /Sellers can't send a certificate of this type until one is/;
   const another = () =>
     proposal({
       proposer: { accountId: 'someone' },
