@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { readSignInProviders } from './customer-api.ts';
+import { useLegalLinks } from './legal-links.tsx';
 import { keepPath, takePath } from './return-path.ts';
 
 /** Google (john, 3 Dec 2026) and Facebook (25 Dec 2026). Apple and passkeys are future items. */
@@ -90,11 +90,6 @@ export function useSignInProviders(live: boolean): readonly SocialProvider[] {
   return providers;
 }
 
-const legalLinks = {
-  terms: (chunks: ReactNode) => <Link href="/terms">{chunks}</Link>,
-  privacy: (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>,
-};
-
 /**
  * Continue with Google or Facebook, beside the email forms of Log in and Create account. While the provider
  * opens the button waits; a failure says so and leaves the email form to use. `providers` empty
@@ -106,6 +101,7 @@ export function SocialSignIn({
   start,
   onSignedIn,
   legal,
+  legalNewTab = false,
   separator = true,
 }: {
   readonly providers: readonly SocialProvider[];
@@ -113,9 +109,11 @@ export function SocialSignIn({
   readonly onSignedIn: () => void;
   /** The terms line for a new buyer; Create account has its own under the form. */
   readonly legal: boolean;
+  readonly legalNewTab?: boolean;
   readonly separator?: boolean;
 }) {
   const t = useTranslations('account.auth');
+  const legalLinks = useLegalLinks(legalNewTab);
   const [busy, setBusy] = useState<SocialProvider | null>(null);
   const [failed, setFailed] = useState<SocialProvider | null>(null);
   if (providers.length === 0) return null;

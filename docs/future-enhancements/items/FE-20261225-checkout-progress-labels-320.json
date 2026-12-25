@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-checkout-progress-labels-320",
+  "area": "storefront",
+  "title": "Progress labels of checkout touch at 320 px",
+  "desc": "At 320 px wide the labels Delivery and payment and Confirmation of the checkout progress line touch, in both reading directions.",
+  "src": "guest sign-up PR 2.1 (UI/UX review)",
+  "date": "2026-12-25",
+  "trig": "The next change of the checkout progress line, or before launch",
+  "prio": "پایین",
+  "status": "موکول"
+}
