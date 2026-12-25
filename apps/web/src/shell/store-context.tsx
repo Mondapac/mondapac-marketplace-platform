@@ -13,7 +13,7 @@ import {
   type SetStateAction,
 } from 'react';
 import * as api from '../account/customer-api.ts';
-import { clearPendingCode } from '../account/pending-code.ts';
+import { clearPendingCode, readPendingCode } from '../account/pending-code.ts';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '../checkout/checkout-draft.ts';
 import {
   addMany as addManyUnits,
@@ -627,6 +627,9 @@ export function StoreProvider({
         customerRef.current = read;
         setCustomer(read);
         void readSaved();
+      } else {
+        // Still a guest: an address whose code ended while the page was away goes now.
+        readPendingCode();
       }
       setSessionReady(true);
     });

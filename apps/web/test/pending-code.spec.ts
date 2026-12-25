@@ -33,6 +33,22 @@ describe('the emailed code this tab waits for', () => {
     expect(readPendingCode()).toBeNull();
   });
 
+  it('leaves the tab when its time is over, although nothing reads it', () => {
+    keepPendingCode('jo@example.com', SENT);
+    vi.advanceTimersByTime(299_999);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('a newer request keeps its own time', () => {
+    keepPendingCode('jo@example.com', SENT);
+    vi.advanceTimersByTime(200_000);
+    keepPendingCode('sam@example.com', SENT);
+    vi.advanceTimersByTime(200_000);
+    expect(window.sessionStorage.getItem(KEY)).toContain('sam@example.com');
+  });
+
   it('is gone once cleared', () => {
     keepPendingCode('jo@example.com', SENT);
     clearPendingCode();

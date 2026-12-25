@@ -419,6 +419,13 @@ describe('live checkout', () => {
     });
   });
 
+  it('a page that opens signed in (back from Google) forgets the code it waited for', async () => {
+    keepPendingCode('jo@example.com', { expiresInSeconds: 300, resendAfterSeconds: 45 });
+    renderLive();
+    await screen.findByRole('heading', { level: 2, name: 'Delivery address' });
+    await waitFor(() => expect(window.sessionStorage.getItem('mp.email-code')).toBeNull());
+  });
+
   it('saves a new address to the address book before pricing delivery to it', async () => {
     answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
     answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };

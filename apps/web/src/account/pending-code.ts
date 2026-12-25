@@ -27,6 +27,14 @@ export function onOtherFormsCode(listener: () => void): () => void {
   };
 }
 
+let over: ReturnType<typeof setTimeout> | undefined;
+
+/** The address leaves the tab when its time is over, also where no form reads it again. */
+function dropAt(until: number): void {
+  clearTimeout(over);
+  over = setTimeout(() => readPendingCode(), Math.max(0, until - Date.now()));
+}
+
 function tell(by: CodeForm | undefined): void {
   if (by === 'other') for (const listener of [...listeners]) listener();
 }
@@ -56,6 +64,7 @@ export function keepPendingCode(
         resendAt: now + sent.resendAfterSeconds * 1000,
       }),
     );
+    dropAt(now + lifetime * 1000);
   } catch {
     // Storage is blocked: the buyer asks for a code again.
   }
@@ -81,11 +90,13 @@ export function readPendingCode(): PendingCode | null {
         at <= now &&
         now < until &&
         until - at <= MAX_AGE_SECONDS * 1000
-      )
+      ) {
+        dropAt(until);
         return {
           email,
           resendIn: Math.min(MAX_AGE_SECONDS, Math.max(0, Math.ceil((resendAt - now) / 1000))),
         };
+      }
     }
   } catch {
     // Blocked or not JSON: dropped below.
