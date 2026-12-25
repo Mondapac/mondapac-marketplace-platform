@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   ADMIN_NOTE_CIPHER,
@@ -55,6 +56,7 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { MARKET_SETTING_REPOSITORY } from '../src/modules/settings/application/ports/market-setting.repository';
 import { MemoryMarketSetting } from './support/wallet-fakes';
+import { PICKUP_ADDRESSES } from '../src/modules/ordering/application/ports/pickup-addresses';
 import { SELLER_ZONES } from '../src/modules/ordering/application/ports/seller-zones';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -68,6 +70,7 @@ import {
   FakeCommission,
   FakeTax,
   FakeTaxCategories,
+  FakePickupAddresses,
   FakePickupVault,
   FakeShipping,
   FakeShipToCipher,
@@ -254,6 +257,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     marketSettings: new MemoryMarketSetting(),
     // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
     sellerZones: new FakeSellerZones('UTC'),
+    pickupAddresses: new FakePickupAddresses(),
   });
   let ports: ReturnType<typeof freshPorts>;
   const clock = new FixedClock(START);
@@ -404,7 +408,9 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .overrideProvider(MARKET_SETTING_REPOSITORY)
           .useValue(current(() => ports.marketSettings))
           .overrideProvider(SELLER_ZONES)
-          .useValue(current(() => ports.sellerZones)),
+          .useValue(current(() => ports.sellerZones))
+          .overrideProvider(PICKUP_ADDRESSES)
+          .useValue(current(() => ports.pickupAddresses)),
     }));
   });
   afterAll(() => apps.close());
@@ -531,6 +537,45 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .set({ 'x-market-id': code, ...customer(OTHER_CUSTOMER, 2) });
       expect(foreign.status).toBe(404);
       expect(JSON.stringify(foreign.body)).not.toContain(pickupCode);
+    });
+
+    it("answers the pickup address to the order's own buyer only, never stored or logged", async () => {
+      const { headers, orderId } = await readyPickup();
+      ports.pickupAddresses.lines.set(SELLER, ['12 Sample Street', 'Sunnybank QLD 4109']);
+      const logged = (['log', 'warn', 'error'] as const).map((level) =>
+        jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
+      );
+      const read = (path: string, sent: Record<string, string> = {}) =>
+        http()
+          .get(path)
+          .set({ 'x-market-id': code, ...sent });
+      const path = `/orders/${orderId}/pickup-addresses`;
+
+      const own = await read(path, headers);
+
+      expect(own.status).toBe(200);
+      expect(own.headers['cache-control']).toBe('no-store');
+      expect(own.body).toEqual({
+        pickupAddresses: [{ sellerId: SELLER, lines: ['12 Sample Street', 'Sunnybank QLD 4109'] }],
+      });
+      expect(JSON.stringify(logged.map((spy) => spy.mock.calls))).not.toContain('Sample Street');
+      logged.forEach((spy) => spy.mockRestore());
+      // The order itself never carries it: other pages read that answer.
+      const order = await read(`/orders/${orderId}`, headers);
+      expect(JSON.stringify(order.body)).not.toContain('Sample Street');
+
+      expect((await read(path)).status).toBe(401);
+      const stranger = customer(OTHER_CUSTOMER, 2);
+      const foreign = await read(path, stranger);
+      const unknown = await read(`/orders/${id<'Order'>(0xdead)}/pickup-addresses`, stranger);
+      expect(foreign.status).toBe(404);
+      expect(unknown.status).toBe(404);
+      const withoutTrace = (sent: unknown) => ({
+        ...(sent as Record<string, unknown>),
+        correlationId: undefined,
+      });
+      expect(withoutTrace(foreign.body)).toEqual(withoutTrace(unknown.body));
+      expect(ports.pickupAddresses.asked).toHaveLength(1);
     });
 
     it('gives the buyer a new code, and needs a session, CSRF and an empty body', async () => {

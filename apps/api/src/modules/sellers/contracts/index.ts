@@ -41,6 +41,7 @@ export type { ApprovedSellerZonesMap } from './approved-seller-zones.contract';
 export {
   SELLERS_FACADE,
   type AllowedProductTypesOf,
+  type BuyerPickupAddress,
   type CarrierPickup,
   type OfferReviewFlagOf,
   type OfferReviewFlagsOf,

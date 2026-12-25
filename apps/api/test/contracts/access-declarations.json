@@ -216,6 +216,8 @@
   { "name": "catalog.picked-products-system", "rule": "system" },
   { "name": "catalog.platform-import-purge", "rule": "system" },
   { "name": "catalog.platform-import-run", "rule": "system" },
+  { "name": "catalog.product-groups", "rule": "anonymous" },
+  { "name": "catalog.product-groups-system", "rule": "system" },
   { "name": "catalog.products-for-linking", "rule": "anonymous" },
   { "name": "catalog.public-brand", "rule": "anonymous" },
   { "name": "catalog.public-brands-az", "rule": "anonymous" },
@@ -1050,6 +1052,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "ordering.view-pickup-addresses",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "ordering.waiting-order-counts", "rule": "system" },
   { "name": "payments.abandon-transfer", "rule": "system" },
   { "name": "payments.apply-stripe-events", "rule": "system" },
@@ -1271,6 +1278,11 @@
   { "name": "sellers.backfill-seller-files", "rule": "system" },
   { "name": "sellers.blog-access", "rule": "anonymous" },
   { "name": "sellers.blog-access-system", "rule": "system" },
+  {
+    "name": "sellers.buyer-pickup-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "sellers.carrier-pickup", "rule": "system" },
   { "name": "sellers.close-decision", "rule": "system" },
   { "name": "sellers.create-seller-file", "rule": "system" },
@@ -1490,6 +1502,8 @@
   { "name": "storefront.sync-showcase-texts", "rule": "system" },
   { "name": "storefront.sync-site-menu-texts", "rule": "system" },
   { "name": "storefront.sync-slider-texts", "rule": "system" },
+  { "name": "storefront.view-hand-picked-products", "rule": "anonymous" },
+  { "name": "storefront.view-hand-picked-products-system", "rule": "system" },
   { "name": "storefront.view-live-popup", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases-system", "rule": "system" },

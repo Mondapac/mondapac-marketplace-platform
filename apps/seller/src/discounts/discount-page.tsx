@@ -30,6 +30,7 @@ import {
   discountPath,
   duplicateDiscountHref,
   editDiscountHref,
+  isForGroups,
   type DiscountDetail,
 } from './types.ts';
 
@@ -70,6 +71,7 @@ export function DiscountPage({
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
   const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
 
+  const forGroups = isForGroups(discount);
   const items =
     discount.type === 'BUNDLE'
       ? discount.bundleItems
@@ -116,12 +118,12 @@ export function DiscountPage({
         badges={<DiscountStatusBadge status={displayStatus} pausedBy={pausedBy} />}
         actions={
           <>
-            {canDuplicate(discount) ? (
+            {canDuplicate(discount) && !forGroups ? (
               <LinkButton variant="secondary" href={duplicateDiscountHref(discount.id)}>
                 {td('duplicate')}
               </LinkButton>
             ) : null}
-            {canEdit({ type: discount.type, status: displayStatus }) ? (
+            {canEdit({ type: discount.type, status: displayStatus }) && !forGroups ? (
               <LinkButton variant="secondary" href={editDiscountHref(discount.id)}>
                 {td('edit')}
               </LinkButton>
@@ -162,6 +164,7 @@ export function DiscountPage({
           )}
         </Banner>
       )}
+      {forGroups ? <Banner tone="info">{td('groups')}</Banner> : null}
       {isFormType(discount.type) ? null : (
         <Banner tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">

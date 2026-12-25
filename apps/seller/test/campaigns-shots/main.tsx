@@ -36,13 +36,13 @@ const base: SellerCampaign = {
   optedIn: false,
   optedInAt: null,
   leftAt: null,
-  eligible: { scope: 'LISTED', count: 3, productIds: PRODUCTS.map(([n]) => id(n)) },
+  eligible: { scope: 'LISTED', count: 3, productIds: PRODUCTS.map(([n]) => id(n)), groupIds: [] },
 };
 const joined: SellerCampaign = {
   ...base,
   optedIn: true,
   optedInAt: '2026-12-22T02:00:00Z',
-  eligible: { scope: 'ALL', count: null, productIds: [] },
+  eligible: { scope: 'ALL', count: null, productIds: [], groupIds: [] },
 };
 const out: SellerCampaign = {
   ...base,
@@ -56,7 +56,7 @@ const out: SellerCampaign = {
   platformShareBps: 5000,
   sellerPaysBps: null,
   platformPaysBps: null,
-  eligible: { scope: 'LISTED', count: 0, productIds: [] },
+  eligible: { scope: 'LISTED', count: 0, productIds: [], groupIds: [] },
 };
 const PAGES: Readonly<Record<string, SellerCampaign>> = { open: base, joined, out };
 

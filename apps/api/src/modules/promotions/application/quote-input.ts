@@ -210,3 +210,20 @@ export function parseSimulatedCustomer(
     exclusiveSellerId,
   });
 }
+
+/** The products of a tried cart that stand for goods of the draft's own groups (admin preview). */
+export function parseInsideProducts(
+  raw: unknown,
+): Result<readonly Id<'Product'>[], readonly FieldIssue[]> {
+  if (raw === undefined || raw === null) return ok([]);
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) {
+    return err([{ path: 'insideProductIds', code: 'size' }]);
+  }
+  const ids: Id<'Product'>[] = [];
+  for (const [index, item] of raw.entries()) {
+    const id = typeof item === 'string' ? parseId<'Product'>(item) : null;
+    if (id === null || !id.ok) return err([{ path: `insideProductIds.${index}`, code: 'value' }]);
+    ids.push(id.value);
+  }
+  return ok(ids);
+}

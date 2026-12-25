@@ -62,7 +62,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { promotionsCoreOwnerTestDatabaseUrl, promotionsCoreTestDatabaseUrl } from './test-database';
 
 // Promotions as the application role in both Market fixtures: the tables' own guards (the unique
 // keys, the CHECKs, never-deleted rows, column-level grants, no key to another schema) and the use
@@ -90,6 +90,7 @@ const TABLES = [
   'promotion_tiers',
   'promotion_bundle_items',
   'promotion_batch_codes',
+  'promotion_code_uses',
 ] as const;
 
 /**
@@ -153,9 +154,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
   let stepUp: FakeStepUp;
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    db = createPersistence({ databaseUrl: promotionsCoreTestDatabaseUrl() });
+    sql = new Client({ connectionString: promotionsCoreTestDatabaseUrl() });
+    owner = new Client({ connectionString: promotionsCoreOwnerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
     activity = new FakeSellerActivity();
@@ -266,6 +267,24 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
           WHERE c.contype = 'f' AND n.nspname = 'promotions' AND tn.nspname <> 'promotions'`,
       );
       expect(foreign).toEqual([]);
+    });
+
+    it('stores every kind of target the domain knows, and no other', async () => {
+      const promotion = promotionSql();
+      expect(await attempt(promotion)).toBe('allowed');
+      const target = (kind: string) =>
+        state(
+          sql.query(
+            `INSERT INTO promotions.promotion_targets
+               (market_id, tenant_id, promotion_id, kind, value)
+             VALUES ($1, 'default', $2, $3, $4)`,
+            [mk, promotion[1][0], kind, ids.next<'Product'>()],
+          ),
+        );
+      for (const kind of ['PRODUCT', 'CATEGORY', 'BRAND', 'COLLECTION', 'SELLER', 'ZONE']) {
+        expect(await target(kind)).toBe('allowed');
+      }
+      expect(await target('PAGE')).toBe(CHECK);
     });
 
     it('accepts the shapes the domain makes and refuses the ones it must not', async () => {
