@@ -9,6 +9,7 @@ import messages from '../messages/en.json';
 import { CAMPAIGN_COOKIE } from '../src/campaign-link/campaign-link.ts';
 import { CONSENT_COOKIE } from '../src/consent/consent.ts';
 import { DELIVER_TO_COOKIE } from '../src/delivery/deliver-to.ts';
+import { LANGUAGE_COOKIE } from '../src/i18n/language-choice.ts';
 import {
   INVITE_FRIEND_COOKIE,
   INVITE_STORE_COOKIE,
@@ -134,6 +135,7 @@ describe('the AU starting text of the cookie policy', () => {
     DELIVER_TO_COOKIE,
     PALETTE_COOKIE,
     TEXT_SIZE_COOKIE,
+    LANGUAGE_COOKIE,
     INVITE_TOKEN_COOKIE,
     INVITE_STORE_COOKIE,
     INVITE_FRIEND_COOKIE,

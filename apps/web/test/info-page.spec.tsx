@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { createTranslator } from 'next-intl';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { InfoFailed, InfoPage } from '../src/info/info-page.tsx';
@@ -11,13 +11,17 @@ import {
   type InfoPageContent,
 } from '../src/storefront/info-page-source.ts';
 
+let locale = 'en';
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: string) =>
-    Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
-  getLocale: () => Promise.resolve('en'),
+    Promise.resolve(createTranslator({ locale, messages, namespace: namespace as 'store' })),
+  getLocale: () => Promise.resolve(locale),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  locale = 'en';
+  cleanup();
+});
 
 const published = (slots: unknown[], over: object = {}) => ({
   kind: 'page',
@@ -231,6 +235,53 @@ describe('the information page', () => {
     expect(within(help).getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
       '/help/contact',
     );
+  });
+
+  const inLanguage = async (language: string, legal: boolean) => {
+    locale = language;
+    return render(
+      <NextIntlClientProvider locale={language} messages={messages} timeZone="UTC">
+        {await InfoPage({
+          name: 'Page name',
+          content,
+          legal,
+          showHelp: true,
+          bottom: <p>Built-in part</p>,
+        })}
+      </NextIntlClientProvider>,
+    );
+  };
+  const LINE = messages['info-page']['english-only'];
+
+  it.each(['fa-u-ca-gregory-nu-latn', 'ru'])(
+    'marks the text of a legal page as English under one line, for a buyer who reads %s',
+    async (language) => {
+      const { container } = await inLanguage(language, true);
+      const line = screen.getByText(LINE);
+      const english = container.querySelector('[lang="en"]')!;
+      expect(english.getAttribute('dir')).toBe('ltr');
+      expect(line.compareDocumentPosition(english)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(within(english as HTMLElement).getByText('1. Who we are')).toBeTruthy();
+      expect(within(english as HTMLElement).getByText('If it is faulty, yes.')).toBeTruthy();
+      // Everything that is not the admin's text stays in the buyer's language.
+      for (const own of ['Page name', LINE, 'Built-in part', 'Still need help?', /^Version 3/u]) {
+        expect(screen.getByText(own).closest('[lang]')).toBeNull();
+      }
+      expect(
+        screen.getByText('Questions and answers').closest('[lang]')?.getAttribute('lang'),
+      ).toBe(language.slice(0, 2));
+    },
+  );
+
+  it('adds nothing in English, or to a page that is translated', async () => {
+    const { container } = await inLanguage('en', true);
+    expect([screen.queryByText(LINE), container.querySelector('[lang]')]).toEqual([null, null]);
+    cleanup();
+    const help = await inLanguage('fa', false);
+    expect([screen.queryByText(LINE), help.container.querySelector('[lang]')]).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it('shows only the date on a help page, and no help box where it is not wanted', async () => {

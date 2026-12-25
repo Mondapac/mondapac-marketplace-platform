@@ -58,7 +58,7 @@ export class TranslationRowBody {
   @ApiProperty({ type: String, nullable: true }) text!: string | null;
   @ApiProperty({
     description:
-      'Holds a claim word or belongs to a legal page; in a panel, its key is on the sensitive list: a second person approves it',
+      'Holds a claim word; in a panel, its key is on the sensitive list: a second person approves it',
   })
   sensitive!: boolean;
   @ApiProperty({ description: '0 when nothing is saved yet; send it back as expectedVersion' })

@@ -161,6 +161,8 @@ describe('review and submit (S6)', () => {
     expect(
       screen.getByText('The Seller terms and the statements below are available in English only.'),
     ).toBeTruthy();
+    // The API's English statement is one island on a right-to-left page.
+    expect(screen.getByText(`\u2068${documents.licenceStatement.text}\u2069`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Read the Seller terms' }));
     expect(screen.getByText(/The Seller terms are available in English only\./)).toBeTruthy();
   });

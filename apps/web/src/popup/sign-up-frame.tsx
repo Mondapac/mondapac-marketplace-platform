@@ -16,6 +16,7 @@ import { CodeBoxes } from '../account/code-boxes.tsx';
 import { AcField } from '../account/fields.tsx';
 import { useDialog } from '../account/use-dialog.ts';
 import { Icon } from '../icons/icon.tsx';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { PopupSignUp } from './popup-answer.ts';
 
@@ -231,7 +232,10 @@ export function SignUpFrame({
                 <button className="btn" type="submit" onClick={send(() => onEmail(email.trim()))}>
                   {tform('submit')}
                 </button>
-                <p className="legal">{tform.rich('agree', legalLinks)}</p>
+                <p className="legal">
+                  {tform.rich('agree', legalLinks)}
+                  <EnglishOnlyLinks />
+                </p>
                 <button className="pu-no" type="button" onClick={close}>
                   {view.dismissLabel ?? tform('keep-browsing')}
                 </button>
@@ -311,7 +315,10 @@ export function SignUpFrame({
                   />
                   <span>{tcode('welcome.marketing')}</span>
                 </label>
-                <p className="legal">{tcode.rich('welcome.agree', legalLinks)}</p>
+                <p className="legal">
+                  {tcode.rich('welcome.agree', legalLinks)}
+                  <EnglishOnlyLinks />
+                </p>
                 <button
                   className="btn"
                   type="submit"

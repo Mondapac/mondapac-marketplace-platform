@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { readSignInProviders } from './customer-api.ts';
 import { keepPath, takePath } from './return-path.ts';
@@ -155,7 +156,12 @@ export function SocialSignIn({
       <span className="sr-only" role="status">
         {busy ? t('connecting', { provider: name(busy) }) : ''}
       </span>
-      {legal ? <p className="legal">{t.rich('social-agree', legalLinks)}</p> : null}
+      {legal ? (
+        <p className="legal">
+          {t.rich('social-agree', legalLinks)}
+          <EnglishOnlyLinks />
+        </p>
+      ) : null}
       {failed ? (
         <p className="ac-note ac-warn" role="alert">
           <Icon name="info" />

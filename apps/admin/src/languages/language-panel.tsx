@@ -30,7 +30,6 @@ import {
   nativeReviewPath,
   turnOffImpactPath,
   type LanguageGate,
-  type LegalPage,
   languagePath,
   languageTitle,
   type LanguageChange,
@@ -72,7 +71,8 @@ export function LanguagePanel({
   // The Turn off impact: undefined while it is read, null when it could not be counted.
   const [impact, setImpact] = useState<number | null | undefined>(undefined);
   const [signingNative, setSigningNative] = useState(false);
-  const [signOffPage, setSignOffPage] = useState<LegalPage | null>(null);
+  // The English of the legal pages a sign-off is being added for; null: the dialog is closed.
+  const [signing, setSigning] = useState<string | null>(null);
   const [dialogProblem, setDialogProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -347,7 +347,7 @@ export function LanguagePanel({
                 gate={gate}
                 canManage={canManage}
                 canSignNative={canSignNative}
-                onAddSignOff={setSignOffPage}
+                onAddSignOff={setSigning}
                 onSignNative={() => {
                   setDialogProblem(null);
                   setSigningNative(true);
@@ -442,12 +442,14 @@ export function LanguagePanel({
         onCancel={() => setSigningNative(false)}
       />
       <LegalSignOffDialog
-        language={language.code}
-        page={signOffPage}
+        legalVersion={signing}
         csrfToken={csrfToken}
-        onClose={() => setSignOffPage(null)}
+        onClose={(outdated) => {
+          setSigning(null);
+          if (outdated) void refreshGate();
+        }}
         onSigned={() => {
-          setSignOffPage(null);
+          setSigning(null);
           toast.success(t('sign-off.done'));
           void refreshGate();
         }}

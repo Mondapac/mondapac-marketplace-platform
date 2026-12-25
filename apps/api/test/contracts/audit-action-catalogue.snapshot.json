@@ -3272,6 +3272,16 @@
     }
   },
   {
+    "action": "languages.site-legal-sign-off.added",
+    "targetType": "languages.site-legal-sign-off",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "pages": "listOf(enumOf(terms|privacy|cookies|seller-terms), max 4)"
+    }
+  },
+  {
     "action": "languages.native-review.signed",
     "targetType": "languages.market-language",
     "targetId": "id",

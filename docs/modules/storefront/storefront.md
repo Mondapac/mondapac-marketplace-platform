@@ -1059,9 +1059,8 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
   so a late or repeated delivery converges.
 - One text per heading, paragraph, list item, FAQ title, question and answer, and image-text
   heading, body and button label, keyed `page.<page>.<placement id>.<path>`; a legal page (terms,
-  privacy, seller-terms) uses `legal.<page>.`, so every translation needs a second person
-  (languages' legal key rule) and Terms and Privacy count in a language's publish gate (lawyer
-  sign-off). Keys are of the new kind `page`: a release sync never touches them, a page sync
+  privacy, cookies, seller-terms) has no such texts: nobody translates it and buyers read it in English in every language
+  (ADR-0068 decision 7, languages notes "Legal pages in English only"). Keys are of the new kind `page`: a release sync never touches them, a page sync
   never touches a code key, and they are not in the site catalogue.
 - The English is an ICU message with `'`, `{`, `}`, `<`, `>` quoted. A paragraph's links become
   numbered tags (`Read our <l1>returns policy</l1>.`): a translator may move them, the checks
@@ -1078,9 +1077,9 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
 ## Cookie policy page (translation plan PR 0.5b, 25 Dec 2026)
 
 - System page `cookies` (`system.info`, legal) at `/cookie-policy`: what the shop keeps in a browser,
-  each cookie by name with its purpose and its life. `/cookies` stays the consent settings page. The
-  key is `cookies` because a language's publish gate asks for `legal.cookies.*`; publishing the page
-  writes those keys, so the gate's "English missing" for it ends there.
+  each cookie by name with its purpose and its life. `/cookies` stays the consent settings page. A
+  language's publish gate asks for it by its key `cookies`; once it is published, the gate's "No English
+  yet" for it ends.
 - The two pages link to each other. The link on `/cookies` shows only once the policy is published;
   the link back is built into the route, so an edit of the text cannot lose it. It is not in the
   footer: an admin can add it there or in a menu (information page "Cookie policy").
@@ -1707,7 +1706,7 @@ placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display:
 
 Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
 
-- Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
+- Pages with translatable texts: information pages (`page.<key>.`; not the legal pages), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
 - Publishing such a page records `storefront.info-page-published.v1` as before (the type name is kept for the stored events); the same subscriber `storefront.sync-info-page-texts` re-reads the page's published version and syncs its texts. A scheduled publish goes through the same publish function.
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.

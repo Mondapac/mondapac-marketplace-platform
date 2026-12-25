@@ -17,6 +17,8 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'account.food.consent',
   'checkout.agree-account',
   'checkout.agree-order',
+  'info-page.english-only',
+  'info-page.english-only-links',
   'popup.sign-up.agree',
   'sell.form.privacy-notice',
   'sell.form.terms-later',
@@ -42,7 +44,6 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'product.declared-chip',
   'seller.certificate',
   'seller-panel.catalog.badges.status.',
-  'seller-panel.sellers.submit.agree.',
   'sellers.certificate-checked',
 ];
 
