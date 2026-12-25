@@ -207,6 +207,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         requireStepUp: undefined as never,
         checkCreditSpend: undefined as never,
         customerAccountOf: undefined as never,
+        customerAccountErased: undefined as never,
         customerAccountSummaries: undefined as never,
         searchCustomerAccounts: undefined as never,
         customerShortNames: undefined as never,

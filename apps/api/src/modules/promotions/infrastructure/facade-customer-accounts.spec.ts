@@ -22,3 +22,22 @@ describe('whether an account is still there', () => {
     expect(await read.isStillThere(context, account)).toBe('unknown');
   });
 });
+
+describe('whether an account is still there, for an admin', () => {
+  const asked = (customerAccountErased: () => Promise<unknown>) =>
+    new FacadeCustomerAccounts({ customerAccountErased } as unknown as IdentityFacade);
+
+  it.each([
+    ['there', { ok: true, value: false }],
+    ['erased', { ok: true, value: true }],
+    ['unknown', { ok: false, error: { code: 'access.unavailable' } }],
+  ])('is %s', async (expected, answer) => {
+    const read = asked(() => Promise.resolve(answer));
+    expect(await read.isStillThereForAdmin(context, account)).toBe(expected);
+  });
+
+  it('is unknown when the read breaks', async () => {
+    const read = asked(() => Promise.reject(new Error('down')));
+    expect(await read.isStillThereForAdmin(context, account)).toBe('unknown');
+  });
+});

@@ -799,6 +799,29 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         ]);
       });
 
+      it('gives no store credit to a referrer who goes while the reward is written', async () => {
+        const seen = jest.spyOn(p3.customerAccounts, 'isStillThere');
+        for (const answer of ['there', 'there', 'erased', 'there'] as const) {
+          seen.mockResolvedValueOnce(answer);
+        }
+        expect(await deliver(FRIEND)).toBe('failed');
+        expect(wallet()).toEqual([]);
+        expect([...p3.credits.rows.values()]).toMatchObject([
+          { status: 'FAILED', failureCode: 'promotions.account-deleted' },
+        ]);
+        expect([...p3.coupons.rows.values()]).toMatchObject([{ cancelledAt: null }]);
+      });
+
+      it('decides nothing for a test program', async () => {
+        await publish({ enabled: false });
+        await publish({ testMode: true });
+        await joined(FRIEND_2);
+        p3.customerAccounts.erased.add(REFERRER).add(FRIEND_2);
+        expect(await deliver(FRIEND_2)).toBe('pending');
+        expect(referralOf(FRIEND_2).status).toBe('PENDING');
+        expect(couponsGiven()).toEqual([]);
+      });
+
       it('keeps the coupon when the accounts cannot be read afterwards', async () => {
         const seen = jest.spyOn(p3.customerAccounts, 'isStillThere').mockResolvedValue('unknown');
         seen.mockResolvedValueOnce('there').mockResolvedValueOnce('there');

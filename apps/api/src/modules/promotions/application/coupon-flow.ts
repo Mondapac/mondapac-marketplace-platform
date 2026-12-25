@@ -598,6 +598,8 @@ export async function forgetCouponOwner(
  * meanwhile keeps nothing of it, no coupon and no note. The deletion ends the open coupons after it
  * erased the account, so one that still sees the account here comes to these too. The admin is told
  * the customer is not there, as if it had been seen before.
+ *
+ * An account that is only closed can be opened again, so it keeps its coupons.
  */
 export async function keptByCustomer<T>(
   deps: PromotionsDependencies,
@@ -606,16 +608,18 @@ export async function keptByCustomer<T>(
   given: Result<T, PromotionsFailure>,
 ): Promise<Result<T, PromotionsFailure>> {
   if (!given.ok) return given;
-  const customer = await deps.customerAccounts.isActiveCustomer(context, customerAccountId);
-  if (customer === 'active') return given;
-  if (customer === 'unknown') {
-    logger.warn({
-      msg: 'promotions.coupon.owner-unknown',
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
+  const { market, correlationId } = context;
+  const account = await deps.customerAccounts.isStillThereForAdmin(context, customerAccountId);
+  if (account === 'there') return given;
+  const about = { marketId: market.marketId, correlationId };
+  if (account === 'unknown') {
+    logger.warn({ msg: 'promotions.coupon.owner-unknown', ...about });
     return given;
   }
   const forgotten = await forgetCouponOwner(deps, context, { accountId: customerAccountId });
-  return forgotten.ok ? err(invalid('customerAccountId', 'not-found')) : forgotten;
+  if (!forgotten.ok) {
+    logger.error({ msg: 'promotions.coupon.owner-not-forgotten', ...about });
+    return forgotten;
+  }
+  return err(invalid('customerAccountId', 'not-found'));
 }

@@ -182,6 +182,8 @@ export async function grantPending(
   deps: PromotionsDependencies,
   context: CallContext,
   credits: readonly CreditRecord[],
+  /** Accounts that were deleted since the credits were reserved: the wallet is not asked for them. */
+  erased: ReadonlySet<Id<'Account'>> = new Set(),
 ): Promise<
   | readonly {
       readonly credit: ChangedCredit['credit'];
@@ -194,6 +196,13 @@ export async function grantPending(
   const settlements = [];
   for (const credit of credits) {
     if (credit.status !== 'PENDING' || credit.grantAfter !== null) continue;
+    if (erased.has(credit.recipientAccountId)) {
+      settlements.push({
+        credit,
+        result: { status: 'FAILED' as const, failureCode: 'promotions.account-deleted' },
+      });
+      continue;
+    }
     // A seller's own cashback (customers phase 4c) is the seller's money: it is debited from the
     // payout of the same seller order once the wallet holds it, before the credit is settled.
     const funder = await sellerFunderOf(deps, context, credit);
@@ -887,8 +896,8 @@ export async function qualifyReferralOnDelivery(
   if (result.kind === 'nothing') return handled(deps, context, input.delivery, 'pending');
   if (result.kind === 'decided') return handled(deps, context, input.delivery, result.outcome);
   if (result.mode === 'RECORD') return handled(deps, context, input.delivery, 'recorded');
-  await endCouponsOfErased(deps, context, referral);
-  const settlements = await grantPending(deps, context, result.credits);
+  const gone = await endCouponsOfErased(deps, context, referral);
+  const settlements = await grantPending(deps, context, result.credits, gone);
   if (settlements === null) return tryAgain();
   return settleAndHandle(deps, context, input.delivery, settlements, 'issued');
 }

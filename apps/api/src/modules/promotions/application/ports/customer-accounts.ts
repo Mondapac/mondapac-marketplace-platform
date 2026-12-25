@@ -7,7 +7,12 @@ export interface CustomerAccounts {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<'active' | 'not-found' | 'unknown'>;
-  /** Whether the account is still there (not erased); asked by the platform itself. */
+  /** The same as {@link isStillThere}, for the admin who has just given the customer something. */
+  isStillThereForAdmin(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<'there' | 'erased' | 'unknown'>;
+  /** Whether the account is still there (not erased; a closed one is); asked by the platform itself. */
   isStillThere(
     context: CallContext,
     accountId: Id<'Account'>,

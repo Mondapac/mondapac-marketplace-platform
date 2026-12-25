@@ -358,8 +358,8 @@ export async function checkHeldReferral(
   if (id === null) return err({ code: 'validation.failed' });
   const { delivery } = input;
   const { market } = context;
-  const pay = async (credits: readonly CreditRecord[]) => {
-    const settlements = await grantPending(deps, context, credits);
+  const pay = async (credits: readonly CreditRecord[], gone?: ReadonlySet<Id<'Account'>>) => {
+    const settlements = await grantPending(deps, context, credits, gone);
     return settlements === null
       ? tryAgain()
       : settleAndHandle(deps, context, delivery, settlements, 'issued');
@@ -427,6 +427,5 @@ export async function checkHeldReferral(
   );
   if (!looked.ok) return looked;
   if (looked.value === null) return handled(deps, context, delivery, 'held');
-  await endCouponsOfErased(deps, context, referral);
-  return pay(looked.value);
+  return pay(looked.value, await endCouponsOfErased(deps, context, referral));
 }

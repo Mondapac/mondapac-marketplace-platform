@@ -990,7 +990,8 @@ customer's Overview, code in `apps/admin/src/coupons`.
 - **Audit**: apology given, asked for, approved and declined, with ids and amounts and the reason, never
   the note. An account deletion closes the requests that wait and blanks the notes.
 - **An account deleted meanwhile.** After the commit of a gift or an apology (given, asked for or approved) the
-  customer is read again. If the account is gone, what a deletion does is done again (`forgetCouponOwner`)
+  platform reads again whether the account is there. If it was erased (an account that is only closed keeps
+  its coupons), what a deletion does is done again (`forgetCouponOwner`)
   and the admin is told the customer is not found. The deletion erases the account before it ends the
   coupons, so one of the two always sees the other. If the account cannot be read, the coupon stays and
   `promotions.coupon.owner-unknown` is logged.
@@ -1119,8 +1120,10 @@ or puts the referral back with `lastCheck`.
   still there (`identity.customer-account-exists`). A side that is gone gets nothing, and `cost_minor` and
   the budget count only what the other one gets. When both are gone the referral expires; a held one cannot be
   released (`NOT_PAYABLE`). What cannot be read is tried again. After the commit the accounts are read once
-  more and a coupon given to one that was deleted meanwhile is ended (if that read fails:
-  `promotions.referral.accounts-unknown`, with the referral's id).
+  more: a coupon given to one that was deleted meanwhile is ended and its store credit fails with
+  `promotions.account-deleted`. If that read fails, `promotions.referral.accounts-unknown` is logged with the
+  referral's id. In that short moment the cost stays counted for both. A crash right between the commit and
+  this second read leaves the coupon open: FE-20261225-coupon-of-deleted-account-after-crash.
 
 **The panel** (Marketing > Buyer referral, `apps/admin/src/referrals`): the tab Rewards is the program, its
 cost check and its versions; Referrals and Needs review are one super list with two fixed scopes. Turning

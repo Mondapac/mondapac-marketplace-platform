@@ -235,6 +235,7 @@ import { OrderAlertSessions } from './application/use-cases/order-alert-sessions
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
+import { CustomerAccountErased } from './application/use-cases/customer-account-erased.use-case';
 import { CustomerAccountOf } from './application/use-cases/customer-account-of.use-case';
 import { AdminRequestCustomerEmailChange } from './application/use-cases/admin-request-customer-email-change.use-case';
 import { AdminCancelCustomerEmailChange } from './application/use-cases/admin-cancel-customer-email-change.use-case';
@@ -1372,6 +1373,10 @@ function useCaseProvider<D, U>(
       grants: true,
     }),
     useCaseProvider(CustomerAccountOf, {
+      unitOfWork: true,
+      accounts: true,
+    }),
+    useCaseProvider(CustomerAccountErased, {
       unitOfWork: true,
       accounts: true,
     }),
@@ -2616,6 +2621,7 @@ function useCaseProvider<D, U>(
         RequireStepUp,
         CheckCreditSpend,
         CustomerAccountOf,
+        CustomerAccountErased,
         CustomerAccountSummaries,
         SearchCustomerAccounts,
         CustomerShortNames,
@@ -2659,6 +2665,7 @@ function useCaseProvider<D, U>(
         requireStepUp: RequireStepUp,
         checkCreditSpend: CheckCreditSpend,
         customerAccountOf: CustomerAccountOf,
+        customerAccountErased: CustomerAccountErased,
         customerAccountSummaries: CustomerAccountSummaries,
         searchCustomerAccounts: SearchCustomerAccounts,
         customerShortNames: CustomerShortNames,
@@ -2702,6 +2709,7 @@ function useCaseProvider<D, U>(
           requireStepUp,
           checkCreditSpend,
           customerAccountOf,
+          customerAccountErased,
           customerAccountSummaries,
           searchCustomerAccounts,
           customerShortNames,

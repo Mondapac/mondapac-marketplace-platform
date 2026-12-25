@@ -173,26 +173,30 @@ export function payThoseThere(
 }
 
 /**
- * After the commit of a reward: a coupon given to an account that was deleted meanwhile is ended. The
- * deletion ends the open coupons after it erased the
- * account, so one that still sees the account here comes to this coupon too.
+ * After the commit of a reward: a coupon given to an account that was deleted meanwhile is ended, and
+ * the answer names those accounts, so that no store credit goes to them. The deletion ends the open
+ * coupons after it erased the account, so one that still sees the account here comes to this coupon too.
  */
 export async function endCouponsOfErased(
   deps: PromotionsDependencies,
   context: CallContext,
   referral: ReferralRecord,
-): Promise<void> {
+): Promise<ReadonlySet<Id<'Account'>>> {
+  const about = {
+    referralId: referral.id,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  };
   const erased = await erasedOf(deps, context, referral);
   if (erased === null) {
-    logger.warn({
-      msg: 'promotions.referral.accounts-unknown',
-      referralId: referral.id,
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
-    return;
+    logger.warn({ msg: 'promotions.referral.accounts-unknown', ...about });
+    return new Set();
   }
-  for (const accountId of erased) await forgetCouponOwner(deps, context, { accountId });
+  for (const accountId of erased) {
+    const forgotten = await forgetCouponOwner(deps, context, { accountId });
+    if (!forgotten.ok) logger.error({ msg: 'promotions.referral.coupon-not-ended', ...about });
+  }
+  return erased;
 }
 
 /** Whether the referrer (or the whole program) has all the rewarded friends it may have. */

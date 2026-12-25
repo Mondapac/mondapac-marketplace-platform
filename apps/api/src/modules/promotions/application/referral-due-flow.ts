@@ -130,9 +130,9 @@ async function decideOne(
   if (decided.value.kind === 'decided') {
     return decided.value.outcome === 'held' ? 'held' : 'rejected';
   }
-  await endCouponsOfErased(deps, context, referral);
+  const gone = await endCouponsOfErased(deps, context, referral);
   // The credits are reserved; what the wallet does not take now the grant job finishes.
-  const settlements = await grantPending(deps, context, decided.value.credits);
+  const settlements = await grantPending(deps, context, decided.value.credits, gone);
   if (settlements !== null) await settleOnly(deps, context, settlements);
   return 'rewarded';
 }

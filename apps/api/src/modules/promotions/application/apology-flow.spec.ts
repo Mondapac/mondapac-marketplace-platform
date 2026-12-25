@@ -397,22 +397,20 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
 
   describe('for an account that is deleted meanwhile', () => {
     const gone = { error: { fields: [{ path: 'customerAccountId', code: 'not-found' }] } };
-    /** The customer is there at the check, and answers `after` once the coupon is written. */
-    const then = (after: 'not-found' | 'unknown') =>
-      jest
-        .spyOn(phase3.customerAccounts, 'isActiveCustomer')
-        .mockResolvedValue(after)
-        .mockResolvedValueOnce('active');
+    const then = (after: 'gone' | 'unknown') => {
+      if (after === 'gone') phase3.customerAccounts.erased.add(OWNER);
+      else phase3.customerAccounts.down = true;
+    };
 
     it('leaves no open coupon and no note', async () => {
-      then('not-found');
+      then('gone');
       expect(await ask({ note: 'Call them' })).toMatchObject(gone);
       expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([true]);
       expect([...phase3.apologies.rows.values()]).toMatchObject([{ status: 'GIVEN', note: null }]);
     });
 
     it('closes the one that waits for a second admin', async () => {
-      then('not-found');
+      then('gone');
       expect(await ask({ amountMinor: overOrder, note: 'Call them' })).toMatchObject(gone);
       expect(coupons.rows.size).toBe(0);
       expect([...phase3.apologies.rows.values()]).toMatchObject([{ status: 'CLOSED', note: null }]);
@@ -421,9 +419,18 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
     it('ends the coupon of one that was approved', async () => {
       const one = await waiting();
       stepUp.fresh = true;
-      then('not-found');
+      then('gone');
       expect(await approveApology(deps, second, { apologyId: one.id })).toMatchObject(gone);
       expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([true]);
+    });
+
+    it('keeps everything of an account that was only closed: it can be opened again', async () => {
+      jest
+        .spyOn(phase3.customerAccounts, 'isActiveCustomer')
+        .mockResolvedValue('not-found')
+        .mockResolvedValueOnce('active');
+      expect(await ask({ note: 'Call them' })).toMatchObject({ ok: true });
+      expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([false]);
     });
 
     it('keeps the coupon when the account cannot be read afterwards', async () => {

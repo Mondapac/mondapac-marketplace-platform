@@ -1172,6 +1172,9 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   readonly erased = new Set<string>();
   /** Whether an account is there cannot be read. */
   down = false;
+  isStillThereForAdmin(context: CallContext, accountId: Id<'Account'>) {
+    return this.isStillThere(context, accountId);
+  }
   isStillThere(_context: CallContext, accountId: Id<'Account'>) {
     if (this.down) return Promise.resolve('unknown' as const);
     return Promise.resolve(this.erased.has(accountId) ? ('erased' as const) : ('there' as const));
