@@ -117,7 +117,7 @@ const list = (manager = true, canOpenSellers = true) =>
     <PromotionsView
       manager={manager}
       canOpenSellers={canOpenSellers}
-      canOpenProducts
+      ruleNames={{ products: true, brands: true, collections: true, customers: true }}
       csrfToken="csrf-1"
       paging="pages"
       accountId="acc-1"
@@ -360,7 +360,14 @@ const page = (promotion: PromotionDetail, tab?: string) =>
     <PromotionPage
       initial={promotion}
       initialTab={tab}
-      gates={{ sellers: true, customers: true, orders: true, products: true }}
+      gates={{
+        sellers: true,
+        customers: true,
+        orders: true,
+        products: true,
+        brands: true,
+        collections: true,
+      }}
       csrfToken="csrf-1"
       zone={ZONE}
     />,
@@ -381,6 +388,41 @@ describe('the page of one promotion', () => {
       'Overview',
       'Activity',
     ]);
+  });
+
+  it('names the category and the customer group it is for, once they are read', async () => {
+    const category = (id: string, name: string) => ({ id, name, parentId: null });
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        path === 'catalog/categories'
+          ? ok({ categories: [category('c-1', 'Dairy'), category('c-2', 'Bakery')] })
+          : ok({ items: [{ groupId: 'g-1', name: 'Staff' }] }),
+      ),
+    );
+    page(
+      detail({
+        categoryIds: ['c-1', 'c-2'],
+        segment: { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: 'g-1' },
+      }),
+    );
+    // Until the names are there, how many.
+    expect(screen.getByText(/^2 chosen categories, with/)).toBeTruthy();
+    expect(
+      await screen.findByText('2 categories: Dairy, Bakery, with the categories under them'),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText(
+        '15% off the chosen products in the cart with the code SPRING15, only for customers in the group “Staff”.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says that a seller code takes money off the products of the store only', () => {
+    page(detail({ funding: 'SELLER', seller: SELLER }));
+    expect(
+      screen.getByText('15% off the store’s products in the cart with the code SPRING15.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Any product of this store')).toBeTruthy();
   });
 
   it('shows a seller promotion with its seller and without a budget command', () => {
@@ -638,6 +680,17 @@ describe('the rule in plain words', () => {
       }),
     );
     expect(screen.getByText(/the customer’s first order from this store\./)).toBeTruthy();
+  });
+
+  it('names the first goods and says how many more there are', () => {
+    const productIds = ['a', 'b', 'c'];
+    const goods = (names: RuleWords['names']) =>
+      ruleRows(detail({ productIds }), { ...words, names }).find((row) => row.key === 'products')
+        ?.value;
+    expect(goods({ goods: null, group: null })).toBe('goods.PRODUCT{"count":3}');
+    expect(goods({ goods: ['Milk', 'Rice'], group: null })).toContain(
+      'goods-named.more{\\"names\\":\\"Milk, Rice\\",\\"more\\":1}',
+    );
   });
 
   it('lists only the limits that are set, and no sellers row for a seller promotion', () => {

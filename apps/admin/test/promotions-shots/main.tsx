@@ -579,6 +579,7 @@ createRoot(document.getElementById('root')!).render(
             products
             promotions={{ open: scenario === 'reviews' ? 3 : 0 }}
             canOpenSellers
+            ruleNames={{ products: true, brands: true, collections: true, customers: true }}
           />
         </>
       ) : scenario === 'form' || scenario === 'edit' ? (
@@ -609,7 +610,7 @@ createRoot(document.getElementById('root')!).render(
           <PromotionsView
             manager={!viewer}
             canOpenSellers={!viewer}
-            canOpenProducts
+            ruleNames={{ products: true, brands: true, collections: true, customers: true }}
             csrfToken="tok"
             paging="pages"
             accountId="a"
@@ -621,7 +622,14 @@ createRoot(document.getElementById('root')!).render(
         <PromotionPage
           initial={page.promotion}
           initialTab={page.tab}
-          gates={{ sellers: true, customers: true, orders: true, products: true }}
+          gates={{
+            sellers: true,
+            customers: true,
+            orders: true,
+            products: true,
+            brands: true,
+            collections: true,
+          }}
           csrfToken="tok"
           zone="Australia/Brisbane"
         />

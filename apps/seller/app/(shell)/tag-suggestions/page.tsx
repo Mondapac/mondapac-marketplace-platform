@@ -7,6 +7,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
 import { serverGet } from '../../../src/server/server-fetch.ts';
+import { readSellerZone } from '../../../src/server/seller-zone.ts';
 import { EDIT_PERMISSION } from '../../../src/catalog/types.ts';
 
 export async function generateMetadata() {
@@ -43,7 +44,7 @@ export default async function TagSuggestionsPage({
         accountId={session.accountId}
         marketId={marketId}
         csrfToken={session.csrfToken}
-        timeZone={session.timezone}
+        timeZone={session.timezone ?? (await readSellerZone())}
         canSuggest={session.permissionKeys.includes(EDIT_PERMISSION)}
         sent={query.sent === '1'}
       />

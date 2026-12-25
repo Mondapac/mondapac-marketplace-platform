@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession, type AdminSession } from '../../server/session.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { OverridesSection } from '../overrides-section.tsx';
 import {
   MEMBERSHIPS_MANAGE_PERMISSION,
@@ -126,7 +126,7 @@ export const PlansRoute = () =>
           initial={overrides}
           canManage={gates.canPublish}
           csrfToken={gates.csrfToken}
-          zone={displayZone(gates.session.timezone)}
+          zone={localZone(gates.session.timezone, gates.session.marketTimezone)}
         />
       </div>
     );
@@ -201,7 +201,7 @@ export const ProgramRoute = ({
         canPublish={canPublish}
         schedule={versions?.schedule ?? null}
         csrfToken={csrfToken}
-        zone={displayZone(session.timezone)}
+        zone={localZone(session.timezone, session.marketTimezone)}
         initialTab={tab}
       />
     );

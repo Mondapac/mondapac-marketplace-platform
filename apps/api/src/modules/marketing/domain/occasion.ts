@@ -12,6 +12,8 @@ export interface Occasion {
   readonly when: string;
   readonly categories: readonly string[];
   readonly leadWeeks: number;
+  /** The last day (`MM-DD`) it can still be on in any year; absent when it has none. */
+  readonly overBy?: string | undefined;
   readonly suggestedText: string;
 }
 
@@ -62,14 +64,32 @@ export function occasionYears(
 }
 
 /**
+ * Whether an occasion without dates is still worth asking for: not in a year that is over, nor
+ * after its last possible day. One that can fall on any day of the year (Eid) is asked for until
+ * the year is too short to prepare it.
+ */
+function stillAhead(
+  { overBy, leadWeeks }: Occasion,
+  year: number,
+  today: Temporal.PlainDate,
+): boolean {
+  const last =
+    overBy === undefined
+      ? Temporal.PlainDate.from({ year, month: 12, day: 31 }).subtract({ weeks: leadWeeks })
+      : Temporal.PlainDate.from(`${String(year)}-${overBy}`);
+  return Temporal.PlainDate.compare(today, last) <= 0;
+}
+
+/**
  * The occasions of a calendar page: every confirmed one whose preparation or days touch the page,
- * and every one of the page's own years that still waits for its dates.
+ * and every one of the page's own years that still waits for its dates and can still be ahead.
  */
 export function calendarOccasions(
   occasions: readonly Occasion[],
   confirmed: readonly ConfirmedDates[],
   from: Temporal.PlainDate,
   to: Temporal.PlainDate,
+  today: Temporal.PlainDate,
 ): readonly CalendarOccasion[] {
   const dated: CalendarOccasion[] = [];
   const waiting: CalendarOccasion[] = [];
@@ -77,7 +97,8 @@ export function calendarOccasions(
     for (const occasion of occasions) {
       const dates = confirmed.find((one) => one.key === occasion.key && one.year === year);
       if (dates === undefined) {
-        if (year >= from.year) waiting.push({ occasion, year, dates: null });
+        if (year >= from.year && stillAhead(occasion, year, today))
+          waiting.push({ occasion, year, dates: null });
         continue;
       }
       const prepareFrom = dates.startsOn.subtract({ weeks: occasion.leadWeeks });

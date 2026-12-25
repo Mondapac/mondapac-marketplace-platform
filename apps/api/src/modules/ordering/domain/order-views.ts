@@ -2,6 +2,8 @@ import { money as makeMoney } from '@mondapac/shared-kernel';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import {
+  cardDueOf,
+  creditOf,
   paidOrderCancellation,
   linesTax,
   sellerOrderStage,
@@ -122,6 +124,10 @@ export interface OrderView {
   readonly cancelReason: OrderViewCancelReason | null;
   readonly paymentState: PaymentState;
   readonly total: Money;
+  /** The part of `total` paid with store credit (marketing 3.1); zero without any. */
+  readonly storeCredit: Money;
+  /** The part of `total` the card pays: the total less the store credit. */
+  readonly cardAmount: Money;
   /** The tax of the whole order; null when any line was placed before tax was recorded. */
   readonly tax: Money | null;
   readonly createdAt: Temporal.Instant;
@@ -523,6 +529,8 @@ export function orderView(order: OrderState): OrderView {
     cancelReason: cancelled === null ? order.cancelReason : cancelled.reason,
     paymentState: order.paymentState,
     total: order.total,
+    storeCredit: money(creditOf(order)),
+    cardAmount: money(cardDueOf(order)),
     tax: taxOf(
       order.lines,
       currency,

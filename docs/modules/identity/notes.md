@@ -333,7 +333,7 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   `enabled: false`: the routes answer 404 `credit-confirmation.unavailable` and the check refuses.
 - `IdentityFacade.creditSpendCheck(context, { aboveLimit })` is the only way another module asks.
   Call it before anything is reserved or held, and let credit through only on `allowed`. It uses
-  nothing up. `ordering` starts to call it in 3.1e, part 2.
+  nothing up. `ordering` calls it at checkout (docs/modules/wallet/notes.md).
 - `identity.accounts.sign_in_changed_at` starts the lock. A new way to sign in, or a new way to
   change one, must call `CreditConfirmationRepository.recordSignInChange` in its own unit; today:
   change password, reset password (also the first one), confirm an email change, connect a
@@ -348,5 +348,6 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   number before the switch goes on, or a busy sale could stop sign-in mails.
 - Deployment: switch it on only when every API and worker node runs this version. An older node
   does not record a change of the sign-in details, so it would start no lock.
-- Before the switch goes on: the owner approves the text of the code mail, and the mails about a
-  changed password or email say that store credit is locked for 48 hours (3.1e, part 2).
+- The owner approved the text of the code mail and of the sentence about the lock in the "password
+  changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
+  spent.

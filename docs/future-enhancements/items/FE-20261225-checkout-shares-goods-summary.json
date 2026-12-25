@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-checkout-shares-goods-summary",
+  "area": "storefront",
+  "title": "Ask for the price of the goods once on the checkout page",
+  "desc": "Until every delivery is chosen, the header and the checkout page each ask POST orders/summary for the same goods. Keep the answer in the store so that both read one.",
+  "src": "small faults of the browser try, 25 December 2026, review of PR 2368",
+  "date": "2026-12-25",
+  "trig": "when orders/summary shows up in the API's load",
+  "prio": "پایین",
+  "status": "موکول"
+}

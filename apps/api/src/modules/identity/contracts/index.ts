@@ -62,6 +62,7 @@ export {
   type CustomerEmailChangeFailure,
   type CustomerPendingEmailChange,
   type CustomerShortName,
+  type CreditSpendCheck,
   type IdentityFacade,
   type OrderAlertSession,
   type IdentityValidationFailed,

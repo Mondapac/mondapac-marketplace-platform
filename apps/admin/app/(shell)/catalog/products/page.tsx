@@ -12,7 +12,7 @@ import {
   filtersFromLink,
   VIEW_PERMISSION,
 } from '../../../../src/catalog/products-types.ts';
-import { displayZone } from '../../../../src/shared/format.ts';
+import { localZone } from '../../../../src/shared/format.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -44,7 +44,7 @@ export default async function ProductsPage({
         <ProductsList
           accountId={gate.session.accountId}
           marketId={marketId}
-          timeZone={displayZone(gate.session.timezone)}
+          timeZone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           permissionKeys={gate.session.permissionKeys}
           csrfToken={gate.session.csrfToken}
           paging={paging}

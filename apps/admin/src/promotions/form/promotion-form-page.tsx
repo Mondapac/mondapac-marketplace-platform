@@ -39,6 +39,7 @@ import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
 import { MoneyField } from '../../wallet/money-field.tsx';
 import { exampleAmount, formatMinor } from '../../wallet/money.ts';
 import { problemOf, type PromotionProblem } from '../promotion-commands.ts';
+import { useRuleNames } from '../rule-names.ts';
 import { ruleRows, ruleSentences, type RuleWords } from '../promotion-rule.ts';
 import {
   GOODS_FIELDS,
@@ -289,7 +290,9 @@ export function PromotionFormPage({
     />
   );
   const detail = previewDetail(form, options, zone);
+  const names = useRuleNames(detail, gates);
   const words: RuleWords = {
+    names,
     t: (key, values) => tr(key, values),
     money,
     percent,

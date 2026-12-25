@@ -50,6 +50,7 @@ import {
   FakeCustomers,
   FakeGateway,
   FakeInventory,
+  FakeCreditGuard,
   FakeOrderWallet,
   FakeLabels,
   FakeOrderSources,
@@ -260,6 +261,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       orderSources: new FakeOrderSources(),
       storeSchedules: new FakeStoreSchedules(),
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
     };
     return {
       orders,

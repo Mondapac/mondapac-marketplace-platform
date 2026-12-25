@@ -80,7 +80,7 @@ describe('the seller page of a seller that has submitted nothing', () => {
 
     await show(progress({ owner: null, origin: 'invitation' }));
     expect(screen.getByText('No owner yet')).toBeTruthy();
-    expect(screen.getByText('Invited by MondaPac')).toBeTruthy();
+    expect(screen.getByText('Invited by Mondapac')).toBeTruthy();
   });
 
   it('tells a ready seller apart, with its area, zone and shop address', async () => {

@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'MondaPac Seller',
+    name: 'Mondapac Seller',
     short_name: 'Seller panel',
     start_url: '/',
     scope: '/',

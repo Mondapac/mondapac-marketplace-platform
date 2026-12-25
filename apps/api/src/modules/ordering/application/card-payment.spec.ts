@@ -13,6 +13,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
@@ -47,6 +48,7 @@ import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/c
 import { CART_SUMMARIES_PER_WINDOW, SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
+import type { StoreCreditRules } from './ports/ordering-policy';
 import { payByCard } from './card-payment-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
@@ -150,6 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       audit: NO_AUDIT,
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,
@@ -324,7 +327,9 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
   describe('with store credit (marketing 3.1b)', () => {
     let wallet: FakeOrderWallet;
+    let guard: FakeCreditGuard;
     const MINIMUM = 50n;
+    const CONFIRM_ABOVE = 1500n;
     const amount = (minor: bigint) => ({ amount: minor.toString(), currency });
     const withCredit = (minor: bigint, input: Record<string, unknown> = {}) =>
       pay({
@@ -335,15 +340,16 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       });
     const summary = (input: { addressId: unknown } = { addressId: ADDRESS }) =>
       new CheckoutSummaryOf(gate, deps).execute(customer, input);
-    const switchedTo = (rules: { minimumCardMinor: bigint } | null) => {
+    const switchedTo = (rules: StoreCreditRules | null) => {
       const policy = testOrderingPolicy(markets);
       policy.storeCredit = () => rules;
-      deps = { ...deps, wallet, policy };
+      deps = { ...deps, wallet, policy, identity: guard };
     };
     beforeEach(() => {
       wallet = new FakeOrderWallet();
+      guard = new FakeCreditGuard();
       wallet.spendable = money(1000n, currency);
-      switchedTo({ minimumCardMinor: MINIMUM });
+      switchedTo({ minimumCardMinor: MINIMUM, confirmAboveMinor: CONFIRM_ABOVE });
     });
     const nothingHappened = () => {
       expect(orders.rows.size).toBe(0);
@@ -436,9 +442,103 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         err({ code: 'ordering.credit-changed', credit: null }),
       );
       wallet.down = true;
-      switchedTo({ minimumCardMinor: MINIMUM });
+      switchedTo({ minimumCardMinor: MINIMUM, confirmAboveMinor: CONFIRM_ABOVE });
       expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.check-unavailable' }));
       nothingHappened();
+    });
+
+    describe("the buyer's confirmation (marketing 3.1e)", () => {
+      const UNTIL = T0.add({ hours: 5 });
+
+      it.each([
+        [
+          'the sign-in details changed lately',
+          { code: 'locked', until: UNTIL } as const,
+          { code: 'ordering.credit-locked', until: UNTIL } as const,
+          { needsConfirmation: false, lockedUntil: UNTIL },
+        ],
+        [
+          'the session has no confirmation',
+          { code: 'confirmation-required' } as const,
+          { code: 'ordering.credit-confirmation-required' } as const,
+          { needsConfirmation: true, lockedUntil: null },
+        ],
+      ])('stops the credit when %s, and the summary says so', async (_n, answer, code, told) => {
+        guard.answer = answer;
+        expect(await summary()).toMatchObject({
+          ok: true,
+          value: { credit: { usable: money(1000n, currency), ...told } },
+        });
+        expect(await withCredit(1000n)).toEqual(err(code));
+        nothingHappened();
+        // The card alone never asks.
+        const asks = guard.aboveLimit.length;
+        expect((await pay()).ok).toBe(true);
+        expect(guard.aboveLimit).toHaveLength(asks);
+      });
+
+      it('stops an order that credit pays in full in the same way', async () => {
+        wallet.spendable = money(TOTAL, currency);
+        guard.answer = { code: 'confirmation-required' };
+        expect(await withCredit(TOTAL, { confirmationToken: null })).toEqual(
+          err({ code: 'ordering.credit-confirmation-required' }),
+        );
+        nothingHappened();
+      });
+
+      it.each(['down', 'denied'] as const)(
+        'refuses the credit when identity is %s, and the summary shows none',
+        async (answer) => {
+          guard.answer = answer;
+          expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.payment-unavailable' }));
+          expect(await summary()).toMatchObject({ ok: true, value: { credit: null } });
+          nothingHappened();
+        },
+      );
+
+      it('refuses the credit when the spending of the day cannot be read', async () => {
+        orders.creditSpentSince = () => Promise.reject(new Error('connection lost'));
+        expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.payment-unavailable' }));
+        expect(guard.aboveLimit).toEqual([]);
+        nothingHappened();
+      });
+
+      it('says the amounts moved before it asks for a code', async () => {
+        guard.answer = { code: 'confirmation-required' };
+        expect(await withCredit(900n)).toMatchObject({
+          error: { code: 'ordering.credit-changed' },
+        });
+      });
+
+      it.each([
+        ['this order alone, at the limit', 1500n, null, false],
+        ['this order alone, over it', 1501n, null, true],
+        ['with an order of 23:59 ago, at the limit', 1000n, [500n, 1439, 'confirmed'], false],
+        ['with an order of 23:59 ago, over it', 1000n, [501n, 1439, 'confirmed'], true],
+        ['with an order of exactly a day ago', 1000n, [501n, 1440, 'confirmed'], true],
+        ['with an order of 24:01 ago', 1000n, [501n, 1441, 'confirmed'], false],
+        ['with a cancelled order', 1000n, [501n, 60, 'cancelled'], false],
+        ["with another account's order", 1000n, [501n, 60, 'foreign'], false],
+      ] as const)('counts the credit of 24 hours: %s', async (_name, usable, earlier, above) => {
+        wallet.spendable = money(usable, currency);
+        if (earlier !== null) {
+          const [credit, minutes, kind] = earlier;
+          expect((await pay()).ok).toBe(true);
+          // A new cart: the same one would be a repeat of the paid order.
+          cart.lines = cart.lines.map((line) => ({ ...line, addedAt: T0 }));
+          const order = onlyOrder();
+          orders.rows.set(order.id, {
+            ...order,
+            credit,
+            createdAt: T0.subtract({ minutes }),
+            status: kind === 'cancelled' ? 'cancelled' : 'confirmed',
+            ...(kind === 'foreign' ? { accountId: id<'Account'>(0xa2) } : {}),
+          });
+        }
+        guard.answer = { code: 'confirmation-required' };
+        await summary();
+        expect(guard.aboveLimit).toEqual([above]);
+      });
     });
 
     it('says the total moved before it speaks of the credit', async () => {

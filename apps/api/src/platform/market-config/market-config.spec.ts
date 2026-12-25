@@ -2948,16 +2948,29 @@ describe('store credit at checkout (marketing 3.1)', () => {
 
   it('is optional and may be set while off', () => {
     expect(() => load()).not.toThrow();
-    expect(() => load({ enabled: false, minimumCardMinor: 50 })).not.toThrow();
+    expect(() =>
+      load({ enabled: false, minimumCardMinor: 50, confirmAboveMinor: 20000 }),
+    ).not.toThrow();
   });
 
   it.each([
-    ['switched on before its safeguards are built', { enabled: true, minimumCardMinor: 50 }],
-    ['a zero card minimum', { enabled: false, minimumCardMinor: 0 }],
-    ['no card minimum', { enabled: false }],
-    ['an unknown key', { enabled: false, minimumCardMinor: 50, x: 1 }],
+    [
+      'switched on before its safeguards are built',
+      { enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 },
+    ],
+    ['a zero card minimum', { enabled: false, minimumCardMinor: 0, confirmAboveMinor: 20000 }],
+    ['no card minimum', { enabled: false, confirmAboveMinor: 20000 }],
+    ['no confirmation limit', { enabled: false, minimumCardMinor: 50 }],
+    ['a zero confirmation limit', { enabled: false, minimumCardMinor: 50, confirmAboveMinor: 0 }],
+    ['an unknown key', { enabled: false, minimumCardMinor: 50, confirmAboveMinor: 20000, x: 1 }],
   ])('refuses %s', (_name, value) => {
     expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+
+  it("refuses the switch without the buyer's confirmation, whatever else stops it", () => {
+    expect(() => load({ enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 })).toThrow(
+      /needs identity.creditConfirmation switched on/,
+    );
   });
 });
 
