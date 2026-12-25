@@ -20,6 +20,7 @@ import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
 import { planProgramsOf, planSectionOf } from './plan-source.ts';
+import { packDateOf } from './pack-date.ts';
 import { onSale, type Sale } from './sale.ts';
 import type {
   CertificationBadge,
@@ -215,7 +216,12 @@ function saleOf(raw: unknown): Sale | undefined {
   const price = moneyOf(raw.from);
   return price === undefined
     ? undefined
-    : { price, was: moneyOf(raw.was), varies: raw.varies === true };
+    : {
+        price,
+        was: moneyOf(raw.was),
+        varies: raw.varies === true,
+        packDate: packDateOf(raw.packDate),
+      };
 }
 
 /**

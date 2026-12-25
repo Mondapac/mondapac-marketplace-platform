@@ -358,6 +358,38 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       expect(await attempt(promotionSql({ flash_time_zone: 'Australia/Brisbane' }))).toBe(CHECK);
     });
 
+    it('holds the date on a pack to a flash sale of a seller, whole and never changed (PR 2.4)', async () => {
+      const nearExpiry = seller({
+        type: 'FLASH_SALE',
+        flash_unit_limit: 5,
+        flash_time_zone: 'Australia/Brisbane',
+        ends_at: new Date('2026-12-01T00:00:00Z'),
+        pack_date_kind: 'USE_BY',
+        pack_date: '2026-12-01',
+        test_mode: false,
+      });
+      const id = ids.next<'Promotion'>();
+      expect(await attempt(promotionSql({ ...nearExpiry, id }))).toBe('allowed');
+      expect(await attempt(promotionSql({ ...nearExpiry, pack_date_kind: 'BEST_BEFORE' }))).toBe(
+        'allowed',
+      );
+      for (const refused of [
+        { pack_date_kind: 'SELL_BY' },
+        { pack_date_kind: null },
+        { pack_date: null },
+        { funding: 'PLATFORM', owner_seller_id: null, budget_minor: 100000 },
+        { type: 'SELLER_SALE', flash_unit_limit: null, flash_time_zone: null },
+      ]) {
+        expect(await attempt(promotionSql({ ...nearExpiry, ...refused }))).toBe(CHECK);
+      }
+      // Buyers were told the date: the application cannot change it.
+      for (const set of [`pack_date = '2026-12-05'`, `pack_date_kind = 'BEST_BEFORE'`]) {
+        expect(await attempt([`UPDATE promotions.promotions SET ${set} WHERE id = $1`, [id]])).toBe(
+          NO_PRIVILEGE,
+        );
+      }
+    });
+
     it('holds the hours of a promotion to one whole rule that limits something', async () => {
       const discount = { type: 'CART_DISCOUNT' };
       const hours = {

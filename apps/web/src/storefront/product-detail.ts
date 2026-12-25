@@ -5,6 +5,7 @@ import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
 import { imageRefsOf, photoSetOf, zoomPhotoOf, type PhotoUrl } from './photos.ts';
 import { defaultVariantOf } from './variants.ts';
+import { packDateOf } from './pack-date.ts';
 import { onSale } from './sale.ts';
 import type {
   CertificationBadge,
@@ -62,7 +63,7 @@ export interface ProductDetailBody {
       readonly taxInclusive: boolean;
       readonly special: { readonly endsAt: string } | null;
       /** What the unit costs now while a sale lowers it (absent from an older API). */
-      readonly sale?: { readonly price: MoneyBody } | null;
+      readonly sale?: { readonly price: MoneyBody; readonly packDate?: unknown } | null;
       /** The earlier price the was-price rule allows to strike through (absent: an older API). */
       readonly regularPrice?: MoneyBody | null;
       readonly stock: {
@@ -328,7 +329,14 @@ function offerOf(
   };
   return onSale(
     shown,
-    sale === null ? undefined : { price: sale, was: was ?? undefined, varies: false },
+    sale === null
+      ? undefined
+      : {
+          price: sale,
+          was: was ?? undefined,
+          varies: false,
+          packDate: packDateOf(unit.sale?.packDate),
+        },
   );
 }
 

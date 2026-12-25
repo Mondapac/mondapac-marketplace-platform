@@ -20,6 +20,8 @@ const row = (n: number, patch: Partial<DiscountRow>): DiscountRow => ({
   name: '',
   code: null,
   type: 'CART_DISCOUNT',
+  segmentKind: null,
+  packDate: null,
   status: 'ACTIVE',
   pausedBy: null,
   startsAt: '2026-11-30T14:00:00Z',
@@ -114,6 +116,7 @@ const base: DiscountDetail = {
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   usesCount: 312,
   spentMinor: '168040',
 };
@@ -183,6 +186,9 @@ const OPTIONS: FormOptions = {
   activeCount: 4,
   maxActive: 20,
   gifts: true,
+  shopCustomerGroups: true,
+  returningDays: 60,
+  nearExpirySale: true,
 };
 
 const rows = scenario === 'empty' ? [] : ROWS;
@@ -249,6 +255,7 @@ createRoot(document.getElementById('root')!).render(
                   (params.get('type') ?? 'CART_CODE') as FormType,
                   ZONE,
                   '2026-12-24T00:00:00Z',
+                  OPTIONS.returningDays,
                 )
           }
           saved={editing ? bundle : null}

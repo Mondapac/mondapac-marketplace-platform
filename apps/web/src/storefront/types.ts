@@ -59,6 +59,20 @@ export interface CertificationBadge {
   readonly verifiedWithIssuer?: boolean;
 }
 
+/** The use-by or best-before date on the pack of what a near-expiry sale sells. */
+export interface PackDate {
+  readonly kind: 'USE_BY' | 'BEST_BEFORE';
+  /** The day on the pack, `YYYY-MM-DD`. */
+  readonly date: string;
+}
+
+/** The units of a cart line with a {@link PackDate}, as the server's summary says. */
+export interface LinePackDate extends PackDate {
+  readonly offerId: string;
+  readonly variantId: string;
+  readonly units: number;
+}
+
 export interface ProductCard {
   readonly id: string;
   readonly name: string;
@@ -82,6 +96,8 @@ export interface ProductCard {
    * the cart lists the unit at this price and takes the sale off as a discount.
    */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   readonly certifications: readonly CertificationBadge[];
   /** Units left when stock is low; absent when stock is not low. */
   readonly lowStock?: number;
@@ -700,6 +716,8 @@ export interface ProductOffer {
   readonly onSpecial?: boolean;
   /** The price the cart keeps for the unit, only when `price` is a sale price (see ProductCard). */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   /** Badges built by certification from evaluateClaim for this offer. */
   readonly certifications: readonly CertificationBadge[];
   readonly lowStock?: number;

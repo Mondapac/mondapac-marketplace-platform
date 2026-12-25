@@ -559,6 +559,7 @@ describe('the rule in plain words', () => {
     money: (minor) => `m${minor}`,
     percent: (bps) => `${bps / 100}%`,
     hours: (hours) => `${hours.weekdays.join('')} ${hours.timeZone}`,
+    day: (date) => `d${date}`,
   };
   const said = (patch: Partial<PromotionDetail>) => ruleSentences(detail(patch), words).join('|');
 
@@ -584,6 +585,49 @@ describe('the rule in plain words', () => {
     expect(said({ type: 'MULTI_BUY', reward: fixed, groupQty: 3 })).toBe(
       'multi-buy{"count":3,"price":"m500"}',
     );
+  });
+
+  it('names the customers of one store, and the date on the pack of a near-expiry sale', () => {
+    const segment = (kind: 'SELLER_NEW' | 'SELLER_RETURNING', days: number | null) =>
+      said({
+        type: 'CUSTOMER_GROUP',
+        segment: { kind, minDaysSinceLastOrder: days, groupId: null },
+      });
+    expect(segment('SELLER_NEW', null)).toMatch(/^segment\.SELLER_NEW/);
+    expect(segment('SELLER_RETURNING', 60)).toMatch(/^segment\.SELLER_RETURNING.*"days":60/);
+    const flash = { unitLimit: 20, timeZone: ZONE };
+    const packDate = { kind: 'USE_BY', date: '2026-12-31' } as const;
+    const rows = (sale: PromotionDetail['flash']) =>
+      ruleRows(detail({ type: 'FLASH_SALE', flash: sale }), words)[0];
+    expect(rows({ ...flash, packDate })).toEqual({ key: 'USE_BY', value: 'd2026-12-31' });
+    expect(rows({ ...flash, packDate: null })?.key).toBe('min-spend');
+  });
+
+  it('shows both in words on the page', () => {
+    page(
+      detail({
+        type: 'FLASH_SALE',
+        seller: SELLER,
+        funding: 'SELLER',
+        flash: {
+          unitLimit: 20,
+          timeZone: ZONE,
+          packDate: { kind: 'BEST_BEFORE', date: '2026-12-31' },
+        },
+      }),
+    );
+    expect(screen.getByText('Best before')).toBeTruthy();
+    expect(screen.getByText('31 Dec 2026')).toBeTruthy();
+    cleanup();
+    page(
+      detail({
+        type: 'CUSTOMER_GROUP',
+        seller: SELLER,
+        funding: 'SELLER',
+        segment: { kind: 'SELLER_NEW', minDaysSinceLastOrder: null, groupId: null },
+      }),
+    );
+    expect(screen.getByText(/the customer’s first order from this store\./)).toBeTruthy();
   });
 
   it('lists only the limits that are set, and no sellers row for a seller promotion', () => {

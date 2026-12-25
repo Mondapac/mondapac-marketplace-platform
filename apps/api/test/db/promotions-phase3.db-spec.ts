@@ -402,6 +402,39 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       expect(await attempt(promotion({ ...exclusive, segment_kind: 'DELIVERY_ZONE' }))).toBe(CHECK);
     });
 
+    it("lets only the seller pay a discount for its shop's new and returning customers (PR 2.4)", async () => {
+      const fresh = {
+        type: 'CUSTOMER_GROUP',
+        segment_kind: 'SELLER_NEW',
+        funding: 'SELLER',
+        owner_seller_id: sellerId,
+        budget_minor: null,
+        cap_minor: null,
+        max_uses_per_customer: 1,
+        test_mode: false,
+      };
+      const returning = {
+        ...fresh,
+        segment_kind: 'SELLER_RETURNING',
+        segment_min_days: 60,
+        max_uses_per_customer: null,
+      };
+      expect(await attempt(promotion(fresh))).toBe('allowed');
+      expect(await attempt(promotion(returning))).toBe('allowed');
+      const platformMoney = { funding: 'PLATFORM', owner_seller_id: null };
+      for (const refused of [
+        { ...fresh, ...platformMoney },
+        { ...fresh, segment_min_days: 60 },
+        { ...fresh, segment_group_id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' },
+        { ...returning, ...platformMoney },
+        { ...returning, segment_min_days: null },
+        { ...returning, segment_min_days: 0 },
+        { ...fresh, type: 'CASHBACK', cap_minor: 100 },
+      ]) {
+        expect(await attempt(promotion(refused))).toBe(CHECK);
+      }
+    });
+
     it('lets the seller pay a cashback exactly for its exclusive customers (customers phase 4c)', async () => {
       const sellerCashback = {
         type: 'CASHBACK',

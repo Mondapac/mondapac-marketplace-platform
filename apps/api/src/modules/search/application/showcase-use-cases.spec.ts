@@ -1047,6 +1047,7 @@ describe.each([
           varies: false,
           was: { amount: 500n, currency },
           endsAt: ends,
+          packDate: null,
         },
       ],
       [400n, null],

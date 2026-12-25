@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-first-shop-order-new-account",
+  "area": "users",
+  "title": "See repeated first-order discounts of one person on new accounts",
+  "desc": "The discount for a first order from a store is once per account. A person who makes a new account gets it again. The seller's budget and total uses limit the loss; a check on the same card or address would stop it.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "when sellers report repeated use of the new-customer discount",
+  "prio": "متوسط",
+  "status": "موکول"
+}

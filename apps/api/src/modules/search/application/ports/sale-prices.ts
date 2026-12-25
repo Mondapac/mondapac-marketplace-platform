@@ -9,10 +9,18 @@ export interface SaleUnitRef {
   readonly price: Money;
 }
 
+/** The use-by or best-before date of the units a near-expiry sale sells: a calendar day. */
+export interface PackDate {
+  readonly kind: 'USE_BY' | 'BEST_BEFORE';
+  readonly date: string;
+}
+
 /** What one unit costs any buyer now, below its price, and when that ends (null: no end set). */
 export interface UnitSale {
   readonly price: Money;
   readonly endsAt: Temporal.Instant | null;
+  /** Shown wherever this price is; null for a sale of ordinary stock. */
+  readonly packDate: PackDate | null;
 }
 
 export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): string =>

@@ -574,7 +574,7 @@ export function previewDetail(
   );
   if (needed) return null;
   const body = requestOf(form, options, null) as unknown as Partial<PromotionDetail> & {
-    readonly flash?: PromotionDetail['flash'];
+    readonly flash?: Omit<NonNullable<PromotionDetail['flash']>, 'packDate'> | null;
     readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
   };
   const full = (reward: Partial<Reward> | undefined): Reward => ({
@@ -623,7 +623,8 @@ export function previewDetail(
     groupQty: null,
     bundleItems: [],
     maxRepeatsPerOrder: null,
-    flash: body.flash ?? null,
+    // The date on the pack is a seller's: no promotion of the platform has one.
+    flash: body.flash == null ? null : { ...body.flash, packDate: null },
     // The server puts the hours on the Market's clock.
     hours: body.hours == null ? null : { ...body.hours, timeZone: options.timeZone },
     segment:

@@ -30,6 +30,7 @@ import {
   MemoryThresholds,
   MemoryFreeShipping,
   phase3Fakes,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
@@ -800,6 +801,93 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           { sellerId: SELLER },
         ),
       ).toEqual({ ok: true, value: { gifts: [] } });
+    });
+  });
+
+  describe("a shop's new and returning customers (marketing plan PR 2.4)", () => {
+    const shop = (segment: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+      type: 'CUSTOMER_GROUP',
+      name: 'From this shop',
+      funding: 'SELLER',
+      startsAt: startsAt(),
+      reward: { kind: 'PERCENT', bps: 1000 },
+      segment,
+      ...extra,
+    });
+    const NEW = { kind: 'SELLER_NEW' };
+    const RETURNING = { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 30 };
+    const cart = () => request([line(1, 10000n, 1), line(2, 10000n, 1, SELLER_2)]);
+    const orders = () => p3.orderHistory;
+    const orderedDaysAgo = (sellerId: string, days: number) => {
+      orders().shopsRead.add(REFERRER);
+      orders().lastOrderAtShop.set(`${REFERRER}:${sellerId}`, T0.subtract({ hours: 24 * days }));
+    };
+    const discount = async (req = cart()) => (await quote(req)).totals.goodsDiscount;
+
+    beforeEach(() => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+    });
+
+    it("gives the shop's own money to a customer who never ordered from it, whatever they bought elsewhere", async () => {
+      const made = await sellerCreate(shop(NEW));
+      expect(made).toMatchObject({ segment: NEW, maxUsesPerCustomer: 1 });
+      orderedDaysAgo(SELLER_2, 3);
+      const out = await quote(cart());
+      expect(out.totals).toMatchObject({
+        goodsDiscount: 1000n,
+        sellerShare: 1000n,
+        platformShare: 0n,
+      });
+      // Only the shop that has such a discount is asked about, and nobody else.
+      expect(orders().shopsAsked).toEqual([[SELLER]]);
+      orderedDaysAgo(SELLER, 1);
+      expect(await discount()).toBe(0n);
+    });
+
+    it('gives a returning customer the discount from the day it names, and never a new one', async () => {
+      await sellerCreate(shop(RETURNING));
+      orderedDaysAgo(SELLER, 29);
+      expect(await discount()).toBe(0n);
+      orderedDaysAgo(SELLER, 30);
+      expect(await discount()).toBe(1000n);
+      orders().lastOrderAtShop.clear();
+      expect(await discount()).toBe(0n);
+    });
+
+    it('gives neither to a guest, or when the orders cannot be read', async () => {
+      await sellerCreate(shop(NEW));
+      await sellerCreate(shop(RETURNING));
+      // Nothing read about this customer: not the same as "never ordered".
+      expect(await discount()).toBe(0n);
+      orders().shopsRead.add(REFERRER);
+      expect(await discount()).toBe(1000n);
+      expect(await discount({ ...cart(), customerAccountId: null })).toBe(0n);
+      orders().throws = true;
+      expect(await discount()).toBe(0n);
+    });
+
+    it('asks nothing about the customer when the cart has nothing of that shop', async () => {
+      await sellerCreate(shop(NEW));
+      await quote(request([line(2, 10000n, 1, SELLER_2)]));
+      expect(orders().shopsAsked).toEqual([]);
+    });
+
+    it('stops with the switch of the Market, for those that exist too', async () => {
+      await sellerCreate(shop(NEW));
+      orders().shopsRead.add(REFERRER);
+      expect(await discount()).toBe(1000n);
+      deps = { ...deps, policy };
+      expect(await discount()).toBe(0n);
+      expect(orders().shopsAsked).toHaveLength(1);
+      const refused = await make(CreateOwnPromotion).execute(seller(), shop(NEW));
+      expect(fields(refused)).toContain('segment.kind:unavailable');
+    });
+
+    it('is not an admin’s to make', async () => {
+      for (const segment of [NEW, RETURNING]) {
+        const result = await make(CreatePromotion).execute(admin(), group({ segment }));
+        expect(fields(result)).toContain('segment.kind:not-allowed');
+      }
     });
   });
 

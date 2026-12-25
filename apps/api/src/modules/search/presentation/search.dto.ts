@@ -35,6 +35,11 @@ export const SALE_DESCRIPTION =
   'Set while a sale of the seller makes this the cheapest price now (decided by promotions for ' +
   'this request): show it instead of the price. Null without one, and when it cannot be told.';
 
+export class SalePackDateBody {
+  @ApiProperty({ enum: ['USE_BY', 'BEST_BEFORE'] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+}
+
 export class CardSaleBody {
   @ApiProperty({ type: SearchMoneyBody, description: 'What the unit costs now.' })
   from!: SearchMoneyBody;
@@ -54,6 +59,14 @@ export class CardSaleBody {
     description: 'When the sale ends (UTC); null when it has no end.',
   })
   endsAt!: string | null;
+  @ApiProperty({
+    type: SalePackDateBody,
+    nullable: true,
+    description:
+      'The date on the pack of the units at this price (a near-expiry sale): show it with the ' +
+      'price. Null for ordinary stock.',
+  })
+  packDate!: SalePackDateBody | null;
 }
 
 export class SearchExactMatchBody {
@@ -452,6 +465,14 @@ export class ProductDetailSaleBody {
     description: 'When the sale ends (UTC); null when it has no end.',
   })
   endsAt!: string | null;
+  @ApiProperty({
+    type: SalePackDateBody,
+    nullable: true,
+    description:
+      'The date on the pack of the units at this price (a near-expiry sale): show it with the ' +
+      'price. Null for ordinary stock.',
+  })
+  packDate!: SalePackDateBody | null;
 }
 
 export class ProductDetailUnitBody {

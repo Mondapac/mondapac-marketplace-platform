@@ -4,6 +4,7 @@ import {
   budgetMonthOf,
   kindOfKey,
   limitedUnits,
+  limitedUnitsByLine,
   sameDiscounts,
   summaryOf,
   type DiscountSummary,
@@ -127,5 +128,11 @@ describe('redemption domain', () => {
     expect(limitedUnits(lines, out, 'f', 10)).toBe(5);
     expect(limitedUnits(lines, out, 'f', 4)).toBe(4);
     expect(limitedUnits(lines, out, 'f', 1)).toBe(1);
+    expect([...limitedUnitsByLine(lines, out, 'f', 4)]).toEqual([
+      ['b', 2],
+      ['a', 2],
+    ]);
+    // A line the limit does not reach is not in it.
+    expect([...limitedUnitsByLine(lines, out, 'f', 2)]).toEqual([['b', 2]]);
   });
 });

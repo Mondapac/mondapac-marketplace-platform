@@ -1,5 +1,5 @@
 import type { WeeklyHours } from '@mondapac/ui';
-import type { DiscountTerms, Reward } from './types.ts';
+import { typeOfTerms, type DiscountTerms, type Reward } from './types.ts';
 
 /** What the words need: the translator of `discounts.rule`, and how money and percents read. */
 export interface RuleWords {
@@ -9,6 +9,8 @@ export interface RuleWords {
   readonly percent: (bps: number) => string;
   /** The hours and weekdays, with whose clock they are on. */
   readonly hours: (hours: WeeklyHours) => string;
+  /** A calendar day `YYYY-MM-DD` in the reader's words. */
+  readonly day: (date: string) => string;
 }
 
 /** "15% off" or "$10.00 off". */
@@ -25,10 +27,11 @@ export function ruleSentence(terms: DiscountTerms, words: RuleWords): string {
   const { t, money, percent } = words;
   const { reward } = terms;
   const discount = off(reward, words);
-  switch (terms.type) {
+  switch (typeOfTerms(terms)) {
     case 'SELLER_SALE':
       return t('sale', { discount });
     case 'FLASH_SALE':
+    case 'NEAR_EXPIRY_SALE':
       return t('flash', { discount, count: terms.flash?.unitLimit ?? 0 });
     case 'BUY_X_GET_Y': {
       const counts = { buy: terms.buyQty ?? 0, get: terms.getQty ?? 0 };
@@ -54,6 +57,13 @@ export function ruleSentence(terms: DiscountTerms, words: RuleWords): string {
       return t('gift', { spend: money(terms.minSpendMinor ?? '0'), count: terms.getQty ?? 0 });
     case 'STORE_FOLLOWER':
       return t('follower', { discount });
+    case 'NEW_CUSTOMERS':
+      return t('new-customers', { discount });
+    case 'RETURNING_CUSTOMERS':
+      return t('returning-customers', {
+        discount,
+        days: terms.segment?.minDaysSinceLastOrder ?? 0,
+      });
     case 'CUSTOMER_GROUP':
       return t('exclusive', { discount });
     case 'CASHBACK':
@@ -80,7 +90,9 @@ export function ruleRows(terms: DiscountTerms, words: RuleWords): readonly RuleR
   const { t, money } = words;
   const count = (value: number | null) =>
     value === null ? t('no-limit') : t('count', { count: value });
+  const packDate = terms.flash?.packDate ?? null;
   return [
+    ...(packDate === null ? [] : [{ key: packDate.kind, value: words.day(packDate.date) }]),
     ...(terms.hours === null ? [] : [{ key: 'hours', value: words.hours(terms.hours) }]),
     ...(terms.type === 'BUNDLE' ? [] : [{ key: 'products', value: goodsOf(terms, t) }]),
     ...(terms.type === 'GIFT_WITH_PURCHASE'

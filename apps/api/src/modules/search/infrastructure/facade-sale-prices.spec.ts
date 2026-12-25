@@ -33,6 +33,7 @@ describe.each([
   const sale = (amount: bigint, other: string = currency) => ({
     price: { amount, currency: other },
     endsAt: null,
+    packDate: null,
   });
   const over = (salePrices: PromotionsFacade['salePrices']) => new FacadeSalePrices({ salePrices });
   let warned: jest.SpyInstance;

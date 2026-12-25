@@ -40,7 +40,11 @@ export class FacadeSalePrices implements SalePrices {
             sale.price.currency === unit.price.currency &&
             sale.price.amount < unit.price.amount
           ) {
-            out.set(saleKeyOf(unit), { price: sale.price, endsAt: sale.endsAt });
+            out.set(saleKeyOf(unit), {
+              price: sale.price,
+              endsAt: sale.endsAt,
+              packDate: sale.packDate,
+            });
           }
         }
       } catch {

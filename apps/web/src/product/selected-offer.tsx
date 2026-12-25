@@ -20,6 +20,7 @@ import type { ProductFoodRead } from './food-facts.ts';
 import { FoodMatchLine } from './food-match-line.tsx';
 import type { FoodNames } from './food-section.tsx';
 import { Gallery } from './gallery.tsx';
+import { PackDateLine } from './pack-date-line.tsx';
 import { SellerBlock } from './seller-card.tsx';
 import { VariantPicker } from './variant-picker.tsx';
 
@@ -265,6 +266,7 @@ export function SelectedOtherSellers() {
                 </s>
               )}
               <small>{t('including-gst')}</small>
+              <PackDateLine packDate={o.packDate} limited />
             </div>
             <BuyControl offer={o} variant="small" />
           </div>
@@ -341,6 +343,7 @@ function BuyBoxOf({
         ) : null}
       </div>
       <div className="gst">{t('including-gst')}</div>
+      <PackDateLine packDate={offer.packDate} limited />
       {offer.lowStock !== undefined && offer.lowStock > 0 ? (
         <div className="low">{t('only-left', { count: offer.lowStock })}</div>
       ) : null}

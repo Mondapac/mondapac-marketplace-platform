@@ -8,6 +8,7 @@ import type {
   BuyerDiscount,
   CartQuote,
   CodeRefusal,
+  LinePackDate,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteLine,
@@ -58,6 +59,8 @@ export class FakePromotions implements PromotionsFacade {
   readonly quotes: { context: CallContext; request: QuoteRequest }[] = [];
   readonly redeems: { context: CallContext; request: RedeemRequest }[] = [];
   lineDiscount: (line: QuoteLine) => FakeLineDiscount | null = () => null;
+  /** The units a near-expiry sale sells of a line, with the date on their pack. */
+  packDate: (line: QuoteLine) => Omit<LinePackDate, 'lineId'> | null = () => null;
   shippingDiscount: (charge: QuoteShipping) => bigint = () => 0n;
   /** Why the fake discounts a delivery (only asked when it does). */
   shippingReason: (charge: QuoteShipping) => FreeDeliveryReason = () => 'threshold';
@@ -295,6 +298,10 @@ export class FakePromotions implements PromotionsFacade {
       },
       gifts: [],
       giftOffers: [],
+      packDates: request.lines.flatMap((line) => {
+        const found = this.packDate(line);
+        return found === null ? [] : [{ lineId: line.id, ...found }];
+      }),
       enabled: this.enabled,
       codeRefusal:
         request.code === null || codeApplies

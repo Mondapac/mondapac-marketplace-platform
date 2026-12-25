@@ -2959,5 +2959,12 @@
     "cost": "{amount} a month",
     "cost-parts": "{fee} fee and {rate} commission",
     "calculator-note": "Commission is on the item price without GST."
+  },
+  "pack-date": {
+    "USE_BY": "Use by {date}",
+    "BEST_BEFORE": "Best before {date}",
+    "some-USE_BY": "{units} of {total}: use by {date}",
+    "some-BEST_BEFORE": "{units} of {total}: best before {date}",
+    "limited": "Limited number at this price"
   }
 }

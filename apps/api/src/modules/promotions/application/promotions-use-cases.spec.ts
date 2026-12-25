@@ -33,6 +33,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   type FakeGoodsGroups,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -3164,7 +3165,22 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await own({ endsAt: ends.toString() });
       const answer = await ask();
       expect([...answer.entries()]).toEqual([
-        [`${unit(1).offerId}/${unit(1).variantId}`, { price: money(900n, currency), endsAt: ends }],
+        [
+          `${unit(1).offerId}/${unit(1).variantId}`,
+          { price: money(900n, currency), endsAt: ends, packDate: null },
+        ],
+      ]);
+    });
+
+    it('says the date on the pack of a near-expiry sale, and is gone with its switch (PR 2.4)', async () => {
+      const id = await own({ endsAt: T0.add({ hours: 24 }).toString() });
+      const packDate = { kind: 'BEST_BEFORE', date: '2026-12-31' } as const;
+      change(id, { type: 'FLASH_SALE', flashUnitLimit: 3, flashTimeZone: 'UTC', packDate });
+      flashSales.sold = new Map([[id, 0]]);
+      expect((await ask()).size).toBe(0);
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      expect([...(await ask()).values()]).toMatchObject([
+        { price: money(900n, currency), packDate },
       ]);
     });
 

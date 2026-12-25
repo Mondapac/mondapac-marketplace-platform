@@ -187,6 +187,47 @@ describe.each(TEST_MARKETS)(
         ).toBeNull();
       });
 
+      it('reads when an account last ordered from each seller, in its Market only (PR 2.4)', async () => {
+        const alice = await customer(market, 'Alice');
+        const bob = await customer(market, 'Bob');
+        const [shop, rival, followed] = [
+          ids.next<'Seller'>(),
+          ids.next<'Seller'>(),
+          ids.next<'Seller'>(),
+        ];
+        const long = T0.subtract({ hours: 24 * 9 });
+        await inUnit(market, async () => {
+          await customers.upsert(
+            market,
+            entry(shop, alice, { lastOrderAt: long }),
+            'RATE-0001',
+            T0,
+          );
+          await customers.upsert(market, entry(rival, alice, { lastOrderAt: T0 }), 'RATE-0002', T0);
+          // Only a follower: never ordered there.
+          await customers.upsert(
+            market,
+            entry(followed, alice, { orderCount: 0, follower: true }),
+            'RATE-0003',
+            T0,
+          );
+        });
+        const read = async (target: MarketContext, account: Id<'Account'>) =>
+          new Map(
+            [...(await inUnit(target, () => customers.lastOrdersOfAccount(target, account)))].map(
+              ([sellerId, at]) => [sellerId, at.toString()],
+            ),
+          );
+        expect(await read(market, alice)).toEqual(
+          new Map([
+            [shop, long.toString()],
+            [rival, T0.toString()],
+          ]),
+        );
+        expect(await read(market, bob)).toEqual(new Map());
+        expect(await read(other, alice)).toEqual(new Map());
+      });
+
       it('refuses a row without a directory row, a bad code and a row with no relation', async () => {
         const shop = ids.next<'Seller'>();
         const ghost = ids.next<'Account'>();

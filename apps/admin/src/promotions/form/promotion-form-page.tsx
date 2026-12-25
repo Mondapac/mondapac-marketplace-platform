@@ -24,6 +24,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
+import { formatDay } from '../../catalog/product-form/certificate-types.ts';
 import { localToInstant } from '../../content/slides/zone-time.ts';
 import type { CustomerGroup, CustomerGroupsAnswer } from '../../customers/groups-types.ts';
 import { bpsOf } from '../../promotions-settings/form.ts';
@@ -291,6 +292,7 @@ export function PromotionFormPage({
     money,
     percent,
     hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
   };
   const when = (local: string) => {
     const instant = localToInstant(local, zone);

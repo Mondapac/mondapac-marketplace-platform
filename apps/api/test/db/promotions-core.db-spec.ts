@@ -717,7 +717,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
 
       const now = await prices();
       expect(now.ok && [...now.value]).toEqual([
-        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null }],
+        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null, packDate: null }],
       ]);
       const lines = units.map(({ offerId, productId, price }) => ({
         id: offerId,

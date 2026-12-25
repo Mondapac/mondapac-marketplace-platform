@@ -363,7 +363,16 @@ describe.each([
       const onSale = await run({});
       expect(onSale.ok && onSale.value.items.map((i) => [i.price?.from.amount, i.sale])).toEqual([
         [900n, null],
-        [500n, { from: { amount: 400n, currency }, varies: true, was: null, endsAt: null }],
+        [
+          500n,
+          {
+            from: { amount: 400n, currency },
+            varies: true,
+            was: null,
+            endsAt: null,
+            packDate: null,
+          },
+        ],
       ]);
       expect(sales.asked[0]?.units.map((asked) => asked.variantId)).toEqual([1, 2, 3].map(variant));
     });
@@ -818,6 +827,7 @@ describe.each([
               varies: false,
               was: { amount: 1000n, currency },
               endsAt: ENDS,
+              packDate: null,
             },
           ],
           [800n, null],

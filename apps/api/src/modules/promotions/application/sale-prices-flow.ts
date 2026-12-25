@@ -125,7 +125,11 @@ function salePriceOf(
   );
   const amount = unit.price.amount - best.discount;
   return kept && amount > 0n
-    ? { price: money(amount, settings.currency), endsAt: stopsAt(sale, now) }
+    ? {
+        price: money(amount, settings.currency),
+        endsAt: stopsAt(sale, now),
+        packDate: sale.packDate,
+      }
     : null;
 }
 

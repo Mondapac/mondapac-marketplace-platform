@@ -2205,7 +2205,9 @@ const marketSchema = z
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
      * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
-     * purchase may be made and are given; off also stops the ones that exist. `firstOrder`: the first-order discount an admin
+     * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
+     * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
+     * and returning customers, and for its flash sales with a use-by or best-before date. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate
@@ -2241,6 +2243,8 @@ const marketSchema = z
         }),
         gstRulingConfirmed: z.boolean(),
         giftWithPurchase: z.boolean().optional(),
+        shopCustomerGroups: z.boolean().optional(),
+        nearExpirySale: z.boolean().optional(),
         maxActivePromotionsPerSeller: z.number().int().min(1).max(10000),
         batchCodes: z
           .strictObject({

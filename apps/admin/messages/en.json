@@ -34650,7 +34650,9 @@
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
         "MANUAL_GROUP": "{discount} for the customers of a customer group.",
-        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link."
+        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
+        "SELLER_NEW": "{discount} the customer’s first order from this store.",
+        "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
       },
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
@@ -34673,6 +34675,8 @@
       "pays-seller": "Seller",
       "pays-shared": "Platform {platform}, sellers {sellers}",
       "label": {
+        "USE_BY": "Use by",
+        "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
         "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",

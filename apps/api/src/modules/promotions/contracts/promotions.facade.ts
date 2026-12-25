@@ -2,9 +2,11 @@ import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-
 import type { AccessDenied } from '../../../platform/authz';
 import type { CalculationOutput } from '../domain/calculation/types';
 import type { GiftState } from '../domain/calculation/gift-offers';
+import type { PackDate } from '../domain/pack-date';
 import type { DiscountSummary } from '../domain/redemption';
 
 export type { GiftState } from '../domain/calculation/gift-offers';
+export type { PackDate, PackDateKind } from '../domain/pack-date';
 export type { DiscountSummary } from '../domain/redemption';
 
 /** What a public page may point at: the Market's first-order discount, or one promotion by id. */
@@ -112,6 +114,11 @@ export const saleUnitKeyOf = (unit: Pick<SaleUnit, 'offerId' | 'variantId'>): st
 export interface SalePrice {
   readonly price: Money;
   readonly endsAt: Temporal.Instant | null;
+  /**
+   * The use-by or best-before date of the units at this price (a near-expiry sale); null for any other
+   * sale. A page that shows the price shows it too.
+   */
+  readonly packDate: PackDate | null;
 }
 
 /** A line of a cart nobody is known for ({@link PromotionsFacade.automaticDiscount}). */
@@ -223,6 +230,15 @@ export interface GiftOffer {
   readonly selectedGoods: boolean;
 }
 
+/** Units of a line that a near-expiry sale sells: the buyer is told the date before paying. */
+export interface LinePackDate {
+  /** The caller's {@link QuoteLine} id. */
+  readonly lineId: string;
+  /** How many of the line's units have this date; the others are ordinary stock. */
+  readonly units: number;
+  readonly packDate: PackDate;
+}
+
 /** The answer of {@link PromotionsFacade.quote}: the calculation, and what the buyer is told. */
 export interface CartQuote extends QuoteResult {
   /** Null without a code and for a code that applies. */
@@ -235,6 +251,8 @@ export interface CartQuote extends QuoteResult {
    * one is in stock is on its page, not here.
    */
   readonly giftOffers: readonly GiftOffer[];
+  /** The units sold with a use-by or best-before date; a line has at most one entry. */
+  readonly packDates: readonly LinePackDate[];
 }
 
 export type PromotionsFacadeFailure =

@@ -53,6 +53,10 @@ const views = [
   ['form-hours', 'form&type=CART_DISCOUNT', 'You receive', hours, true],
   ['form-hours-errors', 'form&type=CART_DISCOUNT', 'You receive', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'You receive', async () => undefined, true],
+  ['form-near-expiry', 'form&type=NEAR_EXPIRY_SALE', 'You receive', nearExpiry, true],
+  ['form-near-expiry-errors', 'form&type=NEAR_EXPIRY_SALE', 'You receive', create, true],
+  ['form-new-customers', 'form&type=NEW_CUSTOMERS', 'You receive', async () => undefined, true],
+  ['form-returning', 'form&type=RETURNING_CUSTOMERS', 'You receive', async () => undefined, true],
   ['form-gift', 'form&type=GIFT_WITH_PURCHASE', 'You receive', async () => undefined, true],
   ['form-gift-errors', 'form&type=GIFT_WITH_PURCHASE', 'You receive', create, true],
   ['form-bundle', 'edit', 'Units of Raw honey 500 g', async () => undefined, true],
@@ -70,6 +74,11 @@ async function filled(page) {
   await page.getByRole('textbox', { name: 'Units', exact: true }).fill('2');
   await page.getByRole('button', { name: 'Show what I receive' }).click();
   await page.getByText('Buyer pays').waitFor();
+}
+async function nearExpiry(page) {
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Last yoghurts of the week');
+  await field(page, 'Percentage off (%)').fill('40');
+  await page.getByLabel('Date', { exact: true }).fill('2027-01-08');
 }
 async function create(page) {
   await page.getByRole('button', { name: 'Create discount' }).click();

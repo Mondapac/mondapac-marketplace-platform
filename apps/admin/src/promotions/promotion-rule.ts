@@ -9,6 +9,8 @@ export interface RuleWords {
   readonly percent: (bps: number) => string;
   /** The hours and weekdays, with whose clock they are on. */
   readonly hours: (hours: WeeklyHours) => string;
+  /** A calendar date (`YYYY-MM-DD`). */
+  readonly day: (date: string) => string;
 }
 
 const isWhole = (reward: Reward): boolean => reward.kind === 'PERCENT' && reward.bps === 10_000;
@@ -101,6 +103,8 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   const { t, money, percent } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });
+  const packDate = promotion.flash?.packDate ?? null;
+  if (packDate !== null) add(packDate.kind, words.day(packDate.date));
   if (promotion.hours !== null) add('hours', words.hours(promotion.hours));
   if (promotion.type === 'GIFT_WITH_PURCHASE') {
     add('gift-price', money(promotion.reward.amountMinor ?? '0'));

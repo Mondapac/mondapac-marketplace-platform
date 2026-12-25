@@ -7,6 +7,7 @@ import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { isSwitchedOff } from './quote-flow';
 
 // Which stores have an offer of their own now (storefront sellers page, phase 3). Only what a buyer
 // gets without doing anything: no code, no customer group or follower audience, no wallet credit, no
@@ -46,6 +47,7 @@ export async function listStoreOffers(
         (record) =>
           record.code === null &&
           !record.testMode &&
+          !isSwitchedOff(record, settings.rules) &&
           record.currency === settings.currency &&
           record.zones.length === 0 &&
           !namesGoodsGroup(record) &&

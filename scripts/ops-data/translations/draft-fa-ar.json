@@ -4052,7 +4052,12 @@
         "account.club.rules.end",
         "ddc8cf8f2529",
         "وقتی یک سطح تمام می‌شود، خریدهای {count, plural, one {# روز} other {# روز}} گذشته را دوباره می‌بینیم و سطح شما می‌ماند، بالا می‌رود یا پایین می‌آید."
-      ]
+      ],
+      ["pack-date.USE_BY", "a24684530fc5", "مصرف تا {date}"],
+      ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "بهترین کیفیت تا {date}"],
+      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} عدد از {total}: مصرف تا {date}"],
+      ["pack-date.some-BEST_BEFORE", "faca2910e580", "{units} عدد از {total}: بهترین کیفیت تا {date}"],
+      ["pack-date.limited", "f51922bb5975", "تعداد محدود با این قیمت"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -7822,7 +7827,12 @@
         "account.club.rules.end",
         "ddc8cf8f2529",
         "عند انتهاء المستوى نراجع آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
-      ]
+      ],
+      ["pack-date.USE_BY", "a24684530fc5", "يُستهلك قبل نهاية {date}"],
+      ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "يُفضّل استهلاكه قبل {date}"],
+      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} من {total}: يُستهلك قبل نهاية {date}"],
+      ["pack-date.some-BEST_BEFORE", "faca2910e580", "{units} من {total}: يُفضّل استهلاكها قبل {date}"],
+      ["pack-date.limited", "f51922bb5975", "كمية محدودة بهذا السعر"]
     ]
   }
 }

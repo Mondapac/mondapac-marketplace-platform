@@ -41,6 +41,8 @@ import {
   SELLER_ORDER_VIEW_KEY,
   SellerOrderCustomers,
 } from './use-cases/seller-order-customers.use-case';
+import { ReadCustomerSellerLastOrders } from './use-cases/read-customer-seller-last-orders.use-case';
+import { ReadOwnSellerLastOrders } from './use-cases/read-own-seller-last-orders.use-case';
 import { SellerCustomersCodes } from './use-cases/seller-customers-codes.use-case';
 import { SellerCustomersExport } from './use-cases/seller-customers-export.use-case';
 import { SellerCustomersList } from './use-cases/seller-customers-list.use-case';
@@ -234,6 +236,8 @@ describe.each([
     orderCustomers: SellerOrderCustomers;
     adminList: AdminSellerCustomersList;
     summary: AdminSellerCustomersSummary;
+    lastOrders: ReadCustomerSellerLastOrders;
+    ownLastOrders: ReadOwnSellerLastOrders;
   };
   let n = 0;
   const sync = (accountId: Id<'Account'>) =>
@@ -295,6 +299,8 @@ describe.each([
       orderCustomers: new SellerOrderCustomers(gate, deps),
       adminList: new AdminSellerCustomersList(gate, deps),
       summary: new AdminSellerCustomersSummary(gate, deps),
+      lastOrders: new ReadCustomerSellerLastOrders(gate, deps),
+      ownLastOrders: new ReadOwnSellerLastOrders(gate, deps),
     };
     directory(ALICE, 'Maryam Rahimi');
     directory(BOB, 'Omar');
@@ -325,6 +331,94 @@ describe.each([
     peers.follows.set(ALICE, []);
     await sync(ALICE);
     expect(rows.rows.map((row) => row.sellerId)).toEqual([SHOP]);
+  });
+
+  describe('the last order with each seller', () => {
+    const customer = (accountId: Id<'Account'>) =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'customer',
+          accountId,
+          sessionId: id<'Session'>(0x63),
+          sellerId: null,
+        }),
+        'seller-customers-buyer-abcd',
+      );
+    /** What the account-wide read model says; the per-seller rows are synced by another delivery. */
+    const newestOrder = (accountId: Id<'Account'>, lastOrderAt: Temporal.Instant | null) =>
+      readModels.upsertStats(market, {
+        accountId,
+        firstOrderAt: lastOrderAt,
+        lastOrderAt,
+        orderCount: lastOrderAt === null ? 0 : 1,
+        spentMinor: 0n,
+        currency: null,
+        refundCount: 0,
+        refundedMinor: 0n,
+      });
+    const unknown = err({ code: 'customers.customer-unknown' });
+
+    it('answers null for a seller never ordered from, also for a follower', async () => {
+      peers.totals.set(ALICE, [bought(SHOP, 2, 4500n)]);
+      peers.follows.set(ALICE, [{ sellerId: RIVAL, followedAt: T0 }]);
+      await sync(ALICE);
+      await newestOrder(ALICE, T0.add({ hours: 2 }));
+      const expected = ok(
+        new Map([
+          [SHOP, T0.add({ hours: 2 })],
+          [RIVAL, null],
+        ]),
+      );
+      const sellerIds = [SHOP, RIVAL, SHOP];
+      expect(await uc.lastOrders.execute(system, { accountId: ALICE, sellerIds })).toEqual(
+        expected,
+      );
+      expect(await uc.ownLastOrders.execute(customer(ALICE), { sellerIds })).toEqual(expected);
+      // Never ordered anywhere, and known to have not.
+      await newestOrder(BOB, null);
+      expect(await uc.ownLastOrders.execute(customer(BOB), { sellerIds: [SHOP] })).toEqual(
+        ok(new Map([[SHOP, null]])),
+      );
+    });
+
+    it('does not say "never" for a customer it does not know or whose rows are behind', async () => {
+      const carol = id<'Account'>(0xc3);
+      const ask = (accountId: Id<'Account'>) =>
+        uc.lastOrders.execute(system, { accountId, sellerIds: [SHOP] });
+      expect(await ask(carol)).toEqual(unknown);
+      // The order is in the account's totals, its row at the seller is not written yet.
+      await newestOrder(ALICE, T0);
+      expect(await ask(ALICE)).toEqual(unknown);
+      peers.totals.set(ALICE, [bought(RIVAL, 1, 900n)]);
+      await sync(ALICE);
+      await newestOrder(ALICE, T0.add({ hours: 5 }));
+      expect(await ask(ALICE)).toEqual(unknown);
+    });
+
+    it('keeps the Markets apart and refuses other callers and bad questions', async () => {
+      peers.totals.set(ALICE, [bought(SHOP, 1, 900n)]);
+      await sync(ALICE);
+      directory(ALICE, 'Maryam', other);
+      expect(
+        await uc.lastOrders.execute(testCallContext(other, 'system'), {
+          accountId: ALICE,
+          sellerIds: [SHOP],
+        }),
+      ).toEqual(ok(new Map([[SHOP, null]])));
+      for (const context of [customer(ALICE), seller(SHOP), admin]) {
+        const asked = await uc.lastOrders.execute(context, { accountId: ALICE, sellerIds: [SHOP] });
+        expect(asked.ok).toBe(false);
+      }
+      for (const context of [system, seller(SHOP), admin]) {
+        expect((await uc.ownLastOrders.execute(context, { sellerIds: [SHOP] })).ok).toBe(false);
+      }
+      for (const sellerIds of [[], ['no-id'], Array.from({ length: 101 }, () => SHOP)]) {
+        expect(await uc.lastOrders.execute(system, { accountId: ALICE, sellerIds })).toEqual(
+          err({ code: 'validation.failed' }),
+        );
+      }
+    });
   });
 
   it('draws again when a code is taken at the seller', async () => {

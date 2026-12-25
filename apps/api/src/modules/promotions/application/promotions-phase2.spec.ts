@@ -31,6 +31,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   withGifts,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -547,6 +548,69 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       expect(weak.lines[0]!.allocations.map((a) => [a.promotionId, a.amount])).toEqual([
         [free.id, 1000n],
       ]);
+    });
+  });
+
+  describe('near-expiry sale (marketing plan PR 2.4)', () => {
+    const fields = (result: { ok: boolean; error?: unknown }) =>
+      (result.error as { fields: { path: string; code: string }[] }).fields.map(
+        (f) => `${f.path}:${f.code}`,
+      );
+    const PACK = { kind: 'USE_BY', date: '2026-10-25' };
+    const nearExpiry = (packDate: unknown = PACK, extra: Record<string, unknown> = {}) =>
+      flash({ flash: { ...flash().flash, packDate }, ...extra });
+    beforeEach(() => {
+      deps = { ...deps, policy: withShopOffers(policy) };
+    });
+
+    it('tells the units of the cart that are sold with the date, and only those', async () => {
+      const made = await sellerCreate(nearExpiry());
+      expect(made.flash?.packDate).toEqual(PACK);
+      flashSales.sold = new Map([[made.id, 3]]);
+      // Limit 5, 3 sold: 2 of the 4 units have the sale price and the date.
+      const out = await quote(request([line(1, 1000n, 4), line(2, 1000n, 1)], { testMode: false }));
+      expect(out.totals.goodsDiscount).toBe(600n);
+      expect(out.packDates).toEqual([{ lineId: 'l1', units: 2, packDate: PACK }]);
+      flashSales.sold = new Map([[made.id, 5]]);
+      const sold = await quote(request([line(1, 1000n, 4)], { testMode: false }));
+      expect(sold.packDates).toEqual([]);
+    });
+
+    it('says no date where another sale has the units, or for a sale without one', async () => {
+      const made = await sellerCreate(nearExpiry());
+      const plain = await sellerCreate(flash({ reward: { kind: 'PERCENT', bps: 4000 } }));
+      flashSales.sold = new Map([
+        [made.id, 0],
+        [plain.id, 0],
+      ]);
+      const out = await quote(request([line(1, 1000n, 1)], { testMode: false }));
+      expect(out.totals.goodsDiscount).toBe(400n);
+      expect(out.packDates).toEqual([]);
+    });
+
+    it('never changes its date, and cannot be given one later', async () => {
+      const made = await sellerCreate(nearExpiry());
+      const edit = async (promotionId: string, body: Record<string, unknown>) => {
+        const result = await make(EditOwnPromotion).execute(seller(), { promotionId, ...body });
+        return result.ok ? result.value.flash?.packDate : fields(result);
+      };
+      expect(await edit(made.id, nearExpiry(PACK, { name: 'Last loaves' }))).toEqual(PACK);
+      expect(await edit(made.id, nearExpiry({ ...PACK, date: '2026-10-26' }))).toEqual([
+        'flash.packDate:immutable',
+      ]);
+      expect(await edit(made.id, flash())).toEqual(['flash.packDate:immutable']);
+      const plain = await sellerCreate(flash());
+      expect(await edit(plain.id, nearExpiry())).toEqual(['flash.packDate:immutable']);
+    });
+
+    it('stops with the switch of the Market, and is not made without it', async () => {
+      const made = await sellerCreate(nearExpiry());
+      flashSales.sold = new Map([[made.id, 0]]);
+      deps = { ...deps, policy };
+      const out = await quote(request([line(1, 1000n, 1)], { testMode: false }));
+      expect(out).toMatchObject({ applied: [], packDates: [] });
+      const refused = await make(CreateOwnPromotion).execute(seller(), nearExpiry());
+      expect(fields(refused)).toContain('flash.packDate:unavailable');
     });
   });
 

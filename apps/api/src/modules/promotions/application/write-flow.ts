@@ -25,6 +25,7 @@ import {
   type Owner,
   type PromotionRecord,
 } from '../domain/promotion';
+import { samePackDate } from '../domain/pack-date';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
@@ -343,6 +344,10 @@ export async function editPromotion(
     if (draft.type !== before.type) frozen.push({ path: 'type', code: 'immutable' });
     if (draft.funding !== before.funding) frozen.push({ path: 'funding', code: 'immutable' });
     if (draft.code !== before.code) frozen.push({ path: 'code', code: 'immutable' });
+    // Nor does the date on the pack: buyers were told it.
+    if (!samePackDate(draft.packDate, before.packDate)) {
+      frozen.push({ path: 'flash.packDate', code: 'immutable' });
+    }
     if (frozen.length > 0) return err(invalid(frozen));
     if (
       as === 'admin' &&

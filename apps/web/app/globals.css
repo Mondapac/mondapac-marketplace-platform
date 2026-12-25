@@ -2850,6 +2850,25 @@ html[data-tile-bg] .tile .photo {
   color: var(--sf-slate);
   overflow-wrap: anywhere;
 }
+/* The date on the pack of what a near-expiry sale sells: with the price and on a cart line. */
+.packd {
+  display: block;
+  color: var(--sf-warn-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+}
+.packd b {
+  display: block;
+  font: inherit;
+  font-weight: 700;
+}
+.packd small {
+  color: var(--sf-slate);
+  font-size: inherit;
+}
+.dn .packd {
+  grid-column: 1 / -1;
+}
 .pc .low {
   font-size: calc(12px * var(--fs));
   line-height: calc(16px * var(--fs));

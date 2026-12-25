@@ -1025,3 +1025,45 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
   back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an
   ended one.
+
+## New or returning customers of a store, and the near-expiry sale (marketing plan PR 2.4, 2026-12-25)
+
+Migration `20261225167000_promotions_shop_customers_near_expiry` (two segment kinds, columns
+`pack_date_kind` and `pack_date`, CHECKs). **Two switches of their own,** both absent (off) in
+Australia: Market config `promotions.shopCustomerGroups` and `promotions.nearExpirySale`. Off, the
+form does not offer the type, nobody can make one, a stored one gives nothing and nothing is asked
+about the customer.
+
+**New and returning customers.** Two more segments of `CUSTOMER_GROUP`, for sellers only and paid by
+the seller.
+
+- `SELLER_NEW`: the customer never had an order confirmed in this store. An order in another store
+  does not count. Always one use per customer.
+- `SELLER_RETURNING`: the last confirmed order in this store is at least `segmentMinDays` old. The form
+  starts with the Market's `customerGroupReturningDays` and one use per customer.
+- The fact is `sellerLastOrders` of the customers facade, read from `customers.seller_customers`, once
+  per quote, for the sellers that have such a discount and only for a signed-in customer. While the
+  read model is behind the customer's newest order the answer is "unknown" and the discount is not
+  given: fail closed, never a guess.
+- The buyer sees the amount off at checkout. Cards and store pages never show it, because the price is
+  not everyone's.
+
+**Near-expiry sale.** A seller's `FLASH_SALE` with `flash.packDate` (`USE_BY` or `BEST_BEFORE`, and the
+day). Code: `domain/pack-date.ts`.
+
+- Chosen products and a number of units, as every flash sale. The sale ends by the end of the day on the
+  pack, on the clock of the sale. One sale has one date.
+- The date cannot be changed after creation (use case, and no UPDATE grant): buyers were told it.
+- **The buyer sees the date wherever the sale price is** (cards, product page, showcases: `sale.packDate`
+  of the search reads) and on the cart and checkout line (`lines[].packDate` of the summary, with how
+  many of the units have it). Pay checks the total of the summary, so nobody pays the sale price
+  without a summary that carried the date.
+- **Before the switch goes on:** `FE-20261225-pack-date-on-order` (the order and the packing page do not
+  keep the date) and `FE-20261225-near-expiry-delivery-after-date` (an order can arrive after it).
+
+**Known limit.** A new account gets the first-order discount again
+(`FE-20261225-first-shop-order-new-account`). The admin's test cart does not know the two segments.
+
+**Deploy and roll back.** Switch on only when every API and worker node runs this version, API before
+panels and site: an older node skips the two segments but would sell a near-expiry sale without its
+date. To go back, switch both off or pause them, roll back the code only and keep the migration.

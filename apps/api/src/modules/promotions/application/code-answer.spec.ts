@@ -160,6 +160,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
       maxRepeatsPerOrder: null,
       flashUnitLimit: null,
       flashTimeZone: null,
+      packDate: null,
       segmentKind: null,
       segmentMinDays: null,
       segmentGroupId: null,
