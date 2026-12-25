@@ -10,6 +10,7 @@ import type { LegalDependencies } from './application/legal-dependencies';
 import { CONSENT_POLICY } from './application/ports/consent-policy';
 import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-consent.repository';
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
+import { ReadMarketingEmailAudience } from './application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
 import { ViewEmailPreferences } from './application/use-cases/view-email-preferences.use-case';
 import { WithdrawMarketingEmailByLink } from './application/use-cases/withdraw-marketing-email-by-link.use-case';
@@ -69,6 +70,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewEmailPreferences,
       SetEmailPreferences,
       MarketingEmailConsentOf,
+      ReadMarketingEmailAudience,
       WithdrawMarketingEmailByLink,
       // Customers management phase 2b: the admin's reads of one customer's consent.
       AdminCustomerConsent,
@@ -76,11 +78,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: LEGAL_FACADE,
-      inject: [MarketingEmailConsentOf, WithdrawMarketingEmailByLink],
+      inject: [MarketingEmailConsentOf, ReadMarketingEmailAudience, WithdrawMarketingEmailByLink],
       useFactory: (
         marketingEmailConsentOf: MarketingEmailConsentOf,
+        readMarketingEmailAudience: ReadMarketingEmailAudience,
         withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink,
-      ) => new LegalFacadeImplementation({ marketingEmailConsentOf, withdrawMarketingEmailByLink }),
+      ) =>
+        new LegalFacadeImplementation({
+          marketingEmailConsentOf,
+          readMarketingEmailAudience,
+          withdrawMarketingEmailByLink,
+        }),
     },
     {
       provide: CUSTOMER_CONSENT_FACADE,

@@ -48,3 +48,7 @@ export {
   type CustomersInvitedFacade,
   type InvitedCustomer,
 } from './account-sources';
+export {
+  CUSTOMER_GROUP_AUDIENCE_FACADE,
+  type CustomerGroupAudienceFacade,
+} from './customer-group-audience.facade';

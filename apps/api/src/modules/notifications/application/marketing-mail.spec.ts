@@ -54,6 +54,9 @@ class FakeLegal implements LegalFacade {
       ok({ granted: this.granted.has(`${context.market.marketId}|${accountId}`) }),
     );
   }
+  marketingEmailAudience() {
+    return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
+  }
   withdrawMarketingEmailByLink(context: CallContext, accountId: Id<'Account'>) {
     this.calls.push({ method: 'withdraw', actor: context.actor.kind });
     if (context.actor.kind !== 'anonymous')

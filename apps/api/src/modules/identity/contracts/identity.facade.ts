@@ -336,6 +336,14 @@ export interface IdentityFacade {
   ownOwnerEmail(context: CallContext): Promise<Result<string | null, AccessDenied>>;
 
   /**
+   * The calling platform admin's own sign-in address, its account active and its email verified;
+   * otherwise `null` (notifications: the sample of a campaign email goes to who asked for it).
+   * Rule `own-resources`; the account is the session's, never input, and an acting-as session is
+   * denied. Personal data: one mail is sent to it; never logged, stored or answered.
+   */
+  ownAdminEmail(context: CallContext): Promise<Result<string | null, AccessDenied>>;
+
+  /**
    * Whether `accountId` names an active customer account of `context.market`, for an admin flow
    * that writes to a customer's records (the wallet's admin credit, review S1). Ids only. An
    * unknown id, another population's (seller, admin), another Market's and a disabled account

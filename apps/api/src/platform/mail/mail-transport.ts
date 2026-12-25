@@ -41,6 +41,8 @@ export interface MailMessage {
   readonly listUnsubscribe?: string;
   /** A marketing mail's topic, the label of its pill (`cart` when absent). */
   readonly marketingTopic?: MarketingTopic;
+  /** The language of the text when it is not the Market's: `lang` and direction of the HTML part. */
+  readonly language?: string;
 }
 
 /**

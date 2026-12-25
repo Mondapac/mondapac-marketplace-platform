@@ -7,6 +7,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { MarketingEmailConsentOf } from '../../src/modules/legal/application/use-cases/marketing-email-consent-of.use-case';
+import { ReadMarketingEmailAudience } from '../../src/modules/legal/application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from '../../src/modules/legal/application/use-cases/set-email-preferences.use-case';
 import { WithdrawMarketingEmailByLink } from '../../src/modules/legal/application/use-cases/withdraw-marketing-email-by-link.use-case';
 import { PrismaMarketingConsentRepository } from '../../src/modules/legal/infrastructure/prisma-marketing-consent.repository';
@@ -199,6 +200,60 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
       { granted: true, kinds: ['offers', 'news'], wording: 'kinds-1' },
       { granted: false, kinds: null, wording: null },
     ]);
+  });
+
+  it('pages the customers who agree to a kind now, by id, for the system only', async () => {
+    const set = new SetEmailPreferences(gate, deps());
+    const audience = new ReadMarketingEmailAudience(gate, deps());
+    const people = Array.from({ length: 5 }, () => ids.next<'Account'>()).sort();
+    const [both, news, all, withdrawn, never] = people as [
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+    ];
+    const kinds = (accountId: Id<'Account'>, chosen: object) =>
+      set.execute(customer(market, accountId), { kinds: chosen, wording: 'kinds-1' });
+    await kinds(both, { offers: true, news: true });
+    await kinds(news, { news: true });
+    await set.execute(customer(market, all), { marketing: true, source: 'sign-up' });
+    await kinds(withdrawn, { offers: true });
+    clock.advance(Temporal.Duration.from({ seconds: 1 }));
+    await set.execute(customer(market, withdrawn), { marketing: false });
+    await set.execute(customer(market, never), { marketing: false });
+    // Another Market's customer never counts, whatever the id.
+    const foreign = ids.next<'Account'>();
+    await set.execute(customer(other, foreign), { marketing: true, source: 'sign-up' });
+
+    const found = async (kind: 'offers' | 'news', limit: number) => {
+      const seen: Id<'Account'>[] = [];
+      let after: Id<'Account'> | null = null;
+      do {
+        const page = await audience.execute(testCallContext(market, 'system'), {
+          kind,
+          after,
+          limit,
+        });
+        if (!page.ok) throw new Error('refused');
+        expect(page.value.accountIds.length).toBeLessThanOrEqual(limit);
+        seen.push(...page.value.accountIds);
+        after = page.value.nextAfter;
+      } while (after !== null);
+      expect(seen).toEqual([...new Set(seen)].sort());
+      expect(seen).not.toContain(foreign);
+      return seen.filter((one) => people.includes(one));
+    };
+    for (const limit of [2, 500]) {
+      expect(await found('offers', limit)).toEqual([both, all]);
+      expect(await found('news', limit)).toEqual([both, news, all]);
+    }
+    const asCustomer = await audience.execute(customer(market, both), {
+      kind: 'offers',
+      after: null,
+      limit: 5,
+    });
+    expect(asCustomer.ok).toBe(false);
   });
 
   it('keeps both kinds when two pages of one customer save at the same time', async () => {

@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  GrantedConsent,
   MarketingConsentChange,
   MarketingConsentRecord,
   MarketingConsentRepository,
@@ -62,6 +63,31 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
       changedAt: toInstant(row.changedAt),
       createdAt: toInstant(row.createdAt),
     };
+  }
+
+  async grantedPage(
+    market: MarketContext,
+    channel: MarketingChannel,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly GrantedConsent[]> {
+    const rows = await this.prisma.tx(market).legalMarketingConsent.findMany({
+      where: {
+        marketId: market.marketId,
+        channel,
+        granted: true,
+        ...(after === null ? {} : { accountId: { gt: after } }),
+      },
+      select: { accountId: true, granted: true, source: true, kinds: true, wording: true },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      accountId: row.accountId as Id<'Account'>,
+      granted: row.granted,
+      source: row.source as ConsentSource,
+      kinds: agreedOf(row).kinds,
+    }));
   }
 
   async changesOf(

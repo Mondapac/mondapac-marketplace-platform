@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-email-extra-sales",
+  "area": "admin",
+  "title": "Show the extra sales of a campaign email against the held-out part",
+  "desc": "The held-out customers are chosen and counted. Their orders are not compared with those who got the email. The rows are kept 90 days, so the comparison must be made in that time.",
+  "src": "docs/modules/marketing/campaign-emails.md (marketing plan PR 5.3)",
+  "date": "2026-12-25",
+  "trig": "when the first campaign email was sent to at least a few thousand customers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

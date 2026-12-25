@@ -239,6 +239,21 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     });
   }
 
+  async membersAmong(
+    market: MarketContext,
+    groupId: Id<'CustomerGroup'>,
+    accountIds: readonly Id<'Account'>[],
+    now: Temporal.Instant,
+  ): ReturnType<CustomerGroupRepository['membersAmong']> {
+    const group = this.groups.get(key(market, groupId));
+    if (group === undefined) return null;
+    const members: Id<'Account'>[] = [];
+    for (const accountId of accountIds) {
+      if ((await this.isMember(market, groupId, accountId, now))?.member) members.push(accountId);
+    }
+    return { accountIds: members, archived: group.archivedAt !== null, version: group.version };
+  }
+
   /** What the erasure does: drops the account from every group of the Market. */
   forget(market: MarketContext, accountId: Id<'Account'>): void {
     for (const [k, set] of this.members)

@@ -237,6 +237,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     const facade = new LegalFacadeImplementation({
       marketingEmailConsentOf: uc.consentOf,
       withdrawMarketingEmailByLink: uc.withdraw,
+      readMarketingEmailAudience: undefined as never,
     });
     await uc.set.execute(alice, { marketing: true });
     expect(await facade.marketingEmailConsentOf(system, ALICE, 'offers')).toEqual({

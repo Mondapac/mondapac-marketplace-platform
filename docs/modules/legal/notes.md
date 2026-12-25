@@ -116,9 +116,10 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 
 ### Before the first real send (marketing PR 5.3)
 
-- A `legal` read that lists the accounts holding a kind, with its index; at most two marketing mails a
-  week and none from 20:00 to 09:00 in the Market's zone (these two are built:
-  docs/modules/notifications/marketing-mail-limits.md).
+- Built: at most two marketing mails a week and none from 20:00 to 09:00 in the Market's zone
+  (docs/modules/notifications/marketing-mail-limits.md), and `marketingEmailAudience` (rule `system`),
+  which pages the accounts that agree to a kind now, by account id on the unique key of
+  `marketing_consents`. Ids only; the send asks for each account's consent again.
 - While the switch is off, a customer who only ticked the sign-up box sees the one switch on, and its
   text also names cart reminders and review invitations, which that consent does not cover. Nobody
   gets a mail without consent, but the text says too much: switch the kinds on before the send, or
