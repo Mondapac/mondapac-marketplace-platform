@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-admin-system-page-titles",
+  "area": "content",
+  "title": "نام خوانای صفحه‌های سیستمی ذخیره‌نشده در فهرست صفحه‌ها",
+  "desc": "در ادمین، Content > Pages صفحه‌های سیستمی را که هنوز ذخیره نشده‌اند با کلیدشان نشان می‌دهد (مثل cookies و privacy)، نه با نامشان (Cookie policy). نام از PAGE_TITLES گرفته شود.",
+  "src": "PR 0.5b ترجمه (Reza)",
+  "date": "2026-12-25",
+  "trig": "وقتی فهرست Content > Pages دوباره تغییر می‌کند",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -53,3 +53,7 @@ connected accounts from Stripe at that moment and compares the `fingerprint` of 
 accounts; one shared account is `same`. No fingerprint is stored, logged or returned. A shop without
 a connected account, an account Stripe refuses or a list that is not complete or holds a debit card is `unknown`, never
 `different`. Stripe not answering is `payments.unavailable`, and the caller asks again later.
+
+`payoutAccountChange` (use case `payments.payout-account-change`, rule `system`; PR 3.6) says yes or no to
+two questions about one shop, from the stored history: did it change its account after a moment, and does
+the waiting time after a change still run. The first account a shop connects is no change.

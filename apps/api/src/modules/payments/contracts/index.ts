@@ -4,6 +4,7 @@ export { PAYMENTS_FACADE } from './payments.facade';
 export {
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   type PaymentsAccountMatchFacade,
+  type PayoutAccountChange,
   type PayoutAccountMatch,
   type PayoutAccountMatchFailure,
 } from './payments-account-match.facade';

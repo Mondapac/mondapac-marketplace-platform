@@ -268,6 +268,12 @@ export interface ReferralRepository {
     promotionId: Id<'Promotion'>,
     status: ReferralStatus,
   ): Promise<number>;
+  /** A referrer's referrals under any promotion that came to an order, newest first. */
+  listOrderedByReferrer(
+    market: MarketContext,
+    referrerAccountId: Id<'Account'>,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]>;
   /** A referrer's referrals, newest first. */
   listByReferrer(
     market: MarketContext,

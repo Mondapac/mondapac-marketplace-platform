@@ -38,6 +38,9 @@ const scoped = (market: MarketContext, id: string) => `${market.marketId}:${id}`
 
 /** A ledger keyed by Market, insert-only with the real unique key (NULLS NOT DISTINCT). */
 export class MarketLedger implements LedgerRepository {
+  recordPlatformBorne(): Promise<void> {
+    return Promise.resolve();
+  }
   readonly rows = new Map<string, LedgerEntry[]>();
   private of(market: MarketContext): LedgerEntry[] {
     let rows = this.rows.get(market.marketId);
@@ -159,6 +162,18 @@ export class MemoryDisputes implements DisputeRepository {
         .filter((d) => d.market === market.marketId && d.decision.sellerId === sellerId)
         .map((d) => d.decision),
     );
+  }
+  sellerOrdersDecidedSince(market: MarketContext, since: Temporal.Instant, limit: number) {
+    const ids = this.decisions
+      .filter(
+        (d) =>
+          d.market === market.marketId &&
+          Temporal.Instant.compare(d.decision.decidedAt, since) >= 0,
+      )
+      .sort((a, b) => Temporal.Instant.compare(b.decision.decidedAt, a.decision.decidedAt))
+      .slice(0, limit)
+      .map((d) => d.decision.sellerOrderId);
+    return Promise.resolve([...new Set(ids)]);
   }
   sellerFaultDecisionTimes(
     market: MarketContext,

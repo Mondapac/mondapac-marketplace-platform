@@ -73,6 +73,8 @@ export class PrismaAppearanceLookStore implements AppearanceLookStore {
         fa: row.fontFa,
         ar: row.fontAr,
       },
+      languagePicker: row.languagePicker,
+      pickerLanguages: row.pickerLanguages,
     };
     return {
       version: row.version,
@@ -102,6 +104,8 @@ export class PrismaAppearanceLookStore implements AppearanceLookStore {
           fontEnBody: l.fonts.enBody,
           fontFa: l.fonts.fa,
           fontAr: l.fonts.ar,
+          languagePicker: l.languagePicker,
+          pickerLanguages: [...l.pickerLanguages],
           changedAt: toDate(record.changedAt),
           changedBy: record.changedBy,
         },

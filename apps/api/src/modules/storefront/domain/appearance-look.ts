@@ -1,6 +1,7 @@
 // The look of the buyer site that an admin sets in the Appearance tab (john 16 Dec 2026, design v2):
 // the palettes (4 built in, up to 8 of the admin's own), which palette is the default and which ones
-// buyers may pick in Personalization, the corner shape, the base text size and the fonts. Code only:
+// buyers may pick in Personalization, the corner shape, the base text size, the fonts and the language
+// picker of the store header. Code only:
 // the colours are validated here (hex, and a readability gate) so a saved palette is always readable.
 
 /** The six colour roles of a palette, with the storefront tokens they fill. */
@@ -230,6 +231,31 @@ export interface AppearanceLook {
   readonly corners: CornerStyle;
   readonly textSize: TextSizeStep;
   readonly fonts: FontChoices;
+  /** The store header shows a language picker (ADR-0068 decision 8). */
+  readonly languagePicker: boolean;
+  /**
+   * The languages an admin ticked for the picker, besides the Market's default (always shown). A
+   * language that is turned off keeps its tick and counts again once it is published again.
+   */
+  readonly pickerLanguages: readonly string[];
+}
+
+/** The most languages the picker's list holds (the column CHECK has the same bound). */
+export const MAX_PICKER_LANGUAGES = 50;
+
+/**
+ * The languages the store header offers: the Market's default first, then the ticked ones that are
+ * published now. Empty (no picker) while it is off or only the default is left.
+ */
+export function offeredLanguages(
+  look: Pick<AppearanceLook, 'languagePicker' | 'pickerLanguages'>,
+  published: readonly string[],
+): readonly string[] {
+  if (!look.languagePicker) return [];
+  const offered = published.filter(
+    (code, index) => index === 0 || look.pickerLanguages.includes(code),
+  );
+  return offered.length > 1 ? offered : [];
 }
 
 /** The look before the first admin change: exactly what the site shows today. */
@@ -241,10 +267,12 @@ export const DEFAULT_LOOK: AppearanceLook = Object.freeze({
   corners: 'soft',
   textSize: 'standard',
   fonts: Object.freeze({ enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' }),
+  languagePicker: false,
+  pickerLanguages: Object.freeze([]),
 });
 
 /** The sections of the look that differ between two versions (for the audit trail). */
-export const LOOK_SECTIONS = ['colours', 'shape', 'fonts'] as const;
+export const LOOK_SECTIONS = ['colours', 'shape', 'fonts', 'header'] as const;
 export type LookSection = (typeof LOOK_SECTIONS)[number];
 
 export function changedSections(before: AppearanceLook, after: AppearanceLook): LookSection[] {
@@ -259,5 +287,11 @@ export function changedSections(before: AppearanceLook, after: AppearanceLook): 
   }
   if (before.corners !== after.corners || before.textSize !== after.textSize) changed.push('shape');
   if (JSON.stringify(before.fonts) !== JSON.stringify(after.fonts)) changed.push('fonts');
+  if (
+    before.languagePicker !== after.languagePicker ||
+    JSON.stringify(before.pickerLanguages) !== JSON.stringify(after.pickerLanguages)
+  ) {
+    changed.push('header');
+  }
   return changed;
 }

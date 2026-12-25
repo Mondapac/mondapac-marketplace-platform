@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-translations-new-claim-filter",
+  "area": "admin",
+  "title": "Filter the Translations list by new claim word",
+  "desc": "A panel text whose translation holds a claim word the English does not have is saved with a warning. When the text needs no second person it is Done at once, and only the note on its row tells. Add a filter to the Translations page that shows these rows.",
+  "src": "Reviews of translation plan 0.2 (panel texts in the key list)",
+  "date": "2026-12-25",
+  "trig": "Before the first panel language is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}

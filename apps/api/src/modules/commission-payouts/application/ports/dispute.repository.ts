@@ -75,6 +75,13 @@ export interface DisputeRepository {
     sellerId: Id<'Seller'>,
   ): Promise<readonly DisputeDecision[]>;
 
+  /** The seller orders with a decision taken at or after `since`, the newest first, each once. */
+  sellerOrdersDecidedSince(
+    market: MarketContext,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly Id<'SellerOrder'>[]>;
+
   /**
    * When each seller-fault decision of the seller was taken inside `[from, to)`: the decisions
    * where the seller bears the loss and no later decision reverses them (a reinstated chargeback

@@ -215,6 +215,16 @@ export class PrismaDisputeRepository implements DisputeRepository {
     return rows.map(toDecision);
   }
 
+  async sellerOrdersDecidedSince(market: MarketContext, since: Temporal.Instant, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsDisputeDecision.findMany({
+      where: { marketId: market.marketId, decidedAt: { gte: toDate(since) } },
+      orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: { sellerOrderId: true },
+    });
+    return [...new Set(rows.map((row) => row.sellerOrderId as Id<'SellerOrder'>))];
+  }
+
   async sellerFaultDecisionTimes(
     market: MarketContext,
     sellerId: Id<'Seller'>,

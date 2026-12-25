@@ -516,7 +516,9 @@ function ConsentBlock({
                 >
                   <span className="flex flex-col">
                     <span className="font-medium">
-                      {state.channel === 'email' ? t('channel.email') : state.channel}
+                      {state.channel === 'email' || state.channel === 'push'
+                        ? t(`channel.${state.channel}`)
+                        : state.channel}
                     </span>
                     <span className="text-sm text-fg-muted">
                       {state.changedAt === null

@@ -19,6 +19,7 @@ const CONTRACT: Record<keyof OpenLayers, [holds: boolean, closes: boolean, cover
   login: [true, true, true],
   account: [true, true, true],
   deliver: [true, true, true],
+  language: [true, true, false],
   dialog: [true, true, true],
   pageWindow: [true, true, false],
   assistant: [true, true, false],

@@ -21,6 +21,11 @@ export class TranslationGroupRowBody {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) updatedAt!: string | null;
   @ApiProperty() mine!: boolean;
   @ApiProperty() approvableByYou!: boolean;
+  @ApiProperty({
+    description:
+      'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',
+  })
+  newClaim!: boolean;
 }
 
 export class TranslationGroupPageBody {
@@ -51,7 +56,9 @@ export class TranslatableLanguageBody {
   @ApiProperty() nativeName!: string;
   @ApiProperty({ enum: ['ltr', 'rtl'] }) direction!: string;
   @ApiProperty({ enum: ['draft', 'published', 'turned-off'] }) state!: string;
-  @ApiProperty({ description: 'Whole percent of the active keys that are Reviewed' })
+  @ApiProperty({
+    description: 'Whole percent of the active site, mail and page keys that are Reviewed',
+  })
   percent!: number;
 }
 

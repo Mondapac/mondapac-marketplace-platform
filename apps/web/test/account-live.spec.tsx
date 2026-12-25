@@ -148,16 +148,18 @@ function renderLive(
     ...extra,
     ...(passwordSet === undefined ? {} : { passwordSet }),
   };
-  return render(
+  const tree = (content: ReactNode) => (
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live={live} initialCustomer={live ? null : sample.customer}>
         <Header delivery={{ label: 'Kedron 4031' }} />
         <main>
-          <AccountArea source={source}>{children}</AccountArea>
+          <AccountArea source={source}>{content}</AccountArea>
         </main>
       </StoreProvider>
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
+  const view = render(tree(children));
+  return { ...view, show: (content: ReactNode) => view.rerender(tree(content)) };
 }
 
 const main = () => screen.getByRole('main');
@@ -1243,6 +1245,47 @@ describe('settings', () => {
       expect(called('PUT', 'identity/customer/profile/language')).toHaveLength(2),
     );
     expect(called('PUT', 'identity/customer/profile/language')[1]?.body).toEqual({ locale: null });
+  });
+
+  it('starts at a language picked in the header before signing in, and saves it or English', async () => {
+    signedIn({ 'PUT identity/customer/profile/language': { status: 200 } });
+    renderLive(
+      <NextIntlClientProvider locale="fa-u-ca-gregory-nu-latn" messages={messages} timeZone="UTC">
+        <AccountSettings palette="B" textSize="auto" languages={['en', 'fa']} />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByLabelText('Full name');
+    const select = within(main()).getByRole<HTMLSelectElement>('combobox', {
+      name: 'Site language',
+    });
+    const save = () =>
+      within(main()).getByRole<HTMLButtonElement>('button', { name: 'Save language' });
+    expect(select.value).toBe('fa');
+    expect(save().disabled).toBe(false);
+    fireEvent.click(save());
+    await waitFor(() => expect(save().disabled).toBe(true));
+    fireEvent.change(select, { target: { value: 'en' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(called('PUT', 'identity/customer/profile/language').map((call) => call.body)).toEqual([
+        { locale: 'fa' },
+        { locale: null },
+      ]),
+    );
+  });
+
+  it('follows a language chosen in the store header while the page is open', async () => {
+    signedIn({});
+    const card = (language: string | null) => (
+      <AccountSettings palette="B" textSize="auto" languages={['en', 'fa']} language={language} />
+    );
+    const view = renderLive(card(null));
+    await screen.findByLabelText('Full name');
+    const select = () =>
+      within(main()).getByRole<HTMLSelectElement>('combobox', { name: 'Site language' });
+    expect(select().value).toBe('en');
+    view.show(card('fa'));
+    await waitFor(() => expect(select().value).toBe('fa'));
   });
 
   it('shows a refused save and puts the saved language back in the select', async () => {

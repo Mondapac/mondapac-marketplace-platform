@@ -56,6 +56,7 @@ export {
   type ContactEmailTarget,
   type CustomerAccountOfFailure,
   type CustomerAccountRef,
+  type CustomerOwnSellersFailure,
   type CustomerAccountSummary,
   type CustomerDirectoryRecord,
   type CustomerEmailChangeCancelFailure,

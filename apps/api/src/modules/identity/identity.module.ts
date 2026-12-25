@@ -253,6 +253,7 @@ import { NotifyAccessReviewers } from './application/use-cases/notify-access-rev
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { CustomerAccountIsOwn } from './application/use-cases/customer-account-is-own.use-case';
 import { OwnAccountReturned } from './application/use-cases/own-account-returned.use-case';
+import { CustomerOwnSellers } from './application/use-cases/customer-own-sellers.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
 import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { CustomerDirectoryPage } from './application/use-cases/customer-directory-page.use-case';
@@ -1610,6 +1611,10 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       accounts: true,
     }),
+    useCaseProvider(CustomerOwnSellers, {
+      unitOfWork: true,
+      accounts: true,
+    }),
     useCaseProvider(CustomerAccountsTiedToStaff, {
       unitOfWork: true,
       accounts: true,
@@ -2635,6 +2640,7 @@ function useCaseProvider<D, U>(
         CustomerDirectoryPage,
         CustomerAccountIsOwn,
         OwnAccountTiedToSeller,
+        CustomerOwnSellers,
         OwnAccountReturned,
         CustomerAccountsTiedToStaff,
         EraseCustomerAccount,
@@ -2679,6 +2685,7 @@ function useCaseProvider<D, U>(
         customerDirectoryPage: CustomerDirectoryPage,
         customerAccountIsOwn: CustomerAccountIsOwn,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
+        customerOwnSellers: CustomerOwnSellers,
         ownAccountReturned: OwnAccountReturned,
         customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
         eraseCustomerAccount: EraseCustomerAccount,
@@ -2723,6 +2730,7 @@ function useCaseProvider<D, U>(
           customerDirectoryPage,
           customerAccountIsOwn,
           ownAccountTiedToSeller,
+          customerOwnSellers,
           ownAccountReturned,
           customerAccountsTiedToStaff,
           eraseCustomerAccount,

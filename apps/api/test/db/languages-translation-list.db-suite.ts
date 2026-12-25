@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
-import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
+import { buildManifest, fingerprintOf, panelOfKey, type Manifest } from '@mondapac/translation-kit';
 import { Client } from 'pg';
 import type {
   TranslationKeyRecord,
@@ -14,6 +14,7 @@ import { SyncTranslationKeys } from '../../src/modules/languages/application/use
 import {
   KEY_KINDS,
   keyFacts,
+  SITE_KINDS,
   TRANSLATION_LIST_STATUSES,
   type KeyKind,
   type TranslationStatus,
@@ -80,14 +81,25 @@ const ENGLISH = [
   'Über',
 ] as const;
 const TEXTS = ['جستجو', 'پرداخت {amount}', 'ПОИСК', 'поиск', 'Suche', 'suche 100%', 'a_b'] as const;
-const AREAS = ['header', 'checkout', 'identity.mail', 'page.help', 'legal.terms', 'home'] as const;
+const AREAS = [
+  'header',
+  'checkout',
+  'identity.mail',
+  'page.help',
+  'legal.terms',
+  'home',
+  'admin-panel.header',
+  'admin-panel.serviceAreas',
+  'seller-panel.home',
+] as const;
 
 const kindOf = (area: string): KeyKind =>
-  area.startsWith('page') || area.startsWith('legal')
+  panelOfKey(`${area}.x`) ??
+  (area.startsWith('page') || area.startsWith('legal')
     ? 'page'
     : area.startsWith('identity')
       ? 'email'
-      : 'site';
+      : 'site');
 
 export function describeTranslationListAtSize(): void {
   describe.each(TEST_MARKETS)('translation list and key sync at size in market %s', (code) => {
@@ -270,7 +282,7 @@ export function describeTranslationListAtSize(): void {
       });
 
       it('agree on every filter, alone and together', async () => {
-        for (const area of ['header', 'emails', 'page', 'legal', 'nowhere']) {
+        for (const area of ['header', 'emails', 'page', 'legal', 'serviceAreas', 'nowhere']) {
           await same({ ...ALL, area }, 'area:asc');
         }
         for (const kind of KEY_KINDS) {
@@ -355,7 +367,11 @@ export function describeTranslationListAtSize(): void {
         expect(await read(() => store.areas(market, 'fa'))).toEqual(
           await reference.areas(market, 'fa'),
         );
-        expect(await read(() => store.coverage(market))).toEqual(await reference.coverage(market));
+        for (const kinds of [KEY_KINDS, SITE_KINDS, ['admin'], []] as const) {
+          expect(await read(() => store.coverage(market, kinds))).toEqual(
+            await reference.coverage(market, kinds),
+          );
+        }
       });
 
       it('agree on the list per key', async () => {
@@ -428,6 +444,7 @@ export function describeTranslationListAtSize(): void {
           },
           identityMail: {},
           notifications: new Map(),
+          panels: { admin: {}, seller: {} },
           release,
         });
       let manifest: Manifest;
