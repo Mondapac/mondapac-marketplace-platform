@@ -26,6 +26,7 @@ import {
 } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
 import { ltr } from '../i18n/bidi.ts';
+import { toCollect } from './live-orders.ts';
 import { reviewLinkOf, type PendingOrder } from '../reviews/reviews-model.ts';
 import { usePendingOrders } from '../reviews/use-reviews.ts';
 
@@ -221,6 +222,13 @@ export function OrderDetails({
               pickup={part.pickup}
               sellerName={part.sellerName}
               onRenew={() => renewPickupCode(order, part.sellerId)}
+            />
+          ) : null}
+          {part.pickupAddress !== undefined && toCollect(part) ? (
+            <PickupAddressCard
+              lines={part.pickupAddress}
+              sellerName={part.sellerName}
+              ready={part.status === 'confirmed'}
             />
           ) : null}
           <div>
@@ -622,6 +630,54 @@ function PickupCodeCard({
       <p className="ac-sub" role="status" aria-live="polite">
         {said === null ? '' : t(said)}
       </p>
+    </div>
+  );
+}
+
+/** Directions to an address in the buyer's own maps app; opened only when the buyer presses it. */
+export const directionsHref = (lines: readonly string[]): string =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lines.join(', '))}`;
+
+/**
+ * Where the buyer collects the part, from payment until it is collected (seller panel upgrade
+ * 0.2). Before the seller says ready it also asks the buyer to wait, so nobody goes too early.
+ */
+function PickupAddressCard({
+  lines,
+  sellerName,
+  ready,
+}: {
+  readonly lines: readonly string[] | null;
+  readonly sellerName: string;
+  readonly ready: boolean;
+}) {
+  const t = useTranslations('account.order.pickup-address');
+  const heading = useId();
+  return (
+    <div className="ac-pickup" role="group" aria-labelledby={heading}>
+      <h3 id={heading}>{t('title', { seller: sellerName })}</h3>
+      {lines === null ? (
+        <p className="ac-pickup-hint">{t('unavailable')}</p>
+      ) : (
+        <address className="ac-pickup-address" translate="no">
+          {lines.map((line, k) => (
+            <bdi key={k}>{line}</bdi>
+          ))}
+        </address>
+      )}
+      {ready ? null : <p className="ac-pickup-hint">{t('wait')}</p>}
+      {lines === null ? null : (
+        <a
+          className="btn ghost"
+          href={directionsHref(lines)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('directions')}
+          <Icon name="external" />
+          <span className="sr-only"> {t('directions-new-tab')}</span>
+        </a>
+      )}
     </div>
   );
 }

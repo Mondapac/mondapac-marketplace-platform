@@ -9,7 +9,12 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
-const UNIT = { offerId: id<'Offer'>(0x1001), variantId: id<'Variant'>(0x2001) };
+const UNIT = {
+  offerId: id<'Offer'>(0x1001),
+  variantId: id<'Variant'>(0x2001),
+  sellerId: id<'Seller'>(0x51),
+  productId: id<'Product'>(0x3001),
+};
 
 // The adapter over promotions' was-price rule: only an ok "eligible" answer is a yes; a refusal of
 // any kind or a fault is "no" (fail closed), on both Market fixtures.

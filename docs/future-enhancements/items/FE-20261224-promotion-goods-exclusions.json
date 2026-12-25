@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-goods-exclusions",
+  "area": "admin",
+  "title": "Leave products out of a category, brand or collection discount",
+  "desc": "A promotion on a group covers every product of it. Let an admin or seller name products or subcategories that stay at full price.",
+  "src": "Marketing plan PR 2.1",
+  "date": "2026-12-24",
+  "trig": "When an admin or seller needs an exception inside a group",
+  "prio": "پایین",
+  "status": "موکول"
+}

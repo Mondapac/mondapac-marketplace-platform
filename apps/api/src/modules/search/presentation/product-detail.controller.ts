@@ -125,6 +125,11 @@ export class ProductDetailController {
           price: money(unit.price),
           taxInclusive: unit.taxInclusive,
           special: unit.special === null ? null : { endsAt: unit.special.endsAt.toString() },
+          sale:
+            unit.sale === null
+              ? null
+              : { price: money(unit.sale.price), endsAt: unit.sale.endsAt?.toString() ?? null },
+          regularPrice: unit.regularPrice === null ? null : money(unit.regularPrice),
           stock: { status: unit.stock.status, onlyLeft: unit.stock.onlyLeft },
         })),
         badges: offer.badges.map((badge) => ({

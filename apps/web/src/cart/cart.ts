@@ -175,6 +175,16 @@ function itemsTaxOf(
 }
 
 /**
+ * What the server takes off this cart's goods without a code and whoever buys, or null. Like the
+ * tax, the figure holds only for the cart it was worked out for: after a change there is none until
+ * the cart is read again, never a guess.
+ */
+export function automaticDiscountOf(cart: Cart, source: CartSource): Money | null {
+  const known = source.automaticDiscount;
+  return known !== undefined && known.cartKey === cartKey(cart) ? known.amount : null;
+}
+
+/**
  * The cart by seller, in the order the sellers were first added, with each seller's minimum order.
  * Lines whose offer the source does not know are left out. Null when empty. A discount comes off
  * the items; minimum orders are checked on the items before it. `delivery` holds the checkout's
@@ -219,14 +229,17 @@ export function viewCart(
   const items = groups.reduce((sum, g) => sum + g.subtotal.amount, 0);
   const fees = groups.reduce((sum, g) => sum + (g.delivery?.total.amount ?? 0), 0);
   const deliveryTax = groups.reduce((sum, g) => sum + (g.delivery?.tax.amount ?? 0), 0);
-  const off = discount ? Math.round((items * discount.percentOff) / 100) : 0;
+  const automatic = discount === null ? automaticDiscountOf(cart, source) : null;
+  const off =
+    discount === null ? (automatic?.amount ?? 0) : Math.round((items * discount.percentOff) / 100);
   const itemsTax = itemsTaxOf(cart, source.tax, items - off, off > 0);
   return {
     groups,
     count: groups.reduce((sum, g) => sum + g.count, 0),
     items: { amount: items, currency },
     discount: { amount: off, currency },
-    discountLines: [],
+    // Named as an offer: a code the buyer typed is never credited with it.
+    discountLines: automatic === null ? [] : [{ kind: 'offer', sellerId: null, amount: automatic }],
     delivery: { amount: fees, currency },
     deliveryPending: groups.some((g) => g.delivery === null),
     total: { amount: items - off + fees, currency },

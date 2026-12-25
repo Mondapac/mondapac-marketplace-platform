@@ -4,7 +4,8 @@ import type {
   ShowcaseProductItem,
   ShowcaseView,
 } from '../application/use-cases/list-showcases.use-case';
-import { CardItemBody, MoneyBody } from './search.dto';
+import { cardSaleBody } from './card-sale-body';
+import { CardItemBody, CardSaleBody, MoneyBody, SALE_DESCRIPTION } from './search.dto';
 
 // Bodies of the showcase routes (showcases phase 1). A card's seals are catalog's live badges;
 // a rank is a place in the showcase, never a sales figure.
@@ -44,6 +45,8 @@ export class ShowcaseItemBody extends CardItemBody {
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   cartVariantId!: string | null;
   @ApiProperty({ type: ShowcaseSpecialBody, nullable: true }) special!: ShowcaseSpecialBody | null;
+  @ApiProperty({ type: CardSaleBody, nullable: true, description: SALE_DESCRIPTION })
+  sale!: CardSaleBody | null;
   @ApiProperty({
     nullable: true,
     type: Number,
@@ -199,6 +202,7 @@ function itemBody(item: ShowcaseProductItem): ShowcaseItemBody {
             regularPrice: money(item.special.regularPrice),
             endsAt: item.special.endsAt.toString(),
           },
+    sale: cardSaleBody(item.sale),
     rank: item.rank,
     rating:
       item.rating === null ? null : { average: item.rating.average, count: item.rating.count },

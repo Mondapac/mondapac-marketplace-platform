@@ -92,6 +92,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'ABANDONED_CARTS');
   await createCopy(name, 'FEATURE_SET_CREATE');
   await createCopy(name, 'PRODUCT_PAIRS');
+  await createCopy(name, 'PROMOTIONS_CORE');
+  await createCopy(name, 'PROMOTIONS_REDEMPTIONS');
   await createCopy(name, 'NET_REVENUE_SYNC');
 }
 
@@ -194,6 +196,13 @@ export default async function globalSetup(): Promise<void> {
  * - `product_pairs`: ordering-product-pairs.db-spec.ts rebuilds the pairs from every paid order of a
  *   Market in the last 90 days and answers for catalog with a stand-in that takes 200 Offers at
  *   most, so no other file's orders live there.
+ * - `promotions_core`: promotions-core.db-spec.ts starts automatic platform discounts for every cart
+ *   of a Market, and probes the owner's TRUNCATE ... CASCADE on promotions.promotions, which locks
+ *   nearly every promotions table (40P01 for the writers of other files), so it keeps its own copy;
+ * - `promotions_redemptions`: promotions-redemptions.db-spec.ts prices an order and then redeems it at
+ *   that price. An automatic discount another file started between the two changed the price, so both
+ *   of two racing orders were answered `promotions.quote-changed` and none took the single-use code
+ *   (the right answer to a buyer). No other file's promotion is live there.
  * - `net_revenue_sync`: reporting-net-revenue-sync.db-spec.ts checks every unsettled order of a Market
  *   and moves the Market's one backfill progress row per kind, so no other file's live there.
  * Copied before any test connects, since a template must have no other session.
@@ -244,6 +253,8 @@ async function createCopy(
     | 'ABANDONED_CARTS'
     | 'FEATURE_SET_CREATE'
     | 'PRODUCT_PAIRS'
+    | 'PROMOTIONS_CORE'
+    | 'PROMOTIONS_REDEMPTIONS'
     | 'NET_REVENUE_SYNC',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;

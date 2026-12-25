@@ -10,7 +10,7 @@ import type {
   SellersUnavailable,
   SellersValidationFailed,
 } from '../../contracts/sellers.facade';
-import { PickupDetailsReadForCarrier } from '../../domain/audit';
+import { PickupAddressReadByBuyer, PickupDetailsReadForCarrier } from '../../domain/audit';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { RevisionContentSealer } from '../ports/revision-content-sealer';
 
@@ -67,18 +67,27 @@ export class CarrierPickupRead extends UseCase<
 
 const logger = new Logger('CarrierPickup');
 
+/** Who the pickup is read for: it picks the audit action and the log line, nothing else. */
+const PURPOSES = {
+  carrier: { audit: PickupDetailsReadForCarrier, msg: 'sellers.carrier-pickup' },
+  buyer: { audit: PickupAddressReadByBuyer, msg: 'sellers.buyer-pickup-address' },
+} as const;
+type PickupPurpose = keyof typeof PURPOSES;
+
 /**
- * The audited pickup read behind `sellers.carrier-pickup` (system) and
- * `sellers.rebook-carrier-pickup` (the admin of "Book another courier"): one body, two gates.
+ * The audited pickup read behind `sellers.carrier-pickup` (system),
+ * `sellers.rebook-carrier-pickup` (the admin of "Book another courier") and
+ * `sellers.buyer-pickup-address` (the buyer of a paid pickup order): one body, three gates.
  */
 export async function readCarrierPickup(
   deps: CarrierPickupDependencies,
   context: CallContext,
   input: CarrierPickupInput,
+  purpose: PickupPurpose = 'carrier',
 ): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
-  const result = await read(deps, context, input ?? {});
+  const result = await read(deps, context, input ?? {}, purpose);
   logger.log({
-    msg: 'sellers.carrier-pickup',
+    msg: PURPOSES[purpose].msg,
     code: result.ok ? 'read' : result.error.code,
     marketId: context.market.marketId,
     correlationId: context.correlationId,
@@ -90,6 +99,7 @@ async function read(
   deps: CarrierPickupDependencies,
   context: CallContext,
   input: CarrierPickupInput,
+  purpose: PickupPurpose,
 ): Promise<Result<CarrierPickup, CarrierPickupFailure>> {
   const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
   const order =
@@ -123,17 +133,17 @@ async function read(
     const { revision, sealed } = loaded.value;
 
     const opened = await sealer.open(market, sellerId, sealed);
-    if (!opened.ok) return refuse(market.marketId, revision.id, 'open-failed');
+    if (!opened.ok) return refuse(purpose, market.marketId, revision.id, 'open-failed');
     const hashed = await sealer.hash(market, sellerId, opened.value);
     if (!hashed.ok || hashed.value !== revision.contentHash) {
-      return refuse(market.marketId, revision.id, 'content-hash-mismatch');
+      return refuse(purpose, market.marketId, revision.id, 'content-hash-mismatch');
     }
 
     // The audit row, in a unit of the read: refused, nothing is returned (design 9).
     const written = await unitOfWork.run(market, async () => {
       await audit.record(
         context,
-        PickupDetailsReadForCarrier.entry(sellerId, {
+        PURPOSES[purpose].audit.entry(sellerId, {
           after: { revisionId: revision.id, sellerOrderId: order.value },
         }),
       );
@@ -155,12 +165,13 @@ async function read(
 
 /** A fixed, personal-data-free reason: a hash mismatch may mean tampering. */
 function refuse(
+  purpose: PickupPurpose,
   marketId: string,
   revisionId: string,
   reason: 'open-failed' | 'content-hash-mismatch',
 ): Result<never, SellersUnavailable> {
   logger.warn({
-    msg: 'sellers.carrier-pickup-refused',
+    msg: `${PURPOSES[purpose].msg}-refused`,
     reason,
     revisionId,
     marketId,
