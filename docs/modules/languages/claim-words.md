@@ -76,8 +76,8 @@ what a **native reader** checks for their language before it can be published (A
 | ja       | 身分証明書, 本人証明書, 在籍証明書, 植物性油脂 | always                                                                                                                                                                                                                                                            |
 
 In Greek, Hindi, Chinese, Korean and Japanese a text that also names a food, a product, a producer or a
-certifying body gets no exception at all (双重认证牛肉), and neither does the word before a number of three
-or more digits (認証番号12345). The names are in `CERTIFIED_THINGS`.
+certifying body (双重认证牛肉), or holds three digits together (認証番号 No.12345), gets no exception at all;
+in Malay neither does a text that names a certifying body. The names are in `CERTIFIED_THINGS`.
 
 "看清真相" (see the truth), "有机会" (have a chance), "所有机构" (all institutions) and "ハラルド" (a name)
 are never claims.

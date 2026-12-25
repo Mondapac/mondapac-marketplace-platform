@@ -10,6 +10,7 @@ const LANGUAGES: Readonly<
 > = {
   zh: {
     claims: [
+      '认证码 MY-12345',
       '双重认证的牛肉',
       '双重认证餐厅',
       '双重认证屠宰场',
@@ -343,6 +344,8 @@ const LANGUAGES: Readonly<
   },
   ms: {
     claims: [
+      'Pesanan disahkan SIRIM',
+      'Pesanan disahkan (SIRIM)',
       'Pesanan disahkan  oleh SIRIM',
       'Penghantaran disahkan selamat',
       'Tidak mengandungi sebarang babi',
@@ -524,6 +527,7 @@ const LANGUAGES: Readonly<
   },
   ko: {
     claims: [
+      '인증번호 KMF-12345',
       '이중 인증 소고기',
       '이중 인증 식당',
       '도축장 재인증',
@@ -607,6 +611,8 @@ const LANGUAGES: Readonly<
   },
   ja: {
     claims: [
+      '認証番号 No.12345',
+      '認証番号（12345）',
       '工場の再認証済み',
       '再認証牧場',
       '牛肉（認証番号12345）',
