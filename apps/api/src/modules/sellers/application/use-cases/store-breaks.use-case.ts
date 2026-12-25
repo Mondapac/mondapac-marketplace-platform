@@ -3,7 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
 import { MAX_BULK_SELLER_IDS, type StoreBreaksMap } from '../../contracts/sellers.facade';
-import { storeBreakAt, type StoreSchedule } from '../../domain/store-schedule';
+import { eveningBeforeMayRun, storeBreakAt, type StoreSchedule } from '../../domain/store-schedule';
 import type { StoreBreakAnswer } from '../../domain/store-schedule-answer';
 import type { SellersUnavailable } from '../draft/draft-support';
 import { NO_STORE_HOURS, type StoreHoursRepository } from '../ports/store-hours.repository';
@@ -24,7 +24,7 @@ const READ_BATCH = 100;
 /**
  * `storeBreaksOf` (seller map PR 3): which of up to {@link MAX_BULK_SELLER_IDS} stores are paused
  * or closed for days now, for the admin reports. Only the open status rows are read; the hours
- * follow for the few stores with closed days, whose evening before may still run. Rule
+ * follow for the few stores whose closed days have just begun, as the evening before may still run. Rule
  * `permissions [sellers.seller.view]`, the key of the admin Sellers list: a read of this size is
  * not for every visitor. Not exposed over HTTP.
  */
@@ -82,9 +82,16 @@ export class StoreBreaks extends UseCase<StoreBreaksInput, StoreBreaksMap, Store
     const statuses = marketHours.enabled
       ? await storeHours.openStatuses(market, sellerIds)
       : new Map<Id<'Seller'>, never>();
-    const closing = [...statuses].flatMap(([id, { closedDays }]) =>
-      closedDays === null || !zones.has(id) ? [] : [id],
-    );
+    const placed = [...statuses].filter(([id]) => zones.has(id));
+    // A closing that has passed keeps its open row until the next is set, so most of them need nothing.
+    const closing = placed.flatMap(([id, { closedDays }]) => {
+      const waits = inKnownZone(
+        () =>
+          closedDays !== null &&
+          eveningBeforeMayRun(closedDays, zones.get(id)!.operatingTimezone, now),
+      );
+      return waits === true ? [id] : [];
+    });
     // Two days back holds yesterday in every zone: its evening may still run.
     const from = localDateAt(now, 'UTC').subtract({ days: 2 });
     const hours: Awaited<ReturnType<StoreHoursRepository['findMany']>> =
@@ -97,15 +104,24 @@ export class StoreBreaks extends UseCase<StoreBreaksInput, StoreBreaksMap, Store
         if (status === undefined) return [id, { kind: 'none' }];
         const stored = hours.get(id) ?? { ...NO_STORE_HOURS, ...status };
         if (stored === 'unreadable') return [id, { kind: 'unreadable' }];
-        try {
-          const found = storeBreakAt(scheduleOf(stored, zone, marketHours.week, now), now);
-          return [id, found === null ? { kind: 'none' } : { kind: 'break', break: found, zone }];
-        } catch (error) {
-          // A zone this server does not know: a failure for that store only.
-          if (!(error instanceof RangeError)) throw error;
-          return [id, { kind: 'unreadable' }];
-        }
+        const found = inKnownZone(() =>
+          storeBreakAt(scheduleOf(stored, zone, marketHours.week, now), now),
+        );
+        if (found === UNKNOWN_ZONE) return [id, { kind: 'unreadable' }];
+        return [id, found === null ? { kind: 'none' } : { kind: 'break', break: found, zone }];
       }),
     );
+  }
+}
+
+const UNKNOWN_ZONE = Symbol('unknown zone');
+
+/** Temporal refuses a zone this server does not know: a failure for that store only. */
+function inKnownZone<T>(read: () => T): T | typeof UNKNOWN_ZONE {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof RangeError) return UNKNOWN_ZONE;
+    throw error;
   }
 }

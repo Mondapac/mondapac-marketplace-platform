@@ -179,7 +179,13 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
     if (sellerIds.length > MAX_IDS)
       throw new RangeError('storeHours.openStatuses: at most 100 ids');
     const rows = await this.prisma.tx(market).sellersStoreStatusPeriod.findMany({
-      where: { marketId: market.marketId, sellerId: { in: [...sellerIds] }, endedAt: null },
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        endedAt: null,
+        // Every kind, said so that the two partial indexes of the open rows fit.
+        OR: [{ kind: 'closed' }, { kind: { not: 'closed' } }],
+      },
       select: { sellerId: true, ...STATUS_COLUMNS },
     });
     const own = new Map<Id<'Seller'>, StatusRow[]>();

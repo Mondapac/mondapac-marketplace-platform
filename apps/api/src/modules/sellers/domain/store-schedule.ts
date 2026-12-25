@@ -269,6 +269,24 @@ export function closedBetween(closed: ClosedDays, zone: string): OpenSpan {
   };
 }
 
+/**
+ * Whether a closing that holds at `at` may still wait for the evening before it: a planned one, in
+ * the two days after its start (a period lasts at most a day, and starts the day before). Only then
+ * does {@link storeBreakAt} depend on the hours.
+ */
+export function eveningBeforeMayRun(
+  closed: ClosedDays,
+  zone: string,
+  at: Temporal.Instant,
+): boolean {
+  const { start, end } = closedBetween(closed, zone);
+  return (
+    closed.startsAt === null &&
+    compare(start, at) <= 0 &&
+    compare(at, earlier(end, start.add({ hours: 48 }))) < 0
+  );
+}
+
 /** What the store is doing at `at`, and until when that answer holds. */
 export function storeStateAt(schedule: StoreSchedule, at: Temporal.Instant): StoreState {
   const holds = (span: OpenSpan) => compare(span.start, at) <= 0 && compare(at, span.end) < 0;
@@ -317,8 +335,8 @@ export type StoreBreak =
 
 /**
  * The break the store is on at `at`, or null: the `paused` and `closed` of {@link storeStateAt}
- * without its 60-day walk, for a reader of thousands of stores. A closed store outside its opening
- * hours is not on a break.
+ * without its 60-day walk, for a reader of thousands of stores. A store that is only outside its
+ * opening hours is not on a break.
  */
 export function storeBreakAt(schedule: StoreSchedule, at: Temporal.Instant): StoreBreak | null {
   const { zone, closedDays, shortStatus } = schedule;

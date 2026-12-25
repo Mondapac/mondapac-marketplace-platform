@@ -296,7 +296,9 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
         await insertSeller(),
       ];
       const [short, days, old] = [paused(), closed(), paused()];
-      await set(both, short);
+      const replaced = paused();
+      await set(both, replaced);
+      await set(both, short, replaced.id);
       await set(both, days);
       await set(ended, old);
       const read = async (target: typeof market) => {

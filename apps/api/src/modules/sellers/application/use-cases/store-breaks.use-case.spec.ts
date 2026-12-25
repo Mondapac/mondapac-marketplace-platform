@@ -196,12 +196,25 @@ describe.each(TEST_MARKET_IDS)('StoreBreaks in market %s', (code) => {
     );
   });
 
-  it('reads 100 sellers at a time, and hours only for stores with closed days', async () => {
-    const many = Array.from({ length: 230 }, (_, i) => seller(i === 150 ? closed(-1, 2) : {}));
+  it('reads 100 sellers at a time, and hours only while an evening before may run', async () => {
+    const madeToday = {
+      closedDays: { ...closed(0, 2).closedDays, startsAt: now.subtract({ minutes: 30 }) },
+    };
+    const others = [closed(-200, -190), closed(-5, 5), closed(20, 30), madeToday];
+    const many = Array.from({ length: 230 }, (_, i) =>
+      seller(i === 150 ? closed(-1, 2) : (others[i] ?? {})),
+    );
     const answer = await useCase().execute(admin(), { sellerIds: many });
     expect(answer.ok && [...answer.value.keys()]).toEqual(many);
     expect(zoneReads).toEqual([100, 100, 30]);
     expect(hoursReads).toEqual([1]);
+    expect(answer.ok && many.slice(0, 5).map((id) => answer.value.get(id)?.kind)).toEqual([
+      'none',
+      'break',
+      'none',
+      'break',
+      'none',
+    ]);
   });
 
   it('refuses a caller without sellers.seller.view, too many ids and a malformed one', async () => {

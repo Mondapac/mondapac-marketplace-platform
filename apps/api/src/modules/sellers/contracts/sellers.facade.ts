@@ -613,8 +613,9 @@ export interface SellersFacade {
   /**
    * `storeBreaksOf` (seller map PR 3): which stores are paused or closed for days now, for up to
    * {@link MAX_BULK_SELLER_IDS} sellers, for the admin reports composed in `dashboard`. Every
-   * distinct asked id has an answer, with the kinds of `storeSchedulesOf`; a store that is only
-   * outside its opening hours is on no break. While the Market's switch of store hours is off, no
+   * distinct asked id has an answer; a store that is only outside its opening hours is on no break,
+   * and `none` does not say that the seller may sell. A zone the server does not know makes a store
+   * `unreadable` only when it has a status to place in time. While the Market's switch of store hours is off, no
    * order looks at a status and every approved store answers `none`. Rule `permissions
    * [sellers.seller.view]`: a caller without the key gets `access.denied`. A larger or malformed
    * call is refused whole; a failed read is `sellers.unavailable` for the whole call. Not exposed

@@ -119,7 +119,8 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
 - **Why not `storeSchedulesOf` with a higher limit.** Measured with 5,000 stores (10 special days each,
   500 on a pause): reading the whole schedules took about 4 s, and `storeStateAt` walks 60 days, about 10 ms
   a store, about 48 s of blocked CPU. The bulk read takes the open status rows, and the hours only for
-  stores with closed days: about 0.4 s. No screen of the map shows opening hours. `storeSchedulesOf`
+  stores whose planned closed days began in the last 48 hours, as the evening before may still run:
+  about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
   keeps its 100 ids.
 
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
