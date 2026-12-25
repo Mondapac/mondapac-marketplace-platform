@@ -595,6 +595,7 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | `identity.seller-access-approved.v1`, `-rejected.v1` | `sellers.close-decision` | Finds the revision named by the decision's `basisId` (ADR-0022 decision 4; carried in v1 of these events, which are not merged yet, so no v2: identity owner at G2); finishes unit 2 if it was not done, re-taking the claim if needed (7.3). A decision with no `basisId` (Phase 2 data) changes nothing |
 | `identity.seller-access-reapplied.v1` | `sellers.close-decision` | Clears a `reapply-requested` intent |
 | `sellers.business-file-submitted.v1` (its own) | `sellers.after-submission` | Kind `onboarding`: when approval is required neither at registration nor by the current policy, the automatic approval of 7.3; otherwise, or when it is refused, `identity.notifyAccessReviewers(ctx, sellerId)` (R-3). Kind `identity-change`: mail to the sign-in address (10) |
+| `sellers.business-file-submitted.v1` (its own) | `sellers.application-receipt-mail` | Kind `onboarding`, author `seller`, revision still pending: the receipt to the Seller Owner's sign-in address (10). A handler of its own, so a retried reviewer notice never repeats it |
 | `identity.seller-access-suspended.v1`, `-reinstated.v1` | none | May-sell reads `identity` live; nothing to store |
 
 ### 7.6 Ports
@@ -779,6 +780,7 @@ contact email (brief s5), read from `identity` (R-4).
 
 | Template | Trigger |
 |---|---|
+| Receipt of a submitted application (seller sign-up journey PR 0.1, 2026-12-25; handler `sellers.application-receipt-mail`): fixed text in English only (docs/design/email-standard.md), without a value of the seller's file and without a promised answer time; it tells when the application was submitted, in the seller's operating zone, and a resubmission has its own heading and subject ("We have your application again"); a button to the seller sign-in page | `business-file-submitted` of kind `onboarding` with author `seller`, while the revision is still pending. A submission Mondapac makes for a seller sends nothing (14.3) |
 | Identity change requested | `business-file-submitted` of kind `identity-change` |
 | Identity change approved, not approved (with the reason code's text) | The two events of 7.4 |
 | Business identity edited by an admin | `business-identity-edited` |
