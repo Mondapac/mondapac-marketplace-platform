@@ -35,6 +35,10 @@ import { PauseOwnPromotion } from '../src/modules/promotions/application/use-cas
 import { ApplyReferralCode } from '../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
 import { ListPromotionCredits } from '../src/modules/promotions/application/use-cases/list-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from '../src/modules/promotions/application/use-cases/list-customer-promotion-usages.use-case';
+import { CancelCoupon } from '../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
+import { GrantCoupon } from '../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
+import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from '../src/modules/promotions/application/use-cases/view-my-upcoming-cashback.use-case';
 import { GenerateBatchCodes } from '../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
@@ -93,6 +97,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.code-taken': 409,
     'promotions.invalid-state': 409,
     'promotions.not-editable': 409,
+    'promotions.tax-ruling-pending': 409,
     'promotions.too-many-active': 409,
     'promotions.referral-not-eligible': 409,
     'batch.too-large': 413,
@@ -170,6 +175,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['my-referral', ViewMyReferral],
     ['upcoming-cashback', ViewMyUpcomingCashback],
     ['apply-referral', ApplyReferralCode],
+    ['grant-coupon', GrantCoupon],
+    ['cancel-coupon', CancelCoupon],
+    ['customer-coupons', ListCustomerCoupons],
+    ['my-coupons', ListMyCoupons],
   ] as const;
 
   async function boot() {
@@ -1138,6 +1147,133 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(answer.status).toBe(200);
     expect(answer.headers['cache-control']).toContain('no-store');
     expect(answer.body).toMatchObject({ stepUpAboveMinor: '200000', testModeOnly: true });
+  });
+
+  describe('personal coupons', () => {
+    const COUPON = id<'Coupon'>(0xc001);
+    const VIEW = {
+      coupon: {
+        id: COUPON,
+        codeHash: 'f'.repeat(64),
+        promotionId: PROMOTION,
+        customerAccountId: CUSTOMER,
+        source: 'GIFT',
+        sourceRef: null,
+        issueKey: 'gift-0001',
+        amountMinor: 700n,
+        testMode: false,
+        endsAt: START.add({ hours: 24 }),
+        grantedAt: START,
+        grantedByAccountId: ADMIN,
+        cancelledAt: null,
+        cancelledByAccountId: null,
+        cancelReason: null,
+        maxUses: 2,
+        uses: 1,
+        confirmedUses: 0,
+      },
+      promotion: PROMOTION_VIEW,
+      state: 'ready',
+    };
+
+    it('gives and cancels one for an admin, with CSRF and a closed body, and never shows its hash', async () => {
+      await boot();
+      const session = admin();
+      const URL = `/promotions/admin/promotions/${PROMOTION}/coupons`;
+      const body = { customerAccountId: CUSTOMER, amountMinor: '700', issueKey: 'gift-0001' };
+      next = ok(VIEW);
+      const granted = await call('admin', 'post', URL, session, body);
+      expect(granted.status).toBe(201);
+      expect(granted.headers['cache-control']).toBe('no-store');
+      expect(granted.body).toEqual({
+        id: COUPON,
+        customerAccountId: CUSTOMER,
+        promotionId: PROMOTION,
+        promotionName: 'Platform cart',
+        source: 'GIFT',
+        sourceRef: null,
+        state: 'ready',
+        reward: { kind: 'FIXED', bps: null, amountMinor: '700' },
+        currency: 'AUD',
+        maxUses: 2,
+        uses: 1,
+        endsAt: START.add({ hours: 24 }).toString(),
+        testMode: false,
+        grantedAt: START.toString(),
+        grantedByAccountId: ADMIN,
+        cancelledAt: null,
+        cancelReason: null,
+      });
+      expect(calls.at(-1)).toEqual({
+        name: 'grant-coupon',
+        input: { ...body, promotionId: PROMOTION },
+      });
+      expect((await call('admin', 'post', URL, { cookie: session.cookie }, body)).status).toBe(403);
+      // Nobody names the source or the promotion in the body.
+      for (const stray of [{ source: 'PACK' }, { promotionId: PROMOTION }]) {
+        expect((await call('admin', 'post', URL, session, { ...body, ...stray })).status).toBe(400);
+      }
+      next = err({ code: 'promotions.tax-ruling-pending' });
+      expect((await call('admin', 'post', URL, session, body)).status).toBe(409);
+
+      next = ok(VIEW);
+      const CANCEL = `/promotions/admin/coupons/${COUPON}/cancel`;
+      expect((await call('admin', 'post', CANCEL, session, {})).status).toBe(200);
+      expect(calls.at(-1)).toEqual({ name: 'cancel-coupon', input: { couponId: COUPON } });
+      expect((await call('admin', 'post', CANCEL, session, { reason: 'x' })).status).toBe(400);
+      expect((await call('admin', 'post', CANCEL, { cookie: session.cookie }, {})).status).toBe(
+        403,
+      );
+    });
+
+    it('lists a customer’s coupons for an admin and a customer’s own from their session', async () => {
+      await boot();
+      next = ok({ items: [VIEW], next: COUPON });
+      const LIST = `/promotions/admin/customers/${CUSTOMER}/coupons`;
+      const listed = await call('admin', 'get', `${LIST}?limit=1&after=${COUPON}`, admin());
+      expect(listed.status).toBe(200);
+      expect(listed.body).toMatchObject({ items: [{ id: COUPON }], next: COUPON });
+      expect(calls.at(-1)?.input).toEqual({ customerAccountId: CUSTOMER, limit: 1, after: COUPON });
+      expect((await call('admin', 'get', `${LIST}?cursor=x`, admin())).status).toBe(400);
+
+      const own = {
+        id: COUPON,
+        use: 'COUPON-X',
+        state: 'ready',
+        currency: 'AUD',
+        maxUses: 2,
+        uses: 1,
+        limitedItems: false,
+      };
+      next = ok({
+        coupons: [
+          {
+            ...own,
+            reward: { kind: 'PERCENT', bps: 1000 },
+            capMinor: 1500n,
+            minSpendMinor: null,
+            endsAt: START,
+          },
+        ],
+      });
+      const mine = await http()
+        .get('/promotions/coupons/mine')
+        .set({ 'x-market-id': code, ...customer() });
+      expect(mine.status).toBe(200);
+      expect(mine.headers['cache-control']).toBe('no-store');
+      expect(mine.body).toEqual({
+        coupons: [
+          {
+            ...own,
+            reward: { kind: 'PERCENT', bps: 1000, amountMinor: null },
+            capMinor: '1500',
+            minSpendMinor: null,
+            endsAt: START.toString(),
+          },
+        ],
+      });
+      expect(actors.at(-1)).toBe('customer');
+    });
   });
 
   describe('phase 3: referral and credits', () => {

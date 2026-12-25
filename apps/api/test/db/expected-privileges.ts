@@ -1073,6 +1073,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'released_at', 'status'],
     },
+    // Marketing phase 1: a personal coupon is inserted and then only cancelled, once.
+    'promotions.promotion_coupon_grants': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by_account_id'],
+    },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
       table: ['INSERT', 'SELECT'],

@@ -803,6 +803,46 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 - **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
   codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
 
+## Personal coupons (marketing phase 1, PR 1.2, 2026-12-25)
+
+Migration `20261225163000_promotions_coupon_grants`: a new table only. This PR owns the personal coupon
+for the membership plan too: its packs (membership 3.4) add source `PACK` rows here, no table of their
+own. No panel or site page yet.
+
+- **What it is.** A generated code that is one customer's from the start and that nobody sees or types.
+  Giving one adds a row to `promotion_batch_codes` (with `max_uses`) and one to
+  `promotion_coupon_grants` (customer, source, own end, own amount). The BATCH_CODE promotion alone says
+  what it takes off; there is no second calculation and still one code per order.
+- **Using it.** The cart sends the coupon's `use` text (`COUPON-<id>`) as its `code`, to the summary and
+  to Pay. It is not a secret: for any other account it is a code that does not exist. It is longer than a
+  public code may be, so the two never meet.
+- **State.** `ready`, `held` (an unpaid order has it), `used`, `ended`, `cancelled` is worked out from the
+  use rows and the dates, never stored. A failed payment and a whole refusal by the seller give the use
+  back through the release every code has, once, and with the same end. A buyer's return does not.
+- **What the owner is told** (Hassan, review of 0.1). The owner gets the real reason (`minimum-spend`,
+  `ended`, `own-limit-reached`, `no-saving`), never `not-usable`, so the attempt limit does not count the
+  try. Everybody else gets `not-usable`, the same as for an unknown text, and it counts.
+- **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
+  answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
+  `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
+  and cancelling need `promotions.promotion.manage`. The panel's BFF does not list them yet: the first
+  panel page that calls them adds the entry and its guard test (1.4). Admins can only give source `GIFT`;
+  1.4 adds `APOLOGY` with its order and its limits per staff member.
+- **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
+  `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
+  is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
+  real when its promotion leaves test mode.
+- **Fresh two-step code.** When one coupon can cost the platform more than `platformBudgetStepUp` (its
+  uses times its amount or cap, within the budget).
+- **A promotion for a customer group cannot give coupons**: the coupon already has its customer.
+- **Account deletion** (R22). `PROMOTIONS_PRIVACY_FACADE.forgetBuyer` cancels the open coupons
+  (`ACCOUNT_DELETED`) after the memberships step. The rows stay, with the account id only.
+- **For the next PRs.** Packs, points and invites call `grantCouponInUnit` with a key per coupon and one
+  `sourceRef`. `maxUsesPerCustomer` of the promotion counts over all its coupons, so leave it empty for a
+  promotion that gives the same customer several.
+- **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
+  is given twice. After `down.sql` the coupons are gone and their code rows stay, unusable.
+
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 
 - A promotion is for any product, or for one kind of goods: products, categories (50 at most),

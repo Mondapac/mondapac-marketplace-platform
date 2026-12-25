@@ -17,6 +17,7 @@ import {
   FacadeExclusiveCustomers,
   FacadeCustomerOrderHistory,
 } from './facade-customer-order-history';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
@@ -57,6 +58,8 @@ import {
   type MarketSettingRepository,
 } from '../application/ports/market-setting.repository';
 import { OPT_IN_REPOSITORY, type OptInRepository } from '../application/ports/opt-in.repository';
+import { COUPON_REPOSITORY, type CouponRepository } from '../application/ports/coupon.repository';
+import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
   PROMOTION_REPOSITORY,
@@ -111,6 +114,8 @@ import {
   PrismaFreeShippingModeRepository,
 } from './prisma-settings.repository';
 import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
+import { FacadeCustomerAccounts } from './facade-customer-accounts';
+import { PrismaCouponRepository } from './prisma-coupon.repository';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -179,6 +184,17 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): BatchCodeCrypto =>
       new CryptoBatchCodeCrypto(config.promotionsCodePepper),
+  },
+  {
+    provide: COUPON_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CouponRepository => new PrismaCouponRepository(prisma),
+  },
+  {
+    provide: CUSTOMER_ACCOUNTS,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): CustomerAccounts =>
+      new FacadeCustomerAccounts(identity),
   },
   {
     provide: REDEMPTION_REPOSITORY,

@@ -177,6 +177,8 @@ model PromotionsBatchCode {
   /// The uses that hold now: 0 to `maxUses` (CHECK), moved under this row's lock.
   uses              Int                 @default(0)
   codeUses          PromotionsCodeUse[]
+  /// Set for a personal coupon: the one account the code is for.
+  couponGrant       PromotionsCouponGrant?
   promotion         PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, codeHash])
@@ -205,6 +207,47 @@ model PromotionsCodeUse {
 
   @@id([marketId, orderId])
   @@map("promotion_code_uses")
+  @@schema("promotions")
+}
+
+/// A personal coupon (marketing phase 1, PR 1.2): a generated code that is one customer's from the
+/// start and that nobody ever types. The code's own row holds how often it may be used and how many
+/// uses are taken, and its `PromotionsCodeUse` rows say by which orders, so a coupon goes the same
+/// way as any code through checkout, payment and cancellation; its state is worked out from them.
+/// Never deleted, and only the cancellation is written later, once (trigger). `PACK` is for the
+/// packs of the membership plan, which own no coupon table of their own.
+model PromotionsCouponGrant {
+  id                   String              @id @db.Uuid
+  marketId             String              @map("market_id") @db.VarChar(8)
+  tenantId             String              @map("tenant_id")
+  codeHash             String              @map("code_hash")
+  customerAccountId    String              @map("customer_account_id") @db.Uuid
+  /// GIFT, APOLOGY, PACK, POINTS or INVITE (CHECK).
+  source               String
+  /// What it was given for, in the terms of its source (an order, a pack); null for none.
+  sourceRef            String?             @map("source_ref")
+  /// The caller's key of this one coupon: asking twice gives it once.
+  issueKey             String              @map("issue_key")
+  /// Takes this much off instead of the promotion's fixed amount; null for the promotion's reward.
+  amountMinor          BigInt?             @map("amount_minor")
+  /// Given while its promotion was in test mode: good for test orders only, for ever.
+  testMode             Boolean             @map("test_mode")
+  /// The coupon's own end; it never outlives its promotion. Null: only the promotion's end.
+  endsAt               DateTime?           @map("ends_at") @db.Timestamptz(6)
+  grantedAt            DateTime            @map("granted_at") @db.Timestamptz(6)
+  /// The admin who gave it; null when the system did.
+  grantedByAccountId   String?             @map("granted_by_account_id") @db.Uuid
+  cancelledAt          DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  cancelledByAccountId String?             @map("cancelled_by_account_id") @db.Uuid
+  /// ADMIN or ACCOUNT_DELETED (CHECK).
+  cancelReason         String?             @map("cancel_reason")
+  code                 PromotionsBatchCode @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, codeHash])
+  @@unique([marketId, source, issueKey])
+  /// The coupons of one customer, newest first (the ids are in time order).
+  @@index([marketId, customerAccountId, id(sort: Desc)])
+  @@map("promotion_coupon_grants")
   @@schema("promotions")
 }
 

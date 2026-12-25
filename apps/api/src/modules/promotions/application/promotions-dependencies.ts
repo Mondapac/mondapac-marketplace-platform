@@ -8,6 +8,7 @@ import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { BatchCodeCrypto } from './ports/batch-code-crypto';
+import type { CouponRepository } from './ports/coupon.repository';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
 import type {
   CustomerGroupMembership,
@@ -15,6 +16,7 @@ import type {
   CustomerOrderHistory,
   StoreFollows,
 } from './ports/customer-facts';
+import type { CustomerAccounts } from './ports/customer-accounts';
 import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
@@ -55,6 +57,9 @@ export interface PromotionsDependencies {
   readonly policy: PromotionsPolicy;
   readonly batchCodes: BatchCodeRepository;
   readonly codeCrypto: BatchCodeCrypto;
+  /** Personal coupons (marketing plan PR 1.2) and whose they may be. */
+  readonly coupons: CouponRepository;
+  readonly customerAccounts: CustomerAccounts;
   readonly flashSales: FlashSales;
   /** What orders took from the promotions, with the usage counters and the codes (package T2). */
   readonly redemptions: RedemptionRepository;

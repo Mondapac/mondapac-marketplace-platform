@@ -8,6 +8,7 @@ import type {
   QuoteResult,
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
+import { couponIdOf, isCouponOver, withCouponAmount, type CouponRecord } from '../domain/coupon';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
   Audience,
@@ -32,7 +33,7 @@ import {
 } from '../domain/goods-target';
 import type { PromotionsFailure } from './failures';
 import { adminAccountId } from './caller';
-import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE } from './code-answer';
+import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE, refuse } from './code-answer';
 import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import { budgetMonthOf } from '../domain/redemption';
@@ -491,12 +492,54 @@ export interface LoadedCart {
   readonly thresholds: readonly { readonly zoneCode: string; readonly thresholdMinor: bigint }[];
   readonly freeShipping: FreeShippingTerms;
   readonly found: BatchCodeRecord | null;
+  /** The hash of that code's row; null without one. */
+  readonly foundHash: string | null;
+  /** Set when the code is a personal coupon of this customer (never anybody else's). */
+  readonly coupon: CouponRecord | null;
+  /** The coupon cannot be used in this order: it is over, or it is for test orders only. */
+  readonly couponClosed: boolean;
   /** The uses of the entered generated code this customer holds; 0 without a customer or a code. */
   readonly foundAccountUses: number;
   /** See {@link promotionsForCart}: undefined ignores per-customer limits, null is no customer. */
   readonly customerUses: ReadonlyMap<Id<'Promotion'>, number> | null | undefined;
   readonly firstOrderSpent: bigint;
 }
+
+/**
+ * The generated code behind the entered text: a personal coupon by its reference, or a code by its
+ * hash (never by the text). The reference of somebody else's coupon finds nothing, as a code that
+ * does not exist does.
+ */
+async function enteredCodeOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  code: string | null,
+  accountId: Id<'Account'> | null,
+): Promise<Pick<LoadedCart, 'found' | 'foundHash' | 'coupon'>> {
+  const nothing = { found: null, foundHash: null, coupon: null };
+  if (code === null) return nothing;
+  const couponId = couponIdOf(code);
+  if (couponId !== null) {
+    const coupon = accountId === null ? null : await deps.coupons.find(context.market, couponId);
+    if (coupon === null || coupon.customerAccountId !== accountId) return nothing;
+    const { promotionId, maxUses, uses, codeHash } = coupon;
+    return {
+      found: { promotionId, maxUses, maxUsesPerAccount: maxUses, uses },
+      foundHash: codeHash,
+      coupon,
+    };
+  }
+  if (!deps.codeCrypto.available) return nothing;
+  const hash = deps.codeCrypto.hash(code);
+  const found = await deps.batchCodes.find(context.market, hash);
+  return found === null ? nothing : { found, foundHash: hash, coupon: null };
+}
+
+/** Whether the entered generated code, or coupon, has nothing left for this customer. */
+const isFoundUsed = (cart: LoadedCart, found: BatchCodeRecord): boolean =>
+  cart.couponClosed ||
+  found.uses >= found.maxUses ||
+  cart.foundAccountUses >= found.maxUsesPerAccount;
 
 /**
  * Reads, inside the caller's unit, what the quote of this cart needs: the live promotions that may
@@ -513,10 +556,18 @@ export async function loadCart(
   /** False for the admin preview: a "try a cart" has no customer and ignores per-customer limits. */
   perCustomer: boolean,
 ): Promise<LoadedCart> {
-  const records = await deps.promotions.listLive(context.market, now, {
+  const live = await deps.promotions.listLive(context.market, now, {
     sellerIds: [...new Set(request.lines.map((line) => line.sellerId))].sort(),
     productIds: [...new Set(request.lines.map((line) => line.productId))].sort(),
   });
+  const accountId = request.customerAccountId ?? null;
+  const { found, foundHash, coupon } = await enteredCodeOf(deps, context, code, accountId);
+  const records =
+    coupon === null
+      ? live
+      : live.map((record) =>
+          record.id === coupon.promotionId ? withCouponAmount(record, coupon.amountMinor) : record,
+        );
   const ids = records.map((record) => record.id);
   const usage = await deps.promotions.usageOf(context.market, ids);
   const optIns = await deps.optIns.liveSellers(
@@ -531,14 +582,10 @@ export async function loadCart(
     settings,
     [...new Set(request.lines.map((line) => line.sellerId))].sort(),
   );
-  // The entered code may be a generated one: found by its hash, never by the text.
-  const hash = code === null || !deps.codeCrypto.available ? null : deps.codeCrypto.hash(code);
-  const found = hash === null ? null : await deps.batchCodes.find(context.market, hash);
-  const accountId = request.customerAccountId ?? null;
   const foundAccountUses =
-    hash === null || found === null || accountId === null || !perCustomer
+    foundHash === null || accountId === null || !perCustomer
       ? 0
-      : await deps.batchCodes.accountUses(context.market, hash, accountId);
+      : await deps.batchCodes.accountUses(context.market, foundHash, accountId);
   const limited = records
     .filter((record) => record.maxUsesPerCustomer !== null)
     .map((record) => record.id);
@@ -562,6 +609,10 @@ export async function loadCart(
     thresholds,
     freeShipping,
     found,
+    foundHash,
+    coupon,
+    couponClosed:
+      coupon !== null && (isCouponOver(coupon, now) || (coupon.testMode && !request.testMode)),
     foundAccountUses,
     customerUses,
     firstOrderSpent,
@@ -613,9 +664,7 @@ export function priceCart(
         : {
             promotionId: loaded.found.promotionId,
             code,
-            used:
-              loaded.found.uses >= loaded.found.maxUses ||
-              loaded.foundAccountUses >= loaded.found.maxUsesPerAccount,
+            used: isFoundUsed(loaded, loaded.found),
           },
   });
   const result = calculateDiscounts(
@@ -795,12 +844,21 @@ async function refusalOf(
   now: Temporal.Instant,
   again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
 ): Promise<Result<CodeRefusal, PromotionsFailure>> {
-  // A generated code never gets a reason: it may be somebody else's.
-  if (cart.found !== null) return ok(NOT_USABLE);
+  // A generated code never gets a reason: it may be somebody else's. A coupon found here is this
+  // customer's own, so it does (and the try is not counted: only `not-usable` is).
+  const { coupon } = cart;
+  if (cart.found !== null) {
+    if (coupon === null) return ok(NOT_USABLE);
+    if (isCouponOver(coupon, now)) return ok(refuse('ended'));
+    if (!cart.couponClosed && isFoundUsed(cart, cart.found)) return ok(refuse('own-limit-reached'));
+  }
   const read = await deps.unitOfWork.run(
     context.market,
     async () => {
-      const record = await deps.promotions.findByCode(context.market, code);
+      const record =
+        coupon === null
+          ? await deps.promotions.findByCode(context.market, code)
+          : await deps.promotions.find(context.market, coupon.promotionId);
       const usage =
         record === null
           ? undefined
@@ -811,27 +869,26 @@ async function refusalOf(
   );
   if (!read.ok) return err({ code: 'promotions.unavailable' });
   const { record, usage } = read.value;
-  return ok(
-    codeRefusalOf({
-      record: record !== null && isDiscount(record) ? record : null,
-      forThisCustomer: record !== null && isForCustomer(record, request, customer),
-      currency: settings.currency,
-      testMode: request.testMode,
-      platformMoneyAllowed: settings.rules.gstRulingConfirmed || request.testMode,
-      now,
-      usage,
-      customerUses:
-        record === null || cart.customerUses == null
-          ? null
-          : (cart.customerUses.get(record.id) ?? 0),
-      request,
-      covers: (refused, productId) => coversProduct(refused, productId, goods),
-      withoutMinimum: (refused) =>
-        again.price(
-          cart.records.map((r) => (r.id === refused.id ? { ...r, minSpendMinor: null } : r)),
-        ),
-    }),
-  );
+  const refusal = codeRefusalOf({
+    record: record !== null && isDiscount(record) ? record : null,
+    forThisCustomer: record !== null && isForCustomer(record, request, customer),
+    currency: settings.currency,
+    testMode: request.testMode,
+    platformMoneyAllowed: settings.rules.gstRulingConfirmed || request.testMode,
+    now,
+    usage,
+    customerUses:
+      record === null || cart.customerUses == null ? null : (cart.customerUses.get(record.id) ?? 0),
+    request,
+    covers: (refused, productId) => coversProduct(refused, productId, goods),
+    withoutMinimum: (refused) =>
+      again.price(
+        cart.records.map((r) => (r.id === refused.id ? { ...r, minSpendMinor: null } : r)),
+      ),
+  });
+  // The owner knows the coupon exists: while its promotion is paused or not for them, it saves
+  // nothing, and `not-usable` stays the answer to everybody else only.
+  return ok(coupon !== null && refusal.reason === 'not-usable' ? refuse('no-saving') : refusal);
 }
 
 /**

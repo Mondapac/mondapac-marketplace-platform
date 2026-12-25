@@ -55,6 +55,8 @@ import {
 import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
+import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
+import { CUSTOMER_ACCOUNTS } from './application/ports/customer-accounts';
 import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
 import { WALLET_CREDIT } from './application/ports/wallet-credit';
 import { BATCH_CODE_REPOSITORY } from './application/ports/batch-code.repository';
@@ -158,6 +160,11 @@ import { SetFreeShippingThreshold } from './application/use-cases/set-free-shipp
 import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-mode.use-case';
 import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
+import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
+import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
+import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
+import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
+import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
@@ -169,11 +176,17 @@ import {
   PROMOTIONS_CAMPAIGN_FACADE,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
+  PROMOTIONS_PRIVACY_FACADE,
+  type PromotionsPrivacyFacade,
   PROMOTIONS_REPORTING_FACADE,
   PROMOTIONS_PERMISSIONS,
   PROMOTIONS_STEP_UP_ACTIONS,
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
+import {
+  AdminCouponsController,
+  CustomerCouponsController,
+} from './presentation/coupons.controller';
 import {
   AdminPromotionsController,
   CustomerReferralController,
@@ -211,6 +224,8 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['policy', PROMOTIONS_POLICY],
   ['batchCodes', BATCH_CODE_REPOSITORY],
   ['codeCrypto', BATCH_CODE_CRYPTO],
+  ['coupons', COUPON_REPOSITORY],
+  ['customerAccounts', CUSTOMER_ACCOUNTS],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -317,10 +332,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Before AdminPromotionsController: `reviews/list` is not an id of its `reviews/:id`.
     AdminPromotionReviewListController,
     AdminPromotionsController,
+    AdminCouponsController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
     CustomerCashbackController,
+    CustomerCouponsController,
     StoreFollowGiftController,
   ],
   providers: [
@@ -364,6 +381,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       SetPromotionBudget,
       GenerateBatchCodes,
       ViewBatchCodeSummary,
+      GrantCoupon,
+      CancelCoupon,
+      ListCustomerCoupons,
+      ListMyCoupons,
+      ForgetCouponOwner,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,
@@ -472,6 +494,14 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           advertisable,
         ),
     },
+    // What a buyer's account erasure asks of promotions (marketing plan R22).
+    {
+      provide: PROMOTIONS_PRIVACY_FACADE,
+      inject: [ForgetCouponOwner],
+      useFactory: (forget: ForgetCouponOwner): PromotionsPrivacyFacade => ({
+        forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
+      }),
+    },
     // What a storefront popup advertises: promotions answers storefront's offers port.
     {
       provide: POPUP_OFFERS_REGISTRATION,
@@ -538,6 +568,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   // ordering's events (ordering imports promotions, so this module cannot).
   exports: [
     PROMOTIONS_FACADE,
+    PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REPORTING_FACADE,
     DELIVERED_ORDER_FACTS,

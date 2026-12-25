@@ -362,8 +362,18 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     if (locked.count !== 1) return false;
     const held = await tx.promotionsCodeUse.findFirst({ where: { marketId, orderId } });
     if (held !== null) return held.codeHash === codeHash && held.status !== 'RELEASED';
-    const code = await tx.promotionsBatchCode.findFirstOrThrow({ where: { marketId, codeHash } });
+    const code = await tx.promotionsBatchCode.findFirstOrThrow({
+      where: { marketId, codeHash },
+      include: { couponGrant: true },
+    });
     if (code.uses >= code.maxUses) return false;
+    const coupon = code.couponGrant;
+    if (
+      coupon !== null &&
+      (coupon.customerAccountId !== customerAccountId || coupon.cancelledAt !== null)
+    ) {
+      return false;
+    }
     const own = await tx.promotionsCodeUse.count({
       where: { marketId, codeHash, customerAccountId, status: { not: 'RELEASED' } },
     });

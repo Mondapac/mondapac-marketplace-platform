@@ -212,6 +212,7 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'marketing.campaign.edited.after.budget',
   'marketing.campaign.edited.before.budget',
   'marketing.campaign.scheduled.after.budget',
+  'promotions.coupon.granted.after.amount',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',

@@ -7,6 +7,9 @@ import type {
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
+import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { CouponRecord } from '../../src/modules/promotions/domain/coupon';
 import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
@@ -798,6 +801,85 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     this.held.delete(orderId);
     const row = this.rows.get(use.codeHash)!;
     this.rows.set(use.codeHash, { ...row, uses: row.uses - 1 });
+  }
+}
+
+/** Personal coupons in memory, on the code rows (and so the uses) of a {@link MemoryBatchCodes}. */
+export class MemoryCoupons implements CouponRepository {
+  readonly rows = new Map<string, CouponRecord>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: CouponRecord): CouponRecord {
+    const confirmedUses = [...this.codes.held].filter(
+      ([orderId, use]) => use.codeHash === row.codeHash && this.paid.has(orderId),
+    ).length;
+    return { ...row, uses: this.codes.rows.get(row.codeHash)!.uses, confirmedUses };
+  }
+  private where(match: (row: CouponRecord) => boolean): CouponRecord | null {
+    const row = [...this.rows.values()].find(match);
+    return row === undefined ? null : this.now(row);
+  }
+  find(_market: MarketContext, id: Id<'Coupon'>) {
+    return Promise.resolve(this.where((row) => row.id === id));
+  }
+  findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
+    return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
+  }
+  async insert(market: MarketContext, coupon: CouponRecord) {
+    if (await this.findByIssueKey(market, coupon.source, coupon.issueKey)) return 'duplicate';
+    const batchId = coupon.id as string as Id<'PromotionBatch'>;
+    const limits = { maxUses: coupon.maxUses, maxUsesPerAccount: coupon.maxUses };
+    await this.codes.insertMany(
+      market,
+      coupon.promotionId,
+      batchId,
+      [coupon.codeHash],
+      coupon.grantedAt,
+      limits,
+    );
+    this.rows.set(coupon.id, coupon);
+    return 'inserted';
+  }
+  cancel(_market: MarketContext, id: Id<'Coupon'>, by: Id<'Account'>, at: Temporal.Instant) {
+    const row = this.rows.get(id);
+    if (row === undefined || row.cancelledAt !== null) return Promise.resolve(false);
+    this.rows.set(id, { ...row, cancelledAt: at, cancelledByAccountId: by, cancelReason: 'ADMIN' });
+    return Promise.resolve(true);
+  }
+  cancelAllOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    cancelReason: 'ACCOUNT_DELETED',
+    at: Temporal.Instant,
+  ) {
+    const open = [...this.rows.values()].filter(
+      (row) => row.customerAccountId === accountId && row.cancelledAt === null,
+    );
+    for (const row of open) this.rows.set(row.id, { ...row, cancelledAt: at, cancelReason });
+    return Promise.resolve(open.length);
+  }
+  listOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    limit: number,
+    after: Id<'Coupon'> | null,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((row) => row.customerAccountId === accountId && (after === null || row.id < after))
+        .sort((a, b) => (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((row) => this.now(row)),
+    );
+  }
+}
+
+/** Every account is an active customer, unless a test says otherwise. */
+export class FakeCustomerAccounts implements CustomerAccounts {
+  answer: 'active' | 'not-found' | 'unknown' = 'active';
+  isActiveCustomer() {
+    return Promise.resolve(this.answer);
   }
 }
 
@@ -1757,6 +1839,8 @@ export function phase3Fakes() {
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    coupons: new MemoryCoupons(),
+    customerAccounts: new FakeCustomerAccounts(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

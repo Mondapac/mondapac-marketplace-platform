@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, REWARD_KINDS } from './promotion';
@@ -23,6 +24,7 @@ const codesOf = <const L extends readonly string[]>(
 /** The audit target type of the Market switch. */
 export const PROMOTIONS_SETTINGS_TARGET = 'promotions.market-settings';
 export const PROMOTION_TARGET = 'promotions.promotion';
+export const COUPON_TARGET = 'promotions.coupon';
 export const PROMOTION_REVIEW_TARGET = 'promotions.promotion-review';
 export const FIRST_ORDER_SETTINGS_TARGET = 'promotions.first-order-settings';
 export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
@@ -228,6 +230,35 @@ export const SellerShippingThresholdChanged = defineAuditAction({
   },
 });
 
+/** A customer got a personal coupon. The customer is an id only. */
+export const CouponGranted = defineAuditAction({
+  action: 'promotions.coupon.granted',
+  targetType: COUPON_TARGET,
+  actors: ['authenticated', 'system'],
+  after: {
+    promotionId: auditField.id(),
+    customerAccountId: auditField.id(),
+    source: auditField.enumOf(codesOf(COUPON_SOURCES)),
+    maxUses: auditField.integer(),
+    amount: auditField.optional(auditField.money()),
+    endsAt: auditField.optional(auditField.instant()),
+    testMode: auditField.boolean(),
+    ...stepUp,
+  },
+});
+
+/** An admin cancelled a personal coupon; `uses` is how many orders hold it, which it keeps. */
+export const CouponCancelled = defineAuditAction({
+  action: 'promotions.coupon.cancelled',
+  targetType: COUPON_TARGET,
+  actors: ['authenticated'],
+  after: {
+    promotionId: auditField.id(),
+    customerAccountId: auditField.id(),
+    uses: auditField.integer(),
+  },
+});
+
 export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionsStatusChanged,
   PromotionCreated,
@@ -237,6 +268,8 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionResumed,
   PromotionBudgetChanged,
   BatchCodesGenerated,
+  CouponGranted,
+  CouponCancelled,
   CoFundingOptInChanged,
   PromotionReviewDecided,
   FirstOrderSettingsChanged,

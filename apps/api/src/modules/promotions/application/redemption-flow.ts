@@ -201,7 +201,6 @@ export async function redeem(
         loaded,
         sold,
         priced: priced.value,
-        code,
         recalc: (taken: LoadedCart) =>
           priceCart(priceAs, settings, taken, sold, customer, goods, code),
         budgetMonth: budgetMonthOf(now, settings.timeZone),
@@ -257,7 +256,6 @@ async function write(
     readonly loaded: LoadedCart;
     readonly sold: ReadonlyMap<Id<'Promotion'>, number>;
     readonly priced: QuoteResult;
-    readonly code: string | null;
     readonly recalc: (taken: LoadedCart) => Result<QuoteResult, PromotionsFailure>;
     readonly budgetMonth: string;
   },
@@ -270,11 +268,11 @@ async function write(
   let codeHash: string | null = null;
   const found = args.loaded.found;
   if (
-    args.code !== null &&
+    args.loaded.foundHash !== null &&
     found !== null &&
     args.priced.applied.some((applied) => applied.promotionId === found.promotionId)
   ) {
-    codeHash = deps.codeCrypto.hash(args.code);
+    codeHash = args.loaded.foundHash;
     const claimed = await deps.redemptions.claimCode(
       context.market,
       codeHash,

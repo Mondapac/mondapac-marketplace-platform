@@ -19,15 +19,22 @@ import { ViewFreeShippingThreshold } from '../../src/modules/promotions/applicat
 import { ConfirmRedemptions } from '../../src/modules/promotions/application/use-cases/confirm-redemptions.use-case';
 import { CreateOwnPromotion } from '../../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
+import { CancelCoupon } from '../../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
+import { ForgetCouponOwner } from '../../src/modules/promotions/application/use-cases/forget-coupon-owner.use-case';
+import { GrantCoupon } from '../../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { ListCustomerCoupons } from '../../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
+import { ViewBatchCodeSummary } from '../../src/modules/promotions/application/use-cases/view-batch-code-summary.use-case';
 import { GenerateBatchCodes } from '../../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { RedeemDiscounts } from '../../src/modules/promotions/application/use-cases/redeem-discounts.use-case';
 import { ReleaseCancelledRedemptions } from '../../src/modules/promotions/application/use-cases/release-cancelled-redemptions.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
+import { couponReference } from '../../src/modules/promotions/domain/coupon';
 import { summaryOf } from '../../src/modules/promotions/domain/redemption';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -166,6 +173,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       ...phase3Fakes(),
+      coupons: new PrismaCouponRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       redemptions,
@@ -414,6 +422,195 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       uses: 0,
       orders: { [a.orderId]: 'RELEASED', [b.orderId]: 'RELEASED' },
     });
+  });
+
+  /** A promotion whose coupons take 5.00 off; no code of it exists but them. */
+  const couponPromotion = async () =>
+    (
+      await created(
+        make(CreatePromotion).execute(admin, {
+          type: 'BATCH_CODE',
+          name: 'Gift coupons',
+          funding: 'PLATFORM',
+          startsAt: startsAt(),
+          budgetMinor: '100000',
+          testMode: !rules.gstRulingConfirmed,
+          reward: { kind: 'FIXED', amountMinor: '500' },
+        }),
+      )
+    ).id;
+  const grant = (
+    promotionId: Id<'Promotion'>,
+    customerAccountId: Id<'Account'>,
+    extra: { maxUses?: number; issueKey?: string } = {},
+  ) =>
+    make(GrantCoupon).execute(admin, {
+      promotionId,
+      customerAccountId,
+      issueKey: `gift:${ids.next<'Coupon'>()}`,
+      ...extra,
+    });
+  const coupon = async (...args: Parameters<typeof grant>) => {
+    const granted = await grant(...args);
+    if (!granted.ok) throw new Error(`grant failed: ${JSON.stringify(granted.error)}`);
+    const { id, codeHash, promotionId } = granted.value.coupon;
+    return { id, promotionId, hash: codeHash, code: couponReference(id) };
+  };
+  const couponState = async (account: Id<'Account'>, id: Id<'Coupon'>) => {
+    const page = await make(ListCustomerCoupons).execute(admin, { customerAccountId: account });
+    if (!page.ok) throw new Error('list failed');
+    return page.value.items.find((view) => view.coupon.id === id)?.state;
+  };
+  const cartWith = (code: string) => request(ids.next<'Product'>(), 5000n, 1, { code });
+
+  it('gives a personal coupon to one order when two of its owner race, and once back when that one ends', async () => {
+    const account = ids.next<'Account'>();
+    const mine = await coupon(await couponPromotion(), account);
+    const orders = [
+      await pricedOrder(cartWith(mine.code), account),
+      await pricedOrder(cartWith(mine.code), account),
+    ];
+    expect(orders.map((o) => o.quoted.code)).toEqual(['APPLIED', 'APPLIED']);
+    const results = await Promise.all(orders.map((o) => o.redeem()));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toMatchObject({
+      error: { code: 'promotions.quote-changed' },
+    });
+    const winner = orders[results.findIndex((r) => r.ok)]!.orderId;
+    expect(await couponState(account, mine.id)).toBe('held');
+
+    await make(ConfirmRedemptions).execute(system, { delivery: delivery(), orderId: winner });
+    expect(await couponState(account, mine.id)).toBe('used');
+    // The seller refuses the whole order; the event comes twice.
+    for (let n = 0; n < 2; n += 1) {
+      await make(ReleaseCancelledRedemptions).execute(system, {
+        delivery: delivery(),
+        orderId: winner,
+      });
+    }
+    expect(await usesOf(mine.hash)).toEqual({ uses: 0, orders: { [winner]: 'RELEASED' } });
+    expect(await couponState(account, mine.id)).toBe('ready');
+    expect(await usage(mine.promotionId)).toEqual({ uses_count: 0, spent: '0' });
+  });
+
+  it('keeps a personal coupon to its owner, in the quote and under the lock of its code', async () => {
+    const [account, other] = [ids.next<'Account'>(), ids.next<'Account'>()];
+    const mine = await coupon(await couponPromotion(), account);
+    const stranger = await pricedOrder(cartWith(mine.code), other);
+    expect(stranger.quoted.code).toBe('UNKNOWN');
+    expect(stranger.quoted.codeRefusal).toEqual({ reason: 'not-usable', remaining: null });
+    // Even a claim of the code itself, past every quote.
+    const claimed = await db.unitOfWork.run(market, async () =>
+      ok(
+        await deps.redemptions.claimCode(
+          market,
+          mine.hash,
+          ids.next<'Order'>(),
+          other,
+          clock.now(),
+        ),
+      ),
+    );
+    expect(claimed).toEqual(ok(false));
+    expect((await usesOf(mine.hash)).uses).toBe(0);
+  });
+
+  it('refuses an order whose coupon was cancelled after its price was shown', async () => {
+    const account = ids.next<'Account'>();
+    const mine = await coupon(await couponPromotion(), account);
+    const order = await pricedOrder(cartWith(mine.code), account);
+    expect((await make(CancelCoupon).execute(admin, { couponId: mine.id })).ok).toBe(true);
+    expect(await order.redeem()).toMatchObject({ error: { code: 'promotions.quote-changed' } });
+    const claimed = await db.unitOfWork.run(market, async () =>
+      ok(
+        await deps.redemptions.claimCode(
+          market,
+          mine.hash,
+          ids.next<'Order'>(),
+          account,
+          clock.now(),
+        ),
+      ),
+    );
+    expect(claimed).toEqual(ok(false));
+    expect(await couponState(account, mine.id)).toBe('cancelled');
+  });
+
+  it('gives one coupon for one key however many calls race, and counts none of them as codes', async () => {
+    const [promotionId, second] = [await couponPromotion(), await couponPromotion()];
+    const account = ids.next<'Account'>();
+    const issueKey = `race:${ids.next<'Coupon'>()}`;
+    const same = await Promise.all([0, 1, 2].map(() => grant(promotionId, account, { issueKey })));
+    const given = new Set(same.map((r) => (r.ok ? r.value.coupon.id : r.error.code)));
+    expect(given.size).toBe(1);
+    // The key at once for two promotions, which do not wait for each other: one coupon, no code left over.
+    const key = `race:${ids.next<'Coupon'>()}`;
+    const apart = await Promise.all(
+      [promotionId, second].map((id) => grant(id, account, { issueKey: key })),
+    );
+    expect(apart.filter((r) => r.ok)).toHaveLength(1);
+    const codes = await rows(
+      `SELECT count(*)::int AS n FROM promotions.promotion_batch_codes
+        WHERE market_id = $1 AND promotion_id = ANY($2)`,
+      [market.marketId, [promotionId, second]],
+    );
+    expect(codes[0]).toEqual({ n: 2 });
+    expect(await make(ViewBatchCodeSummary).execute(admin, { promotionId })).toMatchObject({
+      ok: true,
+      value: { total: 0, used: 0, uses: 0, maxUses: 0 },
+    });
+  });
+
+  it('ends the open coupons of a deleted account and keeps every row as it was written', async () => {
+    const [account, other] = [ids.next<'Account'>(), ids.next<'Account'>()];
+    const promotionId = await couponPromotion();
+    const mine = await coupon(promotionId, account);
+    const theirs = await coupon(promotionId, other);
+    const forget = () => make(ForgetCouponOwner).execute(system, { accountId: account });
+    expect(await forget()).toEqual(ok({ coupons: 1 }));
+    expect(await forget()).toEqual(ok({ coupons: 0 }));
+    expect(await couponState(account, mine.id)).toBe('cancelled');
+    expect(await couponState(other, theirs.id)).toBe('ready');
+
+    const table = 'promotions.promotion_coupon_grants';
+    const now = `granted_at, cancelled_by_account_id = granted_by_account_id, cancel_reason = 'ADMIN'`;
+    // Cancelled once, and nothing else ever changes, for the application and the owner alike.
+    for (const client of [sql, owner]) {
+      expect(
+        await state(
+          client.query(`UPDATE ${table} SET cancelled_at = ${now} WHERE id = $1`, [mine.id]),
+        ),
+      ).toBe(RESTRICT);
+    }
+    const change = (set: string) =>
+      state(owner.query(`UPDATE ${table} SET ${set} WHERE id = $1`, [theirs.id]));
+    expect(await change(`customer_account_id = gen_random_uuid()`)).toBe(RESTRICT);
+    expect(await change(`cancelled_at = ${now}, ends_at = NULL, test_mode = NOT test_mode`)).toBe(
+      RESTRICT,
+    );
+    expect(await change(`cancelled_at = granted_at`)).toBe(CHECK);
+    expect(await state(sql.query(`UPDATE ${table} SET amount_minor = 1`))).toBe(NO_PRIVILEGE);
+    expect(await state(sql.query(`DELETE FROM ${table}`))).toBe(NO_PRIVILEGE);
+    expect(await state(owner.query(`DELETE FROM ${table} WHERE id = $1`, [mine.id]))).toBe(
+      RESTRICT,
+    );
+    // A coupon the system gives names no admin, and one an admin gives does.
+    const copy = (source: string, by: string) =>
+      state(
+        owner.query(
+          `INSERT INTO ${table} (id, market_id, tenant_id, code_hash, customer_account_id, source,
+                                 issue_key, test_mode, granted_at, granted_by_account_id)
+             SELECT gen_random_uuid(), market_id, tenant_id, code_hash, customer_account_id,
+                    '${source}', 'copy:' || id, test_mode, granted_at, ${by}
+               FROM ${table} WHERE id = $1`,
+          [theirs.id],
+        ),
+      );
+    expect(await copy('PACK', 'granted_by_account_id')).toBe(CHECK);
+    expect(await copy('GIFT', 'NULL')).toBe(CHECK);
+    expect(await copy('OTHER', 'NULL')).toBe(CHECK);
+    // One coupon per code.
+    expect(await copy('PACK', 'NULL')).toBe(UNIQUE);
   });
 
   it('never sells more units of a flash sale than its limit, however orders race', async () => {

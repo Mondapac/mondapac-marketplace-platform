@@ -4280,6 +4280,36 @@
     }
   },
   {
+    "action": "promotions.coupon.cancelled",
+    "targetType": "promotions.coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "customerAccountId": "id",
+      "promotionId": "id",
+      "uses": "integer"
+    }
+  },
+  {
+    "action": "promotions.coupon.granted",
+    "targetType": "promotions.coupon",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": null,
+    "after": {
+      "amount": "optional(money)",
+      "customerAccountId": "id",
+      "endsAt": "optional(instant)",
+      "maxUses": "integer",
+      "promotionId": "id",
+      "source": "enumOf(gift|apology|pack|points|invite)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "testMode": "boolean"
+    }
+  },
+  {
     "action": "promotions.first-order-settings.changed",
     "targetType": "promotions.first-order-settings",
     "targetId": "enumOf(first-order-settings)",

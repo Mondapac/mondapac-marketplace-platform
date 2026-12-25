@@ -1,0 +1,471 @@
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { CouponCancelled, CouponGranted, auditCode } from '../domain/audit';
+import {
+  couponCodeText,
+  couponEndsAt,
+  couponReference,
+  couponStateOf,
+  withCouponAmount,
+  type CouponRecord,
+  type CouponSource,
+  type CouponState,
+} from '../domain/coupon';
+import { budgetUsedUp } from '../domain/display-status';
+import { goodsKindsOf } from '../domain/goods-target';
+import {
+  instantOf,
+  MAX_USES_PER_CODE,
+  platformExposure,
+  type PromotionRecord,
+} from '../domain/promotion';
+import { adminAccountId, checkoutCustomerOf } from './caller';
+import type { PromotionsFailure } from './failures';
+import { activeSettings, isStillActive } from './market-switch';
+import type { PromotionsSettings } from './ports/promotions-policy';
+import type { PromotionsDependencies } from './promotions-dependencies';
+import { auditMoney, locked, spendPlatformFundingProof } from './shared';
+
+// Personal coupons (marketing phase 1, PR 1.2): giving one to a customer, taking it back, and the
+// lists of the customer and of an admin. Using one is not here: a coupon goes through the quote and
+// the redemption as a code does (quote-flow, redemption-flow).
+
+/** The coupons one answer shows at most: a page for an admin, the newest ones for the customer. */
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+const MAX_OWN = 200;
+const ISSUE_KEY = /^[A-Za-z0-9:_-]{8,100}$/;
+
+const invalid = (path: string, code: string): PromotionsFailure => ({
+  code: 'validation.failed',
+  fields: [{ path, code }],
+});
+
+const idOf = <T extends string>(raw: unknown): Id<T> | null => {
+  const parsed = typeof raw === 'string' ? parseId<T>(raw) : null;
+  return parsed !== null && parsed.ok ? parsed.value : null;
+};
+
+export interface GrantCouponInput {
+  readonly promotionId?: unknown;
+  readonly customerAccountId?: unknown;
+  /** How many orders may use the coupon; 1 when left out. */
+  readonly maxUses?: unknown;
+  /** Takes this much off (minor units, digits) instead of the promotion's fixed amount. */
+  readonly amountMinor?: unknown;
+  readonly endsAt?: unknown;
+  /** The caller's key: the same key gives the same coupon, never a second one. */
+  readonly issueKey?: unknown;
+}
+
+/** A coupon with the promotion that says what it gives. */
+export interface CouponView {
+  readonly coupon: CouponRecord;
+  readonly promotion: PromotionRecord;
+  readonly state: CouponState;
+}
+
+/** The checked wish for one coupon. */
+export interface CouponTerms {
+  readonly promotionId: Id<'Promotion'>;
+  readonly customerAccountId: Id<'Account'>;
+  readonly source: CouponSource;
+  readonly sourceRef: string | null;
+  readonly issueKey: string;
+  readonly maxUses: number;
+  readonly amountMinor: bigint | null;
+  readonly endsAt: Temporal.Instant | null;
+}
+
+const viewOf = (
+  coupon: CouponRecord,
+  promotion: PromotionRecord,
+  now: Temporal.Instant,
+): CouponView => ({ coupon, promotion, state: couponStateOf(coupon, promotion, now) });
+
+function termsOf(input: GrantCouponInput): Result<CouponTerms, PromotionsFailure> {
+  const promotionId = idOf<'Promotion'>(input?.promotionId);
+  if (promotionId === null) return err(invalid('promotionId', 'value'));
+  const customerAccountId = idOf<'Account'>(input?.customerAccountId);
+  if (customerAccountId === null) return err(invalid('customerAccountId', 'value'));
+  const maxUses = input?.maxUses ?? 1;
+  if (
+    typeof maxUses !== 'number' ||
+    !Number.isInteger(maxUses) ||
+    maxUses < 1 ||
+    maxUses > MAX_USES_PER_CODE
+  ) {
+    return err(invalid('maxUses', 'value'));
+  }
+  const amount = input?.amountMinor ?? null;
+  if (amount !== null && (typeof amount !== 'string' || !/^[1-9][0-9]{0,17}$/.test(amount))) {
+    return err(invalid('amountMinor', 'value'));
+  }
+  const rawEnd = input?.endsAt ?? null;
+  const endsAt = rawEnd === null ? null : instantOf(rawEnd);
+  if (rawEnd !== null && endsAt === null) return err(invalid('endsAt', 'value'));
+  const issueKey = input?.issueKey;
+  if (typeof issueKey !== 'string' || !ISSUE_KEY.test(issueKey)) {
+    return err(invalid('issueKey', 'value'));
+  }
+  return ok({
+    promotionId,
+    customerAccountId,
+    source: 'GIFT',
+    sourceRef: null,
+    issueKey,
+    maxUses,
+    amountMinor: amount === null ? null : BigInt(amount),
+    endsAt,
+  });
+}
+
+/** The most the platform can lose on the coupon: every use at its full value, within the budget. */
+function exposureOf(promotion: PromotionRecord, terms: CouponTerms): bigint {
+  const { reward } = withCouponAmount(promotion, terms.amountMinor);
+  const perUse = reward.kind === 'FIXED' ? reward.amount : promotion.capMinor;
+  const whole = perUse === null ? promotion.budgetMinor : perUse * BigInt(terms.maxUses);
+  const atStake =
+    whole !== null && promotion.budgetMinor !== null && promotion.budgetMinor < whole
+      ? promotion.budgetMinor
+      : whole;
+  return platformExposure(promotion.funding, promotion.platformSplitBps, atStake);
+}
+
+/**
+ * Gives one coupon, inside the caller's read-write unit. The caller has checked that the account is
+ * a customer of the Market. The promotion is locked, so that two calls with one key meet here and
+ * the second gets the first one's coupon; a pack is several calls with a key of its own each and one
+ * `sourceRef`. Platform money needs the Market's tax ruling: without it only a coupon of a promotion
+ * in test mode can be given, and that coupon stays good for test orders only.
+ */
+export async function grantCouponInUnit(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  terms: CouponTerms,
+  grantedByAccountId: Id<'Account'> | null,
+): Promise<Result<CouponView, PromotionsFailure>> {
+  const { market } = context;
+  const now = deps.clock.now();
+  // Fail closed without the pepper that keys the stored hashes, as for every generated code.
+  if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+  const lock = await locked(() => deps.promotions.findForUpdate(market, terms.promotionId));
+  if (!lock.ok) return lock;
+  const promotion = lock.value;
+  if (promotion === null) return err({ code: 'promotions.not-found' });
+
+  const before = await deps.coupons.findByIssueKey(market, terms.source, terms.issueKey);
+  if (before !== null) {
+    return isSameWish(before, terms)
+      ? ok(viewOf(before, promotion, now))
+      : err(invalid('issueKey', 'taken'));
+  }
+
+  // The coupon has its own customer, so a promotion for the members of a group has no place here.
+  if (
+    promotion.type !== 'BATCH_CODE' ||
+    promotion.status !== 'ACTIVE' ||
+    promotion.segmentKind !== null
+  ) {
+    return err({ code: 'promotions.invalid-state' });
+  }
+  const isOver = (end: Temporal.Instant | null) =>
+    end !== null && end.epochMilliseconds <= now.epochMilliseconds;
+  if (isOver(promotion.endsAt)) return err({ code: 'promotions.invalid-state' });
+  if (isOver(terms.endsAt)) return err(invalid('endsAt', 'past'));
+  if (
+    terms.endsAt !== null &&
+    promotion.endsAt !== null &&
+    terms.endsAt.epochMilliseconds > promotion.endsAt.epochMilliseconds
+  ) {
+    return err(invalid('endsAt', 'after-promotion'));
+  }
+  if (terms.amountMinor !== null) {
+    if (promotion.reward.kind !== 'FIXED') return err(invalid('amountMinor', 'not-allowed'));
+    if (terms.amountMinor > promotion.reward.amount) return err(invalid('amountMinor', 'too-much'));
+  }
+  if (promotion.funding !== 'SELLER' && !settings.rules.gstRulingConfirmed && !promotion.testMode) {
+    return err({ code: 'promotions.tax-ruling-pending' });
+  }
+
+  let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
+  if (
+    grantedByAccountId !== null &&
+    exposureOf(promotion, terms) > settings.rules.platformBudgetStepUpMinor
+  ) {
+    const spent = await spendPlatformFundingProof(deps, context);
+    if (!spent.ok) return spent;
+    proof = spent.value;
+  }
+
+  const id = deps.ids.next<'Coupon'>();
+  const coupon: CouponRecord = {
+    ...terms,
+    id,
+    codeHash: deps.codeCrypto.hash(couponCodeText(id)),
+    testMode: promotion.testMode,
+    grantedAt: now,
+    grantedByAccountId,
+    cancelledAt: null,
+    cancelledByAccountId: null,
+    cancelReason: null,
+    uses: 0,
+    confirmedUses: 0,
+  };
+  // The same key at the same moment for another promotion: this unit writes nothing.
+  if ((await deps.coupons.insert(market, coupon)) === 'duplicate') {
+    return err(invalid('issueKey', 'taken'));
+  }
+  await deps.audit.record(
+    context,
+    CouponGranted.entry(id, {
+      after: {
+        promotionId: promotion.id,
+        customerAccountId: terms.customerAccountId,
+        source: auditCode(terms.source),
+        maxUses: terms.maxUses,
+        amount: auditMoney(terms.amountMinor, promotion.currency),
+        endsAt: terms.endsAt,
+        testMode: coupon.testMode,
+        stepUpSessionId: proof?.sessionId ?? null,
+        stepUpVerifiedAt: proof?.verifiedAt ?? null,
+      },
+    }),
+  );
+  return ok(viewOf(coupon, promotion, now));
+}
+
+const isSameWish = (coupon: CouponRecord, terms: CouponTerms): boolean =>
+  coupon.promotionId === terms.promotionId &&
+  coupon.customerAccountId === terms.customerAccountId &&
+  coupon.sourceRef === terms.sourceRef &&
+  coupon.maxUses === terms.maxUses &&
+  coupon.amountMinor === terms.amountMinor &&
+  (coupon.endsAt?.epochMilliseconds ?? null) === (terms.endsAt?.epochMilliseconds ?? null);
+
+/** An admin gives a customer a coupon of a BATCH_CODE promotion (source `GIFT`). */
+export async function grantCoupon(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: GrantCouponInput,
+): Promise<Result<CouponView, PromotionsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const terms = termsOf(input);
+  if (!terms.ok) return terms;
+  const customer = await deps.customerAccounts.isActiveCustomer(
+    context,
+    terms.value.customerAccountId,
+  );
+  if (customer === 'unknown') return err({ code: 'promotions.unavailable' });
+  if (customer === 'not-found') return err(invalid('customerAccountId', 'not-found'));
+  return deps.unitOfWork.run<CouponView, PromotionsFailure>(context.market, async () => {
+    if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
+    return grantCouponInUnit(deps, context, switched.value, terms.value, adminId);
+  });
+}
+
+/**
+ * An admin takes a coupon back: no order can take it from now on. An order that holds it keeps its
+ * discount, so a coupon with every use in a paid order cannot be cancelled. Cancelling twice is one
+ * cancellation. Works while promotions are off, so that a mistake can always be stopped.
+ */
+export async function cancelCoupon(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly couponId?: unknown },
+): Promise<Result<CouponView, PromotionsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const id = idOf<'Coupon'>(input?.couponId);
+  if (id === null) return err(invalid('couponId', 'value'));
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<CouponView, PromotionsFailure>(context.market, async () => {
+    const coupon = await deps.coupons.find(context.market, id);
+    const promotion =
+      coupon === null ? null : await deps.promotions.find(context.market, coupon.promotionId);
+    if (coupon === null || promotion === null) return err({ code: 'promotions.not-found' });
+    if (coupon.cancelledAt !== null) return ok(viewOf(coupon, promotion, now));
+    if (couponStateOf(coupon, promotion, now) === 'used') {
+      return err({ code: 'promotions.invalid-state' });
+    }
+    if (await deps.coupons.cancel(context.market, id, adminId, now)) {
+      await deps.audit.record(
+        context,
+        CouponCancelled.entry(id, {
+          after: {
+            promotionId: coupon.promotionId,
+            customerAccountId: coupon.customerAccountId,
+            uses: coupon.uses,
+          },
+        }),
+      );
+    }
+    const after = await deps.coupons.find(context.market, id);
+    return ok(viewOf(after ?? coupon, promotion, now));
+  });
+}
+
+export interface CouponPage {
+  readonly items: readonly CouponView[];
+  /** Pass as `after` for the next page; null on the last page. */
+  readonly next: Id<'Coupon'> | null;
+}
+
+async function readCoupons(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  limit: number,
+  after: Id<'Coupon'> | null,
+  now: Temporal.Instant,
+): Promise<CouponView[]> {
+  const coupons = await deps.coupons.listOf(context.market, accountId, limit, after);
+  const promotions = new Map(
+    (
+      await deps.promotions.findMany(context.market, [
+        ...new Set(coupons.map((coupon) => coupon.promotionId)),
+      ])
+    ).map((promotion) => [promotion.id, promotion]),
+  );
+  return coupons.flatMap((coupon) => {
+    const promotion = promotions.get(coupon.promotionId);
+    return promotion === undefined ? [] : [viewOf(coupon, promotion, now)];
+  });
+}
+
+/** One customer's coupons, newest first, a page at a time (the admin customer page). A read: it works while the Market switch is off. */
+export async function listCouponsOfCustomer(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: {
+    readonly customerAccountId?: unknown;
+    readonly limit?: unknown;
+    readonly after?: unknown;
+  },
+): Promise<Result<CouponPage, PromotionsFailure>> {
+  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  if (deps.policy.settings(context.market) === null) return err({ code: 'promotions.unavailable' });
+  const accountId = idOf<'Account'>(input?.customerAccountId);
+  if (accountId === null) return err(invalid('customerAccountId', 'value'));
+  const limit = input?.limit ?? DEFAULT_LIMIT;
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    return err(invalid('limit', 'value'));
+  }
+  const after = input?.after === undefined ? null : idOf<'Coupon'>(input.after);
+  if (input?.after !== undefined && after === null) return err(invalid('after', 'value'));
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<CouponPage, PromotionsFailure>(
+    context.market,
+    async () => {
+      const read = await readCoupons(deps, context, accountId, limit + 1, after, now);
+      const items = read.slice(0, limit);
+      return ok({ items, next: read.length > limit ? items[items.length - 1]!.coupon.id : null });
+    },
+    { readOnly: true },
+  );
+}
+
+/** A coupon as its owner sees it. The promotion's name, its budget and who gave it are not in it. */
+export interface MyCoupon {
+  readonly id: Id<'Coupon'>;
+  /** What the cart sends as its code to use the coupon. */
+  readonly use: string;
+  readonly state: CouponState;
+  readonly reward: PromotionRecord['reward'];
+  readonly currency: string;
+  readonly capMinor: bigint | null;
+  readonly minSpendMinor: bigint | null;
+  readonly endsAt: Temporal.Instant | null;
+  readonly maxUses: number;
+  readonly uses: number;
+  /** Good for some goods or some shops only. */
+  readonly limitedItems: boolean;
+}
+
+/**
+ * The signed-in customer's own coupons, newest first. An empty list while promotions are off. A
+ * coupon of a test is never shown, and one that is ready but whose promotion cannot be used now
+ * (paused, not started, the tax ruling open) is left out until it can. One whose promotion has spent
+ * its budget or its uses is `ended`, as the cart says too.
+ */
+export async function listMyCoupons(
+  deps: PromotionsDependencies,
+  context: CallContext,
+): Promise<Result<{ readonly coupons: readonly MyCoupon[] }, PromotionsFailure>> {
+  const accountId = checkoutCustomerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) {
+    return switched.error.code === 'promotions.disabled' ? ok({ coupons: [] }) : switched;
+  }
+  const settings = switched.value;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<{ readonly coupons: readonly MyCoupon[] }, PromotionsFailure>(
+    context.market,
+    async () => {
+      const views = await readCoupons(deps, context, accountId, MAX_OWN, null, now);
+      const ids = [...new Set(views.map((view) => view.promotion.id))];
+      const usage = await deps.promotions.usageOf(context.market, ids);
+      const own = await deps.redemptions.customerUses(context.market, accountId, ids);
+      return ok({
+        coupons: views.flatMap(({ coupon, promotion, state }) => {
+          if (coupon.testMode || promotion.testMode) return [];
+          if (promotion.currency !== settings.currency) return [];
+          const used = usage.get(promotion.id);
+          const isSpent =
+            budgetUsedUp({ ...promotion, spentMinor: used?.spentMinor ?? 0n }) ||
+            (promotion.maxTotalUses !== null && (used?.usesCount ?? 0) >= promotion.maxTotalUses) ||
+            (promotion.maxUsesPerCustomer !== null &&
+              (own.get(promotion.id) ?? 0) >= promotion.maxUsesPerCustomer);
+          const shown = state === 'ready' && isSpent ? 'ended' : state;
+          const isUsable =
+            promotion.status === 'ACTIVE' &&
+            promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
+            (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
+          if (shown === 'ready' && !isUsable) return [];
+          return [
+            {
+              id: coupon.id,
+              use: couponReference(coupon.id),
+              state: shown,
+              reward: withCouponAmount(promotion, coupon.amountMinor).reward,
+              currency: promotion.currency,
+              capMinor: promotion.capMinor,
+              minSpendMinor: promotion.minSpendMinor,
+              endsAt: couponEndsAt(coupon, promotion),
+              maxUses: coupon.maxUses,
+              uses: coupon.uses,
+              limitedItems: goodsKindsOf(promotion).length > 0 || promotion.sellerIds.length > 0,
+            },
+          ];
+        }),
+      });
+    },
+    { readOnly: true },
+  );
+}
+
+/**
+ * Account deletion: the coupons of the customer that are still open end. The rows stay, with the
+ * account's id only, as the orders' discounts do. Safe to run twice.
+ */
+export async function forgetCouponOwner(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly accountId?: unknown },
+): Promise<Result<{ readonly coupons: number }, PromotionsFailure>> {
+  const accountId = idOf<'Account'>(input?.accountId);
+  if (accountId === null) return err(invalid('accountId', 'value'));
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<{ readonly coupons: number }, PromotionsFailure>(
+    context.market,
+    async () =>
+      ok({
+        coupons: await deps.coupons.cancelAllOf(context.market, accountId, 'ACCOUNT_DELETED', now),
+      }),
+  );
+}
