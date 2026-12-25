@@ -3336,6 +3336,19 @@
     }
   },
   {
+    "action": "languages.translation.carried-over",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "author": "enumOf(person|ai)",
+      "from": "id",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)"
+    }
+  },
+  {
     "action": "languages.translation.saved",
     "targetType": "languages.translation",
     "targetId": "id",
