@@ -347,6 +347,8 @@ function pieces(folded: string): string[] {
   return folded.split(SEPARATORS).filter((part) => part.length > 0);
 }
 
+const ONLY_MARKED = new RegExp(`^[${MARKED_SCRIPTS}]+$`, 'u');
+
 function carriesClaim(folded: string): boolean {
   if (CLAIM.test(folded)) return true;
   // Words split in pieces ("ha lal", "hal-al", "h al a l"): neighbouring pieces are joined.
@@ -357,6 +359,8 @@ function carriesClaim(folded: string): boolean {
       const piece = parts[end]!;
       joined += piece;
       if (joined.length > MAX_WINDOW_LENGTH) break;
+      // The words of these scripts are read by `carriesScriptClaim`; no pattern here has their letters.
+      if (ONLY_MARKED.test(joined)) continue;
       // A joined window is a claim only when the claim word ends with it ("veg" + "and" is not).
       if (STRICT_CLAIM.test(joined)) return true;
     }
@@ -482,9 +486,9 @@ function carriesScriptClaim(text: string): boolean {
 export function hasClaimWord(input: string): boolean {
   if (carriesClaimInAnyReading(input)) return true;
   if (!MARKED_LETTER.test(input)) return false;
-  return (
-    carriesScriptClaim(input) || carriesClaimInAnyReading(input.replace(LATIN_BESIDE_MARKED, ' '))
-  );
+  if (carriesScriptClaim(input)) return true;
+  const separated = input.replace(LATIN_BESIDE_MARKED, ' ');
+  return separated !== input && carriesClaimInAnyReading(separated);
 }
 
 function carriesClaimInAnyReading(text: string): boolean {
