@@ -321,13 +321,13 @@ describe.each(TEST_MARKETS)('Update team access in market %s (database integrati
 
     // The build ships another role with a key of the same revision; its seed has not run yet.
     const late = { ...own!, seedCode: `db-access-${randomBytes(4).toString('hex')}` };
-    const shipped = own;
+    const shipped = own!;
     notSeeded = [late];
     expect(await view()).toBeUndefined();
     expect(await confirm()).toEqual({ ok: false, error: { code: 'team-access.changed' } });
     // The same for a role that is stored, at an older version.
     notSeeded = [];
-    own = { ...shipped!, seedVersion: 2 };
+    own = { ...shipped, seedVersion: 2 };
     expect(await view()).toBeUndefined();
     expect(await confirm()).toEqual({ ok: false, error: { code: 'team-access.changed' } });
     expect(await stepsOf(sellerId)).toEqual([]);
