@@ -671,7 +671,7 @@ themselves:
   the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
 
 Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
-read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
+run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
 totals are needed before coupons grow past about 400,000 (FE-20261225-coupons-list-stored-totals).
 
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)

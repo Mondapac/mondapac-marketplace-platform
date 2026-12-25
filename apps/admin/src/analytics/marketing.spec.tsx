@@ -393,6 +393,7 @@ describe('the Coupons card', () => {
     expect(
       shown.getByRole('img', { name: 'Used or ended: Used 62.7%, Ended without use 37.3%' }),
     ).toBeTruthy();
+    expect(shown.getByText('Codes anybody can type are not in the bar.')).toBeTruthy();
     expect(text('Coupons')).toContain('Discount givenPart of Marketing cost$1,150.00');
     expect(text('Coupons')).toContain('Apology coupons6 orders, part of the amount above$95.00');
     expect(text('Coupons')).toContain('Ready to use410');
@@ -420,12 +421,12 @@ describe('the Coupons card', () => {
   it('holds back what 1 to 4 did, in the bar, the public line and the apologies', () => {
     coupons({ endedUnused: 2, publicUses: 3, apology: { uses: 2, amount: null } });
     expect(text('Coupons')).toContain('Shown once each part has 5 or more coupons.');
-    expect(text('Coupons')).not.toContain('anybody can type');
+    expect(text('Coupons')).not.toContain('of them with a code');
     expect(text('Coupons')).toContain('2 orders, part of the amount aboveNot enough data yet');
     cleanup();
     // The rest would be told by taking one number from the other.
     coupons({ publicUses: 89 });
-    expect(text('Coupons')).not.toContain('anybody can type');
+    expect(text('Coupons')).not.toContain('of them with a code');
   });
 
   it('has no bar when only public codes were used, and says that refunds are not counted', () => {
@@ -437,6 +438,7 @@ describe('the Coupons card', () => {
   it('says a true zero as zero, without an amount of nothing', () => {
     page(answer(NOTHING));
     expect(text('Coupons')).toContain('0 used');
+    expect(text('Coupons')).toContain('No coupon was used or ended in this period.');
     expect(text('Coupons')).not.toContain('$');
     expect(text('Coupons')).toContain('Ready to use24');
   });

@@ -26,7 +26,7 @@ function UsedOrEnded({ k }: { readonly k: Available }) {
   const t = useTranslations('analytics.marketing');
   // A code anybody may type has no end of its own to compare with, so its uses are not in the bar.
   const used = k.uses - k.publicUses;
-  if (used === 0 && k.endedUnused === 0) return null;
+  if (used === 0 && k.endedUnused === 0 && k.publicUses > 0) return null;
   return (
     <div className="flex flex-col gap-2">
       <h3 className={SMALL_TITLE}>{t('coupons.bar.title')}</h3>
@@ -39,6 +39,7 @@ function UsedOrEnded({ k }: { readonly k: Available }) {
       ) : (
         <CouponsBar used={used} ended={k.endedUnused} />
       )}
+      {k.publicUses === 0 ? null : <p className={`m-0 ${MUTED}`}>{t('coupons.bar.no-public')}</p>}
     </div>
   );
 }

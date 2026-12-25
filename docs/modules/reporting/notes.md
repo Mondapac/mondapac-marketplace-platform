@@ -1186,7 +1186,7 @@ themselves) builds the section `coupons`:
   amount above it. Until the older uses are read it is promotions' own amount, as for the cost.
 - `off` only when nothing is left to tell: no use, none ended, and no figure of now.
 
-**Hold-back.** Money of 1 to 4 uses is null, each sum alone. An admin can still take one figure from
+**Hold-back.** Money of 1 to 4 uses is null; the apology amount too when 1 to 4 other uses would be left. An admin can still take one figure from
 another; as for the cost, that viewer may see each promotion's spend anyway.
 
 ## Abandoned carts (dashboards v2, phase 2, nightly snapshot)

@@ -64,7 +64,14 @@ export function couponUseOf(input: {
     apology:
       apology === null
         ? null
-        : { uses: apology.uses, amount: heldBack(apology.uses, apology.amount) },
+        : {
+            uses: apology.uses,
+            // Also held back when it would tell the money of the 1 to 4 other uses.
+            amount:
+              heldBack(current.uses - apology.uses, 0n) === null
+                ? null
+                : heldBack(apology.uses, apology.amount),
+          },
     now: counts.now,
     refundsCounted: input.refundsCounted,
   };

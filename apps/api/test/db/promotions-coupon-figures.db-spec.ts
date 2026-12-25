@@ -56,7 +56,7 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
     return answer.value as T;
   };
 
-  const promotion = async (type: 'BATCH_CODE' | 'CART_CODE' = 'BATCH_CODE') => {
+  const promotion = async (type: 'BATCH_CODE' | 'CART_CODE' | 'CART_DISCOUNT' = 'BATCH_CODE') => {
     const id = ids.next<'Promotion'>();
     await owner.query(
       `INSERT INTO promotions.promotions (id, market_id, tenant_id, type, status, name, funding,
@@ -184,19 +184,11 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
     await code(stays, { grant: { testMode: true } });
     await code(ending);
     await code(ending, { grant: {} });
-    const count = (asked: Id<'Promotion'>[], endsSoon: boolean) =>
-      run(() =>
-        reader.countReady(
-          market,
-          asked,
-          endsSoon ? { at: soon, promotionIds: [ending] } : null,
-          NOW,
-        ),
-      );
-    expect(await count([stays, ending], false)).toBe(7);
-    expect(await count([stays, ending], true)).toBe(3);
-    expect(await count([await promotion()], false)).toBe(0);
-    expect(await count([], false)).toBe(0);
+    const count = (asked: Id<'Promotion'>[]) =>
+      run(() => reader.countReady(market, asked, { at: soon, promotionIds: [ending] }, NOW));
+    expect(await count([stays, ending])).toEqual({ ready: 7, endingSoon: 3 });
+    expect(await count([await promotion()])).toEqual({ ready: 0, endingSoon: 0 });
+    expect(await count([])).toEqual({ ready: 0, endingSoon: 0 });
   });
 
   it('reads what the apology coupons took from the orders paid in the window', async () => {
@@ -261,5 +253,54 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
     );
     expect(found).toHaveLength(2);
     expect(await uses('XTS')).toEqual([]);
+  });
+
+  it('sums what came with a code apart, inside the promotions', async () => {
+    // Days of its own, and a sum by promotion: the split is the same one reporting shows.
+    const [from, to] = [at('2032-05-01T00:00:00Z'), at('2032-05-02T00:00:00Z')];
+    const [open, batch, plain] = [
+      await promotion('CART_CODE'),
+      await promotion(),
+      await promotion('CART_DISCOUNT'),
+    ];
+    for (const [id, amount] of [
+      [open, 300],
+      [open, 200],
+      [batch, 90],
+      [plain, 5_000],
+    ] as const) {
+      const orderId = ids.next<'Order'>();
+      await owner.query(
+        `INSERT INTO promotions.redemptions (id, market_id, tenant_id, order_id, promotion_key,
+           promotion_id, kind, customer_account_id, currency, amount_minor, seller_share_minor,
+           platform_share_minor, status, reserved_at)
+         VALUES ($1, $2, $3, $4, $5::text, $5::uuid, 'PROMOTION', $1, $6, $7, 10, $8, 'RESERVED', $9)`,
+        [
+          randomUUID(),
+          market.marketId,
+          market.tenantId,
+          orderId,
+          id,
+          currency,
+          amount,
+          amount - 10,
+          START.toString(),
+        ],
+      );
+      await run(() => redemptions.confirm(market, orderId, from));
+    }
+    const cost = await run(() => redemptions.discountCost(market, currency, { from, to }));
+    expect(cost.codes).toEqual({
+      uses: 3,
+      publicUses: 2,
+      amount: 590n,
+      platformShare: 560n,
+      sellerShare: 30n,
+    });
+    expect(cost.kept.amount).toBe(5_590n);
+    expect(cost.byKind.find((row) => row.kind === 'PROMOTION')).toMatchObject({
+      uses: 4,
+      amount: 5_590n,
+    });
   });
 });

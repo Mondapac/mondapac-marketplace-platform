@@ -125,7 +125,9 @@ export class PrismaMarketingReader implements MarketingReader {
     // discounts are never in the sum.
     const ordersOf = new Map<string, string[]>();
     for (const { key, orderId } of uses) {
-      ordersOf.set(key, [...(ordersOf.get(key) ?? []), orderId]);
+      const orders = ordersOf.get(key);
+      if (orders === undefined) ordersOf.set(key, [orderId]);
+      else orders.push(orderId);
     }
     let total = { uses: 0, amount: 0n };
     for (const [discountKey, orderIds] of ordersOf) {

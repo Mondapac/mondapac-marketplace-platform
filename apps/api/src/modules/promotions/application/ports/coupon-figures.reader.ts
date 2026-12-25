@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   ApologyCouponUse,
+  CouponFigures,
   DiscountCostRequest,
   PromotionCodeKind,
 } from '../../contracts/promotions-reporting.facade';
@@ -30,13 +31,13 @@ export interface CouponFiguresReader {
   ): Promise<ReadonlyMap<string, PromotionCodeKind>>;
   /** Generated codes and personal coupons that ended in the window without one use. */
   countEndedUnused(market: MarketContext, ended: EndedWindow): Promise<number>;
-  /** Those of these promotions that can be used now, all of them or the ones that end by a time. */
+  /** Those of these promotions that can be used now, and of them the ones that end by a time. */
   countReady(
     market: MarketContext,
     promotionIds: readonly Id<'Promotion'>[],
-    endsBy: EndsBy | null,
+    endsBy: EndsBy,
     now: Temporal.Instant,
-  ): Promise<number>;
+  ): Promise<NonNullable<CouponFigures['now']>>;
   /** What the apology coupons took from the orders paid in the window. */
   apologyUses(
     market: MarketContext,

@@ -480,8 +480,8 @@ Marketing highlight has the same new name for the same figure. The Coupons card 
 below Running discounts, so its absence leaves no hole. "View coupons" needs
 `promotions.promotion.view`.
 
-Deploy: the API first or together with the panel. An older API leaves the section out (no card). An
-older panel has no words for the new kind `coupon`, and its cost card would show the raw text key.
+Deploy: the API first, then the panel at once; on a rollback the panel first. An older API refuses the
+new section name, and with it the whole read of the Marketing page. An older panel has no words for the new kind `coupon`, and its cost card would show the raw text key.
 
 ### Delivery costs (delivery cost report, PR 1.4)
 

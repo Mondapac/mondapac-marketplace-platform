@@ -36,6 +36,10 @@ describe('couponUseOf', () => {
       amount: 115_000n,
       apology: { uses: 4, amount: null },
     });
+    // 92 less 88: the money of the other four could be worked out.
+    expect(couponUseOf({ ...base, apology: { uses: 88, amount: 9n } })).toMatchObject({
+      apology: { uses: 88, amount: null },
+    });
     expect(couponUseOf({ ...base, current: codes(4, 9n) })).toMatchObject({
       uses: 4,
       amount: null,

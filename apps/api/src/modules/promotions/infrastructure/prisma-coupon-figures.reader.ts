@@ -8,6 +8,7 @@ import type {
 } from '../application/ports/coupon-figures.reader';
 import type {
   ApologyCouponUse,
+  CouponFigures,
   DiscountCostRequest,
   PromotionCodeKind,
 } from '../contracts/promotions-reporting.facade';
@@ -78,17 +79,17 @@ export class PrismaCouponFiguresReader implements CouponFiguresReader {
   async countReady(
     market: MarketContext,
     promotionIds: readonly Id<'Promotion'>[],
-    endsBy: EndsBy | null,
+    endsBy: EndsBy,
     now: Temporal.Instant,
-  ): Promise<number> {
-    if (promotionIds.length === 0) return 0;
+  ): Promise<NonNullable<CouponFigures['now']>> {
+    if (promotionIds.length === 0) return { ready: 0, endingSoon: 0 };
     const tx = this.prisma.tx(market);
     const scope = { marketId: market.marketId, promotionId: { in: [...promotionIds] } };
     // The guarded client cannot compare two columns, so "uses left" is asked once per number of
     // uses a code allows (nearly always just 1).
     const allowed = await tx.promotionsBatchCode.groupBy({ by: ['maxUses'], where: scope });
-    if (allowed.length === 0) return 0;
-    const and: Where[] = [
+    if (allowed.length === 0) return { ready: 0, endingSoon: 0 };
+    const usable: Where[] = [
       { OR: allowed.map(({ maxUses }) => ({ maxUses, uses: { lt: maxUses } })) },
       {
         OR: [
@@ -105,15 +106,20 @@ export class PrismaCouponFiguresReader implements CouponFiguresReader {
         ],
       },
     ];
-    if (endsBy !== null) {
-      and.push({
-        OR: [
-          { promotionId: { in: [...endsBy.promotionIds] } },
-          { couponGrant: { is: { endsAt: { lte: toDate(endsBy.at) } } } },
-        ],
-      });
-    }
-    return tx.promotionsBatchCode.count({ where: { ...scope, AND: and } });
+    const endsSoon: Where = {
+      OR: [
+        { promotionId: { in: [...endsBy.promotionIds] } },
+        { couponGrant: { is: { endsAt: { lte: toDate(endsBy.at) } } } },
+      ],
+    };
+    // One after the other: a read-only unit has no transaction, so each count at once would take a
+    // connection of its own.
+    const ready = await tx.promotionsBatchCode.count({ where: { ...scope, AND: usable } });
+    const endingSoon =
+      ready === 0
+        ? 0
+        : await tx.promotionsBatchCode.count({ where: { ...scope, AND: [...usable, endsSoon] } });
+    return { ready, endingSoon };
   }
 
   async apologyUses(

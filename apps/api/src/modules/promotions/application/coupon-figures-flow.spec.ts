@@ -46,7 +46,7 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
   let all: CodePromotion[];
   let asked: {
     ended: EndedWindow[];
-    ready: { ids: readonly string[]; endsBy: EndsBy | null }[];
+    ready: { ids: readonly string[]; endsBy: EndsBy }[];
     kinds: (readonly string[])[];
     apologies: number;
   };
@@ -110,9 +110,9 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
           asked.ended.push(ended);
           return Promise.resolve(38);
         },
-        countReady: (_market: unknown, ids: readonly string[], endsBy: EndsBy | null) => {
+        countReady: (_market: unknown, ids: readonly string[], endsBy: EndsBy) => {
           asked.ready.push({ ids, endsBy });
-          return Promise.resolve(endsBy === null ? 410 : 52);
+          return Promise.resolve({ ready: 410, endingSoon: 52 });
         },
         apologyUses: () => {
           asked.apologies += 1;
@@ -145,7 +145,6 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
     const active = [1, 2, 9].map((n) => id(n));
     const zone = new ConfigPromotionsPolicy(markets).settings(market)!.timeZone;
     expect(asked.ready).toEqual([
-      { ids: active, endsBy: null },
       {
         ids: active,
         endsBy: {

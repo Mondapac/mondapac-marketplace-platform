@@ -139,7 +139,7 @@ export async function couponFigures(
 const endsAtLatest = (end: Temporal.Instant, now: Temporal.Instant): Temporal.Instant =>
   end.epochMilliseconds <= now.epochMilliseconds ? end : now;
 
-async function readyNow(
+function readyNow(
   deps: CouponFiguresDependencies,
   context: CallContext,
   generated: readonly CodePromotion[],
@@ -157,8 +157,5 @@ async function readyNow(
       ),
     ),
   };
-  const count = (by: typeof endsBy | null) =>
-    deps.couponFigures.countReady(context.market, idsOf(active), by, now);
-  const [ready, endingSoon] = await Promise.all([count(null), count(endsBy)]);
-  return { ready, endingSoon };
+  return deps.couponFigures.countReady(context.market, idsOf(active), endsBy, now);
 }
