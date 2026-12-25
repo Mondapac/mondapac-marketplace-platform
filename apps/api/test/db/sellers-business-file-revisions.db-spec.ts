@@ -519,6 +519,21 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
       expect(await compare(one, another)).toBe('different');
       expect(await compare(one, await shop(null))).toBe('unknown');
       expect(await compare(one, await shop(41, false))).toBe('unknown');
+      // An identifier the file had before counts too; one that waits for an admin does not.
+      for (const [status, answer] of [
+        ['superseded', 'same'],
+        ['pending', 'different'],
+      ] as const) {
+        const changed = await shop(43);
+        await insertRaw(changed, {
+          id: randomUUID(),
+          revision_no: 2,
+          identifier_index: Buffer.alloc(32, 41),
+          status,
+          ...(status === 'superseded' ? { decided_at: T0.toString() } : {}),
+        });
+        expect(await compare(one, changed)).toBe(answer);
+      }
       expect(await compare(one, randomUUID() as Id<'Seller'>)).toBe('unknown');
       expect(await compare(one, twin, other)).toBe('unknown');
     });

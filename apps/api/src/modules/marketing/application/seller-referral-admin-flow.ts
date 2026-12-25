@@ -1,7 +1,10 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { isPlatformAdminActor } from '../../../platform/authz';
-import { MARKETING_SELLER_REFERRAL_TERMS_STEP_UP } from '../contracts/step-up';
+import { isPlatformAdminActor, type ConsumedStepUp } from '../../../platform/authz';
+import {
+  MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP,
+  MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
+} from '../contracts/step-up';
 import {
   SellerReferralDecided,
   SellerReferralTermsPublished,
@@ -11,7 +14,7 @@ import {
 import {
   REFERRAL_CHECK_FRESH_HOURS,
   REFERRAL_REJECT_REASONS,
-  isOpenReferral,
+  canReject,
   readTerms,
   type PublishedReferralTerms,
   type ReferralRejectReason,
@@ -33,17 +36,22 @@ export const TERMS_HISTORY_LIMIT = 50;
 
 type Settings = NonNullable<ReturnType<typeof referralSettings>>;
 
+function adminOf(context: CallContext): Result<Id<'Account'>, MarketingFailure> {
+  const { actor } = context;
+  return actor.kind !== 'authenticated' || !isPlatformAdminActor(actor) || isActingAs(context)
+    ? err({ code: 'access.denied' })
+    : ok(actor.accountId);
+}
+
 function openedForAdmin(
   deps: SellerReferralDependencies,
   context: CallContext,
 ): Result<{ readonly accountId: Id<'Account'>; readonly settings: Settings }, MarketingFailure> {
-  const { actor } = context;
-  if (actor.kind !== 'authenticated' || !isPlatformAdminActor(actor) || isActingAs(context)) {
-    return err({ code: 'access.denied' });
-  }
+  const admin = adminOf(context);
+  if (!admin.ok) return admin;
   const settings = referralSettings(deps, context);
   if (settings === null) return err({ code: 'marketing.unavailable' });
-  return ok({ accountId: actor.accountId, settings });
+  return ok({ accountId: admin.value, settings });
 }
 
 export interface ReferralTermsView {
@@ -141,12 +149,13 @@ async function detailsOf(
   return { referral, terms };
 }
 
+/** Also while the Market's switch is off: the referrals that exist go on, so they can be seen. */
 export async function viewSellerReferral(
   deps: SellerReferralDependencies,
   context: CallContext,
   input: { readonly referralId?: unknown },
 ): Promise<Result<ReferralDetails, MarketingFailure>> {
-  const admin = openedForAdmin(deps, context);
+  const admin = adminOf(context);
   if (!admin.ok) return admin;
   const id = referralIdOf(input.referralId);
   if (!id.ok) return id;
@@ -168,15 +177,18 @@ export interface DecideReferralInput {
   readonly reason?: unknown;
 }
 
-/** Approves a held referral, or closes one that has not reached its goal's reward, with a reason. */
+/**
+ * Approves a held referral, which settles its doubts and needs a fresh two-step code, or closes one
+ * that was given no reward yet, with a reason. Closing works while the Market's switch is off too.
+ */
 export async function decideSellerReferral(
   deps: SellerReferralDependencies,
   context: CallContext,
   input: DecideReferralInput,
 ): Promise<Result<ReferralDetails, MarketingFailure>> {
-  const admin = openedForAdmin(deps, context);
+  const admin = adminOf(context);
   if (!admin.ok) return admin;
-  const { accountId, settings } = admin.value;
+  const accountId = admin.value;
   const id = referralIdOf(input.referralId);
   if (!id.ok) return id;
   const version = versionOf(input.expectedVersion);
@@ -190,12 +202,13 @@ export async function decideSellerReferral(
     return invalid([{ path: 'reason', code: 'value' }]);
   }
   const { market } = context;
+  const settings = referralSettings(deps, context);
+  if (decision === 'approve' && settings === null) return err({ code: 'marketing.unavailable' });
   return deps.unitOfWork.run<ReferralDetails, MarketingFailure>(market, async () => {
     const before = await deps.referrals.find(market, id.value);
     if (before === null) return err({ code: 'marketing.not-found' });
     if (before.version !== version.value) return err({ code: 'marketing.changed' });
-    const allowed =
-      decision === 'approve' ? before.status === 'HELD' : isOpenReferral(before.status);
+    const allowed = decision === 'approve' ? before.status === 'HELD' : canReject(before.status);
     if (!allowed) return err({ code: 'marketing.invalid-state' });
     // The hourly check compares a held one again; approving relies on it, so it must have run.
     if (decision === 'approve') {
@@ -206,9 +219,15 @@ export async function decideSellerReferral(
       }
     }
     const details = await detailsOf(deps, context, before);
+    let proof: ConsumedStepUp | null = null;
+    if (decision === 'approve') {
+      const spent = await spendProof(deps, context, MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP);
+      if (!spent.ok) return spent;
+      proof = spent.value;
+    }
     const { next, outcome } =
       reason === undefined
-        ? await reachReferral(deps, context, before, details.terms, settings.timeZone, accountId)
+        ? await reachReferral(deps, context, before, details.terms, settings!.timeZone, accountId)
         : await rejected(deps, context, before, reason, accountId);
     // Another reward took the same place of the year, or someone decided first: read it again.
     if (outcome !== 'updated') return err({ code: 'marketing.changed' });
@@ -216,7 +235,11 @@ export async function decideSellerReferral(
       context,
       SellerReferralDecided.entry(next.id, {
         before: { status: auditReferralOf(before).status },
-        after: auditReferralOf(next),
+        after: {
+          ...auditReferralOf(next),
+          stepUpSessionId: proof?.sessionId ?? null,
+          stepUpVerifiedAt: proof?.verifiedAt ?? null,
+        },
       }),
     );
     return ok({ referral: next, terms: details.terms });
@@ -233,7 +256,9 @@ async function rejected(
   const next: SellerReferral = {
     ...before,
     status: 'REJECTED',
+    identityHolds: [],
     rejectReason,
+    referrerReward: null,
     decidedAt: deps.clock.now(),
     decidedByAccountId: accountId,
     version: before.version + 1,

@@ -404,4 +404,16 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
     });
     return row === null ? null : (row.contentCiphertext as SealedRevisionContent);
   }
+
+  async readApprovedContents(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const rows = await this.prisma.tx(market).sellersBusinessFileRevision.findMany({
+      where: { marketId: market.marketId, sellerId, status: { in: ['approved', 'superseded'] } },
+      orderBy: { revisionNo: 'desc' },
+      take: limit,
+      select: { status: true, contentCiphertext: true },
+    });
+    return rows.some((row) => row.status === 'approved')
+      ? rows.map((row) => row.contentCiphertext as SealedRevisionContent)
+      : [];
+  }
 }

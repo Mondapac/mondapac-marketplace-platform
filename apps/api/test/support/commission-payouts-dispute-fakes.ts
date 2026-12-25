@@ -38,6 +38,9 @@ const scoped = (market: MarketContext, id: string) => `${market.marketId}:${id}`
 
 /** A ledger keyed by Market, insert-only with the real unique key (NULLS NOT DISTINCT). */
 export class MarketLedger implements LedgerRepository {
+  recordPlatformBorne(): Promise<void> {
+    return Promise.resolve();
+  }
   readonly rows = new Map<string, LedgerEntry[]>();
   private of(market: MarketContext): LedgerEntry[] {
     let rows = this.rows.get(market.marketId);

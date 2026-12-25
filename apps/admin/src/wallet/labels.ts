@@ -9,5 +9,6 @@ type Translate = ((key: string) => string) & { has: (key: string) => boolean };
  */
 export function wordFor(t: Translate, group: string, code: string | null): string {
   if (code === null) return '';
+  // messages: by caller
   return CODE_SHAPE.test(code) && t.has(`${group}.${code}`) ? t(`${group}.${code}`) : code;
 }

@@ -2,7 +2,11 @@ import type { CallContext, Clock, Id, IdGenerator } from '@mondapac/shared-kerne
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { PublishedReferralTerms, SellerReferral } from '../domain/seller-referral';
+import {
+  freeSlotOf,
+  type PublishedReferralTerms,
+  type SellerReferral,
+} from '../domain/seller-referral';
 import type { MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
 import type {
@@ -51,11 +55,13 @@ export async function reachReferral(
 ): Promise<{ readonly next: SellerReferral; readonly outcome: ReferralUpdate }> {
   const now = deps.clock.now();
   const { year } = now.toZonedDateTimeISO(timeZone);
-  const reward = await deps.referrals.nextSlot(context.market, referral.referringSellerId, year);
+  const taken = await deps.referrals.takenSlots(context.market, referral.referringSellerId, year);
+  const slot = freeSlotOf(taken, terms.yearlyLimit);
   const next: SellerReferral = {
     ...referral,
     status: 'REACHED',
-    referrerReward: reward.slot <= terms.yearlyLimit ? reward : null,
+    identityHolds: [],
+    referrerReward: slot === null ? null : { year, slot },
     decidedAt: now,
     decidedByAccountId: decidedBy,
     version: referral.version + 1,
