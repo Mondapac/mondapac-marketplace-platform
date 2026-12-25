@@ -225,11 +225,11 @@ export function moveSpec(
     readonly requestId: Id<'SystemRequest'> | null;
     /**
      * Lets a move that changes the tax rule `total` live categories inherit pass, with the draft
-     * and code it spent, or null for the undo of a move that was confirmed.
+     * and code it spent, or refuses it. No move that changes inherited tax goes without a code.
      */
     readonly confirmTax: (
       total: number,
-    ) => Promise<Result<SpentTaxDraft | null, CategoryRestructureFailure>>;
+    ) => Promise<Result<SpentTaxDraft, CategoryRestructureFailure>>;
     readonly opened: (
       target: EditableCategory,
     ) => Promise<Result<CatalogueRequestRef, CategoryRestructureFailure>>;

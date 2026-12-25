@@ -123,24 +123,30 @@ export interface InheritedTaxChange {
   readonly to: string | null;
 }
 
+/** A category a change retires, with the one its products resolve to; null when archived. */
+type RetiredInto = ReadonlyMap<string, Id<'Category'> | null>;
+
 /**
  * The live categories whose value in force differs between two states of the tree or its rules.
  * "Not set" and "the seller must choose" are the same to a product, so a change between them is
- * no change. `after.live` leaves out categories the change retires.
+ * no change. `after.retired` holds the categories the change retires: a merged one stands for the
+ * category it is merged into, whose value its products start with afterwards; an archived one
+ * (null) is left out.
  */
 function changesBetween(
   nodes: readonly TaxTreeNode[],
   offered: readonly string[],
   before: { readonly parentOf: ParentOf; readonly rules: TaxRules },
-  after: { readonly parentOf: ParentOf; readonly rules: TaxRules; readonly retired: Set<string> },
+  after: { readonly parentOf: ParentOf; readonly rules: TaxRules; readonly retired: RetiredInto },
 ): InheritedTaxChange[] {
   const value = (state: { parentOf: ParentOf; rules: TaxRules }, id: Id<'Category'>) =>
     effectiveTaxRule(taxChainOf(state.parentOf, id), state.rules, offered).taxCategoryCode;
   const found: InheritedTaxChange[] = [];
   for (const node of nodes) {
-    if (!isEditable(node.status) || after.retired.has(node.id)) continue;
+    const standsIn = after.retired.get(node.id);
+    if (!isEditable(node.status) || standsIn === null) continue;
     const from = value(before, node.id);
-    const to = value(after, node.id);
+    const to = value(after, standsIn ?? node.id);
     if (from !== to) found.push({ categoryId: node.id, from, to });
   }
   return found;
@@ -163,11 +169,11 @@ export function taxRuleChanges(
     nodes,
     offered,
     { parentOf, rules },
-    { parentOf, rules: new Map(rules).set(categoryId, value), retired: new Set() },
+    { parentOf, rules: new Map(rules).set(categoryId, value), retired: new Map() },
   );
 }
 
-/** What a planned move or merge changes: the live categories that end with another value. */
+/** What a planned move or merge changes: the live categories whose products start with another value. */
 export function restructureTaxChanges(
   nodes: readonly TaxTreeNode[],
   rules: TaxRules,
@@ -176,10 +182,10 @@ export function restructureTaxChanges(
 ): InheritedTaxChange[] {
   const before = parentsOf(nodes);
   const after = new Map(before);
-  const retired = new Set<string>();
+  const retired = new Map<string, Id<'Category'> | null>();
   for (const change of plan.changes) {
     if (change.parentId !== undefined) after.set(change.id, change.parentId);
-    if (change.kind !== 'moved') retired.add(change.id);
+    if (change.kind !== 'moved') retired.set(change.id, change.mergedIntoId ?? null);
   }
   return changesBetween(
     nodes,

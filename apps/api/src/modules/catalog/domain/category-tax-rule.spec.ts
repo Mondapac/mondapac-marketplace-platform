@@ -149,7 +149,7 @@ describe('restructureTaxChanges', () => {
     expect(restructureTaxChanges(TREE, equal, OFFERED, move(2, 5))).toEqual([]);
   });
 
-  it('looks at the children a merge moves, never at the merged category itself', () => {
+  it('compares a merged category with the one its products go to, and the children it moves', () => {
     const held = rules([2, code('zero')], [5, code('standard')]);
     const merge = {
       changes: [
@@ -160,7 +160,17 @@ describe('restructureTaxChanges', () => {
     };
     expect(
       restructureTaxChanges(TREE, held, OFFERED, merge).map((change) => change.categoryId),
-    ).toEqual([cat(3), cat(8)]);
+    ).toEqual([cat(2), cat(3), cat(8)]);
+    // Equal values, or "not set" beside "the seller must choose": nothing changes.
+    const same = rules([2, code('zero')], [5, code('zero')]);
+    expect(restructureTaxChanges(TREE, same, OFFERED, merge)).toEqual([]);
+    expect(restructureTaxChanges(TREE, rules([2, SELLER]), OFFERED, merge)).toEqual([]);
+  });
+
+  it('leaves an archived category out', () => {
+    const held = rules([3, code('zero')]);
+    const archive = { changes: [{ id: cat(3), kind: 'archived' as const }] };
+    expect(restructureTaxChanges(TREE, held, OFFERED, archive)).toEqual([]);
   });
 });
 

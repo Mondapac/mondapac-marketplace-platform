@@ -721,7 +721,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
       });
       const merge = await impact.execute(admin, { ...asked, action: 'merge' });
       expect(merge.ok && merge.value.blockers).toEqual([
-        { code: 'category.tax-changes', details: { total: 1 } },
+        { code: 'category.tax-changes', details: { total: 2 } },
       ]);
       taxRules.rules.clear();
     });

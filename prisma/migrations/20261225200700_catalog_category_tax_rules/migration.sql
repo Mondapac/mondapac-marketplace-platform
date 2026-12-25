@@ -101,6 +101,14 @@ ALTER TABLE "catalog"."category_tax_drafts"
   ADD CONSTRAINT "category_tax_drafts_reason_check" CHECK (char_length("reason") BETWEEN 10 AND 500),
   ADD CONSTRAINT "category_tax_drafts_tree_version_check" CHECK ("tree_version" >= 1);
 
+-- The history is insert-only for every role, the owner of the tables too (as the other revisions).
+CREATE TRIGGER "category_tax_rule_revisions_no_update_delete" BEFORE UPDATE OR DELETE
+  ON "catalog"."category_tax_rule_revisions"
+  FOR EACH ROW EXECUTE FUNCTION "catalog"."reject_mutation"();
+CREATE TRIGGER "category_tax_rule_revisions_no_truncate" BEFORE TRUNCATE
+  ON "catalog"."category_tax_rule_revisions"
+  FOR EACH STATEMENT EXECUTE FUNCTION "catalog"."reject_mutation"();
+
 -- Grants (database-designer). A rule changes only in its choice, code, version and who and when,
 -- and is never deleted; its versions are insert-only; a draft is written once and deleted.
 GRANT SELECT, INSERT, UPDATE ("choice", "tax_category_code", "version", "updated_by", "updated_at")

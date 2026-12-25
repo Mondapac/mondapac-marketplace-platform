@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { CategoryPage } from '../../src/categories/category-page.tsx';
+import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 
 // A throwaway page. `?n=` picks the category (1 is a department) and `?read` the read-only role.
+// `?fail` breaks the read of the tax row; a write answers "code needed" until `?proved`.
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const row = (n: number, parent: number | null, depth: number, name: string, products = 0) => ({
   id: id(n),
@@ -132,22 +134,44 @@ const reply = (url: string): unknown => {
     actions: {},
   };
 };
-window.fetch = ((input: string) =>
-  Promise.resolve(
-    new Response(JSON.stringify(reply(String(input))), { status: 200 }),
-  )) as typeof fetch;
+const flags = new URLSearchParams(location.search);
+const answer = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+window.fetch = ((input: string, init?: RequestInit) => {
+  const url = String(input);
+  if (flags.has('fail') && url.endsWith('/tax-rule'))
+    return answer({ code: 'access.unavailable' }, 503);
+  if ((init?.method ?? 'GET') === 'GET') return answer(reply(url));
+  if (url.endsWith('/drafts')) return answer({ draftId: id(90), subject: `${id(90)}:7` });
+  if (!flags.has('proved'))
+    return answer(
+      {
+        code: 'second-factor.required',
+        details: { actionKey: 'catalog.category-tax.change' },
+      },
+      403,
+    );
+  return answer({
+    ...taxRule,
+    treeVersion: 8,
+    own: { choice: 'tax-category', taxCategoryCode: 'taxable', version: 3 },
+    effective: { taxCategoryCode: 'taxable', sourceCategoryId: id(target) },
+  });
+}) as typeof fetch;
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages}>
-    <div className="mx-auto max-w-4xl p-4">
-      <CategoryPage
-        id={id(target)}
-        canEdit
-        canRestructure
-        canManageTax={!new URLSearchParams(location.search).has('read')}
-        csrfToken="tok"
-        initialTab="product-rules"
-      />
-    </div>
+    <StepUpProvider>
+      <div className="mx-auto max-w-4xl p-4">
+        <CategoryPage
+          id={id(target)}
+          canEdit
+          canRestructure
+          canManageTax={!flags.has('read')}
+          csrfToken="tok"
+          initialTab="product-rules"
+        />
+      </div>
+    </StepUpProvider>
   </NextIntlClientProvider>,
 );

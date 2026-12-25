@@ -165,8 +165,8 @@ export interface RestructureSpec {
   ) => Result<RestructurePlan, RestructureRefusal>;
   /**
    * Asked in the unit, before anything is written, when the plan changes inherited tax: spends the
-   * admin's two-step code (a move) or lets the undo of a coded move pass. Absent (merge, archive):
-   * the change is refused, and says so before the unit too.
+   * admin's two-step code (a move), or refuses (the undo of a move). Absent (merge, archive): the
+   * change is refused, and says so before the unit too.
    */
   readonly confirmTax?: (
     changes: readonly InheritedTaxChange[],

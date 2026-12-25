@@ -21,7 +21,7 @@ const PARENT = '0190a000-0000-7000-8000-000000000001';
 const DRAFT = '0190a000-0000-7000-8000-0000000000d1';
 const PATH = `catalog/admin/categories/${CATEGORY}/tax-rule`;
 const REASON = 'Plain bread is on the food guide';
-const names = (id: string) => (id === PARENT ? 'Bakery' : undefined);
+const names = (id: string) => (id === PARENT ? 'Bakery' : id === CATEGORY ? 'Bread' : undefined);
 
 const view = (over: Partial<TaxRuleBody> = {}): TaxRuleBody => ({
   categoryId: CATEGORY,
@@ -120,7 +120,9 @@ describe('CategoryTaxRuleSection', () => {
     expect(screen.getByText(/14 published products will differ/)).toBeTruthy();
     expect(onDirty).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect((await radio('Use parent category')).checked).toBe(true);
+    const parent = await radio('Use parent category');
+    expect(parent.checked).toBe(true);
+    expect(document.activeElement).toBe(parent);
     expect(onDirty).toHaveBeenLastCalledWith(false);
   });
 
@@ -169,9 +171,11 @@ describe('CategoryTaxRuleSection', () => {
     const { onSaved } = show();
     fireEvent.click(await radio('GST-free'));
     fireEvent.click(screen.getByRole('button', { name: 'Save…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the tax for new products' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Change the tax for new products in Bread',
+    });
     expect(within(dialog).getByTestId('tax-effect').textContent).toMatch(
-      /New products start as GST-free instead of Seller must choose\..*2 subcategories that follow/,
+      /New products start as GST-free\. Until now, the seller had to choose\..*2 subcategories that follow/,
     );
     const confirm = within(dialog).getByRole('button', { name: 'Save with a two-step code' });
     fireEvent.click(confirm);
@@ -196,11 +200,14 @@ describe('CategoryTaxRuleSection', () => {
       [PATH, { draftId: DRAFT }],
     ]);
     expect(screen.getByText('Tax choice saved.')).toBeTruthy();
-    expect((await radio('GST-free')).checked).toBe(true);
+    const now = await radio('GST-free');
+    expect(now.checked).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(now));
+    expect(screen.getByText(/14 published products differ from this choice/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save…' })).toBeNull();
   });
 
-  it('explains a stale tree and reads the row again, keeping the choice', async () => {
+  it('explains a stale tree and reads the row again, keeping the choice and the reason', async () => {
     call.mockImplementation((method) =>
       Promise.resolve(method === 'GET' ? answer(view()) : refuse(409, 'conflict.stale')),
     );
@@ -214,7 +221,30 @@ describe('CategoryTaxRuleSection', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Read again' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await radio('Seller must choose')).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save…' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
     expect(call.mock.calls.filter(([method]) => method === 'GET')).toHaveLength(2);
+  });
+
+  const code = (taxCategoryCode: string | null) => ({ taxCategoryCode, sourceCategoryId: PARENT });
+  it.each([
+    [code('gst-free'), 'Seller must choose', /^The seller must choose the tax .* as GST-free\./],
+    [code('gst-free'), 'Taxable', /^New products start as Taxable instead of GST-free\./],
+    [code('gst-free'), 'GST-free', /^New products still start as GST-free\./],
+    [code(null), 'Seller must choose', /^The seller must still choose the tax/],
+  ])('says what a save does from %j to %s', async (parent, to, words) => {
+    call.mockResolvedValue(answer(view({ parent, effective: parent })));
+    show();
+    fireEvent.click(await radio(to));
+    fireEvent.click(screen.getByRole('button', { name: 'Save…' }));
+    expect((await screen.findByTestId('tax-effect')).textContent).toMatch(words);
+  });
+
+  it('says what is in force, and from where, to who cannot change it', async () => {
+    const parent = code('gst-free');
+    call.mockResolvedValue(answer(view({ parent, effective: parent })));
+    show({ canManage: false });
+    expect(await screen.findByText('Now: GST-free, from Bakery.')).toBeTruthy();
   });
 
   it('reads again when the page holds a newer tree version', async () => {

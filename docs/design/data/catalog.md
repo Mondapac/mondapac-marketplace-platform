@@ -351,7 +351,7 @@ a category starts with. The rule is one row per `(market_id, category_id)` with 
 (`tax-category`, `seller-chooses`, `parent`), `tax_category_code` (present exactly with
 `tax-category`; a code of the Market's list, checked by the use case) and `version`; it is never
 deleted ("use the parent" is a choice). Every write inserts a revision with the reason and the
-author (insert-only). A draft holds a rule change or a move until its two-step code is given; it is
+author (insert-only: no grant, and the `reject_mutation` triggers for the owner too). A draft holds a rule change or a move until its two-step code is given; it is
 deleted when it is used, replaced or expired (by the next draft of the Market). The counts of
 published products per tax category are one `GROUP BY` over the published revisions of the primary
 categories asked for. Test `catalog-category-tax-rules.db-spec.ts`.

@@ -381,6 +381,18 @@ describe.each(TEST_MARKETS)('catalog category tax rules in market %s (database)'
     }
   });
 
+  it('keeps the history insert-only for the owner of the tables too', async () => {
+    const id = await addCategory();
+    await save(id, value(FIRST), 0);
+    for (const sql of [
+      `UPDATE catalog.category_tax_rule_revisions SET reason = reason`,
+      `DELETE FROM catalog.category_tax_rule_revisions`,
+      `TRUNCATE catalog.category_tax_rule_revisions`,
+    ]) {
+      await expect(owner.query(sql)).rejects.toThrow(/append-only/);
+    }
+  });
+
   it('applies one of two drafts made on the same tree, and nothing without its code', async () => {
     const [a, b] = [await addCategory(), await addCategory()];
     const audits: AuditEntry[] = [];

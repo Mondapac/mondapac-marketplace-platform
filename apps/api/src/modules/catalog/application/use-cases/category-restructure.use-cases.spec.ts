@@ -488,39 +488,75 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
       expect(stepUp.proofs.size).toBe(1);
     });
 
-    it('refuses a merge that changes the tax a subcategory inherits, before certification', async () => {
+    it('refuses a merge that changes the tax a subcategory or the category itself starts with', async () => {
       const uc = build();
       const merge = { categoryId: cat(2), treeVersion: 1, targetId: cat(8), reason: REASON };
+      const both = err({ code: 'category.tax-changes', total: 2 });
+      expect(await uc.merge.execute(context(), merge)).toEqual(both);
+      // The subcategory with its own rule keeps it wherever it goes; the merged one does not.
+      taxRules.put(cat(3), FIRST);
       expect(await uc.merge.execute(context(), merge)).toEqual(changed);
       expect(asked).toEqual([]);
-      // The subcategory with its own rule keeps it wherever it goes.
-      taxRules.put(cat(3), FIRST);
+      taxRules.put(cat(2), SECOND);
       expect(await uc.merge.execute(context(), merge)).toMatchObject({ ok: true });
     });
 
-    it('undoes a move with no code, only for an admin who holds the tax key', async () => {
-      review.review('catalogue');
-      const uc = build();
-      const draft = await drafted(uc);
-      stepUp.proofs.add(draft.subject);
-      await uc.move.execute(context(), moveBody({ taxDraftId: draft.draftId, note: 'Aisles' }));
-      const opened = review.opened[0]!;
-      const reverter = new CategoryMoveReverter(uc.structure);
-      const request = {
-        requestId: '01990000-0000-7000-8000-0000000000d1' as Id<'SystemRequest'>,
-        subjectKind: opened.subjectKind,
-        subjectRef: opened.subjectRef,
-        before: opened.before,
-        after: opened.after,
+    describe('undoing a move (Admin Inbox > System requests)', () => {
+      const undoOf = () => {
+        const opened = review.opened[0]!;
+        return {
+          requestId: '01990000-0000-7000-8000-0000000000d1' as Id<'SystemRequest'>,
+          subjectKind: opened.subjectKind,
+          subjectRef: opened.subjectRef,
+          before: opened.before,
+          after: opened.after,
+        };
       };
-      allowTax = false;
-      expect(await reverter.check(context(), request)).toBe('not-permitted');
-      allowTax = true;
-      expect(await reverter.check(context(), request)).toBe('ok');
-      expect(await reverter.revert(context(), request)).toBe('reverted');
-      expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
-      expect(audits.at(-1)).toMatchObject({
-        after: { taxCategoriesChanged: 1, taxDraftId: null, stepUpSessionId: null },
+
+      beforeEach(() => review.review('catalogue'));
+
+      it('refuses to change the tax back, also for an admin with the tax key', async () => {
+        const uc = build();
+        const draft = await drafted(uc);
+        stepUp.proofs.add(draft.subject);
+        await uc.move.execute(context(), moveBody({ taxDraftId: draft.draftId, note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('not-permitted');
+        expect(await reverter.revert(context(), undoOf())).toBe('not-permitted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(8));
+      });
+
+      it('refuses when a rule changed after a move that changed no tax', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        taxRules.put(cat(1), SECOND);
+        expect(await reverter.check(context(), undoOf())).toBe('not-permitted');
+      });
+
+      it('refuses in the unit when a rule changed between the check and the undo', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        taxRules.put(cat(1), SECOND);
+        const written = audits.length;
+        expect(await reverter.revert(context(), undoOf())).toBe('not-permitted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(8));
+        expect(audits).toHaveLength(written);
+      });
+
+      it('undoes a move that changes no tax', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        expect(await reverter.revert(context(), undoOf())).toBe('reverted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
       });
     });
   });

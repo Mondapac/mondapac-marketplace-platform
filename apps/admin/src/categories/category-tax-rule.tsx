@@ -77,6 +77,11 @@ export function CategoryTaxRuleSection({
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState(false);
+  /** The typed reason outlives the dialog when the row is read again after a refusal. */
+  const [reason, setReason] = useState('');
+  /** Raised after Save and Discard, whose buttons go away: focus moves to the choice. */
+  const [settled, setSettled] = useState(0);
+  const section = useRef<HTMLElement>(null);
   const seen = useRef<number | null>(null);
   const path = `${API_CATEGORIES}/${category.id}/tax-rule`;
   const editable = canManage && (category.status === 'active' || category.status === 'hidden');
@@ -102,6 +107,15 @@ export function CategoryTaxRuleSection({
     if (seen.current === null || treeVersion > seen.current) void read();
   }, [read, treeVersion]);
 
+  useEffect(() => {
+    if (settled === 0) return;
+    const at = section.current;
+    (
+      at?.querySelector<HTMLElement>('input[type="radio"]:checked') ??
+      at?.querySelector<HTMLElement>('h3')
+    )?.focus();
+  }, [settled]);
+
   const saved = view === null ? '' : savedRadio(view);
   const chosen = picked ?? saved;
   const dirty = view !== null && chosen !== saved;
@@ -115,11 +129,22 @@ export function CategoryTaxRuleSection({
       ? t('seller-chooses')
       : (options.find((option) => option.value === code)?.label ?? code);
 
+  const nameOfSource = (id: string | null): string =>
+    (id === null ? undefined : categoryName?.(id)) ?? t('parent-fallback');
+
+  /** What is in force, for who cannot change it: a disabled group is hard to read. */
+  const inForce = (): string => {
+    const { sourceCategoryId, taxCategoryCode } = view!.effective;
+    const value = labelOf(taxCategoryCode);
+    return sourceCategoryId === null || sourceCategoryId === category.id
+      ? t('now', { value })
+      : t('now-from', { value, name: nameOfSource(sourceCategoryId) });
+  };
+
   const parentHelp = (): string => {
     const from = view?.parent ?? null;
     if (from === null) return '';
-    const source = from.sourceCategoryId ?? category.parentId;
-    const name = (source === null ? undefined : categoryName?.(source)) ?? t('parent-fallback');
+    const name = nameOfSource(from.sourceCategoryId ?? category.parentId);
     return from.sourceCategoryId === null
       ? t('parent-not-set', { name })
       : t('parent-value', { name, value: labelOf(from.taxCategoryCode) });
@@ -127,23 +152,31 @@ export function CategoryTaxRuleSection({
 
   const differ = view === null ? 0 : willDiffer(view, chosen);
   return (
-    <section aria-labelledby="category-tax-title" className="flex flex-col gap-3">
-      <h3 id="category-tax-title" className="m-0 text-base font-semibold">
+    <section ref={section} aria-labelledby="category-tax-title" className="flex flex-col gap-3">
+      <h3 id="category-tax-title" tabIndex={-1} className="m-0 text-base font-semibold">
         {t('title')}
       </h3>
       <p className="m-0 text-sm text-fg-muted">{t('help')}</p>
-      {load === 'loading' ? <p className="m-0 text-sm text-fg-muted">{t('loading')}</p> : null}
+      {load === 'loading' ? (
+        <p role="status" className="m-0 text-sm text-fg-muted">
+          {t('loading')}
+        </p>
+      ) : null}
       {load === 'failed' ? (
         <LoadError
           message={t('load-error')}
           retryLabel={t('retry')}
-          onRetry={() => void read()}
+          onRetry={() => {
+            setLoad('loading');
+            void read();
+          }}
           className="p-0"
         />
       ) : null}
       {view === null ? null : (
         <>
           {saved === '' ? <Banner tone="info">{t('not-set')}</Banner> : null}
+          {editable || saved === '' ? null : <p className="m-0">{inForce()}</p>}
           <RadioGroup
             legend={t('legend')}
             name="category-tax"
@@ -166,7 +199,8 @@ export function CategoryTaxRuleSection({
             ]}
             note={
               <span role="status">
-                {t('products-keep')} {differ === 0 ? null : t('will-differ', { n: differ })}
+                {t('products-keep')}{' '}
+                {differ === 0 ? null : t(dirty ? 'will-differ' : 'differs', { n: differ })}
               </span>
             }
           />
@@ -175,7 +209,14 @@ export function CategoryTaxRuleSection({
           )}
           {editable && dirty ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setPicked(null)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setPicked(null);
+                  setReason('');
+                  setSettled((n) => n + 1);
+                }}
+              >
                 {t('discard')}
               </Button>
               <Button onClick={() => setSaving(true)}>{t('save')}</Button>
@@ -183,12 +224,14 @@ export function CategoryTaxRuleSection({
           ) : null}
           {canManage ? null : <p className="m-0 text-sm text-fg-muted">{t('read-only')}</p>}
           {note ? <Banner tone="success">{t('note-saved')}</Banner> : null}
-          <CategoryTaxHistory
-            key={view.own.version}
-            path={path}
-            version={view.own.version}
-            labelOf={labelOf}
-          />
+          <div className="mt-2">
+            <CategoryTaxHistory
+              key={view.own.version}
+              path={path}
+              version={view.own.version}
+              labelOf={labelOf}
+            />
+          </div>
         </>
       )}
       {saving && view !== null ? (
@@ -196,11 +239,16 @@ export function CategoryTaxRuleSection({
           path={path}
           view={view}
           radio={chosen}
-          from={labelOf(view.effective.taxCategoryCode)}
-          to={labelOf(codeOf(view, chosen))}
+          name={categoryName?.(category.id)}
+          labelOf={labelOf}
           differ={differ}
+          reason={reason}
+          onReason={setReason}
           csrfToken={csrfToken}
-          onClose={() => setSaving(false)}
+          onClose={() => {
+            setSaving(false);
+            setReason('');
+          }}
           onReload={() => {
             setSaving(false);
             void read();
@@ -213,8 +261,10 @@ export function CategoryTaxRuleSection({
               void read();
             }
             setPicked(null);
+            setReason('');
             setSaving(false);
             setNote(true);
+            setSettled((n) => n + 1);
             onSaved?.();
           }}
         />
@@ -228,9 +278,11 @@ function SaveTaxRuleDialog({
   path,
   view,
   radio,
-  from,
-  to,
+  name,
+  labelOf,
   differ,
+  reason,
+  onReason,
   csrfToken,
   onClose,
   onReload,
@@ -239,9 +291,11 @@ function SaveTaxRuleDialog({
   readonly path: string;
   readonly view: TaxRuleBody;
   readonly radio: string;
-  readonly from: string;
-  readonly to: string;
+  readonly name: string | undefined;
+  readonly labelOf: (code: string | null) => string;
   readonly differ: number;
+  readonly reason: string;
+  readonly onReason: (reason: string) => void;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onReload: () => void;
@@ -249,11 +303,24 @@ function SaveTaxRuleDialog({
 }) {
   const t = useTranslations('categories.tax');
   const call = useCategoryCall(csrfToken, true);
-  const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const guard = useCloseGuard(reasonOf(reason) !== '', onClose);
   const state = checkReason(reason);
-  const changes = view.effective.taxCategoryCode !== codeOf(view, radio);
+  const from = view.effective.taxCategoryCode;
+  const to = codeOf(view, radio);
+  const changes = from !== to;
+  /** No code means that the seller must choose: that is a rule for the seller, not a tax. */
+  const effect = (): string => {
+    if (to === null) {
+      return from === null
+        ? t('effect-same-seller')
+        : t('effect-to-seller', { from: labelOf(from) });
+    }
+    if (from === null) return t('effect-from-seller', { to: labelOf(to) });
+    return changes
+      ? t('effect-change', { from: labelOf(from), to: labelOf(to) })
+      : t('effect-same', { to: labelOf(to) });
+  };
 
   async function save() {
     setTouched(true);
@@ -278,7 +345,7 @@ function SaveTaxRuleDialog({
     <>
       <Dialog
         open
-        title={t('confirm-title')}
+        title={name === undefined ? t('confirm-title-unnamed') : t('confirm-title', { name })}
         onClose={guard.requestClose}
         actions={
           <>
@@ -298,7 +365,7 @@ function SaveTaxRuleDialog({
         <div className="flex flex-col gap-4">
           <CategoryProblemBanner problem={call.problem} />
           <ul className="m-0 flex list-disc flex-col gap-1 ps-5" data-testid="tax-effect">
-            <li>{changes ? t('effect-change', { from, to }) : t('effect-same', { to })}</li>
+            <li>{effect()}</li>
             {view.followers === 0 || !changes ? null : (
               <li>{t('effect-followers', { n: view.followers })}</li>
             )}
@@ -321,7 +388,7 @@ function SaveTaxRuleDialog({
             value={reason}
             required
             autoComplete="off"
-            onChange={(event) => setReason(event.target.value)}
+            onChange={(event) => onReason(event.target.value)}
             onBlur={() => setTouched(true)}
           />
           <p className="m-0 text-sm text-fg-muted">{t('code-note')}</p>

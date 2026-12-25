@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -51,6 +52,8 @@ export class CategoryMoveTaxDraft extends UseCase<
       allOf: [CATALOG_CATEGORY_TREE_RESTRUCTURE.key, CATALOG_CATEGORY_TAX_MANAGE.key],
     },
   };
+
+  readonly #logger = new Logger('CategoryMoveTaxDraft');
 
   constructor(
     gate: UseCaseGate,
@@ -125,7 +128,13 @@ export class CategoryMoveTaxDraft extends UseCase<
           );
         },
       );
-    } catch {
+    } catch (error) {
+      this.#logger.error({
+        msg: 'catalog.category-move-tax-draft-failed',
+        error: error instanceof Error ? error.name : 'unknown',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
       return err({ code: 'access.unavailable' });
     }
   }
