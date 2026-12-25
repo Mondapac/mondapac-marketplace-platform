@@ -276,6 +276,12 @@ import {
   type DeliveryReportReader,
 } from './application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from './application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from './application/ports/order-discounts.reader';
+import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
+import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
 import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
@@ -1453,6 +1459,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: NetRevenueReader,
       ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
     },
+    // Marketing plan PR 0.8: the goods discounts of an order, and the buyers who came back.
+    ...[OrderDiscountFactsQuery, CountRepeatBuyers].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_DISCOUNTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        discounts: OrderDiscountsReader,
+      ) => new type(gate, { unitOfWork, discounts }),
+    })),
     ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
@@ -1477,6 +1493,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveriesMatchingQuery,
         DeliveriesOverCostCapQuery,
         OrderNetRevenueFactsQuery,
+        OrderDiscountFactsQuery,
+        CountRepeatBuyers,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1490,6 +1508,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         matches: DeliveriesMatchingQuery,
         overCap: DeliveriesOverCostCapQuery,
         netRevenue: OrderNetRevenueFactsQuery,
+        discounts: OrderDiscountFactsQuery,
+        repeatBuyers: CountRepeatBuyers,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1503,6 +1523,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           matches,
           overCap,
           netRevenue,
+          discounts,
+          repeatBuyers,
         ),
     },
     {

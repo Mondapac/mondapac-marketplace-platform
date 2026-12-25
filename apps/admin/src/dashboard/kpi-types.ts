@@ -24,6 +24,8 @@ export type KpiSectionName =
   | 'shopping-funnel'
   | 'zero-result-searches'
   | 'discount-cost'
+  | 'new-buyers'
+  | 'running-discounts'
   | 'delivery-costs'
   | 'abandoned-carts'
   | 'reviews'

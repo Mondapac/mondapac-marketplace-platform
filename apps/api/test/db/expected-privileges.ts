@@ -1262,6 +1262,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Dashboards v2, phase 2: a Market day's abandoned carts are written once by the nightly
     // snapshot and never changed.
     'reporting.daily_abandoned_carts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 0.8: what a discount took off a seller order is written once; only what a
+    // cancellation or a refund gave back later changes.
+    'reporting.discount_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_at', 'released', 'returned_platform_share', 'returned_seller_share'],
+    },
     // The backfill's cursor: its Market, kind, window end and start time stay.
     'reporting.backfill_progress': {
       table: ['INSERT', 'SELECT'],

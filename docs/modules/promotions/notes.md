@@ -388,7 +388,7 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   report says "not known". Insert-only for every role (trigger, grants SELECT and INSERT). It has no status of
   its own: whether the discount still stands is the redemption's. Orders redeemed before the table have no
   rows and are not filled in here. No index led by the promotion: promotions reads the rows by order only, and
-  the per-discount figures are read from reporting's own table (part 2 of 0.8). Read by nothing yet.
+  the per-discount figures are read from reporting's own table (part 2 of 0.8, `discountUsesOfOrders` below).
   Deploy: run the migration before the new API version; the API writes the table at every redeemed discount.
 - **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
   used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
@@ -629,6 +629,32 @@ Timing: `confirmed_at` is when promotions handled `ordering.order-paid.v1`, not 
 instant. Near local midnight the outbox delay can move an order's discount to the next Market day
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
+
+## What Analytics > Marketing reads (marketing plan PR 0.8, 2026-12-24)
+
+Five more methods of `PROMOTIONS_REPORTING_FACADE` (`application/discount-use-flow.ts`), each one use
+case and one read-only unit. None of them returns a customer or a code.
+
+- `discountedOrders` (`promotions.discounted-orders`, rule `system`): the ids of the orders with
+  discounts that were paid, or cancelled after it, in a window, by order id, at most 100 a page. It
+  reads the head rows through `redemptions_confirmed_idx` and `redemptions_released_idx`
+  (`(market_id, released_at) WHERE released_at IS NOT NULL AND confirmed_at IS NOT NULL`, migration
+  `20261225141400_promotions_redemptions_released_index`, CONCURRENTLY, alone in its file; a failed
+  build is recovered as described above for the confirmed index).
+- `discountUsesOfOrders` (`promotions.discount-uses-of-orders`, rule `system`): every discount those
+  orders took, with its payer shares, whether the order gave it back, and its part per seller.
+  `sellers: null` means "not recorded" (redeemed before `redemption_seller_shares`), never "none".
+- `runningDiscounts` (`promotions.list-running-discounts`, keys `commission-payouts.settlement.view`
+  and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
+  buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
+  credits are left out. The first-order discount and free delivery are "Market settings": keys
+  `first-order` and `free-shipping`, no name, and there only once `gstRulingConfirmed` is true, as at
+  checkout. The first-order budget is the current month's; free delivery has none, and all its zones
+  are one row. With promotions off nothing runs.
+- `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
+  admin work queue. The first is the open review entries; the second the same promotions as the list's
+  budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
+  Both are empty while promotions are off.
 
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
