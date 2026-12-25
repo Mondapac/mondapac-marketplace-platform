@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   GrantedConsent,
+  InstantWindow,
   MarketingConsentChange,
   MarketingConsentRecord,
   MarketingConsentRepository,
@@ -70,6 +71,7 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
     channel: MarketingChannel,
     after: Id<'Account'> | null,
     limit: number,
+    changed?: InstantWindow,
   ): Promise<readonly GrantedConsent[]> {
     const rows = await this.prisma.tx(market).legalMarketingConsent.findMany({
       where: {
@@ -77,6 +79,10 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
         channel,
         granted: true,
         ...(after === null ? {} : { accountId: { gt: after } }),
+        // Through marketing_consents_granted_changed_at_idx.
+        ...(changed === undefined
+          ? {}
+          : { changedAt: { gte: toDate(changed.from), lt: toDate(changed.to) } }),
       },
       select: { accountId: true, granted: true, source: true, kinds: true, wording: true },
       orderBy: { accountId: 'asc' },
@@ -88,6 +94,26 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
       source: row.source as ConsentSource,
       kinds: agreedOf(row).kinds,
     }));
+  }
+
+  async agreedBefore(
+    market: MarketContext,
+    channel: MarketingChannel,
+    accountIds: readonly Id<'Account'>[],
+    before: Temporal.Instant,
+  ): Promise<ReadonlySet<Id<'Account'>>> {
+    if (accountIds.length === 0) return new Set();
+    const rows = await this.prisma.tx(market).legalMarketingConsentChange.groupBy({
+      by: ['accountId'],
+      where: {
+        marketId: market.marketId,
+        accountId: { in: [...accountIds] },
+        channel,
+        granted: true,
+        occurredAt: { lt: toDate(before) },
+      },
+    });
+    return new Set(rows.map((row) => row.accountId as Id<'Account'>));
   }
 
   async changesOf(

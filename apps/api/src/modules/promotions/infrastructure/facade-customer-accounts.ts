@@ -22,4 +22,11 @@ export class FacadeCustomerAccounts implements CustomerAccounts {
     const returned = await this.identity.ownAccountReturned(context).catch(() => null);
     return returned !== null && returned.ok && !returned.value;
   }
+
+  async isNewAccount(context: CallContext, accountId: Id<'Account'>) {
+    const returned = await this.identity
+      .customerAccountReturned(context, accountId)
+      .catch(() => null);
+    return returned !== null && returned.ok && !returned.value;
+  }
 }

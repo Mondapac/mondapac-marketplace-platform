@@ -16310,6 +16310,11 @@
           "decide": "make this decision on a seller referral"
         }
       },
+      "notifications": {
+        "automatic-mail": {
+          "switch-on": "switch on this automatic email"
+        }
+      },
       "blog": {
         "post": {
           "self-approve": "approve a blog post you wrote"

@@ -79,6 +79,7 @@ describe('loadAppConfig', () => {
       mondapacDrive: { apiKeys: {}, webhookSecrets: {} },
       uberDirect: { customerIds: {}, clientIds: {}, clientSecrets: {}, webhookSecrets: {} },
       zoom2u: { apiKeys: {} },
+      abrLookup: { accessKeys: {} },
       webPush: null,
       doordashDrive: { developerIds: {}, keyIds: {}, signingSecrets: {} },
       auspost: { apiKeys: {}, apiPasswords: {}, accountNumbers: {} },
@@ -723,6 +724,30 @@ describe('loadAppConfig', () => {
       } catch (error) {
         expect((error as Error).message).toContain('NZ is not in HOSTED_MARKETS');
         expect((error as Error).message).not.toContain(KEY);
+      }
+    });
+  });
+
+  describe('the business register access key (per Market)', () => {
+    const GUID = '0a1b2c3d-1111-2222-3333-0123456789ab';
+
+    it('reads the key per hosted Market, and none when unset', () => {
+      const config = loadAppConfig({ HOSTED_MARKETS: 'AU,ZZ', ABR_LOOKUP_GUID: `AU=${GUID}` });
+      expect(config.abrLookup).toEqual({ accessKeys: { AU: GUID } });
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).abrLookup.accessKeys).toEqual({});
+    });
+
+    it('refuses a value that is not a GUID and an unhosted Market without echoing the value', () => {
+      for (const value of ['AU=not-a-guid', GUID, `NZ=${GUID}`, `AU=${GUID}&abn=1`]) {
+        let message = '';
+        try {
+          loadAppConfig({ HOSTED_MARKETS: 'AU', ABR_LOOKUP_GUID: value });
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain('ABR_LOOKUP_GUID');
+        expect(message).not.toContain('not-a-guid');
+        expect(message).not.toContain(GUID);
       }
     });
   });

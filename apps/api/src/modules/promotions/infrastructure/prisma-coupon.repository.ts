@@ -193,4 +193,33 @@ export class PrismaCouponRepository implements CouponRepository {
     });
     return couponRecordsOf(this.prisma.tx(market), market, rows);
   }
+
+  async ownersOfEnding(
+    ...[market, ending, after, limit]: Parameters<CouponRepository['ownersOfEnding']>
+  ): Promise<readonly Id<'Account'>[]> {
+    const { from, to, promotionIds } = ending;
+    // Two reads, each through its own index: the coupons' own ends
+    // (promotion_coupon_grants_open_ends_at_idx) and the coupons of the promotions that end.
+    const page = async (where: Prisma.PromotionsCouponGrantWhereInput) => {
+      const rows = await this.prisma.tx(market).promotionsCouponGrant.groupBy({
+        by: ['customerAccountId'],
+        where: {
+          marketId: market.marketId,
+          cancelledAt: null,
+          testMode: false,
+          ...(after === null ? {} : { customerAccountId: { gt: after } }),
+          ...where,
+        },
+        orderBy: { customerAccountId: 'asc' },
+        take: limit,
+      });
+      return rows.map((row) => row.customerAccountId as Id<'Account'>);
+    };
+    const own = await page({ endsAt: { gte: toDate(from), lt: toDate(to) } });
+    const whole =
+      promotionIds.length === 0
+        ? []
+        : await page({ code: { is: { promotionId: { in: [...promotionIds] } } } });
+    return [...new Set([...own, ...whole])].sort().slice(0, limit);
+  }
 }

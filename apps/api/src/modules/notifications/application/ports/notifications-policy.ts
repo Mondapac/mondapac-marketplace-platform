@@ -59,6 +59,22 @@ export interface NotificationsPolicy {
 
   /** The Market's review request mail settings; null when it configures none (no mail). */
   reviewRequests(market: MarketContext): ReviewRequestSettings | null;
+
+  /** The Market's automatic email settings; null when it configures none (no automatic email). */
+  automaticMails(market: MarketContext): AutomaticMailSettings | null;
+}
+
+/** The welcome, coupon-ending and win-back email settings of a Market (marketing plan PR 5.4). */
+export interface AutomaticMailSettings {
+  /** `test`: only the accounts in `testAccountIds` get a mail. */
+  readonly mode: 'off' | 'test' | 'live';
+  /** The storefront page the welcome and win-back emails link to. */
+  readonly shopPage: string;
+  /** The storefront page of the customer's coupons (sign-in needed). */
+  readonly rewardsPage: string;
+  /** The share of the customers who get none, to compare with (`live` only), in basis points. */
+  readonly holdOutBps: number;
+  readonly testAccountIds: readonly string[];
 }
 
 /** The "How was your order?" email settings of a Market (reviews v2 phase 5). */

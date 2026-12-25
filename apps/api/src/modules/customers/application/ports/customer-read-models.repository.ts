@@ -66,6 +66,23 @@ export interface CustomerReadModelRepository {
   ): Promise<readonly Id<'Account'>[]>;
 
   /**
+   * The active customers whose last order was from `from` until before `to`, by account id, after
+   * `after`. `leaving` marks one whose account deletion is asked for and not cancelled.
+   */
+  lastOrderedPage(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<
+    readonly {
+      readonly accountId: Id<'Account'>;
+      readonly lastOrderAt: Temporal.Instant;
+      readonly leaving: boolean;
+    }[]
+  >;
+
+  /**
    * Removes everything the module keeps about one customer (account erasure, or an account
    * identity no longer has): the read model rows and, since phase 2, the timeline, the admin
    * notes and the group memberships.

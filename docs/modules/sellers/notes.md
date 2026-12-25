@@ -192,6 +192,23 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".
 
+## The Australian Business Register adapter `abr` (seller sign-up PR 2.1, slice 4b, 2026-12-25)
+
+- `infrastructure/register-lookups/abr.ts` asks ABN Lookup's JSON service by ABN: one GET to a host
+  fixed in code, 5 s, 64 KiB, no redirect, no retry. The quotas are the existing ones of the caller.
+- **Off by default.** AU stays on `none`. It is on for a Market only with `adapter: "abr"` and an
+  `ABR_LOOKUP_GUID` for that Market; named without the key, the stack starts, warns once
+  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`.
+- An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
+  `indirectTaxRegisteredFrom`, for PR 2.2 and the GST comparison. Nothing stores or shows them yet.
+- Only "No records found" (the text of the register's Exceptions page) means "not found", because
+  that result is sticky. Another text, another number in the answer (a replaced ABN), a refused key,
+  a missing field and any unknown shape are `unavailable`: a person checks.
+- `sellers.register-lookup.abr-unavailable` logs a closed `failure` code; `key-refused` is an error
+  and needs an operator. The request's address holds the key and is never logged.
+- The fixtures are written, not recorded. What to try with a real key before AU is switched on:
+  `docs/reviews/abr-abn-lookup-vendor-review.md`.
+
 ## Whether two shops are one business (marketing plan PR 3.5, 2026-12-25)
 
 `SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares

@@ -1,0 +1,69 @@
+# Vendor review: ABN Lookup web services (Australian Business Register)
+
+**For:** sellers slice 4b, the register adapter `abr` (domain design 7.7 and 11.1). **Date:** 2026-12-25.
+**Type:** new vendor. **Read:** the public pages listed at the end, through a page reader that gives
+summaries and short quotes; the full agreement text was not copied here. **Not used:** an access
+key. No call was made to the service. This is not legal advice.
+
+**Verdict (Ali, cto, 2026-12-25): accepted with changes, all applied here.** The use is permitted
+(clause 1). The adapter may merge with AU on `none`; AU is switched on only after the conditions
+below. One PR, no ADR, no new package. Clause numbers are inferred from the order on the page.
+
+## What we use it for
+One lookup by ABN when a seller saves or submits their number, or a reviewer asks again. We keep the
+outcome, the mismatch flags and the time. We do not keep, log or resell what the register says.
+
+## Cost
+Free. Nothing to install; no package was added. Leaving costs one configuration word
+(`registerLookup.adapter: "none"`): reviewers then check by hand, as today.
+
+## The agreement, as read (version 9.9.7 of the site)
+| Point | What it says | What we do |
+|---|---|---|
+| Licence | Non-exclusive, non-transferable | The key belongs to Mondapac's legal entity, one per Region Stack |
+| Passing on | Clause 2: relevant extracts may go to third parties at our own risk. Commercial use is not mentioned | Nothing is passed on today. PR 2.2 (the Owner sees the name of their own ABN) rests on clauses 2 and 5, for name, type and status only |
+| Misleading use | Clause 3: no false, misleading or deceptive use | A match is never called a verification |
+| Endorsement | We must not suggest that the Commonwealth endorses us | The seller reads "Matched with the official register", never "verified" or "approved by" |
+| Withdrawn data | On notice we must delete all copies of information they withdraw | No register value is stored. PR 2.2 must be able to delete a stored name |
+| Availability | As is, may change or stop; no service level | Every failure is "could not be checked now", and a reviewer checks by hand |
+| Ending | We may stop at any time; they give 30 days' notice, and may suspend access to protect their interests while they look into a suspected breach | The adapter can be off at any time without a release of code |
+| Liability | They exclude it as far as the law allows; **we indemnify them** for claims from our use, unauthorised use included (clause 15), no cap | The owner accepts this by registering; a leaked key is replaced at once |
+| Storing, call volume, secrecy of the key, attribution | Not mentioned, which is not a permission | Own limits: 5 new numbers per account, 30 per origin and 1,000 per Market in 24 h |
+
+## Risks
+| Risk | Likelihood | Impact | Answer |
+|---|---|---|---|
+| The key travels in the address of the request (the JSON page shows no other way) | Certain | Medium: the data is public, but we answer for what others do with our key | https only, fixed host, no redirect; the address and the client's errors are never logged |
+| The service is down or slow | Medium | Low | 5 s, no retry, "could not be checked now" |
+| The JSON form changes: the register publishes the address and parameters, not a sample answer | Low | Medium | Exact reading; anything else is a failure, never "not found" |
+| "Not found" is sticky and blocks approval | Low | Medium | Only "No records found", the text of the Exceptions page, counts. "No record found" and "Search text is not a valid ABN or ACN", which other callers report, are failures until seen with our key |
+| A match read as proof of ownership | Medium | High | The reviewer page says a match does not prove control; nothing is approved because of it |
+
+XML (SOAP or a form post) could carry the key in the body, but needs an XML parser package. Design
+12 prefers JSON when it is enough, and it is.
+
+## Before AU is switched to `abr` (its own configuration PR)
+1. The owner reads the full agreement, accepts it for the legal entity and keeps a dated copy. The GUID
+   goes into the server's secrets as `ABR_LOOKUP_GUID`, with a named owner and a way to replace it.
+2. With that key, on a development stack, ask for one active company, one sole trader, one cancelled
+   number, one number that passes the check but was never issued, one business never registered for GST,
+   one whose GST was cancelled, and the register's published test
+   numbers: suppressed 34 241 177 887, replaced 30 613 501 612, re-issued 40 348 075 953, several GST
+   periods 76 093 555 992. Correct the written fixtures in `abr.spec.ts` where they differ,
+   above all the "not found" texts.
+3. Check that no proxy, trace or access log of the stack keeps outbound addresses with their query.
+4. A reviewer must be able to clear a wrong "not found" (the re-lookup of design 7.7 is not built; Hassan).
+5. The log lines `no-access-key` and `key-refused` reach an operator, and someone owns the register's
+   notices about withdrawn data. PR 2.2 stores no name before it can delete one.
+6. Try the way back to `none` once.
+
+## Sources
+- https://abr.business.gov.au/Tools/WebServicesAgreement
+- https://abr.business.gov.au/Documentation/WebServiceRegistration
+- https://abr.business.gov.au/Documentation/WebServiceResponse
+- https://abr.business.gov.au/Documentation/Exceptions
+- https://abr.business.gov.au/json/
+- The JSON answer's fields and the refused-key text, from the public code of other callers:
+  `StephenAbbott/opencheck` `backend/opencheck/sources/abr_australia.py` and
+  `EmmmmDeee/Huntsman-Search-Engine-HSE-Termux-Android-Aarch64-Rust-` `src/abn_lookup.rs` (its comment
+  says the refused-key answer was captured live on 2026-11-04; we did not repeat it)
