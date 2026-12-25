@@ -179,7 +179,6 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
           deltas: { gmvWithTax: zero },
           series: [{ day: '2026-11-22', gmvWithTax: 5n, gmvWithoutTax: 4n, refundedWithTax: 1n }],
           previousSeries: [],
-          net: null,
         },
       },
     });
@@ -210,7 +209,6 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
           },
           previous: { averageOrderWithTax: null },
           series: [{ day: '2026-11-22', gmvWithTax: '5' }],
-          net: null,
         },
       },
       ordersByStatus: {
