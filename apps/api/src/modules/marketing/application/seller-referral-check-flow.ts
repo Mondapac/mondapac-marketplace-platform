@@ -5,12 +5,21 @@ import {
   REFERRAL_APPROVAL_WAIT_DAYS,
   REFERRAL_LATE_DAYS,
   daysAfter,
+  earlyGrantOf,
+  grantsOf,
+  verdictBeforeGiving,
   verdictOf,
   type PublishedReferralTerms,
-  type ReferralFacts,
+  type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
-import { reachReferral, type SellerReferralDependencies } from './seller-referral-dependencies';
+import {
+  reachReferral,
+  rejectReferral,
+  type SellerReferralDependencies,
+} from './seller-referral-dependencies';
+import type { MarketingSettings } from './ports/marketing-policy';
+import { closeRewards, compareShops } from './seller-referral-reward-flow';
 
 export interface ReferralCheckReport {
   readonly checked: number;
@@ -19,8 +28,13 @@ export interface ReferralCheckReport {
   readonly reached: number;
   readonly held: number;
   readonly rejected: number;
-  /** Held ones whose sales fell below the goal: they are on their way again. */
+  /** Held or reached ones whose sales fell below the goal: they are on their way again. */
   readonly reopened: number;
+  /** Reached ones whose rewards were given, and new shops whose lower rate started before the goal. */
+  readonly rewarded: number;
+  readonly early: number;
+  /** Rejected ones whose rewards were taken back here, not by their event. */
+  readonly closed: number;
   readonly expired: number;
   /** Changed meanwhile, or not readable now: the next run takes them. */
   readonly skipped: number;
@@ -30,15 +44,16 @@ export interface ReferralCheckReport {
 
 const PAGE = 100;
 
-type Outcome =
-  'waiting' | 'started' | 'reached' | 'held' | 'rejected' | 'reopened' | 'expired' | 'skipped';
+type Outcome = 'waiting' | Exclude<keyof ReferralCheckReport, 'checked' | 'failed'>;
 
 /**
  * One check of every referral of the Market that still waits (marketing plan PR 3.5): a shop that
  * was approved starts its time, one that sold enough is compared with the shop that brought it (a
- * held one each time again), and one whose time is over ends. The sales are read from the ledger afresh each time, so a run that
- * was missed changes nothing. It goes on while the program is closed or the Market's switch is off:
- * every referral finishes on the terms of the day it joined.
+ * held one each time again), and one whose time is over ends. A reached one is checked once more in
+ * a later run and gets its rewards (PR 3.6); they wait while the Market's tax answer is open. The
+ * sales are read from the ledger afresh each time, so a run that was missed changes nothing. It goes
+ * on while the program is closed or the Market's switch is off: every referral finishes on the terms
+ * of the day it joined.
  */
 export async function checkSellerReferrals(
   deps: SellerReferralDependencies,
@@ -52,6 +67,9 @@ export async function checkSellerReferrals(
     held: 0,
     rejected: 0,
     reopened: 0,
+    rewarded: 0,
+    early: 0,
+    closed: 0,
     expired: 0,
     skipped: 0,
     failed,
@@ -71,7 +89,7 @@ export async function checkSellerReferrals(
       // One referral that cannot be checked does not keep the others waiting.
       let outcome: Outcome;
       try {
-        outcome = await checkOne(deps, context, referral, settings.timeZone);
+        outcome = await checkOne(deps, context, referral, settings);
       } catch (error) {
         failed.push({
           referralId: referral.id,
@@ -92,9 +110,14 @@ async function checkOne(
   deps: SellerReferralDependencies,
   context: CallContext,
   referral: SellerReferral,
-  timeZone: string,
+  { timeZone, rewardsAllowed }: MarketingSettings,
 ): Promise<Outcome> {
   const { market } = context;
+  if (referral.status === 'REJECTED') {
+    return (await closeRewards(deps, context, referral)) === 'closed' ? 'closed' : 'skipped';
+  }
+  // Nothing can be given yet, so nothing is compared either.
+  if (referral.status === 'REACHED' && !rewardsAllowed) return 'waiting';
   const read = await deps.unitOfWork.run(
     market,
     async () => ok(await deps.referrals.termsAt(market, referral.termsVersion)),
@@ -119,17 +142,24 @@ async function checkOne(
   const now = deps.clock.now();
   const counted: SellerReferral = { ...referral, countedMinor: sales.soldMinor, countedAt: now };
   if (sales.soldMinor >= terms.goalMinor) {
-    return judge(deps, context, counted, terms, timeZone);
+    return referral.status === 'REACHED'
+      ? giveRewards(deps, context, referral, counted, terms)
+      : judge(deps, context, counted, terms, timeZone);
   }
-  if (referral.status === 'HELD') {
+  if (referral.status !== 'RUNNING') {
     const again: SellerReferral = {
       ...counted,
+      ...UNDECIDED,
       status: 'RUNNING',
       holdReasons: [],
       goalReachedAt: null,
       version: referral.version + 1,
     };
     return write(deps, context, referral, again, 'reopened');
+  }
+  if (rewardsAllowed && isBefore(now, goalEndsAt)) {
+    const early = await startEarlyRate(deps, context, counted, terms);
+    if (early !== null) return early;
   }
   // What was delivered in time still counts when its refund window ends, or its record comes, later.
   if (isBefore(now, daysAfter(goalEndsAt, REFERRAL_LATE_DAYS, timeZone)) || sales.waiting) {
@@ -177,39 +207,70 @@ async function waitForApproval(
   return write(deps, context, referral, ended, 'expired');
 }
 
-/** What is known of the two shops now; nothing when any part of it cannot be read. */
-async function compareShops(
+/** What a referral that is not decided any more loses. */
+const UNDECIDED = { referrerReward: null, decidedAt: null, decidedByAccountId: null } as const;
+
+/**
+ * The new shop's lower rate that starts at its approval, once the two shops are compared (R16). A
+ * doubt only makes it wait: null, and the next run asks again.
+ */
+async function startEarlyRate(
   deps: SellerReferralDependencies,
   context: CallContext,
-  { sellerId, referringSellerId, joinedAt }: SellerReferral,
-): Promise<ReferralFacts | 'unavailable'> {
-  const pair = [sellerId, referringSellerId] as const;
-  const business = await deps.shops.sameBusiness(context, ...pair);
-  const owner = await deps.shops.sameOwner(context, ...pair);
-  const selling = await deps.shops.selling(context, pair);
-  const bankAccount = await deps.bankAccounts.same(context, ...pair);
-  if (
-    business === 'unavailable' ||
-    owner === 'unavailable' ||
-    selling === 'unavailable' ||
-    bankAccount === 'unavailable'
-  ) {
-    return 'unavailable';
+  counted: SellerReferral,
+  terms: PublishedReferralTerms,
+): Promise<Outcome | null> {
+  const grant = earlyGrantOf(counted, terms);
+  if (grant === null || counted.earlyRateAt !== null) return null;
+  const facts = await compareShops(deps, context, counted, {
+    since: counted.joinedAt,
+    settled: false,
+  });
+  if (facts === 'unavailable') return null;
+  const verdict = verdictOf(facts, counted.identityHolds);
+  if (verdict.status === 'HELD') return null;
+  if (verdict.status === 'REJECTED') return reject(deps, context, counted, verdict.rejectReason);
+  if ((await deps.rewards.grant(context, counted.id, [grant])) !== 'granted') return null;
+  const next = { ...counted, earlyRateAt: deps.clock.now(), version: counted.version + 1 };
+  return writeQuietly(deps, context, next, 'early');
+}
+
+/**
+ * Gives a reached referral its rewards, after its sales were read again and the two shops compared
+ * again. An admin's approval stands for what they saw, so only a later change of a bank account or a
+ * new doubt holds it again. A crash between the two writes is mended by the next run: granting again
+ * gives nothing twice.
+ */
+async function giveRewards(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  counted: SellerReferral,
+  terms: PublishedReferralTerms,
+): Promise<Outcome> {
+  const byAdmin = referral.decidedByAccountId !== null;
+  // An admin approves over the last whole comparison, and nothing counts a reached one after that.
+  const since = byAdmin && referral.countedAt !== null ? referral.countedAt : referral.joinedAt;
+  const facts = await compareShops(deps, context, referral, { since, settled: byAdmin });
+  if (facts === 'unavailable') return 'skipped';
+  const verdict = verdictBeforeGiving(facts, byAdmin ? referral.holdReasons : []);
+  if (verdict.status === 'REJECTED') return reject(deps, context, counted, verdict.rejectReason);
+  if (verdict.status === 'HELD') {
+    const version = referral.version + 1;
+    const next = { ...counted, ...UNDECIDED, ...verdict, version };
+    return write(deps, context, referral, next, 'held');
   }
-  let bankAccountChanged = false;
-  for (const one of pair) {
-    const change = await deps.bankAccounts.change(context, one, joinedAt);
-    if (change === 'unavailable') return 'unavailable';
-    if (change.changed || change.waiting) bankAccountChanged = true;
+  const grants = grantsOf(referral, terms);
+  if (grants.length > 0) {
+    const given = await deps.rewards.grant(context, referral.id, grants);
+    if (given !== 'granted') return given === 'off' ? 'waiting' : 'skipped';
   }
-  return {
-    business,
-    owner,
-    bankAccount,
-    bankAccountChanged,
-    shopSells: selling.has(sellerId),
-    referrerSells: selling.has(referringSellerId),
+  const next: SellerReferral = {
+    ...referral,
+    rewardState: 'GIVEN',
+    version: referral.version + 1,
   };
+  return writeQuietly(deps, context, next, 'rewarded');
 }
 
 /** The goal is reached: the two shops are compared (R16), and the reward is earned or not. */
@@ -220,7 +281,10 @@ async function judge(
   terms: PublishedReferralTerms,
   timeZone: string,
 ): Promise<Outcome> {
-  const facts = await compareShops(deps, context, counted);
+  const facts = await compareShops(deps, context, counted, {
+    since: counted.joinedAt,
+    settled: false,
+  });
   if (facts === 'unavailable') return 'skipped';
   const verdict = verdictOf(facts, counted.identityHolds);
   const now = deps.clock.now();
@@ -246,8 +310,7 @@ async function judge(
     return write(deps, context, counted, { ...reached, ...verdict, version }, 'held');
   }
   if (verdict.status === 'REJECTED') {
-    const next = { ...reached, ...verdict, decidedAt: now, version };
-    return write(deps, context, counted, next, 'rejected');
+    return reject(deps, context, reached, verdict.rejectReason);
   }
   const { market } = context;
   const done = await deps.unitOfWork.run<null, 'again'>(market, async () => {
@@ -257,6 +320,36 @@ async function judge(
     return ok(null);
   });
   return done.ok ? 'reached' : 'skipped';
+}
+
+/** The check closes it itself: the two shops are one. */
+async function reject(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  before: SellerReferral,
+  reason: ReferralRejectReason,
+): Promise<Outcome> {
+  const done = await deps.unitOfWork.run<null, 'again'>(context.market, async () => {
+    const { next, outcome } = await rejectReferral(deps, context, before, reason, null);
+    if (outcome !== 'updated') return err('again');
+    await auditMove(deps, context, before, next);
+    return ok(null);
+  });
+  return done.ok ? 'rejected' : 'skipped';
+}
+
+/** A reward was given: commission-payouts has audited it. */
+async function writeQuietly(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  next: SellerReferral,
+  outcome: 'rewarded' | 'early',
+): Promise<Outcome> {
+  const { market } = context;
+  const written = await deps.unitOfWork.run(market, async () =>
+    ok(await deps.referrals.update(market, next)),
+  );
+  return written.ok && written.value === 'updated' ? outcome : 'skipped';
 }
 
 async function write(

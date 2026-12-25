@@ -15,6 +15,8 @@ export interface MarketingSettings {
   readonly campaignLinks: boolean;
   /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
   readonly sellerReferral: boolean;
+  /** The owner's tax answer for the Market (R12); without it no commission reward is given. */
+  readonly rewardsAllowed: boolean;
   /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
   readonly commissionRateBps: number | null;
 }

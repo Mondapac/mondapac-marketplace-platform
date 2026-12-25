@@ -15,15 +15,16 @@ import {
   REFERRAL_CHECK_FRESH_HOURS,
   REFERRAL_REJECT_REASONS,
   canReject,
+  hasReward,
   readTerms,
   type PublishedReferralTerms,
-  type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
 import type { MarketingFailure } from './failures';
 import {
   reachReferral,
   referralSettings,
+  rejectReferral,
   type SellerReferralDependencies,
 } from './seller-referral-dependencies';
 import { invalid, isActingAs, spendProof, versionOf } from './shared';
@@ -178,8 +179,9 @@ export interface DecideReferralInput {
 }
 
 /**
- * Approves a held referral, which settles its doubts and needs a fresh two-step code, or closes one
- * that was given no reward yet, with a reason. Closing works while the Market's switch is off too.
+ * Approves a held referral, which settles its doubts, or closes one that is not closed, with a
+ * reason; what is left of a reward it was given ends then. Approving, and taking a reward away, need
+ * a fresh two-step code. Closing works while the Market's switch is off too.
  */
 export async function decideSellerReferral(
   deps: SellerReferralDependencies,
@@ -220,7 +222,7 @@ export async function decideSellerReferral(
     }
     const details = await detailsOf(deps, context, before);
     let proof: ConsumedStepUp | null = null;
-    if (decision === 'approve') {
+    if (decision === 'approve' || hasReward(before)) {
       const spent = await spendProof(deps, context, MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP);
       if (!spent.ok) return spent;
       proof = spent.value;
@@ -228,7 +230,7 @@ export async function decideSellerReferral(
     const { next, outcome } =
       reason === undefined
         ? await reachReferral(deps, context, before, details.terms, settings!.timeZone, accountId)
-        : await rejected(deps, context, before, reason, accountId);
+        : await rejectReferral(deps, context, before, reason, accountId);
     // Another reward took the same place of the year, or someone decided first: read it again.
     if (outcome !== 'updated') return err({ code: 'marketing.changed' });
     await deps.audit.record(
@@ -244,24 +246,4 @@ export async function decideSellerReferral(
     );
     return ok({ referral: next, terms: details.terms });
   });
-}
-
-async function rejected(
-  deps: SellerReferralDependencies,
-  context: CallContext,
-  before: SellerReferral,
-  rejectReason: ReferralRejectReason,
-  accountId: Id<'Account'>,
-) {
-  const next: SellerReferral = {
-    ...before,
-    status: 'REJECTED',
-    identityHolds: [],
-    rejectReason,
-    referrerReward: null,
-    decidedAt: deps.clock.now(),
-    decidedByAccountId: accountId,
-    version: before.version + 1,
-  };
-  return { next, outcome: await deps.referrals.update(context.market, next) };
 }

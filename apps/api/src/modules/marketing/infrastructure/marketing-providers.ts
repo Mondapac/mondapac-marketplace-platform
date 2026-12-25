@@ -20,7 +20,9 @@ import {
 } from '../../promotions';
 import {
   COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  COMMISSION_PAYOUTS_REWARDS_FACADE,
   type CommissionPayoutsReleasedSalesFacade,
+  type CommissionPayoutsRewardsFacade,
 } from '../../commission-payouts';
 import {
   SELLERS_BUSINESS_MATCH_FACADE,
@@ -55,6 +57,7 @@ import {
   type ReferralSales,
   type ReferralShops,
 } from '../application/ports/referral-facts';
+import { REFERRAL_REWARDS, type ReferralRewards } from '../application/ports/referral-rewards';
 import {
   REFERRAL_CODES,
   SELLER_REFERRAL_REPOSITORY,
@@ -69,6 +72,7 @@ import {
   FacadeReferralShops,
   LateBoundReferralBankAccounts,
 } from './facade-referral-facts';
+import { FacadeReferralRewards } from './facade-referral-rewards';
 import { PrismaSellerReferralRepository } from './prisma-seller-referral.repository';
 import { RandomReferralCodes } from './random-referral-codes';
 import { FacadeEarlierSources } from './facade-earlier-sources';
@@ -163,6 +167,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
   {
     provide: REFERRAL_BANK_ACCOUNTS,
     useFactory: (): ReferralBankAccounts => new LateBoundReferralBankAccounts(),
+  },
+  {
+    provide: REFERRAL_REWARDS,
+    inject: [COMMISSION_PAYOUTS_REWARDS_FACADE],
+    useFactory: (rewards: CommissionPayoutsRewardsFacade): ReferralRewards =>
+      new FacadeReferralRewards(rewards),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
 ];

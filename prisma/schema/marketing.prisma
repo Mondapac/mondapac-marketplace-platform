@@ -355,6 +355,10 @@ model MarketingSellerReferral {
   /// The referring shop's n-th rewarded referral of a calendar year; null when it earned none.
   referrerRewardYear Int?                         @map("referrer_reward_year")
   referrerRewardSlot Int?                         @map("referrer_reward_slot")
+  /// NONE, GIVEN, CANCELLING (closed; the rewards still have to be taken back) or CANCELLED.
+  rewardState        String                       @default("NONE") @map("reward_state")
+  /// When the new shop's lower rate started before the goal.
+  earlyRateAt        DateTime?                    @map("early_rate_at") @db.Timestamptz(6)
   decidedAt          DateTime?                    @map("decided_at") @db.Timestamptz(6)
   /// The admin who decided it; null when the check did.
   decidedByAccountId String?                      @map("decided_by_account_id") @db.Uuid
@@ -366,7 +370,7 @@ model MarketingSellerReferral {
   /// Two rewards at once cannot both take the last place of a year.
   @@unique([marketId, referringSellerId, referrerRewardYear, referrerRewardSlot], map: "seller_referrals_reward_slot_key")
   @@index([marketId, referringSellerId, joinedAt, id])
-  /// The partial index of the open ones, for the hourly check, is hand-written in the migration.
+  /// The partial index of the ones the hourly check has work with is hand-written in the migration.
   @@map("seller_referrals")
   @@schema("marketing")
 }

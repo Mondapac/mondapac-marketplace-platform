@@ -17,6 +17,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       campaignDisplay: config.marketing.campaignDisplay ?? false,
       campaignLinks: config.marketing.campaignLinks?.enabled === true,
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
+      rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
       commissionRateBps: config.commissionPayouts?.defaultRateBps ?? null,
     };
   }

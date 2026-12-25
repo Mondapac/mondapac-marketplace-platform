@@ -137,10 +137,11 @@ export class AdminSellerReferralsController {
   @Post('seller-referrals/:id/decision')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Approve a held shop referral, or close an open one (admin manager)',
+    summary: 'Approve a held shop referral, or close one (admin manager)',
     description:
-      'Needs marketing.seller-referral.manage. Audited. Only a held one can be approved; one that ' +
-      'waits, runs or is held can be rejected, with a reason. A decided one never changes.',
+      'Needs marketing.seller-referral.manage, and a fresh two-step code to approve or to take a ' +
+      'given reward away. Audited. Only a held one can be approved; every other one can be ' +
+      'rejected, with a reason, and what is left of its rewards ends. A rejected one never changes.',
   })
   @ApiHeader(DOCS.csrf)
   @ApiParam({ name: 'id', format: 'uuid' })

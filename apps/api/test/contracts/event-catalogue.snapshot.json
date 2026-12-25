@@ -1125,6 +1125,13 @@
     }
   },
   {
+    "type": "marketing.seller-referral-rejected.v1",
+    "aggregateType": "seller-referral",
+    "fields": {
+      "referralId": "id"
+    }
+  },
+  {
     "type": "legal.marketing-consent-changed.v1",
     "aggregateType": "marketing-consent-change",
     "fields": {

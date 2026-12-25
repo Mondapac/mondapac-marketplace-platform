@@ -178,7 +178,7 @@ export const REFERRAL_STATUSES = [
   'RUNNING',
   /** The goal is reached, and a person must look at it first. */
   'HELD',
-  /** The goal is reached: both sides have earned their reward (PR 3.6 gives it). */
+  /** The goal is reached: both sides have earned their reward (`rewardState` says if it is given). */
   'REACHED',
   'EXPIRED',
   'REJECTED',
@@ -219,6 +219,10 @@ export const REFERRAL_REJECT_REASONS = [
 ] as const;
 export type ReferralRejectReason = (typeof REFERRAL_REJECT_REASONS)[number];
 
+/** `CANCELLING`: closed, and what is left of its rewards still has to be taken back. */
+export const REFERRAL_REWARD_STATES = ['NONE', 'GIVEN', 'CANCELLING', 'CANCELLED'] as const;
+export type ReferralRewardState = (typeof REFERRAL_REWARD_STATES)[number];
+
 /** The referring shop's reward counts as its `slot`-th of a calendar year of the Market. */
 export interface ReferrerReward {
   readonly year: number;
@@ -255,6 +259,9 @@ export interface SellerReferral {
   readonly rejectReason: ReferralRejectReason | null;
   /** Null until the goal, and also after it when the referring shop had used its yearly limit. */
   readonly referrerReward: ReferrerReward | null;
+  readonly rewardState: ReferralRewardState;
+  /** When the new shop's lower rate started before the goal (`shopRateStart` APPROVAL). */
+  readonly earlyRateAt: Temporal.Instant | null;
   readonly decidedAt: Temporal.Instant | null;
   /** Null when the check decided it. */
   readonly decidedByAccountId: Id<'Account'> | null;
@@ -272,9 +279,52 @@ export const REFERRAL_LATE_DAYS = 7;
 /** How old the last whole check of a held referral may be when an admin approves it. */
 export const REFERRAL_CHECK_FRESH_HOURS = 24;
 
-/** Whether an admin may still close it: no reward was given yet. */
-export const canReject = (status: ReferralStatus): boolean =>
-  status === 'JOINED' || status === 'RUNNING' || status === 'HELD' || status === 'REACHED';
+/**
+ * Whether an admin may still close it. Also one whose reward was given, or whose time is over (it
+ * may have an early rate): what is left of the rewards ends then.
+ */
+export const canReject = (status: ReferralStatus): boolean => status !== 'REJECTED';
+
+/** Whether closing it takes a reward away. */
+export const hasReward = ({ rewardState, earlyRateAt }: SellerReferral): boolean =>
+  rewardState === 'GIVEN' || earlyRateAt !== null;
+
+/** One part of what a referral gives. */
+export type ReferralGrant =
+  | ({
+      readonly part: 'REFERRER_RATE' | 'SHOP_RATE';
+      readonly sellerId: Id<'Seller'>;
+    } & ReferralRateReward)
+  | ({
+      readonly part: 'REFERRER_AMOUNT' | 'SHOP_AMOUNT';
+      readonly sellerId: Id<'Seller'>;
+    } & ReferralAmountReward);
+
+/** What a reached referral gives; the referring shop nothing over its yearly limit. */
+export function grantsOf(
+  { sellerId, referringSellerId, referrerReward }: SellerReferral,
+  { referrer, shop }: SellerReferralTerms,
+): readonly ReferralGrant[] {
+  const grants: ReferralGrant[] = [];
+  if (referrerReward !== null) {
+    const to = referringSellerId;
+    if (referrer.rate) grants.push({ part: 'REFERRER_RATE', sellerId: to, ...referrer.rate });
+    if (referrer.amount) grants.push({ part: 'REFERRER_AMOUNT', sellerId: to, ...referrer.amount });
+  }
+  if (shop.rate) grants.push({ part: 'SHOP_RATE', sellerId, ...shop.rate });
+  if (shop.amount) grants.push({ part: 'SHOP_AMOUNT', sellerId, ...shop.amount });
+  return grants;
+}
+
+/** The lower rate the new shop has from its approval on; null when it starts at the goal. */
+export function earlyGrantOf(
+  { sellerId }: SellerReferral,
+  { shop, shopRateStart }: SellerReferralTerms,
+): ReferralGrant | null {
+  return shopRateStart === 'APPROVAL' && shop.rate
+    ? { part: 'SHOP_RATE', sellerId, ...shop.rate }
+    : null;
+}
 
 /** `days` calendar days after an instant, in the Market's zone. */
 export const daysAfter = (
@@ -330,19 +380,40 @@ export function verdictOf(
     : { status: 'REACHED' };
 }
 
+/**
+ * The comparison right before a reward is given. What an admin approved (`approved`) is settled, but
+ * a bank account changed since then is news: the caller compares changes from that moment on.
+ */
+export function verdictBeforeGiving(
+  facts: ReferralFacts,
+  approved: readonly ReferralHoldReason[],
+): ReferralVerdict {
+  const verdict = verdictOf(facts, []);
+  if (verdict.status !== 'HELD') return verdict;
+  const isNew = (reason: ReferralHoldReason) =>
+    reason === 'BANK_ACCOUNT_CHANGED' || !approved.includes(reason);
+  const holdReasons = verdict.holdReasons.filter(isNew);
+  return holdReasons.length === 0
+    ? { status: 'REACHED' }
+    : { status: 'HELD', holdReasons, identityHolds: verdict.identityHolds.filter(isNew) };
+}
+
 /** What the referring shop is told; never why, how much the other shop sold, or its name. */
 export const REFERRAL_PROGRESS = ['waiting', 'on-the-way', 'reached', 'ended'] as const;
 export type ReferralProgress = (typeof REFERRAL_PROGRESS)[number];
-export function progressOf(status: ReferralStatus): ReferralProgress {
+export function progressOf({
+  status,
+  rewardState,
+}: Pick<SellerReferral, 'status' | 'rewardState'>): ReferralProgress {
   switch (status) {
     case 'JOINED':
       return 'waiting';
-    // One an admin looks at, or can still close, must not look different: `reached` is said only once
-    // the reward was given, which nothing does yet.
+    // One an admin looks at must not look different: `reached` is said once the reward is given.
     case 'RUNNING':
     case 'HELD':
-    case 'REACHED':
       return 'on-the-way';
+    case 'REACHED':
+      return rewardState === 'GIVEN' ? 'reached' : 'on-the-way';
     case 'EXPIRED':
     case 'REJECTED':
       return 'ended';
