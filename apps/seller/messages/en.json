@@ -802,7 +802,80 @@
         "revoke": "Invitation to {name} cancelled.",
         "change-role": "{name}'s role is changed. It applies from their next action."
       },
+      "access-update": {
+        "card": {
+          "title": "Update team access",
+          "body": "Your ready-made roles can now do more of the daily work. Your team keeps today's access until you confirm.",
+          "action": "Review update"
+        },
+        "dialog": {
+          "intro": "When you confirm, members with these roles can also do this, from their next action:",
+          "members": "{count, plural, =0 {No members yet} one {# member} other {# members}}",
+          "unchanged": "What stays the same",
+          "custom": "Custom roles don't change.",
+          "owner": "Only you can decline an order, change the bank account and manage the team.",
+          "excluded": "Costs and the customer export are not included.",
+          "undo": "You can't undo this update. To give someone less access, change their role.",
+          "cancel": "Not now",
+          "confirm": "Update access"
+        },
+        "toast": "Team access is updated.",
+        "ability": {
+          "ordering": {
+            "seller-order": {
+              "view": "See orders",
+              "mark-ready": "Accept orders and mark them as ready",
+              "confirm-pickup": "Confirm a pickup with its code",
+              "mark-delivered": "Mark orders as delivered",
+              "note": "Write notes on orders"
+            }
+          },
+          "inventory": {
+            "stock": {
+              "view": "See stock",
+              "edit": "Change stock"
+            }
+          },
+          "pricing": {
+            "price": {
+              "view": "See prices",
+              "edit": "Change prices"
+            }
+          },
+          "promotions": {
+            "own-promotion": {
+              "manage": "Create and change discounts, and join campaigns"
+            }
+          },
+          "reviews": {
+            "seller": {
+              "view": "See reviews",
+              "reply": "Reply to reviews",
+              "report": "Report a review"
+            }
+          },
+          "customers": {
+            "seller-customers": {
+              "view": "See the Customers list (first names only)"
+            }
+          },
+          "sellers": {
+            "store-profile": {
+              "view": "See the store profile",
+              "edit": "Change the store profile"
+            }
+          },
+          "reporting": {
+            "seller-report": {
+              "export": "Download sales reports"
+            }
+          }
+        }
+      },
       "reason": {
+        "team-access": {
+          "changed": "This list has just changed. We've refreshed it. Review it again."
+        },
         "access": {
           "denied": "Your role doesn't include this.",
           "unavailable": "This is not available right now. Try again in a moment."
@@ -7247,7 +7320,8 @@
         "title": "Members",
         "about": "The people who can sign in to your store, and what each can do.",
         "good": [
-          "Sign out of all devices ends a member's sign-in everywhere, for example on a tablet that went missing. They stay on the team. For your own account, open Signed-in devices from the account menu."
+          "Sign out of all devices ends a member's sign-in everywhere, for example on a tablet that went missing. They stay on the team. For your own account, open Signed-in devices from the account menu.",
+          "When Mondapac adds abilities to the ready-made roles, Update team access appears here and on the Dashboard. Your team keeps its current access until the store owner confirms. Custom roles never change."
         ],
         "related": []
       },

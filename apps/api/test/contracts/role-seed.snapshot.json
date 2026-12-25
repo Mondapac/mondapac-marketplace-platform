@@ -1872,5 +1872,156 @@
       "catalog.own-product.view",
       "certification.own-certificate.view"
     ]
+  },
+  {
+    "entry": "seller:store-manager@8",
+    "kind": "default",
+    "permissionKeys": [
+      "assistant.seller-assistant.use",
+      "catalog.own-category.propose",
+      "catalog.own-import.run",
+      "catalog.own-product.edit",
+      "catalog.own-product.view",
+      "certification.own-certificate.manage",
+      "certification.own-certificate.view",
+      "identity.seller-role.view",
+      "identity.team-member.view"
+    ],
+    "additions": [
+      {
+        "key": "customers.seller-customers.view",
+        "revision": 1
+      },
+      {
+        "key": "inventory.stock.edit",
+        "revision": 1
+      },
+      {
+        "key": "inventory.stock.view",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.confirm-pickup",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.mark-delivered",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.mark-ready",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.note",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.view",
+        "revision": 1
+      },
+      {
+        "key": "pricing.price.edit",
+        "revision": 1
+      },
+      {
+        "key": "pricing.price.view",
+        "revision": 1
+      },
+      {
+        "key": "promotions.own-promotion.manage",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.reply",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.report",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.view",
+        "revision": 1
+      },
+      {
+        "key": "sellers.store-profile.edit",
+        "revision": 1
+      },
+      {
+        "key": "sellers.store-profile.view",
+        "revision": 1
+      }
+    ]
+  },
+  {
+    "entry": "seller:catalogue-stock@6",
+    "kind": "default",
+    "permissionKeys": [
+      "assistant.seller-assistant.use",
+      "catalog.own-product.edit",
+      "catalog.own-product.view",
+      "certification.own-certificate.view"
+    ],
+    "additions": [
+      {
+        "key": "inventory.stock.edit",
+        "revision": 1
+      },
+      {
+        "key": "inventory.stock.view",
+        "revision": 1
+      },
+      {
+        "key": "pricing.price.edit",
+        "revision": 1
+      },
+      {
+        "key": "pricing.price.view",
+        "revision": 1
+      }
+    ]
+  },
+  {
+    "entry": "seller:customer-service@3",
+    "kind": "default",
+    "permissionKeys": ["catalog.own-product.view"],
+    "additions": [
+      {
+        "key": "customers.seller-customers.view",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.note",
+        "revision": 1
+      },
+      {
+        "key": "ordering.seller-order.view",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.reply",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.report",
+        "revision": 1
+      },
+      {
+        "key": "reviews.seller.view",
+        "revision": 1
+      }
+    ]
+  },
+  {
+    "entry": "seller:bookkeeper@3",
+    "kind": "default",
+    "permissionKeys": ["commission-payouts.earnings.view", "ordering.seller-order.view"],
+    "additions": [
+      {
+        "key": "reporting.seller-report.export",
+        "revision": 1
+      }
+    ]
   }
 ]

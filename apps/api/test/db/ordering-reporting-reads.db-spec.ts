@@ -68,6 +68,7 @@ import {
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { orderingReportingReadsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // What reporting reads of ordering on PostgreSQL (dashboards upgrade phase 3), for both Market
@@ -99,7 +100,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   let audit: AuditWriter;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: orderingReportingReadsTestDatabaseUrl() });
     admin = testCallContext(
       market,
       testAuthenticatedActor(market, {

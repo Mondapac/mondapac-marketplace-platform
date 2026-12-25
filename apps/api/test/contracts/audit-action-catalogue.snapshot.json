@@ -1910,11 +1910,13 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
       "revisionNo": "integer",
-      "supersededProposalId": "id"
+      "supersededProposalId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1924,10 +1926,12 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
-      "revisionNo": "integer"
+      "revisionNo": "integer",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1958,8 +1962,10 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1969,9 +1975,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1997,8 +2005,10 @@
     "before": null,
     "after": {
       "claimTermsChanged": "boolean",
+      "fileRequirementsAdded": "integer",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -2785,6 +2795,18 @@
     }
   },
   {
+    "action": "identity.role.additions-seeded",
+    "targetType": "identity.role",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "offeredKeys": "listOf(permissionKey, max 40)",
+      "seedVersion": "integer",
+      "withdrawnKeys": "listOf(permissionKey, max 40)"
+    }
+  },
+  {
     "action": "identity.role.created",
     "targetType": "identity.role",
     "targetId": "id",
@@ -3239,6 +3261,18 @@
     "after": {
       "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.promotions.reviews|seller.promotions.promotions|admin.marketing.campaigns)",
       "visibility": "enumOf(me|everyone)"
+    }
+  },
+  {
+    "action": "marketing.campaign.content-changed",
+    "targetType": "marketing.campaign",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "contentIds": "listOf(id, max 50)"
+    },
+    "after": {
+      "contentIds": "listOf(id, max 50)"
     }
   },
   {
@@ -7008,6 +7042,18 @@
     "after": {
       "accountId": "id",
       "boundSubjectId": "id"
+    }
+  },
+  {
+    "action": "identity.team-access.confirmed",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "revision": "integer"
+    },
+    "after": {
+      "revision": "integer"
     }
   },
   {

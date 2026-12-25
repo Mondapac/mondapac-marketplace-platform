@@ -617,6 +617,8 @@ describe('manufacturer certificate admin routes over HTTP (integration)', () => 
         requiresDocument: true,
         requiresExpiry: true,
         names: { en: 'Qorvane' },
+        guides: {},
+        requirements: [],
       });
       typeCatalog.addType(market, {
         typeId: SELF_TYPE,
@@ -628,6 +630,8 @@ describe('manufacturer certificate admin routes over HTTP (integration)', () => 
         requiresDocument: false,
         requiresExpiry: false,
         names: { en: 'Plainly' },
+        guides: {},
+        requirements: [],
       });
       typeCatalog.addIssuer(market, {
         id: id<'Issuer'>(0xc421),

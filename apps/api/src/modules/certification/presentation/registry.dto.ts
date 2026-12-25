@@ -79,7 +79,9 @@ class ChangeReasonView {
 class DiffEntryView {
   @ApiProperty({
     description:
-      'A setting key, locales/names/descriptions/terms.<locale>, or row:<category id or handling>.',
+      'A setting key, locales/names/descriptions/guides/terms.<locale>, requirements.<key> with ' +
+      '.required, .title.<locale>, .help.<locale>, .choices.<choice>.<locale> or .choice-order, ' +
+      'requirement-order, or row:<category id or handling>.',
   })
   path!: string;
   @ApiProperty({ nullable: true, oneOf: [{ type: 'string' }, { type: 'boolean' }] })
@@ -111,7 +113,12 @@ const CONTENT_SCHEMA = {
   description:
     'verificationMode (fixed for the type), requiresIssuerRegistry, requiresDocument, ' +
     'requiresExpiry, defaultBasis, autoApproveSelfDeclaration, badgeIconKey, and locales: one ' +
-    'entry per supported locale of the Market with name, customerDescription and claimTerms.',
+    'entry per supported locale of the Market with name, customerDescription, claimTerms and an ' +
+    'optional sellerGuide (may have line breaks). requirements: at most 12, in the order shown, ' +
+    'each with key (stable), kind (confirmation, short-text, date, choice, file), required, ' +
+    'locales (title and optional help per locale) and, for a choice, choices (key and labels per ' +
+    'locale). In a save, an omitted sellerGuide or requirements keeps the published one; null or ' +
+    'an empty list clears it.',
   additionalProperties: true,
 } as const;
 
@@ -224,6 +231,13 @@ class TypeLimitsView {
   @ApiProperty() claimTermsPerLocale!: number;
   @ApiProperty() claimTermMaxLength!: number;
   @ApiProperty() reasonMaxLength!: number;
+  @ApiProperty() sellerGuideMaxLength!: number;
+  @ApiProperty({ description: 'Requirements of one type.' }) requirements!: number;
+  @ApiProperty() requirementTitleMaxLength!: number;
+  @ApiProperty() requirementHelpMaxLength!: number;
+  @ApiProperty() requirementChoicesMin!: number;
+  @ApiProperty() requirementChoicesMax!: number;
+  @ApiProperty() requirementChoiceLabelMaxLength!: number;
 }
 
 export class TypeNewOptionsView {
@@ -233,6 +247,8 @@ export class TypeNewOptionsView {
   @ApiProperty({ type: [String] }) defaultBases!: string[];
   @ApiProperty({ type: [String], description: '`text` shows the type name as the badge.' })
   badgeArtworkKeys!: string[];
+  @ApiProperty({ type: [String], description: 'The kinds of answer a requirement asks for.' })
+  requirementKinds!: string[];
   @ApiProperty({ type: TypeLimitsView }) limits!: TypeLimitsView;
 }
 

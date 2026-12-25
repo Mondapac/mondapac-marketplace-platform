@@ -34,7 +34,7 @@ export function CampaignConfirmDialog({
 }: {
   readonly step: CampaignStep;
   readonly campaign: CampaignTarget;
-  /** Promotions that are not ready, where the caller knows: they do not stop the campaign. */
+  /** Parts that are not ready, where the caller knows: they do not stop the campaign. */
   readonly notReady?: number;
   readonly csrfToken: string;
   readonly onClose: () => void;

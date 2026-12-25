@@ -4,6 +4,16 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { MAX_CHANGE_REASON_LENGTH } from '../../domain/registry';
 import {
+  MAX_CHOICE_LABEL_LENGTH,
+  MAX_REQUIREMENT_CHOICES,
+  MAX_REQUIREMENT_HELP_LENGTH,
+  MAX_REQUIREMENT_TITLE_LENGTH,
+  MAX_REQUIREMENTS,
+  MIN_REQUIREMENT_CHOICES,
+  REQUIREMENT_KINDS,
+} from '../../domain/type-requirement';
+import {
+  MAX_SELLER_GUIDE_LENGTH,
   MAX_TERM_LENGTH,
   MAX_TERMS_PER_LOCALE,
   MAX_TYPE_DESCRIPTION_LENGTH,
@@ -19,6 +29,8 @@ export interface TypeNewOptionsOutput {
   readonly defaultBases: string[];
   /** The badge artwork the storefront has; `text` shows the type's name. */
   readonly badgeArtworkKeys: string[];
+  /** The kinds of answer a requirement can ask for. */
+  readonly requirementKinds: string[];
   readonly limits: {
     readonly codeMinLength: number;
     readonly codeMaxLength: number;
@@ -27,6 +39,13 @@ export interface TypeNewOptionsOutput {
     readonly claimTermsPerLocale: number;
     readonly claimTermMaxLength: number;
     readonly reasonMaxLength: number;
+    readonly sellerGuideMaxLength: number;
+    readonly requirements: number;
+    readonly requirementTitleMaxLength: number;
+    readonly requirementHelpMaxLength: number;
+    readonly requirementChoicesMin: number;
+    readonly requirementChoicesMax: number;
+    readonly requirementChoiceLabelMaxLength: number;
   };
 }
 
@@ -66,6 +85,7 @@ export class TypeNewOptions extends UseCase<
         verificationModes: [...VERIFICATION_MODES],
         defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
         badgeArtworkKeys: [...this.deps.badgeArtworkKeys],
+        requirementKinds: [...REQUIREMENT_KINDS],
         limits: {
           codeMinLength: 2,
           codeMaxLength: 32,
@@ -74,6 +94,13 @@ export class TypeNewOptions extends UseCase<
           claimTermsPerLocale: MAX_TERMS_PER_LOCALE,
           claimTermMaxLength: MAX_TERM_LENGTH,
           reasonMaxLength: MAX_CHANGE_REASON_LENGTH,
+          sellerGuideMaxLength: MAX_SELLER_GUIDE_LENGTH,
+          requirements: MAX_REQUIREMENTS,
+          requirementTitleMaxLength: MAX_REQUIREMENT_TITLE_LENGTH,
+          requirementHelpMaxLength: MAX_REQUIREMENT_HELP_LENGTH,
+          requirementChoicesMin: MIN_REQUIREMENT_CHOICES,
+          requirementChoicesMax: MAX_REQUIREMENT_CHOICES,
+          requirementChoiceLabelMaxLength: MAX_CHOICE_LABEL_LENGTH,
         },
       }),
     );

@@ -5,6 +5,7 @@ import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { TypeRelaxationApprovedAudit } from '../../domain/audit';
 import { CertificationTypeRevised } from '../../domain/events';
 import { closeProposal, type ProposalProblem } from '../../domain/registry';
+import { collectingRequirementsAdded, requirementsOf } from '../../domain/type-requirement';
 import { classifyTypeRevision } from '../../domain/type-revision';
 import type { StoredTypeRevision } from '../ports/registry.repository';
 import {
@@ -120,7 +121,16 @@ export class TypeApproveRelaxation extends UseCase<
         const { claimTermsChanged } = classifyTypeRevision(based.content, proposed.content);
         await deps.audit.record(
           context,
-          TypeRelaxationApprovedAudit.entry(typeId, { after: { proposalId, revisionId } }),
+          TypeRelaxationApprovedAudit.entry(typeId, {
+            after: {
+              proposalId,
+              revisionId,
+              ...collectingRequirementsAdded(
+                requirementsOf(based.content),
+                requirementsOf(proposed.content),
+              ),
+            },
+          }),
         );
         await deps.outbox.append(context, [
           CertificationTypeRevised.record({
