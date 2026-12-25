@@ -284,6 +284,8 @@ interface AuthenticatedActor {
 | 6.4 row 8 (slice of the CI check) | **Confirmed: slice 1c** (C1) |
 
 ### 5.2 The enforcement mechanism (I2)
+*Amended by ADR-0071 decision 2 (2026-12-25): the draft use cases named there are also open before approval.*
+
 A use case is a class in `modules/<m>/application/use-cases/<name>.use-case.ts` that extends the
 platform base class and carries a static declaration, readable without running anything:
 
