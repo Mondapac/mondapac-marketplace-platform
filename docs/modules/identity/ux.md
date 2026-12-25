@@ -635,7 +635,8 @@ The 2.2 criteria that shape these screens: 2.4.11 (focus not obscured), 2.5.8 (t
   and hyphens are removed; no auto-advance, auto-submit or countdown. A backup code is a text input:
   10 characters (Crockford base32, shown in two groups of five), not case-sensitive, spaces and
   hyphens ignored (Hassan). No step asks the user to solve or remember anything (3.3.8): the design
-  has no CAPTCHA, and no remote CAPTCHA service may be added (Hassan).
+  has no CAPTCHA, and no remote CAPTCHA service may be added (Hassan). This covers the buyer's emailed sign-in code
+  too (25 Dec 2026): bots are stopped at the edge (FE-20261129-edge-waf-bot-control), not in the form.
 - **Password managers and paste.** Real forms; `autocomplete` values `username`, `current-password`,
   `new-password`; A6 and A9 carry the account email as a username field. Paste is never blocked; no
   `maxlength` below the policy maximum. Show/hide is a button with `aria-pressed`. A2, A6, A9 and B4

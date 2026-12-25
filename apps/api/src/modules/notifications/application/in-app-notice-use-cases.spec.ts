@@ -24,11 +24,13 @@ import {
   AI_IN_HOUSE_ROLLBACK_TASKS,
 } from '../../settings';
 import type { CatalogFacade } from '../../catalog';
+import { CODE_CAP_LEVELS, EMAIL_CODE_CAP_SHARES } from '../../identity';
 import { CANCELS_HELD_CAUSES, type OrderingFacade, type OrderNotice } from '../../ordering';
 import {
   ADMIN_NOTICES_PER_MARKET,
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
   ADMIN_CANCELS_HELD,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
@@ -38,6 +40,8 @@ import {
   ASSISTANT_SPEND_CAPS,
   CAMPAIGN_BUDGET_ALERT_CODES,
   CANCELS_HELD_CAUSE_CODES,
+  EMAIL_CODE_CAP_LEVEL_CODES,
+  EMAIL_CODE_CAP_SHARE_CODES,
   LANGUAGE_CODES,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -295,6 +299,11 @@ describe('parseNoticeParams', () => {
       { sellerId: id(1), cause: 'weather' },
     ],
     [
+      'a mailed codes notice with an unknown level',
+      ADMIN_EMAIL_CODE_CAP,
+      { share: 'market', level: 'full' },
+    ],
+    [
       'a spend cap notice with an unknown cap',
       ADMIN_ASSISTANT_SPEND_CAP_REACHED,
       { cap: 'weekly' },
@@ -332,6 +341,13 @@ describe('the language codes of the turn-off notice', () => {
 describe('the assistant spend caps', () => {
   it("match the caps of assistant's event, both ways", () => {
     expect([...ASSISTANT_SPEND_CAPS].sort()).toEqual([...SPEND_CAPS].sort());
+  });
+});
+
+describe('the codes of the mailed codes cap', () => {
+  it("match the codes of identity's event, both ways (guest sign-up 0.1)", () => {
+    expect(EMAIL_CODE_CAP_SHARE_CODES).toEqual(EMAIL_CODE_CAP_SHARES);
+    expect(EMAIL_CODE_CAP_LEVEL_CODES).toEqual(CODE_CAP_LEVELS);
   });
 });
 
@@ -813,6 +829,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       refundLimit: { kind: ADMIN_SELLER_REFUND_LIMIT_REACHED, sellerId: SELLER_B, limit: 'amount' },
       spendCap: { kind: ADMIN_ASSISTANT_SPEND_CAP_REACHED, cap: 'daily' },
       cancelsHeld: { kind: ADMIN_CANCELS_HELD, sellerId: SELLER_A, cause: 'store-hours' },
+      emailCodeCap: { kind: ADMIN_EMAIL_CODE_CAP, share: 'market', level: 'most' },
     };
     const review = (item: AdminReviewItem, eventNo = nextEvent++) =>
       new RecordAdminReviewNotice(gate, deps).execute(system, {
@@ -830,6 +847,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'ordering.refund-limits.view',
         'assistant.settings.view',
         'settings.order-acceptance.view',
+        'settings.sign-in-methods.view',
       ]);
       adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
     });
@@ -901,6 +919,13 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           sellerId: null,
           kind: ADMIN_CANCELS_HELD,
           params: { sellerId: SELLER_A, cause: 'store-hours' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_EMAIL_CODE_CAP,
+          params: { share: 'market', level: 'most' },
           m: code,
         },
       ]);
@@ -1080,6 +1105,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('shows an admin each kind only while they hold its permission', async () => {
         const all = await list(admin(ADMIN_ALL));
         expect(all.ok && all.value.items.map((item) => item.kind)).toEqual([
+          ADMIN_EMAIL_CODE_CAP,
           ADMIN_CANCELS_HELD,
           ADMIN_ASSISTANT_SPEND_CAP_REACHED,
           ADMIN_SELLER_REFUND_LIMIT_REACHED,
@@ -1115,8 +1141,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('reads per admin: one admin marking all leaves the others unread', async () => {
         expect(await mark(admin(ADMIN_PRICES), { all: true })).toEqual(ok({ marked: 1 }));
         const all = await count(admin(ADMIN_ALL));
-        expect(all.ok && all.value.unread).toBe(8);
-        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_CANCELS_HELD);
+        expect(all.ok && all.value.unread).toBe(9);
+        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_EMAIL_CODE_CAP);
 
         const certificate = notices.rows.find(
           (row) => row.kind === ADMIN_SELLER_CERTIFICATE_SUBMITTED,

@@ -6,6 +6,7 @@ import messages from '../messages/en.json';
 import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { forgetPasswordRules } from '../src/account/password-rules.ts';
+import { forgetSignInProviders } from '../src/account/social-sign-in.tsx';
 import { Header } from '../src/shell/header.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { loadAccount } from '../src/storefront/source.ts';
@@ -81,6 +82,7 @@ beforeEach(() => {
   };
   forgetCsrfToken();
   forgetPasswordRules();
+  forgetSignInProviders();
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
   window.matchMedia = (() => ({
@@ -144,7 +146,7 @@ describe('email code sign-in', () => {
     expect(boxes[0]?.getAttribute('autocomplete')).toBe('one-time-code');
     expect(input.querySelector('[dir="ltr"]')).toBeTruthy();
     expect(
-      within(main()).getByText(/We sent a 6-digit code to jo\.citizen@example\.com/),
+      within(main()).getByText(/If we can email jo\.citizen@example\.com, a 6-digit code arrives/),
     ).toBeTruthy();
     expect(document.activeElement).toBe(boxes[0]);
   });
@@ -209,13 +211,54 @@ describe('email code sign-in', () => {
   it.each([
     ['code.expired', 400, {}, 'This code has expired'],
     ['code.attempts-exhausted', 400, {}, 'Too many wrong tries for this code'],
-    ['code.locked', 429, { retryAfterSeconds: 86400 }, 'try again in about 24 hours'],
+    [
+      'code.locked',
+      429,
+      { retryAfterSeconds: 86400 },
+      'codes are off for this email for about 24 hours',
+    ],
     ['account.disabled', 403, {}, 'This account is not available'],
   ])('shows %s in place', async (code, status, details, words) => {
     answers['POST identity/customer/email-code/verify'] = refused(status, code, details);
     renderLive();
     typeCode(await start(), '222222');
     expect((await screen.findByRole('alert')).textContent).toContain(words);
+  });
+
+  it('while codes are locked, offers a password reset with the address filled in', async () => {
+    answers['POST identity/customer/email-code/verify'] = refused(429, 'code.locked', {
+      retryAfterSeconds: 86400,
+    });
+    renderLive();
+    const group = await start();
+    expect(within(main()).queryByRole('button', { name: 'Reset your password' })).toBeNull();
+    typeCode(group, '222222');
+    const reset = await within(main()).findByRole('button', { name: 'Reset your password' });
+    // Nothing that needs a code is left, and the message has the keyboard.
+    expect(within(main()).queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(within(main()).queryByRole('button', { name: /new code/ })).toBeNull();
+    expect(within(main()).queryByLabelText('Digit 1 of 6')).toBeNull();
+    expect(within(main()).getByRole('button', { name: 'Use password instead' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('alert'));
+    fireEvent.click(reset);
+    await screen.findByRole('button', { name: 'Send reset link' });
+    expect(within(main()).getByLabelText<HTMLInputElement>('Email').value).toBe(
+      'jo.citizen@example.com',
+    );
+  });
+
+  it('never promises a code, and keeps the other ways in on the code step', async () => {
+    answers['GET identity/customer/social/providers'] = {
+      status: 200,
+      body: { providers: ['google'] },
+    };
+    renderLive();
+    await start();
+    expect(within(main()).queryByText(/We sent/)).toBeNull();
+    expect(within(main()).getByRole('button', { name: 'Use password instead' })).toBeTruthy();
+    expect(
+      await within(main()).findByRole('button', { name: 'Continue with Google' }),
+    ).toBeTruthy();
   });
 
   it('Change email goes back with the address kept; Use password instead shows the password form', async () => {
@@ -247,7 +290,7 @@ describe('email code sign-in', () => {
     );
     expect(await within(main()).findByText('You can ask for a new code now.')).toBeTruthy();
     fireEvent.click(ready);
-    await within(main()).findByText(/A new code is on its way/);
+    await within(main()).findByText(/If we can send another code/);
     expect(called('POST', 'identity/customer/email-code')).toHaveLength(2);
     expect(main().querySelector('[role=status][aria-live=polite]')).toBeTruthy();
   });

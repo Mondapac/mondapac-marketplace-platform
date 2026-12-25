@@ -7,7 +7,12 @@ import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
 import { EMAIL_CODE_SIGN_IN_SHOWN, SOCIAL_SIGN_IN_SHOWN } from '../storefront/features.ts';
-import { requestPasswordReset, resendVerification, signUp } from './customer-api.ts';
+import {
+  requestPasswordReset,
+  resendVerification,
+  signUp,
+  type EmailCodeSource,
+} from './customer-api.ts';
 import { EmailCodeSignIn } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
@@ -65,6 +70,7 @@ export function AuthForms({
   finishCodeSignIn,
   emailCode = EMAIL_CODE_SIGN_IN_SHOWN,
   startMode = 'login',
+  codeSource,
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
@@ -82,6 +88,8 @@ export function AuthForms({
   readonly finishCodeSignIn?: () => Promise<'ok' | 'failed'>;
   /** The emailed-code sign-in is the first way in (live only; the password form stays one link away). */
   readonly emailCode?: boolean;
+  /** Where on the site this form is, sent with the request for a code; absent counts as `other`. */
+  readonly codeSource?: EmailCodeSource;
 }) {
   const t = useTranslations('account.auth');
   const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
@@ -244,9 +252,15 @@ export function AuthForms({
           heading={heading}
           onSignedIn={onSignedIn}
           finishSignIn={finishCodeSignIn}
+          {...(codeSource === undefined ? {} : { source: codeSource })}
           onUsePassword={() => {
             clearProblems();
             setMode('login');
+          }}
+          onResetPassword={(email) => {
+            clearProblems();
+            setForgotEmail(email);
+            setMode('forgot');
           }}
           onUnavailable={(email) => {
             setTypedEmail(email);
@@ -317,14 +331,14 @@ export function AuthForms({
           {mode === 'sent' ? (
             <>
               <div className="ac-note" role="status" tabIndex={-1}>
-                <Icon name="check" />
+                <Icon name="info" />
                 <span>{t('reset-sent')}</span>
               </div>
               <p>{t('reset-spam')}</p>
               <div className="ac-live" role="status">
                 {resend === 'sent' ? (
                   <p className="ac-note">
-                    <Icon name="check" />
+                    <Icon name="info" />
                     <span>{t('reset-sent-again')}</span>
                   </p>
                 ) : null}

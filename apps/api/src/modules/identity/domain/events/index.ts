@@ -1,5 +1,6 @@
 import { defineEvent, eventField, POPULATIONS } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { CODE_CAP_LEVELS } from '../email-sign-in-code';
 
 /**
  * The populations the `v1` account events name, frozen as they were published (event catalogue:
@@ -103,6 +104,23 @@ export const CreditConfirmationRequested = defineEvent({
   type: 'identity.credit-confirmation-requested.v1',
   aggregateType: 'credit-confirmation-code',
   payload: { codeId: eventField.id() },
+});
+
+/** Whose hourly number of mailed codes an alert is about: the Market's, or the popup's share of it. */
+export const EMAIL_CODE_CAP_SHARES = ['market', 'popup'] as const;
+
+/**
+ * The hourly cap of mailed sign-in codes is half or 80% used, or refused its first request (guest
+ * sign-up PR 0.1). Codes only: no address, origin or number. Each alert is its own aggregate (a
+ * fresh id, version 1). Notifications turns it into one admin notice.
+ */
+export const EmailCodeCapAlerted = defineEvent({
+  type: 'identity.email-code-cap-alerted.v1',
+  aggregateType: 'email-code-cap-alert',
+  payload: {
+    share: eventField.enumOf(EMAIL_CODE_CAP_SHARES),
+    level: eventField.enumOf(CODE_CAP_LEVELS),
+  },
 });
 
 /**
@@ -544,6 +562,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   OneTimeLinkRequested,
   EmailSignInCodeRequested,
   CreditConfirmationRequested,
+  EmailCodeCapAlerted,
   AccountEmailVerified,
   AccountEmailChangeRequested,
   AccountEmailChanged,

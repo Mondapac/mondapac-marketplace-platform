@@ -447,7 +447,8 @@
         "windowMinutes": 1440,
         "blockMinutes": 1440
       },
-      "hourlyCap": 500
+      "hourlyCap": 500,
+      "popupSharePercent": 40
     },
     "creditConfirmation": {
       "enabled": false,

@@ -7,12 +7,12 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { parseEmailAddress } from '../../domain/email-address';
 import { OneTimeLink } from '../../domain/one-time-link';
-import { reservationVerdict } from '../../domain/throttle';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { ThrottleKeys } from '../ports/session-secrets';
-import type { ThrottleCounter, ThrottleRepository } from '../ports/throttle.repository';
+import type { ThrottleRepository } from '../ports/throttle.repository';
+import { countMailAttempt } from '../sign-up/mail-attempt';
 import type { FieldProblem } from './register-customer.use-case';
 
 export interface RequestCustomerVerificationInput {
@@ -81,7 +81,7 @@ export class RequestCustomerVerification extends UseCase<
     input: RequestCustomerVerificationInput,
   ): Promise<Result<RequestCustomerVerificationOutput, RequestCustomerVerificationFailure>> {
     const { market } = context;
-    const { unitOfWork, throttles, keys, policy, accounts, links, outbox } = this.deps;
+    const { unitOfWork, accounts, links, outbox } = this.deps;
     const email = parseEmailAddress(input.email);
     if (!email.ok) {
       return err({ code: 'validation.failed', fields: [{ path: 'email', code: 'format' }] });
@@ -89,26 +89,15 @@ export class RequestCustomerVerification extends UseCase<
     const accepted = ok({ code: 'verification-resend.accepted' as const });
 
     const now = this.deps.clock.now();
-    const mail = policy.mailThrottles(market);
-    const accountKey = keys.account(market, 'customer', email.value.normalized);
-    const counters: readonly ThrottleCounter[] = [
-      { kind: 'mail.account', keyHash: accountKey, accountKey, rule: mail.account },
-      {
-        kind: 'mail.origin',
-        keyHash: keys.origin(market, input.origin),
-        accountKey: null,
-        rule: mail.origin,
-      },
-    ];
-    const counted = await unitOfWork.run(market, async () => {
-      const reservations = await throttles.reserve(market, counters, now);
-      const reserved = reservations.map((reservation, index) => ({
-        reservation,
-        rule: counters[index]!.rule,
-      }));
-      return ok(reservationVerdict(reserved, now).allowed);
-    });
-    if (!counted.ok || !counted.value) {
+    const mailAllowed = await countMailAttempt(
+      this.deps,
+      context,
+      'customer',
+      email.value.normalized,
+      input.origin,
+      now,
+    );
+    if (!mailAllowed) {
       this.#logger.log({
         msg: 'identity.request-customer-verification.mail-throttled',
         marketId: market.marketId,
