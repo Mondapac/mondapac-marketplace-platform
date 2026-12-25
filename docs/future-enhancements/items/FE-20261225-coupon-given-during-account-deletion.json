@@ -2,10 +2,10 @@
   "id": "FE-20261225-coupon-given-during-account-deletion",
   "area": "admin",
   "title": "A coupon given while the account is being deleted",
-  "desc": "Giving a coupon checks the customer before its write. An account deletion handled in between leaves an open coupon, and the note of an apology, on a deleted account. Check again after the commit and run promotions.forget-coupon-owner, or sweep.",
+  "desc": "Giving a coupon checks the customer before its write. An account deletion handled in between leaves an open coupon, and the note of an apology, on a deleted account. The coupon of a friend referral (PR 3.3) checks no account at all: a referrer who left weeks before the friend's order still gets a coupon row, and it counts against the month (needs an account read for the system). Check again after the commit and run promotions.forget-coupon-owner, or sweep.",
   "src": "Marketing PR 1.4 review, 25 Dec 2026 (security and database review)",
   "date": "2026-12-25",
-  "trig": "Before real coupons are given in volume",
-  "prio": "پایین",
+  "trig": "Before real coupons are given in volume, and before a refer-a-friend program pays real rewards",
+  "prio": "متوسط",
   "status": "موکول"
 }

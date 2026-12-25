@@ -1345,6 +1345,14 @@
     }
   },
   {
+    "type": "promotions.referral-check-requested.v1",
+    "aggregateType": "promotion-referral-check",
+    "fields": {
+      "requestId": "id",
+      "referralId": "id"
+    }
+  },
+  {
     "type": "reviews.delivery-problem-flagged.v1",
     "aggregateType": "seller-rating",
     "fields": {

@@ -1169,11 +1169,39 @@ export const quoteBody = (result: PreviewResult): QuoteBody => ({
   draft: result.draft,
 });
 
+export class MyReferralRewardBody {
+  @ApiProperty({ nullable: true, type: String, description: 'Minor units, digits only.' })
+  creditMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Minor units, digits only.' })
+  couponMinor!: string | null;
+  @ApiProperty({ nullable: true, type: Number, description: 'Null: as long as its promotion.' })
+  couponDays!: number | null;
+}
+
+const myReferralRewardBody = ({
+  creditMinor,
+  coupon,
+}: MyReferralView['referrer']): MyReferralRewardBody => ({
+  creditMinor: creditMinor === null ? null : minor(creditMinor),
+  couponMinor: coupon === null ? null : minor(coupon.amountMinor),
+  couponDays: coupon?.days ?? null,
+});
+
 export class MyReferralBody {
   @ApiProperty({ description: "The customer's own referral code (made on the first ask)." })
   code!: string;
-  @ApiProperty({ description: 'Minor units, digits only.' }) referrerRewardMinor!: string;
-  @ApiProperty({ description: 'Minor units, digits only.' }) refereeRewardMinor!: string;
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  referrerRewardMinor!: string;
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  refereeRewardMinor!: string;
+  @ApiProperty({ type: MyReferralRewardBody }) referrer!: MyReferralRewardBody;
+  @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty({ description: "The least the friend's first order must keep; 0: any order." })
+  minFirstOrderMinor!: string;
+  @ApiProperty({ description: 'The days a friend has for that order after joining.' })
+  qualifyWithinDays!: number;
+  @ApiProperty({ description: 'Nothing is really given: the program is being tried.' })
+  testMode!: boolean;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty() maxRewarded!: number;
   @ApiProperty() pending!: number;
@@ -1185,6 +1213,11 @@ export function myReferralBody(view: MyReferralView): MyReferralBody {
     code: view.code,
     referrerRewardMinor: minor(view.referrerRewardMinor),
     refereeRewardMinor: minor(view.refereeRewardMinor),
+    referrer: myReferralRewardBody(view.referrer),
+    referee: myReferralRewardBody(view.referee),
+    minFirstOrderMinor: minor(view.minFirstOrderMinor),
+    qualifyWithinDays: view.qualifyWithinDays,
+    testMode: view.testMode,
     currency: view.currency,
     maxRewarded: view.maxRewarded,
     pending: view.pending,
