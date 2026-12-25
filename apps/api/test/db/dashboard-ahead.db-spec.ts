@@ -107,14 +107,15 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
     });
   });
 
-  it('finds the next payout slot and counts the shops of its day', async () => {
+  it('reads when the run looks at the sellers next, with when it last did', async () => {
     const reader = new PrismaMoneyToSellersReader(db.service);
     const slot = NOW.add({ hours: 40 });
     const found = await rolledBack(async () => {
-      const none = await reader.nextSlot(market, NOW);
+      const none = await reader.firstLookAfter(market, NOW);
       for (const nextSlotAt of [
         null, // not worked out yet
         NOW.subtract(MS), // already past
+        slot,
         slot,
         slot.add({ hours: 2 }),
         slot.add({ hours: 8 }), // the next day
@@ -125,6 +126,7 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
             sellerId: ids.next(),
             lastSlotAt: date(LONG_AGO),
             nextSlotAt: nextSlotAt && date(nextSlotAt),
+            evaluatedAt: nextSlotAt && date(LONG_AGO),
             updatedAt: date(LONG_AGO),
             version: 1,
           },
@@ -132,12 +134,22 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
       }
       return {
         none,
-        next: (await reader.nextSlot(market, NOW))?.toString(),
-        now: (await reader.nextSlot(market, slot))?.toString(),
-        shops: await reader.sellersWithSlot(market, slot, slot.add({ hours: 8 })),
+        next: (await reader.firstLookAfter(market, NOW))?.toString(),
+        after: (await reader.firstLookAfter(market, slot))?.toString(),
+        sellers: await reader.sellersLookedAt(market, NOW, slot.add({ hours: 8 })),
+        looks: await reader.looksBetween(market, slot, slot.add({ hours: 2 })),
       };
     });
-    expect(found).toEqual({ none: null, next: slot.toString(), now: slot.toString(), shops: 2 });
+    expect(found).toEqual({
+      none: null,
+      next: slot.toString(),
+      after: slot.add({ hours: 2 }).toString(),
+      sellers: 3,
+      looks: [
+        { at: slot, evaluatedAt: LONG_AGO, sellers: 2 },
+        { at: slot.add({ hours: 2 }), evaluatedAt: LONG_AGO, sellers: 1 },
+      ],
+    });
   });
 
   it('lists the planned campaigns that start or end and the scheduled sends', async () => {
@@ -237,8 +249,9 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
       await send(running, UNTIL);
       await send(draft, inside);
       return {
-        all: await reader.campaignsAhead(market, QUERY),
-        first: await reader.campaignsAhead(market, { ...QUERY, limit: 1 }),
+        all: await reader.campaignsAhead(market, QUERY, ['email', 'push']),
+        noEmail: await reader.campaignsAhead(market, QUERY, ['push']),
+        first: await reader.campaignsAhead(market, { ...QUERY, limit: 1 }, ['email', 'push']),
       };
     });
     const brief = found.all.items.map(({ kind, name, at }) => [kind, name, at.toString()]);
@@ -249,6 +262,11 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
       ['campaign-ends', 'Ends at midnight', UNTIL.toString()],
     ]);
     expect(found.all.total).toBe(4);
+    expect(found.noEmail.items.map((item) => item.kind)).toEqual([
+      'campaign-starts',
+      'campaign-push',
+      'campaign-ends',
+    ]);
     expect(found.first.items.map((item) => item.name)).toEqual(['Starts']);
     expect(found.first.total).toBe(4);
   });

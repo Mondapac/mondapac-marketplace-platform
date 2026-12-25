@@ -10,7 +10,7 @@ import {
 } from '../../../platform/work-queue/coming-up';
 import type { CampaignsAheadReader } from '../application/ports/campaigns-ahead.reader';
 import type { CampaignAhead } from '../contracts/marketing-report.facade';
-import type { CampaignEmailStatus } from '../domain/campaign-email';
+import type { CampaignEmailChannel, CampaignEmailStatus } from '../domain/campaign-email';
 import type { CampaignStatus } from '../domain/campaign';
 import { fromDate } from './instants';
 
@@ -28,6 +28,7 @@ export class PrismaCampaignsAheadReader implements CampaignsAheadReader {
   async campaignsAhead(
     market: MarketContext,
     query: Pick<ComingUpQuery, 'now' | 'until' | 'limit'>,
+    channels: readonly CampaignEmailChannel[],
   ): Promise<ComingUp<CampaignAhead>> {
     const { marketId } = market;
     const { marketingCampaign: campaigns, marketingCampaignEmail: emails } = this.prisma.tx(market);
@@ -36,6 +37,7 @@ export class PrismaCampaignsAheadReader implements CampaignsAheadReader {
     const sending = {
       marketId,
       status: SCHEDULED,
+      channel: { in: [...channels] },
       sendAt: startsAhead(query),
       campaign: { status: PLANNED },
     };

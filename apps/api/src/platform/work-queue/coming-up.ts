@@ -46,14 +46,17 @@ export const endsAhead = (query: Pick<ComingUpQuery, 'now' | 'until'>) => ({
   lte: new Date(query.until.epochMilliseconds),
 });
 
-/** The first `limit` rows and how many there are; counted only when the page is full. */
+/**
+ * The first `limit` rows and how many there are; counted only when the page is full. The two reads
+ * share no snapshot, so the count is never taken as less than the rows.
+ */
 export async function firstRows<Row>(
   limit: number,
   find: (take: number) => Promise<readonly Row[]>,
   count: () => Promise<number>,
 ): Promise<{ readonly rows: readonly Row[]; readonly total: number }> {
   const rows = await find(limit);
-  return { rows, total: rows.length < limit ? rows.length : await count() };
+  return { rows, total: rows.length < limit ? rows.length : Math.max(rows.length, await count()) };
 }
 
 /** Several lists of one owner as one: the first `limit` of all by {@link orderInstantOf}. */

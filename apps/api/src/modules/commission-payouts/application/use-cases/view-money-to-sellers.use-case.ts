@@ -1,3 +1,4 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   UseCase,
@@ -15,6 +16,7 @@ import {
   type MoneyToSellersQuery,
 } from '../../contracts/commission-payouts-work-queue.facade';
 import { COMMISSION_PAYOUTS_PAYOUT_VIEW } from '../../contracts/permissions';
+import { RETRY_AFTER } from '../payout-run-flow';
 import type { MoneyToSellersReader } from '../ports/money-to-sellers.reader';
 
 export interface ViewMoneyToSellersDependencies extends WorkQueueCountDependencies<MoneyToSellersReader> {
@@ -52,16 +54,45 @@ export class ViewMoneyToSellers extends UseCase<MoneyToSellersQuery, MoneyToSell
     return countAdminWorkQueue(this.deps, context, query, async (reader) => {
       const { defaultCurrency: currency, timezone } = this.deps.marketOf(market);
       const paidSince = query.now.subtract({ hours: PAID_WITHIN_DAYS * 24 });
-      const [onItsWay, paid, slotAt] = await Promise.all([
+      const [onItsWay, paid, nextRun] = await Promise.all([
         reader.onItsWay(market, currency),
         reader.paidSince(market, currency, paidSince),
-        reader.nextSlot(market, query.now),
+        nextPayoutRun(reader, market, timezone, query),
       ]);
-      if (slotAt === null) return { currency, onItsWay, paid, paidSince, nextRun: null };
-      const day = slotAt.toZonedDateTimeISO(timezone).toPlainDate();
-      const dayEnd = day.add({ days: 1 }).toZonedDateTime(timezone).toInstant();
-      const shops = await reader.sellersWithSlot(market, slotAt, dayEnd);
-      return { currency, onItsWay, paid, paidSince, nextRun: { at: slotAt, day, shops } };
+      return { currency, onItsWay, paid, paidSince, nextRun };
     });
   }
+}
+
+/**
+ * The next payout slot of any shop and the shops with one on the rest of its Market day. The run
+ * also looks again at a shop it holds back (payouts paused, account not ready, a payout still
+ * open), {@link RETRY_AFTER} later: that is no payout run, and such a shop is not counted. A retry
+ * is never further ahead than that, so only the looks up to then are told apart.
+ */
+async function nextPayoutRun(
+  reader: MoneyToSellersReader,
+  market: MarketContext,
+  timezone: string,
+  { now, signal }: MoneyToSellersQuery,
+): Promise<MoneyToSellers['nextRun']> {
+  const retriesUntil = now.add(RETRY_AFTER);
+  const soon = (await reader.looksBetween(market, now, retriesUntil)).filter(
+    ({ at, evaluatedAt }) =>
+      evaluatedAt === null || Temporal.Instant.compare(at, evaluatedAt.add(RETRY_AFTER)) > 0,
+  );
+  signal.throwIfAborted();
+  const at = soon[0]?.at ?? (await reader.firstLookAfter(market, retriesUntil));
+  if (at === null) return null;
+  const day = at.toZonedDateTimeISO(timezone).toPlainDate();
+  const dayEnd = day.add({ days: 1 }).toZonedDateTime(timezone).toInstant();
+  const isThatDay = (instant: Temporal.Instant) => Temporal.Instant.compare(instant, dayEnd) < 0;
+  signal.throwIfAborted();
+  const later = isThatDay(retriesUntil)
+    ? await reader.sellersLookedAt(market, retriesUntil, dayEnd)
+    : 0;
+  const shops = soon
+    .filter((look) => isThatDay(look.at))
+    .reduce((sum, look) => sum + look.sellers, later);
+  return { at, day, shops };
 }

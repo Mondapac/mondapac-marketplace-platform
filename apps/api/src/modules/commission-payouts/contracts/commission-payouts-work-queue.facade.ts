@@ -43,7 +43,8 @@ export interface MoneyToSellers {
   /**
    * The next payout slot of any shop, its Market day, and how many shops have a slot on the rest of
    * that day. Its amount is not known before the run, nor whether each shop will have money to be
-   * paid. Null when no slot is worked out yet.
+   * paid. A shop held back now, looked at again every hour, is not counted. Null when no slot is
+   * known.
    */
   readonly nextRun: {
     readonly at: Temporal.Instant;

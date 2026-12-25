@@ -6,11 +6,14 @@ import { PAYOUT_VIEW_STATES } from '../domain/admin-payout-list';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
+const toInstant = (at: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(at.getTime());
+
 /**
  * {@link MoneyToSellersReader} on this module's own tables: sums and counts only, no seller. The
- * payouts are found by (market_id, state, created_at, id); `state_changed_at` is checked on each
- * paid one, so that read grows with every payout ever paid. The slots are found by
- * (market_id, next_slot_at, seller_id).
+ * payouts on their way are found by the index of the open ones; those paid lately have none, so
+ * that read grows with every payout ever paid (FE-20261225-paid-payouts-index). The cursors are
+ * found by (market_id, next_slot_at, seller_id).
  */
 export class PrismaMoneyToSellersReader implements MoneyToSellersReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -27,19 +30,39 @@ export class PrismaMoneyToSellersReader implements MoneyToSellersReader {
     });
   }
 
-  async nextSlot(market: MarketContext, now: Temporal.Instant) {
+  async looksBetween(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.groupBy({
+      by: ['nextSlotAt', 'evaluatedAt'],
+      where: { marketId: market.marketId, nextSlotAt: { gte: toDate(from), lte: toDate(to) } },
+      _count: { _all: true },
+      orderBy: { nextSlotAt: 'asc' },
+    });
+    return rows.flatMap(({ nextSlotAt, evaluatedAt, _count }) =>
+      nextSlotAt === null
+        ? []
+        : [
+            {
+              at: toInstant(nextSlotAt),
+              evaluatedAt: evaluatedAt && toInstant(evaluatedAt),
+              sellers: _count._all,
+            },
+          ],
+    );
+  }
+
+  async firstLookAfter(market: MarketContext, after: Temporal.Instant) {
     const row = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.findFirst({
-      where: { marketId: market.marketId, nextSlotAt: { gte: toDate(now) } },
+      where: { marketId: market.marketId, nextSlotAt: { gt: toDate(after) } },
       select: { nextSlotAt: true },
       orderBy: { nextSlotAt: 'asc' },
     });
     const at = row?.nextSlotAt ?? null;
-    return at === null ? null : Temporal.Instant.fromEpochMilliseconds(at.getTime());
+    return at && toInstant(at);
   }
 
-  sellersWithSlot(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+  sellersLookedAt(market: MarketContext, after: Temporal.Instant, before: Temporal.Instant) {
     return this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.count({
-      where: { marketId: market.marketId, nextSlotAt: { gte: toDate(from), lt: toDate(to) } },
+      where: { marketId: market.marketId, nextSlotAt: { gt: toDate(after), lt: toDate(before) } },
     });
   }
 

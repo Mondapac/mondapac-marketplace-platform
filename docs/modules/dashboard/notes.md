@@ -938,7 +938,9 @@ API only; the two cards come with PR 4. The existing cards and reads are untouch
   currency only: `onItsWay` (the Payouts list's Sending view, `PAYOUT_VIEW_STATES.sending`), `paid` (became paid in the
   7 × 24 hours before now) and `nextRun`: the earliest payout slot of any shop, its Market day and the shops with a slot
   on the rest of that day. A shop counts even when it will have nothing to be paid; the amount is not known before the
-  run, so none is sent. Null when no slot is worked out. Payouts that wait for approval or are on hold are queues.
+  run, so none is sent. `next_slot_at` also holds the hourly retries of a shop that is held back (payouts paused,
+  account not ready, a payout still open): those are no payout run and such a shop is not counted (`nextPayoutRun`). A
+  shop first worked out less than an hour before its slot is missing for that hour. Null when no slot is known. Payouts that wait for approval or are on hold are queues.
 - **`nextDays`**: from now to the end of the seventh Market day, today included. Each owner is asked only behind its key:
   `marketing.campaignsAhead` (`marketing.campaign.view`), `promotions.promotionsAhead` (`promotions.promotion.view`),
   `certification.certificatesEnding` (`certification.seller-certificate.view`, one row a Market day with a count).
@@ -952,3 +954,5 @@ API only; the two cards come with PR 4. The existing cards and reads are untouch
   of the Market (`FE-20261225-paid-payouts-index`).
 - **No personal data.** No person, seller, bank detail or coupon code; names are those the admins gave a campaign or
   promotion. Coupons given to one customer are left out for that reason.
+- **Emails and notifications** are listed only while their channel is `live` in the Market, and never while they wait for a
+  second person (`FE-20261225-campaign-emails-to-approve-queue`).

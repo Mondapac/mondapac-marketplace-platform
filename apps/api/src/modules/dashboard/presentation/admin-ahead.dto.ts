@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { KpiSection } from '../application/kpi-section';
+import type { KpiSection } from '../application/use-cases/view-admin-kpis.use-case';
 import {
   AHEAD_KINDS,
   type AdminAhead,
@@ -18,7 +18,8 @@ export class NextPayoutRunBody {
   @ApiProperty({ format: 'date', description: 'Its Market day.' }) day!: string;
   @ApiProperty({
     description:
-      'Shops with a payout slot on that day. A shop with nothing to be paid is counted too.',
+      'Shops with a payout slot on the rest of that day. A shop with nothing to be paid is ' +
+      'counted; one held back now is not.',
   })
   shops!: number;
 }
@@ -36,7 +37,7 @@ export class MoneyToSellersBody {
     required: false,
     nullable: true,
     type: NextPayoutRunBody,
-    description: 'Null when no payout slot is worked out yet.',
+    description: 'Null when no payout slot is known.',
   })
   nextRun?: NextPayoutRunBody | null;
   @ApiProperty({

@@ -384,7 +384,7 @@ campaign: docs/modules/marketing/campaign-emails.md.
 
 `marketing.list-campaigns-ahead` (key `marketing.campaign.view`, platform admins only) lists `PLANNED` campaigns that
 start or end in a window, and their `SCHEDULED` emails and notifications by `send_at`, under the campaign's name and id.
-An email that waits for a second person is not listed: nothing goes out yet. See docs/modules/dashboard/notes.md.
+An email that waits for a second person is not listed, nor one of a channel that is off or in test. See docs/modules/dashboard/notes.md.
 
 ## Later
 

@@ -5,7 +5,6 @@ import {
   type CertificatesEndingReader,
 } from './application/ports/certificates-ending.reader';
 import { ListCertificatesEnding } from './application/use-cases/list-certificates-ending.use-case';
-import { PrismaCertificatesEndingReader } from './infrastructure/prisma-certificates-ending.reader';
 import { CountExpiringCertificates } from './application/use-cases/count-expiring-certificates.use-case';
 import { CountProductCertificateReviews } from './application/use-cases/count-product-certificate-reviews.use-case';
 import {
@@ -23,7 +22,6 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/market-locales';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
-import { PrismaService } from '../../platform/persistence/prisma.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
@@ -239,11 +237,6 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
           counts,
           zoneOf: (market) => markets.get(market.marketId).timezone,
         }),
-    },
-    {
-      provide: CERTIFICATES_ENDING_READER,
-      inject: [PrismaService],
-      useFactory: (prisma: PrismaService) => new PrismaCertificatesEndingReader(prisma),
     },
     {
       provide: ListCertificatesEnding,

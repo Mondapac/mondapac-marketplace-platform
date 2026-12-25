@@ -21,6 +21,9 @@ describe('coming up', () => {
     });
     expect(count).not.toHaveBeenCalled();
     expect((await firstRows(2, () => Promise.resolve(['a', 'b']), count)).total).toBe(9);
+    // A row that left the window between the two reads.
+    const fewer = () => Promise.resolve(1);
+    expect((await firstRows(2, () => Promise.resolve(['a', 'b']), fewer)).total).toBe(2);
   });
 
   it('merges by time, what ends at an instant before what starts at it', () => {

@@ -27,7 +27,9 @@ export const aheadId = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 export const AHEAD_NOW = Temporal.Instant.from('2026-11-22T01:00:00Z');
-export const aheadQuery = (signal = new AbortController().signal): ComingUpQuery => ({
+export const aheadQuery = (
+  signal: ComingUpQuery['signal'] = new AbortController().signal,
+): ComingUpQuery => ({
   now: AHEAD_NOW,
   until: AHEAD_NOW.add({ hours: 150 }),
   limit: 7,

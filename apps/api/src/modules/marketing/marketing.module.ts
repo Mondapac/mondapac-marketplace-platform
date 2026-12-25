@@ -23,7 +23,6 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
-import { PrismaService } from '../../platform/persistence/prisma.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
 import { CommissionPayoutsModule } from '../commission-payouts';
@@ -114,7 +113,6 @@ import {
   type CampaignsAheadReader,
 } from './application/ports/campaigns-ahead.reader';
 import { ListCampaignsAhead } from './application/use-cases/list-campaigns-ahead.use-case';
-import { PrismaCampaignsAheadReader } from './infrastructure/prisma-campaigns-ahead.reader';
 import { CountShopReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from './application/use-cases/count-shop-referrals.use-case';
 import { ExportShopReferrals } from './application/use-cases/export-shop-referrals.use-case';
@@ -383,11 +381,6 @@ function sourceUseCaseProvider<U>(
       inject: [RecordOrderSource],
       useFactory: (record: RecordOrderSource) =>
         new MarketingOrderSourceFacadeImplementation(record),
-    },
-    {
-      provide: CAMPAIGNS_AHEAD_READER,
-      inject: [PrismaService],
-      useFactory: (prisma: PrismaService) => new PrismaCampaignsAheadReader(prisma),
     },
     {
       provide: ListCampaignsAhead,

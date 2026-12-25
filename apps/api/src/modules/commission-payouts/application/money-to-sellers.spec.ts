@@ -1,4 +1,4 @@
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import {
   AHEAD_NOW,
@@ -24,7 +24,13 @@ describeAheadAccess(
     new ViewMoneyToSellers(gate, {
       unitOfWork: readOnlyUnit,
       marketOf,
-      counts: { onItsWay: read, paidSince: read, nextSlot: read, sellersWithSlot: read },
+      counts: {
+        onItsWay: read,
+        paidSince: read,
+        looksBetween: read,
+        firstLookAfter: read,
+        sellersLookedAt: read,
+      },
     }),
 );
 
@@ -33,8 +39,17 @@ describe.each(TEST_MARKETS)('money to sellers in market %s', (code) => {
   const { defaultCurrency: currency, timezone } = marketOf(context.market);
   const since = AHEAD_NOW.subtract({ hours: 168 });
 
-  async function view(slot: Temporal.Instant | null) {
-    const asked: unknown[] = [];
+  const HOUR = { hours: 1 } as const;
+
+  /** The answer over these cursors: `[next look, last evaluated]`, one shop each. */
+  async function view(cursors: readonly [Temporal.Instant, Temporal.Instant | null][]) {
+    const asked: string[] = [];
+    const compare = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b);
+    const within = (test: (at: Temporal.Instant) => boolean) =>
+      cursors
+        .filter(([at]) => test(at))
+        .sort(([a], [b]) => compare(a, b))
+        .map(([at, evaluatedAt]) => ({ at, evaluatedAt, sellers: 1 }));
     const counts: MoneyToSellersReader = {
       onItsWay: (_, money) => {
         asked.push(money);
@@ -44,40 +59,73 @@ describe.each(TEST_MARKETS)('money to sellers in market %s', (code) => {
         asked.push(money, from.toString());
         return Promise.resolve({ amount: 70n, payouts: 1 });
       },
-      nextSlot: () => Promise.resolve(slot),
-      sellersWithSlot: (_, from, to) => {
-        asked.push([from, to]);
-        return Promise.resolve(4);
-      },
+      looksBetween: (_, from, to) =>
+        Promise.resolve(within((at) => compare(at, from) >= 0 && compare(at, to) <= 0)),
+      firstLookAfter: (_, after) =>
+        Promise.resolve(within((at) => compare(at, after) > 0)[0]?.at ?? null),
+      sellersLookedAt: (_, after, before) =>
+        Promise.resolve(within((at) => compare(at, after) > 0 && compare(at, before) < 0).length),
     };
     const useCase = new ViewMoneyToSellers(aheadGate(), {
       unitOfWork: readOnlyUnit,
       counts,
       marketOf,
     });
-    return { answer: await useCase.execute(context, aheadQuery()), asked };
+    const answer = await useCase.execute(context, aheadQuery());
+    if (!answer.ok) throw new Error(answer.error.code);
+    return { answer: answer.value, asked };
   }
+  const evaluated = AHEAD_NOW.subtract({ hours: 100 });
+  const today = AHEAD_NOW.toZonedDateTimeISO(timezone).toPlainDate();
+  /** A retry of a shop held back: looked at `minutes` ago, again an hour later. */
+  const retry = (minutes: number): [Temporal.Instant, Temporal.Instant] => {
+    const at = AHEAD_NOW.subtract({ minutes });
+    return [at.add(HOUR), at];
+  };
 
   it('sums in the Market currency and counts the shops to the end of the slot’s Market day', async () => {
-    const day = AHEAD_NOW.toZonedDateTimeISO(timezone).toPlainDate().add({ days: 1 });
-    const slot = day.toZonedDateTime(timezone).add({ hours: 23 }).toInstant();
-    const { answer, asked } = await view(slot);
-    expect(answer).toEqual(
-      ok({
-        currency,
-        onItsWay: { amount: 500n, payouts: 2 },
-        paid: { amount: 70n, payouts: 1 },
-        paidSince: since,
-        nextRun: { at: slot, day, shops: 4 },
-      }),
-    );
+    const day = today.add({ days: 1 });
     const dayEnd = day.add({ days: 1 }).toZonedDateTime(timezone).toInstant();
-    expect(asked).toEqual([currency, currency, since.toString(), [slot, dayEnd]]);
+    const slot = dayEnd.subtract({ hours: 2 });
+    const { answer, asked } = await view([
+      [slot, evaluated],
+      [dayEnd.subtract({ milliseconds: 1 }), evaluated],
+      [dayEnd, evaluated],
+    ]);
+    expect(answer).toEqual({
+      currency,
+      onItsWay: { amount: 500n, payouts: 2 },
+      paid: { amount: 70n, payouts: 1 },
+      paidSince: since,
+      nextRun: { at: slot, day, shops: 2 },
+    });
+    expect(asked).toEqual([currency, currency, since.toString()]);
+  });
+
+  it('never takes the retry of a shop held back for a payout run, nor counts it', async () => {
+    const slot = AHEAD_NOW.add({ hours: 70 });
+    const day = slot.toZonedDateTimeISO(timezone).toPlainDate();
+    expect((await view([retry(5), retry(0), [slot, evaluated]])).answer.nextRun).toEqual({
+      at: slot,
+      day,
+      shops: 1,
+    });
+    expect((await view([retry(5)])).answer.nextRun).toBeNull();
+  });
+
+  it('counts a slot within the hour, with those later the same day, without the retries', async () => {
+    const slot = AHEAD_NOW.add({ minutes: 30 });
+    const { answer } = await view([
+      retry(45),
+      retry(10),
+      [slot, evaluated],
+      [slot.add({ minutes: 5 }), null],
+      [AHEAD_NOW.add({ hours: 2 }), evaluated],
+    ]);
+    expect(answer.nextRun).toEqual({ at: slot, day: today, shops: 3 });
   });
 
   it('has no next run while no slot is worked out', async () => {
-    const { answer, asked } = await view(null);
-    expect(answer).toMatchObject({ ok: true, value: { nextRun: null } });
-    expect(asked).toHaveLength(3);
+    expect((await view([])).answer.nextRun).toBeNull();
   });
 });
