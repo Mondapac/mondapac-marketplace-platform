@@ -4,6 +4,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import {
   cashbackAmount,
+  checkReferral,
   creditKey,
   keptPart,
   creditModeFor,
@@ -70,6 +71,8 @@ export interface CreditFlowOutput {
     | 'nothing'
     | 'already-handled'
     | 'pending'
+    /** The referral waits for a person. */
+    | 'held'
     | 'rejected'
     | 'expired'
     /** A refund took part of a credited cashback back (customers phase 4c-2). */
@@ -557,28 +560,28 @@ type Qualification =
       readonly credits: readonly CreditRecord[];
       readonly mode: CreditMode;
     }
-  | { readonly kind: 'decided'; readonly outcome: 'rejected' | 'expired' }
+  | { readonly kind: 'decided'; readonly outcome: 'rejected' | 'expired' | 'held' }
   | { readonly kind: 'nothing' };
 
+/** The terms a live referral program pays under. */
+interface ReferralTerms {
+  readonly mode: Exclude<CreditMode, 'SKIP'>;
+  readonly limits: NonNullable<PromotionsSettings['rules']['referral']>;
+  readonly referrerReward: bigint;
+  readonly refereeReward: bigint;
+  readonly maxPerReferrer: number;
+}
+
 /**
- * Decides a pending referral inside the caller's unit: expiry, the promotion's caps, its budget,
- * then the two credits (the referrer's and the new customer's) reserved together, or a rejection.
- * In test mode (RECORD) the intended credits are only noted and the referral is left PENDING: it
- * is not counted toward the referrer's cap, and a real program may still reward it.
+ * Whether this program may pay for this order now, or null: paused, ended or malformed, under the
+ * minimum spend, or nothing to be paid yet. The referral then waits (it expires on its own).
  */
-async function qualifyInUnit(
-  deps: PromotionsDependencies,
-  context: CallContext,
+function termsFor(
+  promotion: PromotionRecord | null,
   settings: PromotionsSettings,
-  referral: ReferralRecord,
   facts: DeliveredSellerOrderFacts,
-  causedBy: Id<'event'>,
-): Promise<Result<Qualification, CreditFlowFailure>> {
-  const { market } = context;
-  const now = deps.clock.now();
-  const lock = await locked(() => deps.promotions.findForUpdate(market, referral.promotionId));
-  if (!lock.ok) return tryAgain();
-  const promotion = lock.value;
+  now: Temporal.Instant,
+): ReferralTerms | null {
   // The Market's limits as they are now: a promotion made under wider limits is clamped.
   const limits = settings.rules.referral ?? null;
   if (
@@ -589,20 +592,50 @@ async function qualifyInUnit(
     promotion.currency !== settings.currency ||
     promotion.reward.kind !== 'FIXED' ||
     promotion.refereeRewardMinor === null ||
-    promotion.maxUsesPerCustomer === null
+    promotion.maxUsesPerCustomer === null ||
+    (promotion.minSpendMinor !== null && facts.goodsPaid.amount < promotion.minSpendMinor)
   ) {
-    // The program is paused, ended or malformed: the referral waits (it expires on its own).
-    return ok({ kind: 'nothing' });
+    return null;
   }
   const mode = creditModeFor({
     promotionTestMode: promotion.testMode,
     orderIsTest: facts.testOrder,
     gstRulingConfirmed: settings.rules.gstRulingConfirmed,
   });
-  if (mode === 'SKIP') return ok({ kind: 'nothing' });
-  if (promotion.minSpendMinor !== null && facts.goodsPaid.amount < promotion.minSpendMinor) {
-    return ok({ kind: 'nothing' });
-  }
+  if (mode === 'SKIP') return null;
+  return {
+    mode,
+    limits,
+    referrerReward: promotion.reward.amount,
+    refereeReward: promotion.refereeRewardMinor,
+    maxPerReferrer: promotion.maxUsesPerCustomer,
+  };
+}
+
+/**
+ * Decides a pending referral inside the caller's unit: a refusal when one card paid for both, the
+ * promotion's caps, its budget, a hold for a person when the abuse check was not clear, then the two
+ * credits (the referrer's and the new customer's) reserved together.
+ * In test mode (RECORD) the intended credits are only noted and the referral is left PENDING: it
+ * is not counted toward the referrer's cap, and a real program may still reward it.
+ */
+async function qualifyInUnit(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  referral: ReferralRecord,
+  facts: DeliveredSellerOrderFacts,
+  check: ReturnType<typeof checkReferral>,
+  causedBy: Id<'event'>,
+): Promise<Result<Qualification, CreditFlowFailure>> {
+  const { market } = context;
+  const now = deps.clock.now();
+  const lock = await locked(() => deps.promotions.findForUpdate(market, referral.promotionId));
+  if (!lock.ok) return tryAgain();
+  const promotion = lock.value;
+  const terms = termsFor(promotion, settings, facts, now);
+  if (promotion === null || terms === null) return ok({ kind: 'nothing' });
+  const { mode, limits } = terms;
   const record = mode === 'RECORD';
   // A test-mode run decides nothing about the referral, so it neither rejects nor qualifies it.
   const reject = async (reason: ReferralRejectReason) => {
@@ -610,13 +643,14 @@ async function qualifyInUnit(
     await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now);
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
+  if (check === 'same-card') return reject('SAME_PAYMENT');
   if (
     (await deps.referrals.countByReferrer(
       market,
       referral.referrerAccountId,
       promotion.id,
       'QUALIFIED',
-    )) >= promotion.maxUsesPerCustomer ||
+    )) >= terms.maxPerReferrer ||
     (promotion.maxTotalUses !== null &&
       (await deps.referrals.countByPromotion(market, promotion.id, 'QUALIFIED')) >=
         promotion.maxTotalUses)
@@ -624,19 +658,32 @@ async function qualifyInUnit(
     return reject('CAP_REACHED');
   }
   const referrerAmount =
-    promotion.reward.amount < limits.maxRewardMinor
-      ? promotion.reward.amount
-      : limits.maxRewardMinor;
+    terms.referrerReward < limits.maxRewardMinor ? terms.referrerReward : limits.maxRewardMinor;
   const refereeAmount =
-    promotion.refereeRewardMinor < limits.maxRewardMinor
-      ? promotion.refereeRewardMinor
-      : limits.maxRewardMinor;
+    terms.refereeReward < limits.maxRewardMinor ? terms.refereeReward : limits.maxRewardMinor;
   const reserved = await deps.credits.reservedTotal(market, promotion.id);
   if (
     promotion.budgetMinor !== null &&
     promotion.budgetMinor - reserved < referrerAmount + refereeAmount
   ) {
     return reject('BUDGET_EXHAUSTED');
+  }
+  if (check.length > 0) {
+    // A person releases or refuses the referral; the caps and the budget are checked again then, so
+    // nothing is reserved here. A test-mode run decides nothing.
+    if (record) return ok({ kind: 'nothing' });
+    const held = await deps.referrals.decide(
+      market,
+      referral.id,
+      {
+        status: 'HELD',
+        orderId: facts.orderId,
+        sellerOrderId: facts.sellerOrderId,
+        reasons: check,
+      },
+      now,
+    );
+    return ok(held ? { kind: 'decided', outcome: 'held' } : { kind: 'nothing' });
   }
   if (!record) {
     const decided = await deps.referrals.decide(
@@ -836,28 +883,24 @@ export async function qualifyReferralOnDelivery(
   if (broughtBy === 'unknown') return tryAgain();
   if (broughtBy === 'no') return rejectReferral('OTHER_SOURCE');
 
-  // The abuse check: only a clear answer lets the reward through; an unknown one waits for the
-  // customer's next qualifying order (the referral stays pending until it expires).
-  const verdict = await deps.referralSignals.compare(context, {
-    referrerAccountId: referral.referrerAccountId,
-    refereeAccountId: referral.refereeAccountId,
-    orderId: order.orderId,
-  });
-  if (verdict === 'unknown') {
-    logger.warn({
-      msg: 'promotions.referral.signals-unknown',
-      referralId: referral.id,
-      marketId: market.marketId,
-      correlationId: context.correlationId,
-    });
+  // An order the program would not pay for is not compared (it costs reads of Stripe).
+  const program = live.value.find((promotion) => promotion.id === referral.promotionId) ?? null;
+  if (termsFor(program, settings, order, now) === null) {
     return handled(deps, context, input.delivery, 'pending');
   }
-  if (verdict === 'same-household' || verdict === 'same-payment') {
-    return rejectReferral(verdict === 'same-household' ? 'SAME_HOUSEHOLD' : 'SAME_PAYMENT');
-  }
+
+  // The abuse check (R16): one card for both is refused; a shared address or phone may be a family,
+  // and what could not be compared is not a guess, so both wait for a person.
+  const check = checkReferral(
+    await deps.referralSignals.compare(context, {
+      referrerAccountId: referral.referrerAccountId,
+      refereeAccountId: referral.refereeAccountId,
+      orderId: order.orderId,
+    }),
+  );
 
   const decided = await deps.unitOfWork.run(market, () =>
-    qualifyInUnit(deps, context, settings, referral, order, input.delivery.eventId),
+    qualifyInUnit(deps, context, settings, referral, order, check, input.delivery.eventId),
   );
   if (!decided.ok) return decided;
   const result = decided.value;

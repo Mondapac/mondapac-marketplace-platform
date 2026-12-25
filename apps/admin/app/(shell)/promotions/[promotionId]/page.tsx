@@ -2,14 +2,13 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { SELLERS_VIEW } from '../../../../src/promotions-settings/types.ts';
-import { VIEW_PERMISSION as CUSTOMERS_VIEW } from '../../../../src/customers/types.ts';
-import { VIEW_PERMISSION } from '../../../../src/catalog/types.ts';
 import { PromotionPage } from '../../../../src/promotions/promotion-page.tsx';
 import {
   PROMOTIONS_MANAGE,
   promotionPath,
   type PromotionDetail,
 } from '../../../../src/promotions/types.ts';
+import { ruleNameGates } from '../../../../src/promotions/rule-name-gates.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -59,9 +58,8 @@ export default async function PromotionDetailPage({
         initial={read.body}
         initialTab={typeof tab === 'string' ? tab : undefined}
         gates={{
+          ...ruleNameGates(permissionKeys),
           sellers: permissionKeys.includes(SELLERS_VIEW),
-          products: permissionKeys.includes(VIEW_PERMISSION),
-          customers: permissionKeys.includes(CUSTOMERS_VIEW),
           orders: permissionKeys.includes('ordering.order.view'),
         }}
         csrfToken={csrfToken}

@@ -125,5 +125,6 @@
   "identity.mail.credit-confirmation-code.customer.body": "ストアクレジットで支払うには、リクエストした Mondapac のページにこのコードを入力してください：",
   "identity.mail.credit-confirmation-code.customer.details": "コードの有効期間は{duration}で、リクエストしたブラウザでのみ使えます。リクエスト日時：{time}。このコードは誰にも教えないでください。",
   "identity.mail.common.contact-support": "心当たりがない場合は、すぐにMondapacサポートにお問い合わせください。",
+  "identity.mail.common.credit-locked": "ストアクレジットを守るため、この変更から{duration}はお支払いに使えません。",
   "identity.mail.common.footer": "このメールは自動送信です。返信は読まれません。"
 }

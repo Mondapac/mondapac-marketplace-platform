@@ -180,7 +180,7 @@ describe('admin roles', () => {
         catalogue,
       }),
     );
-    expect(screen.getByText("Default role from MondaPac. It can't be changed.")).toBeTruthy();
+    expect(screen.getByText("Default role from Mondapac. It can't be changed.")).toBeTruthy();
     expect(screen.getByText('Default')).toBeTruthy();
     expect(screen.queryByText('Protected')).toBeNull();
   });

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { SLIDE_EDIT_PERMISSION, SLIDE_READ_PERMISSION } from '../slides/slide-types.ts';
 import {
   SHOWCASE_EDIT_PERMISSION,
@@ -48,7 +48,7 @@ export async function PageRoute({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone, csrfToken } = gate.session;
+  const { permissionKeys, timezone, marketTimezone, csrfToken } = gate.session;
   if (!permissionKeys.includes(PAGE_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} />;
   }
@@ -69,7 +69,7 @@ export async function PageRoute({
   const canEdit = permissionKeys.includes(PAGE_EDIT_PERMISSION);
   const canPublish = permissionKeys.includes(PAGE_PUBLISH_PERMISSION);
   const canArchive = permissionKeys.includes(PAGE_ARCHIVE_PERMISSION);
-  const zone = displayZone(timezone);
+  const zone = localZone(timezone, marketTimezone);
   // More menu: Duplicate needs the create key, Save as layout its own key (page editor PR 3.1).
   const starts = {
     copy: permissionKeys.includes(PAGE_CREATE_PERMISSION),

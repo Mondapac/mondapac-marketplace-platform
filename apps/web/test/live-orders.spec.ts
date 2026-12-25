@@ -66,6 +66,20 @@ function orderBody(currency: string, extra: object = {}) {
 }
 
 describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
+  it('says what store credit and the card paid, and nothing for a card alone', () => {
+    const paidWith = (credit: unknown, card: unknown) =>
+      accountOrderOf(orderBody(currency, { storeCredit: credit, cardAmount: card }), LABELS);
+    expect(paidWith(money('1000', currency), money('4750', currency))?.paid).toEqual({
+      credit: { amount: 1000, currency },
+      card: { amount: 4750, currency },
+    });
+    expect(paidWith(money('5750', currency), money('0', currency))?.paid?.card.amount).toBe(0);
+    expect(paidWith(money('0', currency), money('5750', currency))).not.toHaveProperty('paid');
+    // Credit the page cannot read is not shown wrong.
+    expect(paidWith('ten', money('0', currency))).toBeNull();
+    expect(paidWith(money('1000', currency), undefined)).toBeNull();
+  });
+
   it('becomes the account order with its parts, names, notes and tax', () => {
     const order = accountOrderOf(orderBody(currency), LABELS, 'Jo Smith: 1 Main St, Kedron 4031');
     expect(order).toEqual({

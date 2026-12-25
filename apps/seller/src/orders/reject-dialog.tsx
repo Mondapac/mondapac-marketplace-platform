@@ -11,7 +11,7 @@ import { REJECT_REASONS, type SellerOrderView } from './types.ts';
 
 /**
  * "Reject order": the shop cannot take an order that waits for its answer. It names a reason from
- * the API's fixed list; MondaPac cancels the order and refunds the customer in full at once, and
+ * the API's fixed list; Mondapac cancels the order and refunds the customer in full at once, and
  * the refund comes out of the shop's earnings. A protected action (it moves money): the step-up
  * dialog may ask for a code. The refund amount is worked out by the API.
  */

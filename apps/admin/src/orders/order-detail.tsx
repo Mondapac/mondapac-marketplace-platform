@@ -205,6 +205,13 @@ export function OrderDetail({
   );
 }
 
+/** Store credit paid the whole order: it has no payment reference, and never will. */
+const paidWithoutCard = (order: AdminOrderDetail): boolean =>
+  order.storeCredit !== undefined &&
+  isPositive(order.storeCredit) &&
+  order.cardAmount !== undefined &&
+  !isPositive(order.cardAmount);
+
 function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
   const t = useTranslations('orders');
   const locale = useLocale();
@@ -225,7 +232,13 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
       : [{ label: t('field.pay-by'), value: formatInstant(order.payBy, locale) }]),
     {
       label: t('field.payment-intent'),
-      value: order.paymentIntentId && <span className="break-all">{order.paymentIntentId}</span>,
+      value: order.paymentIntentId ? (
+        <span className="break-all">{order.paymentIntentId}</span>
+      ) : paidWithoutCard(order) ? (
+        t('field.no-card')
+      ) : (
+        order.paymentIntentId
+      ),
     },
     {
       label: t('field.tax'),
@@ -244,6 +257,16 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
         ),
     },
     { label: t('field.total'), value: formatMoney(order.total, locale) },
+    ...(order.storeCredit !== undefined &&
+    order.cardAmount !== undefined &&
+    isPositive(order.storeCredit)
+      ? [
+          { label: t('field.store-credit'), value: formatMoney(order.storeCredit, locale) },
+          ...(isPositive(order.cardAmount)
+            ? [{ label: t('field.card'), value: formatMoney(order.cardAmount, locale) }]
+            : []),
+        ]
+      : []),
   ];
   return (
     <Card title={t('detail.payment')}>
@@ -297,13 +320,16 @@ function RefundRow({
       ? t('detail.seller', { id: shortId(refund.sellerOrderId) })
       : part.storeName?.trim() || t('detail.seller', { id: shortId(part.sellerId) });
   const units = refund.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const credit =
+    refund.storeCredit !== undefined && isPositive(refund.storeCredit) ? refund.storeCredit : null;
+  const state = known(refund.state, REFUND_STATES);
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 font-medium">
           <span>{seller}</span>
           <Badge tone={REFUND_TONE[refund.state] ?? 'neutral'}>
-            {t(`refund-state.${known(refund.state, REFUND_STATES)}`)}
+            {t(`refund-state.${state === 'pending' && credit !== null ? 'pending-credit' : state}`)}
           </Badge>
         </div>
         <div className="text-sm text-fg-muted">
@@ -311,6 +337,9 @@ function RefundRow({
           {' · '}
           {t('refunds.units', { units })}
           {refund.shipping === null ? '' : ` · ${t('refunds.with-shipping')}`}
+          {credit === null
+            ? ''
+            : ` · ${t('refunds.store-credit', { amount: formatMoney(credit, locale) })}`}
           {' · '}
           {t(`refunds.loss.${known(refund.lossBearer, LOSS_BEARERS)}`)}
           {' · '}

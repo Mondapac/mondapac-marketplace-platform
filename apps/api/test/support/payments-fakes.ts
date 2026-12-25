@@ -83,7 +83,9 @@ import { PAYMENTS_AUDIT_ACTIONS } from '../../src/modules/payments/domain/audit'
 import type { ConfirmSecondFactorFailure, IdentityFacade } from '../../src/modules/identity';
 import type {
   AuthorisedPayment,
+  AccountComparisonRequest,
   CapturedPaymentsRequest,
+  ComparablePayments,
   OrderingFacade,
   PaymentFailure,
 } from '../../src/modules/ordering';
@@ -333,6 +335,21 @@ export class FakeOrderingFacade implements OrderingFacade {
   }
   ownOrderStatuses(): ReturnType<OrderingFacade['ownOrderStatuses']> {
     return Promise.resolve(ok([]));
+  }
+
+  /** What `comparablePayments` answers, by order id. */
+  readonly comparable = new Map<string, ComparablePayments>();
+  comparablePayments(
+    _context: CallContext,
+    { orderId }: AccountComparisonRequest,
+  ): ReturnType<OrderingFacade['comparablePayments']> {
+    const refs = this.comparable.get(orderId);
+    return Promise.resolve(
+      refs === undefined ? err({ code: 'ordering.order-not-found' }) : ok(refs),
+    );
+  }
+  compareOrderContact(): ReturnType<OrderingFacade['compareOrderContact']> {
+    return Promise.resolve(ok({ address: 'unknown', phone: 'unknown' }));
   }
 
   deliveredSellerOrderFacts(): ReturnType<OrderingFacade['deliveredSellerOrderFacts']> {

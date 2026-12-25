@@ -10,7 +10,7 @@ import {
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
-import { displayZone } from '../../../../src/shared/format.ts';
+import { localZone } from '../../../../src/shared/format.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -69,7 +69,7 @@ export default async function DisputePage({
   return shell(
     <DisputeDetailView
       initial={result.body}
-      zone={displayZone(session.timezone)}
+      zone={localZone(session.timezone, session.marketTimezone)}
       canDecide={session.permissionKeys.includes(ATTRIBUTE_PERMISSION)}
       accountId={session.accountId}
       csrfToken={session.csrfToken}

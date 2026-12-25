@@ -11,7 +11,7 @@ import {
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
-import { displayZone } from '../../../../src/shared/format.ts';
+import { localZone } from '../../../../src/shared/format.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -25,7 +25,7 @@ export default async function RefundLimitsSettingsPage() {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
   const title = t('refund-limits.title');
-  const { permissionKeys, csrfToken, timezone } = gate.session;
+  const { permissionKeys, csrfToken, timezone, marketTimezone } = gate.session;
   const shell = (body: React.ReactNode) => (
     <SettingsShell session={gate.session} linkId="refund-limits" title={title}>
       {body}
@@ -62,7 +62,7 @@ export default async function RefundLimitsSettingsPage() {
       initial={read.body}
       canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
-      zone={displayZone(timezone)}
+      zone={localZone(timezone, marketTimezone)}
     />,
   );
 }

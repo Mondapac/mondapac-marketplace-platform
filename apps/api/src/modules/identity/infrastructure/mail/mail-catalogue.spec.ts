@@ -65,6 +65,57 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toContain('Mondapac customer');
   });
 
+  describe('the store credit lock (marketing 3.1e)', () => {
+    /** The Market with both switches as given; no Market may switch them on yet. */
+    const composerWith = (spend: boolean, confirmation: boolean) => {
+      const configs = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
+      const au = configs.get(testMarketContext('AU', 'default').marketId)!;
+      const switched = {
+        ...au,
+        identity: {
+          ...au.identity,
+          creditConfirmation: { ...au.identity.creditConfirmation!, enabled: confirmation },
+        },
+        wallet: {
+          ...au.wallet!,
+          spendAtCheckout: { ...au.wallet!.spendAtCheckout!, enabled: spend },
+        },
+      } as typeof au;
+      return new CatalogueMailComposer(
+        new MarketRegistry(new Map([...configs, [au.code, switched]])),
+        catalogues,
+      );
+    };
+    const changedAt = Temporal.Instant.from('2026-10-14T10:00:00Z');
+    const SENTENCE =
+      "To keep your store credit safe, you can't pay with it for 48 hours after this change.";
+    const passwordChanged = (population: 'customer' | 'seller') =>
+      ({ template: 'password-changed', population, changedAt }) as const;
+    const emailChanged = {
+      template: 'email-changed',
+      population: 'customer',
+      maskedEmail: 'n***@example.com',
+      changedAt,
+    } as const;
+    const au = testMarketContext('AU', 'default');
+
+    it('is told in both notices of a customer where credit can be spent', () => {
+      const on = composerWith(true, true);
+      expect(on.compose(au, passwordChanged('customer')).text).toContain(SENTENCE);
+      expect(on.compose(au, emailChanged).text).toContain(SENTENCE);
+      expect(on.compose(au, passwordChanged('seller')).text).not.toContain('store credit');
+    });
+
+    it.each([
+      [false, true],
+      [true, false],
+    ])('is not told with spending %s and the confirmation %s', (spend, confirmation) => {
+      const off = composerWith(spend, confirmation);
+      expect(off.compose(au, passwordChanged('customer')).text).not.toContain('store credit');
+      expect(off.compose(au, emailChanged).text).not.toContain('store credit');
+    });
+  });
+
   it('writes the existing-account notice with the sign-in page and no token', () => {
     const mail = composer.compose(testMarketContext('AU', 'default'), {
       template: 'existing-account',

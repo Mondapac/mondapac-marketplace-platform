@@ -205,7 +205,7 @@ describe('Sellers list: rows and views', () => {
       `/sellers/${id(1)}`,
     );
     expect(screen.getByText('owner1@example.com')).toBeTruthy();
-    expect(screen.getByText('Invited by MondaPac')).toBeTruthy();
+    expect(screen.getByText('Invited by Mondapac')).toBeTruthy();
     expect(screen.getByText('At risk · 55')).toBeTruthy();
     expect(screen.getByText('Not measured yet')).toBeTruthy();
     expect(screen.getAllByText('New application').length).toBeGreaterThan(0);

@@ -702,6 +702,18 @@ describe('the marketing calendar', () => {
   const show = (manager = true) =>
     wrap(<CampaignCalendar year={2027} initial={calendar} manager={manager} csrfToken="csrf-1" />);
 
+  it('says so when no occasion of the year is left', () => {
+    wrap(
+      <CampaignCalendar
+        year={2026}
+        initial={{ ...calendar, occasions: [] }}
+        manager
+        csrfToken="csrf-1"
+      />,
+    );
+    expect(screen.getByText('No occasions left this year')).toBeTruthy();
+  });
+
   it('places a span in the year of the Market and cuts off what is outside', () => {
     expect(spanOf(2027, 'UTC', '2027-01-01T00:00:00Z', '2028-01-01T00:00:00Z')).toEqual({
       left: 0,

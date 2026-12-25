@@ -23,7 +23,7 @@ import { ListsModule, registerLists } from '../lists';
 import { ORDERING_LISTS } from './application/saved-views/list-definitions';
 import { COMMISSION_PAYOUTS_FACADE, CommissionPayoutsModule } from '../commission-payouts';
 import { CUSTOMERS_CHECKOUT_FACADE, CustomersModule } from '../customers';
-import { IdentityModule } from '../identity';
+import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
@@ -200,6 +200,8 @@ import { CustomerAudienceFactsQuery } from './application/use-cases/customer-aud
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
+import { ComparablePaymentsQuery } from './application/use-cases/comparable-payments.use-case';
+import { CompareOrderContact } from './application/use-cases/compare-order-contact.use-case';
 import {
   CapturedPaymentsQuery,
   type CapturedPaymentsDependencies,
@@ -390,6 +392,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
   ['wallet', WALLET_FACADE],
+  ['identity', IDENTITY_FACADE],
   ['orderSources', ORDER_SOURCES],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
@@ -758,6 +761,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CustomerSellerStatsQuery,
       SellerCustomerOrdersQuery,
       OrderPaymentRefQuery,
+      CompareOrderContact,
+      ComparablePaymentsQuery,
       DeliveredSellerOrderFactsQuery,
       DeliveredPaidGoodsQuery,
       OwnOrderStatuses,
@@ -1162,6 +1167,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CapturedPaymentsQuery,
         CustomerAudienceFactsQuery,
         OwnOpenOrdersBetween,
+        CompareOrderContact,
+        ComparablePaymentsQuery,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1190,6 +1197,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         captured: CapturedPaymentsQuery,
         audienceFacts: CustomerAudienceFactsQuery,
         openBetween: OwnOpenOrdersBetween,
+        contactComparison: CompareOrderContact,
+        comparable: ComparablePaymentsQuery,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1218,6 +1227,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           captured,
           audienceFacts,
           openBetween,
+          contactComparison,
+          comparable,
         ),
     },
     {

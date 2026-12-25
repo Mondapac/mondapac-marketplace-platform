@@ -29,7 +29,7 @@ const PART_REJECTED = [
   'Order reference: MP-24F7-K9Q2',
   'Refunded in full: A$24.00',
   '',
-  'The refund goes back to the card you paid with. Your bank may take a few days to show it. If your order has other sellers, their parts go on as before.',
+  'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
   '',
   'View your order (you will be asked to sign in):',
   'https://www.mondapac.com.au/account/orders/o1',
@@ -84,8 +84,8 @@ describe('readMailText (email standard section 5)', () => {
         label: 'Refunded in full',
         amount: 'A$24.00',
         notes: [
-          'The refund goes back to the card you paid with.',
-          'Your bank may take a few days to show it.',
+          'The refund goes back the way you paid: to your card, your store credit, or both.',
+          'Your bank may take a few days.',
         ],
       },
       {

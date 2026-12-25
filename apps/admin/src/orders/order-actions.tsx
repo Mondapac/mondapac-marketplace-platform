@@ -11,6 +11,7 @@ import {
   LOSS_BEARERS,
   LOSS_REASON_CODES,
   ADMIN_REFUND_REASONS,
+  isPositive,
   type AdminOrderDetail,
   type CancelAnswer,
   type SellerPart,
@@ -291,7 +292,14 @@ function CancelDialog({
       actionsNote={ready ? undefined : <span id={noteId}>{t('confirm-note')}</span>}
     >
       <div className="flex flex-col gap-4">
-        <p>{t('cancel.body', { sellers: order.sellerOrders.length })}</p>
+        <p>
+          {t(
+            order.storeCredit !== undefined && isPositive(order.storeCredit)
+              ? 'cancel.body-credit'
+              : 'cancel.body',
+            { sellers: order.sellerOrders.length },
+          )}
+        </p>
         <ProblemBanner problem={problem} />
         <LossFields loss={loss} disabled={pending} onChange={setLoss} />
         <CheckboxRow

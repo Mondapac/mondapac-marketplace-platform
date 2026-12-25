@@ -9,7 +9,7 @@ import {
 } from '../../../../../src/content/pages/page-types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { requireSession } from '../../../../../src/server/session.ts';
-import { displayZone } from '../../../../../src/shared/format.ts';
+import { localZone } from '../../../../../src/shared/format.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations('content');
@@ -27,7 +27,7 @@ export default async function NewPagePage({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone, csrfToken } = gate.session;
+  const { permissionKeys, timezone, marketTimezone, csrfToken } = gate.session;
   if (
     !permissionKeys.includes(PAGE_READ_PERMISSION) ||
     !permissionKeys.includes(PAGE_CREATE_PERMISSION)
@@ -41,7 +41,7 @@ export default async function NewPagePage({
     <AdminShell session={gate.session} activeId="content" title={t('content.title')}>
       <NewPageFormView
         csrfToken={csrfToken}
-        zone={displayZone(timezone)}
+        zone={localZone(timezone, marketTimezone)}
         copyFrom={copyFrom}
         canManageLayouts={permissionKeys.includes(PAGE_LAYOUT_MANAGE_PERMISSION)}
       />

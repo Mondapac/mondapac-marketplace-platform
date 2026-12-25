@@ -1,6 +1,12 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { AcceptanceRules } from '../../domain/acceptance';
 
+/** The Market's rules of paying with store credit, in minor units ({@link OrderingPolicy.storeCredit}). */
+export interface StoreCreditRules {
+  readonly minimumCardMinor: bigint;
+  readonly confirmAboveMinor: bigint;
+}
+
 /** The Market settings ordering reads. */
 export interface OrderingPolicy {
   /**
@@ -30,8 +36,10 @@ export interface OrderingPolicy {
    * Paying with store credit (marketing 3.1): null while it is off. It needs `wallet.spendAtCheckout`
    * and refunds switched on, because a refund must be able to give the credit back.
    * `minimumCardMinor`: the least the card pays when the credit does not cover the whole order.
+   * `confirmAboveMinor`: credit above this much within a day needs a recent confirmation of the
+   * buyer, not only one of the session (marketing 3.1e).
    */
-  storeCredit(market: MarketContext): { readonly minimumCardMinor: bigint } | null;
+  storeCredit(market: MarketContext): StoreCreditRules | null;
   /** The Market's currency (ISO 4217): a refund cap is set in it. */
   currency(market: MarketContext): string;
   /**

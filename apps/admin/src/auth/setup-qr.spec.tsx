@@ -27,7 +27,7 @@ describe('enrolment QR code', () => {
   it.each([
     [
       'a plain issuer and address',
-      issued('MondaPac', 'a@example.com', 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'),
+      issued('Mondapac', 'a@example.com', 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'),
     ],
     [
       'an issuer with a space and a plus address',
@@ -43,12 +43,12 @@ describe('enrolment QR code', () => {
 
   it('carries every parameter an authenticator app needs', () => {
     const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-    const url = new URL(decoded(issued('MondaPac', 'a@example.com', secret)) ?? 'x:');
+    const url = new URL(decoded(issued('Mondapac', 'a@example.com', secret)) ?? 'x:');
     expect(url.protocol).toBe('otpauth:');
     expect(url.host).toBe('totp');
-    expect(decodeURIComponent(url.pathname)).toBe('/MondaPac:a@example.com');
+    expect(decodeURIComponent(url.pathname)).toBe('/Mondapac:a@example.com');
     expect(url.searchParams.get('secret')).toBe(secret);
-    expect(url.searchParams.get('issuer')).toBe('MondaPac');
+    expect(url.searchParams.get('issuer')).toBe('Mondapac');
     expect(url.searchParams.get('algorithm')).toBe('SHA1');
     expect(url.searchParams.get('digits')).toBe('6');
     expect(url.searchParams.get('period')).toBe('30');

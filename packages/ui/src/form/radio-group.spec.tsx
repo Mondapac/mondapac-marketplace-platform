@@ -4,7 +4,7 @@ import { RadioGroup } from './radio-group.tsx';
 
 const options = [
   { value: 'seller', label: 'The seller repays' },
-  { value: 'platform', label: 'MondaPac bears it', help: 'No ledger row' },
+  { value: 'platform', label: 'Mondapac bears it', help: 'No ledger row' },
 ];
 const render = (props: Partial<Parameters<typeof RadioGroup>[0]> = {}) =>
   renderToStaticMarkup(
@@ -25,7 +25,7 @@ describe('RadioGroup', () => {
     expect(html).toContain('>Who bears the loss</legend>');
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html.match(/name="bearer"/g)).toHaveLength(2);
-    for (const label of ['The seller repays', 'MondaPac bears it']) {
+    for (const label of ['The seller repays', 'Mondapac bears it']) {
       const id = new RegExp(`<label for="([^"]+)"[^>]*>${label}</label>`).exec(html)?.[1];
       expect(id).toBeDefined();
       expect(html).toContain(`id="${id}"`);

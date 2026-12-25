@@ -45,6 +45,14 @@ export interface OrderDocumentPart {
   readonly total: Money;
 }
 
+/** The two parts of what was paid; together the order's total. */
+export interface OrderDocumentPayment {
+  /** Zero without store credit. */
+  readonly storeCredit: Money;
+  /** Zero when store credit paid the whole order. */
+  readonly card: Money;
+}
+
 export interface OrderDocumentView {
   readonly kind: OrderDocumentKind;
   /** Always null while the document is an order confirmation. */
@@ -58,6 +66,12 @@ export interface OrderDocumentView {
   readonly paidAt: Temporal.Instant;
   readonly parts: readonly OrderDocumentPart[];
   readonly total: Money;
+  /**
+   * How the order was paid, as payments under the total (marketing 3.1): store credit is a way to
+   * pay, so it changes neither the total nor the tax. Null on a seller's document, which does not
+   * say how the buyer paid.
+   */
+  readonly payment: OrderDocumentPayment | null;
   /** Null when any line was placed before its tax was recorded: nothing is guessed. */
   readonly tax: Money | null;
 }
@@ -99,6 +113,7 @@ export function orderDocument(order: OrderView): OrderDocumentView | null {
     paidAt: order.confirmedAt,
     parts: order.sellerOrders.map(partOf),
     total: order.total,
+    payment: { storeCredit: order.storeCredit, card: order.cardAmount },
     tax: order.tax,
   };
 }
@@ -114,6 +129,7 @@ export function sellerOrderDocument(seller: SellerOrderDetailView): OrderDocumen
     paidAt: seller.paidAt,
     parts: [partOf(seller)],
     total: seller.total,
+    payment: null,
     tax: seller.tax,
   };
 }
