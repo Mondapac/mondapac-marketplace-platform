@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from '@mondapac/ui/format';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useInstant } from '../shared/panel-zone.tsx';
 import {
   legalSignOffFilePath,
   translationsHref,
@@ -95,6 +96,8 @@ export function GateChecklist({
 }) {
   const t = useTranslations('languages');
   const locale = useLocale();
+  // In the admin's zone on the server and in the browser alike.
+  const instant = useInstant();
   const number = (value: number) => formatNumber(value, locale);
 
   const progressOf = (check: Check): string => {
@@ -141,7 +144,7 @@ export function GateChecklist({
           return (
             <span className="text-sm text-fg-muted">
               {t(gate.nativeReview.byYou ? 'gate.native-by-you' : 'gate.native-signed', {
-                date: formatDate(gate.nativeReview.signedAt, locale),
+                date: instant(gate.nativeReview.signedAt),
               })}
             </span>
           );
@@ -195,7 +198,7 @@ export function GateChecklist({
                           <span className="text-fg-muted">
                             {t('gate.legal-version', {
                               version: String(entry.versionNo),
-                              date: formatDate(entry.publishedAt, locale),
+                              date: instant(entry.publishedAt),
                             })}
                           </span>
                         )}
