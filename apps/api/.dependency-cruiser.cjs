@@ -22,6 +22,9 @@ const SELLER_ACCESS_CONTRACT_FILE =
 // application layer does (sellers design 7.1a; Hassan L4). It is not exported by sellers' index.ts.
 // identity's agent join facade: a restricted contract, only for agents' join adapter (part 3b).
 const AGENT_JOIN_CONTRACT_FILE = '^src/modules/identity/contracts/agent-join\\.facade\\.ts$';
+// identity's short-lived sign-up sources: account ids, only for reporting's roll-up adapter.
+const SIGN_UP_SOURCES_CONTRACT_FILE =
+  '^src/modules/identity/contracts/sign-up-sources\\.facade\\.ts$';
 // identity's binding of the buyer sign-in switches: only settings' binding module sets them.
 const SIGN_IN_SWITCHES_BINDING_FILE =
   '^src/modules/identity/contracts/sign-in-switches\\.binding\\.ts$';
@@ -661,6 +664,7 @@ module.exports = {
           SELLER_ACCESS_CONTRACT_FILE,
           APPROVED_SELLER_ZONES_CONTRACT_FILE,
           AGENT_JOIN_CONTRACT_FILE,
+          SIGN_UP_SOURCES_CONTRACT_FILE,
           SIGN_IN_SWITCHES_BINDING_FILE,
           INVENTORY_ORDERING_PORT_FILE,
           CULTURE_DEMOTE_PORT_FILE,
@@ -767,6 +771,23 @@ module.exports = {
         ],
       },
       to: { path: AGENT_JOIN_CONTRACT_FILE },
+    },
+    {
+      name: 'sign-up-sources-contract-is-for-reporting-roll-up',
+      comment:
+        "Only identity itself and reporting's adapter of the daily roll-up of guest sign-ups (and " +
+        "its module file) import identity's sign-up sources facade (IDENTITY_SIGN_UP_SOURCES): it " +
+        'answers account ids with where each account was created, which must never feed a reward, ' +
+        "a price or targeting (guest sign-up PR 1.2). identity's contracts index does not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/identity/',
+          '^src/modules/reporting/infrastructure/facade-guest-sign-up-sources\\.ts$',
+          '^src/modules/reporting/reporting\\.module\\.ts$',
+        ],
+      },
+      to: { path: SIGN_UP_SOURCES_CONTRACT_FILE },
     },
     {
       name: 'sign-in-switches-binding-is-for-settings',

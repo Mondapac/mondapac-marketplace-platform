@@ -464,6 +464,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         invitations: fakes.invitationRepository,
         policy,
         clock,
+        signUpSources: fakes.signUpSourceRepository,
       });
     }
 
@@ -476,6 +477,17 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         ok: false,
         error: { code: 'access.denied' },
       });
+    });
+
+    it('deletes where an account was created 34 days after that day (guest sign-up PR 1.2)', async () => {
+      const today = clock.now().toZonedDateTimeISO('UTC').toPlainDate();
+      const dayOf = (days: number) => today.subtract({ days }).toString();
+      for (const days of [33, 34, 50]) {
+        fakes.signUpSources.set(`${code}|${days}`, { source: 'popup', arm: 'A', day: dayOf(days) });
+      }
+      const purged = await purge().execute(testCallContext(market, 'system'), {});
+      expect(purged).toMatchObject({ ok: true, value: { signUpSources: 2 } });
+      expect([...fakes.signUpSources.values()].map((row) => row.day)).toEqual([dayOf(33)]);
     });
 
     it("deletes by the cut-offs of data design 9 and the Market's retention, one day per unit", async () => {

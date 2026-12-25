@@ -110,3 +110,9 @@ stored and its discounts are redeemed, checkout holds what that quote counted, l
 A hold that is refused, short or slow (1 s for a lock) is a warning in the log and nothing else: the buyer
 pays the same and the seller the full commission. `settle-stale-redemptions` has a third pass that settles
 the rewards of orders that were cancelled without their event.
+
+## First orders of a list of accounts (guest sign-up PR 1.2, 2026-12-25)
+
+`OrderingReportingFacade.firstOrdersPaidBefore` (use case `ordering.first-orders-paid-before`, rule `system`): of at most
+1,000 account ids, which have a paid order before a moment. It answers the ids back and nothing about the orders. Only
+reporting's guest sign-up roll-up may call it (`test/contracts/guest-sign-up-handoff.contract.spec.ts`).
