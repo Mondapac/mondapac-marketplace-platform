@@ -3,6 +3,7 @@ import type { Result } from '@mondapac/shared-kernel';
 import {
   areaOf,
   checkTranslation,
+  isHumanOnlyText,
   type Manifest,
   type ManifestKey,
 } from '@mondapac/translation-kit';
@@ -208,6 +209,46 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
     status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
     sensitive,
   });
+}
+
+/** What becomes of a Reviewed text that may not stay live as it is. */
+export interface TakenBack {
+  readonly status: 'needs-approval' | 'draft';
+  readonly ai: AiSource | null;
+}
+
+/**
+ * Judges a Reviewed text again with the claim words of the running release (ADR-0068 decision 1); null
+ * when it may stay live. A claim that the English does not make takes it back whoever approved it: a
+ * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
+ * stays when it has one, but an AI text of a key that now needs two people, or that only people
+ * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
+ * ({@link hasNewClaim}). Throws when the claim check cannot run, so nothing counts as judged.
+ */
+export function judgeReviewed(
+  key: { readonly key: string; readonly kind: KeyKind; readonly english: string },
+  row: {
+    readonly language: string;
+    readonly text: string;
+    readonly ai: AiSource | null;
+    readonly approvedByAccountId: string | null;
+  },
+): TakenBack | null {
+  if (isPanelKind(key.kind)) return null;
+  const inEnglish = hasClaimWord(key.english);
+  const inText = hasClaimWordIn(row.language, row.text);
+  const newClaim = inText && !inEnglish;
+  if (row.ai !== null) {
+    if (!newClaim && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    const doubts = new Set<DraftDoubt>([
+      ...row.ai.doubts,
+      ...(newClaim ? ['new-claim' as const] : []),
+    ]);
+    return { status: 'draft', ai: { ...row.ai, doubts: [...doubts] } };
+  }
+  const sensitive = inEnglish || inText || isLegalKey(key.key) || needsTwoPeople(key.key);
+  const stays = !sensitive || (!newClaim && row.approvedByAccountId !== null);
+  return stays ? null : { status: 'needs-approval', ai: null };
 }
 
 /** Whether the English claims something: a certificate, an allergen, a diet. True when the check cannot run. */

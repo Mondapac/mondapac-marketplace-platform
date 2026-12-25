@@ -3350,6 +3350,19 @@
     }
   },
   {
+    "action": "languages.translation.taken-back",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": { "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)" },
+    "after": {
+      "author": "enumOf(person|ai)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "languages.translations.approved-in-bulk",
     "targetType": "languages.market-language",
     "targetId": "id",

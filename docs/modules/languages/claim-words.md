@@ -91,5 +91,5 @@ are never claims.
 ## Before a language's `claimWordsCovered` turns `true`
 
 1. A native reader has checked the tables above and tried the check on their own examples.
-2. The same change judges every stored row of the language again, because a row is judged only when
-   it is saved or approved (register: `FE-20261225-language-claim-rejudge`).
+2. The worker of the release that turns the flag judges every stored row of the language again, and the
+   publish gate waits for it ([notes.md](notes.md), "Claim words judged again"). Nothing has to be written for it.

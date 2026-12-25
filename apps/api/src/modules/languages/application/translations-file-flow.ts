@@ -45,11 +45,7 @@ import type {
   TranslationRecord,
 } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
-import {
-  CATALOGUE_BATCH_WINDOW_MS,
-  writeText,
-  type TranslationsFailure,
-} from './translations-flow';
+import { noteTextChange, writeText, type TranslationsFailure } from './translations-flow';
 
 // The translator's XLSX file (ADR-0057 decision 9; language module design 6.1 and 9): the export
 // of one part of a language (where the text is shown, its area) and the import of the file the
@@ -829,13 +825,7 @@ async function run(
         // One change per surface for the unit: a file of many texts is one new version, not many. In
         // the order of a key sync, so that the two never wait for each other's rows.
         for (const surface of [...changed].sort()) {
-          await deps.translations.noteChange(
-            market,
-            language.code,
-            surface,
-            now,
-            CATALOGUE_BATCH_WINDOW_MS,
-          );
+          await noteTextChange(deps, market, language.code, surface, now);
         }
         return ok(outcomes);
       },
