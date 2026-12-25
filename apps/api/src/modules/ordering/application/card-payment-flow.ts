@@ -28,8 +28,9 @@ export interface PayByCardInput extends StartCheckoutInput {
   readonly confirmationToken: unknown;
   readonly expectedTotal?: unknown;
   /**
-   * True: pay with store credit as far as it goes, the card pays the rest. Then `expectedCredit`, the
-   * credit the buyer saw, is required; it is only compared with what the server works out.
+   * True: pay with store credit as far as it goes, the card pays the rest. Then `expectedTotal` and
+   * `expectedCredit`, the credit the buyer saw, are required; both are only compared with what the
+   * server works out, so the card never pays more than the buyer agreed to.
    */
   readonly useCredit?: unknown;
   readonly expectedCredit?: unknown;
@@ -76,6 +77,14 @@ export async function payByCard(
   const useCredit = input?.useCredit ?? false;
   if (typeof useCredit !== 'boolean') {
     return err({ code: 'validation.failed', fields: [{ path: 'useCredit', code: 'type' }] });
+  }
+  // With credit both amounts are the buyer's agreement: without the total, a total that rose would
+  // be charged to the card unseen.
+  if (useCredit && expected.total === null) {
+    return err({
+      code: 'validation.failed',
+      fields: [{ path: 'expectedTotal', code: 'required' }],
+    });
   }
   const credit = parseExpectedTotal(useCredit ? input.expectedCredit : null);
   if (!credit.ok || (useCredit && (credit.total === null || credit.total.amount === 0n))) {

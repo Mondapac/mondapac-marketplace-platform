@@ -663,7 +663,8 @@ export class PayByCardRequest extends CheckoutRequest {
     type: MoneyView,
     description:
       'The total the buyer saw. Only compared with the total the server computes now; a ' +
-      'difference is refused (ordering.price-changed) before anything is reserved or charged.',
+      'difference is refused (ordering.price-changed) before anything is reserved or charged. ' +
+      'Required with useCredit.',
   })
   expectedTotal?: MoneyView;
 
@@ -671,7 +672,8 @@ export class PayByCardRequest extends CheckoutRequest {
     required: false,
     type: Boolean,
     description:
-      'True: pay with store credit as far as it goes; the card pays the rest. Needs expectedCredit.',
+      'True: pay with store credit as far as it goes; the card pays the rest. Needs expectedTotal ' +
+      'and expectedCredit.',
   })
   useCredit?: boolean;
 

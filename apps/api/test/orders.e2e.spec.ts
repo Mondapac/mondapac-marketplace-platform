@@ -1317,7 +1317,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           },
         });
 
-        const wrong = await pay(customer(), { useCredit: true, expectedCredit: money(1000) });
+        const seen = { useCredit: true, expectedTotal: money(3500) };
+        const wrong = await pay(customer(), { ...seen, expectedCredit: money(1000) });
         expect(wrong.status).toBe(409);
         expect(wrong.body).toEqual({
           statusCode: 409,
@@ -1326,11 +1327,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
             credit: { available: money(1200), usable: money(1200), held: money(0) },
           },
         });
-        const missing = await pay(customer(), { useCredit: true });
-        expect(missing.status).toBe(400);
+        const noCredit = await pay(customer(), seen);
+        expect(noCredit.status).toBe(400);
+        const noTotal = await pay(customer(), { useCredit: true, expectedCredit: money(1200) });
+        expect(noTotal.status).toBe(400);
         expect(orders.rows.size).toBe(0);
 
-        const paid = await pay(customer(), { useCredit: true, expectedCredit: money(1200) });
+        const paid = await pay(customer(), { ...seen, expectedCredit: money(1200) });
         expect(paid.status).toBe(200);
         expect(paid.body).toMatchObject({ total: money(3500) });
         expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: 2300n })]);
@@ -1343,6 +1346,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       wallet.spendable = { amount: 1200n, currency };
       const res = await pay(customer(), {
         useCredit: true,
+        expectedTotal: { amount: '3500', currency },
         expectedCredit: { amount: '1200', currency },
       });
       expect(res.status).toBe(409);

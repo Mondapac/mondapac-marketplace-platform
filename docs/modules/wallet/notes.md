@@ -536,7 +536,8 @@ built. It also needs `tax.refundCredit.enabled`, or a refund could not give the 
   `wallet.hold-own-credit` and `wallet.release-own-credit`. The account is always the session's.
 - `POST /orders/summary` answers `credit` (`available`, `usable`, `cardAmount`, `held`) or null: switched
   off, wallet stopped or not answering, a cart without an address.
-- `POST /orders/pay` takes `useCredit: true` with `expectedCredit` (the `usable` the buyer saw). Another
+- `POST /orders/pay` takes `useCredit: true` with `expectedTotal` and `expectedCredit` (the `total` and `usable` the
+  buyer saw), both required then: the card never pays more than the buyer agreed to. Another credit
   amount now is `409 ordering.credit-changed` with `details.credit`, before anything is reserved.
 - `usable` is the balance up to the total, lowered so the card pays at least `minimumCardMinor` (AU 50).
   Until 3.1c the card always pays that minimum, also when the credit covers the whole order.

@@ -431,6 +431,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
     it.each([
       ['useCredit is not a boolean', { useCredit: 'true' }, 'useCredit', 'type'],
+      ['no total was seen', { expectedTotal: undefined }, 'expectedTotal', 'required'],
+      ['the total seen is null', { expectedTotal: null }, 'expectedTotal', 'required'],
       ['no credit was seen', { expectedCredit: undefined }, 'expectedCredit', 'required'],
       [
         'a credit of nothing',
@@ -463,9 +465,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
           confirmationToken: TOKEN,
           ...input,
         });
-      expect(await payAs({ useCredit: true, expectedCredit: amount(1000n) })).toEqual(
-        err({ code: 'access.denied' }),
-      );
+      expect(
+        await payAs({
+          useCredit: true,
+          expectedTotal: amount(TOTAL),
+          expectedCredit: amount(1000n),
+        }),
+      ).toEqual(err({ code: 'access.denied' }));
       nothingHappened();
       expect((await payAs({})).ok).toBe(true);
     });
