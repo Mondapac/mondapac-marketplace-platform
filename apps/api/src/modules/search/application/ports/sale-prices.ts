@@ -15,6 +15,15 @@ export interface UnitSale {
   readonly endsAt: Temporal.Instant | null;
 }
 
+/** The sellers (null: any) and the goods, by one of the three lists (all empty: any product). */
+export interface SaleScopeRef {
+  readonly sellerIds: readonly Id<'Seller'>[] | null;
+  readonly productIds: readonly Id<'Product'>[];
+  /** Each stands for every category below it too. */
+  readonly categoryIds: readonly Id<'Category'>[];
+  readonly brandIds: readonly Id<'Brand'>[];
+}
+
 export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): string =>
   `${unit.offerId}/${unit.variantId}`;
 
@@ -25,6 +34,11 @@ export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): str
  */
 export interface SalePrices {
   of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>>;
+  /**
+   * Where such a sale may apply now, to find a list's candidates; `of` decides for each unit. None
+   * while promotions are off. `null`: promotions could not answer.
+   */
+  scopes(context: CallContext): Promise<readonly SaleScopeRef[] | null>;
 }
 
 export const SALE_PRICES = Symbol('SALE_PRICES');

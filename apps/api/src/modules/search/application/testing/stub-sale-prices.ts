@@ -1,5 +1,11 @@
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
-import { saleKeyOf, type SalePrices, type SaleUnitRef, type UnitSale } from '../ports/sale-prices';
+import {
+  saleKeyOf,
+  type SalePrices,
+  type SaleScopeRef,
+  type SaleUnitRef,
+  type UnitSale,
+} from '../ports/sale-prices';
 import type { WasPriceCheck } from '../ports/was-price-check';
 
 /** The sale prices as promotions would answer them: none until a test puts one on. */
@@ -8,6 +14,8 @@ export class StubSalePrices implements SalePrices {
   /** The units of each question, with the actor who asked. */
   readonly asked: { readonly actor: string; readonly units: readonly SaleUnitRef[] }[] = [];
   failing = false;
+  /** Where the sales may apply; null: promotions could not answer. */
+  scopes_: readonly SaleScopeRef[] | null = [];
 
   set(
     unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>,
@@ -15,6 +23,10 @@ export class StubSalePrices implements SalePrices {
     endsAt: Temporal.Instant | null = null,
   ): void {
     this.on.set(saleKeyOf(unit), { price, endsAt });
+  }
+
+  scopes(): Promise<readonly SaleScopeRef[] | null> {
+    return Promise.resolve(this.scopes_);
   }
 
   of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>> {

@@ -63,6 +63,9 @@ import { ListForYouGuest } from './application/use-cases/list-for-you-guest.use-
 import { ListForYou } from './application/use-cases/list-for-you.use-case';
 import { ListRecentlyViewedGuest } from './application/use-cases/list-recently-viewed-guest.use-case';
 import { ListRecentlyViewed } from './application/use-cases/list-recently-viewed.use-case';
+import { ListOffers } from './application/use-cases/list-offers.use-case';
+import { OffersReader, type OffersDependencies } from './application/offers-reader';
+import { OFFER_CANDIDATES_READER } from './application/ports/offer-candidates.reader';
 import { ListSpecials } from './application/use-cases/list-specials.use-case';
 import type { SearchDependencies } from './application/search-dependencies';
 import { RebuildOfferIndex } from './application/use-cases/rebuild-offer-index.use-case';
@@ -261,6 +264,23 @@ const SHELF_PORTS: readonly [keyof ShelfDependencies, InjectionToken][] = [
   ['sales', SALE_PRICES],
   ['wasPrice', WAS_PRICE_CHECK],
 ];
+
+/** The Offers page adds its candidates, pricing's specials, the stores and the category tree. */
+const OFFERS_PORTS: readonly [keyof OffersDependencies, InjectionToken][] = [
+  ...SHELF_PORTS,
+  ['clock', CLOCK],
+  ['candidates', OFFER_CANDIDATES_READER],
+  ['prices', SPECIAL_PRICES],
+  ['directorySources', STORE_DIRECTORY_SOURCES],
+  ['storeDocuments', STORE_DOCUMENT_REPOSITORY],
+  ['categoryTree', CATEGORY_TREE_SOURCE],
+  ['brands', BRAND_PRODUCTS],
+];
+
+const offersDependencies = (values: readonly unknown[]): OffersDependencies =>
+  Object.fromEntries(
+    OFFERS_PORTS.map(([name], index) => [name, values[index]]),
+  ) as unknown as OffersDependencies;
 
 /** The showcase reads add storefront's definitions, the ranks, brands, own reads and the cache. */
 const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = [
@@ -566,6 +586,18 @@ function productDetailProvider<U>(
           index,
           policy,
         }),
+    },
+    // The Offers page (marketing plan PR 2.6): one reader, so every request shares its composition.
+    {
+      provide: OffersReader,
+      inject: OFFERS_PORTS.map(([, token]) => token),
+      useFactory: (...values: unknown[]) => new OffersReader(offersDependencies(values)),
+    },
+    {
+      provide: ListOffers,
+      inject: [USE_CASE_GATE, OffersReader, ...OFFERS_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, offers: OffersReader, ...values: unknown[]) =>
+        new ListOffers(gate, offersDependencies(values), offers),
     },
     {
       provide: ListStoreDirectory,

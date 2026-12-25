@@ -78,6 +78,7 @@ import { ViewCampaignMembers } from './use-cases/view-campaign-members.use-case'
 import { ViewPromotionActivity } from './use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './use-cases/list-promotions-full.use-case';
+import { ListSaleScopes } from './use-cases/list-sale-scopes.use-case';
 import { ListSalePrices } from './use-cases/list-sale-prices.use-case';
 import { ViewAutomaticDiscount } from './use-cases/view-automatic-discount.use-case';
 import { ListStoreOffers } from './use-cases/list-store-offers.use-case';
@@ -2634,7 +2635,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve([null]) } };
       const result = await make(CheckWasPrice).execute(anonymous, {
         asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
-        });
+      });
       expect(result).toEqual({ ok: true, value: [false] });
     });
 
@@ -2643,7 +2644,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const ask = () =>
         make(CheckWasPrice).execute(anonymous, {
           asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
-          });
+        });
       history.days = rules.wasPrice.minDaysAtPrice - 1;
       expect(await ask()).toEqual({ ok: true, value: [false] });
       history.days = rules.wasPrice.minDaysAtPrice;
@@ -2702,7 +2703,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const ask = async () => {
         const answer = await make(CheckWasPrice).execute(anonymous, {
           asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
-          });
+        });
         return answer.ok && answer.value[0] === true;
       };
       const sale = async (over: Record<string, unknown> = {}) => {
@@ -3123,8 +3124,96 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     it("answers the store and products of a seller's live automatic sale, and nothing else of it", async () => {
       await own();
       expect(await list()).toEqual([
-        { sellerId: SELLER, productIds: [product(1)], needsEveryProduct: false },
+        { sellerId: SELLER, productIds: [product(1)], needsEveryProduct: false, terms: null },
       ]);
+    });
+
+    it("tells a seller's own offer in words, unless the price of the product already does", async () => {
+      const noLimits = {
+        cap: null,
+        minSpend: null,
+        buyQty: null,
+        getQty: null,
+        groupQty: null,
+        setQty: null,
+        usesPerCustomer: null,
+        timesPerOrder: null,
+        combinable: true,
+        endsAt: null,
+      };
+      const told = async (extra: Record<string, unknown>) => {
+        const id = await own({ endsAt: null, ...extra });
+        const [offer] = await list();
+        promotions.records.delete(id);
+        return offer?.terms;
+      };
+      const percent = { kind: 'percent', bps: 1000 };
+      expect(await told({ maxUsesPerCustomer: 1, capMinor: '900' })).toEqual({
+        ...noLimits,
+        kind: 'sale',
+        reward: percent,
+        cap: { amount: 900n, currency },
+        usesPerCustomer: 1,
+      });
+      expect(await told({ combinable: false })).toMatchObject({ kind: 'sale', combinable: false });
+      expect(await told({ type: 'CART_DISCOUNT', productIds: [], minSpendMinor: '5000' })).toEqual({
+        ...noLimits,
+        kind: 'cart',
+        reward: percent,
+        minSpend: { amount: 5000n, currency },
+      });
+      expect(await told({ type: 'BUY_X_GET_Y', buyQty: 2, getQty: 1 })).toEqual({
+        ...noLimits,
+        kind: 'buy-get',
+        reward: percent,
+        buyQty: 2,
+        getQty: 1,
+      });
+      expect(
+        await told({
+          type: 'MULTI_BUY',
+          groupQty: 3,
+          groupPriceMinor: '1000',
+          reward: undefined,
+          maxRepeatsPerOrder: 2,
+        }),
+      ).toEqual({
+        ...noLimits,
+        kind: 'multi-buy',
+        reward: { kind: 'fixed', amount: { amount: 1000n, currency } },
+        groupQty: 3,
+        timesPerOrder: 2,
+      });
+      // The platform's money or the platform's own offer is never told as the store's.
+      await platform({ sellerIds: [SELLER_2] });
+      expect((await list()).every((offer) => offer.terms === null)).toBe(true);
+    });
+
+    it('answers where the sales that are a price may apply, and nothing of the others', async () => {
+      const scopes = async () => {
+        const answer = await make(ListSaleScopes).execute(anonymous, {});
+        if (!answer.ok) throw new Error(answer.error.code);
+        return answer.value;
+      };
+      const goods = { sellerIds: [SELLER], categoryIds: [], brandIds: [] };
+      await own({ maxUsesPerCustomer: 1 });
+      await own({ combinable: false });
+      await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
+      await own({ startsAt: T0.add(DAY).toString() });
+      expect(await scopes()).toEqual([]);
+      await own();
+      expect(await scopes()).toEqual([{ ...goods, productIds: [product(1)] }]);
+      await own({ productIds: [], categoryIds: [id<'Category'>(0xca01)] });
+      expect(await scopes()).toContainEqual({
+        ...goods,
+        productIds: [],
+        categoryIds: [id<'Category'>(0xca01)],
+      });
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await make(ListSaleScopes).execute(anonymous, {})).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
     });
 
     it('leaves out a code, a sale that has not started or has ended, and one that is used up', async () => {
@@ -3150,7 +3239,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       promotions.records.set(zoned, { ...promotions.records.get(zoned)!, zones: ['metro'] });
       const paid = rules.gstRulingConfirmed;
       expect(await list()).toEqual(
-        paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false }] : [],
+        paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false, terms: null }] : [],
       );
     });
 

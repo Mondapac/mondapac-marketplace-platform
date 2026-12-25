@@ -102,6 +102,7 @@ import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSaleScopes } from './application/use-cases/list-sale-scopes.use-case';
 import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
 import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
@@ -408,6 +409,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListPublicOffers,
       ListStoreOffers,
       ListSalePrices,
+      ListSaleScopes,
       ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
@@ -446,6 +448,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListAdvertisableOffers,
         ListSalePrices,
         ViewAutomaticDiscount,
+        ListSaleScopes,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -463,6 +466,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         advertisable: ListAdvertisableOffers,
         salePrices: ListSalePrices,
         automaticDiscount: ViewAutomaticDiscount,
+        saleScopes: ListSaleScopes,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -480,6 +484,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           advertisable,
           salePrices,
           automaticDiscount,
+          saleScopes,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.

@@ -5,6 +5,7 @@ import {
   saleUnitKeyOf,
   type AutomaticDiscountLine,
   type SalePrice,
+  type SaleScope,
   type SaleUnit,
 } from '../contracts/promotions.facade';
 import { calculateDiscounts } from '../domain/calculation/engine';
@@ -12,7 +13,7 @@ import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
 import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
-import { readGoodsFacts } from './goods-facts';
+import { productsOfCollections, readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
@@ -33,8 +34,20 @@ const isCapped = (record: PromotionRecord): boolean =>
   record.capMinor !== null || record.maxPerOrderMinor !== null;
 
 /** Whether a promotion may be told as a price: any buyer, any quantity, whatever else is bought. */
-const isPromise = (record: PromotionRecord): boolean =>
+export const isPromise = (record: PromotionRecord): boolean =>
   record.maxUsesPerCustomer === null && !isCapped(record);
+
+/**
+ * Whether a promotion changes the price of one unit by itself. A sale that is not used with other
+ * discounts is left out: two of them in one cart give one. It never makes a price wrong: the cart
+ * takes it only when it gives the buyer more.
+ */
+const isUnitSale = (record: PromotionRecord): boolean =>
+  SINGLE_UNIT_TYPES.has(record.type) && record.code === null && record.combinable;
+
+/** Whether a buyer sees this promotion as the price of the product and not as an offer to read. */
+export const isToldAsPrice = (record: PromotionRecord): boolean =>
+  isUnitSale(record) && isPromise(record);
 
 interface LoadedSales {
   readonly records: readonly PromotionRecord[];
@@ -144,11 +157,7 @@ export async function salePrices(
           sellerIds: [...new Set(asked.map((unit) => unit.sellerId))].sort(),
           productIds: [...new Set(asked.map((unit) => unit.productId))].sort(),
         })
-      ).filter(
-        // A sale that is not used with other discounts is left out: two of them in one cart give one.
-        // It never makes a price wrong: the cart takes it only when it gives the buyer more.
-        (record) => SINGLE_UNIT_TYPES.has(record.type) && record.code === null && record.combinable,
-      );
+      ).filter(isUnitSale);
       if (records.length === 0) return ok({ records, usage: new Map(), optIns: new Map() });
       const usage = await deps.promotions.usageOf(
         context.market,
@@ -206,6 +215,70 @@ export async function salePrices(
     if (sale !== null) out.set(saleUnitKeyOf(unit), sale);
   }
   return ok(out);
+}
+
+/**
+ * Where a sale that may be told as a price can apply now. Only a first sieve for a list:
+ * {@link salePrices} decides for each unit, so a used-up sale here does no harm.
+ */
+export async function saleScopes(
+  deps: PromotionsDependencies,
+  context: CallContext,
+): Promise<Result<readonly SaleScope[], PromotionsFailure>> {
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const { currency } = switched.value;
+  const now = deps.clock.now();
+  const read = await deps.unitOfWork.run(
+    context.market,
+    async () => {
+      const records = (
+        await deps.promotions.listLiveOfTypes(context.market, now, UNIT_SALE_TYPES)
+      ).filter(
+        (record) =>
+          isToldAsPrice(record) &&
+          !record.testMode &&
+          record.zones.length === 0 &&
+          record.currency === currency,
+      );
+      const optIns = await deps.optIns.liveSellers(
+        context.market,
+        records.filter((r) => r.type === 'CO_FUNDED_CAMPAIGN').map((r) => r.id),
+      );
+      return ok({ records, optIns });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'promotions.unavailable' });
+  const { records, optIns } = read.value;
+  const collections = await productsOfCollections(deps, context, records);
+  return ok(
+    records.flatMap((record): SaleScope[] => {
+      const sellerIds = sellersOnSale(record, optIns.get(record.id) ?? []);
+      if (sellerIds !== null && sellerIds.length === 0) return [];
+      const { categoryIds, brandIds, collectionIds } = record;
+      const productIds =
+        collectionIds.length === 0
+          ? record.productIds
+          : collectionIds.flatMap((id) => collections.get(id) ?? []);
+      if (collectionIds.length > 0 && productIds.length === 0) return [];
+      return [{ sellerIds, productIds, categoryIds, brandIds }];
+    }),
+  );
+}
+
+/** The sellers a promotion is an offer of: its owner, the ones that joined it, the ones it names, or any (null). */
+export function sellersOnSale(
+  record: PromotionRecord,
+  optedIn: readonly Id<'Seller'>[],
+): readonly Id<'Seller'>[] | null {
+  if (record.ownerSellerId !== null) return [record.ownerSellerId];
+  if (record.type !== 'CO_FUNDED_CAMPAIGN') {
+    return record.sellerIds.length === 0 ? null : record.sellerIds;
+  }
+  return record.sellerIds.length === 0
+    ? optedIn
+    : optedIn.filter((sellerId) => record.sellerIds.includes(sellerId));
 }
 
 /**

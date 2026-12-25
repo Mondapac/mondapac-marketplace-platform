@@ -1,19 +1,21 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import type { StoreOffer } from '../contracts/promotions.facade';
+import { err, money, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { StoreOffer, StoreOfferTerms } from '../contracts/promotions.facade';
 import { budgetUsedUp } from '../domain/display-status';
 import { namesGoodsGroup } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { isToldAsPrice, sellersOnSale } from './sale-prices-flow';
 
 // Which stores have an offer of their own now (storefront sellers page, phase 3). Only what a buyer
 // gets without doing anything: no code, no customer group or follower audience, no wallet credit, no
 // delivery-zone limit, live and not used up, and platform money only where the quote would give it.
 // A platform discount for every store says nothing about one store, so only one aimed at chosen
-// sellers (or a campaign the seller opted in to) counts. The caller says "has offers", never which:
-// a seller's own promotion is not advertised by the platform (see offer-flow). An offer on a
+// sellers (or a campaign the seller opted in to) counts. What a page may say of an offer is in
+// `terms` (marketing plan PR 2.6): only a seller's own discount paid by the seller, in the words of
+// its rule; for the rest the caller says "has offers", never which. An offer on a
 // category, a brand or a collection is left out: whether the store sells such goods is not asked
 // here, and a store must never be shown with an offer it does not have.
 
@@ -86,23 +88,58 @@ export async function listStoreOffers(
       const units = sold?.get(record.id);
       if (units === undefined || units >= (record.flashUnitLimit ?? 0)) return [];
     }
-    return sellersOf(record, optIns.get(record.id) ?? []).map((sellerId) => ({
+    return (sellersOnSale(record, optIns.get(record.id) ?? []) ?? []).map((sellerId) => ({
       sellerId,
       productIds: record.productIds,
       needsEveryProduct: record.type === 'BUNDLE',
+      terms: termsOf(record),
     }));
   });
   return ok(offers);
 }
 
-/** The stores a promotion is an offer of. */
-function sellersOf(
-  record: PromotionRecord,
-  optedIn: readonly Id<'Seller'>[],
-): readonly Id<'Seller'>[] {
-  if (record.ownerSellerId !== null) return [record.ownerSellerId];
-  if (record.type !== 'CO_FUNDED_CAMPAIGN') return record.sellerIds;
-  return record.sellerIds.length === 0
-    ? optedIn
-    : optedIn.filter((sellerId) => record.sellerIds.includes(sellerId));
+const KINDS: Partial<Record<PromotionRecord['type'], StoreOfferTerms['kind']>> = {
+  SELLER_SALE: 'sale',
+  FLASH_SALE: 'sale',
+  CART_DISCOUNT: 'cart',
+  BUY_X_GET_Y: 'buy-get',
+  MULTI_BUY: 'multi-buy',
+  BUNDLE: 'bundle',
+};
+
+/**
+ * The words of a seller's own discount, or null when the site may not tell it: it is not the
+ * seller's own money, or the buyer already sees it as the price of the product.
+ */
+function termsOf(record: PromotionRecord): StoreOfferTerms | null {
+  const kind = KINDS[record.type];
+  if (
+    kind === undefined ||
+    record.ownerSellerId === null ||
+    record.funding !== 'SELLER' ||
+    isToldAsPrice(record)
+  ) {
+    return null;
+  }
+  const amount = (minor: bigint) => money(minor, record.currency);
+  const caps = [record.capMinor, record.maxPerOrderMinor].filter((cap) => cap !== null);
+  const { reward } = record;
+  return {
+    kind,
+    reward:
+      reward.kind === 'PERCENT'
+        ? { kind: 'percent', bps: reward.bps }
+        : { kind: 'fixed', amount: amount(reward.amount) },
+    cap: caps.length === 0 ? null : amount(caps.reduce((low, cap) => (cap < low ? cap : low))),
+    minSpend: record.minSpendMinor === null ? null : amount(record.minSpendMinor),
+    buyQty: record.buyQty,
+    getQty: record.getQty,
+    groupQty: record.groupQty,
+    setQty:
+      kind === 'bundle' ? record.bundleItems.reduce((sum, item) => sum + item.quantity, 0) : null,
+    usesPerCustomer: record.maxUsesPerCustomer,
+    timesPerOrder: record.maxRepeatsPerOrder,
+    combinable: record.combinable,
+    endsAt: record.endsAt,
+  };
 }

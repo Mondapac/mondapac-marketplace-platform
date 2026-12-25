@@ -4,6 +4,7 @@ import { MAX_SALE_UNITS, type PromotionsFacade } from '../../promotions';
 import {
   saleKeyOf,
   type SalePrices,
+  type SaleScopeRef,
   type SaleUnitRef,
   type UnitSale,
 } from '../application/ports/sale-prices';
@@ -17,7 +18,7 @@ import {
 export class FacadeSalePrices implements SalePrices {
   readonly #logger = new Logger('FacadeSalePrices');
 
-  constructor(private readonly promotions: Pick<PromotionsFacade, 'salePrices'>) {}
+  constructor(private readonly promotions: Pick<PromotionsFacade, 'salePrices' | 'saleScopes'>) {}
 
   async of(
     context: CallContext,
@@ -49,6 +50,18 @@ export class FacadeSalePrices implements SalePrices {
       }
     }
     return out;
+  }
+
+  async scopes(context: CallContext): Promise<readonly SaleScopeRef[] | null> {
+    try {
+      const answer = await this.promotions.saleScopes(context);
+      if (answer.ok) return answer.value;
+      if (answer.error.code === 'promotions.disabled') return [];
+      this.warn(context, answer.error.code);
+    } catch {
+      this.warn(context, 'thrown');
+    }
+    return null;
   }
 
   private warn(context: CallContext, code: string): void {

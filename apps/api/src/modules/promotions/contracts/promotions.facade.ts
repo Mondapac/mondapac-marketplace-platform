@@ -85,6 +85,60 @@ export interface StoreOffer {
   readonly productIds: readonly Id<'Product'>[];
   /** Whether it needs every one of those products (a bundle), or any one of them. */
   readonly needsEveryProduct: boolean;
+  /**
+   * What a buyer may be told of it on the site (marketing plan PR 2.6), or null: only a seller's own
+   * discount paid by the seller, and not one that is already the price of the product
+   * ({@link PromotionsFacade.salePrices}).
+   */
+  readonly terms: StoreOfferTerms | null;
+}
+
+/** What an automatic discount gives: a share off, or an amount. */
+export type StoreOfferReward =
+  | { readonly kind: 'percent'; readonly bps: number }
+  | { readonly kind: 'fixed'; readonly amount: Money };
+
+/**
+ * The public words of a store's own discount: what it gives and what it asks for. Never its id, its
+ * name, its budget, its number of uses or who pays for it.
+ */
+export interface StoreOfferTerms {
+  /**
+   * `sale`: off each product. `cart`: off the goods of the store. `buy-get`: off the cheapest
+   * `getQty` after `buyQty`. `multi-buy`: `groupQty` products for `reward`. `bundle`: off the set.
+   */
+  readonly kind: 'sale' | 'cart' | 'buy-get' | 'multi-buy' | 'bundle';
+  /** For `multi-buy` the fixed price of a group; for the rest what is taken off. */
+  readonly reward: StoreOfferReward;
+  /** The most it takes off one order; null for no such limit. */
+  readonly cap: Money | null;
+  /** The goods amount it starts at; null for none. */
+  readonly minSpend: Money | null;
+  readonly buyQty: number | null;
+  readonly getQty: number | null;
+  readonly groupQty: number | null;
+  /** For `bundle`: how many units one set holds. */
+  readonly setQty: number | null;
+  /** The most times one customer can use it; null for no limit. */
+  readonly usesPerCustomer: number | null;
+  /** The most times it counts in one order; null for no limit. */
+  readonly timesPerOrder: number | null;
+  /** Whether it can be used together with other discounts. */
+  readonly combinable: boolean;
+  /** Null: no end set. */
+  readonly endsAt: Temporal.Instant | null;
+}
+
+/**
+ * Where a sale that is told as a price may apply ({@link PromotionsFacade.saleScopes}): the sellers
+ * (null: any) and the goods, by one of the three lists (all empty: any product of those sellers). A
+ * category stands for every category below it.
+ */
+export interface SaleScope {
+  readonly sellerIds: readonly Id<'Seller'>[] | null;
+  readonly productIds: readonly Id<'Product'>[];
+  readonly categoryIds: readonly Id<'Category'>[];
+  readonly brandIds: readonly Id<'Brand'>[];
 }
 
 /** At most this many units per {@link PromotionsFacade.salePrices} call. */
@@ -387,7 +441,7 @@ export interface PromotionsFacade {
    * filter of the buyer site's store list): a seller's own live promotion, or a platform one aimed at
    * chosen sellers, that needs no code and is open to every buyer. A discount that applies to every
    * store is left out. A store can appear more than once. The caller checks that the products are
-   * on sale, and may say only that the store has offers, never which. In-process.
+   * on sale. It may say that the store has offers, and which ones only from `terms`. In-process.
    */
   storeOffers(
     context: CallContext,
@@ -419,6 +473,14 @@ export interface PromotionsFacade {
     context: CallContext,
     units: readonly SaleUnit[],
   ): Promise<Result<ReadonlyMap<string, SalePrice>, PromotionsFacadeFailure>>;
+
+  /**
+   * Where a sale that {@link salePrices} could answer may apply now (rule `anonymous`, marketing plan
+   * PR 2.6), so the Offers page can find its candidates without pricing the whole Market. It is
+   * never proof of a sale: the caller asks {@link salePrices} for each unit. A collection is answered
+   * as its products; one that cannot be read is left out. Empty while promotions are off. In-process.
+   */
+  saleScopes(context: CallContext): Promise<Result<readonly SaleScope[], PromotionsFacadeFailure>>;
 
   /**
    * What a cart gets off its goods without a code and without knowing the customer (rule

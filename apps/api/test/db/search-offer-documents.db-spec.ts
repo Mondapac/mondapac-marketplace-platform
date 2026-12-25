@@ -9,6 +9,8 @@ import type { FeedFacts } from '../../src/modules/search/application/ports/offer
 import type { OfferDocument } from '../../src/modules/search/domain/offer-document';
 import { ConfigSearchPolicy } from '../../src/modules/search/infrastructure/config-search-policy';
 import { PrismaOfferDocumentRepository } from '../../src/modules/search/infrastructure/prisma-offer-document.repository';
+import type { CandidateScope } from '../../src/modules/search/application/ports/offer-candidates.reader';
+import { PrismaOfferCandidatesReader } from '../../src/modules/search/infrastructure/prisma-offer-candidates.reader';
 import { PrismaShelfDocumentsReader } from '../../src/modules/search/infrastructure/prisma-shelf-documents.reader';
 import { PrismaShowcaseDocumentsReader } from '../../src/modules/search/infrastructure/prisma-showcase-documents.reader';
 import { PrismaOfferVariantReader } from '../../src/modules/search/infrastructure/prisma-offer-variant.reader';
@@ -171,6 +173,40 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     await expect(
       sql.query('UPDATE "search"."offer_documents" SET listed_at = now()'),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('finds the candidates of the Offers page by Offer or scope, newest listed first', async () => {
+    const candidates = new PrismaOfferCandidatesReader(db.service);
+    const [farm, bakery] = [id<'Seller'>(), id<'Seller'>()];
+    const meat = id<'Category'>();
+    const docs = [
+      doc({ name: 'Special', sellerId: bakery }),
+      doc({ name: 'Farm meat', sellerId: farm, categoryIds: [meat] }),
+      doc({ name: 'Bakery meat', sellerId: bakery, categoryIds: [meat] }),
+      doc({ name: 'Farm bread', sellerId: farm }),
+    ];
+    for (const [hours, one] of docs.entries()) {
+      await inUnit(market, () => documents.upsert(market, one, T0.add({ hours })));
+    }
+    await seed(other, doc({ name: 'Elsewhere', sellerId: farm, categoryIds: [meat] }));
+    const [special, , , bread] = docs;
+    const any = { sellerIds: null, productIds: null, categoryIds: null };
+    const found = async (
+      offerIds: readonly Id<'Offer'>[],
+      scopes: readonly CandidateScope[],
+      limit = 10,
+    ) =>
+      names(
+        await inUnit(market, () => candidates.candidates(market, offerIds, scopes, limit), true),
+      );
+
+    expect(
+      await found([special!.offerId], [{ ...any, sellerIds: [farm], categoryIds: [meat] }]),
+    ).toEqual(['Farm meat', 'Special']);
+    expect(await found([], [{ ...any, productIds: [bread!.productId] }])).toEqual(['Farm bread']);
+    expect(await found([], [{ ...any, productIds: [] }])).toEqual([]);
+    expect(await found([], [any], 2)).toEqual(['Farm bread', 'Bakery meat']);
+    expect(await found([], [])).toEqual([]);
   });
 
   it('builds the vector in the database from the name (weight A) and the short text (B)', async () => {

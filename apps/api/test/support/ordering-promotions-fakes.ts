@@ -183,6 +183,10 @@ export class FakePromotions implements PromotionsFacade {
     );
   }
 
+  saleScopes(): Promise<Result<readonly never[], PromotionsFacadeFailure>> {
+    return Promise.resolve(ok([]));
+  }
+
   wasPricesEligible(
     _context: CallContext,
     asks: readonly unknown[],

@@ -49,6 +49,20 @@ export async function readGoodsFacts(
   );
 }
 
+/** The products of the collections these promotions name; one that cannot be read is absent. */
+export function productsOfCollections(
+  deps: GoodsDependencies,
+  context: CallContext,
+  records: readonly GoodsTargets[],
+): Promise<ReadonlyMap<string, readonly Id<'Product'>[]>> {
+  const ids = [...new Set(records.flatMap((r) => r.collectionIds))].sort();
+  return ids.length === 0
+    ? Promise.resolve(new Map())
+    : (orUnknown(() => deps.goodsGroups.collections(context, ids)) as Promise<
+        ReadonlyMap<string, readonly Id<'Product'>[]>
+      >);
+}
+
 async function orUnknown<V>(
   read: () => Promise<{ known: true; value: ReadonlyMap<string, V> } | { known: false }>,
 ): Promise<ReadonlyMap<string, V>> {

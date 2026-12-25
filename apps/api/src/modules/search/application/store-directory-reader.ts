@@ -18,6 +18,7 @@ import {
   type DirectoryStore,
 } from '../domain/store-directory';
 import { MAX_PAGE_SIZE, parseSearchQuery } from '../domain/search-query';
+import { soldStoreOffers } from './sold-store-offers';
 import type { SearchPolicy } from './ports/search-policy';
 import type { StoreDirectorySources } from './ports/store-directory-sources';
 import type { StoreDocumentRepository } from './ports/store-document.repository';
@@ -352,7 +353,6 @@ export class StoreDirectoryReader {
     ]);
     const known = new Set(sellerIds);
     const own = (discounts ?? []).filter((offer) => known.has(offer.sellerId));
-    const aimed = own.filter((offer) => offer.productIds.length > 0);
     const sellers = new Set(
       own.filter((offer) => offer.productIds.length === 0).map((offer) => offer.sellerId),
     );
@@ -365,24 +365,13 @@ export class StoreDirectoryReader {
             onSpecial: await this.deps.storeDocuments.sellersOfOffers(market, [
               ...(specials ?? []),
             ]),
-            products: await this.deps.storeDocuments.productsOfSellers(
-              market,
-              [...new Set(aimed.map((offer) => offer.sellerId))],
-              [...new Set(aimed.flatMap((offer) => offer.productIds))],
-            ),
+            sold: await soldStoreOffers(this.deps.storeDocuments, market, own),
           }),
         { readOnly: true },
       );
       if (!read.ok) return { sellers, degraded: true };
       for (const sellerId of read.value.onSpecial) sellers.add(sellerId);
-      for (const offer of aimed) {
-        const sold = read.value.products.get(offer.sellerId);
-        if (sold === undefined) continue;
-        const has = (productId: Id<'Product'>) => sold.has(productId);
-        if (offer.needsEveryProduct ? offer.productIds.every(has) : offer.productIds.some(has)) {
-          sellers.add(offer.sellerId);
-        }
-      }
+      for (const { offer } of read.value.sold) sellers.add(offer.sellerId);
     } catch {
       return { sellers, degraded: true };
     }

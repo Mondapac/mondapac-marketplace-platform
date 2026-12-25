@@ -437,10 +437,20 @@ describe.each([
     expect(await withOffers()).toEqual(['store-1']);
     sources.specials = new Set();
     sources.discounts = [
-      { sellerId: sellerId(2), productIds: [], needsEveryProduct: false },
-      { sellerId: sellerId(3), productIds: [productId(3), productId(9)], needsEveryProduct: false },
-      { sellerId: sellerId(4), productIds: [productId(4), productId(9)], needsEveryProduct: true },
-      { sellerId: sellerId(77), productIds: [], needsEveryProduct: false },
+      { sellerId: sellerId(2), productIds: [], needsEveryProduct: false, terms: null },
+      {
+        sellerId: sellerId(3),
+        productIds: [productId(3), productId(9)],
+        needsEveryProduct: false,
+        terms: null,
+      },
+      {
+        sellerId: sellerId(4),
+        productIds: [productId(4), productId(9)],
+        needsEveryProduct: true,
+        terms: null,
+      },
+      { sellerId: sellerId(77), productIds: [], needsEveryProduct: false, terms: null },
     ];
     expect(await withOffers()).toEqual(['store-2', 'store-3']);
   });
