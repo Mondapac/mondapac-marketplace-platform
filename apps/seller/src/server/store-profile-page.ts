@@ -38,23 +38,44 @@ export type StoreProfilePage =
        * `unavailable` when a read failed (the card says so; the rest of the page still works).
        */
       readonly activities: BusinessActivitiesCardData | 'hidden' | 'unavailable';
+      /** The seller waits for its approval (ADR-0071 decision 2): the text and the logo only. */
+      readonly beforeApproval: boolean;
     }
   | { readonly kind: 'no-access'; readonly session: SellerSession }
   /** `session` is set when only the profile failed to load: the page then keeps its settings shell. */
   | { readonly kind: 'unavailable'; readonly session?: SellerSession };
 
-/** The session and the store profile for the Store profile settings page. */
+/**
+ * The session and the store profile for the Store profile settings page. A waiting seller may prepare
+ * the text and the logo, when the API says so (ADR-0071 decision 2); refused, it goes back to its
+ * setup. Everything else on the page opens with the approval and is not read before it.
+ */
 export async function loadStoreProfilePage(): Promise<StoreProfilePage> {
   const gate = await requireSession();
   if (gate.kind === 'unavailable') return { kind: 'unavailable' };
   const { session } = gate;
-  if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+  if (session.sellerAccessState === 'rejected') redirect(SETUP_ROOT);
+  const beforeApproval = session.sellerAccessState === 'pending';
   if (!session.permissionKeys.includes(STORE_PROFILE_VIEW_PERMISSION)) {
     return { kind: 'no-access', session };
   }
   const profile = await serverGet<StoreProfileView>('sellers/store-profile');
   if (profile.kind === 'signed-out') redirect('/session-ended');
+  if (profile.kind === 'forbidden' && beforeApproval) redirect(SETUP_ROOT);
   if (profile.kind !== 'ok') return { kind: 'unavailable', session };
+  if (beforeApproval) {
+    return {
+      kind: 'ok',
+      session,
+      view: profile.body,
+      claimTerms: [],
+      settings: null,
+      allergens: null,
+      allergenGroups: [],
+      activities: 'hidden',
+      beforeApproval,
+    };
+  }
   // Only for the live warning: when the terms cannot be read the field simply does not warn
   // early, and the save check (the authority) still refuses a claim.
   const terms = await serverGet<{ readonly terms: readonly string[] }>(
@@ -86,6 +107,7 @@ export async function loadStoreProfilePage(): Promise<StoreProfilePage> {
     allergens,
     allergenGroups,
     activities: await loadActivities(session),
+    beforeApproval,
     claimTerms: terms.kind === 'ok' && Array.isArray(terms.body.terms) ? terms.body.terms : [],
   };
 }

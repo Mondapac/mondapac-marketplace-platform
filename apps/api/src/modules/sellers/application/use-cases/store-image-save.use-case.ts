@@ -8,12 +8,19 @@ import { StoreImageChanged } from '../../domain/audit';
 import { STORE_IMAGE_LIMITS } from '../../domain/rate-limits';
 import { isStoreImageKind, type StoreImageKind } from '../../domain/store-image';
 import { logDraftOutcome, reserveRateLimits, sellerActorOf } from '../draft/draft-support';
+import {
+  draftingStandingOf,
+  waitingForApproval,
+  type DraftingEligibilityDependencies,
+  type DraftingStanding,
+} from '../drafting/drafting-eligibility';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
 import type { StoreImageProcessor, StoreImageRefusalCode } from '../ports/store-image-processor';
 import { decodeImageData, stageStoreImage } from '../store-profile/stage-store-image';
 import {
   loadStoreProfileView,
+  mayUseStoreProfile,
   storeProfileLogger,
   type StoreProfileReadDependencies,
   type StoreProfileView,
@@ -32,7 +39,8 @@ export type StoreImageSaveFailure =
   | { readonly code: Exclude<StoreImageRefusalCode, 'file.busy'> }
   | { readonly code: 'access.unavailable'; readonly retryAfterSeconds: number };
 
-export interface StoreImageSaveDependencies extends StoreProfileReadDependencies {
+export interface StoreImageSaveDependencies
+  extends StoreProfileReadDependencies, DraftingEligibilityDependencies {
   readonly imageProcessor: StoreImageProcessor;
   readonly objectStore: ObjectStore;
   readonly audit: AuditWriter;
@@ -46,11 +54,13 @@ export interface StoreImageSaveDependencies extends StoreProfileReadDependencies
  * `store-image.save` (sellers design 3.7, 6.2 `my-store-profile.save`; slice 12 part 2): sets or
  * replaces the logo or the banner. The picture is decoded and written again as two metadata-free
  * JPEG renditions; the raw upload is never stored. Rule `permissions [sellers.store-profile.edit]`,
- * approved sellers only. In order: the seller is `ActorContext.sellerId`; the picture limit
+ * for an approved seller, or one that waits with an application it sent (the drafting contract,
+ * ADR-0071 decision 2): the logo only, never the banner. In order: the seller is
+ * `ActorContext.sellerId`; the contract is asked; the picture limit
  * is reserved (the picture limits `STORE_IMAGE_LIMITS` of 10 a minute and 100 a day per account,
  * not the About text's, and a refusal such as `file.busy` does not give the save back: it still
  * spends one); the kind and the base64 text are checked (at most 4 MiB of bytes); the seller's
- * file is checked as approved before any decoding; the picture is processed (type by content, a
+ * file is checked again before any decoding; the picture is processed (type by content, a
  * bounded pixel count, no animation, orientation applied; `file.too-small`, `file.too-large`,
  * `file.too-many-pixels`, `file.unsupported-type`, `file.unreadable`); the renditions are written
  * to the object store under keys the code builds; one read-write unit makes the new image the
@@ -65,7 +75,7 @@ export class StoreImageSave extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'sellers.store-image-save',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -100,16 +110,22 @@ export class StoreImageSave extends UseCase<
     const fail = (path: string, code: string): Result<never, StoreImageSaveFailure> =>
       err({ code: 'validation.failed', fields: [{ path, code }] });
 
+    const allowed = await draftingStandingOf(deps, context, owner.sellerId);
+    if (!allowed.ok) return allowed;
+    const standing = allowed.value;
+
     const reserved = await reserveRateLimits(deps, context, STORE_IMAGE_LIMITS, owner.accountId);
     if (!reserved.ok) return reserved;
 
     const kind = input.kind;
     if (!isStoreImageKind(kind)) return fail('kind', 'format');
+    // Only the logo is open before approval (ADR-0071 decision 2, point 2).
+    if (standing === 'drafting' && kind !== 'logo') return err(waitingForApproval);
     const decoded = decodeImageData(input.data, 'data');
     if (!decoded.ok) return decoded;
     const bytes = decoded.value;
 
-    const ready = await this.approved(context, owner.sellerId);
+    const ready = await this.ready(context, owner.sellerId, standing);
     if (!ready.ok) return ready;
 
     const staged = await stageStoreImage(deps, owner.sellerId, kind, bytes);
@@ -122,7 +138,7 @@ export class StoreImageSave extends UseCase<
         async () => {
           const settings = await deps.storeProfiles.find(market, owner.sellerId);
           if (settings === null) return err({ code: 'file.not-found' });
-          if (!settings.approved) return err({ code: 'access.denied' });
+          if (!mayUseStoreProfile(settings, standing)) return err({ code: 'access.denied' });
           const replaced = await deps.storeImages.replace(market, owner.sellerId, {
             id: imageId,
             kind,
@@ -160,13 +176,14 @@ export class StoreImageSave extends UseCase<
     }
     // The old objects go after the commit; a failed delete leaves an unreachable object only.
     await removeObjects(deps.objectStore, outcome.value);
-    return loadStoreProfileView(deps, context, owner);
+    return loadStoreProfileView(deps, context, owner, standing);
   }
 
-  /** The seller's file is approved, read before any decoding (a pending seller costs no CPU). */
-  private async approved(
+  /** The page is open to the seller, read before any decoding (a refusal costs no CPU). */
+  private async ready(
     context: CallContext,
     sellerId: Parameters<StoreProfileReadDependencies['storeProfiles']['find']>[1],
+    standing: DraftingStanding,
   ): Promise<Result<true, StoreImageSaveFailure>> {
     const { market } = context;
     try {
@@ -175,7 +192,7 @@ export class StoreImageSave extends UseCase<
         async () => {
           const settings = await this.deps.storeProfiles.find(market, sellerId);
           if (settings === null) return err({ code: 'file.not-found' });
-          return settings.approved ? ok(true) : err({ code: 'access.denied' });
+          return mayUseStoreProfile(settings, standing) ? ok(true) : err({ code: 'access.denied' });
         },
         { readOnly: true },
       );

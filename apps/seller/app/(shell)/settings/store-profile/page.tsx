@@ -65,6 +65,7 @@ export default async function StoreProfilePage({
         csrfToken={page.session.csrfToken}
         canEdit={page.session.permissionKeys.includes(STORE_PROFILE_EDIT_PERMISSION)}
         activities={page.activities}
+        beforeApproval={page.beforeApproval}
         locale={await getLocale()}
         requestChange={query[REQUEST_CHANGE_QUERY] === REQUEST_CHANGE_VALUE}
       />

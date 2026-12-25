@@ -38,7 +38,7 @@ const view = (over: Partial<StoreHoursView> = {}): StoreHoursView => ({
   },
   ...over,
 });
-const mount = (initial = view(), canEdit = true) =>
+const mount = (initial = view(), canEdit = true, beforeApproval = false) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
       <StoreHours
@@ -48,6 +48,7 @@ const mount = (initial = view(), canEdit = true) =>
         canEdit={canEdit}
         status={{ closedDays: null }}
         canClose
+        beforeApproval={beforeApproval}
       />
     </NextIntlClientProvider>,
   );
@@ -140,6 +141,18 @@ describe('the week', () => {
     type('Tuesday, opening time 1', '01:00');
     expect(field.getAttribute('aria-invalid')).toBeNull();
     expect(button('Save changes').disabled).toBe(false);
+  });
+
+  it('before the approval has nothing to close, and says that no buyer sees the hours', () => {
+    answers(view({ version: 4 }));
+    mount(view(), true, true);
+    expect(screen.getByText(/Buyers can't see this until we approve your store/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /Closed for days/ })).toBeNull();
+    for (const day of screen.getAllByRole('switch', { name: /day$/, checked: true })) {
+      fireEvent.click(day);
+    }
+    expect(screen.getByText('Turn on at least one day.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Closed for days' })).toBeNull();
   });
 
   it('cannot be saved with no open day', () => {
