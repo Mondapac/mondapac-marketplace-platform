@@ -6,7 +6,7 @@ import type { WalletDependencies } from '../wallet-dependencies';
 /** `wallet.reconcile`: the worker's daily check of the Market's wallet books. Rule `system`. */
 export class ReconcileWallet extends UseCase<Record<string, never>, ReconcileReport, never> {
   static override readonly access: AccessDeclaration = {
-    name: 'wallet.reconcile',
+    name: 'wallet.reconcile-wallet',
     rule: { kind: 'system' },
   };
 

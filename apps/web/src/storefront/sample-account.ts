@@ -47,6 +47,8 @@ function part(
     deliveredOn?: string;
     note?: string;
     pickup?: PickupCode;
+    pickupAddress?: readonly string[];
+    deliveryMethod?: OrderPart['deliveryMethod'];
     trackingUrl?: string;
   } = {},
 ): OrderPart {
@@ -109,6 +111,8 @@ export const SAMPLE_ACCOUNT: AccountSource = {
       parts: [
         part('paddington', 'confirmed', [line('sourdough', 1)], {
           pickup: { code: '0427', attemptsLeft: 5, locked: false },
+          deliveryMethod: 'pickup',
+          pickupAddress: ['12 Sample Street', 'Paddington QLD 4064'],
         }),
       ],
     }),

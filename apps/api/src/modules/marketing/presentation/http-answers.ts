@@ -21,6 +21,7 @@ export const MARKETING_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'access.unavailable': 503,
   'marketing.unavailable': 503,
   'marketing.promotions-unavailable': 503,
+  'marketing.content-unavailable': 503,
 });
 
 const ERROR = { type: Object };

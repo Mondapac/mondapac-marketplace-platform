@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-marketing-discount-uses-refused-orders",
+  "area": "admin",
+  "title": "Analytics > Marketing: say when some older orders could not be read",
+  "desc": "When the discount use backfill ends with refused orders (failed_facts above 0) their discounts are missing and the cost is too low, with only a log line. The answer should carry a sign for it.",
+  "src": "Review of marketing plan PR 0.8 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "The backfill ends with failed_facts above 0 in any Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

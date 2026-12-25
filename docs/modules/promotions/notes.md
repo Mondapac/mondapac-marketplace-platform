@@ -378,6 +378,18 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
+- **`promotions.redemption_seller_shares`** (marketing PR 0.8, migration
+  `20261225141050_promotions_redemption_seller_shares`): what each discount of the order took from each
+  seller's part of it (amount, seller and platform share, goods or delivery). One row per discount and seller;
+  an order holds one seller order per seller, so the two name it. Written in the redeeming unit, right after
+  the redemptions, from the allocations the price engine already calculated (`sellerSharesOf`), so the rows of
+  a discount add up to its redemption. When a part names no seller (a delivery charge of the whole order) the
+  discount gets no rows at all and a warning `promotions.redemption-not-split`; the checkout goes on and the
+  report says "not known". Insert-only for every role (trigger, grants SELECT and INSERT). It has no status of
+  its own: whether the discount still stands is the redemption's. Orders redeemed before the table have no
+  rows and are not filled in here. No index led by the promotion: promotions reads the rows by order only, and
+  the per-discount figures are read from reporting's own table (part 2 of 0.8, `discountUsesOfOrders` below).
+  Deploy: run the migration before the new API version; the API writes the table at every redeemed discount.
 - **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
   used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
   CHECK keeps them at zero or above).
@@ -618,6 +630,32 @@ instant. Near local midnight the outbox delay can move an order's discount to th
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
 
+## What Analytics > Marketing reads (marketing plan PR 0.8, 2026-12-24)
+
+Five more methods of `PROMOTIONS_REPORTING_FACADE` (`application/discount-use-flow.ts`), each one use
+case and one read-only unit. None of them returns a customer or a code.
+
+- `discountedOrders` (`promotions.discounted-orders`, rule `system`): the ids of the orders with
+  discounts that were paid, or cancelled after it, in a window, by order id, at most 100 a page. It
+  reads the head rows through `redemptions_confirmed_idx` and `redemptions_released_idx`
+  (`(market_id, released_at) WHERE released_at IS NOT NULL AND confirmed_at IS NOT NULL`, migration
+  `20261225141400_promotions_redemptions_released_index`, CONCURRENTLY, alone in its file; a failed
+  build is recovered as described above for the confirmed index).
+- `discountUsesOfOrders` (`promotions.discount-uses-of-orders`, rule `system`): every discount those
+  orders took, with its payer shares, whether the order gave it back, and its part per seller.
+  `sellers: null` means "not recorded" (redeemed before `redemption_seller_shares`), never "none".
+- `runningDiscounts` (`promotions.list-running-discounts`, keys `commission-payouts.settlement.view`
+  and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
+  buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
+  credits are left out. The first-order discount and free delivery are "Market settings": keys
+  `first-order` and `free-shipping`, no name, and there only once `gstRulingConfirmed` is true, as at
+  checkout. The first-order budget is the current month's; free delivery has none, and all its zones
+  are one row. With promotions off nothing runs.
+- `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
+  admin work queue. The first is the open review entries; the second the same promotions as the list's
+  budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
+  Both are empty while promotions are off.
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
@@ -727,8 +765,6 @@ a reward, a budget or a funding split.
   edit keeps it.
 - Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
   the clear only in that answer.
-- The form says that buyers see the discount in the cart only, until prices on the product page
-  follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
@@ -873,8 +909,6 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
-- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
-  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
@@ -901,8 +935,8 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
 - A running campaign cannot be left by the seller; the dialog says so before joining.
 - `minSpend` is not shown: the engine ignores it for these campaigns.
-- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
-  `campaigns-campaignId`.
+- Where buyers see it: in the cart for most campaigns, because the discount depends on the order's
+  commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
 
@@ -918,3 +952,37 @@ For the campaign budget check, two more methods answer the system actor only: `p
 platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
 campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
 only an admin starts them again). Nothing else here changes a promotion.
+
+## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
+
+- **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
+  page show a seller's sale as the price. `PromotionsFacade.salePrices(context, units)` answers it for
+  at most 200 units; `search` is the only caller (`FacadeSalePrices`). Rule `anonymous`: the answer is
+  a price and an end, never a promotion id, name, budget or who pays.
+- **No second engine.** Each unit is priced by `calculateDiscounts`, as a cart of one line with one
+  unit (`application/sale-prices-flow.ts`), from the same live records, switch, opt-ins and flash
+  quota as the cart. Everything stays behind the Market switch; off means no sale anywhere.
+- **A price is a promise**, so only what every buyer gets on every unit is shown: SELLER_SALE,
+  FLASH_SALE and CO_FUNDED_CAMPAIGN with no code, that combine with other offers. A sale stays in the
+  cart only when it has a limit per customer, a maximum discount or a maximum per order; when its
+  budget cannot pay for one more unit; when it does not combine; and when a campaign's discount
+  depends on the order's commission (FE-20261224-campaign-price-on-product-cards). If an offer that is
+  not a promise would win over the sale in the cart, no sale price is shown for that unit.
+- **Codes, several items, minimum spend, groups and followers** are never a price.
+- **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
+  currency shows the price without a sale; the page never fails for it.
+- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+  `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
+  its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
+  window has no struck-through price. A record is exact only since its last change (`updatedAt`);
+  before that it counts as running for every product of the seller, a part day counts as a whole
+  one, and more than 500 sales or a failed read is "no". So a price nobody paid is never struck
+  through, and after an edit or a pause a true one may be missing for a while.
+- **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
+  and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
+  cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
+- The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
+  the seller's discount page and the help text; the help says which discounts show in the cart.
+- **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
+  now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
+  price such a sale counts for every product of the seller: what was in the group earlier is not kept.

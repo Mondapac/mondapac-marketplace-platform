@@ -151,6 +151,51 @@ products and Offers whose texts use the words.
   migration deals with the row (Mojtaba, Hassan). A new installation cannot get here: the job
   creates `organic` at the worker's first start and the code is then reserved.
 
+## Seller guide and requirements of a type (certificate structure PR 1.1a)
+
+Part of the type revision, in the same save, review and history. No new route:
+
+- `GET certification/admin/types/:typeId`: `content.locales.<locale>.sellerGuide` and
+  `content.requirements`, for the published and the pending revision. A requirement is
+  `{ key, kind, required, locales: { <locale>: { title, help } }, choices: [{ key, labels }] }`; the
+  order of both lists is the order shown.
+- `POST certification/admin/types` and `POST certification/admin/types/:typeId/revisions` take the
+  same content. In a save, an **omitted** `requirements` or `sellerGuide` keeps the published one, so
+  a client that does not know them never erases them; `[]`, `null` or a blank text clears it.
+- `GET certification/admin/types/new-options`: `requirementKinds` and the limits.
+- The seller's certificate form options: each active type has `revisionId`, `guides` (per locale)
+  and `requirements`.
+
+Rules (`domain/type-requirement.ts`):
+
+- A title is needed in every language the type's name is needed in; a Draft language is optional.
+  A choice is labelled in exactly the languages of its requirement, and no two labels read the same.
+- Every text is plain text without a forbidden word (`domain/type-text.ts`, shared with the name and
+  description). The guide and the help may have line breaks; nothing else may.
+- Refusals are `type.revision-invalid` with `issues`: `type.requirement-*` carries `requirement` (the
+  position in the list sent, from 0) and, for a text, `locale`; `type.guide-invalid` carries `locale`.
+- Relaxations: `requirement-removed` (a renamed key is a removal), `requirement-no-longer-required`,
+  `requirement-kind-changed`. New words, a new order and the list of choices are not relaxations; they
+  still show in the difference: `guides.<locale>`, `requirements.<key>`, `.required`,
+  `.title.<locale>`, `.help.<locale>`, `.choices.<choice>.<locale>`, `.choice-order` and
+  `requirement-order`. An added or removed requirement lists all its lines.
+- A revert in System requests that would remove or ease a requirement is `not-permitted`, as for
+  every relaxation, so a revert never adds a text or file requirement either.
+- Audit: `textRequirementsAdded` and `fileRequirementsAdded` on every save, proposal and relaxation
+  approval. Counts, not keys: there is no free-text audit field kind. The entry names the revision,
+  which holds the requirements.
+- Seeds have no requirements. An admin adds them.
+
+Rollout: do not add a requirement until **every** API node runs the version with this change. A save
+through an older node writes a revision without guides and requirements and does not wait for a
+second admin, because that node does not know them. A roll back of the API has the same effect: add
+no requirement before the release is settled.
+
+Difference order: the kind and required line of every requirement comes right after the settings,
+before all wording, because a review request keeps only the first 100 changed paths.
+
+Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
+
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
 
 - The worker's type seed job now also writes the Market's starting issuers
@@ -161,9 +206,13 @@ products and Offers whose texts use the words.
   reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
 - Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
   never undone, and removing a row from the file removes nothing from a database.
-- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
-  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
-  Kosher has no list.
+- Organic (same day, after PR 0.5): the 4 approved certifying bodies on the department's **export**
+  page, last updated 13 March 2026; the versions of 8 July and 23 December 2025 name the same four.
+  The page gives no address, so these rows have no `locality`. NASAA Certified Organic is left out on
+  purpose: it stopped certifying for the standard on 26 June 2025 (notice 2025-03).
+- Both pages, halal and organic, were read on 2026-12-24 (`readOn`) from a stored copy, not from the
+  live site. Look at the live page before activating any issuer.
+- A list whose type is not live is skipped. Kosher has no list.
 - `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page

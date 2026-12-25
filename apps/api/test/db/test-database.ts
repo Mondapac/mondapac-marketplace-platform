@@ -71,6 +71,9 @@ function exported(
     | 'TEST_STORE_PROFILE_OWNER_DATABASE_URL'
     | 'TEST_CERTIFIED_CATEGORIES_DATABASE_URL'
     | 'TEST_CERTIFIED_CATEGORIES_OWNER_DATABASE_URL'
+    | 'TEST_DASHBOARD_SELLER_TASKS_DATABASE_URL'
+    | 'TEST_REVIEWS_CORE_DATABASE_URL'
+    | 'TEST_REVIEWS_CORE_OWNER_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_OWNER_DATABASE_URL'
     | 'TEST_WALLET_CREDIT_DATABASE_URL'
@@ -86,6 +89,8 @@ function exported(
     | 'TEST_SELLERS_LIST_OWNER_DATABASE_URL'
     | 'TEST_ORDERING_ORDERS_DATABASE_URL'
     | 'TEST_ORDERING_ORDERS_OWNER_DATABASE_URL'
+    | 'TEST_ORDERING_REPORTING_READS_DATABASE_URL'
+    | 'TEST_ORDERING_SHIPMENTS_DATABASE_URL'
     | 'TEST_DASHBOARD_PAYMENTS_QUEUE_DATABASE_URL'
     | 'TEST_SEARCH_DOCUMENTS_DATABASE_URL'
     | 'TEST_SEARCH_FILTERS_DATABASE_URL'
@@ -350,6 +355,26 @@ export function certifiedCategoriesOwnerTestDatabaseUrl(): string {
 }
 
 /**
+ * The copy that dashboard-seller-tasks.db-spec.ts compares the review queue counts of whole Markets
+ * on (global-setup.ts): no other file's review lives there.
+ */
+export function dashboardSellerTasksTestDatabaseUrl(): string {
+  return exported('TEST_DASHBOARD_SELLER_TASKS_DATABASE_URL');
+}
+
+/**
+ * The copy that reviews-core.db-spec.ts compares the published review counts of whole Markets on
+ * (global-setup.ts), as the application login and as its owner.
+ */
+export function reviewsCoreTestDatabaseUrl(): string {
+  return exported('TEST_REVIEWS_CORE_DATABASE_URL');
+}
+
+export function reviewsCoreOwnerTestDatabaseUrl(): string {
+  return exported('TEST_REVIEWS_CORE_OWNER_DATABASE_URL');
+}
+
+/**
  * The copy that admin-step-up.db-spec.ts moves each Market's wallet switch on, as the application
  * login and as its owner (the owner resets the switch between cases): wallet-ledger.db-spec.ts
  * never meets a switch it did not set.
@@ -449,6 +474,22 @@ export function dashboardPaymentsQueueTestDatabaseUrl(): string {
 
 export function orderingOrdersOwnerTestDatabaseUrl(): string {
   return exported('TEST_ORDERING_ORDERS_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-reporting-reads.db-spec.ts pages the captured payments of whole Markets on
+ * (global-setup.ts): no other file's order lives there.
+ */
+export function orderingReportingReadsTestDatabaseUrl(): string {
+  return exported('TEST_ORDERING_REPORTING_READS_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-shipment-list.db-spec.ts compares the stage counts of whole Markets on
+ * (global-setup.ts): no other file's order lives there.
+ */
+export function orderingShipmentsTestDatabaseUrl(): string {
+  return exported('TEST_ORDERING_SHIPMENTS_DATABASE_URL');
 }
 
 /**

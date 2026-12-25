@@ -192,6 +192,8 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
       proposalId: created.proposalId,
       revisionId: created.revisionId,
       revisionNo: 1,
+      textRequirementsAdded: 0,
+      fileRequirementsAdded: 0,
       reasonGiven: true,
     });
     // No relaxation-proposed.v1: its subject enum does not name a type creation.
@@ -446,6 +448,7 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
       verificationModes: ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'],
       defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
       badgeArtworkKeys: [...loadBadgeArtworkKeys()],
+      requirementKinds: ['confirmation', 'short-text', 'date', 'choice', 'file'],
       limits: {
         codeMinLength: 2,
         codeMaxLength: 32,
@@ -454,6 +457,13 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
         claimTermsPerLocale: 200,
         claimTermMaxLength: 100,
         reasonMaxLength: 500,
+        sellerGuideMaxLength: 1000,
+        requirements: 12,
+        requirementTitleMaxLength: 120,
+        requirementHelpMaxLength: 300,
+        requirementChoicesMin: 2,
+        requirementChoicesMax: 10,
+        requirementChoiceLabelMaxLength: 80,
       },
     });
   });

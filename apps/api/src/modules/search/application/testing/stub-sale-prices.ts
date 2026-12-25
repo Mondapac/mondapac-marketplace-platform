@@ -1,0 +1,26 @@
+import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
+import { saleKeyOf, type SalePrices, type SaleUnitRef, type UnitSale } from '../ports/sale-prices';
+
+/** The sale prices as promotions would answer them: none until a test puts one on. */
+export class StubSalePrices implements SalePrices {
+  readonly on = new Map<string, UnitSale>();
+  /** The units of each question, with the actor who asked. */
+  readonly asked: { readonly actor: string; readonly units: readonly SaleUnitRef[] }[] = [];
+  failing = false;
+
+  set(
+    unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>,
+    price: Money,
+    endsAt: Temporal.Instant | null = null,
+  ): void {
+    this.on.set(saleKeyOf(unit), { price, endsAt });
+  }
+
+  of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>> {
+    this.asked.push({ actor: context.actor.kind, units });
+    return this.failing ? Promise.reject(new Error('promotions down')) : Promise.resolve(this.on);
+  }
+}
+
+/** The was-price rule when no test asks for it: nothing may be struck through. */
+export const NO_WAS_PRICE = { eligible: () => Promise.resolve(false) };

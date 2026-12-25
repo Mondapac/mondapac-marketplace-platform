@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cartKey } from '../src/cart/cart.ts';
+import { cartKey, viewCart } from '../src/cart/cart.ts';
 import { liveCartOf, liveSavedOf, unitKey, unitOf } from '../src/cart/live-cart.ts';
 import { photoUrlBuilder } from '../src/storefront/photos.ts';
 
@@ -149,6 +149,43 @@ describe.each([
       const other = { lineId: LINE_B, offerId: OFFER_B };
       expect(taxOf(money('227'), line(), line({ ...other, display: null }))).toBeNull();
       expect(taxOf(money('227'), line(), line({ ...other, state: 'unavailable' }))).not.toBeNull();
+    });
+  });
+
+  describe('the automatic discount', () => {
+    const cartOf = (discount: unknown, ...lines: object[]) =>
+      liveCartOf({ groups: [group(lines.length === 0 ? [line()] : lines)], discount }, null)!;
+
+    it('comes off the cart it is for, as an offer, and shows no tax figure then', () => {
+      const { cart, source } = cartOf(money('300'));
+      const view = viewCart(cart, source)!;
+      expect(view.items.amount).toBe(2500);
+      expect(view.discount).toEqual({ amount: 300, currency });
+      expect(view.discountLines).toEqual([
+        { kind: 'offer', sellerId: null, amount: { amount: 300, currency } },
+      ]);
+      expect(view.total).toEqual({ amount: 2200, currency });
+      expect(view.includedTax).toBeNull();
+    });
+
+    it('is none for a changed cart until the cart is read again', () => {
+      const { cart, source } = cartOf(money('300'));
+      const changed = { ...cart, [key]: { ...cart[key]!, quantity: 3 } };
+      expect(viewCart(changed, source)?.discount.amount).toBe(0);
+    });
+
+    it.each([
+      ['nothing is off', null],
+      ['an older API does not send it', undefined],
+      ['it is more than the goods', { amount: '2501', currency }],
+      ['it is in another currency', { amount: '300', currency: 'XXX' }],
+    ])('is none when %s', (_name, value) => {
+      expect(cartOf(value).source.automaticDiscount).toBeUndefined();
+    });
+
+    it('is none when it also covers a line the screens set aside', () => {
+      const hidden = line({ lineId: LINE_B, offerId: OFFER_B, display: null });
+      expect(cartOf(money('300'), line(), hidden).source.automaticDiscount).toBeUndefined();
     });
   });
 

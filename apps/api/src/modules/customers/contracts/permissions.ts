@@ -132,8 +132,8 @@ export const CUSTOMERS_ADDRESS_REVEAL = definePermission('customers', {
 /**
  * See the shop's own Customers list (customers management phase 3): who bought from the shop or
  * follows it, by the customer's code for this shop and first name only, never an email, an account
- * id or what they did with another shop. A seller key, not protected; no default seller role lists
- * it yet, so the Seller Owner holds it and grants it to a role.
+ * id or what they did with another shop. A seller key, not protected: Store Manager and
+ * Customer Service have it as an addition of identity's role seed (seller panel upgrade 0.3).
  */
 export const CUSTOMERS_SELLER_CUSTOMERS_VIEW = definePermission('customers', {
   key: 'customers.seller-customers.view',

@@ -6,7 +6,7 @@ import type { DiscountSources } from '../application/ports/discount-sources';
 import type { DiscountKind, DiscountTotals } from '../domain/discount-cost';
 import type { InstantWindow } from '../domain/period';
 
-const KINDS: Readonly<Record<DiscountCostKind, DiscountKind>> = {
+export const DISCOUNT_KIND_OF: Readonly<Record<DiscountCostKind, DiscountKind>> = {
   PROMOTION: 'promotion',
   FIRST_ORDER: 'first-order',
   FREE_SHIPPING: 'free-shipping',
@@ -35,8 +35,10 @@ export class FacadeDiscountSources implements DiscountSources {
     const { kept, byKind, released } = answer.value;
     return ok({
       kept: { ...kept },
-      byKind: byKind.map((row) => ({ ...row, kind: KINDS[row.kind] })),
+      byKind: byKind.map((row) => ({ ...row, kind: DISCOUNT_KIND_OF[row.kind] })),
       released: { ...released },
+      // promotions does not know refunds: until reporting's own rows are complete they stay in.
+      returned: null,
     });
   }
 }

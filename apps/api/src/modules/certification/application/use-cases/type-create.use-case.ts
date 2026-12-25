@@ -5,6 +5,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { TypeProposedAudit } from '../../domain/audit';
 import { changeReasonIn, newTypeCodeIn } from '../../domain/registry';
+import { collectingRequirementsAdded, requirementsOf } from '../../domain/type-requirement';
 import {
   VERIFICATION_MODES,
   validateTypeRevision,
@@ -100,7 +101,7 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
     if (!reason.ok) return invalid('reason', reason.code);
     const mode = verificationModeOf(input.content);
     if (mode === null) return invalid('content.verificationMode', 'format');
-    const parsed = typeRevisionContentIn(input.content, mode);
+    const parsed = typeRevisionContentIn(input.content, mode, null);
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
     const checked = validateTypeRevision(
       parsed.value,
@@ -154,6 +155,7 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
               proposalId,
               revisionId,
               revisionNo: 1,
+              ...collectingRequirementsAdded([], requirementsOf(content)),
               reasonGiven: reasonCiphertext !== null,
             },
           }),

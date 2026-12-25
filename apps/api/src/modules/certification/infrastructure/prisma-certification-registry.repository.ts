@@ -30,6 +30,8 @@ import type {
   TypeLocaleContent,
   VerificationMode,
 } from '../domain/type-revision';
+import { requirementsOf } from '../domain/type-requirement';
+import { insertRequirements, REQUIREMENTS_INCLUDE, toRequirements } from './type-requirement-rows';
 
 /** The bound of the type list (a Market has a handful of types). */
 const LIST_TYPES_LIMIT = 200;
@@ -298,7 +300,10 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
   ): Promise<StoredTypeRevision | null> {
     const row = await this.prisma.tx(market).certificationTypeRevision.findFirst({
       where: { marketId: market.marketId, id: revisionId },
-      include: { texts: { include: { terms: { orderBy: { phrase: 'asc' } } } } },
+      include: {
+        texts: { include: { terms: { orderBy: { phrase: 'asc' } } } },
+        requirements: REQUIREMENTS_INCLUDE,
+      },
     });
     if (row === null) return null;
     const locales: Record<string, TypeLocaleContent> = {};
@@ -307,6 +312,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         name: text.name,
         customerDescription: text.customerDescription,
         claimTerms: text.terms.map((term) => term.phrase),
+        sellerGuide: text.sellerGuide,
       };
     }
     return {
@@ -322,6 +328,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         autoApproveSelfDeclaration: row.autoApproveSelfDeclaration,
         badgeIconKey: row.badgeIconKey,
         locales,
+        requirements: toRequirements(row.requirements),
       },
       authorAccountId: row.authorAccountId,
       changeReasonCiphertext: row.changeReasonCiphertext,
@@ -375,6 +382,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
           locale,
           name: text.name,
           customerDescription: text.customerDescription,
+          sellerGuide: text.sellerGuide ?? null,
         },
         select: { locale: true },
       });
@@ -390,6 +398,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         });
       }
     }
+    await insertRequirements(this.prisma, market, revision.id, requirementsOf(content));
     return revisionNo;
   }
 
