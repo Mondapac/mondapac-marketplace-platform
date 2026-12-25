@@ -15,13 +15,15 @@ import {
   type Span,
 } from './page-texts';
 
+const FA = { language: 'fa', pluralCategories: ['one', 'other'] };
+
 describe('information page texts as translatable messages', () => {
   const tricky = "It's {not} <b>a tag</b> # and '' quotes";
 
   it('quotes any admin text so it is a valid message that reads back the same', () => {
     const message = icuLiteral(tricky);
     // The translation checks accept it as English, with no placeholder or tag to keep.
-    expect(checkTranslation(message, 'متن', ['one', 'other'])).toEqual([]);
+    expect(checkTranslation(message, 'متن', FA)).toEqual([]);
     expect(plainOf(message)).toBe(tricky);
   });
 
@@ -35,8 +37,8 @@ describe('information page texts as translatable messages', () => {
     ];
     const message = spansMessage(english);
     expect(message).toBe("Read our <l1>returns policy</l1> or <l3>the seller''s page</l3>.");
-    expect(checkTranslation(message, '<l3>صفحه</l3> یا <l1>سیاست</l1>.', ['other'])).toEqual([]);
-    expect(checkTranslation(message, '<l1>سیاست</l1>.', ['other'])).not.toEqual([]);
+    expect(checkTranslation(message, '<l3>صفحه</l3> یا <l1>سیاست</l1>.', FA)).toEqual([]);
+    expect(checkTranslation(message, '<l1>سیاست</l1>.', FA)).not.toEqual([]);
     expect(spansFrom('<l3>صفحه</l3> یا <l1>سیاست</l1>.', english)).toEqual([
       { text: 'صفحه', href: 'https://example.com/x' },
       { text: 'یا' },
