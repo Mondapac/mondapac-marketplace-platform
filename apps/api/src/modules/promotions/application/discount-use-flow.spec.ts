@@ -239,6 +239,12 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
         expect(await ask).toEqual(err({ code: 'access.denied' }));
       }
     }
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: id<'Account'>(9) } },
+    } as unknown as CallContext;
+    expect(await toDecide(loginAs)).toEqual(err({ code: 'access.denied' }));
+    expect(await toReview(loginAs)).toEqual(err({ code: 'access.denied' }));
     settings.find = () => Promise.reject(new TypeError('down'));
     expect(await running()).toEqual(err({ code: 'promotions.unavailable' }));
     expect(await nearLimit()).toEqual(err({ code: 'access.unavailable' }));

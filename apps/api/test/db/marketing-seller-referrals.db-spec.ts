@@ -1344,7 +1344,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         searchCapped: false,
       });
 
-      // The dashboard's queue: this one is in it, waiting since its goal, and a seller sees none.
+      // The dashboard's queue: this one is in it, waiting since its goal.
       const queue = new CountShopReferralsToReview(gate, deps);
       const asked = (staleBefore: string) => ({
         now: clock.now(),
@@ -1359,6 +1359,29 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         ...waits,
         overdue: 0,
       });
+      // Only an admin as themselves, and only of their own Market.
+      const loginAs = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+      } as unknown as CallContext;
+      for (const context of [as('seller', referrer), loginAs]) {
+        expect(await queue.execute(context, asked('2100-01-01T00:00:00Z'))).toEqual(
+          refusal('access.denied'),
+        );
+      }
+      const { rows } = await sql.query<{ market_id: string; held: number }>(
+        "SELECT market_id, count(*)::int AS held FROM marketing.seller_referrals WHERE status = 'HELD' GROUP BY 1",
+      );
+      const other = marketOf(otherMarketOf(code));
+      const heldIn = (id: string) => rows.find((row) => row.market_id === id)?.held ?? 0;
+      const theirWaits = await queue.execute(
+        as('admin', null, other),
+        asked('2100-01-01T00:00:00Z'),
+      );
+      expect([waits.count, valueOf(theirWaits).count]).toEqual([
+        heldIn(mk),
+        heldIn(other.marketId),
+      ]);
 
       const only = async (query: object) => (await list({ shop: referrer, ...query })).ids;
       expect(await only({ view: 'waiting' })).toEqual([waiting]);
