@@ -72,6 +72,9 @@ describe('FacebookSignInProvider (social sign-in)', () => {
   function facebook({
     token = { status: 200, body: tokensOf() },
     checked = { status: 200, body: checkedOf() },
+  }: {
+    token?: { status: number; body: unknown };
+    checked?: { status: number; body: unknown };
   } = {}) {
     const calls: URL[] = [];
     const fetchImpl: FetchLike = (url, init) => {

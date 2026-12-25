@@ -172,7 +172,8 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
               onClick={() => {
                 if (connecting) return;
                 setConnecting(true);
-                // Still waiting until it is connected: a cancelled try offers it again.
+                // Waits afresh until it is connected: a cancelled try offers it again.
+                keepPendingLink(linkWaiting);
                 void startProviderSignIn(linkWaiting, 'link');
               }}
             >
