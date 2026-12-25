@@ -139,7 +139,7 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
           </button>
         ) : null}
         {state === 'joined' ? (
-          <Link className="btn ghost" href="/account/invite">
+          <Link className="btn ghost" href="/account/invite" onClick={() => setState('gone')}>
             {t('friend.see')}
           </Link>
         ) : null}

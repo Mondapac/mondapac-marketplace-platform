@@ -178,10 +178,10 @@ export function InvitePage() {
               })}
             </h2>
             {isFull ? (
-              <p>{t('full', { count: invites.maxRewarded })}</p>
+              <p className="ivp-text">{t('full', { count: invites.maxRewarded })}</p>
             ) : (
               <>
-                <p>{t('lead')}</p>
+                <p className="ivp-text">{t('lead')}</p>
                 <InviteShare invites={invites} />
               </>
             )}

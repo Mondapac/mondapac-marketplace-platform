@@ -140,7 +140,7 @@ export function InviteCard({ invites }: { readonly invites: MyInvites }) {
           {t('card-link')}
         </Link>
       </div>
-      <p>
+      <p className="ivp-text">
         {isFull
           ? t('full', { count: invites.maxRewarded })
           : t('card-body', {

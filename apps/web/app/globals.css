@@ -10488,6 +10488,10 @@ button.login {
 .ivp-give {
   overflow-wrap: anywhere;
 }
+.ac-card p.ivp-text {
+  text-align: start;
+  hyphens: manual;
+}
 .invs {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
