@@ -372,6 +372,14 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect(coupons.rows.size).toBe(0);
     });
 
+    it('never gives one to the own customer account of the admin, nor when that cannot be told', async () => {
+      phase3.customerAccounts.own = 'own';
+      expect(await ask()).toEqual({ ok: false, error: { code: 'promotions.own-account' } });
+      phase3.customerAccounts.own = 'unknown';
+      expect(await ask()).toEqual({ ok: false, error: { code: 'promotions.unavailable' } });
+      expect(coupons.rows.size).toBe(0);
+    });
+
     it('gives a coupon of a pack to the system, each with its own key', async () => {
       const terms = {
         promotionId: PROMOTION,

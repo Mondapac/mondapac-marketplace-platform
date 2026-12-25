@@ -843,7 +843,7 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 Migration `20261225163000_promotions_coupon_grants`: a new table only. This PR owns the personal coupon
 for the membership plan too: its packs (membership 3.4) add source `PACK` rows here, no table of their
-own. No panel or site page yet.
+own. The panel pages came with 1.4.
 
 - **What it is.** A generated code that is one customer's from the start and that nobody sees or types.
   Giving one adds a row to `promotion_batch_codes` (with `max_uses`) and one to
@@ -861,9 +861,8 @@ own. No panel or site page yet.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
   `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
-  and cancelling need `promotions.promotion.manage`. The panel's BFF does not list them yet: the first
-  panel page that calls them adds the entry and its guard test (1.4). Admins can only give source `GIFT`;
-  1.4 adds `APOLOGY` with its order and its limits per staff member.
+  and cancelling need `promotions.promotion.manage`. The panel calls them since 1.4 (see above).
+  These routes give source `GIFT` only; `APOLOGY` has its own, with an order and limits.
 - **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
   `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
   is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
@@ -882,6 +881,55 @@ own. No panel or site page yet.
   promotion that gives the same customer several.
 - **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
   is given twice. `down.sql` refuses while a coupon exists.
+
+## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
+
+Migration `20261225163600_promotions_apologies`: two new tables and one unique index on
+`promotion_coupon_grants`. Admin panel: Marketing > Coupons (`/coupons`) and a Coupons card on the
+customer's Overview, code in `apps/admin/src/coupons`.
+
+- **The list** (`GET promotions/admin/coupons/list`, `/counts`, `/export`; saved-filter key
+  `admin.promotions.coupons`) puts two things in one order: the platform's code promotions (CART_CODE,
+  BATCH_CODE) and the personal coupons. A seller's codes are on the Promotions page only. The
+  promotions are read whole, because an admin makes them by hand; the coupons are read by page.
+- **No sort by end**: an open coupon ends with its promotion, which the database cannot order by here:
+  `FE-20261225-coupons-sort-by-end`.
+- **Cost** needs `promotions.promotion.manage`. The cost of a set of codes holds the coupons that were
+  given from the same promotion. The customer's id and the filter `customer` need
+  `customers.customers.view`; without it a row only says that it is one customer's.
+- **An apology** (R9) is a coupon with source `APOLOGY` for a paid order of that customer, with an
+  amount, a reason and a note for admins. Only a promotion with a fixed amount can give one, and its
+  amount is the most. Permission `promotions.apology-coupon.give`, and `ordering.order.view` because the
+  order is read as the admin.
+- **Limits.** Market config `promotions.apologyCoupons`: `perOrderMinor` for all apologies of one order,
+  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone. Exactly at the limit is
+  within it. What counts: given, waiting and approved ones; not a declined one, nor one whose coupon was
+  cancelled before use. Both sums are taken under a row lock (`promotion_apology_locks`: the order, and
+  the admin's month), so two at once cannot both pass. A Market without the limits gives no apology.
+- **Above a limit** the request is `PENDING` and the customer has nothing yet. Another admin with
+  `promotions.apology-coupon.approve` approves it, behind a fresh two-step code, or declines it with a
+  reason. Nobody decides on their own (use case and CHECK). A request does not expire and cannot be
+  taken back by who asked: `FE-20261225-apology-request-withdraw`.
+- **Never to oneself.** Neither a gift nor an apology goes to the customer account of the admin who gives
+  or approves it (`promotions.own-account`): identity compares the sign-in emails
+  (`identity.customer-account-is-own`).
+- **Tax ruling.** While `gstRulingConfirmed` is false both forms offer test promotions only and say why;
+  the server answers `promotions.tax-ruling-pending` for any other.
+- **Audit**: apology given, asked for, approved and declined, with ids and amounts and the reason, never
+  the note. An account deletion closes the requests that wait and blanks the notes.
+- **Cancelling** locks the coupon's code row, as a checkout does, before it reads the uses: a coupon
+  that a checkout is taking at that moment is not given back to the limits. The audit row says the
+  source, and the order of an apology.
+- **Who sees what.** A waiting apology says whose it is only with `customers.customers.view`; the answer
+  to a decision never does. Who may decide always reads the order's id, the reason and the note.
+- **What the limits do not cover.** They are for the source `APOLOGY`. An admin with
+  `promotions.promotion.manage` can give a gift coupon with no order and no second admin, within the
+  promotion's own budget rules (PR 1.2). The own-account check compares emails, so a second address
+  passes it: it is a deterrent, and the audit log is the control.
+- **Deploy and rollback.** API and worker first, then the panel: an older worker does not blank the notes
+  of a deleted account. After a rollback of the application, run `promotions.forget-coupon-owner` again
+  for the accounts that were deleted meanwhile (it is safe to repeat). `down.sql` refuses while there is
+  an apology, because the limits would start from zero again.
 
 ## Codes in the customer's account (marketing phase 1, PR 1.2 part 2, 2026-12-25)
 

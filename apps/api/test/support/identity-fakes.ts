@@ -446,6 +446,7 @@ export class IdentityFakes {
         }),
       ),
     customerDirectoryPage: () => Promise.resolve([]),
+    customerSharesAddressWithAdmin: () => Promise.resolve(false),
     customerSharesAddressWithSellerMember: () => Promise.resolve(false),
     customerAccountsTiedToStaff: () => Promise.resolve([]),
     customerStatus: (market: MarketContext, id: Id<'Account'>) => {

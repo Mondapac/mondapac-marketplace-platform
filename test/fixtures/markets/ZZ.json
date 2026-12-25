@@ -88,7 +88,8 @@
       "codeLength": 12,
       "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     },
-    "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 }
+    "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 },
+    "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,

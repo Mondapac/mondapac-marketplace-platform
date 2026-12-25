@@ -6,8 +6,11 @@ import { ConfirmRedemptions } from './application/use-cases/confirm-redemptions.
 import { QualifyReferralOnDelivery } from './application/use-cases/qualify-referral-on-delivery.use-case';
 import { ReleaseCancelledRedemptions } from './application/use-cases/release-cancelled-redemptions.use-case';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
+import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
+import { BoundApologyOrders } from './infrastructure/bound-apology-orders';
 import { BoundDeliveredOrderFacts } from './infrastructure/bound-delivered-order-facts';
+import { FacadeApologyOrders } from './infrastructure/facade-apology-orders';
 import { FacadeDeliveredOrderFacts } from './infrastructure/facade-delivered-order-facts';
 import { PromotionsModule } from './promotions.module';
 import {
@@ -50,11 +53,16 @@ import { redemptionSubscriptions } from './presentation/subscribers/redemption.s
 export class PromotionsOrderEventsModule implements OnModuleInit {
   constructor(
     @Inject(DELIVERED_ORDER_FACTS) private readonly facts: BoundDeliveredOrderFacts,
+    @Inject(APOLOGY_ORDERS) private readonly apologyOrders: BoundApologyOrders,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
   ) {}
 
-  /** Customers phase 4c: the delivery handlers read a seller order's facts from ordering. */
+  /**
+   * Customers phase 4c: the delivery handlers read a seller order's facts from ordering. Marketing
+   * PR 1.4: an apology coupon asks ordering whose order it is for.
+   */
   onModuleInit(): void {
     this.facts.bind(new FacadeDeliveredOrderFacts(this.ordering));
+    this.apologyOrders.bind(new FacadeApologyOrders(this.ordering));
   }
 }

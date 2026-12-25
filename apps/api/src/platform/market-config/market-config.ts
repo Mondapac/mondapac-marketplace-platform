@@ -2222,7 +2222,10 @@ const marketSchema = z
      * a referral code. `cashback` (absent means the Market has no cashback): `maxBps` the most of
      * the goods paid that a promotion may credit and `maxCapMinor` the most one order may be
      * credited; `sellerMinBps` (absent means none) the least a seller's own cashback for its
-     * exclusive customers may credit (customers phase 4c). The credits themselves (amounts, caps, budgets) are promotion data.
+     * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
+     * means no apology coupon can be given): `perOrderMinor` what one order may be given in all, and
+     * `monthlyPerStaffMinor` what one admin may give in a calendar month of the Market's zone, before
+     * a second admin has to approve (AU A$20 and A$200). The credits themselves (amounts, caps, budgets) are promotion data.
      * Whether promotions are on is not config: an admin sets it at runtime
      * (`promotions.market_settings`), off by default.
      */
@@ -2289,6 +2292,16 @@ const marketSchema = z
           .refine(
             (value) => value.sellerMinBps === undefined || value.sellerMinBps <= value.maxBps,
             'sellerMinBps must not exceed maxBps',
+          )
+          .optional(),
+        apologyCoupons: z
+          .strictObject({
+            perOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            monthlyPerStaffMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .refine(
+            (value) => value.monthlyPerStaffMinor >= value.perOrderMinor,
+            'monthlyPerStaffMinor must be at least perOrderMinor',
           )
           .optional(),
         firstOrder: z

@@ -35,6 +35,7 @@ import { couponReference } from '../../src/modules/promotions/domain/coupon';
 import { summaryOf } from '../../src/modules/promotions/domain/redemption';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
+import { PrismaApologyRepository } from '../../src/modules/promotions/infrastructure/prisma-apology.repository';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { ListMyCoupons } from '../../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
 import { SaveCode } from '../../src/modules/promotions/application/use-cases/save-code.use-case';
@@ -195,6 +196,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       ...phase3Fakes(),
       coupons: new PrismaCouponRepository(db.service),
       savedCodes: new PrismaSavedCodeRepository(db.service),
+      apologies: new PrismaApologyRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       redemptions,
