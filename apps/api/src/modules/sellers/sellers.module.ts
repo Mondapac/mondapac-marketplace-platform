@@ -42,6 +42,8 @@ import {
 import { CountActivityChangeRequests } from './application/use-cases/count-activity-change-requests.use-case';
 import { SendActivityRequestResultMail } from './application/use-cases/send-activity-request-result-mail.use-case';
 import { activityRequestMailSubscriptions } from './presentation/subscribers/activity-request-mail.subscriptions';
+import { SendApplicationReceiptMail } from './application/use-cases/send-application-receipt-mail.use-case';
+import { applicationReceiptMailSubscriptions } from './presentation/subscribers/application-receipt-mail.subscriptions';
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
@@ -1425,6 +1427,14 @@ const REVIEW_DECISION_PORTS = {
       transport: true,
       mailPolicy: true,
     }),
+    // Seller sign-up journey PR 0.1: the receipt of a submitted application.
+    useCaseProvider(SendApplicationReceiptMail, {
+      unitOfWork: true,
+      revisions: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
+    }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),
     // SEL-25, the Offer review flags (risk-based Offer approval slice 4): the read pair behind
     // `offerReviewFlagsOf`, the admin's read and the three changes.
@@ -1988,6 +1998,7 @@ const REVIEW_DECISION_PORTS = {
         ApplySignupCultures,
         SendAiAccessNotice,
         SendActivityRequestResultMail,
+        SendApplicationReceiptMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -1996,11 +2007,13 @@ const REVIEW_DECISION_PORTS = {
         applySignupCultures: ApplySignupCultures,
         aiAccessNotice: SendAiAccessNotice,
         activityRequestMail: SendActivityRequestResultMail,
+        applicationReceiptMail: SendApplicationReceiptMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
         ...aiAccessNoticeSubscriptions(aiAccessNotice),
         ...activityRequestMailSubscriptions(activityRequestMail),
+        ...applicationReceiptMailSubscriptions(applicationReceiptMail),
       ],
     ),
   ],
