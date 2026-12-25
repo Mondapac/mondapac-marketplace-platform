@@ -5,6 +5,13 @@ import type { AppliedDiscount, DiscountCodeAnswer } from '../storefront/types.ts
 // the answer. A code the server will not take for this buyer is not sent again: a wrong code counts
 // towards the limit of tries once, not on every change of the cart.
 
+/**
+ * True for the reference a coupon of the buyer, or a code in their account, is sent by (the server's `use`), which is never
+ * shown: the page names the coupon by what it gives.
+ */
+export const isCouponReference = (code: string | null | undefined): boolean =>
+  typeof code === 'string' && /^(?:COUPON|SAVED)-[0-9A-F-]{36}$/i.test(code);
+
 /** Refusals that a change of the cart, or a little time, can turn into a discount. */
 const MAY_STILL_WORK: ReadonlySet<string> = new Set([
   'minimum-spend',

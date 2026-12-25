@@ -22,6 +22,7 @@ import {
 import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup-texts';
 import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
+import { campaignShowings, popupRef } from './campaign-display';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
@@ -339,11 +340,22 @@ async function readPublishedPopup(
     { readOnly: true },
   );
   if (!read.ok) return ok(UNAVAILABLE);
-  const { settings, all, candidates } = read.value;
+  const { settings, all } = read.value;
+
+  // A popup of a campaign waits for the campaign's time, and leaves with it.
+  const campaigns = await campaignShowings(
+    deps,
+    context,
+    read.value.candidates.map(({ record }) => popupRef(record.id)),
+    now,
+  );
+  const candidates = read.value.candidates.filter(
+    ({ record }) => campaigns.of(popupRef(record.id)).shows,
+  );
 
   // 2. The category tree decides which category scopes cover this page (a category with its
   // subcategories). Without the tree those entries do not match and the answer is not cached.
-  let degraded = false;
+  let degraded = !campaigns.known;
   const needsTree =
     ask.page.kind === 'category' &&
     candidates.some((c) =>
@@ -387,10 +399,13 @@ async function readPublishedPopup(
     }
     chosen.push({ candidate, offer: found.offer });
   }
-  // The answer changes at the next start or end of a popup, or when a served offer ends.
+  // The answer changes at the next start or end of a popup or of its campaign, or when a served
+  // offer ends.
   let next = nextChange(all, now);
-  for (const { offer } of chosen) {
-    const end = offer?.endsAt ?? null;
+  for (const end of [
+    ...read.value.candidates.map(({ record }) => campaigns.of(popupRef(record.id)).changesAt),
+    ...chosen.map(({ offer }) => offer?.endsAt ?? null),
+  ]) {
     if (end !== null && (next === null || end.epochMilliseconds < next.epochMilliseconds)) {
       next = end;
     }

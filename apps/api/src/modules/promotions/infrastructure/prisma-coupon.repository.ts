@@ -10,8 +10,9 @@ const toInstant = (date: Date | null): Temporal.Instant | null =>
   date === null ? null : Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /** With the code row, which holds the uses. */
-const WITH_CODE = { code: true } satisfies Prisma.PromotionsCouponGrantInclude;
-type Row = Prisma.PromotionsCouponGrantGetPayload<{ include: typeof WITH_CODE }>;
+export const COUPON_WITH_CODE = { code: true } satisfies Prisma.PromotionsCouponGrantInclude;
+type Row = Prisma.PromotionsCouponGrantGetPayload<{ include: typeof COUPON_WITH_CODE }>;
+type Tx = ReturnType<PrismaService['tx']>;
 
 const toRecord = (row: Row, confirmedUses: number): CouponRecord => ({
   id: row.id as Id<'Coupon'>,
@@ -34,6 +35,28 @@ const toRecord = (row: Row, confirmedUses: number): CouponRecord => ({
   confirmedUses,
 });
 
+/**
+ * The rows with their uses in a paid order. Counted for these codes only: Prisma's own `_count` of a
+ * filtered relation groups the whole table first, and a cart with a coupon reads this too.
+ */
+export async function couponRecordsOf(
+  tx: Tx,
+  market: MarketContext,
+  rows: readonly Row[],
+): Promise<CouponRecord[]> {
+  const used = rows.filter((row) => row.code.uses > 0).map((row) => row.codeHash);
+  const groups =
+    used.length === 0
+      ? []
+      : await tx.promotionsCodeUse.groupBy({
+          by: ['codeHash'],
+          where: { marketId: market.marketId, codeHash: { in: used }, status: 'CONFIRMED' },
+          _count: { _all: true },
+        });
+  const confirmed = new Map(groups.map((group) => [group.codeHash, group._count._all]));
+  return rows.map((row) => toRecord(row, confirmed.get(row.codeHash) ?? 0));
+}
+
 /** {@link CouponRepository} on `promotions.promotion_coupon_grants`, scoped by `marketId`. */
 export class PrismaCouponRepository implements CouponRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -41,9 +64,18 @@ export class PrismaCouponRepository implements CouponRepository {
   async find(market: MarketContext, id: Id<'Coupon'>): Promise<CouponRecord | null> {
     const row = await this.prisma.tx(market).promotionsCouponGrant.findFirst({
       where: { marketId: market.marketId, id },
-      include: WITH_CODE,
+      include: COUPON_WITH_CODE,
     });
-    return row === null ? null : (await this.#records(market, [row]))[0]!;
+    return row === null ? null : (await couponRecordsOf(this.prisma.tx(market), market, [row]))[0]!;
+  }
+
+  async findForUpdate(market: MarketContext, id: Id<'Coupon'>): Promise<CouponRecord | null> {
+    // The client sends no raw SQL: an update that adds zero takes the row lock and changes nothing.
+    await this.prisma.tx(market).promotionsBatchCode.updateMany({
+      where: { marketId: market.marketId, couponGrant: { is: { id } } },
+      data: { uses: { increment: 0 } },
+    });
+    return this.find(market, id);
   }
 
   async findByIssueKey(
@@ -53,9 +85,9 @@ export class PrismaCouponRepository implements CouponRepository {
   ): Promise<CouponRecord | null> {
     const row = await this.prisma.tx(market).promotionsCouponGrant.findFirst({
       where: { marketId: market.marketId, source, issueKey },
-      include: WITH_CODE,
+      include: COUPON_WITH_CODE,
     });
-    return row === null ? null : (await this.#records(market, [row]))[0]!;
+    return row === null ? null : (await couponRecordsOf(this.prisma.tx(market), market, [row]))[0]!;
   }
 
   async insert(market: MarketContext, coupon: CouponRecord): Promise<'inserted' | 'duplicate'> {
@@ -136,26 +168,8 @@ export class PrismaCouponRepository implements CouponRepository {
       },
       orderBy: { id: 'desc' },
       take: limit,
-      include: WITH_CODE,
+      include: COUPON_WITH_CODE,
     });
-    return this.#records(market, rows);
-  }
-
-  /**
-   * The rows with their uses in a paid order. Counted for these codes only: Prisma's own `_count`
-   * of a filtered relation groups the whole table first, and a cart with a coupon reads this too.
-   */
-  async #records(market: MarketContext, rows: readonly Row[]): Promise<CouponRecord[]> {
-    const used = rows.filter((row) => row.code.uses > 0).map((row) => row.codeHash);
-    const groups =
-      used.length === 0
-        ? []
-        : await this.prisma.tx(market).promotionsCodeUse.groupBy({
-            by: ['codeHash'],
-            where: { marketId: market.marketId, codeHash: { in: used }, status: 'CONFIRMED' },
-            _count: { _all: true },
-          });
-    const confirmed = new Map(groups.map((group) => [group.codeHash, group._count._all]));
-    return rows.map((row) => toRecord(row, confirmed.get(row.codeHash) ?? 0));
+    return couponRecordsOf(this.prisma.tx(market), market, rows);
   }
 }

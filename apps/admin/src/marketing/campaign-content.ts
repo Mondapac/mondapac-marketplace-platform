@@ -63,6 +63,8 @@ export interface CampaignContentItem extends ContentRef {
 }
 export interface CampaignContent {
   readonly notReady: number;
+  /** Popups, slides and showcases show only while a planned campaign that holds them runs. */
+  readonly byCampaignDates: boolean;
   readonly items: readonly CampaignContentItem[];
 }
 

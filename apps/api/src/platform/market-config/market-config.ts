@@ -2320,7 +2320,10 @@ const marketSchema = z
      * a referral code. `cashback` (absent means the Market has no cashback): `maxBps` the most of
      * the goods paid that a promotion may credit and `maxCapMinor` the most one order may be
      * credited; `sellerMinBps` (absent means none) the least a seller's own cashback for its
-     * exclusive customers may credit (customers phase 4c). The credits themselves (amounts, caps, budgets) are promotion data.
+     * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
+     * means no apology coupon can be given): `perOrderMinor` what one order may be given in all, and
+     * `monthlyPerStaffMinor` what one admin may give in a calendar month of the Market's zone, before
+     * a second admin has to approve (AU A$20 and A$200). The credits themselves (amounts, caps, budgets) are promotion data.
      * Whether promotions are on is not config: an admin sets it at runtime
      * (`promotions.market_settings`), off by default.
      */
@@ -2389,6 +2392,16 @@ const marketSchema = z
             'sellerMinBps must not exceed maxBps',
           )
           .optional(),
+        apologyCoupons: z
+          .strictObject({
+            perOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            monthlyPerStaffMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .refine(
+            (value) => value.monthlyPerStaffMinor >= value.perOrderMinor,
+            'monthlyPerStaffMinor must be at least perOrderMinor',
+          )
+          .optional(),
         firstOrder: z
           .strictObject({
             enabled: z.boolean(),
@@ -2417,10 +2430,16 @@ const marketSchema = z
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `categories` and `suggestedText` only fill
      * in a new campaign, for the admin to change; a text here never makes a certification claim.
+     * `campaignDisplay`: a popup, slide or showcase of a planned campaign shows to buyers only while
+     * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
+     * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
+     * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
      */
     marketing: z
       .strictObject({
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+        campaignDisplay: z.boolean().optional(),
+        campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
         occasions: z
           .array(
             z.strictObject({

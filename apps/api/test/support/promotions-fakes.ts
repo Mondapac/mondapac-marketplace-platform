@@ -6,7 +6,25 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import {
+  COUNTED_APOLOGY_STATUSES,
+  type ApologyRecord,
+} from '../../src/modules/promotions/domain/apology';
+import type {
+  ApologyOrderFacts,
+  ApologyOrders,
+} from '../../src/modules/promotions/application/ports/apology-orders';
+import type {
+  ApologyDecision,
+  ApologyRepository,
+} from '../../src/modules/promotions/application/ports/apology.repository';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type {
+  CouponGrantFilter,
+  CouponGrantWindow,
+  CouponListReader,
+  GeneratedCodes,
+} from '../../src/modules/promotions/application/ports/coupon-list.reader';
 import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
 import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
 import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
@@ -936,6 +954,9 @@ export class MemoryCoupons implements CouponRepository {
   find(_market: MarketContext, id: Id<'Coupon'>) {
     return Promise.resolve(this.where((row) => row.id === id));
   }
+  findForUpdate(market: MarketContext, id: Id<'Coupon'>) {
+    return this.find(market, id);
+  }
   findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
     return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
   }
@@ -988,11 +1009,179 @@ export class MemoryCoupons implements CouponRepository {
   }
 }
 
+/** The reads of the admin list of coupons over the promotions and coupons in memory. */
+export class MemoryCouponList implements CouponListReader {
+  /** What the platform paid for the coupons, by code hash. */
+  readonly costs = new Map<string, bigint>();
+  /** The windows of personal coupons that were asked for. */
+  readonly windows: CouponGrantWindow[] = [];
+  constructor(
+    private readonly promotions: MemoryPromotions,
+    private readonly coupons: MemoryCoupons,
+  ) {}
+  codePromotions() {
+    return Promise.resolve(
+      [...this.promotions.records.values()]
+        .filter((r) => r.ownerSellerId === null && ['CART_CODE', 'BATCH_CODE'].includes(r.type))
+        .map((record) => ({ record, usage: this.promotions.usage.get(record.id)! })),
+    );
+  }
+  generatedCodes(_market: MarketContext, ids: readonly Id<'Promotion'>[]) {
+    const personal = new Set([...this.coupons.rows.values()].map((row) => row.codeHash));
+    const answer = new Map<Id<'Promotion'>, GeneratedCodes>();
+    for (const id of ids) {
+      const mine = [...this.coupons.codes.rows].filter(
+        ([hash, row]) => row.promotionId === id && !personal.has(hash),
+      );
+      if (mine.length === 0) continue;
+      const allowed = mine.map(([, row]) => row.maxUses);
+      answer.set(id, {
+        codes: mine.length,
+        uses: mine.reduce((sum, [, row]) => sum + row.uses, 0),
+        maxUses: allowed.reduce((sum, one) => sum + one, 0),
+        minUsesPerCode: Math.min(...allowed),
+        maxUsesPerCode: Math.max(...allowed),
+      });
+    }
+    return Promise.resolve(answer);
+  }
+  private matching(filter: CouponGrantFilter, now: Temporal.Instant): CouponRecord[] {
+    const isAt = (end: Temporal.Instant | null) =>
+      end !== null && end.epochMilliseconds <= now.epochMilliseconds;
+    const statusOf = (row: CouponRecord) => {
+      if (row.uses >= row.maxUses) return 'USED_UP';
+      if (row.cancelledAt !== null) return 'CANCELLED';
+      return isAt(row.endsAt) ? 'EXPIRED' : filter.promotionStatus.get(row.promotionId);
+    };
+    return [...this.coupons.rows.values()]
+      .map((row) => ({ ...row, uses: this.coupons.codes.rows.get(row.codeHash)!.uses }))
+      .filter(
+        (row) =>
+          (filter.promotionIds === null || filter.promotionIds.includes(row.promotionId)) &&
+          (filter.couponIds === null || filter.couponIds.includes(row.id)) &&
+          (filter.customerAccountId === null ||
+            filter.customerAccountId === row.customerAccountId) &&
+          (filter.sources.length === 0 || filter.sources.includes(row.source)) &&
+          (filter.testMode === null || filter.testMode === row.testMode) &&
+          (filter.status === null || filter.status === statusOf(row)),
+      );
+  }
+  grants(
+    _market: MarketContext,
+    filter: CouponGrantFilter,
+    window: CouponGrantWindow,
+    now: Temporal.Instant,
+  ) {
+    this.windows.push(window);
+    const sign = window.descending ? -1 : 1;
+    return Promise.resolve(
+      this.matching(filter, now)
+        .sort((a, b) => {
+          const byUses = window.sort === 'USES' ? a.uses - b.uses : 0;
+          return sign * (byUses !== 0 ? byUses : a.id < b.id ? -1 : 1);
+        })
+        .slice(window.offset, window.offset + window.limit),
+    );
+  }
+  countGrants(_market: MarketContext, filter: CouponGrantFilter, now: Temporal.Instant) {
+    return Promise.resolve(this.matching(filter, now).length);
+  }
+  costOf(_market: MarketContext, hashes: readonly string[]) {
+    return Promise.resolve(new Map([...this.costs].filter(([hash]) => hashes.includes(hash))));
+  }
+}
+
 /** Every account is an active customer, unless a test says otherwise. */
 export class FakeCustomerAccounts implements CustomerAccounts {
   answer: 'active' | 'not-found' | 'unknown' = 'active';
+  /** Who the customer is to the admin who asks; by default somebody else. */
+  own: 'own' | 'other' | 'unknown' = 'other';
   isActiveCustomer() {
     return Promise.resolve(this.answer);
+  }
+  isOwnAccount() {
+    return Promise.resolve(this.own);
+  }
+}
+
+/** The apologies in memory; the locks are the database test's. */
+export class MemoryApologies implements ApologyRepository {
+  readonly rows = new Map<string, ApologyRecord>();
+  /** The coupons, to leave out one that was cancelled before its use. */
+  constructor(private readonly coupons: () => MemoryCoupons = () => new MemoryCoupons()) {}
+  private counted(match: (row: ApologyRecord) => boolean): Promise<bigint> {
+    const rows = [...this.rows.values()].filter((row) => {
+      const coupon = row.couponId === null ? undefined : this.coupons().rows.get(row.couponId);
+      const uses = coupon === undefined ? 0 : this.coupons().codes.rows.get(coupon.codeHash)!.uses;
+      const isGivenBack = coupon !== undefined && coupon.cancelledAt !== null && uses === 0;
+      return COUNTED_APOLOGY_STATUSES.includes(row.status) && !isGivenBack && match(row);
+    });
+    return Promise.resolve(rows.reduce((sum, row) => sum + row.amountMinor, 0n));
+  }
+  lockLimits() {
+    return Promise.resolve();
+  }
+  usedOnOrder(_market: MarketContext, orderId: Id<'Order'>) {
+    return this.counted((row) => row.orderId === orderId);
+  }
+  usedInMonth(_market: MarketContext, requestedBy: Id<'Account'>, localMonth: string) {
+    return this.counted((row) => row.requestedBy === requestedBy && row.localMonth === localMonth);
+  }
+  findByIssueKey(_market: MarketContext, issueKey: string) {
+    return Promise.resolve([...this.rows.values()].find((r) => r.issueKey === issueKey) ?? null);
+  }
+  async insert(market: MarketContext, apology: ApologyRecord) {
+    if ((await this.findByIssueKey(market, apology.issueKey)) !== null) return 'duplicate' as const;
+    this.rows.set(apology.id, apology);
+    return 'inserted' as const;
+  }
+  find(_market: MarketContext, id: Id<'CouponApology'>) {
+    return Promise.resolve(this.rows.get(id) ?? null);
+  }
+  findForUpdate(market: MarketContext, id: Id<'CouponApology'>) {
+    return this.find(market, id);
+  }
+  decide(_market: MarketContext, id: Id<'CouponApology'>, decision: ApologyDecision) {
+    this.rows.set(id, { ...this.rows.get(id)!, ...decision });
+    return Promise.resolve();
+  }
+  listPending(_market: MarketContext, limit: number) {
+    const all = [...this.rows.values()]
+      .filter((row) => row.status === 'PENDING')
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    return Promise.resolve({ items: all.slice(0, limit), total: all.length });
+  }
+  ofCoupons(_market: MarketContext, couponIds: readonly Id<'Coupon'>[]) {
+    return Promise.resolve(
+      new Map(
+        [...this.rows.values()].flatMap((row) =>
+          row.couponId !== null && couponIds.includes(row.couponId)
+            ? [[row.couponId, row] as const]
+            : [],
+        ),
+      ),
+    );
+  }
+  forgetCustomer(_market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {
+    for (const row of this.rows.values()) {
+      if (row.customerAccountId !== accountId) continue;
+      const closed = row.status === 'PENDING' ? { status: 'CLOSED' as const, decidedAt: now } : {};
+      this.rows.set(row.id, { ...row, ...closed, note: null });
+    }
+    return Promise.resolve();
+  }
+}
+
+/** The orders an apology may be for; `known = false` is a read that failed or was refused. */
+export class FakeApologyOrders implements ApologyOrders {
+  readonly orders = new Map<string, ApologyOrderFacts>();
+  known = true;
+  read(_context: CallContext, orderId: Id<'Order'>) {
+    return Promise.resolve(
+      this.known
+        ? { known: true as const, value: this.orders.get(orderId) ?? null }
+        : { known: false as const },
+    );
   }
 }
 
@@ -1963,15 +2152,18 @@ const NO_ACTIVITY = {
 };
 
 export function phase3Fakes() {
+  const coupons = new MemoryCoupons();
   const orderFacts = new FakeOrderFacts();
   const payoutAnchors = new FakePayoutAnchors();
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
-    coupons: new MemoryCoupons(),
+    coupons,
     customerAccounts: new FakeCustomerAccounts(),
     savedCodes: new MemorySavedCodes(),
     codeTries: new FakeCodeTries(),
+    apologies: new MemoryApologies(() => coupons),
+    apologyOrders: new FakeApologyOrders(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

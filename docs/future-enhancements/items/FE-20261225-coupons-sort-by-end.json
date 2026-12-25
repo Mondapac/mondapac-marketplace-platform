@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-coupons-sort-by-end",
+  "area": "admin",
+  "title": "Sort the Coupons list by its end and its name",
+  "desc": "An open personal coupon ends with its promotion, and is named by it, so the list cannot be sorted by the end or the name. Keep the effective end on the coupon, or sort through the promotion.",
+  "src": "Marketing PR 1.4, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "When there are more than a few hundred personal coupons",
+  "prio": "پایین",
+  "status": "موکول"
+}

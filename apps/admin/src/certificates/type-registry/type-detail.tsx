@@ -165,9 +165,8 @@ export function TypeDetailView({
             name={name}
             accountId={accountId}
             canEdit={canEdit}
-            hasActiveIssuer={
-              type.activeIssuers === null || !canViewIssuers ? null : type.activeIssuers > 0
-            }
+            noActiveIssuer={type.activeIssuers === 0}
+            canViewIssuers={canViewIssuers}
             onlyApprover={onlyApprover}
             canOpenRule={canOpenRule}
             csrfToken={csrfToken}
@@ -192,6 +191,7 @@ export function TypeDetailView({
           kind="reactivation"
           proposal={type.pendingReactivation}
           name={name}
+          noActiveIssuer={type.activeIssuers === 0}
           onlyApprover={onlyApprover}
           canOpenRule={canOpenRule}
           csrfToken={csrfToken}

@@ -30,6 +30,23 @@ export const PROMOTIONS_OWN_PROMOTION_MANAGE = definePermission('promotions', {
   protected: false,
 });
 
+/**
+ * Give the customer of a paid order an apology coupon, within the Market's limits; above them it
+ * waits for `promotions.apology-coupon.approve`. Protected: it spends platform money.
+ */
+export const PROMOTIONS_APOLOGY_COUPON_GIVE = definePermission('promotions', {
+  key: 'promotions.apology-coupon.give',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Approve or decline another admin's apology coupon above a limit; never one's own. Protected. */
+export const PROMOTIONS_APOLOGY_COUPON_APPROVE = definePermission('promotions', {
+  key: 'promotions.apology-coupon.approve',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the promotions state of the Market (off or active). Protected. */
 export const PROMOTIONS_SETTINGS_VIEW = definePermission('promotions', {
   key: 'promotions.settings.view',
@@ -45,6 +62,8 @@ export const PROMOTIONS_SETTINGS_MANAGE = definePermission('promotions', {
 });
 
 export const PROMOTIONS_PERMISSIONS = declarePermissions('promotions', [
+  PROMOTIONS_APOLOGY_COUPON_APPROVE,
+  PROMOTIONS_APOLOGY_COUPON_GIVE,
   PROMOTIONS_OWN_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,

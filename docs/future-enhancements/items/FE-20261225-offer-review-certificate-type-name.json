@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offer-review-certificate-type-name",
+  "area": "admin",
+  "title": "Show a certificate type's own name in Offer reviews",
+  "desc": "The admin's Offer reviews page (Edits tab) shows the badge of a certificate type created in the panel by a word made from its code (for example 'Grass fed' for grass-fed), not by the name the admin gave the type. Read the name from the type registry in the panel's language, with the code as the fallback.",
+  "src": "Try of the whole certificate path on the real API",
+  "date": "2026-12-25",
+  "trig": "Before the first certificate type made in the panel is used by sellers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1,3 +1,5 @@
+import { slideRef } from './campaign-display';
+import { MemoryCampaignDisplay } from './memory-campaign-display';
 import type { PageLayoutDependencies } from './page-layout-flow';
 import type { SliderDependencies } from './storefront-dependencies';
 import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
@@ -776,6 +778,28 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
       expect(await shown()).toEqual([]);
       await sliders().setPaused(market, sliderId, false, stamp);
       await sliders().switchSlide(market, sliderId, id(1), false, stamp);
+      expect(await shown()).toEqual([]);
+    });
+
+    it('shows a slide of a campaign only while the campaign runs (marketing plan PR 4.2)', async () => {
+      const campaigns = new MemoryCampaignDisplay();
+      deps = { ...deps, campaignDisplay: campaigns };
+      const sliderId = await sliderIn(market, 1, [slide(1, 'Eid table'), slide(2, 'Every day')]);
+      await value(add(sliderId));
+      await value(publish(admin, 'home'));
+      const headlines = async () =>
+        (await shown()).flatMap((one) => one.slides.map(({ headline }) => headline));
+      const now = deps.clock.now();
+      const hour = (n: number) => now.add({ hours: n });
+      campaigns.hold(slideRef(sliderId, id(1)), { start: hour(1), end: hour(2) });
+      expect(await headlines()).toEqual(['Every day']);
+      campaigns.hold(slideRef(sliderId, id(1)), { start: hour(-1), end: hour(2) });
+      expect(await headlines()).toEqual(['Eid table', 'Every day']);
+      // Another slider that holds a slide of the same id is another piece of content.
+      campaigns.times.clear();
+      campaigns.hold(slideRef(id(0x77), id(1)), { start: hour(-2), end: hour(-1) });
+      expect(await headlines()).toEqual(['Eid table', 'Every day']);
+      campaigns.down = true;
       expect(await shown()).toEqual([]);
     });
 

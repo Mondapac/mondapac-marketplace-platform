@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CouponView } from '../application/use-cases/grant-coupon.use-case';
 import type { CouponPage } from '../application/use-cases/list-customer-coupons.use-case';
-import type { MyCoupon } from '../application/use-cases/list-my-coupons.use-case';
+import type { MyCoupon, MyRewards } from '../application/use-cases/list-my-coupons.use-case';
 import type { SaveCodeAnswer } from '../application/use-cases/save-code.use-case';
 import { CODE_REFUSAL_REASONS } from '../contracts/promotions.facade';
 import {
@@ -118,8 +118,39 @@ export class MyCouponBody {
   @ApiProperty({ description: 'Good for some products or shops only.' }) limitedItems!: boolean;
 }
 
+export class CouponStoreBody {
+  @ApiProperty() name!: string;
+  @ApiProperty() slug!: string;
+}
+
+export class ListedCouponBody extends MyCouponBody {
+  @ApiProperty({
+    nullable: true,
+    type: CouponStoreBody,
+    description: 'The one shop it is good at; null for all shops, for several, or when not known.',
+  })
+  store!: CouponStoreBody | null;
+}
+
+export class MyFirstOrderBody {
+  @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ nullable: true, type: String, description: `The most it takes off. ${MINOR}` })
+  capMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: MINOR }) minSpendMinor!: string | null;
+}
+
 export class MyCouponsBody {
-  @ApiProperty({ type: [MyCouponBody] }) coupons!: MyCouponBody[];
+  @ApiProperty({ type: [ListedCouponBody] }) coupons!: ListedCouponBody[];
+  @ApiProperty({ description: 'False while promotions are off: no code can be added.' })
+  canAddCode!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: MyFirstOrderBody,
+    description:
+      'The first-order discount, only while it is on, has budget left and the customer never ordered.',
+  })
+  firstOrder!: MyFirstOrderBody | null;
 }
 
 export class SaveCodeBody {
@@ -135,7 +166,7 @@ export class SaveCodeBody {
 }
 
 const minor = (amount: bigint | null): string | null => (amount === null ? null : String(amount));
-const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
+export const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
   reward.kind === 'PERCENT'
     ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
     : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
@@ -181,8 +212,28 @@ const myCouponBody = (coupon: MyCoupon): MyCouponBody => ({
   limitedItems: coupon.limitedItems,
 });
 
-export const myCouponsBody = (view: { readonly coupons: readonly MyCoupon[] }): MyCouponsBody => ({
-  coupons: view.coupons.map(myCouponBody),
+const firstOrderBody = ({
+  reward,
+  cap,
+  minSpend,
+  currency,
+}: NonNullable<MyRewards['firstOrder']>): MyFirstOrderBody => ({
+  reward:
+    reward.kind === 'percent'
+      ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
+      : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount.amount) },
+  currency,
+  capMinor: minor(cap?.amount ?? null),
+  minSpendMinor: minor(minSpend?.amount ?? null),
+});
+
+export const myCouponsBody = (view: MyRewards): MyCouponsBody => ({
+  coupons: view.coupons.map(({ store, ...coupon }) => ({
+    ...myCouponBody(coupon),
+    store: store === null ? null : { name: store.name, slug: store.slug },
+  })),
+  canAddCode: view.canAddCode,
+  firstOrder: view.firstOrder === null ? null : firstOrderBody(view.firstOrder),
 });
 
 export const saveCodeBody = ({ coupon, refusal }: SaveCodeAnswer): SaveCodeBody => ({

@@ -633,13 +633,14 @@ export interface OrderingFacade {
    * The customer account that placed an order, by the order's id, for the admin Customers search
    * (customers management phase 2b). Rule `permissions [ordering.order.view]`, a platform admin not
    * acting as a seller. Unknown, malformed and another Market's ids are `ordering.order-not-found`.
+   * `paid`: the order's payment was taken (an apology coupon is given for a paid order only).
    */
   adminOrderAccountOf(
     context: CallContext,
     orderId: string,
   ): Promise<
     Result<
-      { readonly accountId: Id<'Account'> },
+      { readonly accountId: Id<'Account'>; readonly paid: boolean },
       | AccessDenied
       | { readonly code: 'access.unavailable' }
       | { readonly code: 'ordering.order-not-found' }

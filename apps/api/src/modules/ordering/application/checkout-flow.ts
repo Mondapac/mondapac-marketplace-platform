@@ -1,7 +1,7 @@
 import type { SellerZones } from './ports/seller-zones';
 import type { StoreSchedules } from './ports/store-schedules';
 import { prepMinutesOf, readCartStoreHours, storeTakes } from './store-hours-flow';
-import { err, ok, money } from '@mondapac/shared-kernel';
+import { err, ok, money, parseId } from '@mondapac/shared-kernel';
 import type {
   CallContext,
   Clock,
@@ -17,6 +17,7 @@ import type { CustomersCheckoutFacade } from '../../customers';
 import type {
   CodeRefusalReason,
   CodeTry,
+  DiscountSummary,
   PromotionsFacade,
   RedeemFacadeFailure,
   RedeemRequest,
@@ -75,6 +76,7 @@ import type { PickupCodeRepository } from './ports/pickup-code.repository';
 import type { OrderLabels } from './ports/order-labels';
 import type { OrderTaxCategories } from './ports/order-tax-categories';
 import type { OrderProducts } from './ports/order-products';
+import type { OrderSources } from './ports/order-sources';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
 import type { OrderReferenceSource } from './ports/order-reference-source';
@@ -102,6 +104,8 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
+  /** Where the order came from, for marketing (advisory; never inside a unit). */
+  readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;
@@ -296,6 +300,12 @@ export interface StartCheckoutInput {
    * The tries of a discount code are counted per origin too.
    */
   readonly clientOrigin?: string | null;
+  /**
+   * Set by the controller from a header, never read from the body: the campaign link the buyer
+   * site remembered for a buyer who agreed to it (marketing plan PR 4.3), unchecked. Statistics
+   * only: it changes nothing of the order.
+   */
+  readonly campaignLink?: string | null;
 }
 
 /** The seller's zone for the acceptance checks; null when it cannot be read (fail closed). */
@@ -1108,7 +1118,20 @@ export async function placeOrder<T>(
   }
 
   await supersedeOthers(deps, context, accountId, orderId);
+  await deps.orderSources.record(context, {
+    orderId,
+    promotionIds: promotionIdsOf(discounts.summary),
+    campaignLink: typeof input?.campaignLink === 'string' ? input.campaignLink : null,
+  });
   return ok({ order: linked.value, payBy, answer: charged.value.answer });
+}
+
+/** The promotions behind the discounts of an order, each once. */
+function promotionIdsOf(summary: DiscountSummary): readonly Id<'Promotion'>[] {
+  return [...new Set(summary.applied.map((one) => one.promotionId))].flatMap((raw) => {
+    const id = parseId<'Promotion'>(raw);
+    return id.ok ? [id.value] : [];
+  });
 }
 
 /**

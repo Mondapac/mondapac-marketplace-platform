@@ -1108,6 +1108,38 @@ export interface AppliedDiscount {
   readonly percentOff: number;
   /** The server's last answer to the code; absent until it answered (and on sample data). */
   readonly answer?: DiscountCodeAnswer;
+  /** The coupon as it was chosen: its name while the server lists none. Not kept over a reload. */
+  readonly coupon?: CouponTerms;
+}
+
+/** What a coupon of this buyer gives. */
+export interface CouponTerms {
+  /** Sent as the code. Not shown: it may be a reference, which is nothing the buyer knows. */
+  readonly use: string;
+  /** The text of a public code the buyer added to their account; null for the others. */
+  readonly code: string | null;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly percent: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most a percentage takes off; null for no limit. */
+  readonly cap: Money | null;
+  /** An ISO date-time, written as a day of `timeZone`; null for no end. */
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+  /** Good for some products or shops only. */
+  readonly limitedItems: boolean;
+}
+
+/** A coupon of this buyer against this cart, as the server priced it. */
+export interface CartCoupon extends CouponTerms {
+  readonly outcome:
+    /** What more comes off than with no code. */
+    | { readonly status: 'usable'; readonly saving: Money }
+    | { readonly status: 'refused'; readonly reason: 'minimum-spend'; readonly remaining: Money }
+    | {
+        readonly status: 'refused';
+        readonly reason: 'not-usable' | 'ended' | 'own-limit-reached' | 'no-saving' | 'held';
+      };
 }
 
 /** One discount of an order, for its own line in the summary. */

@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import { analyticsIdOf } from '../../src/analytics/ga4-config.ts';
+import { loadLinkCounting } from '../../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../../src/consent/consent.ts';
 import { CookieSettings } from '../../src/consent/cookie-settings.tsx';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
@@ -18,7 +19,12 @@ const NECESSARY = ['session', 'cart', 'palette', 'text-size', 'delivery', 'conse
 
 export default async function CookiesPage() {
   const t = await getTranslations('cookies');
-  const [jar, incoming, site] = await Promise.all([cookies(), headers(), loadSiteSeo()]);
+  const [jar, incoming, site, counting] = await Promise.all([
+    cookies(),
+    headers(),
+    loadSiteSeo(),
+    loadLinkCounting(),
+  ]);
   return (
     <div className="state cookies">
       <h1>{t('title')}</h1>
@@ -43,6 +49,7 @@ export default async function CookiesPage() {
         <CookieSettings
           initial={consentOf(jar.get(CONSENT_COOKIE)?.value)}
           analyticsAvailable={analyticsIdOf(site, incoming.get('host')) !== null}
+          campaignsAvailable={counting}
         />
       </section>
     </div>

@@ -14,6 +14,14 @@ export {
   type ShowcaseHealthReport,
   type StorefrontFacade,
 } from './storefront.facade';
+// Content shown by campaign dates (marketing plan PR 4.2, part 2): marketing registers its source.
+export {
+  CAMPAIGN_DISPLAY,
+  campaignContentKey,
+  type CampaignDisplayRegistry,
+  type CampaignDisplaySource,
+  type CampaignTime,
+} from './campaign-display';
 // The site content of a marketing campaign (marketing plan PR 4.2), read by marketing.
 export {
   CAMPAIGN_CONTENT_KINDS,

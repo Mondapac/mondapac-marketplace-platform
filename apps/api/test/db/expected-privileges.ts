@@ -1139,6 +1139,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by_account_id'],
     },
+    // Marketing phase 1: an apology is inserted, decided once, and loses its note with the account.
+    'promotions.promotion_apologies': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
+    'promotions.promotion_apology_locks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['locked_at'],
+    },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
       table: ['INSERT', 'SELECT'],
@@ -1934,6 +1950,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    // Marketing plan PR 4.3: a link's address and a partner's promotion never change, opens are only
+    // added to, and where an order came from is written once.
+    'marketing.campaign_links': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['active', 'label', 'path', 'updated_at', 'version'],
+    },
+    'marketing.campaign_link_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['opens'] },
+    'marketing.campaign_partners': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['name', 'updated_at', 'version'],
+    },
+    'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],

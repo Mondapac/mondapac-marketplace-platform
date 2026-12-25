@@ -93,6 +93,7 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
@@ -169,6 +170,11 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
 
   const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
     new type(gate, deps);
+  const makeMyCoupons = () =>
+    new ListMyCoupons(gate, {
+      ...deps,
+      publicStores: { storesOf: () => Promise.resolve(new Map()) },
+    });
   const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
     const result = await db.unitOfWork.run(market, async () => ok(await work()));
     if (!result.ok) throw new Error('unit failed');
@@ -350,6 +356,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),
         make(RedeemDiscounts),
@@ -593,7 +600,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       return { promotionId, text: generated.value.codes[0]! };
     };
     const mine = async (accountId: Id<'Account'>) => {
-      const list = await make(ListMyCoupons).execute(as('customer', accountId), {});
+      const list = await makeMyCoupons().execute(as('customer', accountId), {});
       if (!list.ok) throw new Error('list failed');
       return list.value.coupons;
     };
