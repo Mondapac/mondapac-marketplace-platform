@@ -95,7 +95,16 @@ describe.each(FIXTURES)(
       const file = newFile();
       expect(file.state.draftComplete).toBe(false);
       expect(file.missing(requirements)).toEqual(
-        parts('storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier', 'slug'),
+        parts(
+          'storeName',
+          'businessName',
+          'phone',
+          'activity',
+          'address',
+          'timezone',
+          'identifier',
+          'slug',
+        ),
       );
       expect(file.state.draft.zone).toBeNull();
     });
@@ -109,7 +118,7 @@ describe.each(FIXTURES)(
       expect(file.state.draft.storeName?.key).toBe('al noor');
       expect(file.state.draftComplete).toBe(false);
       expect(file.missing(requirements)).toEqual(
-        parts('address', 'timezone', 'identifier', 'slug'),
+        parts('activity', 'address', 'timezone', 'identifier', 'slug'),
       );
     });
 
@@ -118,20 +127,51 @@ describe.each(FIXTURES)(
       first.saveGeneral(general(), T1, requirements);
       expect(address(first).ok).toBe(true);
       expect(first.state.draftComplete).toBe(false);
-      expect(first.missing(requirements)).toEqual(parts('identifier', 'slug'));
+      expect(first.missing(requirements)).toEqual(parts('activity', 'identifier', 'slug'));
       first.saveIdentifier(identifierOf(requirements.identifierScheme), T1, requirements);
       first.saveSlug(slugOf('al-noor'), T1, requirements);
+      expect(first.missing(requirements)).toEqual(['activity']);
+      expect(first.state.draftComplete).toBe(false);
+      expect(first.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: true });
       expect(first.state.draftComplete).toBe(true);
       expect(first.missing(requirements)).toEqual([]);
-      expect(first.state.version).toBe(5);
+      expect(first.state.version).toBe(6);
 
       const second = newFile();
       address(second);
+      second.recordActivityRequest(T1, requirements);
       second.saveIdentifier(identifierOf(requirements.identifierScheme), T1, requirements);
       second.saveSlug(slugOf('al-noor'), T1, requirements);
       expect(second.state.draftComplete).toBe(false);
       second.saveGeneral(general(), T1, requirements);
       expect(second.state.draftComplete).toBe(true);
+    });
+
+    it('changes the file for the first choice of activities only', () => {
+      const file = newFile();
+      expect(file.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: true });
+      expect(file.state).toMatchObject({ version: 2, lastChangedAt: T1, draftComplete: false });
+      expect(file.missing(requirements)).not.toContain('activity');
+
+      const again = SellerFile.restore(file.state);
+      expect(again.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: false });
+      expect(again.state.version).toBe(2);
+    });
+
+    it('takes no first choice while a decision is in flight, and asks an approved file for none', () => {
+      const file = newFile();
+      const revisionId = '01928a3c-0000-7000-8000-0000000000b1' as Id<'BusinessFileRevision'>;
+      const attemptId = '01928a3c-0000-7000-8000-0000000000d1' as Id<'DecisionAttempt'>;
+      file.beginDecision({ kind: 'approve-requested', attemptId, revisionId, since: T1 });
+      expect(file.recordActivityRequest(T1, requirements)).toEqual({
+        ok: false,
+        error: { code: 'file.decision-in-progress' },
+      });
+
+      const approved = SellerFile.restore({ ...newFile().state, hasApprovedRevision: true });
+      expect(approved.missing(requirements)).not.toContain('activity');
+      expect(approved.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: false });
+      expect(approved.state.version).toBe(1);
     });
 
     it('allows a partial general save but never one without a phone (SEL-11, AC 7)', () => {
@@ -145,7 +185,7 @@ describe.each(FIXTURES)(
         file.saveGeneral(general({ storeName: null, businessName: null }), T1, requirements).ok,
       ).toBe(true);
       expect(file.missing(requirements)).toEqual(
-        parts('storeName', 'businessName', 'address', 'timezone', 'identifier', 'slug'),
+        parts('storeName', 'businessName', 'activity', 'address', 'timezone', 'identifier', 'slug'),
       );
       // A later save cannot clear the phone either.
       expect(file.saveGeneral(general({ phone: null }), T1, requirements).ok).toBe(false);
@@ -267,6 +307,7 @@ describe.each(FIXTURES)(
         file.saveGeneral(general(), T1, requirements);
         address(file);
         file.saveSlug(slugOf('al-noor'), T1, requirements);
+        file.recordActivityRequest(T1, requirements);
         // Everything but the identifier.
         expect(file.state.draftComplete).toBe(!requirements.identifierRequired);
         expect(file.missing(requirements)).toEqual(parts('identifier'));
@@ -301,7 +342,16 @@ describe.each(FIXTURES)(
         const file = newFile();
         file.saveIdentifier(identifierOf('retired-scheme'), T1, requirements);
         expect(file.missing(requirements)).toEqual(
-          parts('storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier', 'slug'),
+          parts(
+            'storeName',
+            'businessName',
+            'phone',
+            'activity',
+            'address',
+            'timezone',
+            'identifier',
+            'slug',
+          ),
         );
       });
 

@@ -3,7 +3,9 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { areaOf, fingerprintOf, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
+import { surfaceOfKey } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
+import { allowsKind, allowsLanguage } from '../domain/translator-scope';
 import {
   EMPTY_PLAN,
   hasNewClaim,
@@ -252,6 +254,7 @@ export async function writeText(
     await deps.translations.noteChange(
       context.market,
       target.language,
+      surfaceOfKey(key.key),
       now,
       CATALOGUE_BATCH_WINDOW_MS,
     );
@@ -279,6 +282,8 @@ export async function saveTranslation(
     asDraft: input.asDraft === true,
     expectedVersion: input.expectedVersion as number,
   };
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, target.language)) return err({ code: 'access.denied' });
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
@@ -288,7 +293,10 @@ export async function saveTranslation(
     const language = await deps.languages.find(context.market, target.language);
     if (language === null) return err({ code: 'languages.not-found' });
     const key = await deps.translations.findKey(context.market, target.key);
-    if (key === null || key.state !== 'active') return err({ code: 'translations.key-not-found' });
+    // A key outside the account's surfaces is as unknown to it as one that does not exist.
+    if (key === null || key.state !== 'active' || !allowsKind(access, key.kind)) {
+      return err({ code: 'translations.key-not-found' });
+    }
     const existing = await deps.translations.find(context.market, target.language, target.key);
     return writeText(deps, context, adminId, target, key, existing, request, now);
   });
@@ -312,6 +320,8 @@ export async function approveTranslation(
   }
   if (fields.length > 0 || target === null) return err({ code: 'validation.failed', fields });
   const seen = input.expectedVersion as number;
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, target.language)) return err({ code: 'access.denied' });
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
@@ -319,7 +329,10 @@ export async function approveTranslation(
     TranslationsFailure
   >(context.market, async () => {
     const key = await deps.translations.findKey(context.market, target.key);
-    if (key === null || key.state !== 'active') return err({ code: 'translations.key-not-found' });
+    // A key outside the account's surfaces is as unknown to it as one that does not exist.
+    if (key === null || key.state !== 'active' || !allowsKind(access, key.kind)) {
+      return err({ code: 'translations.key-not-found' });
+    }
     const existing = await deps.translations.find(context.market, target.language, target.key);
     if (existing === null) return err({ code: 'translations.key-not-found' });
     if (existing.version !== seen) return err({ code: 'translations.conflict' });
@@ -382,6 +395,7 @@ export async function approveTranslation(
     await deps.translations.noteChange(
       context.market,
       target.language,
+      surfaceOfKey(key.key),
       now,
       CATALOGUE_BATCH_WINDOW_MS,
     );
@@ -493,6 +507,9 @@ export async function listTranslations(
   const search = typeof input.search === 'string' ? input.search.trim() : '';
   const size = pageSize as number;
   const current = page as number;
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, entry.code)) return err({ code: 'access.denied' });
+  const { kinds } = access;
   return deps.unitOfWork.run<TranslationListView, TranslationsFailure>(
     context.market,
     async () => {
@@ -500,6 +517,7 @@ export async function listTranslations(
         deps.translations.listRows(context.market, {
           language: entry.code,
           viewer: adminId,
+          kinds,
           statuses,
           area: typeof input.area === 'string' ? input.area : null,
           mine: input.mine === true,
@@ -508,7 +526,7 @@ export async function listTranslations(
           offset: Math.min((current - 1) * size, Number.MAX_SAFE_INTEGER),
           limit: size,
         }),
-        deps.translations.areas(context.market, entry.code),
+        deps.translations.areas(context.market, entry.code, kinds),
       ]);
       return ok({
         language: entry.code,
@@ -531,7 +549,7 @@ export async function listTranslations(
 
 export interface LanguageCoverageView {
   readonly language: string;
-  /** Active keys of the site, its mails and its pages; the texts of the panels are not counted. */
+  /** Active keys of the counted kinds: the site, its mails and its pages unless others are named. */
   readonly total: number;
   readonly counts: StatusCounts;
   /** Whole percent of the active keys that are Reviewed (100 only when every key is). */
@@ -542,6 +560,7 @@ export interface LanguageCoverageView {
 export async function viewTranslationCoverage(
   deps: TranslationsDependencies,
   context: CallContext,
+  kinds: readonly KeyKind[] = SITE_KINDS,
 ): Promise<Result<readonly LanguageCoverageView[], TranslationsFailure>> {
   const defaultLanguage = deps.defaults.defaultLanguage(context.market);
   return deps.unitOfWork.run<readonly LanguageCoverageView[], TranslationsFailure>(
@@ -550,10 +569,7 @@ export async function viewTranslationCoverage(
       const added = (await deps.languages.list(context.market)).filter(
         (row) => row.language !== defaultLanguage,
       );
-      const { activeKeys, byLanguage } = await deps.translations.coverage(
-        context.market,
-        SITE_KINDS,
-      );
+      const { activeKeys, byLanguage } = await deps.translations.coverage(context.market, kinds);
       const views = added.map(({ language }): LanguageCoverageView => {
         const counts = emptyCounts();
         for (const [status, count] of byLanguage.get(language) ?? []) counts[status] = count;
@@ -734,8 +750,14 @@ export async function syncTranslationKeys(
           market,
           factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
         );
-        for (const language of taken) {
-          await deps.translations.noteChange(market, language, now, CATALOGUE_BATCH_WINDOW_MS);
+        for (const { language, surface } of taken) {
+          await deps.translations.noteChange(
+            market,
+            language,
+            surface,
+            now,
+            CATALOGUE_BATCH_WINDOW_MS,
+          );
         }
         return ok(plan);
       },
@@ -1001,6 +1023,7 @@ export async function readTranslationCatalogue(
       const version = await deps.translations.settleVersion(
         context.market,
         language,
+        'site',
         deps.clock.now(),
         CATALOGUE_BATCH_WINDOW_MS,
       );
@@ -1025,6 +1048,7 @@ export async function readCatalogueVersion(
       const version = await deps.translations.settleVersion(
         context.market,
         language,
+        'site',
         deps.clock.now(),
         CATALOGUE_BATCH_WINDOW_MS,
       );

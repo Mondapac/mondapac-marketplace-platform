@@ -184,11 +184,16 @@ export class StoreHoursController {
   @Get()
   @ApiOperation({
     summary: "The store's weekly hours and special days",
-    description: 'Needs sellers.store-hours.view; approved sellers only.',
+    description:
+      'Needs sellers.store-hours.view; an approved seller, or one that waits with an application it ' +
+      'sent (ADR-0071, where the stack allows it).',
   })
   @ApiOkResponse({ type: StoreHoursBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'access.denied or access.seller-not-approved',
+  })
   @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'sellers.unavailable' })
   async get(
     @Call() context: CallContext,
@@ -217,7 +222,10 @@ export class StoreHoursController {
   @ApiOkResponse({ type: StoreHoursBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiConflictResponse({
     type: SellersErrorBody,
     description: 'conflict.stale (read and retry) or store-hours.switched-off',

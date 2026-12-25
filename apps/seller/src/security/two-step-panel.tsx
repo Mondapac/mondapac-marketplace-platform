@@ -51,9 +51,12 @@ function grouped(secret: string): string {
 export function TwoStepPanel({
   active,
   csrfToken,
+  beforeApproval = false,
 }: {
   readonly active: boolean;
   readonly csrfToken: string;
+  /** The seller waits for its approval: it can turn two-step on, the rest opens with the approval. */
+  readonly beforeApproval?: boolean;
 }) {
   const t = useTranslations('security');
   const router = useRouter();
@@ -371,7 +374,9 @@ export function TwoStepPanel({
           {t(active ? 'status.on' : 'status.off')}
         </p>
         <p className="text-fg-secondary">{t('intro')}</p>
-        {active ? (
+        {active && beforeApproval ? (
+          <p className="text-fg-secondary">{t('before-approval')}</p>
+        ) : active ? (
           <ActionRow>
             <Button type="button" variant="secondary" onClick={() => go({ kind: 'regenerate' })}>
               {t('action.new-codes')}

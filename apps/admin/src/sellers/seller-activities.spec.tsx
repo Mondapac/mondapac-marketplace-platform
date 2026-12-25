@@ -97,8 +97,14 @@ describe('SellerActivitiesCard', () => {
       mount(seller({ mainActivityId: null, extraActivityIds: [], requested: asked(A2, [A1]) }));
       expect(screen.getByText('Asked for by the seller')).toBeTruthy();
       expect(screen.getByText('Grocer')).toBeTruthy();
-      expect(screen.getByText(/only takes effect when you confirm it/)).toBeTruthy();
+      expect(screen.getByText(/takes effect when you approve the application/)).toBeTruthy();
       expect(call).not.toHaveBeenCalled();
+    });
+
+    it('promises nothing at approval when the seller already carries another set', () => {
+      mount(seller({ mainActivityId: A1, extraActivityIds: [], requested: asked(A2) }));
+      expect(screen.getByText(/takes effect only when you use it here/)).toBeTruthy();
+      expect(screen.queryByText(/takes effect when you approve/)).toBeNull();
     });
 
     it('hides the request once the seller carries exactly that set', () => {
@@ -118,7 +124,7 @@ describe('SellerActivitiesCard', () => {
         body: { mainActivityId: A2, extraActivityIds: [A1], changed: true },
       });
       mount(seller({ mainActivityId: null, extraActivityIds: [], requested: asked(A2, [A1]) }));
-      fireEvent.click(screen.getByRole('button', { name: 'Use this request' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use what the seller asked for' }));
       expect(screen.getByLabelText<HTMLInputElement>(/Reason for the change/).value).toBe(
         'Confirmed what the seller asked for at sign-up',
       );
@@ -139,7 +145,7 @@ describe('SellerActivitiesCard', () => {
     it('shows the request without the button to a viewer who cannot change activities', () => {
       mount(seller({ mainActivityId: null, extraActivityIds: [], requested: asked(A2) }), false);
       expect(screen.getByText('Asked for by the seller')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Use this request' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Use what the seller asked for' })).toBeNull();
     });
   });
 

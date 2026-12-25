@@ -23,6 +23,7 @@ import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-def
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryTranslations } from './testing/in-memory-translations';
+import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { ExportTranslations } from './use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from './use-cases/list-translation-file-parts.use-case';
@@ -178,6 +179,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       clock,
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
+      translators: fullTranslatorAccess,
     };
     addLanguage('fa');
     ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));

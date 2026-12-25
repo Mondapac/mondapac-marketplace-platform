@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { REVISION_AUTHOR_KINDS, WITHDRAW_CAUSES } from '../domain/revision-kinds';
+import { DRAFT_PARTS } from '../domain/seller-file';
 import { SELLER_STATUSES } from '../domain/seller-status';
 
 // The OpenAPI shapes of the seller's draft routes (sellers design 6.2). Requests never carry a
@@ -128,7 +129,7 @@ export class DraftSavedBody {
 
   @ApiProperty({
     type: [String],
-    enum: ['storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier', 'slug'],
+    enum: DRAFT_PARTS,
     description: 'The mandatory parts still missing, in the order of the form.',
   })
   missing!: readonly string[];
@@ -274,7 +275,7 @@ export class MyFileBody {
 
   @ApiProperty({
     type: [String],
-    enum: ['storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier', 'slug'],
+    enum: DRAFT_PARTS,
   })
   missing!: readonly string[];
 

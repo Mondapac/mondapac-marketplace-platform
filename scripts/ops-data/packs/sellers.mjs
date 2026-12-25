@@ -4,7 +4,7 @@
 // approved store gets its About text, logo and minimum order, and its stock location's address.
 // Sellers in the other states stop where the scenario says: in review, rejected, suspended after
 // approval, or a draft file never submitted. A rerun creates only what is missing.
-import { Session, mailLink, setMainActivity, sleep } from '../lib.mjs';
+import { approvalActivities, chooseMainActivity, mailLink, Session, sleep } from '../lib.mjs';
 import { logo } from '../media.mjs';
 import { settle, write } from './requests.mjs';
 
@@ -54,7 +54,7 @@ async function signedUp(seller, password, market) {
   return again;
 }
 
-async function fillFile(session, seller, scenario) {
+async function fillFile(admin, session, seller, scenario) {
   await waitFor(
     `${seller.key}: the seller file`,
     async () => (await session.get('/sellers/my-file')).status === 200,
@@ -72,6 +72,10 @@ async function fillFile(session, seller, scenario) {
   });
   await session.ok('PUT', '/sellers/my-file/slug', { slug: seller.slug });
   await session.ok('PUT', '/sellers/my-file/identifier', { identifier: seller.abn });
+  await chooseMainActivity(admin, session, scenario.locale, {
+    activities: scenario.activities,
+    code: seller.activity,
+  });
   const submitted = await session.post('/sellers/my-file/submit', {});
   if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
     throw new Error(
@@ -98,10 +102,14 @@ async function decide(admin, reviewer, seller, scenario, state, log) {
       `reject ${seller.key}`,
     );
   } else {
-    await setMainActivity(admin, state.admin.secret, row.sellerId, scenario.locale, {
-      activities: scenario.activities,
-      code: seller.activity,
-    });
+    const activities = await approvalActivities(
+      admin,
+      state.admin.secret,
+      row.sellerId,
+      revisionId,
+      scenario.locale,
+      { activities: scenario.activities, code: seller.activity },
+    );
     await admin.ok('PUT', `/sellers/admin/${row.sellerId}/review/manual-register-check`, {
       revisionId,
       observedOutcome: 'active',
@@ -110,7 +118,7 @@ async function decide(admin, reviewer, seller, scenario, state, log) {
       admin,
       'POST',
       `/sellers/admin/${row.sellerId}/review/approve`,
-      { revisionId },
+      { revisionId, ...activities },
       pending,
       `approve ${seller.key}`,
     );
@@ -191,7 +199,7 @@ export async function sellersPack({ admin, reviewer, scenario, state, save, pass
     let { session, access } = await signedUp(seller, password, market);
     if (access !== 'approved') {
       if (done === undefined || done.state === 'signed-up') {
-        await fillFile(session, seller, scenario);
+        await fillFile(admin, session, seller, scenario);
         state.sellers[seller.key] = { sellerId: null, state: 'signed-up' };
         save();
       }

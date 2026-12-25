@@ -68,7 +68,12 @@ import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
 import { cardSetup, storefrontApiConfig, storefrontHostFor } from './config.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
-import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts';
+import {
+  callSellerSignUp,
+  signUpRulesOf,
+  type SellerSignUpCall,
+  type SellerSignUpRules,
+} from './seller-sign-up-api.ts';
 import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
 import type { ContactInput } from '../help/contact-rules.ts';
 import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
@@ -1092,24 +1097,41 @@ export function storefrontIsLive(): boolean {
   return storefrontApiConfig() !== null;
 }
 
-/** The seller password's length rule, checked again when the form is sent (sample, FE-097). */
-export function sellerPasswordRule(): { readonly min: number; readonly max: number } {
-  const { passwordMinLength: min, passwordMaxLength: max } = SAMPLE_SELLER_SIGN_UP;
-  return { min, max };
+/**
+ * The request Market's sign-up switch and form rules (`GET identity/seller/sign-up`), read each
+ * time: a closed switch shows at once. Sample while API_BASE_URL is empty; null when the read
+ * fails or its answer is not understood.
+ */
+export async function loadSellerSignUpRules(): Promise<SellerSignUpRules | null> {
+  const read = await apiGet<unknown>('identity/seller/sign-up');
+  if (read.kind === 'ok') return signUpRulesOf(read.body);
+  if (read.kind !== 'off') return null;
+  const { open, passwordMinLength, passwordMaxLength, businessIdentifier } = SAMPLE_SELLER_SIGN_UP;
+  return { open, password: { min: passwordMinLength, max: passwordMaxLength }, businessIdentifier };
 }
 
 /**
- * The sell page's Market values: password rule, area, business identifier, seller sign-in page.
- * With API_BASE_URL set, the sign-in page is the request Market's from SELLER_SIGN_IN_URLS and the
- * area is the open delivery areas' names; the rest stays sample until the storefront reads the Market config.
+ * The sell page's Market values: whether sign-up is open, the password rule, the area, the
+ * business number's kind and the seller sign-in page. With API_BASE_URL set, the switch and the
+ * rules come from identity (a failed read is a closed sign-up, never a form that cannot work), the
+ * sign-in page is the request Market's from SELLER_SIGN_IN_URLS and the area is the open delivery
+ * areas' names.
  */
 export async function loadSellerSignUp(): Promise<SellerSignUpSetup> {
   if (storefrontApiConfig() === null) return SAMPLE_SELLER_SIGN_UP;
-  const [sellerSignInUrl, serviceArea] = await Promise.all([
+  const [rules, sellerSignInUrl, serviceArea] = await Promise.all([
+    loadSellerSignUpRules(),
     loadSellerSignInUrl(),
     loadOpenAreaNames(),
   ]);
-  return { ...SAMPLE_SELLER_SIGN_UP, sellerSignInUrl, serviceArea };
+  return {
+    open: rules?.open ?? false,
+    passwordMinLength: rules?.password.min ?? SAMPLE_SELLER_SIGN_UP.passwordMinLength,
+    passwordMaxLength: rules?.password.max ?? SAMPLE_SELLER_SIGN_UP.passwordMaxLength,
+    businessIdentifier: rules?.businessIdentifier ?? null,
+    sellerSignInUrl,
+    serviceArea,
+  };
 }
 
 /** The seller sign-in page of the request's Market (SELLER_SIGN_IN_URLS), else the sample one. */
@@ -1144,18 +1166,17 @@ async function sellerSignUpCall(route: string): Promise<SellerSignUpCall | null>
  * without the address. In a Market whose storefront origin is not set yet (AU until D2) the API
  * refuses, so the page answers failed.
  */
-export async function submitSellerSignUp(input: {
-  readonly name: string;
-  readonly email: string;
-  readonly password: string;
-}): Promise<SellerSignUpAnswer> {
+export async function submitSellerSignUp(
+  input: { readonly name: string; readonly email: string; readonly password: string },
+  passwordMax: number,
+): Promise<SellerSignUpAnswer> {
   const call = await sellerSignUpCall('sign-up');
   if (call === null) return { kind: 'failed' };
   return callSellerSignUp(
     call,
     'sign-up',
     { displayName: input.name, email: input.email, password: input.password },
-    { typed: input.password, maxLength: SAMPLE_SELLER_SIGN_UP.passwordMaxLength },
+    { typed: input.password, maxLength: passwordMax },
   );
 }
 

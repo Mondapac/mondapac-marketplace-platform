@@ -12314,6 +12314,12 @@ button.login {
 .sg-card .ac-fld.bad input:focus-visible {
   outline-color: var(--sf-error);
 }
+.sg-tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .sg-card .btn {
   width: 100%;
   min-height: 48px;

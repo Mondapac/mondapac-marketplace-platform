@@ -192,6 +192,26 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".
 
+## The choice of activities is mandatory, and the reason of a rejection (seller sign-up PR 0.2, 2026-12-25)
+
+- The draft part `activity` (the seller's own choice, `seller_activity_requests`) is mandatory for a first
+  application: the setup page and the review page say "Missing", and a submission answers `file.incomplete`.
+  An application already waiting is not touched and can be approved.
+- Approving assigns what the seller asked for in the same step, when the reviewer's page showed exactly that
+  set (`requestedActivities`); no extra code. Changing the set still asks for one. With no set the
+  Approval line says so before the button is pressed, and the approval is refused.
+- The setup page shows the Owner the reason of a rejection as plain text, from `identity/seller/status`. The
+  page reads it for a rejected seller only; staff get no reason from the API. It is never logged.
+- **Before deploy.** The list of business activities of every Market that takes sellers needs at least one
+  active activity (admin panel, Business activities), or nobody of that Market can submit. Check:
+  `SELECT market_id, count(*) FROM catalog.business_activities WHERE status = 'active' GROUP BY 1`.
+- **Deploy order.** API and worker, then the panels: an older API refuses `requestedActivities` with 400. In
+  between, the older admin panel approves as before (set the activities first). The migration only recomputes
+  `draft_complete` and may run before the API; an older API node that saves a draft writes the old value,
+  which the next save corrects.
+- The data loaders (`scripts/ops-data`, `scripts/demo-seed`) create the activities first and choose one for
+  each seller before they submit.
+
 ## The Australian Business Register adapter `abr` (seller sign-up PR 2.1, slice 4b, 2026-12-25)
 
 - `infrastructure/register-lookups/abr.ts` asks ABN Lookup's JSON service by ABN: one GET to a host
@@ -233,3 +253,27 @@ Nothing is decrypted and the index does not leave the module. Revisions that wer
 `sameOwner` (use case `sellers.same-owner`, rule `system`; PR 3.6) opens the approved revisions of both shops
 and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
 answer leaves the module; what was opened is never returned, logged or audited.
+
+## Preparing the store before approval (ADR-0071 decision 2; seller sign-up PR 3.1a, 2026-12-25)
+
+- **The contract.** `SellersFacade.draftingEligibility(context)` answers `approved`, `drafting` or `closed` for
+  the acting seller only, and `closed` on any fault. Inside sellers the same rule is `draftingStandingOf`, which
+  also says why it is closed: the refusal is the gate's own `access.seller-not-approved` or `access.denied`, and
+  a read that failed is `sellers.unavailable`. It is not `sellingEligibility`, which does not change.
+- **What it opens.** The opening hours (read, save), the Store profile page (read, save), the logo and the
+  seller's own preview of it. A waiting seller may not send the banner, alone or inside the page's save. The
+  About-only save, the image removal route, the claim terms, the history, the minimum order, the allergens
+  and the store status keep `whenSellerNotApproved: 'deny'`.
+- **The list.** `apps/api/test/contracts/drafting-use-cases.json` names every use case that asks the contract. A
+  use case that starts or stops asking it fails `drafting-use-cases.contract.spec.ts`; each one is run in every
+  state of the seller, on both Market fixtures, in `application/drafting/drafting-eligibility.spec.ts`. PR 3.1b and
+  3.1c add their names to the same file and run their own use cases as pending, rejected and suspended in a
+  spec of their own module. They ask through their own port, whose method is also called `draftingEligibility`:
+  that name is what the contract test looks for in a use case.
+- **The zone.** A waiting seller's hours are in the zone of the application it sent last (`ownZoneOf`). Every
+  other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
+  approval, and are simply there after it.
+- **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
+  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
+- **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
+  API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).

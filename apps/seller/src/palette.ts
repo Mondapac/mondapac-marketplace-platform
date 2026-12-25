@@ -39,8 +39,8 @@ const accountPages: readonly PaletteSettingsPage[] = [
   },
 ];
 
-/** Before approval, Security is not offered (as in the account menu). */
-const unapprovedAccountPages = accountPages.filter((page) => page.id !== 'account-security');
+/** A rejected seller is not offered Security, a waiting one is (as in the account menu). */
+const rejectedAccountPages = accountPages.filter((page) => page.id !== 'account-security');
 
 const settingsPages: readonly PaletteSettingsPage[] = [
   ...settingsGroups.flatMap((group) =>
@@ -95,7 +95,11 @@ export function sellerPaletteEntries(
     label,
     permissionKeys,
     navItems: sellerNavItems(accessState, permissionKeys),
-    settingsPages: approved ? settingsPages : unapprovedAccountPages,
+    settingsPages: approved
+      ? settingsPages
+      : accessState === 'rejected'
+        ? rejectedAccountPages
+        : accountPages,
     settings: approved ? settingEntries : [],
     actions: approved ? sellerActions : [],
     groupLabelKeys: Object.fromEntries((sellerNav.groups ?? []).map((g) => [g.id, g.labelKey])),

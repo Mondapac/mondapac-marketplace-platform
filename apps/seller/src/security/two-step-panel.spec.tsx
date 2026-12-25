@@ -13,9 +13,9 @@ import { TwoStepPanel } from './two-step-panel.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);
-const panel = (active: boolean) => (
+const panel = (active: boolean, beforeApproval = false) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    <TwoStepPanel active={active} csrfToken="csrf-1" />
+    <TwoStepPanel active={active} csrfToken="csrf-1" beforeApproval={beforeApproval} />
   </NextIntlClientProvider>
 );
 const type = (label: string, value: string) =>
@@ -108,6 +108,15 @@ describe('TwoStepPanel', () => {
       'Setup timed out. Enter your password to start again.',
     );
     expect(screen.getByLabelText('Password')).toBeTruthy();
+  });
+
+  it('before the approval turns on, and leaves turning off and new codes for later', () => {
+    const { rerender } = render(panel(false, true));
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+    rerender(panel(true, true));
+    expect(screen.getByRole('status').textContent).toBe('Two-step verification is on.');
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.getByText(/after we approve your store/)).toBeTruthy();
   });
 
   it('turns two-step off with a code, and refreshes the page', async () => {

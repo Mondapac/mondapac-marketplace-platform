@@ -3,7 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import { PreparingPage } from '../../../src/server/preparing-page.tsx';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
 import { serverGet } from '../../../src/server/server-fetch.ts';
-import type { MyActivities } from '../../../src/setup/types.ts';
 import { loadSetupPage } from '../../../src/server/setup-page.ts';
 import { SetupHub } from '../../../src/setup/setup-hub.tsx';
 import { CERTIFICATE_VIEW_PERMISSION } from '../../../src/certificates/types.ts';
@@ -14,24 +13,24 @@ export async function generateMetadata() {
 }
 
 export default async function AccountSetupPage() {
-  const [page, mine] = await Promise.all([
-    loadSetupPage(),
-    serverGet<MyActivities>('sellers/my-file/activities'),
-  ]);
+  const page = await loadSetupPage();
   const t = await getTranslations();
   if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
   if (page.kind !== 'ok') {
     return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
   }
+  // A rejected seller reads why. The API sends the reason to the Seller Owner only; when it cannot
+  // be read the page stays as it is, for the mail holds the reason too.
+  const status =
+    page.session.sellerAccessState === 'rejected'
+      ? await serverGet<{ readonly reason: string | null }>('identity/seller/status')
+      : null;
   return (
     <SellerShell session={page.session} activeId="s_setup" title={t('sellers.account.title')}>
       <SetupHub
         file={page.file}
         csrfToken={page.session.csrfToken}
-        activityChosen={
-          mine.kind === 'ok' &&
-          (mine.body.requested !== null || mine.body.assigned.mainActivityId !== null)
-        }
+        rejectionReason={status?.kind === 'ok' ? (status.body.reason ?? null) : null}
         certificates={page.session.permissionKeys.includes(CERTIFICATE_VIEW_PERMISSION)}
       />
     </SellerShell>

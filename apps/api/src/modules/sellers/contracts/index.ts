@@ -71,6 +71,7 @@ export {
   type AllowedProductTypesOf,
   type BuyerPickupAddress,
   type CarrierPickup,
+  type DraftingEligibility,
   type OfferReviewFlagOf,
   type OfferReviewFlagsOf,
   type ReviewerBusinessDetails,
