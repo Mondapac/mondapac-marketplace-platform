@@ -1288,8 +1288,17 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             capMinor: 1500n,
             minSpendMinor: null,
             endsAt: START,
+            sellerId: SELLER,
+            store: { name: 'Sample Bakery', slug: 'sample-bakery', logo: null },
           },
         ],
+        canAddCode: true,
+        firstOrder: {
+          reward: { kind: 'fixed', amount: { amount: 800n, currency: 'AUD' } },
+          cap: null,
+          minSpend: { amount: 3000n, currency: 'AUD' },
+          currency: 'AUD',
+        },
       });
       const mine = await http()
         .get('/promotions/coupons/mine')
@@ -1304,8 +1313,17 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             capMinor: '1500',
             minSpendMinor: null,
             endsAt: START.toString(),
+            // Public fields only: no seller id, no logo reference.
+            store: { name: 'Sample Bakery', slug: 'sample-bakery' },
           },
         ],
+        canAddCode: true,
+        firstOrder: {
+          reward: { kind: 'FIXED', bps: null, amountMinor: '800' },
+          currency: 'AUD',
+          capMinor: null,
+          minSpendMinor: '3000',
+        },
       });
       expect(actors.at(-1)).toBe('customer');
     });

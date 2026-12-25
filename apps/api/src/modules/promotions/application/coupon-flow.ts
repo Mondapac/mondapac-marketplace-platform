@@ -435,6 +435,8 @@ export interface MyCoupon {
   readonly uses: number;
   /** Good for some goods or some shops only. */
   readonly limitedItems: boolean;
+  /** The one shop it is good at: the seller whose it is, or the only one it names. */
+  readonly sellerId: Id<'Seller'> | null;
 }
 
 /** Whether the promotion gives anything now: not paused, started, in its hours, its money allowed. */
@@ -571,6 +573,9 @@ export async function myCouponsOf(
         maxUses: item.maxUses,
         uses: item.uses,
         limitedItems: isLimited(promotion),
+        sellerId:
+          promotion.ownerSellerId ??
+          (promotion.sellerIds.length === 1 ? promotion.sellerIds[0]! : null),
       },
     ];
   });

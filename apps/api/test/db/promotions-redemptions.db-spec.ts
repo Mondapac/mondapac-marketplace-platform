@@ -217,6 +217,11 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
 
   const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
     new type(gate, deps);
+  const makeMyCoupons = () =>
+    new ListMyCoupons(gate, {
+      ...deps,
+      publicStores: { storesOf: () => Promise.resolve(new Map()) },
+    });
   const facade = () =>
     new PromotionsFacadeImplementation(
       make(QuoteDiscounts),
@@ -673,7 +678,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       return result.value;
     };
     const listed = async (accountId: Id<'Account'>) => {
-      const result = await make(ListMyCoupons).execute(as(accountId), {});
+      const result = await makeMyCoupons().execute(as(accountId), {});
       if (!result.ok) throw new Error('list failed');
       return result.value.coupons;
     };

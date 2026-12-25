@@ -194,7 +194,7 @@
       "stores": "My stores",
       "reviews": "Reviews",
       "notifications": "Notifications",
-      "club": "Mondapac Club"
+      "rewards": "Rewards"
     },
     "log-out": "Log out",
     "back": {
@@ -215,7 +215,8 @@
       "notifications": "Notifications",
       "credit": "Store credit",
       "food": "Food preferences",
-      "club": "Mondapac Club"
+      "club": "Mondapac Club",
+      "rewards": "Rewards"
     },
     "auth": {
       "log-in": "Log in",
@@ -769,7 +770,7 @@
         "help": "Help",
         "credit": "Credit {amount}",
         "credit-plain": "Store credit",
-        "club": "Mondapac Club"
+        "rewards": "Rewards"
       },
       "in-progress-count": "{count, plural, one {# delivery or pickup in progress} other {# deliveries and pickups in progress}}",
       "previous": "Previous: {section}",
@@ -865,6 +866,68 @@
         "refund": "A refund is taken off your progress. A mistake by a seller or the delivery never takes away a level you already have.",
         "end": "When a level ends, we look at the {count, plural, one {last day} other {last # days}} again and your level stays, goes up or goes down."
       }
+    },
+    "rewards": {
+      "loading": "Loading your rewards…",
+      "retry": "Try again",
+      "your-rewards": "Your rewards",
+      "store-credit": "Store credit",
+      "coupons-count": "Coupons",
+      "credit-ends": "{amount} ends {day}",
+      "credit-not-yet": "You can’t use store credit at checkout yet.",
+      "credit-paused": "Store credit is paused right now. Your balance is safe.",
+      "credit-failed": "We can’t show your store credit right now.",
+      "ends-in-count": "{days, plural, =0 {{count} ending today} =1 {{count} ending tomorrow} other {{count} ending in # days}}",
+      "next": "Your best next step",
+      "save-at": "Save {value} at {store}",
+      "save": "Save {value}",
+      "ends-soon": "{days, plural, =0 {This coupon ends today.} =1 {This coupon ends tomorrow.} other {This coupon ends in # days.}}",
+      "needs": "You need an order of {amount} or more.",
+      "shop-at": "Shop at {store}",
+      "use-this": "Use this coupon",
+      "use-credit": "Use {amount} of store credit",
+      "credit-ends-soon": "{days, plural, =0 {It ends today.} =1 {It ends tomorrow.} other {It ends in # days.}}",
+      "start": "Start shopping",
+      "welcome": "Welcome to Rewards",
+      "first-order": "{value} off your first order",
+      "first-order-cap": "{value} off your first order, up to {cap}",
+      "first-order-from": "It comes off by itself when you spend {amount} or more. You do not need a code.",
+      "first-order-any": "It comes off by itself. You do not need a code.",
+      "welcome-body": "Your coupons and store credit show here.",
+      "coupons-title": "Coupons and vouchers",
+      "enter-code": "Enter a code",
+      "add": "Add",
+      "adding": "Adding…",
+      "add-empty": "Enter a code first.",
+      "added": "{coupon} is now in your coupons.",
+      "add-failed": "We could not add the code. Try again.",
+      "no-saving": "This code can’t be used right now.",
+      "coupons-failed": "We can’t show your coupons right now.",
+      "none": "You have no coupons ready to use.",
+      "one-per-order": "One coupon or code per order. A new choice replaces the one before.",
+      "value": "{value} <small>off</small>",
+      "coupon": "Coupon",
+      "some-items": "Selected items only",
+      "orders-over": "Orders of {amount} or more",
+      "up-to": "Up to {amount}",
+      "uses": "{used} of {all} used",
+      "ends-in": "{days, plural, =0 {Ends today} =1 {Ends tomorrow} other {Ends in # days}}",
+      "ends": "Ends {day}",
+      "ended-day": "Ended {day}",
+      "ended": "Ended",
+      "used": "Used",
+      "held": "In an unpaid order",
+      "chosen": "Chosen for your next order",
+      "use": "Use",
+      "use-named": "Use {coupon}",
+      "see-all": "See all {count} coupons",
+      "fewer": "Show fewer",
+      "see-past": "Used and ended ({count})",
+      "benefits": "Your {plan} benefits",
+      "club-details": "Club details",
+      "loading-credit": "Loading your store credit…",
+      "added-unread": "The code is in your coupons. We can’t show it right now. Open this page again in a moment.",
+      "loading-coupons": "Loading your coupons…"
     }
   },
   "review-policy": {
@@ -2601,7 +2664,8 @@
       "unavailable-product": "{name} is no longer sold on {store}. See similar products from local sellers.",
       "closed-store": "{name} is not taking orders on {store} right now.",
       "account-stores": "The stores you follow on {store}.",
-      "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one."
+      "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one.",
+      "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits."
     }
   },
   "areas": {

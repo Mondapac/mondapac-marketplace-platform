@@ -991,6 +991,34 @@ site page yet.
   coupon of it; a code paid by a seller can show.
 - **Deploy.** The API before the site. An older API sends no `coupons` and the site then shows no list.
 
+## The Rewards page (marketing phase 1, PR 1.5, 2026-12-25)
+
+`/account/rewards` on the buyer site (`apps/web/src/account/rewards`): the club level while the club is on,
+store credit, coupons and added codes with the code box, and one next step. No migration, no permission.
+
+- **What it reads.** `GET promotions/coupons/mine`, `GET wallet/me` and `GET memberships/me/club`, each on its
+  own: one that fails says so and is tried again alone, and an unknown number is never a zero. A part that is
+  off, or not built yet (points, invites, savings, history), is not on the page.
+- **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
+  `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
+- **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
+  ruling confirmed, enough of the month's budget left for all of it, no earlier order of theirs holding it (an unpaid one
+  does), and the customer known to have never ordered. Anything that cannot be read is `null`. It is automatic, so it is never listed as a coupon.
+- **Add** takes no use of the code. The added coupon stands first; a refusal is written under the box and the
+  code stays in it. A code added before that is used up or ended is refused in words too. **Use** chooses the coupon for the next order (it takes the place of the one before) and
+  goes to the cart, or with an empty cart to the coupon's shop, else to `/offers`.
+- **The next step** has the first rule only: what ends first within seven days. The page picks it from the
+  answers above (`next-step.ts`; FE-20261225-rewards-next-step-server).
+- **Store credit at checkout.** `CREDIT_SPENDS_AT_CHECKOUT` (`apps/web/src/account/wallet-api.ts`) is false until
+  PR 3.1. Turning it on removes the line "You can't use store credit at checkout yet." and lets the next step
+  advise credit that ends soon.
+- **The menu.** Rewards has the place of Mondapac Club, with the club on or off. `/account/club` and
+  `/account/credit` keep their addresses and mark Rewards in the menu.
+- **While `gstRulingConfirmed` is false** a buyer sees only coupons that a seller pays for, and no first-order
+  discount.
+- **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
+  cannot show the coupons.
+
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 
 - A promotion is for any product, or for one kind of goods: products, categories (50 at most),

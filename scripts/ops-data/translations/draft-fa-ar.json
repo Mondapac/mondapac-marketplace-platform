@@ -3993,9 +3993,7 @@
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "بازگشت به پرداخت"],
       ["checkout.dismiss", "48845bff334a", "بستن"],
-      ["account.nav.club", "4d49b5fe5e44", "باشگاه Mondapac"],
       ["account.titles.club", "4d49b5fe5e44", "باشگاه Mondapac"],
-      ["account.you.buttons.club", "4d49b5fe5e44", "باشگاه Mondapac"],
       [
         "seo.descriptions.account-club",
         "53985a4418c3",
@@ -4076,7 +4074,131 @@
         "account.club.rules.end",
         "ddc8cf8f2529",
         "وقتی یک سطح تمام می‌شود، خریدهای {count, plural, one {# روز} other {# روز}} گذشته را دوباره می‌بینیم و سطح شما می‌ماند، بالا می‌رود یا پایین می‌آید."
-      ]
+      ],
+      ["account.nav.rewards", "59afe47d9d37", "مزایای من"],
+      ["account.titles.rewards", "59afe47d9d37", "مزایای من"],
+      ["account.you.buttons.rewards", "59afe47d9d37", "مزایای من"],
+      [
+        "seo.descriptions.account-rewards",
+        "5c640b945c83",
+        "مزایای شما در {store}: کوپن‌ها، اعتبار فروشگاهی و مزایای باشگاه."
+      ],
+      ["account.rewards.loading", "26d4bad8aa5e", "مزایای شما بار می‌شود…"],
+      ["account.rewards.retry", "d8b8392e2c54", "تلاش دوباره"],
+      ["account.rewards.your-rewards", "5454d54ef15f", "مزایای شما"],
+      ["account.rewards.store-credit", "53c7548e8a05", "اعتبار فروشگاهی"],
+      ["account.rewards.coupons-count", "3f7fc68df107", "کوپن‌ها"],
+      ["account.rewards.credit-ends", "4aea76b723d9", "{amount} تا {day}"],
+      [
+        "account.rewards.credit-not-yet",
+        "338f53d47f8a",
+        "هنوز نمی‌توانید اعتبار فروشگاهی را در پرداخت خرج کنید."
+      ],
+      [
+        "account.rewards.credit-paused",
+        "bac4b9679356",
+        "اعتبار فروشگاهی اکنون متوقف است. موجودی شما محفوظ است."
+      ],
+      [
+        "account.rewards.credit-failed",
+        "8bb0f97e2e12",
+        "اکنون نمی‌توانیم اعتبار فروشگاهی شما را نشان دهیم."
+      ],
+      ["account.rewards.loading-credit", "527638498e19", "اعتبار فروشگاهی شما بار می‌شود…"],
+      [
+        "account.rewards.ends-in-count",
+        "67e74b0067da",
+        "{days, plural, =0 {{count} کوپن امروز تمام می‌شود} =1 {{count} کوپن فردا تمام می‌شود} one {{count} کوپن # روز دیگر تمام می‌شود} other {{count} کوپن # روز دیگر تمام می‌شود}}"
+      ],
+      ["account.rewards.next", "26f97a8c3d17", "بهترین قدم بعدی شما"],
+      ["account.rewards.save-at", "5bed08e7fb4c", "{value} تخفیف در {store}"],
+      ["account.rewards.save", "4c2370bab0a4", "{value} تخفیف"],
+      [
+        "account.rewards.ends-soon",
+        "34918c36d0ba",
+        "{days, plural, =0 {این کوپن امروز تمام می‌شود.} =1 {این کوپن فردا تمام می‌شود.} one {این کوپن # روز دیگر تمام می‌شود.} other {این کوپن # روز دیگر تمام می‌شود.}}"
+      ],
+      ["account.rewards.needs", "2157ced27ae9", "به سفارشی {amount} یا بیشتر نیاز دارید."],
+      ["account.rewards.shop-at", "a843498ffa94", "خرید از {store}"],
+      ["account.rewards.use-this", "6d4e8a586a3e", "استفاده از این کوپن"],
+      ["account.rewards.use-credit", "844e1ef7b38d", "{amount} اعتبار فروشگاهی را خرج کنید"],
+      [
+        "account.rewards.credit-ends-soon",
+        "78651d3283b5",
+        "{days, plural, =0 {امروز تمام می‌شود.} =1 {فردا تمام می‌شود.} one {# روز دیگر تمام می‌شود.} other {# روز دیگر تمام می‌شود.}}"
+      ],
+      ["account.rewards.start", "f393770e76f3", "شروع خرید"],
+      ["account.rewards.welcome", "18eac5bc0815", "به بخش مزایا خوش آمدید"],
+      ["account.rewards.first-order", "44fc4814b7aa", "{value} تخفیف برای اولین سفارش شما"],
+      [
+        "account.rewards.first-order-cap",
+        "6f00cd6bd1dc",
+        "{value} تخفیف برای اولین سفارش شما، تا {cap}"
+      ],
+      [
+        "account.rewards.first-order-from",
+        "8b0207b82c25",
+        "وقتی {amount} یا بیشتر خرید کنید، خودش کم می‌شود. به کد نیاز ندارید."
+      ],
+      ["account.rewards.first-order-any", "b6f1c478c22c", "خودش کم می‌شود. به کد نیاز ندارید."],
+      [
+        "account.rewards.welcome-body",
+        "ee28ef4aeaca",
+        "کوپن‌ها و اعتبار فروشگاهی شما اینجا دیده می‌شوند."
+      ],
+      ["account.rewards.coupons-title", "92c4c2508eb0", "کوپن‌ها و ووچرها"],
+      ["account.rewards.enter-code", "954e327b6dc2", "کد را وارد کنید"],
+      ["account.rewards.add", "9fd728c66c9a", "افزودن"],
+      ["account.rewards.adding", "c6de6f45c827", "در حال افزودن…"],
+      ["account.rewards.add-empty", "53709607e7a6", "اول یک کد وارد کنید."],
+      ["account.rewards.added", "7d8569df4b96", "{coupon} به کوپن‌های شما اضافه شد."],
+      [
+        "account.rewards.add-failed",
+        "67646a017697",
+        "نتوانستیم کد را اضافه کنیم. دوباره تلاش کنید."
+      ],
+      ["account.rewards.no-saving", "5535f3852d0c", "اکنون نمی‌توان از این کد استفاده کرد."],
+      [
+        "account.rewards.coupons-failed",
+        "a3fb83639a27",
+        "اکنون نمی‌توانیم کوپن‌های شما را نشان دهیم."
+      ],
+      [
+        "account.rewards.added-unread",
+        "755c1dc72d70",
+        "کد در کوپن‌های شماست. الان نمی‌توانیم آن را نشان دهیم. کمی بعد این صفحه را دوباره باز کنید."
+      ],
+      ["account.rewards.loading-coupons", "cc7ca0ec8b79", "در حال خواندن کوپن‌ها…"],
+      ["account.rewards.none", "e908e38665f0", "کوپن آماده‌ای ندارید."],
+      [
+        "account.rewards.one-per-order",
+        "4f4cc2889fcf",
+        "برای هر سفارش یک کوپن یا کد. انتخاب تازه جای قبلی را می‌گیرد."
+      ],
+      ["account.rewards.value", "4f30b6ef2642", "{value} <small>تخفیف</small>"],
+      ["account.rewards.coupon", "152428da2871", "کوپن"],
+      ["account.rewards.some-items", "5de621d71f3c", "فقط برای کالاهای انتخاب‌شده"],
+      ["account.rewards.orders-over", "ec2ffbc96ad6", "سفارش {amount} یا بیشتر"],
+      ["account.rewards.up-to", "7652c992b14f", "تا {amount}"],
+      ["account.rewards.uses", "c8c3658ed669", "{used} بار از {all} بار"],
+      [
+        "account.rewards.ends-in",
+        "f3edf7f01b8f",
+        "{days, plural, =0 {امروز تمام می‌شود} =1 {فردا تمام می‌شود} one {# روز مانده} other {# روز مانده}}"
+      ],
+      ["account.rewards.ends", "957c3980373c", "تا {day}"],
+      ["account.rewards.ended-day", "d3bf2cbba629", "{day} تمام شد"],
+      ["account.rewards.ended", "7cdc804e6996", "تمام شد"],
+      ["account.rewards.used", "ae7d8dfac9ff", "استفاده شد"],
+      ["account.rewards.held", "9ac574115d01", "در سفارشی پرداخت‌نشده"],
+      ["account.rewards.chosen", "8dbd5f569877", "برای سفارش بعدی انتخاب شد"],
+      ["account.rewards.use", "c36d819e7bc6", "استفاده"],
+      ["account.rewards.use-named", "2149f88ff530", "استفاده از {coupon}"],
+      ["account.rewards.see-all", "e1bfb339b2b2", "دیدن هر {count} کوپن"],
+      ["account.rewards.fewer", "255beb6510e7", "نمایش کمتر"],
+      ["account.rewards.see-past", "b66044f84d47", "استفاده‌شده و تمام‌شده ({count})"],
+      ["account.rewards.benefits", "f6275e0d32ce", "مزایای سطح {plan}"],
+      ["account.rewards.club-details", "026ec30046b0", "جزئیات باشگاه"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -7767,9 +7889,7 @@
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "العودة إلى الدفع"],
       ["checkout.dismiss", "48845bff334a", "إغلاق"],
-      ["account.nav.club", "4d49b5fe5e44", "نادي Mondapac"],
       ["account.titles.club", "4d49b5fe5e44", "نادي Mondapac"],
-      ["account.you.buttons.club", "4d49b5fe5e44", "نادي Mondapac"],
       [
         "seo.descriptions.account-club",
         "53985a4418c3",
@@ -7854,7 +7974,111 @@
         "account.club.rules.end",
         "ddc8cf8f2529",
         "عند انتهاء المستوى نراجع آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
-      ]
+      ],
+      ["account.nav.rewards", "59afe47d9d37", "مكافآتي"],
+      ["account.titles.rewards", "59afe47d9d37", "مكافآتي"],
+      ["account.you.buttons.rewards", "59afe47d9d37", "مكافآتي"],
+      [
+        "seo.descriptions.account-rewards",
+        "5c640b945c83",
+        "مكافآتك في {store}: القسائم ورصيد المتجر ومزايا النادي."
+      ],
+      ["account.rewards.loading", "26d4bad8aa5e", "جارٍ تحميل مكافآتك…"],
+      ["account.rewards.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.rewards.your-rewards", "5454d54ef15f", "مكافآتك"],
+      ["account.rewards.store-credit", "53c7548e8a05", "رصيد المتجر"],
+      ["account.rewards.coupons-count", "3f7fc68df107", "القسائم"],
+      ["account.rewards.credit-ends", "4aea76b723d9", "ينتهي {amount} في {day}"],
+      [
+        "account.rewards.credit-not-yet",
+        "338f53d47f8a",
+        "لا يمكنك استخدام رصيد المتجر عند الدفع بعد."
+      ],
+      [
+        "account.rewards.credit-paused",
+        "bac4b9679356",
+        "رصيد المتجر متوقف مؤقتًا الآن. رصيدك محفوظ."
+      ],
+      ["account.rewards.credit-failed", "8bb0f97e2e12", "لا يمكننا عرض رصيد متجرك الآن."],
+      ["account.rewards.loading-credit", "527638498e19", "جارٍ تحميل رصيد متجرك…"],
+      [
+        "account.rewards.ends-in-count",
+        "67e74b0067da",
+        "{days, plural, =0 {{count} تنتهي اليوم} =1 {{count} تنتهي غدًا} zero {{count} تنتهي خلال # يوم} one {{count} تنتهي خلال # يوم} two {{count} تنتهي خلال يومين} few {{count} تنتهي خلال # أيام} many {{count} تنتهي خلال # يومًا} other {{count} تنتهي خلال # يوم}}"
+      ],
+      ["account.rewards.next", "26f97a8c3d17", "أفضل خطوة تالية لك"],
+      ["account.rewards.save-at", "5bed08e7fb4c", "وفّر {value} لدى {store}"],
+      ["account.rewards.save", "4c2370bab0a4", "وفّر {value}"],
+      [
+        "account.rewards.ends-soon",
+        "34918c36d0ba",
+        "{days, plural, =0 {تنتهي هذه القسيمة اليوم.} =1 {تنتهي هذه القسيمة غدًا.} zero {تنتهي هذه القسيمة خلال # يوم.} one {تنتهي هذه القسيمة خلال # يوم.} two {تنتهي هذه القسيمة خلال يومين.} few {تنتهي هذه القسيمة خلال # أيام.} many {تنتهي هذه القسيمة خلال # يومًا.} other {تنتهي هذه القسيمة خلال # يوم.}}"
+      ],
+      ["account.rewards.needs", "2157ced27ae9", "تحتاج إلى طلب بقيمة {amount} أو أكثر."],
+      ["account.rewards.shop-at", "a843498ffa94", "تسوّق من {store}"],
+      ["account.rewards.use-this", "6d4e8a586a3e", "استخدم هذه القسيمة"],
+      ["account.rewards.use-credit", "844e1ef7b38d", "استخدم {amount} من رصيد المتجر"],
+      [
+        "account.rewards.credit-ends-soon",
+        "78651d3283b5",
+        "{days, plural, =0 {ينتهي اليوم.} =1 {ينتهي غدًا.} zero {ينتهي خلال # يوم.} one {ينتهي خلال # يوم.} two {ينتهي خلال يومين.} few {ينتهي خلال # أيام.} many {ينتهي خلال # يومًا.} other {ينتهي خلال # يوم.}}"
+      ],
+      ["account.rewards.start", "f393770e76f3", "ابدأ التسوق"],
+      ["account.rewards.welcome", "18eac5bc0815", "مرحبًا بك في المكافآت"],
+      ["account.rewards.first-order", "44fc4814b7aa", "خصم {value} على طلبك الأول"],
+      ["account.rewards.first-order-cap", "6f00cd6bd1dc", "خصم {value} على طلبك الأول، حتى {cap}"],
+      [
+        "account.rewards.first-order-from",
+        "8b0207b82c25",
+        "يُخصم تلقائيًا عندما تنفق {amount} أو أكثر. لا تحتاج إلى رمز."
+      ],
+      ["account.rewards.first-order-any", "b6f1c478c22c", "يُخصم تلقائيًا. لا تحتاج إلى رمز."],
+      ["account.rewards.welcome-body", "ee28ef4aeaca", "تظهر هنا قسائمك ورصيد متجرك."],
+      ["account.rewards.coupons-title", "92c4c2508eb0", "القسائم والكوبونات"],
+      ["account.rewards.enter-code", "954e327b6dc2", "أدخل رمزًا"],
+      ["account.rewards.add", "9fd728c66c9a", "إضافة"],
+      ["account.rewards.adding", "c6de6f45c827", "جارٍ الإضافة…"],
+      ["account.rewards.add-empty", "53709607e7a6", "أدخل رمزًا أولًا."],
+      ["account.rewards.added", "7d8569df4b96", "أُضيف {coupon} إلى قسائمك."],
+      ["account.rewards.add-failed", "67646a017697", "تعذّرت إضافة الرمز. حاول مرة أخرى."],
+      ["account.rewards.no-saving", "5535f3852d0c", "لا يمكن استخدام هذا الرمز الآن."],
+      ["account.rewards.coupons-failed", "a3fb83639a27", "لا يمكننا عرض قسائمك الآن."],
+      [
+        "account.rewards.added-unread",
+        "755c1dc72d70",
+        "الرمز موجود في قسائمك. لا يمكننا عرضه الآن. افتح هذه الصفحة مرة أخرى بعد قليل."
+      ],
+      ["account.rewards.loading-coupons", "cc7ca0ec8b79", "جارٍ تحميل قسائمك…"],
+      ["account.rewards.none", "e908e38665f0", "ليست لديك قسائم جاهزة للاستخدام."],
+      [
+        "account.rewards.one-per-order",
+        "4f4cc2889fcf",
+        "قسيمة أو رمز واحد لكل طلب. الاختيار الجديد يأخذ مكان السابق."
+      ],
+      ["account.rewards.value", "4f30b6ef2642", "{value} <small>خصم</small>"],
+      ["account.rewards.coupon", "152428da2871", "قسيمة"],
+      ["account.rewards.some-items", "5de621d71f3c", "لمنتجات مختارة فقط"],
+      ["account.rewards.orders-over", "ec2ffbc96ad6", "للطلبات بقيمة {amount} أو أكثر"],
+      ["account.rewards.up-to", "7652c992b14f", "حتى {amount}"],
+      ["account.rewards.uses", "c8c3658ed669", "استُخدمت {used} من {all}"],
+      [
+        "account.rewards.ends-in",
+        "f3edf7f01b8f",
+        "{days, plural, =0 {تنتهي اليوم} =1 {تنتهي غدًا} zero {تنتهي خلال # يوم} one {تنتهي خلال # يوم} two {تنتهي خلال يومين} few {تنتهي خلال # أيام} many {تنتهي خلال # يومًا} other {تنتهي خلال # يوم}}"
+      ],
+      ["account.rewards.ends", "957c3980373c", "تنتهي {day}"],
+      ["account.rewards.ended-day", "d3bf2cbba629", "انتهت {day}"],
+      ["account.rewards.ended", "7cdc804e6996", "انتهت"],
+      ["account.rewards.used", "ae7d8dfac9ff", "استُخدمت"],
+      ["account.rewards.held", "9ac574115d01", "في طلب غير مدفوع"],
+      ["account.rewards.chosen", "8dbd5f569877", "مختارة لطلبك التالي"],
+      ["account.rewards.use", "c36d819e7bc6", "استخدام"],
+      ["account.rewards.use-named", "2149f88ff530", "استخدام {coupon}"],
+      ["account.rewards.see-all", "e1bfb339b2b2", "عرض كل القسائم ({count})"],
+      ["account.rewards.fewer", "255beb6510e7", "عرض أقل"],
+      ["account.rewards.see-past", "b66044f84d47", "المستخدمة والمنتهية ({count})"],
+      ["account.rewards.benefits", "f6275e0d32ce", "مزايا مستوى {plan}"],
+      ["account.rewards.club-details", "026ec30046b0", "تفاصيل النادي"]
     ]
   }
 }

@@ -49,6 +49,7 @@ export const DESCRIPTION_KEYS = {
   'account-notifications': 'account-notifications',
   'account-credit': 'account-credit',
   'account-club': 'account-club',
+  'account-rewards': 'account-rewards',
   'account-food': 'account-food',
   'account-delete': 'account-delete',
   personalization: 'personalization',

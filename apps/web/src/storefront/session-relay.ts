@@ -55,6 +55,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own level in the buyer club (membership plan, PR 1.3). Read only; the API takes
     // the buyer from the session and answers 404 while the club is off.
     'memberships/me/club',
+    // The buyer's own coupons and added codes (marketing plan PR 1.5; the Rewards page). The API takes
+    // the buyer from the session; the admin's coupon routes stay out.
+    'promotions/coupons/mine',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.
@@ -94,6 +97,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/me/store-invitation',
     // The customer asks to delete the account (the request waits, then the job erases it).
     'customers/me/deletion-requests',
+    // The buyer adds a code to their account (body `{ code }`; marketing plan PR 1.5).
+    'promotions/coupons',
     // The delivery methods and prices of the basket for a saved address (delivery models, pkg 5).
     'orders/delivery-quotes',
     // Pay: the cart becomes an order, paid by card on our page (a Stripe confirmation token,
