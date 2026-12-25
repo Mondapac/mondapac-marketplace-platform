@@ -65,6 +65,8 @@ export function ApproveDraftsDialog({
   const [problem, setProblem] = useState<string | null>(null);
   /** Why there is a new sample. It stays until another area is chosen or the approval is done. */
   const [notice, setNotice] = useState<'changed' | 'stopped' | null>(null);
+  /** Counts the reasons shown: the same one twice takes the focus twice. */
+  const [raised, setRaised] = useState(0);
   const cancel = useRef<HTMLButtonElement | null>(null);
   const banner = useRef<HTMLDivElement | null>(null);
   const inFlight = useRef(false);
@@ -72,8 +74,12 @@ export function ApproveDraftsDialog({
   const asked = useRef('');
 
   const fail = useCallback((failure: ApiFailure) => {
-    if (failure.status === 401) window.location.assign('/session-ended');
-    else setProblem(problemOf(failure));
+    if (failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    setProblem(problemOf(failure));
+    setRaised((count) => count + 1);
   }, []);
 
   const load = useCallback(async () => {
@@ -139,7 +145,9 @@ export function ApproveDraftsDialog({
     }
     // The texts moved since the sample was read, or the approval stopped on its way and a part of them is
     // approved: the person reads a new sample before the rest.
-    setNotice(moved ? 'changed' : 'stopped');
+    // After a stop, a conflict does not mean that nothing was approved: the first warning stays.
+    setNotice((before) => (moved && before !== 'stopped' ? 'changed' : 'stopped'));
+    setRaised((count) => count + 1);
     if (!moved) onApproved(false);
     void load();
     await choose(part);
@@ -147,8 +155,8 @@ export function ApproveDraftsDialog({
 
   // A new sample takes the place of the one that was read, or nothing does: the reason takes the focus.
   useEffect(() => {
-    if (problem !== null || notice !== null) banner.current?.focus();
-  }, [problem, notice]);
+    if (raised > 0) banner.current?.focus();
+  }, [raised]);
 
   return (
     <Dialog
@@ -186,7 +194,8 @@ export function ApproveDraftsDialog({
                   cancel.current?.focus();
                   setProblem(null);
                   void load();
-                  void choose(part);
+                  // An area that left the list has no sample any more; what is known about it stays.
+                  if (part !== undefined) void choose(part);
                 }}
               >
                 {t('retry')}
@@ -236,6 +245,7 @@ export function ApproveDraftsDialog({
             <p role="status">{t('none-left')}</p>
           ) : (
             <>
+              {notice === null ? null : <p>{t('again')}</p>}
               <p role="status">
                 {t('sample', { shown: sample.sample.length, count: sample.texts })}
                 {sample.more ? ` ${t('more', { count: sample.texts })}` : ''}

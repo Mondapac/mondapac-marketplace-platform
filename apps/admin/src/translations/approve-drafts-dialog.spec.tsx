@@ -161,4 +161,45 @@ describe('approving the AI drafts of an area together', () => {
     expect(screen.queryByText(/may be approved already/)).toBeNull();
     expect(onApproved).not.toHaveBeenCalled();
   });
+
+  it('never says that nothing was approved after a stop, and brings each reason to the focus', async () => {
+    const refuseWith = (status: number, code: string) => {
+      call.mockImplementationOnce(() =>
+        Promise.resolve({ ok: false, failure: { status, code } } as never),
+      );
+    };
+    open();
+    await chooseOrders();
+    const stopped = () =>
+      screen.getByText(/Some texts may be approved already/).closest('[tabindex="-1"]');
+    for (const [status, code] of [
+      [502, 'unknown'],
+      [409, 'translations.conflict'],
+    ] as const) {
+      fireEvent.click(await screen.findByRole('checkbox'));
+      approve().focus();
+      refuseWith(status, code);
+      fireEvent.click(approve());
+      expect(await screen.findByText(/Below is a new sample/)).toBeTruthy();
+      await waitFor(() => {
+        expect(document.activeElement).toBe(stopped());
+      });
+      expect(screen.queryByText(/nothing was approved/)).toBeNull();
+    }
+  });
+
+  it('does not speak of approved texts when every one was skipped', async () => {
+    vi.mocked(toast.success).mockClear();
+    open();
+    await chooseOrders();
+    fireEvent.click(await screen.findByRole('checkbox'));
+    call.mockImplementationOnce(() =>
+      Promise.resolve({ ok: true, body: { approved: 0, skipped: 3 } } as never),
+    );
+    fireEvent.click(approve());
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalled();
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 });
