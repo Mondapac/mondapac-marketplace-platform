@@ -205,7 +205,15 @@ export function CampaignEmailsSection({
       cell: (email) => (
         <span className="flex flex-col items-start gap-1">
           <Badge tone={STATUS_TONE[email.status]}>{t(`status.${email.status}`)}</Badge>
-          {email.halt === null ? null : <span className="text-sm">{t(`halt.${email.halt}`)}</span>}
+          {email.halt === null ? null : (
+            <span className="text-sm">
+              {email.status === 'DRAFT' ? `${t('back')} ` : null}
+              {t(`halt.${email.halt}`)}
+            </span>
+          )}
+          {email.status === 'DRAFT' && email.blockers.length === 0 ? (
+            <span className="text-sm text-fg-muted">{t('ready')}</span>
+          ) : null}
           {(email.status === 'DRAFT' || email.status === 'AWAITING_APPROVAL') &&
           canEditCampaign(campaign.state)
             ? email.blockers
@@ -399,7 +407,9 @@ export function CampaignEmailsSection({
           {...dialog}
           around={read}
           zone={zone}
-          onDone={() => done(t('done.schedule'))}
+          onDone={(email) =>
+            done(t(email?.status === 'AWAITING_APPROVAL' ? 'done.waits' : 'done.schedule'))
+          }
         />
       ) : open.step === 'approve' || open.step === 'view' ? (
         <EmailViewDialog

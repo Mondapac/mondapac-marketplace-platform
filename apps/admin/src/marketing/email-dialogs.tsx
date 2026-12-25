@@ -26,7 +26,8 @@ interface StepProps {
   readonly name: string;
   readonly csrfToken: string;
   readonly onClose: (stale: boolean) => void;
-  readonly onDone: () => void;
+  /** With the email as the API answered it; a deleted one has none. */
+  readonly onDone: (email?: CampaignEmail) => void;
 }
 
 /** One command at a time, with the two-step code where the API asks for one. */
@@ -40,19 +41,25 @@ function useEmailCommand(csrfToken: string) {
     method: 'POST' | 'DELETE',
     path: string,
     body?: object,
-  ): Promise<boolean> {
-    if (busy.current) return false;
+  ): Promise<{ readonly email: CampaignEmail | undefined } | null> {
+    if (busy.current) return null;
     busy.current = true;
     setPending(true);
     setProblem(null);
-    const result = await guarded(method, path, body, csrfToken, sendProof(email));
+    const result = await guarded<CampaignEmail | undefined>(
+      method,
+      path,
+      body,
+      csrfToken,
+      sendProof(email),
+    );
     busy.current = false;
     setPending(false);
-    if (result.ok) return true;
-    if (isStepUpCancelled(result)) return false;
+    if (result.ok) return { email: result.body };
+    if (isStepUpCancelled(result)) return null;
     if (result.failure.status === 401) window.location.assign('/session-ended');
     else setProblem(emailProblemOf(result.failure));
-    return false;
+    return null;
   }
   return { pending, problem, setProblem, run };
 }
@@ -76,7 +83,7 @@ export function EmailConfirmDialog({
     const done = await (step === 'delete'
       ? run(email, 'DELETE', `${path}?expectedVersion=${expectedVersion}`)
       : run(email, 'POST', `${path}/${step}`, step === 'stop' ? {} : { expectedVersion }));
-    if (done) onDone();
+    if (done !== null) onDone();
   }
   const close = () => {
     if (!pending) onClose(stale);
@@ -170,7 +177,8 @@ export function EmailScheduleDialog({
     setMissing(sendAt === null);
     if (sendAt === null) return;
     const body = { expectedVersion: email.version, sendAt };
-    if (await run(email, 'POST', `${emailPath(email.id)}/schedule`, body)) onDone();
+    const done = await run(email, 'POST', `${emailPath(email.id)}/schedule`, body);
+    if (done !== null) onDone(done.email);
   }
   return (
     <Dialog
@@ -266,8 +274,12 @@ export function EmailViewDialog({
   };
   async function save() {
     const body = { expectedVersion: email.version };
-    if (await run(email, 'POST', `${emailPath(email.id)}/approve`, body)) onDone();
+    if ((await run(email, 'POST', `${emailPath(email.id)}/approve`, body)) !== null) onDone();
   }
+  const [opened] = useState(() => Date.now());
+  /** The yes starts it: its time has passed, or a part of it was sent already. */
+  const due =
+    email.startedAt !== null || (email.sendAt !== null && Date.parse(email.sendAt) <= opened);
   const written = [
     ...languages.filter((one) => email.texts[one] !== undefined),
     ...Object.keys(email.texts).filter((one) => !languages.includes(one)),
@@ -294,7 +306,10 @@ export function EmailViewDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        {approve ? <p>{t('approve.body')}</p> : null}
+        {approve ? <p>{t(due ? 'approve.body-now' : 'approve.body')}</p> : null}
+        {approve && email.halt !== null ? (
+          <Banner tone="attention">{t(`halt.${email.halt}`)}</Banner>
+        ) : null}
         {approve && email.blockers.length > 0 ? (
           <Banner tone="attention" title={t('blocked')}>
             <ul className="list-disc ps-5">
@@ -317,6 +332,9 @@ export function EmailViewDialog({
               value: email.sendAt === null ? null : formatInstantInZone(email.sendAt, locale, zone),
             },
             { label: t('link.label'), value: page },
+            ...(email.startedAt === null
+              ? []
+              : [{ label: t('view.sent'), value: email.recipients.sent.toLocaleString(locale) }]),
           ]}
         />
         {written.map((language) => {
@@ -331,18 +349,22 @@ export function EmailViewDialog({
                 <p className="text-sm text-fg-muted">{languageName(language)}</p>
               ) : null}
               <p dir="auto" className="text-sm wrap-anywhere text-fg-muted">
-                {t('view.subject', { subject: texts.subject })}
+                {t.rich('view.subject', {
+                  subject: () => <bdi lang={language}>{texts.subject}</bdi>,
+                })}
               </p>
-              <p dir="auto" className="text-lg font-semibold wrap-anywhere">
+              <p dir="auto" lang={language} className="text-lg font-semibold wrap-anywhere">
                 {texts.heading}
               </p>
               {texts.paragraphs.map((paragraph, index) => (
-                <p key={index} dir="auto" className="wrap-anywhere">
+                <p key={index} dir="auto" lang={language} className="wrap-anywhere">
                   {paragraph}
                 </p>
               ))}
               <p dir="auto" className="font-semibold wrap-anywhere">
-                {t('view.button', { text: texts.button })}
+                {t.rich('view.button', {
+                  text: () => <bdi lang={language}>{texts.button}</bdi>,
+                })}
               </p>
             </section>
           );

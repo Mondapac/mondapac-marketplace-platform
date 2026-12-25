@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, Select, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CustomerGroup } from '../customers/groups-types.ts';
 import { useEditorLeave } from '../shared/form-save-bar.tsx';
@@ -90,11 +90,19 @@ export function EmailFormDialog({
   const [problem, setProblem] = useState<EmailProblem | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const body = useRef<HTMLFormElement>(null);
+  const [attempts, setAttempts] = useState(0);
   const id = useId();
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const leave = useEditorLeave(dirty, email?.texts[first]?.subject ?? t('new'));
   const stale = isStale(problem);
   const texts = form.texts[language] ?? EMPTY;
+
+  // After a save that was refused, the first wrong field takes the focus.
+  useEffect(() => {
+    if (attempts === 0) return;
+    body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [attempts]);
 
   const close = () => {
     if (saving) return;
@@ -117,6 +125,7 @@ export function EmailFormDialog({
   };
   const text = (field: 'subject' | 'heading' | 'text' | 'button') => ({
     dir: 'auto',
+    lang: language,
     autoComplete: 'off',
     value: texts[field],
     error: errorOf(field),
@@ -139,7 +148,7 @@ export function EmailFormDialog({
     setSaving(true);
     setProblem(null);
     const written = languages.filter((one) => one === first || !isEmpty(form.texts[one] ?? EMPTY));
-    const body = {
+    const request = {
       kind: form.kind,
       linkId: form.linkId,
       groupId: form.groupId === '' ? null : form.groupId,
@@ -151,11 +160,11 @@ export function EmailFormDialog({
       ),
     };
     const result = await (email === null
-      ? callApi('POST', campaignEmailsPath(campaignId), body, csrfToken)
+      ? callApi('POST', campaignEmailsPath(campaignId), request, csrfToken)
       : callApi(
           'PATCH',
           emailPath(email.id),
-          { ...body, expectedVersion: email.version },
+          { ...request, expectedVersion: email.version },
           csrfToken,
         ));
     busy.current = false;
@@ -165,6 +174,7 @@ export function EmailFormDialog({
     const found = fieldProblemsOf(result.failure);
     if (found === null) return setProblem(emailProblemOf(result.failure));
     setRefused(found);
+    setAttempts((count) => count + 1);
     // The first language with something to put right comes into view.
     const wrong = languages.find((one) => found.some((each) => each.language === one));
     if (wrong !== undefined && !found.some((each) => each.language === language)) {
@@ -197,6 +207,7 @@ export function EmailFormDialog({
       >
         <form
           id={id}
+          ref={body}
           noValidate
           className="flex flex-col gap-4"
           onSubmit={(event: FormEvent) => {
@@ -240,9 +251,11 @@ export function EmailFormDialog({
               value={language}
               options={languages.map((one) => ({
                 value: one,
-                label: isEmpty(form.texts[one] ?? EMPTY)
-                  ? t('language.empty', { language: languageName(one) })
-                  : languageName(one),
+                label: refused.some((each) => each.language === one)
+                  ? t('language.wrong', { language: languageName(one) })
+                  : isEmpty(form.texts[one] ?? EMPTY)
+                    ? t('language.empty', { language: languageName(one) })
+                    : languageName(one),
               }))}
               onChange={({ target }) => setLanguage(target.value)}
             />

@@ -36788,12 +36788,12 @@
       "help": "One email to the customers who agreed to it. Nobody gets more than two marketing emails in seven days, and none at night. {part} of the customers get nothing, so you can compare later.",
       "mode-off": "Sending is switched off in this market. You can write drafts, but nothing is sent.",
       "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get an email.",
-      "waiting": "An email waits for a second admin. Someone who did not write or schedule it can approve it in its menu.",
+      "waiting": "An email needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
       "unavailable": "The emails of this campaign can’t be read right now.",
       "retry": "Try again",
       "loading": "Loading the emails",
       "empty": "No emails yet",
-      "empty-help": "Write a draft, send a test to yourself, then choose when it goes out.",
+      "empty-help": "Write a draft, wait for the count of its customers, send a test to yourself, then schedule it. A large email also needs a second admin.",
       "no-link": "First add a campaign link that is switched on. The button of the email opens it.",
       "add": "Write email…",
       "new": "New email",
@@ -36860,7 +36860,8 @@
       "language": {
         "label": "Language",
         "help": "Customers of a language you leave empty get the email in {language}.",
-        "empty": "{language} (empty)"
+        "empty": "{language} (empty)",
+        "wrong": "{language} (needs a change)"
       },
       "subject": {
         "label": "Subject",
@@ -36868,7 +36869,7 @@
       },
       "heading": {
         "label": "Heading",
-        "help": "The first line of the email, without an end mark."
+        "help": "The first line of the email, without a full stop at the end."
       },
       "text": {
         "label": "Text",
@@ -36886,7 +36887,7 @@
       "error": {
         "required": "Fill this in.",
         "too-long": "Use at most {max} characters.",
-        "characters": "This has a character that can’t be used here. Type it again without copying.",
+        "characters": "This has a character that can’t be used here. Delete it and type it by hand.",
         "address": "Leave out web and email addresses. The button is the only link.",
         "layout": "This would look different in the email, for example as a list or a code. Write it as a normal sentence.",
         "end-mark": "Leave out the mark at the end.",
@@ -36907,21 +36908,23 @@
         "at": "Send on",
         "zone": "Time in {zone}. In the evening and at night no marketing email is sent.",
         "code": "A fresh sign-in code is needed.",
-        "approval": "A fresh sign-in code is needed. When the emails around it reach more than {above} customers without an approval, a second admin must approve it first.",
+        "approval": "A fresh sign-in code is needed. If this email and others sent around the same days go to more than {above} customers, a second admin must approve it.",
         "action": "Schedule email"
       },
       "approve": {
         "open": "Read and approve…",
         "title": "Approve “{name}”?",
         "body": "Read the email and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
-        "action": "Approve email"
+        "action": "Approve email",
+        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed."
       },
       "view": {
         "open": "Read",
         "title": "{name}",
         "count": "Customers counted",
-        "subject": "Subject: {subject}",
-        "button": "Button: {text}"
+        "subject": "Subject: <subject></subject>",
+        "button": "Button: <text></text>",
+        "sent": "Already sent"
       },
       "unschedule": {
         "open": "Back to draft…",
@@ -36944,11 +36947,11 @@
       },
       "result": {
         "heldOut": "{count, number} left out to compare",
-        "weeklyLimit": "{count, number} had two this week",
+        "weeklyLimit": "{count, number} already had two emails this week",
         "noConsent": "{count, number} no longer agree",
         "noAddress": "{count, number} without a confirmed address",
         "failed": "{count, number} refused by the mail service",
-        "uncertain": "{count, number} not sure"
+        "uncertain": "{count, number} may not have arrived"
       },
       "done": {
         "saved": "Draft saved. Its customers are counted in a minute or two.",
@@ -36958,7 +36961,8 @@
         "approve": "The email was approved",
         "unschedule": "The email is a draft again",
         "stop": "The email was stopped",
-        "delete": "The draft was deleted"
+        "delete": "The draft was deleted",
+        "waits": "Not scheduled yet. A second admin must approve this email first."
       },
       "problem": {
         "network": "The connection failed. Reload the page to see if anything changed.",
@@ -36975,7 +36979,9 @@
         "quiet-hours": "No marketing email is sent at this hour. Choose a time during the day.",
         "time": "Choose a day and a time.",
         "generic": "Something went wrong. Nothing was changed. Try again."
-      }
+      },
+      "ready": "Ready to schedule.",
+      "back": "Back to draft:"
     },
     "dialog": {
       "cancel": "Cancel",

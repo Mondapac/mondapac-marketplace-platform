@@ -6,8 +6,13 @@ import messages from '../../messages/en.json';
 import '../../test/confirm-question.ts';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('@mondapac/ui', async (original) => ({
+  ...(await original<typeof import('@mondapac/ui')>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
+import { toast } from '@mondapac/ui';
 import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { CampaignEmailsSection } from './campaign-emails.tsx';
@@ -106,6 +111,7 @@ function answers(emails: Answer, around: Around = {}) {
     return Promise.resolve(answer as Awaited<ReturnType<typeof callApi>>);
   });
 }
+const toasts = () => vi.mocked(toast.success).mock.calls.map(([words]) => words);
 const commands = () =>
   call.mock.calls
     .filter(([method]) => method !== 'GET')
@@ -144,6 +150,7 @@ const type = (label: string, value: string) =>
 
 beforeEach(() => {
   call.mockReset();
+  vi.mocked(toast.success).mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -174,7 +181,7 @@ describe('the emails of a campaign', () => {
     expect(screen.getAllByText('Offers · Regulars').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1,204').length).toBeGreaterThan(0);
     expect(screen.getAllByText('60 left out to compare').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('3 had two this week').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3 already had two emails this week').length).toBeGreaterThan(0);
     expect(screen.queryByText(/refused by the mail service/)).toBeNull();
     expect(screen.getByText(/5% of the customers get nothing/)).toBeTruthy();
     expect(menuItems()).toEqual(['Read']);
@@ -230,6 +237,8 @@ describe('the emails of a campaign', () => {
     await dialog().findByText(/^Paragraph 2: Leave out web and email addresses/);
     expect(dialog().getByLabelText<HTMLSelectElement>('Language').value).toBe('fa');
     expect(commands()[0]![2]).toMatchObject({ expectedVersion: 4 });
+    expect(document.activeElement).toBe(dialog().getByLabelText('Text'));
+    expect(dialog().getByRole('option', { name: 'Persian (needs a change)' })).toBeTruthy();
     // It goes once the field is changed.
     type('Text', 'خط');
     expect(dialog().queryByText(/^Paragraph 2/)).toBeNull();
@@ -267,11 +276,13 @@ describe('the emails of a campaign', () => {
     const asked = no(403, 'second-factor.required', {
       actionKey: 'marketing.campaign-email.send',
     });
-    answers(ok(read()), { commands: [asked, ok({}), ok({})] });
+    answers(ok(read()), {
+      commands: [asked, ok({}), ok({ ...draft, status: 'AWAITING_APPROVAL' })],
+    });
     await show();
     menu('Schedule…');
     expect(dialog().getByText('It goes to about 812 customers who agreed.')).toBeTruthy();
-    expect(dialog().getByText(/more than 1,000 customers without an approval/)).toBeTruthy();
+    expect(dialog().getByText(/more than 1,000 customers, a second admin/)).toBeTruthy();
     inDialog('Schedule email');
     expect(dialog().getByText('Choose a day and a time.')).toBeTruthy();
     expect(commands()).toEqual([]);
@@ -290,6 +301,8 @@ describe('the emails of a campaign', () => {
     expect(commands()[0]).toEqual(request);
     expect(commands()[1]![2]).toMatchObject({ subject: `${id('e1')}:4` });
     expect(commands()[2]).toEqual(request);
+    // It is not scheduled when the answer says that a second admin comes first.
+    await waitFor(() => expect(toasts()).toEqual([expect.stringContaining('Not scheduled yet')]));
   });
 
   it('says at the time field that no email leaves at night', async () => {
@@ -306,13 +319,19 @@ describe('the emails of a campaign', () => {
     const waiting: CampaignEmail = {
       ...draft,
       status: 'AWAITING_APPROVAL',
-      sendAt: '2027-02-10T00:00:00Z',
+      sendAt: '2020-02-10T00:00:00Z',
+      startedAt: '2020-02-10T00:00:00Z',
+      halt: 'audience-grew',
+      recipients: { ...nobody, sent: 40 },
       approvable: true,
     };
     answers(ok(read({ emails: [waiting] })));
     await show();
     menu('Read and approve…');
     expect(dialog().getByText('From sellers near you.')).toBeTruthy();
+    expect(dialog().getByText(/sending starts soon after you approve/)).toBeTruthy();
+    expect(dialog().getByText(/More customers than were counted/)).toBeTruthy();
+    expect(dialog().getByText('Already sent')).toBeTruthy();
     expect(dialog().getByText('Email button · /offers')).toBeTruthy();
     inDialog('Approve email');
     await waitFor(() =>
