@@ -48,6 +48,12 @@ export interface PointsRepository {
     accountId: Id<'Account'>,
     create: { readonly at: Temporal.Instant } | null,
   ): Promise<PointsAccount | null>;
+  /** The open accounts with points, waiting or usable, by account id from after `after` on. */
+  holders(
+    market: MarketContext,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly Id<'Account'>[]>;
   /** Writes an account's new state with the entries that led to it. */
   saveMovement(
     market: MarketContext,

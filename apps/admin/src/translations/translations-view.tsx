@@ -21,8 +21,8 @@ import {
 
 /**
  * CMS › Translations: the language choice (a menu with the language's own name; fixed text when the
- * account has one language), the status line (state, percent done, texts left, texts waiting for a
- * second approval) and the list. The chosen language stays in the address and in a cookie, so the
+ * account has one language), the status line (state, percent done, texts left, texts waiting for
+ * approval) and the list. The chosen language stays in the address and in a cookie, so the
  * next visit opens the same one.
  */
 export function TranslationsView({
@@ -175,8 +175,9 @@ export function TranslationsView({
               setDialog(null);
               void readSummary();
             }}
-            onFinished={({ approved, refused }) => {
+            onFinished={({ approved, refused, waiting }) => {
               if (approved > 0) toast.success(t('approve.done', { count: approved }));
+              if (waiting > 0) toast.success(t('approve.waiting', { count: waiting }));
               if (refused === 0) {
                 setDialog(null);
                 setRefresh((value) => value + 1);

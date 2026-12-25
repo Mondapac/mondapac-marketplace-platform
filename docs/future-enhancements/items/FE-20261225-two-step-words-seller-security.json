@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-two-step-words-seller-security",
+  "area": "seller",
+  "title": "یک نام برای ورود دومرحله‌ای در پنل فروشنده",
+  "desc": "پنل فروشنده برای یک چیز دو نام دارد: two-step sign-in (کارت Get ready to sell و Payout account) و Two-step verification (عنوان صفحهٔ Security). همه‌جا two-step sign-in شود.",
+  "src": "بازبینی رضا روی PR 3.3 ثبت‌نام فروشنده",
+  "date": "2026-12-25",
+  "trig": "PR بعدی که متن‌های صفحهٔ Security پنل فروشنده را عوض می‌کند",
+  "prio": "پایین",
+  "status": "موکول"
+}

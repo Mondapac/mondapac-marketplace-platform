@@ -43,5 +43,20 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'sellers.certificate-checked',
 ];
 
+/** The names of certificate types: people choose their words (ADR-0019 R10). */
+export const CERTIFICATE_NAMES: readonly string[] = ['Halal', 'Kosher', 'Vegan', 'Organic'];
+
 export const isHumanOnlyKey = (key: string): boolean =>
   HUMAN_ONLY_KEYS.some((entry) => (entry.endsWith('.') ? key.startsWith(entry) : key === entry));
+
+/** Whether only people translate a text: by its key, or because it is nothing but a certificate type's name. */
+export function isHumanOnlyText({
+  key,
+  english,
+}: {
+  readonly key: string;
+  readonly english: string;
+}): boolean {
+  const words = english.trim().toLowerCase();
+  return isHumanOnlyKey(key) || CERTIFICATE_NAMES.some((name) => name.toLowerCase() === words);
+}

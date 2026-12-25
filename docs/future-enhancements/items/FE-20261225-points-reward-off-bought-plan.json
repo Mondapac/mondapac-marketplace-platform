@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-reward-off-bought-plan",
+  "area": "users",
+  "title": "Points for a discount on a bought plan",
+  "desc": "The plan's list has A$20 off a bought Gold membership for 2,000 points. No plan can be bought yet, so this kind of reward is left out.",
+  "src": "marketing PR 6.2",
+  "date": "2026-12-25",
+  "trig": "when buyers can buy a plan",
+  "prio": "متوسط",
+  "status": "موکول"
+}

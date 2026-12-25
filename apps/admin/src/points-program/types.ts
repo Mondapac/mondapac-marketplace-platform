@@ -1,0 +1,130 @@
+// The points program as the API sends it (marketing plan PR 6.2). Amounts are digit strings of
+// minor units; a rate is hundredths of a point for one major unit: 150 is 1.5 points.
+
+export const POINTS_VIEW = 'loyalty.program.view';
+export const POINTS_PUBLISH = 'loyalty.program.publish';
+export const POINTS_PROGRAM_HREF = '/points-program';
+export const POINTS_PROGRAM_PATH = 'loyalty/admin/program';
+export const POINTS_TABS = ['earning', 'rewards'] as const;
+export type PointsTab = (typeof POINTS_TABS)[number];
+
+export interface RateRow {
+  readonly fromMinor: string;
+  readonly on: boolean;
+  readonly base: number;
+  /** A plan that is missing has the base rate. */
+  readonly plans: Readonly<Record<string, number>>;
+}
+
+export const REWARD_KINDS = ['COUPON', 'FREE_DELIVERY', 'STORE_CREDIT', 'PLAN'] as const;
+export type RewardKind = (typeof REWARD_KINDS)[number];
+export interface Reward {
+  /** Null: not published yet. */
+  readonly id: string | null;
+  readonly kind: RewardKind;
+  readonly on: boolean;
+  readonly points: number;
+  /** Times per buyer; null: no limit. */
+  readonly perMonth: number | null;
+  readonly perYear: number | null;
+  readonly amountMinor?: string;
+  readonly minSpendMinor?: string;
+  readonly days?: number;
+  readonly planId?: string;
+  readonly months?: number;
+  /** Null: as many as the plan has. */
+  readonly freeDeliveriesPerMonth?: number | null;
+}
+
+export interface ProgramDraft {
+  readonly rates: readonly RateRow[];
+  readonly rewards: readonly Reward[];
+  readonly expiryMonths: number;
+}
+export interface ProgramVersion extends ProgramDraft {
+  readonly version: number;
+  readonly currency: string;
+  /** It takes something away from buyers. */
+  readonly worse: boolean;
+  readonly startsAt: string;
+  readonly publishedAt: string;
+  readonly cancelledAt: string | null;
+}
+export interface ProgramHistoryItem extends ProgramVersion {
+  readonly publishedByName: string | null;
+}
+export interface ProgramHistory {
+  readonly items: readonly ProgramHistoryItem[];
+  readonly next: number | null;
+}
+
+export type ProgramLoss =
+  | {
+      readonly kind: 'RATE';
+      /** Null: buyers without a plan. */
+      readonly planId: string | null;
+      readonly fromMinor: string;
+      readonly before: number;
+      readonly after: number;
+    }
+  | {
+      readonly kind: 'REWARD';
+      readonly rewardId: string;
+      readonly change: 'REMOVED' | 'DEARER' | 'WORSE';
+    }
+  | { readonly kind: 'LIFE'; readonly before: number; readonly after: number };
+
+export interface PlanColumn {
+  readonly id: string;
+  readonly name: string;
+  readonly programName: string;
+  /** Only a published plan can be a reward. */
+  readonly published: boolean;
+}
+export interface PointsProgram {
+  readonly current: ProgramVersion | null;
+  readonly scheduled: (ProgramVersion & { readonly losses: readonly ProgramLoss[] }) | null;
+  readonly lastVersion: number;
+  readonly name: { readonly version: number; readonly name: string } | null;
+  readonly plans: readonly PlanColumn[];
+  readonly currency: string;
+  readonly timeZone: string;
+  readonly limits: {
+    readonly maxRewardMinor: string;
+    readonly maxReturnBps: number;
+    readonly minDeliveryPoints: number;
+    readonly minPlanMonthPoints: number;
+    /** False: a change that takes something away is refused, as buyers are not told yet. */
+    readonly lossNoticeOn: boolean;
+  };
+  /** The first Market day (`YYYY-MM-DD`) on which such a change may start. */
+  readonly earliestWorseStart: string;
+  readonly enabled: boolean;
+  readonly taxConfirmed: boolean;
+}
+
+export interface FieldIssue {
+  readonly path: string;
+  readonly code: string;
+}
+export interface ProgramPreview {
+  readonly fields: readonly FieldIssue[];
+  readonly losses: readonly ProgramLoss[];
+  readonly unchanged: boolean;
+  readonly earliestStart: string | null;
+  readonly cost: {
+    /** What 100 major units of goods cost with the best money reward, at most. */
+    readonly rows: readonly {
+      readonly fromMinor: string;
+      readonly baseMinor: string;
+      readonly plans: Readonly<Record<string, string>>;
+    }[];
+    readonly lowBps: number;
+    readonly highBps: number;
+  } | null;
+  readonly month: {
+    readonly salesMinor: string;
+    readonly lowMinor: string;
+    readonly highMinor: string;
+  } | null;
+}

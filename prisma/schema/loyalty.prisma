@@ -13,14 +13,50 @@ model LoyaltyProgramVersion {
   currency             String               @db.VarChar(3)
   /// `{rows: [{fromMinor, on, base, plans: {<plan id>: rate}}]}`, read by `domain/program-terms.ts`.
   rates                Json
+  /// The rewards points buy, a list read by `domain/rewards.ts`. A reward keeps its id from version to version.
+  rewards              Json
+  /// Points end after this many months without a purchase.
+  expiryMonths         Int                  @map("expiry_months")
+  /// It takes something away from buyers: published 60 days or more before it starts (R20).
+  worse                Boolean
   effectiveFrom        DateTime             @map("effective_from") @db.Timestamptz(6)
   publishedAt          DateTime             @map("published_at") @db.Timestamptz(6)
   publishedByAccountId String               @map("published_by_account_id") @db.Uuid
   orderPoints          LoyaltyOrderPoints[]
+  cancellation         LoyaltyProgramCancellation?
 
   @@id([marketId, version])
   @@index([marketId, effectiveFrom, version])
   @@map("program_versions")
+  @@schema("loyalty")
+}
+
+/// A version taken back before it started: it is never in force. Never changed or deleted.
+model LoyaltyProgramCancellation {
+  marketId             String                @map("market_id") @db.VarChar(8)
+  tenantId             String                @map("tenant_id")
+  version              Int
+  cancelledAt          DateTime              @map("cancelled_at") @db.Timestamptz(6)
+  cancelledByAccountId String                @map("cancelled_by_account_id") @db.Uuid
+  program              LoyaltyProgramVersion @relation(fields: [marketId, version], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, version])
+  @@map("program_cancellations")
+  @@schema("loyalty")
+}
+
+/// What buyers call the points: the highest version is the name now. Never changed or deleted.
+model LoyaltyProgramName {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version        Int
+  name           String   @db.VarChar(30)
+  setAt          DateTime @map("set_at") @db.Timestamptz(6)
+  setByAccountId String   @map("set_by_account_id") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("program_names")
   @@schema("loyalty")
 }
 

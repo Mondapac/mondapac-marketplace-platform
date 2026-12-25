@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-translations-open-by-surface",
+  "area": "content",
+  "title": "Open the Translations list with the filter Where already set",
+  "desc": "The checks of a panel language (Settings, Languages, a panel tab) link to the Translations list of the language, but the list cannot be opened with the filter Where set, so the check tells the person which filter to choose. Fix: the list reads the filter from its address, like the other super lists that accept one, and the checks link to it.",
+  "src": "Translation plan 1.7",
+  "date": "2026-12-25",
+  "trig": "when translators work on the panels every day",
+  "prio": "پایین",
+  "status": "موکول"
+}

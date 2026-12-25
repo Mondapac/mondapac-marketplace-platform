@@ -38,6 +38,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       row.sensitive,
       row.mine,
       row.approvableByYou,
+      row.aiDraft,
     ]);
     const bucket = byIdentity.get(identity);
     if (bucket === undefined) byIdentity.set(identity, [row]);
@@ -60,6 +61,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       updatedAtMs: stamps.length === 0 ? null : Math.max(...stamps),
       mine: first.mine,
       approvableByYou: first.approvableByYou,
+      aiDraft: first.aiDraft,
       claimWord: hasClaimWord(first.english) || bucket.some((row) => isLegalKey(row.key)),
       hasPlaceholders: PLACEHOLDER.test(first.english),
     });
@@ -71,9 +73,9 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
 export function inView(group: TranslationGroup, view: TranslationView): boolean {
   switch (view) {
     case 'to-translate':
-      return group.status === 'missing' || group.status === 'draft';
+      return group.status === 'missing' || (group.status === 'draft' && group.aiDraft === null);
     case 'needs-approval':
-      return group.status === 'needs-approval';
+      return group.status === 'needs-approval' || group.aiDraft !== null;
     case 'english-changed':
       return group.status === 'changed';
     case 'my-edits':
@@ -90,6 +92,7 @@ export function matchesFilters(group: ReferenceGroup, selector: TranslationSelec
   if (selector.status !== null && group.status !== selector.status) return false;
   if (selector.claim && !group.claimWord) return false;
   if (selector.placeholders && !group.hasPlaceholders) return false;
+  if (selector.doubt && !group.aiDraft?.doubts.length) return false;
   if (selector.q !== null) {
     const needle = selector.q.toLowerCase();
     const hay = `${group.keys.map((k) => k.key).join('\n')}\n${group.english}\n${group.text ?? ''}`;
@@ -135,9 +138,10 @@ export function countsOf(groups: readonly TranslationGroup[]): TranslationViewCo
 /** Whether one key passes the filters of the per-key list. */
 export function matchesRow(
   row: TranslationKeyRow,
-  query: Pick<TranslationRowQuery, 'statuses' | 'area' | 'mine' | 'search'>,
+  query: Pick<TranslationRowQuery, 'statuses' | 'aiDrafts' | 'area' | 'mine' | 'search'>,
 ): boolean {
-  if (query.statuses !== null && !query.statuses.includes(row.status)) return false;
+  const asked = query.aiDrafts === true && row.aiDraft !== null;
+  if (query.statuses !== null && !asked && !query.statuses.includes(row.status)) return false;
   if (query.area !== null && row.area !== query.area) return false;
   if (query.mine && !row.mine) return false;
   if (query.search === null) return true;

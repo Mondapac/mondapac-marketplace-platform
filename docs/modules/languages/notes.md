@@ -56,7 +56,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 ## Admin pages (language module build phase 4)
 
 - Settings › Languages (`/settings/languages`, General group): the Market's languages in a plain table
-  (name, direction, state, coverage columns), History (merged per-language history) and Add language
+  (name, direction and one column per surface since plan 1.7, see "The Languages page" below), History (merged per-language history) and Add language
   (searchable list of the registry languages not yet added). Needs `languages.language.view`; Add and
   Remove need `languages.language.manage`.
 - `/settings/languages/[language]`: state, the six-check publish checklist, history, and Remove draft
@@ -91,7 +91,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   share one new version.
 - Admin routes: `GET languages/admin/translations` (status, area, search, mine, sort, page, pageSize ≤ 200,
   with counts), `.../coverage`, `.../to-approve`, `POST .../save`, `POST .../approve`. Settings › Languages
-  shows one Coverage column from `.../coverage` (relayed read-only).
+  showed one Coverage column from `.../coverage` until plan 1.7; no page reads that route now.
 
 ## Translations super list (language module build phase 7)
 
@@ -305,8 +305,10 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   the same `POST languages/admin/translations/import` as a translator file, so every row passes the
   fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
   or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
+- Since translation plan 2.1 the pack imports every row as an **AI draft** (below), because an AI wrote them: nothing
+  is live until a person approves it. The counts in the next lines are of the first import.
 - Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
-text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+text, draft?]`). A fourth cell says why a row needs care and goes into Details (until plan 2.1 it imported the row as a Draft): `native-review` (26 per language),
   `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
   `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
   "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
@@ -402,7 +404,7 @@ there: the picker and the guest's cookie follow the published list. See
 - **Admin routes**: `GET languages/admin/language-surfaces` (every language on the three surfaces with its state,
   version and checks left), and under `languages/admin/languages/:language/panels/:surface`: `gate`,
   `pages-seen`, `publish`, `turn-off`. `GET .../languages/:language/history` takes `?surface=` (the site by
-  default). They are not in the relay of the admin panel yet: plan 1.7 adds them.
+  default). The admin panel relays them since plan 1.7.
 - **What a panel reads**: `languages/admin/panel-texts/:language` and `languages/seller/panel-texts/:language`, with
   `/version` beside it. The panel comes from the session, never from the request; a seller who is not approved
   reads too. `Cache-Control: private, no-cache`, an ETag of language, version and
@@ -430,8 +432,8 @@ there: the picker and the guest's cookie follow the published list. See
   review ask it in the use case (`TRANSLATOR_ACCESS`), so the panel is not the control. A key outside the scope
   answers like a key that does not exist. The staff preview of the site stays open to
   `languages.language.view`, but a scoped account starts one only for its languages and with the site in its scope;
-  a preview that already runs ends within its hour. The account id is not looked up: 1.7 picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
-  own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page comes with 1.7.
+  a preview that already runs ends within its hour. The API does not look the account id up: the page picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
+  own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
 - **The site gate counts in the database** (`coverage`) and reads only the texts of the legal pages, no longer a
   whole language.
 - **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
@@ -594,3 +596,58 @@ there: the picker and the guest's cookie follow the published list. See
   could ever save them. A form that drops a placeholder of the English is now refused.
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
   breaks a new rule is refused there and has to be corrected first.
+
+## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)
+- **What it is:** a translation with `author_kind = 'ai'`, a model and a run, no author account, always status
+  `draft`. It is live only after a person approved it: `translations_ai_approved_check` ties `reviewed` to
+  `approved_by_account_id`, whatever the kind of the text. An ordinary draft (`asDraft`) has a person as author.
+- **How it comes in:** only by `POST languages/admin/translations/import` with `aiDrafts: true` and the file of the
+  draft tools ([drafts.md](drafts.md)). The server sets the author kind; the ordinary import refuses such a file by its
+  column names, and this one refuses a translator's file. Marks are read as untrusted: the server adds its own doubts
+  (`recheckDraft`, claim words) and a file can take none away. `human-only` texts and unknown marks are refused.
+- **A person's work wins:** a draft never replaces a text that a person wrote (also when its English changed), nor
+  AI's words that a person approved for the present English (`kept`). A newer draft replaces an older draft.
+- **Who approves:** one person with `languages.translation.approve`, also a sensitive text, because the author is no
+  person. **Two different people** for `consent.`, `cookies.` and `review-policy.` (`TWO_PEOPLE_KEY_PREFIXES`,
+  coordinator, 25 Dec 2026): the first approval takes the text over as that person's and leaves it in Needs approval.
+  A person's own translation of these texts is sensitive too, so it also waits for somebody else. The migration
+  sends the ones that a single person made live back to Needs approval.
+- **Who edits becomes the author:** a changed draft is an ordinary save. The same words saved again are refused
+  (`translations.ai-draft`: approve them instead). When the English changed after the draft came in, there is no
+  draft to approve: a person may save the words again as their own (Enter in the open cell), or a new draft run replaces them.
+- **A translator's file approves nothing:** AI's words in it stay what they are (`unchanged`), and the words of an
+  AI draft that another text replaced since the file was made are refused (`ai-draft`, `earlierAiTexts`).
+- **The history** keeps model and run in each revision of a draft (`changed_by_kind`); the import's audit row says
+  `author: ai` and who uploaded the file. The uploader is responsible for the file: the server cannot prove that
+  a model wrote it, so one person with both permissions could upload their own claim text as a draft and approve it
+  (judged acceptable by Hassan, 25 Dec 2026: the team is small). To look for it, compare the actors of the audit rows
+  `languages.translation.saved` with `author: ai` and `languages.translation.approved` of the same target.
+- **Admin panel:** the drafts stand in the view Needs approval with the badge "AI draft", their doubts and the note
+  of the second reading (plain text, a model wrote it). Filter "AI draft with a doubt". The dialog shows the words
+  before the approval; the bulk Approve leaves AI drafts out. Upload: "What is in the file?" › AI drafts.
+- **Deploy:** the migration when nobody edits languages, then every API and worker node, then the panel. Import no
+  AI file and let nobody translate before the last old node is gone: an old node shows a draft without its
+  marks and would still take a consent, cookie or review-policy text from one person.
+- **Rollback:** the older image can run on the new tables. It takes an AI draft for an ordinary draft: it never
+  shows it to a buyer and cannot approve it, and a save over it fails on `translations_author_check` (nothing is
+  lost or made live). After the first AI import there is no way back but forward: drafts and their history cannot
+  be deleted, and `down.sql` always refuses.
+
+## The Languages page with three columns (translation plan 1.7)
+
+- **Settings › Languages** has a column each for Website and emails, Seller panel and Admin panel. A cell shows the
+  state and "N checks left", both from `GET languages/admin/language-surfaces`, and links to the page of that
+  language and surface. The old percentages ("Coverage") are gone from the page and from the relay. When the
+  surfaces cannot be read, the page says so and the list still works.
+- **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
+  other value opens the site's tab. English has no panel tabs, because it is always published there.
+- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
+  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
+  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
+  would still publish. Turn off always works.
+- **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
+  `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
+  what follows for a translator (no access) and for a person who manages languages (no limit).
+- **History** in the list page asks "Where", because each surface has its own history.
+- **Speed**, measured on 25 Dec 2026 on a local stack: 37,528 active texts, 12 languages, every text translated
+  (450,336 rows). `language-surfaces` took about 0.55 s, the whole page about 0.7 s, a panel tab about 0.3 s.

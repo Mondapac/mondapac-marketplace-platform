@@ -44,6 +44,7 @@ const report = (over: Partial<UploadReport> = {}): UploadReport => ({
   language: 'fa',
   dryRun: true,
   asDraft: false,
+  aiDrafts: false,
   rowsRead: 5,
   reviewed: 2,
   needsApproval: 1,
@@ -52,6 +53,8 @@ const report = (over: Partial<UploadReport> = {}): UploadReport => ({
   replaced: 0,
   confirmed: 0,
   newClaims: 0,
+  kept: 0,
+  doubtful: 0,
   empty: 1,
   refused: 0,
   refusedRows: [],
@@ -160,7 +163,9 @@ describe('the upload of the translator file', () => {
     open();
     choose();
     const save = await screen.findByRole('button', { name: 'Save 3 texts…' });
-    expect(sent()).toEqual([{ language: 'fa', data: btoa('xlsx'), asDraft: false, dryRun: true }]);
+    expect(sent()).toEqual([
+      { language: 'fa', data: btoa('xlsx'), asDraft: false, aiDrafts: false, dryRun: true },
+    ]);
     expect(screen.getByText(/1 text takes the place of a translation/)).toBeTruthy();
     fireEvent.click(save);
     expect(sent()).toHaveLength(1);
@@ -173,6 +178,7 @@ describe('the upload of the translator file', () => {
       language: 'fa',
       data: btoa('xlsx'),
       asDraft: false,
+      aiDrafts: false,
       dryRun: false,
     });
     expect(screen.getByRole('link', { name: 'Open Translations' }).getAttribute('href')).toBe(
@@ -191,6 +197,39 @@ describe('the upload of the translator file', () => {
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]).toMatchObject({ asDraft: true, dryRun: true });
     await waitFor(() => expect(screen.queryByText('Need second approval')).toBeNull());
+  });
+
+  it('sends a file of AI drafts as one, and says that a person has to approve them', async () => {
+    call.mockImplementation((_method, _path, body) =>
+      ok(
+        report({
+          dryRun: (body as { dryRun: boolean }).dryRun,
+          aiDrafts: true,
+          asDraft: true,
+          reviewed: 0,
+          needsApproval: 0,
+          drafts: 3,
+          doubtful: 2,
+          kept: 1,
+          refused: 1,
+          refusedRows: [{ rowNumber: 4, key: 'legal.terms', code: 'human-only' }],
+        }),
+      ),
+    );
+    open();
+    fireEvent.click(screen.getByRole('radio', { name: /^AI drafts/ }));
+    choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 3 texts…' }));
+    // There is no way to save them as finished.
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText(/2 drafts have a doubt/)).toBeTruthy();
+    expect(screen.getByText(/1 draft is left out/)).toBeTruthy();
+    expect(screen.getByText(/Only a person writes this text/)).toBeTruthy();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('until a person approves it');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toMatchObject({ aiDrafts: true, dryRun: false });
   });
 
   it('lists the refused rows with the reason in words, still saves the rest, and gives the list as a file', async () => {

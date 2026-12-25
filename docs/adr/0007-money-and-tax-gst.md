@@ -2,6 +2,10 @@
 
 **Status:** Accepted — 2026-09-30. Open item: the GST rules below must be confirmed by a
 registered tax agent before Phase 5 (payments); this ADR is architecture, not tax advice.
+**Amended by:** ADR-0067 (decision 8: commission rewards); ADR-0039 (decision 9: strategies and rates);
+ADR-0073 (2026-12-25; decision 5: a new product starts with the tax category of its catalogue category; decision 6:
+no registration period is unknown, not "not registered"; decision 7: `tax` owns the platform's own GST
+status, and delivery that the platform books follows it)
 **Relates to:** ADR-0002 (Money, TaxStrategy), ADR-0005 (invoice dates in seller zone),
 COM-04 (commission frozen at order time)
 
