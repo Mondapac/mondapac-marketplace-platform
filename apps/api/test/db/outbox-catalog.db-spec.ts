@@ -402,6 +402,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // One open alert per Market and push service, so overlapping job runs raise it once.
   'notifications.push_delivery_alerts_one_open_idx':
     'CREATE UNIQUE INDEX push_delivery_alerts_one_open_idx ON notifications.push_delivery_alerts USING btree (market_id, service) WHERE (cleared_at IS NULL)',
+  // Marketing 3.1b: the orders with store credit whose payment the worker finishes.
+  'ordering.orders_market_id_credit_finish_at_id_idx':
+    "CREATE INDEX orders_market_id_credit_finish_at_id_idx ON ordering.orders USING btree (market_id, credit_finish_at, id) WHERE ((status = 'pending-payment'::text) AND (credit_finish_at IS NOT NULL))",
   'ordering.orders_market_id_account_id_confirmed_idx':
     "CREATE INDEX orders_market_id_account_id_confirmed_idx ON ordering.orders USING btree (market_id, account_id) WHERE (status = 'confirmed'::text)",
   'ordering.orders_market_id_confirmed_at_id_idx':

@@ -134,6 +134,12 @@ export const hasTiers = (type: FormType): boolean => type === 'TIERED_CART';
 /** "Spend this much at one store, get this product free". */
 export const isGift = (type: FormType): boolean => type === 'GIFT_WITH_PURCHASE';
 export const isCode = (type: FormType): boolean => type === 'CART_CODE' || type === 'BATCH_CODE';
+/**
+ * Whether it is for the members of one customer group only: a customer group discount aimed at a
+ * group, or a code with that switch on.
+ */
+export const hasGroup = (form: Pick<PromotionForm, 'type' | 'segment'>): boolean =>
+  (form.type === 'CUSTOMER_GROUP' || isCode(form.type)) && form.segment === 'MANUAL_GROUP';
 /** Delivery zones belong to free delivery and to customers by zone. */
 export const hasZones = (form: Pick<PromotionForm, 'type' | 'segment'>): boolean =>
   isDelivery(form.type) || (form.type === 'CUSTOMER_GROUP' && form.segment === 'DELIVERY_ZONE');
@@ -391,9 +397,9 @@ export function problemsOf(
   }
   if (type === 'CUSTOMER_GROUP') {
     if (form.segment === 'RETURNING_CUSTOMER') count('days', form.days, MAX_DAYS, true);
-    if (form.segment === 'MANUAL_GROUP' && form.groupId === '') problems.groupId = 'group';
     if (form.segment === 'DELIVERY_ZONE' && form.zones.length === 0) problems.zones = 'zones';
   }
+  if (hasGroup(form) && form.groupId === '') problems.groupId = 'group';
 
   const starts = localToInstant(form.startsAt, zone);
   const ends = form.endsAt === '' ? null : localToInstant(form.endsAt, zone);
@@ -476,8 +482,7 @@ export function requestOf(
     ...goodsOf(form),
     sellerIds: form.sellerIds,
     ...(hasZones(form) ? { zones: form.zones } : {}),
-    // A code for the members of one group is made outside this form: an edit or a copy keeps it theirs.
-    ...(type === 'CUSTOMER_GROUP' || (isCode(type) && form.groupId !== '') ? { segment } : {}),
+    ...(type === 'CUSTOMER_GROUP' || hasGroup(form) ? { segment } : {}),
     ...(type === 'FLASH_SALE'
       ? {
           flash: { unitLimit: count(form.unitLimit), timeZone: zone },
@@ -574,7 +579,7 @@ export function previewDetail(
   );
   if (needed) return null;
   const body = requestOf(form, options, null) as unknown as Partial<PromotionDetail> & {
-    readonly flash?: PromotionDetail['flash'];
+    readonly flash?: Omit<NonNullable<PromotionDetail['flash']>, 'packDate'> | null;
     readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
   };
   const full = (reward: Partial<Reward> | undefined): Reward => ({
@@ -623,7 +628,8 @@ export function previewDetail(
     groupQty: null,
     bundleItems: [],
     maxRepeatsPerOrder: null,
-    flash: body.flash ?? null,
+    // The date on the pack is a seller's: no promotion of the platform has one.
+    flash: body.flash == null ? null : { ...body.flash, packDate: null },
     // The server puts the hours on the Market's clock.
     hours: body.hours == null ? null : { ...body.hours, timeZone: options.timeZone },
     segment:

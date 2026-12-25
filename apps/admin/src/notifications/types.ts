@@ -24,6 +24,7 @@ export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const CANCELS_HELD = 'admin.cancels-held';
+export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -87,6 +88,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'catalog.platform-import.run',
   'reviews.moderation.queue',
   'ordering.refund-limits.view',
+  'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
   'languages.language.manage',
@@ -175,6 +177,9 @@ export interface AdminNoticeParams {
   readonly mismatches?: number;
   /** admin.cancels-held (sellerId above too): what cannot be read. */
   readonly cause?: 'store-hours' | 'acceptance-rules';
+  /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
+  readonly orderId?: string;
+  readonly step?: 'refund' | 'payment';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

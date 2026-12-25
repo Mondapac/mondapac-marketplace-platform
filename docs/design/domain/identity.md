@@ -435,18 +435,24 @@ rows of the default seller roles are shared by every store of the Market, so a k
   build (`pendingTeamAccess`): each role is seeded in its own transaction, and a revision confirmed
   while one role is late would give its members keys the owner never read. The next seed run cures it.
 - A build that does not declare a waiting key offers nothing, and an older API node reads only
-  `role_permissions`: during a rolling deploy or a rollback members hold less, never more.
-- **A released revision is closed.** The next addition (1.1: the hours keys) takes revision 2: add the
+  `role_permissions`: during a rolling deploy or a rollback members hold less, never more. A panel
+  older than a waiting key hides the whole card, so deploy the panel with or before the API.
+- **A released revision is closed.** The next addition takes revision 3: add the
   entries to `additions`, raise the roles' `seedVersion`, append the snapshot entries and pins, and
   add the revision to `TEAM_ACCESS_RELEASES` in `role-seed.contract.spec.ts`. The panel needs the
   words of each new key (`identity.team.access-update.ability`), which a test checks.
 
-| Seller role | Revision 1 adds |
+| Seller role | Revision 1 adds (seller panel upgrade 0.3) |
 |---|---|
 | Store Manager | `ordering.seller-order.view`, `.mark-ready`, `.confirm-pickup`, `.mark-delivered`, `.note`; `inventory.stock.view`, `.edit`; `pricing.price.view`, `.edit`; `promotions.own-promotion.manage`; `reviews.seller.view`, `.reply`, `.report`; `customers.seller-customers.view`; `sellers.store-profile.view`, `.edit` |
 | Catalogue and Stock | `inventory.stock.view`, `.edit`; `pricing.price.view`, `.edit` |
 | Customer Service | `ordering.seller-order.view`, `.note`; `customers.seller-customers.view`; `reviews.seller.view`, `.reply`, `.report` |
 | Bookkeeper | `reporting.seller-report.export` |
+
+| Seller role | Revision 2 adds (store hours, ADR-0064 decision 10) |
+|---|---|
+| Store Manager | `sellers.store-hours.view`, `.manage`; `sellers.store-status.manage` |
+| Order Fulfilment | `sellers.store-hours.view`; `sellers.store-status.manage` |
 
 Never by default: `pricing.cost.view`, `customers.seller-customers.export`, and every protected key,
 `ordering.seller-order.mark-unavailable` (declining an order refunds the buyer, R14) among them.

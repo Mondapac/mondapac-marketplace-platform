@@ -323,6 +323,14 @@ export const ADMIN_CANCELS_HELD = 'admin.cancels-held';
 /** ordering's causes; in-app-notice-use-cases.spec checks they match ordering's event. */
 export const CANCELS_HELD_CAUSE_CODES = ['store-hours', 'acceptance-rules'] as const;
 
+/**
+ * The store credit of an order waits for a person (marketing 3.1b): the credit part of a refund
+ * was refused or not answered for long, or a payment with credit could not be finished.
+ */
+export const ADMIN_ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
+/** `refund` from `ordering.order-credit-stuck.v1`, `payment` from `ordering.order-payment-stuck.v1`. */
+export const ORDER_CREDIT_STEP_CODES = ['refund', 'payment'] as const;
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -494,6 +502,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
   | typeof ADMIN_CANCELS_HELD
+  | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | AdminSystemRequestOverdueKind;
@@ -517,6 +526,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_CANCELS_HELD,
+  ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -672,6 +682,7 @@ const PARAM_SHAPES: Readonly<
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
   [ADMIN_CANCELS_HELD]: { ids: ['sellerId'], enums: { cause: CANCELS_HELD_CAUSE_CODES } },
+  [ADMIN_ORDER_CREDIT_STUCK]: { ids: ['orderId'], enums: { step: ORDER_CREDIT_STEP_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },

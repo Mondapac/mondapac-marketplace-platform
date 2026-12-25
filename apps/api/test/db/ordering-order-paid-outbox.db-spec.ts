@@ -41,6 +41,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import {
+  FakeOrderWallet,
   FakeCart,
   FakeCommission,
   FakeCustomers,
@@ -105,6 +106,7 @@ describe.each(TEST_MARKETS)(
         refunds: NO_REFUNDS,
         audit: NO_AUDIT,
         gateway: new FakeGateway(),
+        wallet: new FakeOrderWallet(),
         policy: testOrderingPolicy(markets),
         cart: new FakeCart(),
         customers: new FakeCustomers(),

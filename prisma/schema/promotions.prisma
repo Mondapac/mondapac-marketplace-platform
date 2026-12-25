@@ -69,12 +69,18 @@ model PromotionsPromotion {
   /// both set if and only if the type is FLASH_SALE (CHECK), which also has an end.
   flashUnitLimit     Int?                       @map("flash_unit_limit")
   flashTimeZone      String?                    @map("flash_time_zone")
+  /// FLASH_SALE of a seller, a near-expiry sale (marketing plan PR 2.4): USE_BY or BEST_BEFORE and
+  /// the day on the pack, both or neither (CHECK). Written once: the application role may not update them.
+  packDateKind       String?                    @map("pack_date_kind")
+  packDate           DateTime?                  @map("pack_date") @db.Date
   /// CUSTOMER_GROUP: RETURNING_CUSTOMER, DELIVERY_ZONE (the zones are its ZONE targets),
-  /// MANUAL_GROUP or SELLER_EXCLUSIVE (a seller's own, seller-funded); always set on a
+  /// MANUAL_GROUP, or a seller's own, seller-funded: SELLER_EXCLUSIVE, SELLER_NEW (a first order from
+  /// the shop, one use per customer) or SELLER_RETURNING; always set on a
   /// CUSTOMER_GROUP. CASHBACK: null (the platform's) or SELLER_EXCLUSIVE (a seller's own, for its
   /// exclusive customers; customers phase 4c). Null on every other type (CHECK).
   segmentKind        String?                    @map("segment_kind")
-  /// RETURNING_CUSTOMER: whole days since the customer's last order (1 to 3650).
+  /// RETURNING_CUSTOMER, SELLER_RETURNING: whole days since the customer's last order, from anybody or
+  /// from the seller (1 to 3650).
   segmentMinDays     Int?                       @map("segment_min_days") @db.SmallInt
   /// A CART_CODE or BATCH_CODE of the platform may be MANUAL_GROUP too: a code for its members only.
   /// MANUAL_GROUP: the id of a manual customer group owned by `customers` (no foreign key across

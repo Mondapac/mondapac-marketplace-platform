@@ -79,6 +79,26 @@ export interface CustomersReadFacade {
   ): Promise<Result<{ readonly lastOrderAt: Temporal.Instant | null }, CustomerLastOrderFailure>>;
 
   /**
+   * When the customer last had an order confirmed with each of these sellers (1 to 100); null for a
+   * seller they never ordered from. Rule `system`. `customers.customer-unknown` when their orders
+   * per seller are not known yet: the caller fails closed, and never reads it as "never".
+   */
+  lastOrdersWithSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>, CustomerLastOrderFailure>>;
+
+  /**
+   * The signed-in customer's own answer, as {@link lastOrdersWithSellers}. Rule `own-resources`; a
+   * customer session only. For the server's own decisions at checkout, never shown to the buyer.
+   */
+  ownLastOrdersWithSellers(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>, CustomerLastOrderFailure>>;
+
+  /**
    * Whether the customer is in one of the Market's manual groups (an archived group has no
    * members for this answer). Rule `system`. An unknown group is `customers.group-not-found`;
    * a caller that gets any failure fails closed.

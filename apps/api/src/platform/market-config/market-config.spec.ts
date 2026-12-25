@@ -2882,6 +2882,36 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
   });
 });
 
+describe('store credit at checkout (marketing 3.1)', () => {
+  const WALLET = {
+    balanceCapMinor: 50000,
+    promoExpiryMonths: 12,
+    adminIssueCapMinor: 5000,
+    adminDailyCapMinor: 50000,
+    adminRequestExpiryDays: 7,
+    expiringSoonDays: 30,
+  };
+  const load = (spendAtCheckout?: object) =>
+    loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, wallet: { ...WALLET, spendAtCheckout } } })],
+      [QQ],
+    );
+
+  it('is optional and may be set while off', () => {
+    expect(() => load()).not.toThrow();
+    expect(() => load({ enabled: false, minimumCardMinor: 50 })).not.toThrow();
+  });
+
+  it.each([
+    ['switched on before its safeguards are built', { enabled: true, minimumCardMinor: 50 }],
+    ['a zero card minimum', { enabled: false, minimumCardMinor: 0 }],
+    ['no card minimum', { enabled: false }],
+    ['an unknown key', { enabled: false, minimumCardMinor: 50, x: 1 }],
+  ])('refuses %s', (_name, value) => {
+    expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+});
+
 describe('marketIntlLocale (ADR-0057 decision 3)', () => {
   it("formats with the default language and the Market's code as region", () => {
     expect(marketIntlLocale({ code: testMarketId('AU'), defaultLocale: 'en' })).toBe('en-AU');

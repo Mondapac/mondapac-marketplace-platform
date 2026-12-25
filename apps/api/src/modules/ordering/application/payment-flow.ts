@@ -1,8 +1,15 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
 import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
-import { cancelOrder, confirmOrder, type OrderState, type PaymentState } from '../domain/order';
+import {
+  cancelOrder,
+  cardDueOf,
+  confirmOrder,
+  creditOf,
+  type OrderState,
+  type PaymentState,
+} from '../domain/order';
 import { acceptByOf, acceptTargetOf, acceptanceClockOf } from '../domain/acceptance';
 import type { AuthorisedPayment, PaymentFailure } from '../contracts';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
@@ -13,6 +20,7 @@ import {
   SellerOrderAccepted,
 } from '../domain/events';
 import type { OrderingDependencies } from './checkout-flow';
+import { takeCredit } from './credit-payment-flow';
 import { acceptanceByStoreHours, type AcceptanceAtPayment } from './store-deadlines-flow';
 
 // The internal path package 2 (the Stripe webhook receiver) calls, as the system actor, after it
@@ -30,6 +38,8 @@ export type ConfirmOutcome =
 const COMMIT_ATTEMPTS = 3;
 /** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
 const CLEAR_ATTEMPTS = 3;
+/** An order with store credit is finished by the worker when it is not confirmed this long after. */
+const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
 /**
  * The try at which an order whose store gives no acceptance deadline is given up (ADR-0064 decision
  * 7): its hold is released and it is cancelled. Below payments' `MAX_ATTEMPTS`, after which nobody
@@ -131,9 +141,9 @@ async function update(
 }
 
 /**
- * Voids the authorisation. A provider that cannot be reached asks the caller to retry. A refusal is
- * a void too when the intent is already cancelled there: an earlier try that stopped half-way, whose
- * answer the provider no longer keeps under the key, or a cancel made elsewhere.
+ * Voids the authorisation. A provider that cannot be reached asks the caller to retry. One that
+ * refuses because the intent is cancelled already (a hold that lapsed, a repeat after Stripe forgot
+ * the key) holds no money: that is a void too.
  */
 async function voidMoney(
   deps: OrderingDependencies,
@@ -148,14 +158,35 @@ async function voidMoney(
 }
 
 /**
+ * Takes the authorised money. `refused`: it will never be taken. A capture that did pass, its answer
+ * lost, is refused when it is repeated after Stripe forgot the key (a day; the worker repeats an order
+ * with credit at any age): so a refusal is believed only when Stripe says where the money stands.
+ */
+async function captureMoney(
+  deps: OrderingDependencies,
+  order: OrderState,
+  input: Pick<AuthorisedPayment, 'paymentIntentId' | 'captured'>,
+): Promise<'taken' | 'refused' | 'retry'> {
+  if (input.captured === true) return 'taken';
+  const captured = await deps.gateway.capture(input.paymentIntentId, `capture-${order.id}`);
+  if (captured.ok) return 'taken';
+  if (captured.error.code === 'payment.provider-unavailable') return 'retry';
+  const state = await deps.gateway.paymentIntentState(input.paymentIntentId);
+  if (!state.ok || state.value === 'money-moving') return 'retry';
+  return state.value === 'taken' ? 'taken' : 'refused';
+}
+
+/**
  * `confirm-payment`: the card holds the money (authorised). Stock first, money second:
  * 1. an order that is not pending, or whose amount differs, is voided, never captured;
  * 2. the inventory reservation is committed (the stock is now ordered), once every seller order is
  *    known to get an acceptance deadline ({@link NO_DEADLINE_ATTEMPTS});
- * 3. only then is the money captured, with a key derived from the order;
- * 4. the order is confirmed and the cart lines are cleared.
+ * 3. the store credit held for the order is taken, where it has some;
+ * 4. only then is the card's money captured, with a key derived from the order;
+ * 5. the order is confirmed and the cart lines are cleared.
  * If the stock cannot be committed the authorisation is voided and the order cancelled; if the
- * capture is refused the commit is undone line by line.
+ * credit or the capture is refused the commit is undone line by line too. The cancelled order's own
+ * event gives its credit back.
  */
 export async function confirmPayment(
   deps: OrderingDependencies,
@@ -188,7 +219,7 @@ export async function confirmPayment(
     return (await voidMoney(deps, order, input.paymentIntentId)) ? ok('voided') : RETRY;
   }
   const wrongAmount =
-    input.amount?.currency !== order.total.currency || input.amount?.amount !== order.total.amount;
+    input.amount?.currency !== order.total.currency || input.amount?.amount !== cardDueOf(order);
   // The card is checked again here: the PaymentIntent may hold another card than the token that
   // was checked at checkout (the browser can confirm it with another one). No card: refused.
   const cardRefused = !isAcceptedCard(input.card?.methodType ?? '', input.card?.brand ?? null);
@@ -210,12 +241,24 @@ export async function confirmPayment(
   // Pending: remember the authorisation before anything else happens.
   // An order that already names its PaymentIntent (a card payment on our page links it at checkout)
   // is only ever authorised by that one: any other PaymentIntent is a second payment, voided below.
-  const marked = await update(deps, context, orderId, (o) =>
-    o.status === 'pending-payment' &&
-    o.paymentState === 'none' &&
-    (o.stripePaymentIntentId === null || o.stripePaymentIntentId === input.paymentIntentId)
-      ? { ...o, paymentState: 'authorised', stripePaymentIntentId: input.paymentIntentId }
-      : null,
+  const marked = await update(
+    deps,
+    context,
+    orderId,
+    (o) =>
+      o.status === 'pending-payment' &&
+      o.paymentState === 'none' &&
+      (o.stripePaymentIntentId === null || o.stripePaymentIntentId === input.paymentIntentId)
+        ? { ...o, paymentState: 'authorised', stripePaymentIntentId: input.paymentIntentId }
+        : null,
+    undefined,
+    async (o) => {
+      if (creditOf(o) > 0n) {
+        const at = deps.clock.now().add(FINISH_AFTER);
+        await deps.orders.scheduleCreditFinish(context.market, o.id, at);
+      }
+      return o;
+    },
   );
   if (!marked.ok) return marked;
   const authorised = marked.value ?? (await reload(deps, context, orderId));
@@ -225,6 +268,21 @@ export async function confirmPayment(
     return (await voidMoney(deps, authorised, input.paymentIntentId)) ? ok('voided') : RETRY;
   }
   if (authorised.status !== 'pending-payment') return ok('already-confirmed');
+  return completePayment(deps, context, authorised, input);
+}
+
+/**
+ * The steps of {@link confirmPayment} once the order is marked authorised by this PaymentIntent. Every
+ * step has a key of the order, so the worker runs them again for an order with store credit that
+ * stopped half way (`ordering.finish-credit-orders`).
+ */
+export async function completePayment(
+  deps: OrderingDependencies,
+  context: CallContext,
+  authorised: OrderState,
+  input: Pick<AuthorisedPayment, 'paymentIntentId' | 'captured' | 'attempt'>,
+): Promise<Result<ConfirmOutcome, PaymentFailure>> {
+  const orderId = authorised.id;
   // The same cart already paid by another order of the customer while this one waited (a second
   // tab, the bank's check finished in the first): this one is voided, never captured, so the
   // buyer is never charged twice (FE-20261128, Hassan M1). Read before the stock is committed; a
@@ -288,18 +346,20 @@ export async function confirmPayment(
     return settled.ok ? ok('voided') : settled;
   }
 
-  // Taken already (an earlier try stopped before the confirmation was saved): asked again after the
-  // provider forgot the key, it would only refuse.
-  const captured =
-    input.captured === true
-      ? ok(undefined)
-      : await deps.gateway.capture(input.paymentIntentId, `capture-${authorised.id}`);
-  if (!captured.ok) {
-    if (captured.error.code === 'payment.provider-unavailable') return RETRY;
+  // The credit before the card: a hold can have expired, a card that holds the money rarely refuses.
+  const credit = await takeCredit(deps, context, authorised);
+  if (credit === 'retry') return RETRY;
+  if (credit === 'refused' && !(await voidMoney(deps, authorised, input.paymentIntentId))) {
+    return RETRY;
+  }
+  const captured = credit === 'refused' ? credit : await captureMoney(deps, authorised, input);
+  if (captured === 'retry') return RETRY;
+  if (captured === 'refused') {
     // Refused for good (for example the authorisation lapsed): give the stock back. Voided first, so
-    // the order only ends once no money can be taken: a capture that did pass refuses the void, and a
-    // hold that is still live is let go before any stock returns.
-    if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
+    // that a hold that is still live is let go before any stock returns.
+    if (credit !== 'refused' && !(await voidMoney(deps, authorised, input.paymentIntentId))) {
+      return RETRY;
+    }
     if (!(await giveBackCommitted(deps, context, authorised))) return RETRY;
     const settled = await update(
       deps,
@@ -555,7 +615,7 @@ async function stopUnpaidIntent(
   const state = await deps.gateway.paymentIntentState(paymentIntentId);
   if (!state.ok) return 'retry';
   if (state.value === 'cancelled') return 'stopped';
-  if (state.value === 'money-moving') return 'money-moving';
+  if (state.value !== 'unpaid') return 'money-moving';
   const cancelled = await deps.gateway.voidAuthorisation(
     paymentIntentId,
     `${SWEEP_CANCEL_KEY}${paymentIntentId}`,

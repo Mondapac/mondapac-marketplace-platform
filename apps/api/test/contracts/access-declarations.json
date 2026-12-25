@@ -449,6 +449,7 @@
   { "name": "customers.list-addresses", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.read-customer-group-membership", "rule": "system" },
   { "name": "customers.read-customer-last-order", "rule": "system" },
+  { "name": "customers.read-customer-seller-last-orders", "rule": "system" },
   {
     "name": "customers.read-delivery-address",
     "rule": "own-resources",
@@ -472,6 +473,11 @@
   },
   {
     "name": "customers.read-own-last-order",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "customers.read-own-seller-last-orders",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1010,6 +1016,7 @@
   { "name": "ordering.delivery-quotes", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.delivery-report-facts", "rule": "system" },
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
+  { "name": "ordering.finish-credit-orders", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "ordering.my-delivered-seller-orders",
@@ -1063,6 +1070,7 @@
   { "name": "ordering.seller-order-report-facts", "rule": "system" },
   { "name": "ordering.seller-orders-changed", "rule": "system" },
   { "name": "ordering.seller-popularity", "rule": "anonymous" },
+  { "name": "ordering.settle-cancelled-credit", "rule": "system" },
   { "name": "ordering.settle-refunds", "rule": "system" },
   { "name": "ordering.settle-stale-redemptions", "rule": "system" },
   { "name": "ordering.shipment-notice", "rule": "system" },
@@ -1592,10 +1600,17 @@
   { "name": "wallet.expire-admin-credit-requests", "rule": "system" },
   { "name": "wallet.expire-wallet-credit", "rule": "system" },
   { "name": "wallet.grant-credit", "rule": "system" },
+  { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "wallet.own-spendable-credit",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "wallet.place-hold", "rule": "system" },
   { "name": "wallet.reconcile-wallet", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
+  { "name": "wallet.release-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.return-credit", "rule": "system" },
   { "name": "wallet.view-my-history", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.view-my-wallet", "rule": "own-resources", "whenSellerNotApproved": "deny" }

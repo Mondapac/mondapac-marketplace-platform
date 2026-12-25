@@ -459,6 +459,7 @@ async function cancelPart(
           after: {
             sellerOrderId: refund.sellerOrderId,
             amount: money(refund.gross, refund.currency),
+            credit: refund.credit === 0n ? null : money(refund.credit, refund.currency),
             tax: refund.tax === 0n ? null : money(refund.tax, refund.currency),
             reason: refund.reason,
             lossBearer: refund.lossBearer,

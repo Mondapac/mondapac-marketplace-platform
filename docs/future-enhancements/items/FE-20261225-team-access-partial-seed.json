@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-team-access-partial-seed",
+  "area": "seller",
+  "title": "Update team access: offer nothing until every default role is seeded",
+  "desc": "Each default role is seeded in its own transaction and the confirmation compares only the revision number. If one role of a revision is seeded and another is late or failed, an owner can confirm the revision without having read the late role's keys, which then reach its members. Offer and accept nothing while a stored default role's seedVersion is below the build's, or compare the listed keys.",
+  "src": "PR feat/default-roles-store-hours (Hassan, Mojtaba)",
+  "date": "2026-12-25",
+  "trig": "Before the next team access revision, or before the store hours switch is turned on",
+  "prio": "متوسط",
+  "status": "انجام‌شد"
+}

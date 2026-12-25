@@ -30,6 +30,7 @@ import {
   ApiUnprocessableEntityResponse,
   ApiUnsupportedMediaTypeResponse,
 } from '@nestjs/swagger';
+import { subtractMoney } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
@@ -51,7 +52,14 @@ import { ViewOrderDocument } from '../application/use-cases/view-order-document.
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
-import { closedBody, codeAnswerBody, couponOfferBody, moneyBody, refusal } from './http-answers';
+import {
+  closedBody,
+  codeAnswerBody,
+  couponOfferBody,
+  creditBody,
+  moneyBody,
+  refusal,
+} from './http-answers';
 import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
@@ -229,7 +237,14 @@ export class OrdersController {
       }
       throw refusal(result.error, context, this.#logger);
     }
-    const { lines, freeDelivery, sellerFreeDelivery, discounts, code: answer } = result.value;
+    const {
+      lines,
+      freeDelivery,
+      sellerFreeDelivery,
+      discounts,
+      code: answer,
+      credit,
+    } = result.value;
     const totals = result.value;
     return {
       items: moneyBody(totals.items),
@@ -242,6 +257,7 @@ export class OrdersController {
         offerId: line.offerId,
         variantId: line.variantId,
         discount: moneyBody(line.discount),
+        packDate: line.packDate,
       })),
       freeDelivery:
         freeDelivery === null
@@ -277,6 +293,13 @@ export class OrdersController {
       })),
       code: answer === null ? null : codeAnswerBody(answer),
       discountCodes: result.value.discountCodes,
+      credit:
+        credit === null
+          ? null
+          : {
+              ...creditBody(credit),
+              cardAmount: moneyBody(subtractMoney(totals.total, credit.usable)),
+            },
       coupons: result.value.coupons?.map(couponOfferBody) ?? null,
     };
   }
@@ -310,7 +333,7 @@ export class OrdersController {
     ...ERROR,
     description:
       'validation.failed (details.fields: confirmationToken required, format or invalid; ' +
-      'expectedTotal format; addressId required or format; sellerNotes type, range, format or ' +
+      'expectedTotal format; useCredit type; expectedCredit required or format; addressId required or format; sellerNotes type, range, format or ' +
       'length; deliveryMethods.<sellerId>.method, windowStart, windowEnd or quoteId; code format)',
   })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -320,6 +343,8 @@ export class OrdersController {
     description:
       'ordering.price-changed (details.total: the total now; also when the discounts no longer ' +
       'held when they were redeemed, then the order was cancelled and nothing was charged), ' +
+      'ordering.credit-changed (details.credit: available and usable now, or null when no store ' +
+      'credit can be used; nothing was charged), ' +
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
       'sellerId, reason below-minimum or check-unavailable, minimum), ' +
       'ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; ' +
@@ -373,10 +398,20 @@ export class OrdersController {
       'code',
       'confirmationToken',
       'expectedTotal',
+      'useCredit',
+      'expectedCredit',
     ]);
     if (invalid !== null) throw this.refused(invalid, context);
-    const { addressId, sellerNotes, deliveryMethods, code, confirmationToken, expectedTotal } =
-      body as Record<string, unknown>;
+    const {
+      addressId,
+      sellerNotes,
+      deliveryMethods,
+      code,
+      confirmationToken,
+      expectedTotal,
+      useCredit,
+      expectedCredit,
+    } = body as Record<string, unknown>;
     const campaignLink = request.headers['campaign-link'];
     const result = await this.pay.execute(context, {
       addressId,
@@ -385,6 +420,8 @@ export class OrdersController {
       code,
       confirmationToken,
       expectedTotal,
+      useCredit,
+      expectedCredit,
       clientOrigin: clientOriginOf(clientAddressFrom(request)),
       campaignLink: campaignLink === undefined ? null : String(campaignLink),
     });

@@ -26,6 +26,7 @@ import {
   PAGE_SCHEDULE_ALERT,
   SLIDER_ALERT,
   CAMPAIGN_BUDGET_ALERT,
+  ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
   CANCELS_HELD,
   PLATFORM_IMPORT_FINISHED,
@@ -80,6 +81,7 @@ const LOOK: Readonly<
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
+  [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
     tone: 'attention',
@@ -152,6 +154,13 @@ function hrefOf(notice: AdminNotice): string | null {
     const { service } = notice.params;
     const known = PUSH_SERVICES.some((name) => name === service);
     return known ? `${ORDER_ALERTS_HREF}#setting-push-delivery-${service}` : ORDER_ALERTS_HREF;
+  }
+  if (
+    notice.kind === ORDER_CREDIT_STUCK &&
+    notice.params.orderId !== undefined &&
+    UUID.test(notice.params.orderId)
+  ) {
+    return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
   if (notice.kind === CANCELS_HELD) {
@@ -294,6 +303,11 @@ export function AdminNotifications({
         return t.rich('kind.campaign-budget-alert', {
           strong,
           alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
+        });
+      case ORDER_CREDIT_STUCK:
+        return t.rich('kind.order-credit-stuck', {
+          strong,
+          step: notice.params.step ?? 'refund',
         });
       case WALLET_BOOKS_MISMATCH:
         return t.rich('kind.wallet-books-mismatch', {

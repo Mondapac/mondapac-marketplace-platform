@@ -9,8 +9,14 @@ import type { OwnPromotionSample } from '../application/use-cases/preview-own-pr
 import type { OwnPromotionDetailView } from '../application/use-cases/view-own-promotion.use-case';
 import type { OwnPromotionFormOptions } from '../application/use-cases/view-own-promotion-form-options.use-case';
 import { DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
-import { PAUSED_BY, SELLER_TYPES } from '../domain/promotion';
-import { BudgetUseBody, OwnPromotionBody, PromotionRequest, ownBody } from './promotions.dto';
+import { PAUSED_BY, SEGMENT_KINDS, SELLER_TYPES } from '../domain/promotion';
+import {
+  BudgetUseBody,
+  OwnPromotionBody,
+  PackDateBody,
+  PromotionRequest,
+  ownBody,
+} from './promotions.dto';
 
 // Bodies of the seller's own promotions: the super list, one promotion and the form. Amounts are
 // digit strings of minor units (ADR-0007); every one is the seller's own money.
@@ -20,6 +26,18 @@ export class OwnPromotionListRowBody {
   @ApiProperty() name!: string;
   @ApiProperty({ nullable: true, type: String }) code!: string | null;
   @ApiProperty({ enum: [...SELLER_TYPES] }) type!: string;
+  @ApiProperty({
+    enum: [...SEGMENT_KINDS],
+    nullable: true,
+    description: 'Which customers a CUSTOMER_GROUP or CASHBACK is for; null for any other type.',
+  })
+  segmentKind!: string | null;
+  @ApiProperty({
+    type: PackDateBody,
+    nullable: true,
+    description: 'The date on the pack of a near-expiry sale.',
+  })
+  packDate!: PackDateBody | null;
   @ApiProperty({ enum: [...DISPLAY_STATUSES] }) status!: string;
   @ApiProperty({ nullable: true, enum: [...PAUSED_BY] }) pausedBy!: string | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
@@ -87,6 +105,18 @@ export class OwnPromotionFormOptionsBody {
   activeCount!: number;
   @ApiProperty() maxActive!: number;
   @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;
+  @ApiProperty({
+    description: "Whether it has discounts for a shop's new and returning customers.",
+  })
+  shopCustomerGroups!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The days of a returning customer when the seller names none; null: name them.',
+  })
+  returningDays!: number | null;
+  @ApiProperty({ description: 'Whether it has flash sales with a use-by or best-before date.' })
+  nearExpirySale!: boolean;
 }
 
 export class OwnPromotionSampleLine {
@@ -133,6 +163,8 @@ const rowBody = (row: OwnPromotionListRow): OwnPromotionListRowBody => ({
   name: row.name,
   code: row.code,
   type: row.type,
+  segmentKind: row.segmentKind,
+  packDate: row.packDate,
   status: row.status,
   pausedBy: row.pausedBy,
   startsAt: row.startsAt.toString(),

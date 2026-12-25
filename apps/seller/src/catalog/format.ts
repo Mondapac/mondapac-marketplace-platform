@@ -10,6 +10,14 @@ export function formatInstant(iso: string | null, locale: string, zone?: string 
   return formatInZone(iso, resolveZone(zone), locale);
 }
 
+/** A calendar day `YYYY-MM-DD`, which has no zone ("9 Oct 2026"); the text itself when it is none. */
+export function formatDay(day: string, locale: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime())
+    ? day
+    : dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+}
+
 /** A compact instant in the seller's zone for a table cell ("14 Oct, 3:30 am AEST"); the year only when not this one. */
 export function shortInstant(iso: string, locale: string, zone?: string | null): string {
   const date = new Date(iso);

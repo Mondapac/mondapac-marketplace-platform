@@ -12,6 +12,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeOrderWallet,
   FakeCart,
   FakeCommission,
   FakeCustomers,
@@ -162,6 +163,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway: new FakeGateway(),
+      wallet: new FakeOrderWallet(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,

@@ -15,6 +15,7 @@ import {
   FakeGateway,
   FakeInventory,
   FakeLabels,
+  FakeOrderWallet,
   FakeOrderSources,
   FakePickupVault,
   FakeReferences,
@@ -54,11 +55,13 @@ import { weekOfBusinessHours, type StoreSchedule } from '../../sellers';
 import { collectDeadlineOf, readyDeadlineOf, type AcceptanceRules } from '../domain/acceptance';
 import { ConfigOrderingPolicy } from '../infrastructure/config-ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
+import { cardDueOf } from '../domain/order';
 import { NO_DEADLINE_ATTEMPTS } from './payment-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { CancelUnreadyOrders } from './use-cases/cancel-unready-orders.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { ExpireUnansweredOrders } from './use-cases/expire-unanswered-orders.use-case';
+import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
 import { OwnOpenOrdersBetween } from './use-cases/own-open-orders-between.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
@@ -206,6 +209,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway,
+      wallet: new FakeOrderWallet(),
       policy: new Rules({}),
       cart,
       customers,
@@ -265,7 +269,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
     return new ConfirmPayment(gate, deps).execute(system, {
       orderId,
       paymentIntentId: order.stripePaymentIntentId ?? 'pi_test_1',
-      amount: order.total,
+      amount: money(cardDueOf(order), currency),
       card: { methodType: 'card', brand: 'visa' },
       captured,
       attempt,
@@ -463,8 +467,8 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       use(store());
       const orderId = await place(PICKUP);
       gateway.captureFails = { code: 'payment.provider-rejected' };
-      // Taken already by an earlier try whose answer was lost: the void is refused too.
-      gateway.voidFails = { code: 'payment.provider-rejected' };
+      // The hold is still live, and cannot be let go now.
+      gateway.voidFails = { code: 'payment.provider-unavailable' };
       expect(await confirm(orderId, 1)).toEqual(err({ code: 'ordering.try-again' }));
       expect(inventory.calls).toEqual(['commit']);
       expect(orders.rows.get(orderId)!.status).toBe('pending-payment');
@@ -473,6 +477,18 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       expect(await confirm(orderId, 2)).toEqual(ok('voided'));
       expect(gateway.voided).toHaveLength(1);
       expect(orders.rows.get(orderId)!.status).toBe('cancelled');
+    });
+
+    it('confirms after a refused capture when Stripe says that the money is taken', async () => {
+      use(store());
+      const orderId = await place(PICKUP);
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.intentStates.set('pi_test_1', 'money-moving');
+      expect(await confirm(orderId, 1)).toEqual(err({ code: 'ordering.try-again' }));
+      gateway.intentStates.set('pi_test_1', 'taken');
+      expect(await confirm(orderId, 2)).toEqual(ok('confirmed'));
+      expect(gateway.voided).toEqual([]);
+      expect(inventory.calls).toEqual(['commit', 'commit']);
     });
 
     it('does not cancel an order while another unit holds its stock', async () => {
@@ -550,6 +566,36 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
         expect(inventory.calls).toEqual(['release:payment-failed', ...linesOf(orderId)]);
       });
     });
+
+    it.each([
+      ['is confirmed when its card is charged already', 'taken', 'confirmed'],
+      ['is cancelled when its card is not charged', 'unpaid', 'cancelled'],
+    ] as const)(
+      'an order with store credit the worker finishes %s',
+      async (_name, intent, status) => {
+        use(store());
+        const orderId = await place(PICKUP);
+        const order = { ...orders.rows.get(orderId)!, credit: 500n };
+        orders.rows.set(order.id, order);
+        const wallet = deps.wallet as FakeOrderWallet;
+        wallet.holds.set(order.id, { amount: money(500n, currency), status: 'held' });
+        // The credit is taken and the charge gets no answer; then the store closes for good.
+        gateway.captureFails = { code: 'payment.provider-unavailable' };
+        expect(await confirm(orderId)).toEqual(err({ code: 'ordering.try-again' }));
+        expect(wallet.holds.get(order.id)?.status).toBe('captured');
+        gateway.captureFails = null;
+        gateway.intentStates.set(orders.rows.get(orderId)!.stripePaymentIntentId!, intent);
+        inventory.releaseCommitted = true;
+        use(neverOpen());
+
+        for (let run = 1; run <= NO_DEADLINE_ATTEMPTS; run += 1) {
+          setClock(deps.clock.now().add({ minutes: 15 }));
+          await new FinishCreditOrders(gate, deps).execute(system, {});
+        }
+        expect(orders.rows.get(orderId)!.status).toBe(status);
+        expect(gateway.voided).toHaveLength(status === 'cancelled' ? 1 : 0);
+      },
+    );
 
     it('keeps the deadline of the check when none is left at the payment instant', async () => {
       // Open once more, for exactly the minutes the seller has at the check.

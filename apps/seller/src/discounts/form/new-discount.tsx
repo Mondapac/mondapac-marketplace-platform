@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { DISCOUNTS_OPTIONS_PATH, newDiscountHref, type FormOptions } from '../types.ts';
-import { FORM_GROUPS } from './discount-form.ts';
+import { FORM_GROUPS, isOffered } from './discount-form.ts';
+
+const NONE_ON = { gifts: false, shopCustomerGroups: false, nearExpirySale: false };
 
 /**
  * "New discount" of the Discounts page: asks what the discount does, grouped by its goal, and
@@ -15,12 +17,12 @@ export function NewDiscount() {
   const t = useTranslations('discounts');
   const tn = useTranslations('discounts.new');
   const [open, setOpen] = useState(false);
-  // Gifts with purchase have their own switch in the Market; until it is known to be on, no link.
-  const [gifts, setGifts] = useState(false);
+  // Some types have their own switch in the Market; until it is known to be on, no link.
+  const [options, setOptions] = useState(NONE_ON);
   const show = () => {
     setOpen(true);
     void callApi<FormOptions>('GET', DISCOUNTS_OPTIONS_PATH).then((answer) => {
-      setGifts(answer.ok && answer.body.gifts);
+      setOptions(answer.ok ? answer.body : NONE_ON);
     });
   };
   return (
@@ -44,7 +46,7 @@ export function NewDiscount() {
               <h3 className="text-sm font-semibold text-fg">{tn(`goal.${goal}`)}</h3>
               <ul className="flex flex-col gap-2">
                 {types
-                  .filter((type) => type !== 'GIFT_WITH_PURCHASE' || gifts)
+                  .filter((type) => isOffered(type, options))
                   .map((type) => (
                     <li key={type}>
                       <a

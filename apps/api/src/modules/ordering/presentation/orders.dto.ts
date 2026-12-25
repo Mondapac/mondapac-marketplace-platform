@@ -56,12 +56,27 @@ export class CardPaymentStartedView {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
 }
 
+/** The units of a cart line with a use-by or best-before date to tell the buyer. */
+export class SummaryPackDateView {
+  @ApiProperty({ enum: ['USE_BY', 'BEST_BEFORE'] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+  @ApiProperty({ description: 'How many of the units have this date.' }) units!: number;
+}
+
 /** One cart line's discount in the checkout summary. */
 export class CheckoutSummaryLineView {
   @ApiProperty({ format: 'uuid' }) offerId!: string;
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty({ type: MoneyView, description: 'Off this line; zero when none applies.' })
   discount!: MoneyView;
+  @ApiProperty({
+    type: SummaryPackDateView,
+    nullable: true,
+    description:
+      'The units a near-expiry sale sells, with the date on their pack: show it before Pay. Null ' +
+      'for ordinary stock.',
+  })
+  packDate!: SummaryPackDateView | null;
 }
 
 export class FreeDeliveryView {
@@ -136,6 +151,29 @@ export class DiscountCodeAnswerView {
     description: 'too-many-attempts only: the seconds until a code can be tried again.',
   })
   retryAfterSeconds!: number | null;
+}
+
+export class CheckoutCreditView {
+  @ApiProperty({ type: MoneyView, description: 'What the customer can spend now.' })
+  available!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      'What this order would use. Send it back as expectedCredit of POST /orders/pay, with ' +
+      'useCredit. It can be less than available: the card always pays at least its minimum.',
+  })
+  usable!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'What the card pays when the credit is used: the total less usable.',
+  })
+  cardAmount!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      "Set aside for the customer's orders that are not paid yet; part of no figure above.",
+  })
+  held!: MoneyView;
 }
 
 export class CouponRewardView {
@@ -247,6 +285,14 @@ export class CheckoutSummaryView {
     description: 'Whether discount codes can work in this Market now (promotions are on).',
   })
   discountCodes!: boolean;
+  @ApiProperty({
+    type: CheckoutCreditView,
+    nullable: true,
+    description:
+      'Paying with store credit. Null when it cannot be used: not switched on in the Market, the ' +
+      'wallet is stopped or did not answer, or a goods-only ask.',
+  })
+  credit!: CheckoutCreditView | null;
   @ApiProperty({
     type: [SummaryCouponView],
     nullable: true,
@@ -717,9 +763,29 @@ export class PayByCardRequest extends CheckoutRequest {
     type: MoneyView,
     description:
       'The total the buyer saw. Only compared with the total the server computes now; a ' +
-      'difference is refused (ordering.price-changed) before anything is reserved or charged.',
+      'difference is refused (ordering.price-changed) before anything is reserved or charged. ' +
+      'Required with useCredit.',
   })
   expectedTotal?: MoneyView;
+
+  @ApiProperty({
+    required: false,
+    type: Boolean,
+    description:
+      'True: pay with store credit as far as it goes; the card pays the rest. Needs expectedTotal ' +
+      'and expectedCredit.',
+  })
+  useCredit?: boolean;
+
+  @ApiProperty({
+    required: false,
+    type: MoneyView,
+    description:
+      'The credit the buyer saw (`credit.usable` of the summary). Only compared with what the ' +
+      'server works out now; a difference is refused (ordering.credit-changed) before anything is ' +
+      'reserved or charged.',
+  })
+  expectedCredit?: MoneyView;
 }
 
 export class LabelledOrderLineBody extends OrderLineBody {

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useServerPricedView } from './cart-pricing.ts';
@@ -106,6 +107,7 @@ export function CartDrawer() {
                           <div className="dn">
                             <b>{line.item.name}</b>
                             <span className="num">{formatMoney(line.total, locale)}</span>
+                            <CartLinePackDate view={view} line={line} />
                             <LineStepper line={line} small />
                             <RemoveLine line={line} />
                           </div>

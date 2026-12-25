@@ -3,7 +3,10 @@ import type { CallContext, Money } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 import type { CouponOffer } from '../../promotions';
-import type { CodeAnswer } from '../application/use-cases/checkout-summary.use-case';
+import type {
+  CheckoutCredit,
+  CodeAnswer,
+} from '../application/use-cases/checkout-summary.use-case';
 
 // The parts of an ordering route that every route shares: the error format
 // `{ statusCode, code, details? }`, the closed JSON body, the status of each refusal and the
@@ -23,6 +26,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.cart-not-ready': 409,
   'ordering.delivery-quote-changed': 409,
   'ordering.price-changed': 409,
+  'ordering.credit-changed': 409,
   'ordering.discount-code-not-applied': 422,
   'ordering.card-not-accepted': 422,
   'ordering.card-declined': 402,
@@ -133,6 +137,7 @@ const DETAILS = [
   'orderId',
   'reason',
   'remaining',
+  'credit',
 ] as const;
 
 /** The sellers of `ordering.cart-not-ready`: the public minimum leaves as a money body. */
@@ -183,13 +188,22 @@ export function refusal(
           ? quotesBody(error[key])
           : key === 'total' || (key === 'remaining' && error[key] !== null)
             ? moneyBody(error[key] as Money)
-            : error[key],
+            : key === 'credit' && error[key] !== null
+              ? creditBody(error[key] as CheckoutCredit)
+              : error[key],
     ]),
   );
   return Object.keys(details).length === 0
     ? fail(status, error.code)
     : fail(status, error.code, details);
 }
+
+/** The store credit a checkout could use. */
+export const creditBody = (credit: CheckoutCredit) => ({
+  available: moneyBody(credit.available),
+  usable: moneyBody(credit.usable),
+  held: moneyBody(credit.held),
+});
 
 /** What became of the typed code: every key always there, null where it says nothing. */
 export const codeAnswerBody = (answer: CodeAnswer) => ({

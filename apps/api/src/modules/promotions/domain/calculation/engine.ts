@@ -14,6 +14,7 @@ import type {
   CalculationPromotion,
   CartLine,
   CodeOutcome,
+  CustomerFacts,
   FreeDeliveryReason,
   Layer,
   LineResult,
@@ -838,7 +839,7 @@ export function validatePhase2(promotion: CalculationPromotion): string | null {
   }
   if (audience !== null) {
     if (
-      audience.kind === 'RETURNING_CUSTOMER' &&
+      (audience.kind === 'RETURNING_CUSTOMER' || audience.kind === 'SELLER_RETURNING') &&
       (!Number.isInteger(audience.minDaysSinceLastOrder) || audience.minDaysSinceLastOrder < 1)
     ) {
       return 'promotions.audience';
@@ -852,9 +853,12 @@ export function validatePhase2(promotion: CalculationPromotion): string | null {
     if (audience.kind === 'MANUAL_GROUP' && audience.groupId === '') {
       return 'promotions.audience';
     }
-    // A store follower offer, and an exclusive-customer discount, belong to a store.
+    // An offer for a store's followers or for its own customers belongs to a store.
     if (
-      (audience.kind === 'STORE_FOLLOWER' || audience.kind === 'SELLER_EXCLUSIVE') &&
+      (audience.kind === 'STORE_FOLLOWER' ||
+        audience.kind === 'SELLER_EXCLUSIVE' ||
+        audience.kind === 'SELLER_NEW' ||
+        audience.kind === 'SELLER_RETURNING') &&
       promotion.sellerId === null
     ) {
       return 'promotions.audience';
@@ -984,6 +988,13 @@ function validate(input: CalculationInput): CalculationError | null {
   return null;
 }
 
+/** Days since the last order from this seller; null for none ever, undefined when unknown. */
+const daysAtSeller = (
+  sellerId: string | null,
+  customer: CustomerFacts | null | undefined,
+): number | null | undefined =>
+  sellerId === null ? undefined : customer?.daysSinceLastOrderBySeller?.get(sellerId);
+
 /**
  * Whether the customer is in the audience of the promotion. Fail closed: a fact that is unknown
  * (no customer, no read, a customer who never ordered) never lets an audience promotion apply.
@@ -1014,6 +1025,15 @@ export function audienceAllows(
     case 'SELLER_EXCLUSIVE': {
       const exclusive = input.customer?.exclusiveSellerId ?? null;
       return promotion.sellerId !== null && exclusive !== null && exclusive === promotion.sellerId;
+    }
+    case 'SELLER_NEW':
+      // Null is "known to have never ordered here"; a seller that is not in the facts is unknown.
+      return daysAtSeller(promotion.sellerId, input.customer) === null;
+    case 'SELLER_RETURNING': {
+      const days = daysAtSeller(promotion.sellerId, input.customer);
+      return (
+        typeof days === 'number' && Number.isInteger(days) && days >= audience.minDaysSinceLastOrder
+      );
     }
   }
 }

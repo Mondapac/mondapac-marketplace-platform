@@ -11,7 +11,12 @@ export function isPlatformAdminActor(actor: ActorContext): boolean {
   if (actor.kind !== 'authenticated' || actor.population !== 'admin' || actor.sellerId !== null) {
     return false;
   }
-  if (!Object.hasOwn(actor, 'actingAs')) return true;
+  return !isActingAs(actor);
+}
+
+/** True when the session carries the reserved `actingAs` marker: an admin acting as someone else. */
+export function isActingAs(actor: ActorContext): boolean {
+  if (!Object.hasOwn(actor, 'actingAs')) return false;
   const marker = (actor as { readonly actingAs?: unknown }).actingAs;
-  return marker === null || marker === undefined;
+  return marker !== null && marker !== undefined;
 }

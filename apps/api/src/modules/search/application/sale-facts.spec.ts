@@ -57,20 +57,30 @@ describe.each([
     sales.set(unit(1, 1000n), money(800n));
     const units = [unit(1, 1000n), unit(2, 1500n)];
     expect(await cards(units)).toEqual([
-      { from: money(800n), varies: true, was: money(1000n), endsAt: null },
+      { from: money(800n), varies: true, was: money(1000n), endsAt: null, packDate: null },
     ]);
     allowed = false;
     expect(await cards(units)).toEqual([
-      { from: money(800n), varies: true, was: null, endsAt: null },
+      { from: money(800n), varies: true, was: null, endsAt: null, packDate: null },
     ]);
   });
 
   it('does not strike a price that was not the lowest before the sale', async () => {
     sales.set(unit(2, 1500n), money(900n));
     expect(await cards([unit(1, 1000n), unit(2, 1500n)])).toEqual([
-      { from: money(900n), varies: true, was: null, endsAt: null },
+      { from: money(900n), varies: true, was: null, endsAt: null, packDate: null },
     ]);
     expect(askedWas).toEqual([]);
+  });
+
+  it('says the date on the pack of the units at that price, and of no others (PR 2.4)', async () => {
+    const packDate = { kind: 'USE_BY', date: '2026-12-31' } as const;
+    sales.set(unit(1, 1000n), money(500n), null, packDate);
+    sales.set(unit(2, 1500n), money(800n));
+    const dated = async (units: SaleUnitRef[]) => (await cards(units))[0]?.packDate;
+    expect(await dated([unit(1, 1000n), unit(2, 1500n)])).toEqual(packDate);
+    sales.set(unit(2, 1500n), money(400n));
+    expect(await dated([unit(1, 1000n), unit(2, 1500n)])).toBeNull();
   });
 
   it('is null when a unit without a sale is still the cheapest', async () => {

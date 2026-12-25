@@ -45,6 +45,8 @@ const views = [
   ['budget', 'campaign', 'Local Produce Week', budget, false],
   ['page', 'page', 'Rule', async () => undefined, true],
   ['page-seller', 'seller', 'Rule', async () => undefined, true],
+  ['page-near-expiry', 'near-expiry', 'Rule', async () => undefined, true],
+  ['page-new-customers', 'new-customers', 'Rule', async () => undefined, true],
   ['page-sellers-tab', 'campaign', 'Kuraby Fresh Halal', async () => undefined, true],
   ['page-activity', 'activity', 'Budget changed', async () => undefined, true],
   ['reviews', 'reviews', 'Organic honey 20% off', async () => undefined, true],
@@ -85,7 +87,7 @@ const views = [
   ],
   ['form-goods-open', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Categories'), false],
   ['form-edit', 'edit', 'Try a cart', async () => undefined, true],
-  ['codes', 'codes', 'Single-use codes', generate, false],
+  ['codes', 'codes', 'Unique codes', generate, false],
 ];
 function review(name) {
   return async (page) => {
@@ -139,6 +141,9 @@ async function create(page) {
 }
 async function generate(page) {
   await page.getByRole('button', { name: 'Generate more…' }).click();
+  await page.getByRole('textbox', { name: 'How many codes' }).fill('100');
+  await page.getByRole('textbox', { name: 'Orders per code' }).fill('5');
+  await page.getByRole('textbox', { name: 'Orders per customer with the same code' }).fill('2');
 }
 async function budget(page) {
   await page.getByRole('tab', { name: 'Overview' }).click();

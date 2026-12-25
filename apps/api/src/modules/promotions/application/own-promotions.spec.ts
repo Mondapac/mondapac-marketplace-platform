@@ -26,6 +26,7 @@ import {
   MemoryThresholds,
   phase3Fakes,
   withGifts,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AccessDecision } from '../../../platform/authz';
@@ -196,6 +197,27 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         budgetUse: { percent: 90, level: 'warning' },
         currency: settings.currency,
       });
+    });
+
+    it('says which customers a discount is for, and the date on a pack', async () => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      activity.zone = 'UTC';
+      const packDate = { kind: 'USE_BY', date: at(24).slice(0, 10) };
+      await create(
+        sale({ name: 'New here', type: 'CUSTOMER_GROUP', segment: { kind: 'SELLER_NEW' } }),
+      );
+      await create(
+        sale({
+          name: 'Last loaves',
+          type: 'FLASH_SALE',
+          endsAt: at(1),
+          flash: { unitLimit: 5, timeZone: 'UTC', packDate },
+        }),
+      );
+      const facts = (await list({})).items.map((row) => [row.name, row.segmentKind, row.packDate]);
+      expect(facts).toContainEqual(['New here', 'SELLER_NEW', null]);
+      expect(facts).toContainEqual(['Last loaves', null, packDate]);
+      expect(facts).toContainEqual(['Big sale', null, null]);
     });
 
     it('has tabs, filters, sorts and both paging modes', async () => {
@@ -381,8 +403,18 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         activeCount: 1,
         maxActive: settings.maxActivePromotionsPerSeller,
         gifts: false,
+        shopCustomerGroups: false,
+        returningDays: settings.rules.customerGroupReturningDays ?? null,
+        nearExpirySale: false,
       },
     });
+    const policy = deps.policy;
+    deps = { ...deps, policy: withShopOffers(policy) };
+    expect(await options()).toMatchObject({
+      ok: true,
+      value: { shopCustomerGroups: true, nearExpirySale: true },
+    });
+    deps = { ...deps, policy };
     activity.since.set(SELLER, T0.subtract({ hours: 24 * (rules.newSellerDays - 1) }));
     expect(await options()).toMatchObject({ ok: true, value: { newSeller: true } });
     // An age that cannot be read is a new seller, as at create.
@@ -456,6 +488,14 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       const result = await sample(promotion(), [{ unitPriceMinor: '10000', quantity }]);
       expect(result.discount).toBe(discount);
       expect(result.sellerReceives).toBe(result.buyerPays - result.commission);
+    });
+
+    it('prices a discount for new and for returning customers on such a customer', async () => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      for (const kind of ['SELLER_NEW', 'SELLER_RETURNING']) {
+        const promotion = sale({ type: 'CUSTOMER_GROUP', segment: { kind } });
+        expect(await sample(promotion, one)).toMatchObject({ discount: 1000n });
+      }
     });
 
     it('prices a bundle on its own products', async () => {

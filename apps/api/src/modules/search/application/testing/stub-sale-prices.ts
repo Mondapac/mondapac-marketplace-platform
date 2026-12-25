@@ -1,6 +1,7 @@
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import {
   saleKeyOf,
+  type PackDate,
   type SalePrices,
   type SaleScopeRef,
   type SaleUnitRef,
@@ -22,8 +23,9 @@ export class StubSalePrices implements SalePrices {
     unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>,
     price: Money,
     endsAt: Temporal.Instant | null = null,
+    packDate: PackDate | null = null,
   ): void {
-    this.on.set(saleKeyOf(unit), { price, endsAt });
+    this.on.set(saleKeyOf(unit), { price, endsAt, packDate });
   }
 
   scopes(): Promise<readonly SaleScopeRef[] | null> {
