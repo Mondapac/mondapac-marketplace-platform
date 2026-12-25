@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
+import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import type {
   CommissionRewardGrant,
   CommissionRewardsRequest,
@@ -31,7 +32,7 @@ import {
 } from '../domain/commission-reward';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import {
-  RewardPeriodTakenError,
+  RATE_PERIOD_CONSTRAINT,
   type RewardHold,
   type RewardSource,
 } from './ports/commission-reward.repository';
@@ -167,7 +168,8 @@ export async function grantRewards(
     try {
       return await once();
     } catch (error) {
-      if (!(error instanceof RewardPeriodTakenError) || attempt === GRANT_ATTEMPTS) throw error;
+      const taken = reduceDatabaseError(error)?.constraint === RATE_PERIOD_CONSTRAINT;
+      if (!taken || attempt === GRANT_ATTEMPTS) throw error;
     }
   }
 }
