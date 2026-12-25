@@ -527,7 +527,7 @@ describe('live checkout', () => {
       const toggle = await creditSwitch();
       expect((toggle as HTMLInputElement).checked).toBe(false);
       fireEvent.click(toggle);
-      expect(payButtons().every((b) => b.textContent!.includes('A$24.90'))).toBe(true);
+      expect(payButtons().every((b) => b.textContent.includes('A$24.90'))).toBe(true);
       expect(screen.getByText('A$10.00 from your credit and A$24.90 by card.')).toBeTruthy();
       expect(screen.getAllByText('By card').length).toBeGreaterThan(0);
       fireEvent.click(payButtons()[0]!);
