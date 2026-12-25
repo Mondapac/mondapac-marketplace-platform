@@ -826,6 +826,22 @@ export const recordsInPlay = (
       (code !== null && (record.code === code || record.id === loaded.found?.promotionId)),
   );
 
+/**
+ * The cart as the customer may have it: somebody whose earlier account was erased gets no second
+ * first-order discount (R22). Asked only when the Market gives one now, outside any unit.
+ */
+export async function withFirstOrderChecked(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  request: QuoteRequest,
+  loaded: Pick<LoadedCart, 'firstOrder'>,
+): Promise<QuoteRequest> {
+  if (!request.isFirstOrder || loaded.firstOrder?.enabled !== true) return request;
+  return (await deps.customerAccounts.isNewPerson(context))
+    ? request
+    : { ...request, isFirstOrder: false };
+}
+
 /** The customer's facts for the audience promotions (another module's reads, outside any unit). */
 export const readCustomerFacts = customerFactsOf;
 
@@ -838,23 +854,23 @@ export const readCustomerFacts = customerFactsOf;
 export async function quote(
   deps: PromotionsDependencies,
   context: CallContext,
-  request: QuoteRequest,
+  asked: QuoteRequest,
   strict: boolean,
   /** The admin preview states the customer's facts itself; the facade reads them from their owners. */
   simulated: CustomerFacts | null = null,
 ): Promise<Result<CartQuote, PromotionsFailure>> {
   // The shape of the cart comes first, with the switch on or off: every amount in the Market's
   // currency (when the Market has no settings, in one currency), and the sizes in bounds.
-  const shape = checkQuoteShape(deps, context, request);
+  const shape = checkQuoteShape(deps, context, asked);
   if (shape.issues.length > 0) return err({ code: 'validation.failed', fields: shape.issues });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) {
     if (strict) return switched;
-    const bare = bareQuote(request, shape.currency);
+    const bare = bareQuote(asked, shape.currency);
     return bare.ok
       ? ok({
           ...bare.value,
-          codeRefusal: request.code === null ? null : NOT_USABLE,
+          codeRefusal: asked.code === null ? null : NOT_USABLE,
           discounts: [],
           giftOffers: [],
           packDates: [],
@@ -863,14 +879,16 @@ export async function quote(
   }
   const settings = switched.value;
   const now = deps.clock.now();
-  const code = request.code === null ? null : normaliseCode(request.code);
+  const code = asked.code === null ? null : normaliseCode(asked.code);
 
   const loaded = await deps.unitOfWork.run(
     context.market,
-    async () => ok(await loadCart(deps, context, request, settings, now, code, !strict)),
+    async () => ok(await loadCart(deps, context, asked, settings, now, code, !strict)),
     { readOnly: true },
   );
   if (!loaded.ok) return err({ code: 'promotions.unavailable' });
+  // The admin preview states itself whether the order is the first.
+  const request = strict ? asked : await withFirstOrderChecked(deps, context, asked, loaded.value);
 
   const flash = loaded.value.records.filter((record) => record.type === 'FLASH_SALE');
   const sold =

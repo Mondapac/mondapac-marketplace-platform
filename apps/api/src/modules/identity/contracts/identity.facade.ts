@@ -348,6 +348,16 @@ export interface IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * Whether the signed-in customer's address is that of an account erased within the Market's
+   * retention (marketing 3.2, R22). Only for refusing a second welcome or friend reward; never tell
+   * the customer. The account is the session's; an acting-as session is `access.denied`.
+   * `access.unavailable` when it cannot be told: give no reward.
+   */
+  ownAccountReturned(
+    context: CallContext,
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
    * The Market's customer accounts that share their sign-in address with a member of a seller's
    * team (any membership state; one entry per seller) or with an admin account (`sellerId` null),
    * for ordering's sales ranking job (showcases phase 1): their purchases are not counted, for that

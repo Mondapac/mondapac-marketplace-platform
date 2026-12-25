@@ -322,3 +322,27 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   like sign-in, carry no CSRF token (the API checks their origin).
 - Deferred: the storefront's "Forgot password?" is still sample and `/account/reset-password` does
   not exist (register item `FE-20261127-storefront-password-reset`).
+
+## The mark of an erased customer's address (marketing 3.2, R22)
+
+- **Why.** Somebody who deletes the account and signs up again gets no second first-order discount and
+  no second friend reward. Nothing else may be decided with it: sign-up, sign-in and orders never ask.
+- **What stays.** `identity.email_marks`: an HMAC-SHA-256 of the normalised address under its own key
+  ring (`IDENTITY_EMAIL_MARK_HMAC_KEY_K1` to `K3`, `.env.example`), with the purpose and the Market in
+  the input, the key version and the expiry. No account id, no address, a random row id.
+- **When.** In the unit that erases the account, for its address and the former ones (a confirmed
+  email change keeps the old address as a mark on the living account; the cut turns it into a one-way
+  row). An address nobody confirmed leaves none. Accounts purged unverified leave none.
+- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan, a
+  lawyer confirms it and the privacy notice names it before the first real erasure). The hourly
+  `identity.purge-expired` deletes the rest.
+- **Who asks.** `IDENTITY_FACADE.ownAccountReturned(context)`: the session's own account, yes or no.
+  `access.unavailable` when a kept mark was made with a key that is no longer set: no reward then.
+  The customer is never told that an earlier account existed.
+- **Without a key** an erasure goes on and leaves no mark (`identity.email-marks.no-key` in the log).
+  Set the key in production before a first-order discount or a friend program is switched on. Rotation:
+  add the next version; drop the old key only after the last of its marks has expired.
+- **Not covered.** A new address (or `name+1@`) is a new person here; the card, phone and address
+  comparisons of the friend referral catch part of that. An older mark of a former address and a newer
+  one under another key are not matched with each other.
+- Migration `20261225173100_identity_email_marks`; its `down` loses the marks for good.

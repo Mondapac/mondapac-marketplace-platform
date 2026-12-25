@@ -22,6 +22,7 @@ import { CustomerAccountExists } from './customer-account-exists.use-case';
 import { EndAllCustomerSessions } from './end-all-customer-sessions.use-case';
 import { EndOtherCustomerSessions } from './end-other-customer-sessions.use-case';
 import { EraseCustomerAccount } from './erase-customer-account.use-case';
+import { OwnAccountReturned } from './own-account-returned.use-case';
 
 // Customers package 5b on identity's side: a customer ends their other sessions, and the deletion
 // job erases the account (key destroyed, row and sessions gone), on both Market fixtures.
@@ -92,6 +93,7 @@ describe.each(TEST_MARKETS)(
       accounts: fakes.accountRepository,
       sessions: fakes.sessionRepository,
       audit: fakes.audit,
+      emailMarks: fakes.emailMarks,
       clock: new FixedClock(START),
     });
     const customer = (accountId = CUSTOMER, sessionId = CURRENT) =>
@@ -294,6 +296,94 @@ describe.each(TEST_MARKETS)(
         });
         expect(refused.ok).toBe(false);
         expect(fakes.accounts.has(CUSTOMER)).toBe(true);
+      });
+    });
+
+    describe('the mark of an erased address (marketing 3.2, R22)', () => {
+      const RETURNED = id<'Account'>(0xc7);
+      const address = (accountId: Id<'Account'>) => `${accountId}@example.com`;
+      const erase = (accountId: Id<'Account'>, emailMarks = fakes.emailMarks) =>
+        new EraseCustomerAccount(gate, { ...deps(), emailMarks }).execute(system(), {
+          accountId,
+          requestId: REQUEST,
+        });
+      const returned = (context = customer(RETURNED), now = START, emailMarks = fakes.emailMarks) =>
+        new OwnAccountReturned(gate, {
+          ...deps(),
+          emailMarks,
+          clock: new FixedClock(now),
+        }).execute(context, {});
+      /** The same person signs up again. */
+      const signUpAs = (email: string) => {
+        seedAccount(RETURNED, 'customer');
+        const state = fakes.accounts.get(RETURNED)!;
+        fakes.accounts.set(RETURNED, { ...state, email: { typed: email, normalized: email } });
+      };
+      const yes = { ok: true, value: true };
+      const no = { ok: true, value: false };
+      const unknown = { ok: false, error: { code: 'access.unavailable' } };
+
+      it('recognises the address for the retention, then forgets it', async () => {
+        signUpAs(address(CUSTOMER));
+        expect(await returned()).toEqual(no);
+        await erase(CUSTOMER);
+        expect(await returned()).toEqual(yes);
+        expect(await returned(customer(OTHER_CUSTOMER))).toEqual(no);
+        // The row names nobody and holds no address.
+        expect(fakes.emailMarkRows).toHaveLength(1);
+        expect(fakes.emailMarkRows[0]!.accountId).toBeNull();
+        expect(JSON.stringify(fakes.emailMarkRows)).not.toContain(CUSTOMER);
+
+        const end = START.add({ hours: 24 * 730 });
+        expect(await returned(customer(RETURNED), end)).toEqual(no);
+        expect(await fakes.emailMarks.purgeExpired(market, end.subtract({ hours: 1 }))).toBe(0);
+        expect(await fakes.emailMarks.purgeExpired(market, end)).toBe(1);
+      });
+
+      it('recognises a former address, of the erased account or of the new one', async () => {
+        await fakes.emailMarks.keepFormer(market, CUSTOMER, 'before@example.com');
+        signUpAs('before@example.com');
+        // An address somebody gave up says nothing while their account lives.
+        expect(await returned()).toEqual(no);
+        await erase(CUSTOMER);
+        expect(await returned()).toEqual(yes);
+        // Changing the address of the new account does not help.
+        await fakes.emailMarks.keepFormer(market, RETURNED, 'before@example.com');
+        signUpAs('after@example.com');
+        expect(await returned()).toEqual(yes);
+      });
+
+      it('leaves no mark of an address nobody confirmed', async () => {
+        fakes.accounts.set(CUSTOMER, { ...fakes.accounts.get(CUSTOMER)!, emailVerifiedAt: null });
+        expect((await erase(CUSTOMER)).ok).toBe(true);
+        expect(fakes.emailMarkRows).toHaveLength(0);
+      });
+
+      it('erases without a key, and tells nothing once the key of a mark is gone', async () => {
+        const K1 = 'email-mark-test-key-0123456789abcdef';
+        const K2 = 'email-mark-next-key-0123456789abcdef';
+        expect((await erase(OTHER_CUSTOMER, fakes.emailMarksWith({}, null))).ok).toBe(true);
+        expect(fakes.emailMarkRows).toHaveLength(0);
+
+        await erase(CUSTOMER);
+        signUpAs(address(CUSTOMER));
+        // A rotation keeps the older key: the mark is still found.
+        const rotated = fakes.emailMarksWith({ 1: K1, 2: K2 }, 2);
+        expect(await returned(customer(RETURNED), START, rotated)).toEqual(yes);
+        const dropped = fakes.emailMarksWith({ 2: K2 }, 2);
+        expect(await returned(customer(RETURNED), START, dropped)).toEqual(unknown);
+      });
+
+      it('answers a customer about themselves only', async () => {
+        const denied = { ok: false, error: { code: 'access.denied' } };
+        const admin = testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: ADMIN,
+          sessionId: CURRENT,
+          sellerId: null,
+        });
+        expect(await returned(testCallContext(market, admin))).toEqual(denied);
+        expect(await returned(customer(id<'Account'>(0xc9)))).toEqual(unknown);
       });
     });
   },

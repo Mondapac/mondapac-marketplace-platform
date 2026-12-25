@@ -1141,6 +1141,11 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   isOwnAccount() {
     return Promise.resolve(this.own);
   }
+  /** False for a person whose earlier account was erased, or when it cannot be told. */
+  newPerson = true;
+  isNewPerson() {
+    return Promise.resolve(this.newPerson);
+  }
 }
 
 /** The apologies in memory; the locks are the database test's. */

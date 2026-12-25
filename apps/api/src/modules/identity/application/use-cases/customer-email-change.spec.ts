@@ -231,6 +231,7 @@ function setUp(code: string) {
       ...signInDeps,
       audit: fakes.audit,
       emailChanges: fakes.emailChangeStore,
+      emailMarks: fakes.emailMarks,
     }),
     confirmEmail: new ConfirmCustomerEmail(gate, signInDeps),
     resetRequest: new RequestPasswordReset(gate, {
@@ -673,6 +674,9 @@ describe.each(TEST_MARKETS)('admin email change in market %s', (code) => {
       expect(
         JSON.stringify([s.fakes.events, s.fakes.audits, s.fakes.records]).toLowerCase(),
       ).not.toContain('maryam');
+
+      // The former address stays as a mark on the account (marketing 3.2, R22).
+      expect(s.fakes.emailMarkRows).toMatchObject([{ accountId: CUSTOMER, expiresAt: null }]);
 
       // The notice to the previous address, the new one masked; that notice row is deleted.
       expect(s.fakes.emailChangeNotices.size).toBe(1);

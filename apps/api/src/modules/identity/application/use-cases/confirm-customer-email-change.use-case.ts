@@ -5,6 +5,7 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { AccountEmailChangedAudit } from '../../domain/audit';
 import type { LinkPurpose } from '../../domain/one-time-link';
+import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { LinkTokens } from '../ports/link-secrets';
 import {
@@ -43,6 +44,7 @@ export interface ConfirmCustomerEmailChangeDependencies
   readonly linkTokens: LinkTokens;
   readonly audit: AuditWriter;
   readonly emailChanges: EmailChangeStore;
+  readonly emailMarks: EmailMarks;
 }
 
 /** The account's other links that stop working when its address changes (Hassan's answer 2). */
@@ -182,6 +184,8 @@ export class ConfirmCustomerEmailChange extends UseCase<
       { previousEmail: confirmed.value.typed, newEmail: account.state.email.typed },
       now,
     );
+    // The former address counts when the account is erased later (marketing 3.2, R22).
+    await deps.emailMarks.keepFormer(market, accountId, confirmed.value.normalized);
     const revokedSessions = await deps.sessions.revokeAllOf(
       market,
       accountId,

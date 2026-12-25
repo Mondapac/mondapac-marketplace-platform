@@ -1036,6 +1036,17 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
     });
 
+    it('refuses somebody whose earlier account was erased, in the words of any other refusal', async () => {
+      p3.customerAccounts.newPerson = false;
+      expect(await apply(NEWBIE, referrerCode)).toEqual({
+        ok: false,
+        error: { code: 'promotions.referral-not-eligible' },
+      });
+      expect(p3.accountSources.claims).toHaveLength(0);
+      p3.customerAccounts.newPerson = true;
+      expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);
+    });
+
     it('claims the one source of the account first; a shop that brought it refuses the code', async () => {
       const notEligible = { ok: false, error: { code: 'promotions.referral-not-eligible' } };
       expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);

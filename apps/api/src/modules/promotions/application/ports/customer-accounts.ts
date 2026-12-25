@@ -15,6 +15,12 @@ export interface CustomerAccounts {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<'own' | 'other' | 'unknown'>;
+  /**
+   * Whether the signed-in customer is new here: not somebody whose earlier account was erased
+   * (R22). False also when it cannot be told: no welcome or friend reward is given, and the
+   * customer is not told why.
+   */
+  isNewPerson(context: CallContext): Promise<boolean>;
 }
 
 export const CUSTOMER_ACCOUNTS = Symbol('PROMOTIONS_CUSTOMER_ACCOUNTS');

@@ -152,6 +152,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and
     // deleted once by its handler; never updated.
     'identity.email_change_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.2 (R22): the one change of a mark is the cut from its erased account.
+    'identity.email_marks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['account_id', 'expires_at'],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).

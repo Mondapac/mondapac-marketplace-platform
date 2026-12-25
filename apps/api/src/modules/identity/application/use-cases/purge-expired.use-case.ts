@@ -3,6 +3,7 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
+import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -35,6 +36,8 @@ export interface PurgeExpiredOutput {
   readonly pendingEmails?: number;
   /** Buyer sign-in phase 1: sign-in code requests that can no longer be used. */
   readonly emailCodes?: number;
+  /** Marketing 3.2 (R22): marks of erased accounts' addresses past their retention. */
+  readonly emailMarks?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -56,6 +59,8 @@ export interface PurgeExpiredDependencies {
   readonly emailChanges?: EmailChangeStore;
   /** Buyer sign-in phase 1: the sign-in code requests (absent in tests that predate them). */
   readonly emailSignInCodes?: EmailSignInCodeRepository;
+  /** Marketing 3.2: the marks of erased accounts' addresses (absent in tests that predate them). */
+  readonly emailMarks?: EmailMarks;
 }
 
 /**
@@ -184,7 +189,13 @@ export class PurgeExpired extends UseCase<
               ),
             ),
           );
+    const marks = this.deps.emailMarks;
+    const purgedMarks =
+      marks === undefined
+        ? null
+        : await unitOfWork.run(market, async () => ok(await marks.purgeExpired(market, now)));
     return ok({
+      ...(purgedMarks === null ? {} : { emailMarks: purgedMarks.ok ? purgedMarks.value : 0 }),
       ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}

@@ -52,7 +52,9 @@ while the assistant is off.
   most absolute; identity design 6.1), `signInThrottles` (`accountOrigin`, `account`, `origin`)
   and `mailThrottles` (`account`, `origin`), each a `limit`, a `windowMinutes` and a
   `blockMinutes` (0: no block, the window alone refuses; identity design 6.8), and
-  `signInRecordRetentionDays` (how long sign-in records are kept; data design 3.6). Slice 3
+  `signInRecordRetentionDays` (how long sign-in records are kept; data design 3.6). Marketing 3.2
+  adds `erasedEmailMarkDays` (how long the one-way mark of an erased customer's address is kept, so
+  that the same person gets no second welcome or friend reward). Slice 3
   adds `links.lifetimeMinutes` (per link purpose; `verify-email` 1 to 1440, 1440 for AU;
   identity design 3.7), `links.targets` (per population, the storefront page of each mail: `verify-email`, where
   the token is appended as the URL fragment, and `sign-in`; an https URL, plain http only for a
