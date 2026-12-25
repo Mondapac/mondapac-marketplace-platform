@@ -15,6 +15,10 @@ import {
   type ConnectedAccountStore,
 } from '../application/ports/connected-account-store';
 import { CONNECT_GATEWAY, type ConnectGateway } from '../application/ports/connect-gateway';
+import {
+  PAYOUT_ACCOUNT_FINGERPRINTS,
+  type PayoutAccountFingerprints,
+} from '../application/ports/payout-account-fingerprints';
 import { DISPUTE_STORE, type DisputeStore } from '../application/ports/dispute-store';
 import {
   EXTERNAL_ACCOUNT_KEYRING,
@@ -129,6 +133,12 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     provide: CONNECT_GATEWAY,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): ConnectGateway =>
+      new StripeConnectGateway(config.stripeSecretKey),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_FINGERPRINTS,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): PayoutAccountFingerprints =>
       new StripeConnectGateway(config.stripeSecretKey),
   },
   {

@@ -8,7 +8,7 @@ import { AccountFrame } from '../account-area.tsx';
 import { useClub, type Club } from '../club/club-api.ts';
 import { ClubBenefits, ClubUnknown } from '../club/club-card.tsx';
 import { useClubWords } from '../club/use-club-words.ts';
-import { CREDIT_SPENDS_AT_CHECKOUT, useWallet } from '../wallet-api.ts';
+import { useWallet } from '../wallet-api.ts';
 import { Coupons, CouponsFailed } from './coupons.tsx';
 import { nextStepOf } from './next-step.ts';
 import { useMyRewards } from './rewards-api.ts';
@@ -115,7 +115,6 @@ export function RewardsPage() {
       : nextStepOf({
           coupons: ready,
           wallet: walletState.kind === 'ok' ? walletState.wallet : null,
-          creditSpends: CREDIT_SPENDS_AT_CHECKOUT,
           now,
           timeZone,
         });

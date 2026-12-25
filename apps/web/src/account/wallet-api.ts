@@ -26,13 +26,12 @@ export interface WalletView {
   readonly status: WalletStatus;
   /** Promo credit that ends soon, soonest first. */
   readonly expiringSoon: readonly ExpiringCredit[];
+  /**
+   * Whether checkout takes store credit in this Market, as the API says. Without it the Rewards
+   * page says that it cannot be used yet, and never advises to use credit that ends soon.
+   */
+  readonly spendsAtCheckout: boolean;
 }
-
-/**
- * Whether checkout takes store credit. Marketing plan PR 3.1 turns it on together with its checkout: the
- * Rewards page then stops saying that it cannot, and may advise to use credit that ends soon.
- */
-export const CREDIT_SPENDS_AT_CHECKOUT: boolean = false;
 
 const CURRENCY = /^[A-Z]{3}$/;
 const MINOR = /^-?[0-9]{1,15}$/;
@@ -67,6 +66,7 @@ export function walletOf(json: Record<string, unknown>): WalletView | undefined 
     held: { amount: held, currency },
     status: status as WalletStatus,
     expiringSoon,
+    spendsAtCheckout: json.spendsAtCheckout === true,
   };
 }
 

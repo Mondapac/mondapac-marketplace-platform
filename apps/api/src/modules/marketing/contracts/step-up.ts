@@ -15,6 +15,12 @@ export const MARKETING_CAMPAIGN_BUDGET_STEP_UP = 'marketing.campaign-budget.appr
  */
 export const MARKETING_CAMPAIGN_EMAIL_STEP_UP = 'marketing.campaign-email.send';
 
+/**
+ * Publishing new terms of the shop referral program: always (R15). The use case spends the proof in
+ * the unit that writes the version, as the campaign budget does.
+ */
+export const MARKETING_SELLER_REFERRAL_TERMS_STEP_UP = 'marketing.seller-referral-terms.publish';
+
 export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
     key: MARKETING_CAMPAIGN_BUDGET_STEP_UP,
@@ -28,5 +34,11 @@ export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
     subjectBound: true,
+  },
+  {
+    key: MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
   },
 ];

@@ -12,6 +12,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import type { FakeCustomerAccounts } from '../../../../test/support/promotions-fakes';
 import {
   FakeBatchCodeCrypto,
   FakePriceHistory,
@@ -733,6 +734,34 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       expect((await quote(cart(BUYER_2))).totals.goodsDiscount).toBe(200n);
       expect((await cancel(order(40))).ok).toBe(true);
       expect((await quote(cart(BUYER_2))).totals.goodsDiscount).toBe(800n);
+    });
+
+    it('gives no second first-order discount after an erased account, and asks only when one is on', async () => {
+      const cart = request([line(1, 5000n, 1)], { isFirstOrder: true, customerAccountId: BUYER });
+      const accounts = deps.customerAccounts as FakeCustomerAccounts;
+      const asked = jest.spyOn(accounts, 'isNewPerson');
+      const settle = (enabled: boolean) =>
+        make(SetFirstOrderSettings).execute(admin(), {
+          enabled,
+          kind: 'FIXED',
+          amountMinor: '800',
+          minSpendMinor: '3000',
+          monthlyBudgetMinor: '1000',
+        });
+      expect((await settle(false)).ok).toBe(true);
+      await quote(cart);
+      expect(asked).not.toHaveBeenCalled();
+      expect((await settle(true)).ok).toBe(true);
+      const before = await priced(order(40), cart);
+      expect(before.quoted.totals.goodsDiscount).toBe(800n);
+      accounts.newPerson = false;
+      expect((await quote(cart)).totals.goodsDiscount).toBe(0n);
+      // The order was priced with it: it is priced again without, never redeemed.
+      expect(await before.redeem()).toMatchObject({
+        ok: false,
+        error: { code: 'promotions.quote-changed' },
+      });
+      expect(redemptions.discounts).toHaveLength(0);
     });
 
     it('spends the budget of the month the order is redeemed in, in the Market zone', async () => {

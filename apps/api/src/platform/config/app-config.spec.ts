@@ -57,6 +57,7 @@ describe('loadAppConfig', () => {
       stripeConnectWebhookSecrets: {},
       externalAccountHmac: { keys: {}, currentVersion: null },
       agentsHmac: { keys: {}, currentVersion: null },
+      emailMarkHmac: { keys: {}, currentVersion: null },
       promotionsCodePepper: null,
       assistantPreviewTokenKey: null,
       securityOnCallFile: null,
@@ -515,6 +516,18 @@ describe('loadAppConfig', () => {
         }),
       ).toThrow(/K2: must differ from the key of another version/);
     });
+  });
+
+  it('reads the key ring of the erased addresses’ marks, and names it in a refusal (marketing 3.2)', () => {
+    const K1 = 'email-mark-k1-0123456789abcdefghijABC';
+    const env = { HOSTED_MARKETS: 'AU', IDENTITY_EMAIL_MARK_HMAC_KEY_K1: K1 };
+    expect(loadAppConfig(env).emailMarkHmac).toEqual({ keys: { 1: K1 }, currentVersion: 1 });
+    expect(() => loadAppConfig({ ...env, IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION: '2' })).toThrow(
+      /IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION: no key is set for version 2/,
+    );
+    expect(() => loadAppConfig({ ...env, IDENTITY_EMAIL_MARK_HMAC_KEY_K2: K1 })).toThrow(
+      /IDENTITY_EMAIL_MARK_HMAC_KEY_K2: must differ/,
+    );
   });
 
   describe('the agents key ring (join codes, agents phase 2 B1)', () => {

@@ -2,6 +2,12 @@
 // Other modules may import only what this file exports, through ../index.ts.
 export { PAYMENTS_FACADE } from './payments.facade';
 export {
+  PAYMENTS_ACCOUNT_MATCH_FACADE,
+  type PaymentsAccountMatchFacade,
+  type PayoutAccountMatch,
+  type PayoutAccountMatchFailure,
+} from './payments-account-match.facade';
+export {
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
@@ -17,6 +23,9 @@ export {
 export { DisputeChanged, FeeCharged, TransferChanged } from '../domain/events';
 export type {
   AbandonTransferAnswer,
+  CardComparisonFailure,
+  CardComparisonRequest,
+  CardMatch,
   Dispute,
   DisputeStatus,
   InstructTransferAnswer,

@@ -734,6 +734,10 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect((await read()).firstOrder).toBeNull();
 
       firstOrder.row = FIRST;
+      // Somebody who had an account here and deleted it (R22) is promised nothing.
+      phase3.customerAccounts.newPerson = false;
+      expect((await read()).firstOrder).toBeNull();
+      phase3.customerAccounts.newPerson = true;
       phase3.orderHistory.lastOrder.set(OWNER, T0);
       expect((await read()).firstOrder).toBeNull();
       phase3.orderHistory.lastOrder.delete(OWNER);

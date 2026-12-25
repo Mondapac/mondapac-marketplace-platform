@@ -34,8 +34,13 @@ export type MarketingFailure =
   /** The one who wrote or scheduled an email cannot also approve it. */
   | { readonly code: 'marketing.second-person-needed' }
   | { readonly code: 'marketing.too-many-samples' }
-  /** The sample did not leave, or the admin's own address is not confirmed. */
   /** The calling admin has no confirmed address. */
   | { readonly code: 'marketing.sample-no-address' }
   | { readonly code: 'marketing.sample-not-sent' }
+  /** The shop referral program is not open, so there is no link to draw (PR 3.5). */
+  | { readonly code: 'marketing.referrals-closed' }
+  /** An unknown or replaced invite code, or one of a shop that does not sell now. */
+  | { readonly code: 'marketing.referral-code-not-found' }
+  /** This shop cannot take part: approved already, brought by another, or its own code. */
+  | { readonly code: 'marketing.referral-not-eligible' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

@@ -16161,6 +16161,9 @@
         },
         "campaign-email": {
           "send": "send this campaign email"
+        },
+        "seller-referral-terms": {
+          "publish": "publish the seller referral terms"
         }
       },
       "blog": {

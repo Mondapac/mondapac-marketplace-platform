@@ -24,10 +24,12 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
+import { CommissionPayoutsModule } from '../commission-payouts';
 import { IdentityModule } from '../identity';
 import { LegalModule } from '../legal';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
+import { SellersModule } from '../sellers';
 import { CAMPAIGN_DISPLAY, StorefrontModule, type CampaignDisplayRegistry } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { CampaignEmailDependencies } from './application/campaign-email-flow';
@@ -94,6 +96,30 @@ import { ViewContentTimesSystem } from './application/use-cases/view-content-tim
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { CAMPAIGN_MAIL_REGISTRY, CampaignMailRegistry } from './contracts/campaign-mail';
+import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
+import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
+import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
+import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import { PublishReferralTerms } from './application/use-cases/publish-referral-terms.use-case';
+import { ViewOwnReferralProgress } from './application/use-cases/view-own-referral-progress.use-case';
+import { ViewOwnReferrals } from './application/use-cases/view-own-referrals.use-case';
+import { ViewReferralTerms } from './application/use-cases/view-referral-terms.use-case';
+import { ViewSellerReferral } from './application/use-cases/view-seller-referral.use-case';
+import { CheckSellerReferrals } from './application/use-cases/check-seller-referrals.use-case';
+import type { SellerReferralDependencies } from './application/seller-referral-dependencies';
+import {
+  REFERRAL_BANK_ACCOUNTS,
+  REFERRAL_SALES,
+  REFERRAL_SHOPS,
+} from './application/ports/referral-facts';
+import {
+  REFERRAL_CODES,
+  SELLER_REFERRAL_REPOSITORY,
+} from './application/ports/seller-referral.repository';
+import { AdminSellerReferralsController } from './presentation/admin-seller-referrals.controller';
+import { checkSellerReferralsJob } from './presentation/jobs/check-seller-referrals.job';
+import { SellerReferralCodeController } from './presentation/seller-referral-code.controller';
+import { SellerReferralsController } from './presentation/seller-referrals.controller';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
 import type { SourceDependencies } from './application/source-flow';
 import {
@@ -157,6 +183,38 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['referrals', SELLER_REFERRAL_REPOSITORY],
+  ['sources', SOURCE_REPOSITORY],
+  ['codes', REFERRAL_CODES],
+  ['shops', REFERRAL_SHOPS],
+  ['sales', REFERRAL_SALES],
+  ['bankAccounts', REFERRAL_BANK_ACCOUNTS],
+  ['policy', MARKETING_POLICY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The use cases of the shop referral (PR 3.5) share one dependency object too. */
+function referralUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SellerReferralDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...REFERRAL_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          REFERRAL_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SellerReferralDependencies,
+      ),
+  };
+}
+
 /** The source use cases: their own, smaller dependency set. */
 function sourceUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: SourceDependencies) => U,
@@ -188,15 +246,18 @@ function sourceUseCaseProvider<U>(
  * sent by notifications, which joins the campaign mail registry at start and so is never imported.
  *
  * It also owns who brought each buyer account and each shop (PR 3.2; ADR-0065). `customers` and
- * `promotions`, which it imports, claim a source through the registry it joins at start.
+ * `promotions`, which it imports, claim a source through the registry it joins at start. A shop
+ * that invites another (PR 3.5) claims here; `MarketingPaymentsModule` binds the one read of payments.
  */
 @Module({
   imports: [
+    CommissionPayoutsModule,
     CustomersModule,
     IdentityModule,
     LegalModule,
     ListsModule,
     PromotionsModule,
+    SellersModule,
     StorefrontModule,
   ],
   controllers: [
@@ -206,6 +267,9 @@ function sourceUseCaseProvider<U>(
     AdminCampaignLinksController,
     AdminCampaignEmailsController,
     CampaignLinksController,
+    AdminSellerReferralsController,
+    SellerReferralsController,
+    SellerReferralCodeController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('marketing'),
@@ -334,6 +398,19 @@ function sourceUseCaseProvider<U>(
     registerJobsFrom('marketing', [MoveAccountSources], (move: MoveAccountSources) => [
       moveAccountSourcesJob(move),
     ]),
+    referralUseCaseProvider(ViewReferralTerms),
+    referralUseCaseProvider(PublishReferralTerms),
+    referralUseCaseProvider(ViewSellerReferral),
+    referralUseCaseProvider(DecideSellerReferral),
+    referralUseCaseProvider(ViewOwnReferrals),
+    referralUseCaseProvider(DrawOwnReferralLink),
+    referralUseCaseProvider(ViewOwnReferralProgress),
+    referralUseCaseProvider(JoinByReferralCode),
+    referralUseCaseProvider(OpenReferralCode),
+    referralUseCaseProvider(CheckSellerReferrals),
+    registerJobsFrom('marketing', [CheckSellerReferrals], (check: CheckSellerReferrals) => [
+      checkSellerReferralsJob(check),
+    ]),
     {
       provide: MARKETING_SOURCES_FACADE,
       inject: [ClaimOwnSellerSource, ReadSellerSource],
@@ -347,7 +424,13 @@ function sourceUseCaseProvider<U>(
       }),
     },
   ],
-  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_SOURCES_FACADE, CAMPAIGN_MAIL_REGISTRY],
+  // REFERRAL_BANK_ACCOUNTS is for the binding module of the same folder only.
+  exports: [
+    MARKETING_ORDER_SOURCE_FACADE,
+    MARKETING_SOURCES_FACADE,
+    CAMPAIGN_MAIL_REGISTRY,
+    REFERRAL_BANK_ACCOUNTS,
+  ],
 })
 export class MarketingModule implements OnModuleInit {
   constructor(

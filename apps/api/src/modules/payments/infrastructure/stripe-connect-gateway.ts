@@ -5,6 +5,7 @@ import type {
   ConnectGateway,
   PayoutSchedule,
 } from '../application/ports/connect-gateway';
+import type { PayoutAccountFingerprints } from '../application/ports/payout-account-fingerprints';
 import type { AccountSnapshot } from '../domain/connected-account';
 
 /** How long one Stripe call may take before it counts as failed. */
@@ -47,7 +48,7 @@ const count = (value: unknown): number => (Array.isArray(value) ? value.length :
  * idempotency key. The secret key and Stripe's answer bodies never reach a log or an error: a
  * failure is a code only.
  */
-export class StripeConnectGateway implements ConnectGateway {
+export class StripeConnectGateway implements ConnectGateway, PayoutAccountFingerprints {
   constructor(
     private readonly secretKey: string | null,
     private readonly requestFn: StripeRequest = (url, init) => fetch(url, init),
@@ -115,6 +116,16 @@ export class StripeConnectGateway implements ConnectGateway {
     return snapshot === null ? err(UNAVAILABLE) : ok(snapshot);
   }
 
+  async fingerprintsOf(
+    accountRef: string,
+  ): Promise<Result<readonly string[] | null, ConnectFailure>> {
+    if (!ACCOUNT_ID.test(accountRef)) return err(REJECTED);
+    const body = await this.call('GET', `/v1/accounts/${accountRef}`, null, null);
+    if (!body.ok) return body;
+    if (!isObject(body.value) || body.value.id !== accountRef) return err(UNAVAILABLE);
+    return ok(fingerprintsIn(body.value.external_accounts));
+  }
+
   async setPayoutSchedule(
     accountRef: string,
     schedule: PayoutSchedule,
@@ -177,6 +188,20 @@ export class StripeConnectGateway implements ConnectGateway {
 function externalCount(value: unknown): number | null {
   if (!isObject(value) || !Array.isArray(value.data)) return null;
   return value.has_more === true ? Math.max(2, value.data.length) : value.data.length;
+}
+
+/**
+ * The fingerprint of every listed bank account; null unless all are shown and have one. A debit card
+ * has a fingerprint of another number, so with one of those nothing can be compared.
+ */
+function fingerprintsIn(value: unknown): readonly string[] | null {
+  if (!isObject(value) || !Array.isArray(value.data) || value.has_more === true) return null;
+  const found = value.data.map((item) =>
+    isObject(item) && item.object === 'bank_account' ? text(item.fingerprint) : null,
+  );
+  return found.length > 0 && found.every((one) => one !== null && one.length > 0)
+    ? (found as string[])
+    : null;
 }
 
 /**

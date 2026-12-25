@@ -18,6 +18,12 @@ export {
   HandledAllergensChangedEvent,
 } from '../domain/events';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
+export {
+  SELLERS_BUSINESS_MATCH_FACADE,
+  type BusinessMatch,
+  type BusinessMatchFailure,
+  type SellersBusinessMatchFacade,
+} from './sellers-business-match.facade';
 export { readAdminStoreNames } from './admin-store-names';
 export type {
   PublishedStore,

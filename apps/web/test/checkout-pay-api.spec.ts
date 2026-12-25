@@ -51,6 +51,72 @@ describe('checkout and Pay through the relay', () => {
     });
   });
 
+  it('names the store credit the buyer saw, and sends no token when it pays the whole order', async () => {
+    answerWith(200, { orderId: ORDER, status: 'authorised', clientSecret: null });
+    const aud = (amount: number) => ({ amount, currency: 'AUD' });
+    await payByCard(order, 'ctoken_1', aud(5490), aud(1000));
+    await payByCard(order, null, aud(5490), aud(5490));
+    const [mixed, whole] = calls.filter((c) => c.path === '/api/orders/pay');
+    expect(mixed!.body).toEqual({
+      ...order,
+      confirmationToken: 'ctoken_1',
+      expectedTotal: { amount: '5490', currency: 'AUD' },
+      useCredit: true,
+      expectedCredit: { amount: '1000', currency: 'AUD' },
+    });
+    expect(whole!.body).toEqual({
+      ...order,
+      expectedTotal: { amount: '5490', currency: 'AUD' },
+      useCredit: true,
+      expectedCredit: { amount: '5490', currency: 'AUD' },
+    });
+    expect(await payByCard(order, null, aud(5490), aud(0.5))).toEqual({ kind: 'failed' });
+  });
+
+  it('reads the store credit of a summary only when its figures add up', async () => {
+    const aud = (amount: string) => ({ amount, currency: 'AUD' });
+    const credit = {
+      available: aud('5000'),
+      usable: aud('1500'),
+      cardAmount: aud('2000'),
+      held: aud('0'),
+      confirmation: 'not-needed',
+      lockedUntil: null,
+    };
+    const read = async (over: object | null) => {
+      answerWith(200, {
+        items: aud('3500'),
+        itemDiscount: aud('0'),
+        delivery: aud('0'),
+        deliveryDiscount: aud('0'),
+        tax: aud('0'),
+        total: aud('3500'),
+        credit: over === null ? null : { ...credit, ...over },
+      });
+      const answer = await readCheckoutSummary(order);
+      return answer.kind === 'ok' ? answer.value.credit : undefined;
+    };
+    expect(await read({})).toEqual({
+      available: { amount: 5000, currency: 'AUD' },
+      usable: { amount: 1500, currency: 'AUD' },
+      cardAmount: { amount: 2000, currency: 'AUD' },
+      held: { amount: 0, currency: 'AUD' },
+      needsConfirmation: false,
+      lockedUntil: null,
+    });
+    expect((await read({ confirmation: 'needed' }))?.needsConfirmation).toBe(true);
+    expect((await read({ confirmation: undefined }))?.needsConfirmation).toBe(true);
+    for (const wrong of [
+      null,
+      { cardAmount: aud('1999') },
+      { available: aud('1000') },
+      { usable: { amount: '1500', currency: 'NZD' } },
+      { lockedUntil: 'soon' },
+      { held: undefined },
+    ])
+      expect(await read(wrong)).toBeNull();
+  });
+
   it('keeps the secret of a bank check, and never reads an accepted Pay it does not know as failed', async () => {
     answerWith(200, { orderId: ORDER, status: 'requires-action', clientSecret: 'pi_s' });
     expect(await payByCard(order, 'ctoken_1', { amount: 1, currency: 'AUD' })).toEqual({

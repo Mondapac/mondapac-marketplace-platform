@@ -101,6 +101,7 @@
       "holdOutBps": 1000,
       "linkOrigin": "https://storefront.zz.test"
     },
+    "sellerReferral": { "enabled": true },
     "occasions": [
       {
         "key": "harvest-week",
@@ -237,6 +238,7 @@
       }
     },
     "signInRecordRetentionDays": 60,
+    "erasedEmailMarkDays": 365,
     "links": {
       "lifetimeMinutes": {
         "verify-email": 720,

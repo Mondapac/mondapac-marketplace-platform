@@ -97,6 +97,7 @@ import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
 import { SHOP_SLUG_REPOSITORY } from './application/ports/shop-slug.repository';
 import { TAX_PROFILE_REPOSITORY } from './application/ports/tax-profile.repository';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
+import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
 import { SELLING_FACTS_REPOSITORY } from './application/ports/selling-facts.repository';
 import { MINIMUM_ORDER_POLICY } from './application/ports/minimum-order-policy';
 import { STORE_PROFILE_REPOSITORY } from './application/ports/store-profile.repository';
@@ -343,6 +344,11 @@ import { OwnZoneController } from './presentation/own-zone.controller';
 import { StoreSettingsController } from './presentation/store-settings.controller';
 import { SELLERS_EVENTS } from './domain/events';
 import { sellerProviders } from './infrastructure/seller-providers';
+import {
+  SELLERS_BUSINESS_MATCH_FACADE,
+  type SellersBusinessMatchFacade,
+} from './contracts/sellers-business-match.facade';
+import { SameBusiness } from './application/use-cases/same-business.use-case';
 import { SELLERS_BUSINESS_IDENTIFIER_CHECK } from './contracts/business-identifier-check';
 import { purgeExpiredJob } from './presentation/jobs/purge-expired.job';
 import { sweepOrphanStoreImageFilesJob } from './presentation/jobs/sweep-orphan-store-image-files.job';
@@ -430,6 +436,7 @@ const PORT = {
   reviewChecks: REVIEW_CHECK_REPOSITORY,
   claims: IDENTIFIER_CLAIM_REPOSITORY,
   flags: ADMIN_FLAG_REPOSITORY,
+  businessMatch: BUSINESS_MATCH_READER,
   sellingFacts: SELLING_FACTS_REPOSITORY,
   blogAccess: BLOG_ACCESS_REPOSITORY,
   categoryProposalsSetting: CATEGORY_PROPOSALS_SETTING_REPOSITORY,
@@ -1591,6 +1598,14 @@ const REVIEW_DECISION_PORTS = {
     // Since when a seller has been approved, for promotions' new-seller rule: the read pair.
     useCaseProvider(ActiveSince, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(ActiveSinceSystem, { unitOfWork: true, sellingFacts: true }),
+    useCaseProvider(SameBusiness, { unitOfWork: true, businessMatch: true }),
+    {
+      provide: SELLERS_BUSINESS_MATCH_FACADE,
+      inject: [SameBusiness],
+      useFactory: (same: SameBusiness): SellersBusinessMatchFacade => ({
+        sameBusiness: (context, first, second) => same.execute(context, { first, second }),
+      }),
+    },
     // Diet and allergen plan, decision P2: the allergens handled on site, read by catalog.
     useCaseProvider(HandledAllergens, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(HandledAllergensSystem, { unitOfWork: true, storeProfiles: true }),
@@ -1974,6 +1989,7 @@ const REVIEW_DECISION_PORTS = {
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
     SELLERS_BUSINESS_IDENTIFIER_CHECK,
+    SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,

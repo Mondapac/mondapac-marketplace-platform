@@ -1,5 +1,6 @@
 import type { CallContext, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { AccountComparisonFailure } from '../../ordering';
 
 /** Whether Stripe can pay one seller. */
 export interface PayoutReadiness {
@@ -115,6 +116,16 @@ export type AbandonTransferAnswer =
   | { readonly kind: 'already-sent'; readonly transferExecutionId: string }
   | { readonly kind: 'in-flight' };
 
+/** An order, and the account whose own paid orders it is compared with. */
+export interface CardComparisonRequest {
+  readonly orderId: string;
+  readonly otherAccountId: string;
+}
+
+export type CardMatch = 'same' | 'different' | 'unknown';
+
+export type CardComparisonFailure = AccountComparisonFailure;
+
 /**
  * What other modules ask of `payments`. Takes the caller's `CallContext` unchanged, so the
  * use case's gate runs.
@@ -189,6 +200,15 @@ export interface PaymentsFacade {
     context: CallContext,
     orderId: string,
   ): Promise<Result<readonly Dispute[], AccessDenied | { readonly code: 'validation.failed' }>>;
+
+  /**
+   * Whether an order was paid with a card the other account paid with (R16: the check of a friend
+   * referral). Rule `system`; reads Stripe, and an outage is `unknown`. No card detail is answered.
+   */
+  compareOrderCard(
+    context: CallContext,
+    request: CardComparisonRequest,
+  ): Promise<Result<CardMatch, CardComparisonFailure>>;
 }
 
 /** Nest token of the {@link PaymentsFacade}, provided and exported by `PaymentsModule`. */

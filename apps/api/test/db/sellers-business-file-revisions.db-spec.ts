@@ -20,6 +20,7 @@ import type { Sealed } from '../../src/modules/sellers/domain/sealed';
 import { SellerFile, type DraftRequirements } from '../../src/modules/sellers/domain/seller-file';
 import type { ShopSlug } from '../../src/modules/sellers/domain/shop-slug';
 import { parseStoreName } from '../../src/modules/sellers/domain/store-name';
+import { PrismaBusinessMatchReader } from '../../src/modules/sellers/infrastructure/prisma-business-match.reader';
 import { PrismaBusinessFileRevisionRepository } from '../../src/modules/sellers/infrastructure/prisma-business-file-revision.repository';
 import { PrismaRateCounterRepository } from '../../src/modules/sellers/infrastructure/prisma-rate-counter.repository';
 import { PrismaShopSlugRepository } from '../../src/modules/sellers/infrastructure/prisma-shop-slug.repository';
@@ -491,6 +492,35 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
           otherSeller,
         ]),
       ).rejects.toMatchObject({ code: '23503' });
+    });
+
+    it('compares two shops by the identifier of their approved revisions only (marketing PR 3.5)', async () => {
+      const matcher = new PrismaBusinessMatchReader(db.service);
+      const compare = (first: Id<'Seller'>, second: Id<'Seller'>, marketCode: string = code) =>
+        inUnit(marketCode, () => matcher.compare(marketOf(marketCode), first, second));
+      const shop = async (byte: number | null, approved = true) => {
+        const sellerId = await newFile();
+        const id = randomUUID();
+        await insertRaw(sellerId, {
+          id,
+          identifier_index: byte === null ? null : Buffer.alloc(32, byte),
+          ...(approved ? { status: 'approved', decided_at: T0.toString() } : {}),
+        });
+        if (approved) {
+          await sql.query(
+            "UPDATE sellers.seller_files SET approved_revision_id = $3, public_store_name = 'Al Noor Grocer' WHERE market_id = $1 AND seller_id = $2",
+            [code, sellerId, id],
+          );
+        }
+        return sellerId;
+      };
+      const [one, twin, another] = [await shop(41), await shop(41), await shop(42)];
+      expect(await compare(one, twin)).toBe('same');
+      expect(await compare(one, another)).toBe('different');
+      expect(await compare(one, await shop(null))).toBe('unknown');
+      expect(await compare(one, await shop(41, false))).toBe('unknown');
+      expect(await compare(one, randomUUID() as Id<'Seller'>)).toBe('unknown');
+      expect(await compare(one, twin, other)).toBe('unknown');
     });
 
     it('lets the application update the status columns and nothing else, and delete nothing', async () => {
