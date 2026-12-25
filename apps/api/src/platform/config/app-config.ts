@@ -1526,7 +1526,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     env.NODE_ENV !== 'test'
   ) {
     issues.push(
-      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (the purge does not cover these drafts yet, ADR-0071)',
+      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (ADR-0071; first: the purge of these drafts and their prices, FE-20261225-copied-photo-hint-skips-waiting-sellers, FE-20261225-price-review-flag-of-drafts-before-approval, FE-20261225-was-price-counts-unpublished-days)',
     );
   }
   if (

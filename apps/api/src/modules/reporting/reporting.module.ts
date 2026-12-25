@@ -49,6 +49,8 @@ import { MARKETING_SOURCES, type MarketingSources } from './application/ports/ma
 import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
 import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
 import { ViewMarketplaceCampaignLinkSales } from './application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import { ViewMarketplaceFriendReferrals } from './application/use-cases/view-marketplace-friend-referrals.use-case';
+import { ViewMarketplaceShopReferrals } from './application/use-cases/view-marketplace-shop-referrals.use-case';
 import { ViewMarketplaceCoupons } from './application/use-cases/view-marketplace-coupons.use-case';
 import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
@@ -962,6 +964,36 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       ) => new ViewMarketplaceCoupons(gate, { unitOfWork, reader, sources, coupons, zone, clock }),
     },
     {
+      provide: ViewMarketplaceFriendReferrals,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceFriendReferrals(gate, { unitOfWork, reader, sources, zone, clock }),
+    },
+    {
+      provide: ViewMarketplaceShopReferrals,
+      inject: [USE_CASE_GATE, CAMPAIGN_SOURCES, DISCOUNT_SOURCES, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        sources: CampaignSources,
+        rewards: DiscountSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceShopReferrals(gate, { sources, rewards, zone, clock }),
+    },
+    {
       provide: ViewMarketplaceCampaignLinkSales,
       inject: [
         USE_CASE_GATE,
@@ -1157,6 +1189,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceRunningDiscounts,
         ViewMarketplaceCoupons,
         ViewMarketplaceCampaignLinkSales,
+        ViewMarketplaceFriendReferrals,
+        ViewMarketplaceShopReferrals,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1187,6 +1221,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         runningDiscounts: ViewMarketplaceRunningDiscounts,
         coupons: ViewMarketplaceCoupons,
         campaignLinkSales: ViewMarketplaceCampaignLinkSales,
+        friendReferrals: ViewMarketplaceFriendReferrals,
+        shopReferrals: ViewMarketplaceShopReferrals,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1207,7 +1243,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
-          { newBuyers, runningDiscounts, coupons, campaignLinkSales },
+          {
+            newBuyers,
+            runningDiscounts,
+            coupons,
+            campaignLinkSales,
+            friendReferrals,
+            shopReferrals,
+          },
           { zone, clock },
         ),
     },

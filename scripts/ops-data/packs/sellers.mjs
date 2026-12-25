@@ -1,12 +1,21 @@
 // Pack "sellers": the scenario's sellers through the seller panel and the admin panel, as people
 // would: sign-up and email confirmation, the seller file (general, address and zone, store
-// address, ABN), submit, and the admin's review (register check, then approve or reject). An
+// address, ABN), the agreement to the Seller terms and submit, and the admin's review (register check, then approve or reject). An
 // approved store gets its About text, logo and minimum order, and its stock location's address.
 // Sellers in the other states stop where the scenario says: in review, rejected, suspended after
 // approval, or a draft file never submitted. A rerun creates only what is missing.
-import { approvalActivities, chooseMainActivity, mailLink, Session, sleep } from '../lib.mjs';
+import {
+  answerTaxRegistration,
+  approvalActivities,
+  chooseMainActivity,
+  mailLink,
+  Session,
+  sleep,
+  submitSellerFile,
+} from '../lib.mjs';
 import { logo } from '../media.mjs';
 import { settle, write } from './requests.mjs';
+import { ensureSellerTerms } from './seller-terms.mjs';
 
 async function waitFor(label, check, seconds) {
   for (let waited = 0; waited < seconds; waited += 1) {
@@ -76,12 +85,8 @@ async function fillFile(admin, session, seller, scenario) {
     activities: scenario.activities,
     code: seller.activity,
   });
-  const submitted = await session.post('/sellers/my-file/submit', {});
-  if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
-    throw new Error(
-      `${seller.key}: submit -> ${submitted.status} ${JSON.stringify(submitted.body)}`,
-    );
-  }
+  await answerTaxRegistration(session, seller.taxRegisteredFrom);
+  await submitSellerFile(session, seller.key);
 }
 
 /** The admin's decision on a submitted file: approve (after the register check) or reject. */
@@ -190,6 +195,12 @@ async function suspend(admin, reviewer, sellerId, seller, log) {
 export async function sellersPack({ admin, reviewer, scenario, state, save, password, log }) {
   const market = scenario.market;
   state.sellers ??= {};
+  await ensureSellerTerms({
+    admin,
+    reviewer,
+    reviewerSecret: state.reviewer?.secret,
+    log,
+  });
   const sessions = new Map();
   const counts = {};
   for (const seller of scenario.sellers) {

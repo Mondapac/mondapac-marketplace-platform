@@ -92,6 +92,8 @@ describe.each(FIXTURES)('SaveWorkingCopy in market $code', ({ code, maxVariants 
     const products: ProductRepository = {
       findManyByIds: () => Promise.resolve([]),
       lockAtVersion: () => Promise.resolve(true),
+      lockSellerProducts: () => Promise.resolve(),
+      countOfSeller: () => Promise.resolve(0),
       nextProductCode: () => Promise.resolve('P00000001'),
       add: () => Promise.resolve(),
       findById: (_m, id) => Promise.resolve(stored.get(id) ?? null),
@@ -133,6 +135,7 @@ describe.each(FIXTURES)('SaveWorkingCopy in market $code', ({ code, maxVariants 
       sensitiveChanges: () => {
         throw new Error('not used');
       },
+      maxProductsBeforeApproval: () => 0,
       maxVariantAttributes: () => 2,
       units: () => [],
       maxCategoryDepth: () => 4,

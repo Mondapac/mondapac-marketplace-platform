@@ -97,6 +97,11 @@ describe.each([
     expect(() => checkLedgerFact(fact('cashback-seller', 10n, 10n))).toThrow(RangeError);
     expect(() => checkLedgerFact(fact('refund-commission', -1n, 10n))).toThrow(RangeError);
     expect(() => checkLedgerFact(fact('refund-commission', 1n, 10n))).not.toThrow();
+    for (const kind of ['commission-tax', 'refund-commission-tax'] as const) {
+      expect(() => checkLedgerFact(fact(kind, 10n, null))).toThrow(RangeError);
+      expect(() => checkLedgerFact(fact(kind, 11n, 10n))).toThrow(RangeError);
+      expect(() => checkLedgerFact(fact(kind, 1n, 10n))).not.toThrow();
+    }
   });
 
   it("works a seller's net earnings out of its own ledger, without GST", () => {
@@ -115,10 +120,33 @@ describe.each([
       refundedSalesWithoutTax: 2000n,
       commission: 1200n,
       sellerCashback: 400n,
+      commissionTax: 0n,
       // 10000 - 2000 - 1200 - 400
       netEarnings: 6400n,
     });
     expect(sellerNetEarningsOf(EMPTY_LEDGER_SUMS, currency).netEarnings).toBe(0n);
+  });
+
+  it("takes the tax on the commission, less what refunds gave back, off a seller's earnings", () => {
+    expect(
+      sellerNetEarningsOf(
+        sums({
+          commission: { amount: 1500n, baseAmount: 10000n },
+          'refund-commission': { amount: 300n, baseAmount: 2000n },
+          'commission-tax': { amount: 150n, baseAmount: 1500n },
+          'refund-commission-tax': { amount: 30n, baseAmount: 300n },
+        }),
+        currency,
+      ),
+    ).toMatchObject({
+      // The base of a tax row is a commission, never goods.
+      salesWithoutTax: 10000n,
+      refundedSalesWithoutTax: 2000n,
+      commission: 1200n,
+      commissionTax: 120n,
+      // 10000 - 2000 - 1200 - 120
+      netEarnings: 6680n,
+    });
   });
 });
 

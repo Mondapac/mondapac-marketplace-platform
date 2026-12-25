@@ -6,10 +6,14 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { CountShopReferrals } from '../src/modules/marketing/application/use-cases/count-shop-referrals.use-case';
 import { DecideSellerReferral } from '../src/modules/marketing/application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from '../src/modules/marketing/application/use-cases/draw-own-referral-link.use-case';
+import { ExportShopReferrals } from '../src/modules/marketing/application/use-cases/export-shop-referrals.use-case';
 import { JoinByReferralCode } from '../src/modules/marketing/application/use-cases/join-by-referral-code.use-case';
+import { ListShopReferrals } from '../src/modules/marketing/application/use-cases/list-shop-referrals.use-case';
 import { OpenReferralCode } from '../src/modules/marketing/application/use-cases/open-referral-code.use-case';
+import { PreviewReferralTerms } from '../src/modules/marketing/application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from '../src/modules/marketing/application/use-cases/publish-referral-terms.use-case';
 import { ViewOwnReferralProgram } from '../src/modules/marketing/application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferralProgress } from '../src/modules/marketing/application/use-cases/view-own-referral-progress.use-case';
@@ -40,6 +44,7 @@ const ACCOUNTS = { admin: id<'Account'>(0xa001), seller: id<'Account'>(0xa002) }
 const CODE = '7K3M9QRSTVWX';
 const SELLER = '/marketing/seller';
 const ADMIN = '/marketing/admin';
+const LIST = `${ADMIN}/seller-referral-list`;
 const OPEN = '/marketing/seller-referral-codes/open';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
@@ -74,6 +79,55 @@ const PUBLISHED = {
   publishedByAccountId: ACCOUNTS.admin,
 };
 
+const HELD = {
+  referral: {
+    id: REFERRAL,
+    sellerId: NEW_SHOP,
+    referringSellerId: SHOP,
+    linkId: id(1),
+    termsVersion: 3,
+    status: 'HELD',
+    joinedAt: START,
+    approvedAt: START,
+    goalEndsAt: START,
+    countedMinor: 100001n,
+    countedAt: START,
+    goalReachedAt: START,
+    holdReasons: ['BUSINESS_UNKNOWN'],
+    identityHolds: ['BUSINESS_UNKNOWN'],
+    rejectReason: null,
+    referrerReward: null,
+    rewardState: 'NONE',
+    givingSince: null,
+    earlyRateAt: START,
+    decidedAt: null,
+    decidedByAccountId: null,
+    version: 4,
+  },
+  terms: TERMS,
+};
+const HELD_BODY = {
+  id: REFERRAL,
+  sellerId: NEW_SHOP,
+  referringSellerId: SHOP,
+  status: 'HELD',
+  joinedAt: START.toString(),
+  approvedAt: START.toString(),
+  goalEndsAt: START.toString(),
+  countedMinor: '100001',
+  countedAt: START.toString(),
+  goalReachedAt: START.toString(),
+  holdReasons: ['BUSINESS_UNKNOWN'],
+  rejectReason: null,
+  referrerRewarded: false,
+  rewardState: 'NONE',
+  earlyRateAt: START.toString(),
+  decidedAt: null,
+  decidedByAccountId: null,
+  version: 4,
+  terms: PUBLISHED,
+};
+
 describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
   const apps = new SharedTestApps();
@@ -89,7 +143,11 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   });
   const USE_CASES = [
     ['terms', ViewReferralTerms],
+    ['preview', PreviewReferralTerms],
     ['publish', PublishReferralTerms],
+    ['list', ListShopReferrals],
+    ['count', CountShopReferrals],
+    ['export', ExportShopReferrals],
     ['view', ViewSellerReferral],
     ['decide', DecideSellerReferral],
     ['own', ViewOwnReferrals],
@@ -195,12 +253,10 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   };
 
   it('shows and publishes the terms, with every field by name', async () => {
-    next = ok({ currency: 'AUD', maxRateBps: 1000, versions: [TERMS] });
+    const view = { currency: 'AUD', enabled: true, rewardsAllowed: false, maxRateBps: 1000 };
+    next = ok({ ...view, versions: [TERMS] });
     const shown = await call('get', `${ADMIN}/seller-referral-terms`);
-    expect([shown.status, shown.body]).toEqual([
-      200,
-      { currency: 'AUD', maxRateBps: 1000, versions: [PUBLISHED] },
-    ]);
+    expect([shown.status, shown.body]).toEqual([200, { ...view, versions: [PUBLISHED] }]);
     expect(shown.headers['cache-control']).toBe('no-store');
     next = ok(TERMS);
     const terms = { ...TERMS_SENT, open: true };
@@ -224,66 +280,82 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   });
 
   it('shows one referral to an admin and passes the decision on', async () => {
-    next = ok({
-      referral: {
-        id: REFERRAL,
-        sellerId: NEW_SHOP,
-        referringSellerId: SHOP,
-        linkId: id(1),
-        termsVersion: 3,
-        status: 'HELD',
-        joinedAt: START,
-        approvedAt: START,
-        goalEndsAt: START,
-        countedMinor: 100001n,
-        countedAt: START,
-        goalReachedAt: START,
-        holdReasons: ['BUSINESS_UNKNOWN'],
-        rejectReason: null,
-        referrerReward: null,
-        rewardState: 'NONE',
-        givingSince: null,
-        earlyRateAt: START,
-        decidedAt: null,
-        decidedByAccountId: null,
-        version: 4,
-      },
-      terms: TERMS,
-    });
-    const body = {
-      id: REFERRAL,
-      sellerId: NEW_SHOP,
-      referringSellerId: SHOP,
-      status: 'HELD',
-      joinedAt: START.toString(),
-      approvedAt: START.toString(),
-      goalEndsAt: START.toString(),
-      countedMinor: '100001',
-      countedAt: START.toString(),
-      goalReachedAt: START.toString(),
-      holdReasons: ['BUSINESS_UNKNOWN'],
-      rejectReason: null,
-      referrerRewarded: false,
-      rewardState: 'NONE',
-      earlyRateAt: START.toString(),
-      decidedAt: null,
-      decidedByAccountId: null,
-      version: 4,
-      terms: PUBLISHED,
-    };
+    next = ok(HELD);
     const one = `${ADMIN}/seller-referrals/${REFERRAL}`;
     const decision = { expectedVersion: 4, decision: 'reject', reason: 'FRAUD' };
     for (const answered of [
       await call('get', one),
       await call('post', `${one}/decision`, decision),
     ]) {
-      expect([answered.status, answered.body]).toEqual([200, body]);
+      expect([answered.status, answered.body]).toEqual([200, HELD_BODY]);
       expect(answered.headers['cache-control']).toBe('no-store');
     }
     expect(calls.map(({ name, input }) => [name, input])).toEqual([
       ['view', { referralId: REFERRAL }],
       ['decide', { referralId: REFERRAL, ...decision }],
     ]);
+  });
+
+  it('answers the list with the names of the shops, the counts and the file', async () => {
+    const page = { page: 1, pageSize: 25, paging: 'pages', hasNext: false, searchCapped: false };
+    const names = { shopName: 'Zaytoun', referringShopName: null };
+    next = ok({ ...page, view: 'review', total: 1, items: [{ ...HELD, ...names }] });
+    const listed = await call('get', `${LIST}?view=review&sort=reached`);
+    expect([listed.status, listed.body]).toEqual([
+      200,
+      { ...page, view: 'review', total: 1, items: [{ ...HELD_BODY, ...names }] },
+    ]);
+    const counts = { counts: { all: 1, review: 1 }, searchCapped: true };
+    next = ok(counts);
+    const counted = await call('get', `${LIST}/counts?shop=${SHOP}`);
+    expect([counted.status, counted.body]).toEqual([200, counts]);
+    next = ok({
+      filename: 'shop-referrals-2026-12-25.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: (async function* () {
+        yield await Promise.resolve(Buffer.from('Referral ID\r\n'));
+      })(),
+    });
+    const file = await call('get', `${LIST}/export?format=csv`);
+    expect([file.status, file.text]).toEqual([200, 'Referral ID\r\n']);
+    expect(file.headers['content-disposition']).toBe(
+      'attachment; filename="shop-referrals-2026-12-25.csv"',
+    );
+    for (const answered of [listed, counted, file]) {
+      expect(answered.headers['cache-control']).toBe('no-store');
+    }
+    expect(calls.map(({ name, input }) => [name, input])).toEqual([
+      ['list', { query: { view: 'review', sort: 'reached' } }],
+      ['count', { query: { shop: SHOP } }],
+      ['export', { query: { format: 'csv' } }],
+    ]);
+    next = err({ code: 'batch.too-large', max: 10000, total: 10001 });
+    expect((await call('get', `${LIST}/export`)).status).toBe(413);
+  });
+
+  it('answers the cost check, and says that free delivery is not in it', async () => {
+    next = ok({
+      currency: 'AUD',
+      lines: [{ part: 'SHOP_RATE', mostMinor: null }],
+      totalMinor: null,
+      leftMinor: -30n,
+      findings: ['NO_LIMIT'],
+    });
+    const terms = { ...TERMS_SENT, open: true };
+    const checked = await call('post', `${ADMIN}/seller-referral-terms/preview`, terms);
+    expect([checked.status, checked.body]).toEqual([
+      200,
+      {
+        currency: 'AUD',
+        lines: [{ part: 'SHOP_RATE', mostMinor: null }],
+        totalMinor: null,
+        leftMinor: '-30',
+        findings: ['NO_LIMIT'],
+        leftOut: ['FREE_DELIVERY'],
+      },
+    ]);
+    expect(checked.headers['cache-control']).toBe('no-store');
+    expect(calls).toEqual([{ name: 'preview', input: { terms }, actor: 'authenticated' }]);
   });
 
   it('tells the inviting shop how its referrals go, and nothing of the other shop', async () => {
@@ -430,6 +502,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
     next = ok(null);
     for (const path of [
       `${ADMIN}/seller-referral-terms`,
+      `${ADMIN}/seller-referral-terms/preview`,
       `${ADMIN}/seller-referrals/${REFERRAL}/decision`,
       `${SELLER}/referral`,
       `${SELLER}/referrals/link`,

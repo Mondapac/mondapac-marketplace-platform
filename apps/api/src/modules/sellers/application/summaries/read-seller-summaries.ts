@@ -40,13 +40,14 @@ const logger = new Logger('SellerSummaries');
 
 /**
  * The shared request check of the facade methods that take a set of seller ids (sellers design
- * 7.1, 7.2): at most 100 ids, each a well-formed Seller id, duplicates collapsed in the order of
+ * 7.1, 7.2): at most `max` ids (100 unless a bulk read says otherwise), each a well-formed Seller id, duplicates collapsed in the order of
  * first occurrence. A larger or malformed call is refused whole, before any read.
  */
 export function parseSellerIds(
   sellerIds: readonly string[],
+  max: number = MAX_SELLER_SUMMARY_IDS,
 ): Result<Set<Id<'Seller'>>, SellerIdsRefused> {
-  if (!Array.isArray(sellerIds) || sellerIds.length > MAX_SELLER_SUMMARY_IDS) {
+  if (!Array.isArray(sellerIds) || sellerIds.length > max) {
     return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'length' }] });
   }
   const ids = new Set<Id<'Seller'>>();

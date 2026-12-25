@@ -25,13 +25,13 @@ A design, not an implementation. Signatures appear only where the signature is t
 | 2 Line tax extraction with category and seller registration; facade for `ordering` (incl. the flat shipping fee) | 4.4, 4.5, 6.2 `calculateOrderTax` | Hassan; free to code (ruling 6); shipping GST a frozen working assumption |
 | 3 Document kind, required content, thresholds, issue date in the seller's zone, partial invoices (ORD-05) | 4.6, 6.2 `decideInvoiceDocument` | Hassan; **blocked until the agent's written confirmation** |
 | 4 GST reversal for refunds and adjustments (ADR-0007 decision 11) | 4.8, 6.2 `reverseRefundTax` | Hassan; **blocked until the agent's written confirmation** |
-| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation**, except the ledger readers (ADR-0073 decision 11) |
+| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation**, except the ledger readers (ADR-0073 decision 11), built in tax section PR 3.3 |
 | 6 Registration-threshold warning (P1 after launch) | 4.10, 6.3, 6.4, 11 | Hassan; T3 (turnover port) decided first |
 
 ### 1.2 What is built, and what ADR-0073 adds (2026-12-25)
 | Subject | Built today | Comes with (build brief of the tax section) |
 |---|---|---|
-| Rates | ADR-0039: strategies in `tax.tax_strategies`, one active, editable while active; one flat built-in rate | Built-in rate per category (PR 0.2); dated versions (0.3) |
+| Rates | ADR-0039: strategies in `tax.tax_strategies`, one active, editable while active; built-in rate per category (PR 0.2) | Dated versions (0.3) |
 | Calculation | `calculateTax`, `categoryRates`, `includedTax`, by category; no seller | The seller's registration (0.4); Mondapac's status for delivery (1.8) |
 | Refund | `reverseRefundTax` from frozen values; on in AU | Adjustment document (3.2) |
 | Invoice | An order confirmation without a number | Numbering and tax invoice (3.1) |

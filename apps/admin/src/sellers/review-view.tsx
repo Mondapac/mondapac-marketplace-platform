@@ -1,3 +1,4 @@
+import { formatDate } from '@mondapac/ui/format';
 import { BackLink, Badge, Banner, Card, DataList, PageHeader } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -157,6 +158,21 @@ function RegisterPanel({
 }) {
   const { register, current } = review;
   const snapshot = current.registerAtSubmission;
+  const tax = current.taxRegistration ?? null;
+  const taxText =
+    tax === null
+      ? null
+      : tax.registered && tax.effectiveFrom !== null
+        ? // A calendar day, not an instant: the same day in every zone.
+          t('sellers.review.register.seller-tax.yes', {
+            date: formatDate(tax.effectiveFrom, locale, 'UTC'),
+          })
+        : t('sellers.review.register.seller-tax.no');
+  // A warning only: a difference never blocks the approval (ADR-0071 decision 4).
+  // The register's answer of today replaces the one kept at the submission.
+  const taxDiffers = (
+    register.state === 'active' ? register.mismatches : snapshot.mismatches
+  ).includes('indirect-tax-registration');
   return (
     <Card title={t('sellers.review.register.title')}>
       {register.lookup === 'none' ? (
@@ -187,6 +203,22 @@ function RegisterPanel({
                 },
               ]
             : []),
+          {
+            label: t('sellers.review.register.seller-tax.label'),
+            value:
+              taxText !== null && taxDiffers ? (
+                <>
+                  {taxText}
+                  <span className="ms-2">
+                    <Badge tone="attention">
+                      {t('sellers.review.register.seller-tax.differs')}
+                    </Badge>
+                  </span>
+                </>
+              ) : (
+                taxText
+              ),
+          },
           {
             label: t('sellers.review.register.at-submission'),
             value: t(

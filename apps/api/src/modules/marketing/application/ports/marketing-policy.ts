@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Occasion } from '../../domain/occasion';
+import type { OrderMargin } from '../../domain/referral-cost';
 
 /** The Market's marketing settings (Market config `marketing`). */
 export interface MarketingSettings {
@@ -21,6 +22,8 @@ export interface MarketingSettings {
   readonly rewardsAllowed: boolean;
   /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
   readonly commissionRateBps: number | null;
+  /** What an order leaves, for the cost check of the shop referral; null when not set. */
+  readonly orderMargin: OrderMargin | null;
 }
 
 /** The Market's rules for campaign emails (Market config `marketing.campaignEmails`). */

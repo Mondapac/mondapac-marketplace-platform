@@ -15,7 +15,7 @@ import { isObject } from '../storefront/home-source.ts';
 import { productHref } from '../storefront/links.ts';
 import { productForMetadata } from '../storefront/product-route.ts';
 import { wordOfferIn, type WordOffer } from './popup-offer-words.ts';
-import { popupOf, type PopupView } from './popup-answer.ts';
+import { previewedPopupOf, type PopupSignUp, type PopupView } from './popup-answer.ts';
 
 const TOKEN = /^mpu1_[A-Za-z0-9_-]{43}$/u;
 const OFFERS = ['none', 'live', 'hidden', 'missing', 'unavailable'] as const;
@@ -28,7 +28,11 @@ export const popupPreviewToken = (value: unknown): string | null =>
   typeof value === 'string' && TOKEN.test(value) ? value : null;
 
 export type PopupPreviewRead =
-  | { readonly kind: 'popup'; readonly popup: PopupView; readonly offer: PreviewOffer }
+  | {
+      readonly kind: 'popup';
+      readonly popup: PopupView | PopupSignUp;
+      readonly offer: PreviewOffer;
+    }
   /** Malformed, unknown, spent or expired, or the admin no longer may: all alike. */
   | { readonly kind: 'ended' }
   | { readonly kind: 'failed' };
@@ -40,7 +44,7 @@ export function popupPreviewFrom(
   wordOffer?: WordOffer,
 ): PopupPreviewRead {
   if (!isObject(body)) return { kind: 'failed' };
-  const popup = popupOf(body.popup, mediaOrigin, wordOffer);
+  const popup = previewedPopupOf(body.popup, mediaOrigin, wordOffer);
   const offer = OFFERS.find((entry) => entry === body.offer);
   return popup === null || offer === undefined
     ? { kind: 'failed' }

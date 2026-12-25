@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-checkout-details-other-account",
+  "area": "storefront",
+  "title": "Clear typed checkout details when another account logs in after the session ended",
+  "desc": "A session that ends at Pay keeps the typed address, card name, notes and discount code for the next log-in. That is wanted for the same buyer, but on a shared computer another account sees them. Clear them when the account that logs in differs.",
+  "src": "guest sign-up PR 2.1 (security review)",
+  "date": "2026-12-25",
+  "trig": "The next change of the checkout session or draft",
+  "prio": "پایین",
+  "status": "موکول"
+}

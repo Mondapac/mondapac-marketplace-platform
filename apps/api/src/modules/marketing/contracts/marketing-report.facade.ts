@@ -1,5 +1,9 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type {
+  WorkQueueCount,
+  WorkQueueCountQuery,
+} from '../../../platform/work-queue/work-queue-count';
 import type { CampaignState } from '../domain/campaign';
 import type { OrderSource } from '../domain/campaign-link';
 
@@ -75,7 +79,28 @@ export type CampaignForReportFailure =
   | { readonly code: 'marketing.not-found' }
   | { readonly code: 'marketing.unavailable' };
 
-/** What `marketing` tells `reporting` of its campaigns (marketing plan PR 4.4 and 4.5). */
+/** How shops referred by shops did (marketing plan PR 3.10). Counts only: no shop is named. */
+export interface ShopReferralFigures {
+  /** Shops can invite shops now: the Market lets them and the terms in force are open. */
+  readonly open: boolean;
+  /** The goal of the terms in force; null before the first ones. */
+  readonly goal: {
+    readonly amount: bigint;
+    readonly currency: string;
+    readonly days: number;
+  } | null;
+  /** Shops that joined by another shop's invite in the window. */
+  readonly joined: number;
+  /**
+   * Shops that reached the sales goal in the window, whenever they joined; one held for an admin is
+   * among them, a rejected one is not.
+   */
+  readonly reached: number;
+  /** Waiting for an admin now, as on the admin work queue. */
+  readonly held: number;
+}
+
+/** What `marketing` tells `reporting` of its campaigns (PR 4.4, 4.5) and `dashboard` of its queue. */
 export interface MarketingReportFacade {
   /**
    * The time, promotions and sourced orders of a campaign. Key `marketing.campaign.view`, an admin
@@ -94,6 +119,22 @@ export interface MarketingReportFacade {
     context: CallContext,
     window: OrderSourcesWindow,
   ): Promise<Result<OrderSourcesForReport, OrderSourcesForReportFailure>>;
+  /**
+   * The shop referrals of the half-open window and those held now, also while the Market's switch is
+   * off. Key `marketing.seller-referral.view`, an admin acting as themselves. One read-only unit.
+   */
+  shopReferralFigures(
+    context: CallContext,
+    window: OrderSourcesWindow,
+  ): Promise<Result<ShopReferralFigures, AccessDenied>>;
+  /**
+   * The shop referrals held for an admin, for the admin work queue (PR 3.7). Key
+   * `marketing.seller-referral.view`, platform admins only.
+   */
+  referralsToReview(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link MarketingReportFacade}, exported by `MarketingModule`. */

@@ -1,7 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { WorkingCopyRepository } from '../application/ports/working-copy.repository';
+import type {
+  WorkingCopyRemover,
+  WorkingCopyRepository,
+} from '../application/ports/working-copy.repository';
 import type { WorkingCopy } from '../domain/working-copy';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -13,7 +16,7 @@ const toInstant = (date: Date): Temporal.Instant =>
  * per (Market, product), saved over the previous one with an upsert on the primary key. Every
  * statement goes through `PrismaService.tx(market)` with `marketId` at the top level of `where`.
  */
-export class PrismaWorkingCopyRepository implements WorkingCopyRepository {
+export class PrismaWorkingCopyRepository implements WorkingCopyRepository, WorkingCopyRemover {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(market: MarketContext, productId: Id<'Product'>): Promise<WorkingCopy | null> {
@@ -29,6 +32,12 @@ export class PrismaWorkingCopyRepository implements WorkingCopyRepository {
       lastSavedAt: toInstant(row.lastSavedAt),
       lastSavedByAccountId: row.lastSavedByAccountId as Id<'Account'>,
     };
+  }
+
+  async delete(market: MarketContext, productId: Id<'Product'>): Promise<void> {
+    await this.prisma.tx(market).catalogProductWorkingCopy.deleteMany({
+      where: { marketId: market.marketId, productId },
+    });
   }
 
   async save(market: MarketContext, copy: WorkingCopy): Promise<void> {

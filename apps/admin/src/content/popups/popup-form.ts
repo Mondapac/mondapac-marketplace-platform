@@ -1,6 +1,7 @@
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import {
   ALT_MAX,
+  BENEFIT_MAX,
   BODY_MAX,
   CTA_MAX,
   CTA_PATH_ROOTS,
@@ -9,10 +10,14 @@ import {
   DESCRIPTION_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
+  HOLDOUT_MAX,
   MAX_AREAS,
+  MAX_BENEFITS,
   MAX_PAGES,
   MAX_WINDOW_DAYS,
   NAME_MAX,
+  PAGE_NUMBER_MAX,
+  PAGE_NUMBER_MIN,
   PRIORITY_MAX,
   PRIORITY_MIN,
   SCOPES_WITH_ID,
@@ -43,12 +48,14 @@ export interface PageRow {
 
 export interface PopupFormState {
   readonly format: PopupFormat;
-  /** Chosen with the template when the popup was started; `picture` is for a popup window only. */
+  /** Chosen with the template when the popup was started; all but `card` are for a window only. */
   readonly layout: PopupLayout;
   readonly internalName: string;
   readonly eyebrow: string;
   readonly headline: string;
   readonly body: string;
+  /** The lines of a sign-up form, always {@link MAX_BENEFITS}; an empty one is not sent. */
+  readonly benefits: readonly string[];
   readonly ctaLabel: string;
   readonly ctaPath: string;
   readonly dismissLabel: string;
@@ -68,12 +75,16 @@ export interface PopupFormState {
   readonly offer: PopupOfferRef | null;
   /** Where the text of a top bar stands; sent for a top bar only. */
   readonly alignment: PopupAlignment;
+  /** Of a sign-up form: the per cent of guests that never sees it. */
+  readonly holdoutPercent: string;
   readonly devices: PopupDevices;
   /** Delivery area codes, one per line or separated by commas. */
   readonly areas: string;
   readonly pages: readonly PageRow[];
   readonly trigger: PopupTrigger;
   readonly delaySeconds: string;
+  /** Of a sign-up form: the page of the visit it opens from. */
+  readonly pageNumber: string;
   readonly restDays: string;
   /** No rest: a closed popup is never shown to that browser again. */
   readonly neverAgain: boolean;
@@ -81,9 +92,16 @@ export interface PopupFormState {
   readonly priority: string;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** No end date (a sign-up form only); `endsAt` is kept for when it is turned off again. */
+  readonly noEnd: boolean;
   /** End with the linked offer; it counts only beside one that can end ({@link followsOffer}). */
   readonly endsWithOffer: boolean;
 }
+
+const benefitRows = (lines: readonly string[]): string[] =>
+  Array.from({ length: MAX_BENEFITS }, (_, index) => lines[index] ?? '');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 let rowCounter = 0;
 export const newRow = (scope: PopupPageScope = 'home'): PageRow => ({
@@ -93,9 +111,12 @@ export const newRow = (scope: PopupPageScope = 'home'): PageRow => ({
   includeSubcategories: false,
 });
 
+/** The end a popup starts with: some weeks after its start. */
+const firstEnd = (start: number, zone: string): string =>
+  instantToLocal(new Date(start + DEFAULT_WINDOW_DAYS * DAY_MS).toISOString(), zone);
+
 /** A new popup: a modal for the home page, shown after 8 seconds, resting 7 days. */
 export function emptyForm(now: Date, zone: string): PopupFormState {
-  const end = new Date(now.getTime() + DEFAULT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   return {
     format: 'modal',
     layout: 'card',
@@ -103,6 +124,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     eyebrow: '',
     headline: '',
     body: '',
+    benefits: benefitRows([]),
     ctaLabel: '',
     ctaPath: '/offers',
     dismissLabel: '',
@@ -117,17 +139,20 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     linkPath: '',
     offer: null,
     alignment: 'center',
+    holdoutPercent: String(HOLDOUT_MAX),
     devices: 'all',
     areas: '',
     pages: [newRow('home')],
     trigger: 'delay',
     delaySeconds: '8',
+    pageNumber: '3',
     restDays: '7',
     neverAgain: false,
     maxViews: '3',
     priority: String(DEFAULT_PRIORITY),
     startsAt: instantToLocal(now.toISOString(), zone),
-    endsAt: instantToLocal(end.toISOString(), zone),
+    endsAt: firstEnd(now.getTime(), zone),
+    noEnd: false,
     endsWithOffer: false,
   };
 }
@@ -138,6 +163,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
   const targeting = version?.targeting ?? null;
   const timing = version?.timing ?? null;
   const picture = content?.picture ?? null;
+  const { startsAt, endsAt, noEnd = false } = version ?? popup;
   return {
     format: popup.format,
     layout: content?.layout ?? 'card',
@@ -145,6 +171,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     eyebrow: content?.eyebrow ?? '',
     headline: content?.headline ?? '',
     body: content?.body ?? '',
+    benefits: benefitRows(content?.benefits ?? []),
     ctaLabel: content?.ctaLabel ?? '',
     ctaPath: content?.ctaPath ?? '/offers',
     dismissLabel: content?.dismissLabel ?? '',
@@ -159,6 +186,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     linkPath: picture?.linkPath ?? '',
     offer: content?.offer ?? null,
     alignment: content?.alignment ?? 'center',
+    holdoutPercent: String(targeting?.holdoutPercent ?? HOLDOUT_MAX),
     devices: targeting?.devices ?? 'all',
     areas: (targeting?.areas ?? []).join('\n'),
     pages:
@@ -171,12 +199,14 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
           })),
     trigger: timing?.trigger ?? 'delay',
     delaySeconds: String(timing?.delaySeconds ?? 8),
+    pageNumber: String(timing?.pageNumber ?? 3),
     restDays: timing?.restDays === null ? '7' : String(timing?.restDays ?? 7),
     neverAgain: timing !== null && timing.restDays === null,
     maxViews: String(timing?.maxViews ?? 3),
     priority: String(version?.priority ?? popup.priority),
-    startsAt: instantToLocal(version?.startsAt ?? popup.startsAt, zone),
-    endsAt: instantToLocal(version?.endsAt ?? popup.endsAt, zone),
+    startsAt: instantToLocal(startsAt, zone),
+    endsAt: noEnd ? firstEnd(Date.parse(startsAt), zone) : instantToLocal(endsAt, zone),
+    noEnd,
     endsWithOffer: version?.endsWithOffer ?? false,
   };
 }
@@ -187,8 +217,6 @@ export const followsOffer = (form: Pick<PopupFormState, 'endsWithOffer' | 'offer
   form.offer !== null &&
   form.offer.kind !== 'first-order' &&
   namesOffer(form.offer);
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The form with the end approval would give it now: the offer's, at most 90 days after the start
@@ -222,7 +250,11 @@ export const sameForm = (a: PopupFormState, b: PopupFormState): boolean =>
 /** Characters as the API counts them (code points, after trimming). */
 export const countOf = (value: string): number => Array.from(value.trim()).length;
 
+/** The field of each line of a sign-up form. */
+export const BENEFIT_FIELDS = ['benefit1', 'benefit2', 'benefit3'] as const;
+
 export type FormField =
+  | (typeof BENEFIT_FIELDS)[number]
   | 'internalName'
   | 'eyebrow'
   | 'headline'
@@ -238,10 +270,12 @@ export type FormField =
   | 'description'
   | 'linkPath'
   | 'offer'
+  | 'holdoutPercent'
   | 'areas'
   | 'pages'
   | 'trigger'
   | 'delaySeconds'
+  | 'pageNumber'
   | 'restDays'
   | 'maxViews'
   | 'priority'
@@ -295,6 +329,11 @@ const whole = (value: string): number | null => {
   return /^\d{1,4}$/u.test(trimmed) ? Number(trimmed) : null;
 };
 
+function rangeProblem(value: string, min: number, max: number): FieldCode | undefined {
+  const number = whole(value);
+  return number === null || number < min || number > max ? 'range' : undefined;
+}
+
 function textProblem(value: string, max: number, optional: boolean): FieldCode | undefined {
   const trimmed = value.trim();
   if (trimmed === '') return optional ? undefined : 'required';
@@ -311,6 +350,10 @@ export const triggerAllowed = (
   trigger: PopupTrigger,
   form: Pick<PopupFormState, 'format' | 'devices'>,
 ): boolean => trigger !== 'exit-intent' || (form.format === 'modal' && form.devices !== 'mobile');
+
+/** Whether a popup that opens this way waits some seconds after the page is ready. */
+export const waits = (trigger: PopupTrigger): boolean =>
+  trigger === 'delay' || trigger === 'page-number';
 
 export interface Checked {
   readonly fields: FieldErrors;
@@ -329,6 +372,17 @@ export function validate(form: PopupFormState, zone: string): Checked {
     set('pictureRef', form.pictureRef === '' ? 'required' : undefined);
     set('description', textProblem(form.description, DESCRIPTION_MAX, false));
     set('linkPath', !form.linked || ctaPathAllowed(form.linkPath.trim()) ? undefined : 'path');
+  } else if (form.layout === 'sign-up') {
+    set('headline', textProblem(form.headline, HEADLINE_MAX, false));
+    set('body', textProblem(form.body, BODY_MAX, true));
+    const lines = form.benefits.map((line) => line.trim());
+    BENEFIT_FIELDS.forEach((field, index) => {
+      const line = lines[index] ?? '';
+      const again = line !== '' && lines.indexOf(line) < index;
+      set(field, again ? 'duplicate' : textProblem(line, BENEFIT_MAX, true));
+    });
+    set('holdoutPercent', rangeProblem(form.holdoutPercent, 0, HOLDOUT_MAX));
+    set('pageNumber', rangeProblem(form.pageNumber, PAGE_NUMBER_MIN, PAGE_NUMBER_MAX));
   } else {
     set('eyebrow', textProblem(form.eyebrow, EYEBROW_MAX, true));
     set('headline', textProblem(form.headline, HEADLINE_MAX, false));
@@ -360,10 +414,7 @@ export function validate(form: PopupFormState, zone: string): Checked {
   }
 
   if (!triggerAllowed(form.trigger, form)) fields.trigger = 'not-allowed';
-  if (form.trigger === 'delay') {
-    const delay = whole(form.delaySeconds);
-    if (delay === null || delay > 60) fields.delaySeconds = 'range';
-  }
+  if (waits(form.trigger)) set('delaySeconds', rangeProblem(form.delaySeconds, 0, 60));
   if (!form.neverAgain) {
     const rest = whole(form.restDays);
     if (rest === null || rest < 1 || rest > 30) fields.restDays = 'range';
@@ -379,6 +430,7 @@ export function validate(form: PopupFormState, zone: string): Checked {
   const endIso = localToInstant(form.endsAt, zone);
   if (form.startsAt === '') fields.startsAt = 'required';
   else if (startIso === null) fields.startsAt = 'format';
+  if (form.noEnd) return { fields, rows };
   if (form.endsAt === '') fields.endsAt = 'required';
   else if (endIso === null) fields.endsAt = 'format';
   if (startIso !== null && endIso !== null) {
@@ -416,6 +468,16 @@ function contentOf(form: PopupFormState): Record<string, unknown> {
       offer: form.offer,
     };
   }
+  if (form.layout === 'sign-up') {
+    return {
+      layout: 'sign-up',
+      headline: form.headline.trim(),
+      body: clean(form.body),
+      benefits: form.benefits.flatMap((line) => clean(line) ?? []),
+      dismissLabel,
+      offer: null,
+    };
+  }
   return {
     eyebrow: clean(form.eyebrow),
     headline: form.headline.trim(),
@@ -445,13 +507,15 @@ export function requestOf(
 ): Record<string, unknown> | null {
   const startsAt = localToInstant(form.startsAt, zone);
   const endsAt = localToInstant(form.endsAt, zone);
-  if (startsAt === null || endsAt === null) return null;
+  if (startsAt === null || (endsAt === null && !form.noEnd)) return null;
+  const signUp = form.layout === 'sign-up';
   return {
     ...(creating ? { format: form.format } : {}),
     internalName: form.internalName.trim(),
     content: contentOf(form),
     targeting: {
-      audience: 'everyone',
+      audience: signUp ? 'guests' : 'everyone',
+      ...(signUp ? { holdoutPercent: whole(form.holdoutPercent) ?? HOLDOUT_MAX } : {}),
       devices: form.devices,
       areas: areaCodes(form.areas),
       pages: form.pages.map((row) => {
@@ -467,13 +531,14 @@ export function requestOf(
     },
     timing: {
       trigger: form.trigger,
-      ...(form.trigger === 'delay' ? { delaySeconds: whole(form.delaySeconds) ?? 0 } : {}),
+      ...(waits(form.trigger) ? { delaySeconds: whole(form.delaySeconds) ?? 0 } : {}),
+      ...(signUp ? { pageNumber: whole(form.pageNumber) ?? 3 } : {}),
       restDays: form.neverAgain ? null : (whole(form.restDays) ?? 7),
       maxViews: whole(form.maxViews) ?? 3,
     },
     priority: whole(form.priority) ?? DEFAULT_PRIORITY,
     startsAt,
-    endsAt,
+    ...(form.noEnd ? { noEnd: true } : { endsAt }),
     endsWithOffer: followsOffer(form),
   };
 }
@@ -503,15 +568,18 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.offer.kind': 'offer',
   'content.offer.id': 'offer',
   'content.offer.productId': 'offer',
+  'targeting.holdoutPercent': 'holdoutPercent',
   'targeting.areas': 'areas',
   'targeting.pages': 'pages',
   'timing.trigger': 'trigger',
   'timing.delaySeconds': 'delaySeconds',
+  'timing.pageNumber': 'pageNumber',
   'timing.restDays': 'restDays',
   'timing.maxViews': 'maxViews',
   priority: 'priority',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
+  noEnd: 'endsAt',
   endsWithOffer: 'endsAt',
 };
 
@@ -557,6 +625,14 @@ export function mapProblems(
     if (pageRow !== null) {
       const row = form.pages[Number(pageRow[1])];
       if (row !== undefined && rows[row.key] === undefined) rows[row.key] = code;
+      continue;
+    }
+    const line = /^content\.benefits\[(\d+)\]$/u.exec(problem.path);
+    if (line !== null) {
+      // The empty lines were not sent, so the API counts only the others.
+      const sent = BENEFIT_FIELDS.filter((_, index) => form.benefits[index]?.trim() !== '');
+      const at = sent[Number(line[1])];
+      if (at !== undefined && fields[at] === undefined) fields[at] = code;
       continue;
     }
     // One field picks all the areas, so a problem of one of them is the field's.

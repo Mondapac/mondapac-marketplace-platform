@@ -224,7 +224,7 @@ function NewLink({ live }: { readonly live: boolean }) {
       <div className="ac-live" role="status">
         {state === 'sent' ? (
           <p className="ac-note">
-            <Icon name="check" />
+            <Icon name="info" />
             <span>{auth('reset-sent')}</span>
           </p>
         ) : null}

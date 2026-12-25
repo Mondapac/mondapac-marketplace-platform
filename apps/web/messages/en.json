@@ -235,9 +235,9 @@
       "reset-title": "Reset your password",
       "reset-intro": "Enter your email and we will send you a link.",
       "send-link": "Send reset link",
-      "reset-sent": "If an account uses that email, a reset link is on its way. It works for 1 hour.",
-      "reset-spam": "No email after a few minutes? Check your spam folder, or send it again.",
-      "reset-sent-again": "If an account uses that email, a new link is on its way. Earlier links stop working.",
+      "reset-sent": "If an account uses that email and we can send to it now, a reset link arrives in a few minutes. It works for 1 hour.",
+      "reset-spam": "No email after a few minutes? Check your spam folder. We send only a few emails an hour to one address, so you may need to wait up to an hour before you try again.",
+      "reset-sent-again": "If we can send another link, it arrives in a few minutes. Use the link in the newest email.",
       "sending-link": "Sending…",
       "reset-throttled": "Too many requests. Wait a few minutes and try again.",
       "reset-failed": "We could not send the email. Try again in a moment.",
@@ -341,7 +341,7 @@
         "or": "or",
         "use-password": "Use password instead",
         "use-code": "Email me a code instead",
-        "sent": "We sent a 6-digit code to {email}. It works for a few minutes, and only in this browser.",
+        "sent": "If we can email {email}, a 6-digit code arrives within a minute or two. It works for a few minutes, and only in this browser.",
         "code-label": "6-digit code",
         "code-digit": "Digit {position} of {total}",
         "checking": "Checking…",
@@ -350,7 +350,12 @@
         "resend-in": "Send a new code in {seconds} s",
         "resend-ready": "You can ask for a new code now.",
         "resent": "A new code is on its way. The earlier code no longer works.",
+        "resent-maybe": "If we can send another code, it arrives within a minute or two. Use the code from the newest email.",
         "spam": "No email after a minute? Check your spam folder.",
+        "no-email": "No email after a few minutes? Check your spam folder, or log in another way below.",
+        "locked-title": "Log in another way",
+        "reset-password": "Reset your password",
+        "reset-hint": "Have an account but no password? Reset it to choose one.",
         "problem": {
           "email-invalid": "Enter an email address like name@example.com.",
           "throttled": "Too many requests. Wait a few minutes and try again.",
@@ -360,7 +365,7 @@
           "invalid-left": "That code is not right. {count, plural, one {You have 1 try left.} other {You have # tries left.}}",
           "exhausted": "Too many wrong tries for this code. Send a new code to continue.",
           "expired": "This code has expired. Send a new code to continue.",
-          "locked": "Too many wrong codes today. For your safety, try again in about {hours, plural, one {1 hour} other {# hours}}, or use your password.",
+          "locked": "Too many wrong codes today. For your safety, codes are off for this email for about {hours, plural, one {1 hour} other {# hours}}. Log in another way below.",
           "disabled": "This account is not available. Contact support if you think this is a mistake.",
           "name-invalid": "Use up to 60 letters for your first name, or leave it empty."
         },
@@ -2589,7 +2594,7 @@
       "password": "Password",
       "password-hint": "{min} to {max} characters.",
       "privacy-notice": "We collect these details to create and protect your account. Read how we handle them in our <privacy>privacy policy</privacy>.",
-      "terms-notice": "By creating an account you agree to the <terms>Seller terms</terms> and <privacy>Privacy policy</privacy>. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
+      "terms-later": "You agree to the <terms>Seller terms</terms> later, when you submit your details for review. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
       "submit": "Create account",
       "sending": "Creating your account…",
       "have-account": "Already have a seller account? <link>Sign in</link>",
@@ -3099,7 +3104,14 @@
     "show-again": "Show again",
     "ended-title": "This preview has ended",
     "ended-body": "A preview link works once and for 10 minutes. Choose Preview again in the popup editor.",
-    "failed": "The preview could not be loaded. Try again in a moment."
+    "failed": "The preview could not be loaded. Try again in a moment.",
+    "sign-up": {
+      "email": "Preview: no email is sent. Leave the field empty to use an example.",
+      "code": "Preview: no email was sent. Any 6 digits go on; {code} shows a wrong code.",
+      "welcome": "Preview: no account is made.",
+      "password": "The log-in window opens here for a buyer.",
+      "created": "The buyer now has an account and is logged in. The preview made none."
+    }
   },
   "popup": {
     "close": "Close offer",
@@ -3119,7 +3131,14 @@
     "offer-areas": "Selected delivery areas only",
     "offer-once": "One per customer",
     "offer-ends": "Ends {date}",
-    "offer-terms": "Full terms apply."
+    "offer-terms": "Full terms apply.",
+    "sign-up": {
+      "close": "Close",
+      "submit": "Email me a code",
+      "agree": "No password needed. By continuing you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
+      "keep-browsing": "Keep browsing",
+      "sent": "If a code can be sent to <address>{email}</address>, it will arrive shortly."
+    }
   },
   "preview": {
     "bar": "Preview — buyers can't see this",

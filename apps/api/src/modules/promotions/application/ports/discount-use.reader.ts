@@ -47,6 +47,15 @@ export interface DiscountUseReader {
     readonly overdue: number;
     readonly oldestAt: Temporal.Instant | null;
   }>;
+  /** The buyer referrals an admin has to decide, waiting since they were held. */
+  heldReferrals(
+    market: MarketContext,
+    staleBefore: Temporal.Instant,
+  ): Promise<{
+    readonly count: number;
+    readonly overdue: number;
+    readonly oldestAt: Temporal.Instant | null;
+  }>;
 }
 
 export const DISCOUNT_USE_READER = Symbol('promotions.DiscountUseReader');

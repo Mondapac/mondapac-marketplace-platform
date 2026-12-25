@@ -1,11 +1,12 @@
 'use client';
 
-import { Menu, toast } from '@mondapac/ui';
+import { Button, Menu, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { ApproveDraftsDialog } from './approve-drafts-dialog.tsx';
 import { TranslatorFileMenu } from './file/translator-file-menu.tsx';
 import { createRowStore, type RowStore } from './row-store.ts';
 import { TranslationsList, type TranslationDialog } from './translations-list.tsx';
@@ -21,8 +22,8 @@ import {
 
 /**
  * CMS › Translations: the language choice (a menu with the language's own name; fixed text when the
- * account has one language), the status line (state, percent done, texts left, texts waiting for a
- * second approval) and the list. The chosen language stays in the address and in a cookie, so the
+ * account has one language), the status line (state, percent done, texts left, texts waiting for
+ * approval) and the list. The chosen language stays in the address and in a cookie, so the
  * next visit opens the same one.
  */
 export function TranslationsView({
@@ -52,6 +53,7 @@ export function TranslationsView({
   const language = languages.find((each) => each.code === code) ?? languages[0];
   const [areas, setAreas] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<TranslationDialog | null>(null);
+  const [approvingDrafts, setApprovingDrafts] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [store] = useState<RowStore>(() => createRowStore());
   const [summary, setSummary] = useState<{
@@ -139,6 +141,22 @@ export function TranslationsView({
       <span className="text-sm text-fg-muted" aria-live="polite">
         {status}
       </span>
+      {canApprove ? (
+        <Button variant="secondary" onClick={() => setApprovingDrafts(true)}>
+          {t('bulk.open')}
+        </Button>
+      ) : null}
+      {approvingDrafts ? (
+        <ApproveDraftsDialog
+          language={language}
+          csrfToken={csrfToken}
+          onClose={() => setApprovingDrafts(false)}
+          onApproved={(close) => {
+            if (close) setApprovingDrafts(false);
+            setRefresh((value) => value + 1);
+          }}
+        />
+      ) : null}
       {canEdit ? <TranslatorFileMenu language={language} /> : null}
     </div>
   );
@@ -175,8 +193,9 @@ export function TranslationsView({
               setDialog(null);
               void readSummary();
             }}
-            onFinished={({ approved, refused }) => {
+            onFinished={({ approved, refused, waiting }) => {
               if (approved > 0) toast.success(t('approve.done', { count: approved }));
+              if (waiting > 0) toast.success(t('approve.waiting', { count: waiting }));
               if (refused === 0) {
                 setDialog(null);
                 setRefresh((value) => value + 1);

@@ -192,6 +192,12 @@ model LanguagesTranslationRelease {
   /// The release whose batched sync started last; above `release` while it is under way. Only that
   /// release's worker writes keys.
   syncingRelease BigInt?  @map("syncing_release")
+  /// The release whose claim words last judged every Reviewed text of the Market; null: none yet. The
+  /// publish gate waits until it is the running release.
+  claimsRelease  BigInt?  @map("claims_release")
+  /// Site texts saved by a node of an older release than this one: a run that judges the texts sees
+  /// that one came in meanwhile.
+  olderSaves     Int      @default(0) @map("older_saves")
 
   @@map("translation_release")
   @@schema("languages")
@@ -214,8 +220,17 @@ model LanguagesTranslation {
   /// True for a text that holds a claim word, translates one, or belongs to a legal page.
   sensitive           Boolean
   version             Int
-  /// The account that saved the current text; it may not approve it.
-  authorAccountId     String   @map("author_account_id") @db.Uuid
+  /// `person` or `ai` (CHECK). Who wrote the current text; the server sets it.
+  authorKind          String   @default("person") @map("author_kind") @db.VarChar(8)
+  /// The account that saved the current text; it may not approve it. Null for an AI draft (CHECK).
+  authorAccountId     String?  @map("author_account_id") @db.Uuid
+  /// The model and the run that wrote an AI draft; null for a person's text (CHECK).
+  aiModel             String?  @map("ai_model") @db.VarChar(64)
+  aiRun               String?  @map("ai_run") @db.VarChar(64)
+  /// Why an AI draft is doubtful, as codes; empty: no doubt.
+  aiDoubts            String[] @default([]) @map("ai_doubts")
+  /// The doubts in words, for the person who approves.
+  aiNote              String?  @map("ai_note") @db.VarChar(500)
   approvedByAccountId String?  @map("approved_by_account_id") @db.Uuid
   createdAt           DateTime @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
@@ -239,13 +254,17 @@ model LanguagesTranslationRevision {
   language           String   @db.VarChar(3)
   key                String   @db.VarChar(200)
   version            Int
-  /// `save`, `approve` (CHECK).
+  /// `save`, `approve`, or `rejudge`: a release found a claim word in a live text (CHECK).
   action             String   @db.VarChar(8)
   text               String
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+  /// `person` or `ai`, as on the translation; `system` for a `rejudge` (CHECK).
+  changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
+  changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
+  aiModel            String?  @map("ai_model") @db.VarChar(64)
+  aiRun              String?  @map("ai_run") @db.VarChar(64)
 
   translation LanguagesTranslation @relation(fields: [marketId, translationId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "translation_revisions_translation_fkey")
 

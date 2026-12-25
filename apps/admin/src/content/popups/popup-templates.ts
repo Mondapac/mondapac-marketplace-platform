@@ -13,17 +13,18 @@ export const POPUP_TEMPLATES = [
   'delivery',
   'announcement',
   'picture',
+  'sign-up',
   'blank',
 ] as const;
 export type PopupTemplate = (typeof POPUP_TEMPLATES)[number];
 
-/** A designed picture fills a popup window; a top bar has no room for one. */
+/** A designed picture and a form need a popup window; a top bar has no room for them. */
 export const templateFits = (template: PopupTemplate, format: PopupFormat): boolean =>
-  template !== 'picture' || format === 'modal';
+  (template !== 'picture' && template !== 'sign-up') || format === 'modal';
 
-/** The words buyers read that a template starts with; an absent one is left for the admin. */
+/** The words buyers read that a template starts with, and its internal name; an absent one is left for the admin. */
 export type TemplateWords = Partial<
-  Pick<PopupFormState, 'eyebrow' | 'headline' | 'body' | 'ctaLabel'>
+  Pick<PopupFormState, 'internalName' | 'eyebrow' | 'headline' | 'body' | 'benefits' | 'ctaLabel'>
 >;
 
 function fieldsOf(template: PopupTemplate): Partial<PopupFormState> {
@@ -48,6 +49,18 @@ function fieldsOf(template: PopupTemplate): Partial<PopupFormState> {
       return { ctaPath: '/', pages: [newRow('all')] };
     case 'picture':
       return { layout: 'picture' };
+    case 'sign-up':
+      // The third page of a visit, and before the other popups a guest could meet there.
+      return {
+        layout: 'sign-up',
+        pages: [newRow('home'), newRow('category'), newRow('product')],
+        trigger: 'page-number',
+        pageNumber: '3',
+        delaySeconds: '5',
+        restDays: '14',
+        noEnd: true,
+        priority: '80',
+      };
     case 'blank':
       return {};
   }

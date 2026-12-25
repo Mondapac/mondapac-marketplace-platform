@@ -6,6 +6,9 @@ export const TRANSLATIONS_PATH = 'languages/admin/translation-list';
 export const TRANSLATION_LANGUAGES_PATH = `${TRANSLATIONS_PATH}/languages`;
 export const TRANSLATIONS_SAVE_PATH = 'languages/admin/translations/save';
 export const TRANSLATIONS_APPROVE_PATH = 'languages/admin/translations/approve';
+export const AI_DRAFT_PARTS_PATH = 'languages/admin/translations/ai-draft-parts';
+export const AI_DRAFT_SAMPLE_PATH = 'languages/admin/translations/ai-draft-sample';
+export const AI_DRAFTS_APPROVE_PATH = 'languages/admin/translations/approve-ai-drafts';
 export const TRANSLATIONS_SAVED_KEY = 'admin.languages.translations';
 export const TRANSLATIONS_HREF = '/content/translations';
 export const LANGUAGE_COOKIE = 'translations-language';
@@ -49,6 +52,26 @@ export interface TranslationKey {
   readonly version: number;
 }
 
+/** Why an AI draft is read with more care: the marks of the draft tools and of the server's own checks. */
+export const DRAFT_DOUBTS = [
+  'glossary',
+  'english-left',
+  'length',
+  'number',
+  'certificate-name',
+  'claim',
+  'new-claim',
+  'meaning',
+  'not-compared',
+] as const;
+export type DraftDoubt = (typeof DRAFT_DOUBTS)[number];
+
+/** Set for the draft of an AI that no person approved yet. The note is a model's: plain text only. */
+export interface AiDraftMarks {
+  readonly doubts: readonly DraftDoubt[];
+  readonly note: string | null;
+}
+
 /** One row of the list: the keys that share an English text and a translation. */
 export interface TranslationRow {
   readonly id: string;
@@ -65,6 +88,7 @@ export interface TranslationRow {
   readonly approvableByYou: boolean;
   /** A panel text with a claim word that its English does not have: a warning, never in bulk. */
   readonly newClaim: boolean;
+  readonly aiDraft: AiDraftMarks | null;
 }
 
 /** A language the page can work on: added to the Market and not its default language. */
@@ -101,9 +125,17 @@ export interface TranslationKeyAnswer {
     readonly mine: boolean;
     readonly approvableByYou: boolean;
     readonly newClaim: boolean;
+    readonly aiDraft: AiDraftMarks | null;
     readonly sensitive: boolean;
   };
 }
+
+/** The start of the site texts that need two people; the API's `TWO_PEOPLE_KEY_PREFIXES`. */
+const TWO_PEOPLE = /^(?:consent|cookies|review-policy)\./;
+
+/** Whether a person reads this text by itself before the approval: a bulk approval leaves it out. */
+export const isReadAlone = (row: Pick<TranslationRow, 'keys' | 'newClaim' | 'aiDraft'>): boolean =>
+  row.newClaim || row.aiDraft !== null || row.keys.some(({ key }) => TWO_PEOPLE.test(key));
 
 /** "payment-button" becomes "Payment button", and "serviceAreas" "Service areas". */
 export function humanize(segment: string): string {

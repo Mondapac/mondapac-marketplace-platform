@@ -30,7 +30,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
-import { SellerFile } from '../../domain/seller-file';
+import { SellerFile, type SellerFileDraft } from '../../domain/seller-file';
 import { HmacIdentifierIndex } from '../../infrastructure/hmac-identifier-index';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
 import { MarketConfigIdentifierSchemes } from '../../infrastructure/identifier-schemes';
@@ -53,6 +53,11 @@ import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './my-file-save-slug.use-case';
 import { MyFileSubmit } from './my-file-submit.use-case';
 import { MyFileWithdraw } from './my-file-withdraw.use-case';
+import {
+  AGREED,
+  FakeSellerDocuments,
+  TEST_AGREEMENT,
+} from '../../../../../test/support/seller-agreement';
 
 // The submission, the withdrawal and the withdraw-on-edit of slice 5b (sellers design 3.1, 6.2,
 // 6.5, 7.3, 7.4), on both Market fixtures, in memory. The fakes keep the compare-and-set rules, the
@@ -149,6 +154,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const policy: SellerMarketPolicy = {
     approvalRequired: (m) => realPolicy.approvalRequired(m),
     businessIdentifier: (m) => realPolicy.businessIdentifier(m),
+    timezone: (m) => realPolicy.timezone(m),
     reservedWords: (m) => {
       const words = realPolicy.reservedWords(m);
       if (words === null || extraReserved.slug === null) return words;
@@ -180,6 +186,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const identifierSchemes = new MarketConfigIdentifierSchemes(markets);
   const identifierIndex = new HmacIdentifierIndex(new Uint8Array(32).fill(9));
   const counterKeys = new HmacRateCounterKeys(new Uint8Array(32).fill(7));
+  const documents = new FakeSellerDocuments();
   const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox };
   const shared = { ...common, files, policy, cipher };
   const saveIdentifier = new MyFileSaveIdentifier(gate, {
@@ -194,6 +201,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   });
   return {
     clock,
+    documents,
     ids,
     files,
     revisions,
@@ -248,6 +256,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       cipher,
       sealer,
       accessReader: access,
+      documents,
       ids,
       registerChecks,
       registerLookups,
@@ -272,6 +281,7 @@ function seller(t: Setup, code: string) {
     }),
   );
   t.files.chooseActivity(market(code), sellerId);
+  t.files.answerTax(market(code), sellerId);
   t.access.set(sellerId, 'pending');
   const accountId = t.ids.next<'Account'>();
   const context: CallContext = testCallContext(
@@ -334,7 +344,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
       const before = stored(t, code, s.sellerId);
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result).toEqual({
         ok: true,
@@ -360,6 +370,14 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       // The pickup postcode the real-time carrier quotes from is the only clear address field.
       expect(revision!.operatingPostcode).toBe(code === 'AU' ? '4000' : '1000001');
       expect(revision!.identifierIndex).not.toBeNull();
+      expect(t.documents.accepted).toEqual([{ sellerTerms: 1, licenceStatement: 1 }]);
+      expect(revision!.agreement).toEqual(TEST_AGREEMENT);
+      // The tax answer is kept in clear with the zone of the address (ADR-0071 decision 4).
+      expect(revision!.taxRegistration).toEqual({
+        registered: false,
+        effectiveFrom: null,
+        zone: revision!.operatingTimezone,
+      });
       expect(revision!.addressTimezone).not.toBeNull();
       // The sealed content holds what the draft held, and nothing of it is in the clear columns.
       const sealed = await t.revisions.readSealedContent(market(code), s.sellerId, revision!.id);
@@ -369,7 +387,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         businessName: 'Al Noor Pty Ltd',
         address: fixture.address,
         registeredAddress: null,
-        registeredForIndirectTax: null,
+        registeredForIndirectTax: false,
         identifier: { scheme: expect.any(String) as string, value: expect.any(String) as string },
       });
       expect(JSON.stringify(revision)).not.toContain('Al Noor');
@@ -401,6 +419,91 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(t.counters.countOf('submit.file')).toBe(1);
     });
 
+    describe('what the seller agrees to (VER-11)', () => {
+      it.each([
+        [{ code: 'terms.unavailable' }, { code: 'terms.unavailable' }],
+        [
+          { code: 'terms.outdated', document: 'seller-terms', currentVersionNo: 2 },
+          { code: 'terms.outdated', document: 'seller-terms', currentVersionNo: 2 },
+        ],
+        [{ code: 'access.denied' }, { code: 'access.denied' }],
+      ] as const)('sends nothing when legal answers %j', async (refusal, error) => {
+        const t = setUp(code);
+        const s = seller(t, code);
+        await complete(t, code, s);
+        const before = stored(t, code, s.sellerId);
+        const lookups = t.fake.calls.length;
+        t.documents.next = refusal;
+
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
+          ok: false,
+          error,
+        });
+
+        expect(await t.revisions.findPending(market(code), s.sellerId)).toBeNull();
+        expect(stored(t, code, s.sellerId)).toEqual(before);
+        expect(t.slugs.rows.size).toBe(0);
+        expect(t.fake.calls).toHaveLength(lookups);
+      });
+
+      it('refuses an old version of the details statement before anything is accepted', async () => {
+        const t = setUp(code);
+        const s = seller(t, code);
+        await complete(t, code, s);
+
+        expect(
+          await t.submit.execute(s.context, {
+            agreed: { ...AGREED, detailsStatement: 2 },
+            origin: ORIGIN,
+          }),
+        ).toEqual({
+          ok: false,
+          error: { code: 'terms.outdated', document: 'details-statement', currentVersionNo: 1 },
+        });
+        expect(t.documents.accepted).toEqual([]);
+      });
+
+      it('answers sellers.unavailable when legal cannot be asked', async () => {
+        const t = setUp(code);
+        const s = seller(t, code);
+        await complete(t, code, s);
+        t.documents.failing = true;
+
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
+          ok: false,
+          error: { code: 'sellers.unavailable' },
+        });
+        expect(await t.revisions.findPending(market(code), s.sellerId)).toBeNull();
+      });
+
+      it('accepts nothing for a draft that is not complete', async () => {
+        const t = setUp(code);
+        const s = seller(t, code);
+        await t.saveGeneral.execute(s.context, GENERAL);
+
+        await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+
+        expect(t.documents.accepted).toEqual([]);
+      });
+
+      it('asks legal outside its own units of work, and does not re-apply when legal refuses', async () => {
+        const t = setUp(code);
+        const s = seller(t, code);
+        await complete(t, code, s);
+        t.access.set(s.sellerId, 'rejected', true);
+        let inside: boolean | null = null;
+        t.documents.onAccept = () => {
+          inside = t.unitOfWork.open;
+        };
+        t.documents.next = { code: 'terms.unavailable' };
+
+        await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+
+        expect(inside).toBe(false);
+        expect(t.access.reapplyCalls).toEqual([]);
+      });
+    });
+
     it('refuses a draft that lacks only the choice of business activities', async () => {
       const t = setUp(code);
       const s = seller(t, code);
@@ -409,9 +512,34 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       t.files.stored.set(key, { ...file, draft: { ...file.draft, activityRequested: false } });
       await complete(t, code, s);
 
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'file.incomplete', missing: ['activity'] },
+      });
+      expect(t.revisions.rows.size).toBe(0);
+    });
+
+    it('refuses a draft that lacks only the tax answer, and one whose date is in the future', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      const key = `${code}|${s.sellerId}`;
+      const answer = (taxRegistration: SellerFileDraft['taxRegistration']) => {
+        const file = t.files.stored.get(key)!;
+        t.files.stored.set(key, { ...file, draft: { ...file.draft, taxRegistration } });
+      };
+
+      answer(null);
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'file.incomplete', missing: ['taxRegistration'] },
+      });
+
+      const day = START.toZonedDateTimeISO('UTC').toPlainDate().add({ days: 2 });
+      answer({ registered: true, effectiveFrom: day });
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'tax.effective-from-future' },
       });
       expect(t.revisions.rows.size).toBe(0);
     });
@@ -421,7 +549,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const s = seller(t, code);
       await t.saveGeneral.execute(s.context, GENERAL);
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error.code).toBe('file.incomplete');
@@ -439,10 +567,10 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
       t.areaState.open = false;
 
-      const closed = await t.submit.execute(s.context, { origin: ORIGIN });
+      const closed = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       t.areaState.open = true;
       t.areaState.area = false;
-      const none = await t.submit.execute(s.context, { origin: ORIGIN });
+      const none = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(closed).toEqual({ ok: false, error: { code: 'address.outside-service-area' } });
       expect(none).toEqual({ ok: false, error: { code: 'address.outside-service-area' } });
@@ -456,7 +584,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const raced = async (change: () => void) => {
         t.areaLock.modes.length = 0;
         t.areaLock.onLock = change;
-        const result = await t.submit.execute(s.context, { origin: ORIGIN });
+        const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
         expect(t.areaLock.modes).toEqual(['shared']);
         expect(t.revisions.rows.size).toBe(0);
         t.areaLock.onLock = null;
@@ -478,21 +606,21 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         ok: false,
         error: { code: 'conflict.stale' },
       });
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
     });
 
     it('refuses a second submission while one is pending, and a submission after an approval', async () => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
-      const again = await t.submit.execute(s.context, { origin: ORIGIN });
+      const again = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       expect(again).toEqual({ ok: false, error: { code: 'file.already-submitted' } });
       expect(t.revisions.rows.size).toBe(1);
 
       t.files.approve(market(code), s.sellerId);
-      const approved = await t.submit.execute(s.context, { origin: ORIGIN });
+      const approved = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       expect(approved).toEqual({ ok: false, error: { code: 'file.change-request-required' } });
     });
 
@@ -503,25 +631,25 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
 
       for (const state of ['approved', 'suspended'] as const) {
         t.access.set(s.sellerId, state);
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'seller-access.wrong-state' },
         });
       }
       t.access.states.delete(s.sellerId);
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'file.not-found' },
       });
       t.access.set(s.sellerId, 'pending');
       t.access.failing = true;
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
       t.access.failing = false;
       t.access.refusing = true;
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'access.denied' },
       });
@@ -535,7 +663,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         await complete(t, code, s);
         t.access.set(s.sellerId, 'rejected');
 
-        const submitted = await t.submit.execute(s.context, { origin: ORIGIN });
+        const submitted = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
         expect(submitted.ok).toBe(true);
         expect(t.access.reapplyCalls).toEqual([s.sellerId]);
@@ -549,7 +677,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         await t.saveGeneral.execute(s.context, GENERAL);
         t.access.set(s.sellerId, 'rejected');
 
-        const refused = await t.submit.execute(s.context, { origin: ORIGIN });
+        const refused = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
         expect(!refused.ok && refused.error.code).toBe('file.incomplete');
         expect(t.access.reapplyCalls).toEqual([]);
@@ -563,7 +691,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         t.access.set(s.sellerId, 'rejected', true);
         t.access.reapplyAnswer = 'limit';
 
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'seller-access.reapply-limit' },
         });
@@ -578,13 +706,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         t.access.set(s.sellerId, 'rejected');
         t.access.reapplyAnswer = 'wrong-state';
 
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'seller-access.wrong-state' },
         });
 
         t.access.reapplyAnswer = 'throw';
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'sellers.unavailable' },
         });
@@ -598,7 +726,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         t.access.set(s.sellerId, 'rejected');
         t.access.reapplyAnswer = 'denied';
 
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'access.denied' },
         });
@@ -622,7 +750,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         const s = seller(t, code);
         await complete(t, code, s);
 
-        await t.submit.execute(s.context, { origin: ORIGIN });
+        await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
         expect(t.access.reapplyCalls).toEqual([]);
       });
@@ -633,7 +761,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const s = seller(t, code);
       t.files.stored.clear();
 
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'file.not-found' },
       });
@@ -645,10 +773,10 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await t.saveGeneral.execute(s.context, GENERAL);
 
       for (let i = 0; i < 5; i += 1) {
-        const refused = await t.submit.execute(s.context, { origin: ORIGIN });
+        const refused = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
         expect(!refused.ok && refused.error.code).toBe('file.incomplete');
       }
-      const sixth = await t.submit.execute(s.context, { origin: ORIGIN });
+      const sixth = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(sixth).toEqual({
         ok: false,
@@ -662,7 +790,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
       t.counters.failing = true;
 
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'access.unavailable' },
       });
@@ -675,7 +803,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s, { slug: 'fresh-shop' });
       t.extraReserved.slug = 'fresh-shop';
 
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'slug.reserved' },
       });
@@ -688,11 +816,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const second = seller(t, code);
       await complete(t, code, first, { slug: 'same-shop' });
       await complete(t, code, second, { slug: 'same-shop' });
-      expect((await t.submit.execute(first.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(first.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(
+        true,
+      );
       const before = stored(t, code, second.sellerId);
       const eventsBefore = t.outbox.events.length;
 
-      const result = await t.submit.execute(second.context, { origin: ORIGIN });
+      const result = await t.submit.execute(second.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result).toEqual({ ok: false, error: { code: 'slug.taken' } });
       // The unit rolled back: no revision, no version change, no event, no slug.
@@ -708,13 +838,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
 
       t.sealer.failing = true;
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
       t.sealer.failing = false;
       t.cipher.destroyed.add(s.sellerId);
-      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+      expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
@@ -726,10 +856,10 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       expect((await t.withdraw.execute(s.context, {})).ok).toBe(true);
 
-      const again = await t.submit.execute(s.context, { origin: ORIGIN });
+      const again = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(again.ok && again.value).toMatchObject({ revisionNo: 2, resubmission: true });
       const submitted = t.outbox.events.filter((e) =>
@@ -751,7 +881,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
       t.registerPolicy.set(code, SETTINGS[code]);
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result.ok).toBe(true);
       expect(t.fake.calls).toHaveLength(1);
@@ -765,7 +895,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s);
       expect(t.fake.calls).toHaveLength(1);
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       expect(t.fake.calls).toHaveLength(1);
       const revision = await t.revisions.findPending(market(code), s.sellerId);
@@ -780,7 +910,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await t.saveGeneral.execute(s.context, { ...GENERAL, businessName: 'Al Noor Trading' });
       expect(t.fake.calls).toHaveLength(1);
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       expect(t.fake.calls).toHaveLength(2);
     });
@@ -804,7 +934,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(sameNumber.ok).toBe(true);
       expect(t.fake.calls).toHaveLength(1);
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result.ok).toBe(true);
       expect(t.fake.calls).toHaveLength(2);
@@ -820,7 +950,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       // The Market's budget of the day is the one call the identifier save already made.
       t.registerPolicy.set(code, { ...SETTINGS[code], marketDailyBudget: 1 });
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result.ok).toBe(true);
       const revision = await t.revisions.findPending(market(code), s.sellerId);
@@ -841,7 +971,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         await t.saveGeneral.execute(s.context, { ...GENERAL, businessName: 'Al Noor Trading' });
       };
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result).toEqual({ ok: false, error: { code: 'conflict.stale' } });
       expect(t.revisions.rows.size).toBe(0);
@@ -863,7 +993,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       };
       const eventsBefore = t.outbox.events.length;
 
-      const result = await t.submit.execute(s.context, { origin: ORIGIN });
+      const result = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(result).toEqual({ ok: false, error: { code: 'conflict.stale' } });
       expect(t.revisions.rows.size).toBe(0);
@@ -882,7 +1012,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(t.fake.calls).toHaveLength(1);
 
       for (let cycle = 1; cycle <= 4; cycle += 1) {
-        const submitted = await t.submit.execute(s.context, { origin: ORIGIN });
+        const submitted = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
         expect(submitted.ok && submitted.value).toMatchObject({ revisionNo: cycle });
         const pending = await t.revisions.findPending(market(code), s.sellerId);
         // The snapshot is the clean one of the original lookup, not a downgraded not-performed.
@@ -899,11 +1029,11 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       expect((await t.withdraw.execute(s.context, {})).ok).toBe(true);
       t.registerPolicy.set(code, { ...SETTINGS[code], perAccountLimit: 1 });
 
-      const again = await t.submit.execute(s.context, { origin: ORIGIN });
+      const again = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(again.ok).toBe(true);
       expect(t.fake.calls).toHaveLength(1);
@@ -913,13 +1043,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       expect((await t.withdraw.execute(s.context, {})).ok).toBe(true);
       t.clock.advance(
         Temporal.Duration.from({ hours: (SETTINGS[code].maxResultAgeDays + 1) * 24 }),
       );
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       expect(t.fake.calls).toHaveLength(2);
     });
@@ -928,11 +1058,11 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       // An edit withdraws the submission; the new content is not the one the result was read for.
       await t.saveGeneral.execute(s.context, { ...GENERAL, businessName: 'Al Noor Trading' });
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       expect(t.fake.calls).toHaveLength(2);
     });
@@ -949,7 +1079,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const before = spent();
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        expect(await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
           ok: false,
           error: { code: 'identifier.not-matched' },
         });
@@ -970,7 +1100,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await complete(t, code, s, { identifier: missing });
       expect(t.fake.calls).toHaveLength(1);
 
-      const refused = await t.submit.execute(s.context, { origin: ORIGIN });
+      const refused = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(refused).toEqual({ ok: false, error: { code: 'identifier.not-matched' } });
       expect(t.fake.calls).toHaveLength(1);
@@ -981,7 +1111,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const l = seller(late, code);
       await complete(late, code, l, { identifier: missing });
       late.registerPolicy.set(code, SETTINGS[code]);
-      expect(await late.submit.execute(l.context, { origin: ORIGIN })).toEqual({
+      expect(await late.submit.execute(l.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'identifier.not-matched' },
       });
@@ -995,7 +1125,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const s = seller(t, code);
       await complete(t, code, s, { identifier: unavailable });
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       const revision = await t.revisions.findPending(market(code), s.sellerId);
       expect(revision!.register.outcome).toBe('unavailable');
@@ -1023,9 +1153,9 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       );
       expect(spend[0]!.count).toBe(1);
 
-      const limited = await t.submit.execute(s.context, { origin: ORIGIN });
+      const limited = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       expect(!limited.ok && limited.error.code).toBe('lookup.limit');
-      const noOrigin = await t.submit.execute(s.context, {});
+      const noOrigin = await t.submit.execute(s.context, { agreed: AGREED });
       // An origin that cannot be read fails closed before any counter is spent.
       expect(noOrigin).toEqual({ ok: false, error: { code: 'access.unavailable' } });
       expect(t.fake.calls).toHaveLength(0);
@@ -1037,7 +1167,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const s = seller(t, code);
       await complete(t, code, s);
 
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
 
       expect(t.fake.calls).toHaveLength(0);
       const revision = await t.revisions.findPending(market(code), s.sellerId);
@@ -1054,7 +1184,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      const submitted = await t.submit.execute(s.context, { origin: ORIGIN });
+      const submitted = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       const afterSubmit = stored(t, code, s.sellerId);
 
       const result = await t.withdraw.execute(s.context, {});
@@ -1085,7 +1215,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       const version = stored(t, code, s.sellerId).version;
 
       for (const state of ['suspended', 'rejected', 'approved'] as const) {
@@ -1119,7 +1249,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       logSpies.log.mockClear();
       logSpies.warn.mockClear();
 
@@ -1133,7 +1263,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       );
 
       // A decision closed the revision between the read and the write: conflict.stale, logged.
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       t.revisions.beforeWithdrawal = () => {
         t.revisions.beforeWithdrawal = null;
         const pending = [...t.revisions.rows.values()].find(
@@ -1183,7 +1313,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      await t.submit.execute(s.context, { origin: ORIGIN });
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       const before = stored(t, code, s.sellerId);
       const eventsBefore = t.outbox.events.length;
       t.revisions.beforeWithdrawal = () => {
@@ -1203,7 +1333,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      await t.submit.execute(s.context, { origin: ORIGIN });
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       t.files.beforeWrite = () => {
         t.files.beforeWrite = null;
         const key = `${code}|${s.sellerId}`;
@@ -1223,7 +1353,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
+      expect((await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN })).ok).toBe(true);
       return { t, s };
     }
 
@@ -1321,7 +1451,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
 
       await t.saveSlug.execute(s.context, { slug: 'al-noor-two' });
       expect(t.slugs.rows.size).toBe(0);
-      const again = await t.submit.execute(s.context, { origin: ORIGIN });
+      const again = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
 
       expect(again.ok && again.value.revisionNo).toBe(2);
       expect([...t.slugs.rows.keys()]).toEqual([`${market(code).marketId}|al-noor-two`]);
@@ -1350,7 +1480,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(ready.ok && ready.value.status).toBe('ready-to-submit');
       expect(ready.ok && ready.value.onboardingSteps.at(-1)).toMatchObject({ state: 'to-do' });
 
-      await t.submit.execute(s.context, { origin: ORIGIN });
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       const waiting = await t.read.execute(s.context, {});
       expect(waiting.ok && waiting.value.status).toBe('awaiting-review');
       expect(waiting.ok && waiting.value.submission).toEqual({ revisionNo: 1, submittedAt: START });

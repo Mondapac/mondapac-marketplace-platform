@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Ui from '@mondapac/ui';
@@ -12,7 +12,8 @@ vi.mock('@mondapac/ui', async (original) => ({
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, replace }) }));
 
 import { callApi } from '../api/client.ts';
 import { editProblemOf } from './edit-errors.ts';
@@ -53,7 +54,7 @@ const product = (over: Partial<ProductView> = {}): ProductView => ({
   pending: null,
   ...over,
 });
-const mount = (p: ProductView = product()) =>
+const mount = (p: ProductView = product(), beforeApproval = false) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <EditForm
@@ -63,6 +64,7 @@ const mount = (p: ProductView = product()) =>
         defaultLocale="en-AU"
         marketName="Australia"
         csrfToken="csrf"
+        beforeApproval={beforeApproval}
       />
     </NextIntlClientProvider>,
   );
@@ -105,6 +107,49 @@ describe('EditForm', () => {
   it('offers no suggest link for a retired product', () => {
     mount(product({ status: 'retired' }));
     expect(screen.queryByRole('link', { name: 'Suggest a value' })).toBeNull();
+  });
+
+  it('hides what needs an approved seller while the seller waits for approval', () => {
+    mount(product(), true);
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+    expect(screen.getByText(/after we approve your store/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /[Ss]uggest/ })).toBeNull();
+    expect(screen.getByLabelText('Title')).toBeTruthy();
+  });
+
+  describe('Delete product', () => {
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Delete product' }));
+    const confirm = () => {
+      const dialog = screen.getByRole('dialog', { name: 'Delete Olive oil?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete product' }));
+    };
+
+    it('asks first, deletes the draft and goes back to the list', async () => {
+      call.mockResolvedValue({ ok: true, status: 200, body: { deleted: true } });
+      mount();
+      open();
+      expect(call).not.toHaveBeenCalled();
+      confirm();
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/products'));
+      expect(call).toHaveBeenCalledWith('DELETE', 'catalog/seller/products/p1', undefined, 'csrf');
+    });
+
+    it('says why a product sent before stays, and leaves the page as it is', async () => {
+      call.mockResolvedValue({
+        ok: false,
+        failure: { status: 409, code: 'product.not-a-draft' },
+      });
+      mount();
+      open();
+      confirm();
+      expect(await screen.findByText(/sent this product for review before/)).toBeTruthy();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('is not offered for a published product', () => {
+      mount(product({ status: 'published' }));
+      expect(screen.queryByRole('button', { name: 'Delete product' })).toBeNull();
+    });
   });
 
   it('keeps the card order: Status, Product, then Organisation', () => {

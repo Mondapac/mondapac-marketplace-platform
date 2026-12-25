@@ -211,6 +211,19 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     href: '/review?type=promotion',
     signal: 'age',
   },
+  {
+    // Marketing plan PR 3.7: the referrals held for a person, on the Needs review tab of each page.
+    key: 'promotions.referrals',
+    requires: 'promotions.referral.view',
+    href: '/buyer-referral?tab=review',
+    signal: 'age',
+  },
+  {
+    key: 'marketing.seller-referrals',
+    requires: 'marketing.seller-referral.view',
+    href: '/seller-referral?tab=review',
+    signal: 'age',
+  },
 ];
 
 const BY_KEY = new Map(ADMIN_QUEUES.map((queue) => [queue.key, queue]));

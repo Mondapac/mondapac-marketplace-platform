@@ -22,6 +22,8 @@ import {
   COST_REFERRALS,
   COUPONS,
   FAILED,
+  FEW_REFERRALS,
+  FRIENDS,
   HELD_BACK,
   LAMB,
   LINKS_OFF,
@@ -29,6 +31,7 @@ import {
   NOTHING,
   NUTS,
   PHASE_0,
+  SHOPS,
   STILL_READING,
   TOO_FEW,
 } from './marketing.fixture.ts';
@@ -209,8 +212,8 @@ describe('the Marketing cost card', () => {
   it('gives the share under both payers once Mondapac pays too', () => {
     page(answer(ALL_ON));
     const cost = within(card('Marketing cost')!);
-    expect(cost.getByText('38.7% of the total')).toBeTruthy();
-    expect(cost.getByText('61.3% of the total')).toBeTruthy();
+    expect(cost.getByText('40.5% of the total')).toBeTruthy();
+    expect(cost.getByText('59.6% of the total')).toBeTruthy();
     expect(cost.getByText('First-order discount')).toBeTruthy();
   });
 
@@ -586,5 +589,125 @@ describe('the Sales by campaign link card', () => {
     page(answer({ ...ALL_ON, campaignLinkSales: { status: 'error' } }), KEYS);
     expect(within(region()!).getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+});
+
+describe('the Referrals card', () => {
+  const FRIENDS_VIEW = 'promotions.referral.view';
+  const SHOPS_VIEW = 'marketing.seller-referral.view';
+  const KEYS = [...EVERY, ...LINKS, FRIENDS_VIEW, SHOPS_VIEW];
+  const region = () => screen.queryByRole('region', { name: 'Referrals' });
+  const words = () => region()?.textContent ?? '';
+  const hrefs = () =>
+    within(region()!)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+  const halves = () =>
+    within(region()!)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+  const [FRIENDS_TITLE, SHOPS_TITLE] = ['Friends invited by buyers', 'Shops referred by sellers'];
+
+  it('gives both halves their counts, rewards and what is held now', () => {
+    page(answer(ALL_ON), KEYS);
+    expect(halves()).toEqual([FRIENDS_TITLE, SHOPS_TITLE]);
+    for (const part of [
+      'Invites124',
+      'First orders3729.8% of invites',
+      'Rewards givenStore credit and coupons, to both sides$740.00',
+      'Joined7',
+      'Reached the goal3$1,000.00 in 90 days',
+      'Rewards givenCommission not charged, part of Marketing cost$450.00',
+      'Held for a check nowNeeds review by an admin2',
+      'Held for a check nowNeeds review by an admin1',
+    ]) {
+      expect(words()).toContain(part);
+    }
+    // The same sum as the row of the cost card.
+    expect(text('Marketing cost')).toContain('Shop referrals21 orders');
+    expect(hrefs()).toEqual([
+      '/buyer-referral',
+      '/buyer-referral?tab=review',
+      '/seller-referral',
+      '/seller-referral?tab=review',
+    ]);
+    expect(within(region()!).queryByRole('button', { name: 'Export' })).toBeNull();
+    // Two links with the same words are told apart by name.
+    for (const half of halves()) {
+      expect(screen.getByRole('link', { name: `Held for a check now: ${half}` })).toBeTruthy();
+    }
+  });
+
+  it.each([
+    [FRIENDS_VIEW, FRIENDS_TITLE, '/buyer-referral'],
+    [SHOPS_VIEW, SHOPS_TITLE, '/seller-referral'],
+  ])('shows with %s only its own half, and links only to its page', (key, title, href) => {
+    page(answer(ALL_ON), [...EVERY, key]);
+    expect(halves()).toEqual([title]);
+    expect(hrefs()).toEqual([href, `${href}?tab=review`]);
+  });
+
+  it('is absent without the keys of both pages, or without the two of the page', () => {
+    for (const keys of [
+      [...EVERY, ...LINKS],
+      [EVERY[0]!, FRIENDS_VIEW, SHOPS_VIEW],
+    ]) {
+      page(answer(ALL_ON), keys);
+      expect(region()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('leaves out a half that is off, and the card when both are', () => {
+    page(answer(PHASE_0), KEYS);
+    expect(region()).toBeNull();
+    cleanup();
+    page(answer({ ...ALL_ON, friendReferrals: PHASE_0.friendReferrals! }), KEYS);
+    expect(halves()).toEqual([SHOPS_TITLE]);
+    cleanup();
+    // An API from before this card does not send the halves.
+    page(answer({ discountCost: ALL_ON.discountCost! }), KEYS);
+    expect(region()).toBeNull();
+  });
+
+  it('says few and none in words, never as an amount', () => {
+    page(answer({ ...ALL_ON, ...FEW_REFERRALS }), KEYS);
+    expect(words()).toContain('Rewards givenShown once 5 or more were givenNot enough data yet');
+    expect(words()).toContain('part of Marketing costNone in this period');
+    expect(words()).toContain('coupons given back by refunds are still in the rewards');
+    expect(words()).not.toContain('of invites');
+    expect(words()).not.toContain('$0.00');
+    // Nothing is held, so there is nothing to open.
+    expect(hrefs()).toEqual(['/buyer-referral', '/seller-referral']);
+  });
+
+  it('has no row of rewards where none can be given, and no goal before the first terms', () => {
+    page(
+      answer({
+        friendReferrals: { status: 'ok', kpis: { ...FRIENDS, rewards: null } },
+        shopReferrals: { status: 'ok', kpis: { ...SHOPS, rewards: null, goal: null } },
+      }),
+      KEYS,
+    );
+    expect(words()).not.toContain('Rewards given');
+    expect(words()).not.toContain(' days');
+    expect(words()).toContain('Held for a check now');
+  });
+
+  it('has no row of what is held while promotions are off', () => {
+    page(answer({ friendReferrals: { status: 'ok', kpis: { ...FRIENDS, held: null } } }), KEYS);
+    expect(words()).toContain('Invites124');
+    expect(words()).not.toContain('Held for a check');
+  });
+
+  it('fails in one half and keeps the other, or as a whole', () => {
+    page(answer({ ...ALL_ON, shopReferrals: { status: 'error' } }), KEYS);
+    expect(halves()).toEqual([FRIENDS_TITLE, SHOPS_TITLE]);
+    expect(words()).toContain('Invites124');
+    expect(within(region()!).getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    cleanup();
+    page(answer(FAILED), KEYS);
+    expect(within(region()!).getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    expect(words()).not.toContain('Invites');
   });
 });

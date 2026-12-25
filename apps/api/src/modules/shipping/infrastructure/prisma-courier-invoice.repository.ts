@@ -12,6 +12,7 @@ import {
   ONCE_PER_DELIVERY,
   type CourierInvoice,
   type CourierInvoiceLine,
+  type EnteredGst,
 } from '../domain/courier-invoice';
 import type { FleetCode } from '../domain/fleet';
 
@@ -28,6 +29,13 @@ const toDateOrNull = (instant: Temporal.Instant | null) =>
 /** A calendar day as the DATE column takes it. */
 const dayOf = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 const dayOrNull = (day: string | null) => (day === null ? null : dayOf(day));
+
+const enteredGstColumns = (gst: EnteredGst | null) => ({
+  gstEnteredMinor: gst?.minor ?? null,
+  gstEnteredAt: toDateOrNull(gst?.at ?? null),
+  gstEnteredBy: gst?.by ?? null,
+  gstEnteredReason: gst?.reason ?? null,
+});
 
 /** {@link CourierInvoiceRepository}, scoped by `marketId` in every `where`. */
 export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository {
@@ -137,10 +145,12 @@ export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository 
   ): Promise<void> {
     const tx = this.prisma.tx(market);
     const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const { enteredGst, ...columns } = invoice;
     await tx.shippingCourierInvoice.create({
       data: {
-        ...invoice,
+        ...columns,
         ...scope,
+        ...enteredGstColumns(enteredGst),
         issuedOn: dayOf(invoice.issuedOn),
         differenceMinor: invoice.totalMinor - invoice.estimateMinor,
         periodFrom: dayOrNull(invoice.periodFrom),
@@ -217,6 +227,7 @@ export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository 
         voidedAt: toDateOrNull(invoice.voidedAt),
         voidedBy: invoice.voidedBy,
         voidReason: invoice.voidReason,
+        ...enteredGstColumns(invoice.enteredGst),
       },
     });
     return count === 1;

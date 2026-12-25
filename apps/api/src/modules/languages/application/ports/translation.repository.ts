@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
+  AiSource,
   KeyFacts,
   KeyKind,
   KeySyncPlan,
@@ -41,7 +42,10 @@ export interface TranslationRecord {
   readonly englishFingerprint: string;
   readonly sensitive: boolean;
   readonly version: number;
-  readonly authorAccountId: Id<'Account'>;
+  /** The person who wrote the text; null when a model did. */
+  readonly authorAccountId: Id<'Account'> | null;
+  /** Set exactly when no person is the author. */
+  readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
@@ -54,12 +58,15 @@ export interface TranslationRevision {
   readonly language: string;
   readonly key: string;
   readonly version: number;
-  readonly action: 'save' | 'approve';
+  /** `rejudge`: the system took a Reviewed text back, because the claim words of a release find a claim in it. */
+  readonly action: 'save' | 'approve' | 'rejudge';
   readonly text: string;
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly changedAt: Temporal.Instant;
-  readonly changedBy: Id<'Account'>;
+  /** Null for an AI draft (then `ai` names its source) and for a `rejudge`, which no person did. */
+  readonly changedBy: Id<'Account'> | null;
+  readonly ai: Pick<AiSource, 'model' | 'run'> | null;
 }
 
 /** A change of an existing translation, applied only while its version is `expectedVersion`. */
@@ -70,7 +77,8 @@ export interface TranslationChange {
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly sensitive: boolean;
-  readonly authorAccountId: Id<'Account'>;
+  readonly authorAccountId: Id<'Account'> | null;
+  readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
   readonly at: Temporal.Instant;
 }
@@ -86,6 +94,10 @@ export interface KeySyncState {
   readonly recorded: RecordedRelease | null;
   /** The newest release whose sync has started and not ended; null when none is under way. */
   readonly syncing: number | null;
+  /** The release whose claim words last judged every Reviewed text; null when none did yet. */
+  readonly claimsJudged: number | null;
+  /** How often a node of an older release than the catalogue's saved a text of the site. */
+  readonly olderSaves: number;
 }
 
 export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
@@ -112,6 +124,8 @@ export interface TranslationRowQuery {
   readonly kinds: readonly KeyKind[];
   /** Null: every status. */
   readonly statuses: readonly TranslationListStatus[] | null;
+  /** The AI drafts too, beside the rows of `statuses`. */
+  readonly aiDrafts?: boolean;
   readonly area: string | null;
   readonly mine: boolean;
   readonly search: string | null;
@@ -127,6 +141,40 @@ export interface TranslationFilePart {
   /** Null for the keys whose area is not worked out yet. */
   readonly area: string | null;
   readonly texts: number;
+}
+
+/** An area of a panel that holds AI drafts of a language. */
+export interface AiDraftPart {
+  readonly kind: 'admin' | 'seller';
+  readonly area: string;
+  /** The ones that may be approved together: not sensitive, and without a doubt. */
+  readonly texts: number;
+  /** The ones a person reads one by one. */
+  readonly alone: number;
+}
+
+/** One page of the AI drafts of an area. */
+export interface AiDraftQuery {
+  readonly language: string;
+  readonly kind: AiDraftPart['kind'];
+  readonly area: string;
+  /** The last key of the page before; null for the first page. */
+  readonly after: string | null;
+  readonly limit: number;
+}
+
+/** One page of the Reviewed texts of a language. */
+export interface ReviewedPageQuery {
+  readonly language: string;
+  readonly kinds: readonly KeyKind[];
+  readonly after: string | null;
+  readonly limit: number;
+}
+
+/** A key with the language's translation of it. */
+export interface StoredText {
+  readonly key: TranslationKeyRecord;
+  readonly row: TranslationRecord;
 }
 
 /** The rows of one translator file: active keys in key order, from `offset`. */
@@ -147,7 +195,11 @@ export interface CatalogueChange {
 /** One active key with the language's translation of it, if there is one. */
 export interface TranslationFileRow {
   readonly key: TranslationKeyRecord;
-  readonly translation: { readonly text: string; readonly status: TranslationStatus } | null;
+  readonly translation: {
+    readonly text: string;
+    readonly status: TranslationStatus;
+    readonly aiDraft: boolean;
+  } | null;
 }
 
 /**
@@ -182,6 +234,21 @@ export interface TranslationRepository {
     release: RecordedRelease,
     at: Temporal.Instant,
   ): Promise<void>;
+  /**
+   * Notes that every Reviewed text was judged with the claim words of `release`, the recorded one; false,
+   * and nothing noted, when a node of an older release saved a text since `olderSaves` was read.
+   */
+  recordClaimsJudged(market: MarketContext, release: number, olderSaves: number): Promise<boolean>;
+  /**
+   * A node of `release` saved or approved a text of the site. When the catalogue is, or is becoming, that
+   * of a newer release: takes the note above back and counts the save, so that a run under way sees it.
+   */
+  noteOlderSave(market: MarketContext, release: number): Promise<void>;
+  /**
+   * The active keys of these kinds with a Reviewed text in the language, in key order from after the
+   * key `after` (null: from the first), at most `limit`.
+   */
+  reviewedPage(market: MarketContext, query: ReviewedPageQuery): Promise<readonly StoredText[]>;
   /** Stores the facts of existing keys; nothing else of a key moves. */
   storeFacts(
     market: MarketContext,
@@ -220,6 +287,23 @@ export interface TranslationRepository {
     language: string,
     keys: readonly string[],
   ): Promise<readonly TranslationRecord[]>;
+  /** The words that AI drafts of these keys had, also those that another text replaced. */
+  earlierAiTexts(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** The areas of these panels that hold AI drafts of the language. Keys without an area are left out. */
+  aiDraftParts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly ('admin' | 'seller')[],
+  ): Promise<readonly AiDraftPart[]>;
+  /** The AI drafts of an area that are not sensitive and have no doubt, in key order from after the key `after`. */
+  plainAiDrafts(
+    market: MarketContext,
+    query: AiDraftQuery,
+  ): Promise<readonly { readonly key: TranslationKeyRecord; readonly row: TranslationRecord }[]>;
   /** The active keys of these kinds counted per kind and area. */
   fileParts(
     market: MarketContext,

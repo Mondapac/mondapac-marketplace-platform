@@ -26,8 +26,8 @@ import { IncludedTaxPreview } from './use-cases/included-tax-preview.use-case';
 import { ListTaxStrategies } from './use-cases/list-tax-strategies.use-case';
 import { UpdateTaxStrategy } from './use-cases/update-tax-strategy.use-case';
 
-// Tax strategies in memory on both Market fixtures (AU: prices with GST, built-in 10 %; ZZ: prices
-// without tax, built-in 15 %): the built-in strategy, an admin's own strategies, the one in force,
+// Tax strategies in memory on both Market fixtures (AU: prices with GST; ZZ: prices
+// without tax, three categories): the built-in strategy, an admin's own strategies, the one in force,
 // every change audited, and the tax of order lines under whichever strategy applies.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -106,6 +106,11 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
   const builtIn = config.tax!.defaultRateBps;
+  /** The rates the Market file must hold, written out: a change of a rate is a change here. */
+  const builtInRates: Readonly<Record<string, number>> = {
+    AU: { taxable: 1000, gst_free: 0 },
+    ZZ: { zz_standard: 1500, zz_reduced: 500, zz_zero: 0 },
+  }[code];
   const inclusive = config.pricesIncludeTax;
   const categories = config.catalog!.taxCategories.map((category) => category.code);
   const [standard, , free] = [categories[0]!, categories[1]!, categories[categories.length - 1]!];
@@ -163,20 +168,37 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     defaultRateBps: builtIn,
     categoryRatesBps: { [free]: 0 },
   };
+  /** One rate for every category, the tax-free one too: only an admin can put this in force. */
+  const flat = { name: 'Flat', kind: 'flat-rate', rateBps: builtIn };
 
-  it('uses the built-in flat strategy of the Market while none is active', async () => {
+  it('uses the built-in rate of each category while no strategy is active', async () => {
     expect(await list()).toEqual(
       ok({
         builtInRateBps: builtIn,
+        builtInCategoryRatesBps: builtInRates,
         activeStrategyId: null,
         categoryCodes: categories,
         categories: config.catalog!.taxCategories.map(({ code, labelKey }) => ({ code, labelKey })),
         strategies: [],
       }),
     );
-    const answer = await calculate([line(1100n)]);
+    // Every category at its own rate, and a line in none (a delivery) at the default one.
+    const answer = await calculate([
+      ...categories.map((category) => line(1100n, category)),
+      line(1100n),
+    ]);
     expect(answer.ok && answer.value.strategyId).toBeNull();
-    expect(answer.ok && answer.value.lines[0]).toMatchObject({ rateBps: builtIn });
+    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([
+      ...Object.values(builtInRates),
+      builtIn,
+    ]);
+  });
+
+  it('takes no tax from a tax-free product while no strategy is active', async () => {
+    const answer = await calculate([line(2400n, free)]);
+    expect(answer.ok && answer.value.lines).toEqual([
+      { rateBps: 0, tax: 0n, net: 2400n, gross: 2400n },
+    ]);
   });
 
   it('names the categories of the Market with their label keys', async () => {
@@ -190,10 +212,10 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
 
   it('lists no category for a Market without a catalog section, and still has its tax settings', () => {
     const noCatalog = {
-      get: () => ({ tax: { defaultRateBps: builtIn } }),
+      get: () => ({ tax: { defaultRateBps: builtIn, categoryRatesBps: {} } }),
     } as unknown as MarketRegistry;
     expect(new ConfigTaxPolicy(noCatalog).settings(market)).toEqual({
-      defaultRateBps: builtIn,
+      builtIn: { kind: 'by-category', defaultRateBps: builtIn, categoryRatesBps: {} },
       categoryCodes: [],
       categories: [],
     });
@@ -208,25 +230,28 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
         after: { kind: 'by-category', rateBps: builtIn, categoryCount: 1 },
       }),
     ]);
-    const answer = await calculate([line(1000n, free)]);
-    expect(answer.ok && answer.value.lines[0]!.rateBps).toBe(builtIn);
+    const unused = await create({ ...flat, rateBps: 700 });
+    expect(unused.ok && unused.value.active).toBe(false);
+    const answer = await calculate([line(1000n, standard), line(1000n, free)]);
+    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, 0]);
   });
 
   it('applies the activated strategy to new calculations and back to the built-in one', async () => {
-    const made = await create(byCategory);
+    const made = await create(flat);
     if (!made.ok) throw new Error('create failed');
     const switched = await activate(made.value.id);
     expect(switched.ok && switched.value.activeStrategyId).toBe(made.value.id);
 
     const answer = await calculate([line(1000n, free), line(1000n, standard)]);
     expect(answer.ok && answer.value.strategyId).toBe(made.value.id);
-    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([0, builtIn]);
-    expect(answer.ok && answer.value.lines[0]!.tax).toBe(0n);
+    // The admin's flat strategy wins over the built-in one, on the tax-free category too.
+    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, builtIn]);
 
     const back = await activate(null);
     expect(back.ok && back.value.activeStrategyId).toBeNull();
-    const again = await calculate([line(1000n, free)]);
-    expect(again.ok && again.value.lines[0]!.rateBps).toBe(builtIn);
+    // Switching it off does not leave its rate on tax-free products.
+    const again = await calculate([line(1000n, free), line(1000n, standard)]);
+    expect(again.ok && again.value.lines.map((l) => l.rateBps)).toEqual([0, builtIn]);
     expect(audit.entries.map((e) => e.action)).toEqual([
       'tax.strategy.create',
       'tax.strategy.activate',
@@ -318,23 +343,27 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     const rates = (codes: unknown, context: CallContext = seller) =>
       new CategoryRates(gate, deps).execute(context, { codes });
 
-    it('answers the built-in rate for every code while no strategy is active', async () => {
-      expect(await rates([free, standard, null])).toEqual(
-        ok({ ratesBps: [builtIn, builtIn, builtIn] }),
+    it("answers each category's built-in rate while no strategy is active", async () => {
+      expect(await rates([...categories, null])).toEqual(
+        ok({ ratesBps: [...Object.values(builtInRates), builtIn] }),
       );
     });
 
     it("answers each category's own rate under the active strategy, the default for none", async () => {
-      const made = await create(byCategory);
+      const made = await create({
+        ...byCategory,
+        defaultRateBps: 700,
+        categoryRatesBps: { [free]: 0, [standard]: 900 },
+      });
       if (!made.ok) throw new Error('create failed');
       await activate(made.value.id);
       const answer = await rates([free, standard, null]);
-      expect(answer).toEqual(ok({ ratesBps: [0, builtIn, builtIn] }));
+      expect(answer).toEqual(ok({ ratesBps: [0, 900, 700] }));
       // One rate per code, in the order asked.
-      expect(await rates([standard, null, free])).toEqual(ok({ ratesBps: [builtIn, builtIn, 0] }));
+      expect(await rates([standard, null, free])).toEqual(ok({ ratesBps: [900, 700, 0] }));
       // The same rates checkout freezes on a line.
       const calc = await calculate([line(1000n, free), line(1000n, standard)]);
-      expect(calc.ok && calc.value.lines.map((l) => l.rateBps)).toEqual([0, builtIn]);
+      expect(calc.ok && calc.value.lines.map((l) => l.rateBps)).toEqual([0, 900]);
       expect(await rates([free], customer)).toMatchObject({ ok: true });
     });
 
@@ -381,8 +410,8 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       if (!answer.ok) throw new Error('calculate failed');
       return answer.value.lines.reduce((sum, l) => sum + l.tax, 0n);
     };
-    const useByCategory = async () => {
-      const made = await create(byCategory);
+    const useFlat = async () => {
+      const made = await create(flat);
       if (!made.ok) throw new Error('create failed');
       await activate(made.value.id);
     };
@@ -393,14 +422,13 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(builtInSum).toBeGreaterThan(0n);
       expect(await included(lines)).toEqual(ok({ tax: builtInSum }));
       expect(await included(lines, customer)).toEqual(ok({ tax: builtInSum }));
-      await useByCategory();
-      const mixed = await atCheckout(lines);
-      expect(mixed).toBeLessThan(builtInSum);
-      expect(await included(lines)).toEqual(ok({ tax: mixed }));
+      await useFlat();
+      const all = await atCheckout(lines);
+      expect(all).toBeGreaterThan(builtInSum);
+      expect(await included(lines)).toEqual(ok({ tax: all }));
     });
 
-    it('is zero for a cart of tax-free products', async () => {
-      await useByCategory();
+    it('is zero for a cart of tax-free products with no strategy active', async () => {
       expect(await included([inLine(5000n, free), inLine(1n, free)])).toEqual(ok({ tax: 0n }));
     });
 

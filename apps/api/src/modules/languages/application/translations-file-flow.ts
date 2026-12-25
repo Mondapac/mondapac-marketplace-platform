@@ -8,15 +8,32 @@ import {
   unguardCell,
   type FileRefusal,
 } from '@mondapac/platform-import';
-import { KEY_PATTERN, translatorNote } from '@mondapac/translation-kit';
+import {
+  AI_DRAFT_COLUMNS,
+  AI_SOURCE_NAME,
+  aiDraftColumn,
+  DRAFT_DOUBTS,
+  isHumanOnlyText,
+  KEY_PATTERN,
+  MAX_DETAILS,
+  NO_DOUBT,
+  recheckDraft,
+  translatorNote,
+  type DraftDoubt,
+} from '@mondapac/translation-kit';
 import { TranslationsExported, TranslationsImported } from '../domain/audit';
 import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguage } from '../domain/supported-languages';
 import { allowsKind, allowsLanguage, type TranslatorAccess } from '../domain/translator-scope';
 import {
+  englishClaims,
   hasNewClaim,
+  isAiDraft,
+  isUnapprovedAi,
+  sameWords,
   judgeSave,
   KEY_KINDS,
+  type AiSource,
   type KeyKind,
   type SaveProblem,
   type TranslationListStatus,
@@ -28,11 +45,7 @@ import type {
   TranslationRecord,
 } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
-import {
-  CATALOGUE_BATCH_WINDOW_MS,
-  writeText,
-  type TranslationsFailure,
-} from './translations-flow';
+import { noteTextChange, writeText, type TranslationsFailure } from './translations-flow';
 
 // The translator's XLSX file (ADR-0057 decision 9; language module design 6.1 and 9): the export
 // of one part of a language (where the text is shown, its area) and the import of the file the
@@ -209,6 +222,7 @@ function readMeLines(
         ]),
     `Write the translation in column F (${language.englishName}). Do not change the other columns. Leave a row empty if unsure: an empty row is skipped.`,
     `A text that is already in column F and stays there counts as checked by you when the file comes back. Empty the cell if you did not check it.`,
+    'A text with the status AI draft was written by a computer. Write your own words over it if it is wrong; if you leave it as it is, it stays an AI draft until somebody approves it in the panel.',
     'Keep everything in {curly braces} exactly as it is. Keep <tag>…</tag> pairs around the matching words.',
     `Plural rows ({count, plural, …}): write every plural form your language needs (${language.pluralCategories.join(', ')}).`,
     'Use Latin digits 0–9. Brand and product names stay in English.',
@@ -310,7 +324,7 @@ export async function exportTranslations(
         guardCell(translatorNote(key.english)),
         text === '' ? '' : guardCell(text),
         key.fingerprint,
-        STATUS_LABEL[translation?.status ?? 'missing'],
+        translation?.aiDraft === true ? 'AI draft' : STATUS_LABEL[translation?.status ?? 'missing'],
       ]);
     }
     await deps.audit.record(
@@ -365,6 +379,8 @@ export interface ImportTranslationsInput {
   readonly data?: unknown;
   /** Save every row as a Draft: nothing reaches buyers or waits for a second person. */
   readonly asDraft?: unknown;
+  /** The file holds AI drafts (its columns say so too): every row is saved as an AI draft. */
+  readonly aiDrafts?: unknown;
   /** Read and check only: the answer says what would happen, nothing is written. */
   readonly dryRun?: unknown;
 }
@@ -381,7 +397,13 @@ export type ImportRowRefusal =
   /** A check refused the text (placeholders, plural forms, tags, characters, claim word). */
   | 'rejected'
   /** Someone saved the text while the file was being imported. */
-  | 'conflict';
+  | 'conflict'
+  /** An AI draft of a text that only people translate: legal, consent, certificates (ADR-0019 R10). */
+  | 'human-only'
+  /** The words of an earlier AI draft, in a file made before another text took their place. */
+  | 'ai-draft'
+  /** The Check, Model or Run cell of an AI draft is empty or not one the checks know. */
+  | 'marks-invalid';
 
 export interface ImportRefusedRow {
   readonly rowNumber: number;
@@ -396,6 +418,7 @@ export interface TranslationImportReport {
   readonly language: string;
   readonly dryRun: boolean;
   readonly asDraft: boolean;
+  readonly aiDrafts: boolean;
   /** Data rows of the sheet that were not blank. */
   readonly rowsRead: number;
   /** Texts saved as Reviewed: buyers see them. */
@@ -418,6 +441,10 @@ export interface TranslationImportReport {
    * in the list (ADR-0068); such a text of the site is refused.
    */
   readonly newClaims: number;
+  /** AI drafts left out, because a person wrote or approved the text that is there. */
+  readonly kept: number;
+  /** AI drafts saved with a doubt: the person who approves reads them with more care. */
+  readonly doubtful: number;
   /** Rows with no translation written in them. */
   readonly empty: number;
   readonly refused: number;
@@ -429,14 +456,24 @@ interface Columns {
   readonly key: number;
   readonly fingerprint: number;
   readonly text: number;
+  /** The columns that only a file of AI drafts has. */
+  readonly marks: {
+    readonly check: number;
+    readonly details: number;
+    readonly model: number;
+    readonly run: number;
+  } | null;
 }
 
 /** The columns the import needs, found by their header names; a missing or repeated one is refused. */
 function columnsOf(
   header: readonly string[],
   language: SupportedLanguage,
+  aiDrafts: boolean,
 ): Result<Columns, TranslationFileFailure> {
-  const wanted = [HEADER_KEY, HEADER_FINGERPRINT, language.englishName];
+  const wanted = aiDrafts
+    ? [...AI_DRAFT_COLUMNS, aiDraftColumn(language.englishName)]
+    : [HEADER_KEY, HEADER_FINGERPRINT, language.englishName];
   const found = wanted.map((name) => header.map((cell) => cell.trim()).indexOf(name));
   const repeated = wanted.filter(
     (name) => header.filter((cell) => cell.trim() === name).length > 1,
@@ -448,13 +485,66 @@ function columnsOf(
       columns: [...new Set([...missing, ...repeated])],
     });
   }
-  return ok({ key: found[0] as number, fingerprint: found[1] as number, text: found[2] as number });
+  const at = (name: string) => found[wanted.indexOf(name)] as number;
+  return ok({
+    key: at(HEADER_KEY),
+    fingerprint: at(HEADER_FINGERPRINT),
+    text: at(wanted[wanted.length - 1] as string),
+    marks: aiDrafts
+      ? { check: at('Check'), details: at('Details'), model: at('Model'), run: at('Run') }
+      : null,
+  });
+}
+
+const isDoubt = (code: string): code is DraftDoubt =>
+  (DRAFT_DOUBTS as readonly string[]).includes(code);
+
+/** The marks of one AI draft as its file gives them; null when a cell is empty or not known. */
+function sourceOf(cells: readonly string[], marks: NonNullable<Columns['marks']>): AiSource | null {
+  const cell = (index: number) => (cells[index] ?? '').trim();
+  const [model, run] = [cell(marks.model), cell(marks.run)];
+  const codes = cell(marks.check).split(/\s+/u);
+  const doubts = codes.length === 1 && codes[0] === NO_DOUBT ? [] : codes;
+  if (!AI_SOURCE_NAME.test(model) || !AI_SOURCE_NAME.test(run) || !doubts.every(isDoubt))
+    return null;
+  // One line of plain words: the note is written by a model and shown to a person.
+  const note = unguardCell(cell(marks.details))
+    .replace(/[\p{Cc}\p{Cf}\p{Z}]+/gu, ' ')
+    .trim();
+  return {
+    model,
+    run,
+    doubts: [...new Set(doubts)],
+    note: note === '' ? null : [...note].slice(0, MAX_DETAILS).join(''),
+  };
+}
+
+/**
+ * The source with the doubts that the server finds itself. The file is untrusted: it can add a doubt, and
+ * only the ones that need its second reading or the glossary depend on it.
+ */
+function recheck(
+  source: AiSource,
+  key: TranslationKeyRecord,
+  language: string,
+  text: string,
+): Result<AiSource, readonly SaveProblem[]> {
+  const { errors, doubts } = recheckDraft({ language, english: key.english, text });
+  if (errors.length > 0) {
+    return err(errors.map((code): SaveProblem => ({ code: `draft.${code}` })));
+  }
+  const found = new Set<DraftDoubt>([...source.doubts, ...doubts]);
+  if (englishClaims(key.english)) found.add('claim');
+  if (hasNewClaim({ language, kind: key.kind, english: key.english, text })) found.add('new-claim');
+  return ok({ ...source, doubts: DRAFT_DOUBTS.filter((code) => found.has(code)) });
 }
 
 interface Pending {
   readonly rowNumber: number;
   readonly key: TranslationKeyRecord;
   readonly text: string;
+  /** Set for every row of a file of AI drafts, and only there. */
+  readonly ai: AiSource | null;
 }
 
 /**
@@ -466,6 +556,9 @@ interface Pending {
  * refuse is refused and listed; a text equal to the one saved is left alone; every other row is
  * saved as a save in the list would be (Reviewed at once, or Needs approval when it has a claim
  * word, belongs to a legal page or is a sensitive panel text, or Draft with `asDraft`). With `dryRun` nothing is written.
+ * With `aiDrafts` the file has the columns of the draft tools, and every row is saved as an AI draft: the
+ * server sets that, takes nothing from a person's or an approved text, refuses the texts that only people
+ * translate, and finds the doubts again that it can.
  * Needs `languages.translation.edit`; refused in an acting-as session. The answer holds counts and
  * the first refused rows with key and reason: never a text.
  */
@@ -480,6 +573,9 @@ export async function importTranslations(
   const language = languageOf(deps, context, input?.language, fields);
   if (input?.asDraft !== undefined && typeof input.asDraft !== 'boolean') {
     fields.push({ path: 'asDraft', code: 'type' });
+  }
+  if (input?.aiDrafts !== undefined && typeof input.aiDrafts !== 'boolean') {
+    fields.push({ path: 'aiDrafts', code: 'type' });
   }
   if (input?.dryRun !== undefined && typeof input.dryRun !== 'boolean') {
     fields.push({ path: 'dryRun', code: 'type' });
@@ -497,12 +593,14 @@ export async function importTranslations(
   }
   const access = await deps.translators.accessOf(context);
   if (!allowsLanguage(access, language.code)) return err({ code: 'access.denied' });
-  const asDraft = input.asDraft === true;
+  const aiDrafts = input.aiDrafts === true;
+  const asDraft = aiDrafts || input.asDraft === true;
   const dryRun = input.dryRun === true;
 
   const result = await run(deps, context, adminId, language, Buffer.from(data, 'base64'), {
     access,
     asDraft,
+    aiDrafts,
     dryRun,
   });
   logOutcome(
@@ -523,6 +621,7 @@ async function run(
   options: {
     readonly access: TranslatorAccess;
     readonly asDraft: boolean;
+    readonly aiDrafts: boolean;
     readonly dryRun: boolean;
   },
 ): Promise<Result<TranslationImportReport, TranslationFileFailure>> {
@@ -545,7 +644,7 @@ async function run(
     sheet: language.englishName,
   });
   if (!table.ok) return table;
-  const columns = columnsOf(table.value.header, language);
+  const columns = columnsOf(table.value.header, language, options.aiDrafts);
   if (!columns.ok) return columns;
 
   // Only the keys the file names are read. A name that no key can have is not looked up.
@@ -583,6 +682,8 @@ async function run(
     replaced: 0,
     confirmed: 0,
     newClaims: 0,
+    kept: 0,
+    doubtful: 0,
     empty: 0,
     refused: 0,
   };
@@ -626,7 +727,26 @@ async function run(
       refuse({ rowNumber: row.rowNumber, key, code: 'english-changed' });
       continue;
     }
-    pending.push({ rowNumber: row.rowNumber, key: record, text: written });
+    const { marks } = columns.value;
+    if (marks === null) {
+      pending.push({ rowNumber: row.rowNumber, key: record, text: written, ai: null });
+      continue;
+    }
+    if (isHumanOnlyText(record)) {
+      refuse({ rowNumber: row.rowNumber, key, code: 'human-only' });
+      continue;
+    }
+    const source = sourceOf(row.cells, marks);
+    if (source === null) {
+      refuse({ rowNumber: row.rowNumber, key, code: 'marks-invalid' });
+      continue;
+    }
+    const checked = recheck(source, record, language.code, written);
+    if (!checked.ok) {
+      refuse({ rowNumber: row.rowNumber, key, code: 'rejected', problems: checked.error });
+      continue;
+    }
+    pending.push({ rowNumber: row.rowNumber, key: record, text: written, ai: checked.value });
   }
 
   const now = deps.clock.now();
@@ -645,10 +765,31 @@ async function run(
           chunk.map((item) => item.key.key),
         );
         const saved = new Map(texts.map((row) => [row.key, row]));
+        // The words of the AI drafts that were there before: a file made at that time brings them back.
+        const drafted = await deps.translations.earlierAiTexts(
+          market,
+          language.code,
+          options.aiDrafts
+            ? []
+            : chunk
+                .filter(({ key, text }) => {
+                  const now = saved.get(key.key);
+                  return now !== undefined && !sameWords(now.text, text);
+                })
+                .map(({ key }) => key.key),
+        );
         for (const item of chunk) {
           const existing = saved.get(item.key.key) ?? null;
+          if (item.ai !== null && isOfPerson(existing)) {
+            outcomes.push({ item, kept: true });
+            continue;
+          }
           if (isUnchanged(existing, item, options.asDraft)) {
             outcomes.push({ item, unchanged: true });
+            continue;
+          }
+          if (drafted.get(item.key.key)?.some((text) => sameWords(text, item.text)) === true) {
+            outcomes.push({ item, refusal: 'ai-draft' });
             continue;
           }
           if (options.dryRun) {
@@ -668,6 +809,7 @@ async function run(
               asDraft: options.asDraft,
               expectedVersion: existing?.version ?? 0,
               noteChange: false,
+              ...(item.ai === null ? {} : { ai: item.ai }),
             },
             now,
           );
@@ -683,13 +825,7 @@ async function run(
         // One change per surface for the unit: a file of many texts is one new version, not many. In
         // the order of a key sync, so that the two never wait for each other's rows.
         for (const surface of [...changed].sort()) {
-          await deps.translations.noteChange(
-            market,
-            language.code,
-            surface,
-            now,
-            CATALOGUE_BATCH_WINDOW_MS,
-          );
+          await noteTextChange(deps, market, language.code, surface, now);
         }
         return ok(outcomes);
       },
@@ -697,6 +833,7 @@ async function run(
     if (!unit.ok) return unit;
     for (const outcome of unit.value) {
       if ('unchanged' in outcome) counts.unchanged += 1;
+      else if ('kept' in outcome) counts.kept += 1;
       else if ('refusal' in outcome) {
         refuse({
           rowNumber: outcome.item.rowNumber,
@@ -707,7 +844,8 @@ async function run(
       } else {
         tally(outcome.status);
         if (outcome.over !== null) counts[outcome.over] += 1;
-        const { key, text } = outcome.item;
+        const { key, text, ai } = outcome.item;
+        if (ai !== null && ai.doubts.length > 0) counts.doubtful += 1;
         const row = { language: language.code, kind: key.kind, english: key.english, text };
         if (hasNewClaim(row)) counts.newClaims += 1;
       }
@@ -725,6 +863,7 @@ async function run(
             saved,
             refused: counts.refused,
             asDraft: options.asDraft,
+            author: options.aiDrafts ? 'ai' : 'person',
           },
         }),
       );
@@ -735,6 +874,7 @@ async function run(
     language: language.code,
     dryRun: options.dryRun,
     asDraft: options.asDraft,
+    aiDrafts: options.aiDrafts,
     rowsRead,
     ...counts,
     refusedRows,
@@ -745,17 +885,37 @@ async function run(
  * The row's text is what is saved already and saving it again would change nothing: the same text
  * for the same English that is Reviewed or waiting for approval (or, for a Draft import, already a
  * Draft). A Changed, Obsolete or Draft row with the same text is saved again, so the translator's
- * file re-confirms it.
+ * file re-confirms it. An AI draft is confirmed by its approver, never by a file: sent back as it is, it
+ * stays an AI draft.
  */
 function isUnchanged(existing: TranslationRecord | null, item: Pending, asDraft: boolean): boolean {
-  if (existing === null || existing.text !== item.text) return false;
+  if (existing === null) return false;
+  if (item.ai === null && isUnapprovedAi(existing) && sameWords(existing.text, item.text))
+    return true;
+  if (existing.text !== item.text) return false;
+  if (item.ai !== null) {
+    return (
+      isAiDraft(existing) &&
+      existing.englishFingerprint === item.key.fingerprint &&
+      JSON.stringify([existing.ai?.doubts, existing.ai?.note]) ===
+        JSON.stringify([item.ai.doubts, item.ai.note])
+    );
+  }
   if (existing.englishFingerprint !== item.key.fingerprint) return false;
   if (existing.status === 'reviewed' || existing.status === 'needs-approval') return true;
   return asDraft && existing.status === 'draft';
 }
 
+/**
+ * A person wrote the text (also when its English changed since), or approved the AI's words for the present
+ * English: no AI draft takes its place.
+ */
+const isOfPerson = (existing: TranslationRecord | null): boolean =>
+  existing !== null && (existing.ai === null || existing.status === 'reviewed');
+
 type ChunkOutcome =
   | { readonly item: Pending; readonly unchanged: true }
+  | { readonly item: Pending; readonly kept: true }
   | {
       readonly item: Pending;
       readonly refusal: ImportRowRefusal;

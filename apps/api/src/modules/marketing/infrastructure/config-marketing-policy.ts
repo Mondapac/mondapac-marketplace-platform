@@ -19,6 +19,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
   settings(market: MarketContext): MarketingSettings | null {
     const config = this.markets.get(market.marketId);
     if (config.marketing === undefined) return null;
+    const margin = config.promotions?.referral?.costCheck;
     return {
       currency: config.defaultCurrency,
       timeZone: config.timezone,
@@ -30,6 +31,17 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
       rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
       commissionRateBps: config.commissionPayouts?.defaultRateBps ?? null,
+      orderMargin:
+        margin === undefined
+          ? null
+          : {
+              exampleOrderMinor: BigInt(margin.exampleOrderMinor),
+              paymentFeeBps: margin.paymentFeeBps,
+              paymentFeeFixedMinor: BigInt(margin.paymentFeeFixedMinor),
+              includedTaxBps: config.pricesIncludeTax
+                ? (config.commissionPayouts?.provisionalTaxRateBps ?? 0)
+                : 0,
+            },
     };
   }
 

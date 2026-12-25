@@ -5,7 +5,7 @@ import {
   testAuthenticatedActor,
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
-import { buildManifest, type Manifest } from '@mondapac/translation-kit';
+import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
 import { fullTranslatorAccess } from '../../src/modules/languages/application/testing/in-memory-translator-scopes';
@@ -16,6 +16,9 @@ import type { TranslationsDependencies } from '../../src/modules/languages/appli
 import { ExportTranslations } from '../../src/modules/languages/application/use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from '../../src/modules/languages/application/use-cases/list-translation-file-parts.use-case';
 import { ImportTranslations } from '../../src/modules/languages/application/use-cases/import-translations.use-case';
+import { ApproveAiDrafts } from '../../src/modules/languages/application/use-cases/approve-ai-drafts.use-case';
+import { ListAiDraftParts } from '../../src/modules/languages/application/use-cases/list-ai-draft-parts.use-case';
+import { SampleAiDrafts } from '../../src/modules/languages/application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
 import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
 import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
@@ -128,6 +131,10 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       }),
       'trans-db-abcd',
     );
+  const ok = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.value;
+  };
   const sync = (target: MarketContext) =>
     new SyncTranslationKeys(gate, deps).execute(testCallContext(target, 'system'), {});
   const save = (input: Record<string, unknown>, account: string = writer) =>
@@ -532,6 +539,291 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         refused: 0,
       },
     });
+  });
+
+  it('takes an AI draft, which only a person makes live, and refuses the rest (CHECKs)', async () => {
+    const drafts = {
+      'ai.one': 'Good morning',
+      'ai.two': 'Good evening',
+    } as const;
+    manifest = manifestOf(BASE + 600, {
+      ...SITE,
+      ai: { one: 'Good morning', two: 'Good evening' },
+    });
+    ok(await sync(market));
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+    for (const [key, english] of Object.entries(drafts)) {
+      sheet.addRow([
+        key,
+        fingerprintOf(english),
+        'سلام',
+        'meaning',
+        'meaning: hello',
+        'model-1',
+        'r1',
+      ]);
+    }
+    const data = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
+    const report = ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data,
+        aiDrafts: true,
+      }),
+    );
+    expect(report).toMatchObject({ drafts: 2, doubtful: 2, reviewed: 0, refused: 0 });
+
+    const stored = async (key: string) =>
+      (
+        await sql.query<Record<string, unknown>>(
+          `SELECT id, status, author_kind, author_account_id, ai_model, ai_run, ai_doubts, ai_note,
+                  approved_by_account_id
+             FROM languages.translations WHERE market_id = $1 AND language = 'fa' AND key = $2`,
+          [market.marketId, key],
+        )
+      ).rows[0];
+    expect(await stored('ai.one')).toMatchObject({
+      status: 'draft',
+      author_kind: 'ai',
+      author_account_id: null,
+      ai_model: 'model-1',
+      ai_run: 'r1',
+      ai_doubts: ['meaning'],
+      ai_note: 'meaning: hello',
+    });
+    // One person approves it, also the one who brought the file.
+    ok(
+      await new ApproveTranslation(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        key: 'ai.one',
+        expectedVersion: 1,
+      }),
+    );
+    expect(await stored('ai.one')).toMatchObject({
+      status: 'reviewed',
+      author_kind: 'ai',
+      approved_by_account_id: writer,
+    });
+    const history = await sql.query(
+      `SELECT r.version, r.changed_by_kind, r.changed_by_account_id, r.ai_model
+         FROM languages.translation_revisions r
+        WHERE r.market_id = $1 AND r.key = 'ai.one' ORDER BY r.version`,
+      [market.marketId],
+    );
+    expect(history.rows).toEqual([
+      { version: 1, changed_by_kind: 'ai', changed_by_account_id: null, ai_model: 'model-1' },
+      { version: 2, changed_by_kind: 'person', changed_by_account_id: writer, ai_model: null },
+    ]);
+
+    const change = (set: string) =>
+      sql.query(
+        `UPDATE languages.translations SET ${set}
+          WHERE market_id = $1 AND language = 'fa' AND key = 'ai.two'`,
+        [market.marketId],
+      );
+    for (const set of [
+      `status = 'reviewed'`,
+      `status = 'needs-approval'`,
+      `author_kind = 'person'`,
+      `author_account_id = '${writer}'`,
+      `ai_model = NULL`,
+      `ai_run = 'two words'`,
+      `ai_doubts = ARRAY['Not a code']`,
+      `ai_doubts = ARRAY['claim meaning']`,
+      `ai_doubts = ARRAY['']`,
+      `approved_by_account_id = '${writer}'`,
+    ]) {
+      await expect(change(set)).rejects.toMatchObject({ code: CHECK });
+    }
+    // A person who writes other words is the author from then on.
+    ok(
+      await new SaveTranslation(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        key: 'ai.two',
+        text: 'عصر بخیر',
+        expectedVersion: 1,
+      }),
+    );
+    expect(await stored('ai.two')).toMatchObject({
+      status: 'reviewed',
+      author_kind: 'person',
+      author_account_id: writer,
+      ai_model: null,
+      ai_doubts: [],
+    });
+    // The draft's words come back in a file made before that: they are refused.
+    const old = new ExcelJS.Workbook();
+    const persian = old.addWorksheet('Persian');
+    persian.addRow(['Key', 'Fingerprint', 'Persian']);
+    persian.addRow(['ai.two', fingerprintOf(drafts['ai.two']), 'سلام']);
+    const back = ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(await old.xlsx.writeBuffer()).toString('base64'),
+      }),
+    );
+    expect(back.refusedRows).toMatchObject([{ key: 'ai.two', code: 'ai-draft' }]);
+  });
+
+  it('approves the AI drafts of one panel area together', async () => {
+    const texts = { one: 'First step', two: 'Second step', three: 'Third step' };
+    manifest = buildManifest({
+      site: SITE,
+      identityMail: {},
+      notifications: new Map(),
+      panels: { admin: { bulk: texts }, seller: {} },
+      release: BASE + 700,
+    });
+    ok(await sync(market));
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+    for (const [key, english] of Object.entries(texts)) {
+      const check = key === 'three' ? 'meaning' : 'ok';
+      sheet.addRow([
+        `admin-panel.bulk.${key}`,
+        fingerprintOf(english),
+        `گام ${key === 'one' ? 'اول' : 'بعدی'}`,
+        check,
+        '',
+        'model-1',
+        'r1',
+      ]);
+    }
+    ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(await book.xlsx.writeBuffer()).toString('base64'),
+        aiDrafts: true,
+      }),
+    );
+    const part = { language: 'fa', kind: 'admin', area: 'bulk' };
+    expect(
+      ok(await new ListAiDraftParts(gate, deps).execute(as(market, writer), { language: 'fa' }))
+        .parts,
+    ).toContainEqual({ kind: 'admin', area: 'bulk', texts: 2, alone: 1 });
+    const { texts: count, digest } = ok(
+      await new SampleAiDrafts(gate, deps).execute(as(market, writer), part),
+    );
+    expect(count).toBe(2);
+    expect(
+      ok(await new ApproveAiDrafts(gate, deps).execute(as(market, writer), { ...part, digest })),
+    ).toEqual({ approved: 2, skipped: 0 });
+    const { rows } = await sql.query(
+      `SELECT key, status, approved_by_account_id FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'admin-panel.bulk.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(rows).toEqual([
+      { key: 'admin-panel.bulk.one', status: 'reviewed', approved_by_account_id: writer },
+      { key: 'admin-panel.bulk.three', status: 'draft', approved_by_account_id: null },
+      { key: 'admin-panel.bulk.two', status: 'reviewed', approved_by_account_id: writer },
+    ]);
+  });
+
+  it('takes a live text back when a release finds a claim in it, and says that it judged', async () => {
+    manifest = manifestOf(BASE + 910, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    for (const key of ['claims.one', 'claims.two']) {
+      ok(await save({ language: 'fa', key, text: 'خوب', expectedVersion: 0 }));
+    }
+    // As if it had gone live before the list held the word.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال'
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.one'`,
+      [market.marketId],
+    );
+    manifest = manifestOf(BASE + 911, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    const rows = await sql.query(
+      `SELECT key, status, sensitive, version FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'claims.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(rows.rows).toEqual([
+      { key: 'claims.one', status: 'needs-approval', sensitive: true, version: 2 },
+      { key: 'claims.two', status: 'reviewed', sensitive: false, version: 1 },
+    ]);
+    const history = await sql.query(
+      `SELECT version, action, status, changed_by_kind, changed_by_account_id
+         FROM languages.translation_revisions WHERE market_id = $1 AND key = 'claims.one'
+        ORDER BY version DESC LIMIT 1`,
+      [market.marketId],
+    );
+    expect(history.rows).toEqual([
+      {
+        version: 2,
+        action: 'rejudge',
+        status: 'needs-approval',
+        changed_by_kind: 'system',
+        changed_by_account_id: null,
+      },
+    ]);
+    const release = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(release.rows).toEqual([{ claims_release: String(BASE + 911) }]);
+    // An AI text that one person approved is a draft again; a node of an older release voids the note.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال', status = 'reviewed', author_kind = 'ai',
+              author_account_id = NULL, ai_model = 'm', ai_run = 'r', approved_by_account_id = $2
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId, checker],
+    );
+    ok(await sync(market));
+    const draft = await sql.query(
+      `SELECT status, ai_doubts, approved_by_account_id FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId],
+    );
+    expect(draft.rows).toEqual([
+      { status: 'draft', ai_doubts: ['new-claim'], approved_by_account_id: null },
+    ]);
+    const current = manifest;
+    manifest = { ...current, release: current.release - 1 };
+    ok(await save({ language: 'fa', key: 'claims.one', text: 'خوب', expectedVersion: 2 }));
+    manifest = current;
+    const voided = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(voided.rows).toEqual([{ claims_release: null }]);
+    // A run that began before that save may not say that it judged everything.
+    const recordAfter = (olderSaves: number) =>
+      db.unitOfWork.run<boolean, never>(market, async () => ({
+        ok: true,
+        value: await deps.translations.recordClaimsJudged(market, current.release, olderSaves),
+      }));
+    expect(await recordAfter(0)).toEqual({ ok: true, value: false });
+    expect(await recordAfter(1)).toEqual({ ok: true, value: true });
+    // The system only takes a text back: it makes none live, and does nothing in a person's name.
+    const insert = (action: string, status: string, kind: string) =>
+      sql.query(
+        `INSERT INTO languages.translation_revisions
+           (id, market_id, tenant_id, translation_id, language, key, version, action, text, status,
+            english_fingerprint, changed_at, changed_by_kind, changed_by_account_id)
+         SELECT $2, market_id, tenant_id, id, language, key, 99, $3, text, $4, english_fingerprint,
+                now(), $5::text, CASE WHEN $5::text = 'person' THEN $6::uuid END
+           FROM languages.translations
+          WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+        [market.marketId, ids.next(), action, status, kind, writer],
+      );
+    for (const [action, status, kind] of [
+      ['rejudge', 'reviewed', 'system'],
+      ['approve', 'needs-approval', 'system'],
+      ['rejudge', 'needs-approval', 'person'],
+    ] as const) {
+      await expect(insert(action, status, kind)).rejects.toMatchObject({ code: CHECK });
+    }
+    await expect(
+      sql.query(
+        `UPDATE languages.translation_release SET claims_release = release + 1 WHERE market_id = $1`,
+        [market.marketId],
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

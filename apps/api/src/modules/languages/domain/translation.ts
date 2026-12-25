@@ -3,10 +3,11 @@ import type { Result } from '@mondapac/shared-kernel';
 import {
   areaOf,
   checkTranslation,
+  isHumanOnlyText,
   type Manifest,
   type ManifestKey,
 } from '@mondapac/translation-kit';
-import type { TranslationProblem } from '@mondapac/translation-kit';
+import type { DraftDoubt, DraftErrorCode, TranslationProblem } from '@mondapac/translation-kit';
 import { isSensitivePanelKey } from './panel-sensitive';
 
 // The rules of the translation store (ADR-0057 decisions 8 and 9; language module design 6.1 and
@@ -28,6 +29,36 @@ export const TRANSLATION_STATUSES = [
   'obsolete',
 ] as const;
 export type TranslationStatus = (typeof TRANSLATION_STATUSES)[number];
+
+/** Who wrote a text: a person, or a model outside or inside the product (ADR-0068 decision 5). */
+export const AUTHOR_KINDS = ['person', 'ai'] as const;
+
+/** Where an AI draft comes from, and what the checks and its second reading doubt about it. */
+export interface AiSource {
+  readonly model: string;
+  readonly run: string;
+  readonly doubts: readonly DraftDoubt[];
+  /** The doubts in words. Written by a model too: shown as plain text only. */
+  readonly note: string | null;
+}
+
+/** What waits for one person: an AI draft that nobody edited or approved. */
+export const isAiDraft = (row: {
+  readonly status: TranslationListStatus;
+  readonly ai: AiSource | null;
+}): boolean => row.ai !== null && row.status === 'draft';
+
+/** An AI text that no person approved, also after its English changed. */
+export const isUnapprovedAi = (row: {
+  readonly ai: AiSource | null;
+  readonly approvedByAccountId: string | null;
+}): boolean => row.ai !== null && row.approvedByAccountId === null;
+
+/** Whether two texts are the same words: a difference in white space is no edit. */
+export function sameWords(one: string, other: string): boolean {
+  const words = (value: string) => value.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  return words(one) === words(other);
+}
 
 /** What the list may filter on: a status, or Missing (no translation row yet). */
 export type TranslationListStatus = TranslationStatus | 'missing';
@@ -90,6 +121,20 @@ export const LEGAL_KEY_PREFIXES: readonly string[] = ['legal.'];
 export const isLegalKey = (key: string): boolean =>
   LEGAL_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
 
+/**
+ * Texts of the site about consent, cookies and how reviews are checked (coordinator, 25 Dec 2026): two
+ * different people stand behind every translation of them. So they are sensitive, and the approval of an
+ * AI draft counts as the first of the two ({@link needsTwoPeople}).
+ */
+export const TWO_PEOPLE_KEY_PREFIXES: readonly string[] = [
+  'consent.',
+  'cookies.',
+  'review-policy.',
+];
+
+export const needsTwoPeople = (key: string): boolean =>
+  TWO_PEOPLE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
 /** What the list filters a key by and only code can work out; stored on the key by the syncs. */
 export interface KeyFacts {
   readonly area: string;
@@ -115,7 +160,9 @@ export type SaveProblem =
   /** The translation carries a claim word the English does not (a new claim). */
   | { readonly code: 'claim.new-claim' }
   /** The claim check could not run: the save is refused (fail closed). */
-  | { readonly code: 'claim.check-unavailable' };
+  | { readonly code: 'claim.check-unavailable' }
+  /** An AI draft with other digits, a lost address or an invisible sign. */
+  | { readonly code: `draft.${DraftErrorCode}` };
 
 export interface SaveJudgement {
   readonly status: 'draft' | 'reviewed' | 'needs-approval';
@@ -157,11 +204,60 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   if (problems.length > 0) return err(problems);
   const sensitive = panel
     ? isSensitivePanelKey(input.key)
-    : isLegalKey(input.key) || inEnglish || inText;
+    : isLegalKey(input.key) || needsTwoPeople(input.key) || inEnglish || inText;
   return ok({
     status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
     sensitive,
   });
+}
+
+/** What becomes of a Reviewed text that may not stay live as it is. */
+export interface TakenBack {
+  readonly status: 'needs-approval' | 'draft';
+  readonly ai: AiSource | null;
+}
+
+/**
+ * Judges a Reviewed text again with the claim words of the running release (ADR-0068 decision 1); null
+ * when it may stay live. A claim that the English does not make takes it back whoever approved it: a
+ * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
+ * stays when it has one, but an AI text of a key that now needs two people, or that only people
+ * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
+ * ({@link hasNewClaim}). Throws when the claim check cannot run, so nothing counts as judged.
+ */
+export function judgeReviewed(
+  key: { readonly key: string; readonly kind: KeyKind; readonly english: string },
+  row: {
+    readonly language: string;
+    readonly text: string;
+    readonly ai: AiSource | null;
+    readonly approvedByAccountId: string | null;
+  },
+): TakenBack | null {
+  if (isPanelKind(key.kind)) return null;
+  const inEnglish = hasClaimWord(key.english);
+  const inText = hasClaimWordIn(row.language, row.text);
+  const newClaim = inText && !inEnglish;
+  if (row.ai !== null) {
+    if (!newClaim && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    const doubts = new Set<DraftDoubt>([
+      ...row.ai.doubts,
+      ...(newClaim ? ['new-claim' as const] : []),
+    ]);
+    return { status: 'draft', ai: { ...row.ai, doubts: [...doubts] } };
+  }
+  const sensitive = inEnglish || inText || isLegalKey(key.key) || needsTwoPeople(key.key);
+  const stays = !sensitive || (!newClaim && row.approvedByAccountId !== null);
+  return stays ? null : { status: 'needs-approval', ai: null };
+}
+
+/** Whether the English claims something: a certificate, an allergen, a diet. True when the check cannot run. */
+export function englishClaims(english: string): boolean {
+  try {
+    return hasClaimWord(english);
+  } catch {
+    return true;
+  }
 }
 
 /**

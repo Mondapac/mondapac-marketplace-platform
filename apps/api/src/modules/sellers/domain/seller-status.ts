@@ -78,7 +78,12 @@ export interface OnboardingStep {
   // No route: the pages belong to the frontend (ux 8.2); the client maps the title key to its page.
 }
 
-const BUSINESS_PARTS: readonly DraftPart[] = ['storeName', 'businessName', 'phone'];
+const BUSINESS_PARTS: readonly DraftPart[] = [
+  'storeName',
+  'businessName',
+  'phone',
+  'taxRegistration',
+];
 const ACTIVITY_PARTS: readonly DraftPart[] = ['activity'];
 const ADDRESS_PARTS: readonly DraftPart[] = ['address', 'timezone'];
 

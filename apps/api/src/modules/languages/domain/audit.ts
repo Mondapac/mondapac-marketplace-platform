@@ -1,7 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
 import { LEGAL_PAGES } from './publish-gate';
-import { KEY_KINDS, TRANSLATION_STATUSES } from './translation';
+import { AUTHOR_KINDS, KEY_KINDS, TRANSLATION_STATUSES } from './translation';
 import { LANGUAGE_SURFACES, PANEL_SURFACES } from './surfaces';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
@@ -42,7 +42,8 @@ export const MarketLanguageStateChanged = defineAuditAction({
 export const TRANSLATION_TARGET = 'languages.translation';
 
 /**
- * A translator saved a text (a Draft, a Reviewed text, or one that now waits for a second person).
+ * A translator saved a text (a Draft, a Reviewed text, or one that now waits for a second person), or
+ * brought in an AI draft (`author` is `ai`; its model and run are on the revision row).
  * The text and the key are on the revision row, not in the audit row (ADR-0009: no free text).
  */
 export const TranslationSaved = defineAuditAction({
@@ -55,10 +56,11 @@ export const TranslationSaved = defineAuditAction({
     status: auditField.enumOf(TRANSLATION_STATUSES),
     sensitive: auditField.boolean(),
     version: auditField.integer(),
+    author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
   },
 });
 
-/** A second person approved a sensitive text; it reaches buyers. */
+/** A second person approved a sensitive text, or one person an AI draft (`author`); it reaches its readers. */
 export const TranslationApproved = defineAuditAction({
   action: 'languages.translation.approved',
   targetType: TRANSLATION_TARGET,
@@ -69,6 +71,42 @@ export const TranslationApproved = defineAuditAction({
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     status: auditField.enumOf(TRANSLATION_STATUSES),
     version: auditField.integer(),
+    author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
+  },
+});
+
+/**
+ * The claim words of a release found a claim in a Reviewed text, so the system took it back: it waits
+ * for a person again and English is shown. The history has a `rejudge` row of the same version.
+ */
+export const TranslationTakenBack = defineAuditAction({
+  action: 'languages.translation.taken-back',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  before: { status: auditField.enumOf(TRANSLATION_STATUSES) },
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
+    version: auditField.integer(),
+    author: auditField.enumOf(AUTHOR_KINDS),
+  },
+});
+
+/**
+ * A person approved AI drafts of one panel area together, after reading `sample` of them. One row per unit
+ * of work; every text has its own `approve` row in the history. The area's name is free text and not here.
+ */
+export const TranslationsApprovedInBulk = defineAuditAction({
+  action: 'languages.translations.approved-in-bulk',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    kind: auditField.enumOf(KEY_KINDS),
+    approved: auditField.integer(),
+    sample: auditField.integer(),
   },
 });
 
@@ -105,6 +143,7 @@ export const TranslationsImported = defineAuditAction({
     saved: auditField.integer(),
     refused: auditField.integer(),
     asDraft: auditField.boolean(),
+    author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
   },
 });
 
@@ -218,6 +257,8 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageStateChanged,
   TranslationSaved,
   TranslationApproved,
+  TranslationTakenBack,
+  TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,
   LanguagePreviewStarted,

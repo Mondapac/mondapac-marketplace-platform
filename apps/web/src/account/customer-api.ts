@@ -373,9 +373,19 @@ export interface CodeSent {
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
 
-/** `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address. */
-export function startEmailCode(email: string): Promise<ApiResult<CodeSent>> {
-  return call('POST', 'identity/customer/email-code', { email }, (json) =>
+/** Where on the site a code is asked for: the API's closed list. The popup has its own share of codes. */
+export type EmailCodeSource = 'popup' | 'cart' | 'checkout' | 'follow' | 'other';
+
+/**
+ * `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address,
+ * also when no code could go: the screen must not promise one.
+ */
+export function startEmailCode(
+  email: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<CodeSent>> {
+  const body = source === undefined ? { email } : { email, source };
+  return call('POST', 'identity/customer/email-code', body, (json) =>
     json.code === 'email-code.sent'
       ? {
           expiresInSeconds: seconds(json.expiresInSeconds, 300),

@@ -4,6 +4,7 @@ import {
   judgeDraft,
   planJob,
   readingId,
+  recheckDraft,
   splitByWords,
   type JobText,
   type JudgeContext,
@@ -91,6 +92,15 @@ describe('planJob', () => {
       { term: 'Cart', note: 'Where goods are collected.', use: 'سبد خرید' },
     ]);
     expect(glossaryFor([], GLOSSARY)).toEqual([]);
+  });
+
+  it('gives the word for a certificate type only where a person has chosen one', () => {
+    const texts = [key('home.lead', 'Meat from halal-certified shops')];
+    expect(planJob(texts, GLOSSARY).texts[0]?.terms).toEqual([]);
+    const chosen: Glossary = { ...GLOSSARY, entries: { ...GLOSSARY.entries, Halal: ['حلال'] } };
+    expect(glossaryFor(planJob(texts, chosen).texts, chosen)).toMatchObject([
+      { term: 'Halal', use: 'حلال' },
+    ]);
   });
 });
 
@@ -187,5 +197,28 @@ describe('judgeDraft', () => {
   it('needs no second reading of a copied text', () => {
     const copied: JobText = { ...TEXT, english: '/help' };
     expect(judgeDraft(copied, '/help', CONTEXT).rows[0]?.doubts).toEqual([]);
+  });
+});
+
+describe('recheckDraft', () => {
+  it('leaves a text with open braces to the message check', () => {
+    expect(
+      recheckDraft({ language: 'fa', english: 'Pay {amount}', text: 'پرداخت {amount' }),
+    ).toEqual({
+      errors: [],
+      doubts: [],
+    });
+  });
+
+  const recheck = (english: string, text: string) =>
+    recheckDraft({ language: 'fa', english, text });
+
+  it('finds the errors and the doubts again that need no glossary', () => {
+    expect(recheck('Read /help', 'بخوانید').errors).toEqual(['link-changed']);
+    expect(recheck('Halal goods', 'کالای حلال').doubts).toEqual(['certificate-name']);
+  });
+
+  it('says nothing about names that stay in English', () => {
+    expect(recheck('Pay with Stripe', 'پرداخت با Stripe')).toEqual({ errors: [], doubts: [] });
   });
 });

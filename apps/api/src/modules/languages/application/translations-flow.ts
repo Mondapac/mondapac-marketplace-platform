@@ -1,17 +1,21 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { areaOf, fingerprintOf, KEY_PATTERN } from '@mondapac/translation-kit';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { areaOf, fingerprintOf, isHumanOnlyText, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
-import { surfaceOfKey } from '../domain/surfaces';
+import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import { allowsKind, allowsLanguage } from '../domain/translator-scope';
+import type { AiDraftMarks } from '../domain/translation-list';
 import {
   EMPTY_PLAN,
   hasNewClaim,
+  isAiDraft,
   judgeSave,
   keyFacts,
   MAX_PAGE_KEYS_READ,
+  needsTwoPeople,
+  sameWords,
   MAX_PAGE_PREFIXES_READ,
   MAX_PAGE_TEXT_LENGTH,
   MAX_PAGE_TEXTS,
@@ -21,6 +25,7 @@ import {
   planPageSync,
   SITE_KINDS,
   TRANSLATION_LIST_STATUSES,
+  type AiSource,
   type KeyKind,
   type KeySyncPlan,
   type SaveProblem,
@@ -60,6 +65,10 @@ export type TranslationsFailure =
   | { readonly code: 'translations.not-awaiting-approval' }
   /** The approver wrote the text: a second person must approve it. */
   | { readonly code: 'translations.own-text' }
+  /** The words of an AI draft that nobody approved, saved as a person's own: approve it instead. */
+  | { readonly code: 'translations.ai-draft' }
+  /** An AI draft of a text that only people translate (ADR-0019 R10). */
+  | { readonly code: 'translations.human-only' }
   | { readonly code: 'access.unavailable' };
 
 // ---- input checks --------------------------------------------------------------------------
@@ -113,8 +122,10 @@ export interface TranslationRowView {
   readonly updatedAt: Temporal.Instant | null;
   /** The translation was saved by the asking admin. */
   readonly mine: boolean;
-  /** Needs a second person and the asking admin did not write it. */
+  /** Needs a second person and the asking admin did not write it; or is an AI draft. */
   readonly approvableByYou: boolean;
+  /** The marks of an AI draft that waits for its approver; null for every other text. */
+  readonly aiDraft: AiDraftMarks | null;
   /** A panel text with a claim word that its English does not have (a warning, not a refusal). */
   readonly newClaim: boolean;
 }
@@ -137,7 +148,12 @@ function rowOf(
     updatedAt: row?.updatedAt ?? null,
     mine: row !== undefined && row.authorAccountId === adminId,
     approvableByYou:
-      row !== undefined && row.status === 'needs-approval' && row.authorAccountId !== adminId,
+      row !== undefined &&
+      (isAiDraft(row) || (row.status === 'needs-approval' && row.authorAccountId !== adminId)),
+    aiDraft:
+      row !== undefined && row.ai !== null && isAiDraft(row)
+        ? { doubts: row.ai.doubts, note: row.ai.note }
+        : null,
     newClaim: hasNewClaim({
       language,
       kind: key.kind,
@@ -151,6 +167,24 @@ function rowOf(
 export interface SaveTarget {
   readonly language: string;
   readonly plurals: readonly string[];
+}
+
+/**
+ * Notes a save or an approval for the readers of a surface. This node judged the text with its own claim
+ * words. When a newer release judges the texts, or has done so (this node is of the release before, or
+ * came back with a rollback), that no longer covers all of them, and the publish gate waits for a new run.
+ */
+export async function noteTextChange(
+  deps: TranslationsDependencies,
+  market: MarketContext,
+  language: string,
+  surface: LanguageSurface,
+  now: Temporal.Instant,
+): Promise<void> {
+  await deps.translations.noteChange(market, language, surface, now, CATALOGUE_BATCH_WINDOW_MS);
+  if (surface === 'site') {
+    await deps.translations.noteOlderSave(market, deps.manifest.current().release);
+  }
 }
 
 /**
@@ -171,12 +205,30 @@ export async function writeText(
     readonly asDraft: boolean;
     readonly expectedVersion: number;
     readonly noteChange?: boolean;
+    /** The text is an AI draft: it is always saved as a Draft, and nobody is its author. */
+    readonly ai?: AiSource;
   },
   now: Temporal.Instant,
 ): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
   if ((existing?.version ?? 0) !== request.expectedVersion) {
     return err({ code: 'translations.conflict' });
   }
+  const ai = request.ai ?? null;
+  const authorAccountId = ai === null ? adminId : null;
+  // The words of an AI draft saved again are no edit: that makes nobody the author and lets nothing go
+  // live (ADR-0068 decision 5). Once the English changed there is no draft to approve any more, and the
+  // person who says that the words still fit becomes their author.
+  if (
+    ai === null &&
+    existing !== null &&
+    isAiDraft(existing) &&
+    // Nobody can approve the draft of a text that only people translate: a person writes it, in any words.
+    !isHumanOnlyText(key) &&
+    sameWords(existing.text, request.text)
+  ) {
+    return err({ code: 'translations.ai-draft' });
+  }
+  if (ai !== null && isHumanOnlyText(key)) return err({ code: 'translations.human-only' });
   const judged = judgeSave({
     language: target.language,
     key: key.key,
@@ -184,7 +236,7 @@ export async function writeText(
     english: key.english,
     text: request.text,
     pluralCategories: target.plurals,
-    asDraft: request.asDraft,
+    asDraft: request.asDraft || ai !== null,
   });
   if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
   // The checks above judged the text against this English; a sync may have moved it since.
@@ -204,7 +256,8 @@ export async function writeText(
     status: judged.value.status,
     englishFingerprint: key.fingerprint,
     changedAt: now,
-    changedBy: adminId,
+    changedBy: authorAccountId,
+    ai,
   };
   const record: TranslationRecord = {
     id,
@@ -215,7 +268,8 @@ export async function writeText(
     englishFingerprint: key.fingerprint,
     sensitive: judged.value.sensitive,
     version,
-    authorAccountId: adminId,
+    authorAccountId,
+    ai,
     approvedByAccountId: null,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
@@ -232,7 +286,8 @@ export async function writeText(
             status: record.status,
             englishFingerprint: record.englishFingerprint,
             sensitive: record.sensitive,
-            authorAccountId: adminId,
+            authorAccountId,
+            ai,
             approvedByAccountId: null,
             at: now,
           },
@@ -247,17 +302,12 @@ export async function writeText(
         status: record.status,
         sensitive: record.sensitive,
         version,
+        author: ai === null ? 'person' : 'ai',
       },
     }),
   );
   if (request.noteChange !== false) {
-    await deps.translations.noteChange(
-      context.market,
-      target.language,
-      surfaceOfKey(key.key),
-      now,
-      CATALOGUE_BATCH_WINDOW_MS,
-    );
+    await noteTextChange(deps, context.market, target.language, surfaceOfKey(key.key), now);
   }
   return ok({ row: rowOf(target.language, key, record, adminId) });
 }
@@ -336,10 +386,15 @@ export async function approveTranslation(
     const existing = await deps.translations.find(context.market, target.language, target.key);
     if (existing === null) return err({ code: 'translations.key-not-found' });
     if (existing.version !== seen) return err({ code: 'translations.conflict' });
-    if (existing.status !== 'needs-approval' || existing.englishFingerprint !== key.fingerprint) {
+    const waits = existing.status === 'needs-approval' || isAiDraft(existing);
+    if (!waits || existing.englishFingerprint !== key.fingerprint) {
       return err({ code: 'translations.not-awaiting-approval' });
     }
     if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
+    // The key may have joined the list after the draft came in.
+    if (existing.ai !== null && isHumanOnlyText(key)) {
+      return err({ code: 'translations.human-only' });
+    }
     // The checks run again: the claim lists or the English rules may have moved since the save.
     const judged = judgeSave({
       language: target.language,
@@ -351,6 +406,15 @@ export async function approveTranslation(
       asDraft: false,
     });
     if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+    // The first of two people takes the AI draft over as its author; somebody else then approves it.
+    const first = existing.ai !== null && needsTwoPeople(key.key);
+    const approved = {
+      status: first ? ('needs-approval' as const) : ('reviewed' as const),
+      sensitive: judged.value.sensitive,
+      authorAccountId: first ? adminId : existing.authorAccountId,
+      ai: first ? null : existing.ai,
+      approvedByAccountId: first ? null : adminId,
+    };
     const version = existing.version + 1;
     const revision: TranslationRevision = {
       id: deps.ids.next<'TranslationRevision'>(),
@@ -360,10 +424,11 @@ export async function approveTranslation(
       version,
       action: 'approve',
       text: existing.text,
-      status: 'reviewed',
+      status: approved.status,
       englishFingerprint: existing.englishFingerprint,
       changedAt: now,
       changedBy: adminId,
+      ai: null,
     };
     const changed = await deps.translations.update(
       context.market,
@@ -371,11 +436,8 @@ export async function approveTranslation(
         id: existing.id,
         expectedVersion: existing.version,
         text: existing.text,
-        status: 'reviewed',
         englishFingerprint: existing.englishFingerprint,
-        sensitive: existing.sensitive,
-        authorAccountId: existing.authorAccountId,
-        approvedByAccountId: adminId,
+        ...approved,
         at: now,
       },
       revision,
@@ -384,26 +446,21 @@ export async function approveTranslation(
     await deps.audit.record(
       context,
       TranslationApproved.entry(existing.id, {
-        before: { status: 'needs-approval' },
+        before: { status: existing.status },
         after: {
           language: target.language as SupportedLanguageCode,
-          status: 'reviewed',
+          status: approved.status,
           version,
+          author: existing.ai === null ? 'person' : 'ai',
         },
       }),
     );
-    await deps.translations.noteChange(
-      context.market,
-      target.language,
-      surfaceOfKey(key.key),
-      now,
-      CATALOGUE_BATCH_WINDOW_MS,
-    );
+    await noteTextChange(deps, context.market, target.language, surfaceOfKey(key.key), now);
     return ok({
       row: rowOf(
         target.language,
         key,
-        { ...existing, status: 'reviewed', version, approvedByAccountId: adminId, updatedAt: now },
+        { ...existing, ...approved, version, updatedAt: now },
         adminId,
       ),
     });
@@ -453,7 +510,8 @@ export async function listTranslations(
   deps: TranslationsDependencies,
   context: CallContext,
   input: ListTranslationsInput,
-  fixedStatus?: readonly TranslationListStatus[],
+  /** Only what waits for an approver: Needs approval, and the AI drafts. */
+  toApprove = false,
 ): Promise<Result<TranslationListView, TranslationsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
@@ -502,7 +560,7 @@ export async function listTranslations(
     fields.push({ path: 'pageSize', code: 'value' });
   }
   if (fields.length > 0 || entry === null) return err({ code: 'validation.failed', fields });
-  if (fixedStatus !== undefined) statuses = fixedStatus;
+  if (toApprove) statuses = ['needs-approval'];
 
   const search = typeof input.search === 'string' ? input.search.trim() : '';
   const size = pageSize as number;
@@ -519,6 +577,7 @@ export async function listTranslations(
           viewer: adminId,
           kinds,
           statuses,
+          aiDrafts: toApprove,
           area: typeof input.area === 'string' ? input.area : null,
           mine: input.mine === true,
           search: search === '' ? null : search,

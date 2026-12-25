@@ -122,9 +122,9 @@ unit that writes; naming the points asks for none.
 ## Points into rewards (PR 6.3)
 
 `loyalty` takes the points and gives them back; the reward is made by the module that owns it. Open only
-with both switches of "When points are given". Store credit (wallet), a coupon and a free delivery
-(promotions, "Coupons made from points" in its notes) can be made. A kind whose module is not bound, today
-a month of a plan (memberships), answers NOT_AVAILABLE and takes no points.
+with both switches of "When points are given". Every kind can be made: store credit (wallet), a coupon and
+a free delivery (promotions, "Coupons made from points" in its notes) and months of a plan (memberships). A
+kind whose module is not bound answers NOT_AVAILABLE and takes no points.
 
 1. **The request** (`POST loyalty/redemptions`, `application/redeem-flow.ts`). The buyer sends the reward,
    the version whose price was shown, and a `requestKey` per press. Under the lock of the account: the
@@ -175,6 +175,11 @@ module of its own, like `LoyaltyCreditRewardModule`. Store credit is promo credi
 with the reason `points-reward` and the key `points-reward:<redemption>`; its limits and its end are the
 wallet's. ADR-0066 is about spending credit, so it does not ask for a code here; spending this credit
 does.
+
+**Months of a plan** (`LoyaltyPlanRewardModule`) are given by memberships; who is offered them and what
+stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a level taken with points".
+During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
+month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
 **ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
 `gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding

@@ -67,6 +67,9 @@ import {
   AdminLanguagePreviewController,
   PublicLanguagePreviewController,
 } from './presentation/preview.controller';
+import { ApproveAiDrafts } from './application/use-cases/approve-ai-drafts.use-case';
+import { ListAiDraftParts } from './application/use-cases/list-ai-draft-parts.use-case';
+import { SampleAiDrafts } from './application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
 import { ExportTranslations } from './application/use-cases/export-translations.use-case';
 import { ImportTranslations } from './application/use-cases/import-translations.use-case';
@@ -202,6 +205,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['fixedLists', FIXED_LISTS_READER],
   ['buyers', BUYER_LANGUAGE_COUNTER],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -370,6 +374,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ExportTranslations,
       ImportTranslations,
       ApproveTranslation,
+      ListAiDraftParts,
+      SampleAiDrafts,
+      ApproveAiDrafts,
       ListTranslations,
       ListTranslationsToApprove,
       ViewTranslationCoverage,

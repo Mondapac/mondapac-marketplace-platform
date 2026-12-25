@@ -99,6 +99,7 @@ describe.each(MARKETS)(
           throw new Error('not used');
         },
         maxVariantsPerProduct: () => max,
+        maxProductsBeforeApproval: () => 0,
         maxVariantAttributes: () => 2,
         units: () => [],
         maxCategoryDepth: () => depth,

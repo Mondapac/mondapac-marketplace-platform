@@ -305,8 +305,10 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   the same `POST languages/admin/translations/import` as a translator file, so every row passes the
   fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
   or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
+- Since translation plan 2.1 the pack imports every row as an **AI draft** (below), because an AI wrote them: nothing
+  is live until a person approves it. The counts in the next lines are of the first import.
 - Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
-text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+text, draft?]`). A fourth cell says why a row needs care and goes into Details (until plan 2.1 it imported the row as a Draft): `native-review` (26 per language),
   `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
   `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
   "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
@@ -333,8 +335,8 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
   Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
-  a native reader's check of that list, and only in a change that judges every stored row of that language again: claim words are looked at
-  when a row is saved, so rows saved before stay `reviewed` although they hold one.
+  a native reader's check of that list. The worker of that release judges every stored row of the
+  language again (see "Claim words judged again").
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
 - `fil` has three letters. `apps/api/test/language-codes.spec.ts` reads the patterns that stand
@@ -595,6 +597,57 @@ there: the picker and the guest's cookie follow the published list. See
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
   breaks a new rule is refused there and has to be corrected first.
 
+## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)
+- **What it is:** a translation with `author_kind = 'ai'`, a model and a run, no author account, always status
+  `draft`. It is live only after a person approved it: `translations_ai_approved_check` ties `reviewed` to
+  `approved_by_account_id`, whatever the kind of the text. An ordinary draft (`asDraft`) has a person as author.
+- **How it comes in:** only by `POST languages/admin/translations/import` with `aiDrafts: true` and the file of the
+  draft tools ([drafts.md](drafts.md)). The server sets the author kind; the ordinary import refuses such a file by its
+  column names, and this one refuses a translator's file. Marks are read as untrusted: the server adds its own doubts
+  (`recheckDraft`, claim words) and a file can take none away. `human-only` texts and unknown marks are refused.
+- **A person's work wins:** a draft never replaces a text that a person wrote (also when its English changed), nor
+  AI's words that a person approved for the present English (`kept`). A newer draft replaces an older draft.
+- **Who approves:** one person with `languages.translation.approve`, also a sensitive text, because the author is no
+  person. **Two different people** for `consent.`, `cookies.` and `review-policy.` (`TWO_PEOPLE_KEY_PREFIXES`,
+  coordinator, 25 Dec 2026): the first approval takes the text over as that person's and leaves it in Needs approval.
+  A person's own translation of these texts is sensitive too, so it also waits for somebody else. The migration
+  sends the ones that a single person made live back to Needs approval.
+- **Who edits becomes the author:** a changed draft is an ordinary save. The same words saved again are refused
+  (`translations.ai-draft`: approve them instead). When the English changed after the draft came in, there is no
+  draft to approve: a person may save the words again as their own (Enter in the open cell), or a new draft run replaces them.
+- **A translator's file approves nothing:** AI's words in it stay what they are (`unchanged`), and the words of an
+  AI draft that another text replaced since the file was made are refused (`ai-draft`, `earlierAiTexts`).
+- **The history** keeps model and run in each revision of a draft (`changed_by_kind`); the import's audit row says
+  `author: ai` and who uploaded the file. The uploader is responsible for the file: the server cannot prove that
+  a model wrote it, so one person with both permissions could upload their own claim text as a draft and approve it
+  (judged acceptable by Hassan, 25 Dec 2026: the team is small). To look for it, compare the actors of the audit rows
+  `languages.translation.saved` with `author: ai` and `languages.translation.approved` of the same target.
+- **Admin panel:** the drafts stand in the view Needs approval with the badge "AI draft", their doubts and the note
+  of the second reading (plain text, a model wrote it). Filter "AI draft with a doubt". The dialog shows the words
+  before the approval; the bulk Approve leaves AI drafts out. Upload: "What is in the file?" › AI drafts.
+- **Deploy:** the migration when nobody edits languages, then every API and worker node, then the panel. Import no
+  AI file and let nobody translate before the last old node is gone: an old node shows a draft without its
+  marks and would still take a consent, cookie or review-policy text from one person.
+- **Rollback:** the older image can run on the new tables. It takes an AI draft for an ordinary draft: it never
+  shows it to a buyer and cannot approve it, and a save over it fails on `translations_author_check` (nothing is
+  lost or made live). After the first AI import there is no way back but forward: drafts and their history cannot
+  be deleted, and `down.sql` always refuses.
+
+## AI drafts approved together (translation plan 2.1, third part; ADR-0068 decision 5)
+- **What may go together:** AI drafts of one area of one panel (`admin`, `seller`) that are not sensitive and have no
+  doubt. Site, mail and page texts, sensitive texts, a new claim word and every doubtful draft (also
+  `not-compared`) are read one by one. The approval runs every check of the server again and does not trust the stored marks.
+- **How:** `GET languages/admin/translations/ai-draft-parts` (areas and counts), `GET …/ai-draft-sample` (at most
+  1,000 texts, a sample of 20 and a digest), `POST …/approve-ai-drafts` with that digest. The digest names each text
+  at its version, so nobody approves another set than the one the sample came from: any change answers
+  `translations.conflict` and the person reads a new sample. The digest also picks the sample. An area with more
+  than 1,000 is approved in rounds.
+- **The record:** each text has its own `approve` row in the history with the person's account. The audit log gets
+  one row `languages.translations.approved-in-bulk` per 200 texts, with how many were approved and how large the
+  sample of the whole approval was (do not add up the samples).
+- **Permission:** `languages.translation.approve`, within the account's scope. In the panel: "Approve AI drafts…" on
+  Content › Translations. The server cannot know that the person read the sample; the tick is their word.
+
 ## The Languages page with three columns (translation plan 1.7)
 
 - **Settings › Languages** has a column each for Website and emails, Seller panel and Admin panel. A cell shows the
@@ -613,3 +666,31 @@ there: the picker and the guest's cookie follow the published list. See
 - **History** in the list page asks "Where", because each surface has its own history.
 - **Speed**, measured on 25 Dec 2026 on a local stack: 37,528 active texts, 12 languages, every text translated
   (450,336 rows). `language-surfaces` took about 0.55 s, the whole page about 0.7 s, a panel tab about 0.3 s.
+
+## Claim words judged again (translation plan 0.7, ADR-0068 decision 1)
+- **Why:** claim words are looked at when a text is saved or approved. A longer list, or a language whose
+  `claimWordsCovered` turns `true`, says nothing about the texts that are live already.
+- **What it does** (`application/claim-rejudge-flow.ts`): after every key sync, so at each worker start and daily, every
+  Reviewed text of the site, its mails and its pages is judged again in each covered language, also one
+  that the Market has removed. A text goes back when it is sensitive now and has no approver, or when it makes a
+  claim that its English does not make, whoever approved it (`judgeReviewed`). English is shown meanwhile.
+  - A person's text becomes Needs approval. With a new claim it cannot be approved as it stands: it has to be written
+    again, as with a new save.
+  - An AI text that one person had approved becomes a draft again: with a new claim (doubt `new-claim`), and when
+    its key has joined the texts that need two people or that only people translate.
+  - Panel texts stay: there a new claim word is a warning that the list works out each time.
+- **The record:** a history row `rejudge` by `system`, an audit row `languages.translation.taken-back`, and the log line
+  `languages.stored-claims-judged` with the counts. A claim in a legal page that goes back also voids its lawyer's sign-off.
+- **The publish gate waits:** "Claim words" is done only when the running release has judged every text
+  (`translation_release.claims_release`). So it is open for a moment after each deployment, and stays open when
+  the job fails. A save or an approval on a node of an older release takes the note back, so the gate closes until the
+  next run; one during a run makes that run start again (`older_saves`), and after three
+  such runs the log warns `languages.stored-claims-not-noted`. A language that is published stays published.
+- **To turn a language on:** the native reader's check (claim-words.md), the flag in
+  `domain/supported-languages.ts`, the generator. Nothing else: the worker of that release does the judging.
+- **Deploy:** migration `20261225186000`, then API and worker. A node of the release before judges a save with its own
+  lists, so when the last old node is gone, restart one worker (as for the key sync). Do it before a
+  language is published for the first time after a change of the lists.
+- **Rollback:** the older image runs on the new column and rows. An image from before 0.7 does not take the note
+  back: before the newer image runs again, `UPDATE languages.translation_release SET claims_release = NULL`. `down.sql` refuses once a text was taken back,
+  because the history is never deleted.

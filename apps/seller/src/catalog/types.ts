@@ -300,6 +300,14 @@ export interface ProductOptions {
   /** The categories a product may be filed under, as `form.categories` of a product read. */
   readonly categories: readonly FormCategory[];
   readonly sellerCanCreateProduct: boolean;
+  /** Set while the seller may prepare products before its approval (ADR-0071); else null. */
+  readonly beforeApproval?: BeforeApproval | null;
+}
+
+/** How many products a waiting seller holds and how many it may prepare. */
+export interface BeforeApproval {
+  readonly products: number;
+  readonly maxProducts: number;
 }
 
 /** `POST catalog/seller/products`: the new draft product and its draft Offer. */

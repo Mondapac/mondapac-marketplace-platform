@@ -7,6 +7,7 @@ import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/inf
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
+import { insertCommissionTaxRows } from './commission-tax-rows';
 import {
   createPersistence,
   marketOf,
@@ -67,7 +68,7 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
   const reversal = (
     base: LedgerEntry,
     kind: LedgerEntry['kind'],
-    sourceId: Id<'Refund'>,
+    sourceId: Id<'Refund'> | null,
     amount: bigint,
     orderLineId: Id<'OrderLine'> | null,
     rate: { rateBps: number; baseAmount: bigint } | null = null,
@@ -489,6 +490,129 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
     expect(await insert('refund-cashback-seller', { line: true, amount: 5 })).toBe(CHECK);
     expect(await insert('refund-cashback-seller', { amount: 0 })).toBe(CHECK);
     expect(await insert('refund-cashback-seller', { amount: 5, rate: 1500, base: 40 })).toBe(CHECK);
+  });
+
+  it('checks the tax on the commission: its own rate limit, its source, line, base and zero', async () => {
+    const insert = (
+      kind: string,
+      o: Partial<Record<'line' | 'source' | 'rate' | 'base' | 'amount', unknown>>,
+    ) =>
+      code_(
+        sql.query(
+          `INSERT INTO commission_payouts.ledger_entries (id, market_id, tenant_id, seller_id, order_id, seller_order_id, order_line_id, kind, amount, currency, rate_bps, base_amount, source_id, occurred_at, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now(), now())`,
+          [
+            ids.next(),
+            market.marketId,
+            market.tenantId,
+            ids.next(),
+            ids.next(),
+            ids.next(),
+            o.line === undefined ? ids.next() : o.line,
+            kind,
+            o.amount ?? 15,
+            currency,
+            o.rate === undefined ? 1000 : o.rate,
+            o.base === undefined ? 150 : o.base,
+            o.source ?? null,
+          ],
+        ),
+      );
+    for (const [kind, right, wrong] of [
+      ['commission-tax', null, ids.next()],
+      ['refund-commission-tax', ids.next(), null],
+    ] as const) {
+      expect(await insert(kind, { source: right })).toBe('allowed');
+      expect(await insert(kind, { source: wrong })).toBe(CHECK);
+      expect(await insert(kind, { source: right, line: null })).toBe(CHECK);
+      // The tax rate is not held to the commission's 30 %, but to tax's own 50 %.
+      expect(await insert(kind, { source: right, rate: 5000, amount: 75 })).toBe('allowed');
+      expect(await insert(kind, { source: right, rate: 5001 })).toBe(CHECK);
+      expect(await insert(kind, { source: right, rate: -1 })).toBe(CHECK);
+      expect(await insert(kind, { source: right, rate: null })).toBe(CHECK);
+      expect(await insert(kind, { source: right, base: null })).toBe(CHECK);
+      expect(await insert(kind, { source: right, amount: 151 })).toBe(CHECK);
+      expect(await insert(kind, { source: right, amount: -1 })).toBe(CHECK);
+      expect(await insert(kind, { source: right, amount: 0 })).toBe('allowed');
+    }
+    // Neither a saving nor a reward is ever on a tax row.
+    for (const [columns, constraint] of [
+      ['standard_rate_bps, saved_amount', 'ledger_entries_exclusive_saving_check'],
+      ['reward_amount', 'ledger_entries_reward_check'],
+    ] as const) {
+      const extra = columns.split(', ').map(() => '1000');
+      await expect(
+        sql.query(
+          `INSERT INTO commission_payouts.ledger_entries (id, market_id, tenant_id, seller_id, order_id, seller_order_id, order_line_id, kind, amount, currency, rate_bps, base_amount, occurred_at, recorded_at, ${columns})
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'commission-tax', 1, $8, 1000, 100000, now(), now(), ${extra.join(', ')})`,
+          [
+            ids.next(),
+            market.marketId,
+            market.tenantId,
+            ids.next(),
+            ids.next(),
+            ids.next(),
+            ids.next(),
+            currency,
+          ],
+        ),
+      ).rejects.toMatchObject({ code: CHECK, constraint });
+    }
+    // The commission's own limit did not move.
+    expect(await insert('commission', { rate: 3001 })).toBe(CHECK);
+    expect(await insert('commission', { rate: 3000 })).toBe('allowed');
+    const unvalidated = await sql.query(
+      `SELECT conname FROM pg_constraint
+        WHERE NOT convalidated AND conrelid IN ('commission_payouts.ledger_entries'::regclass,
+          'reporting.ledger_entries'::regclass, 'reporting.daily_ledger'::regclass)`,
+    );
+    expect(unvalidated.rows).toEqual([]);
+  });
+
+  it('reads the tax on the commission in the sums and lists, and writes none itself', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const paid = factOf(sellerId);
+    await value(market, () => ledger.append(market, paid));
+    const before = totalsOf(
+      Object.fromEntries(
+        (await value(market, () => ledger.sums(market, sellerId))).map((s) => [s.kind, s.amount]),
+      ),
+    );
+    expect(before).toMatchObject({ commissionTax: 0n, refundedCommissionTax: 0n });
+    const tax = reversal(paid[1]!, 'commission-tax', null, 15n, paid[1]!.orderLineId, {
+      rateBps: 1000,
+      baseAmount: 150n,
+    });
+    const back = reversal(
+      paid[1]!,
+      'refund-commission-tax',
+      ids.next<'Refund'>(),
+      5n,
+      paid[1]!.orderLineId,
+      { rateBps: 1000, baseAmount: 50n },
+    );
+    for (const row of [tax, back]) {
+      await expect(value(market, () => ledger.append(market, [row]))).rejects.toThrow(RangeError);
+    }
+    await insertCommissionTaxRows(sql, market, [tax, back]);
+    // One row per fact, as every kind: the same line again is a duplicate.
+    expect(
+      await code_(
+        insertCommissionTaxRows(sql, market, [{ ...tax, id: ids.next<'LedgerEntry'>() }]),
+      ),
+    ).toBe('23505');
+    const sums = await value(market, () => ledger.sums(market, sellerId));
+    expect(totalsOf(Object.fromEntries(sums.map((s) => [s.kind, s.amount])))).toEqual({
+      ...before,
+      commissionTax: 15n,
+      refundedCommissionTax: 5n,
+      balance: before.balance - 10n,
+    });
+    const listed = await value(market, () =>
+      ledger.list(market, sellerId, { limit: 10, after: null }),
+    );
+    expect(listed.find((row) => row.kind === 'commission-tax')).toEqual(tax);
+    expect(listed.find((row) => row.kind === 'refund-commission-tax')).toEqual(back);
   });
 
   it("appends a seller's cashback once per credit and sums it as a debit", async () => {

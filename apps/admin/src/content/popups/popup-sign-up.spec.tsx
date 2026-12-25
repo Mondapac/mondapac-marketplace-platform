@@ -1,0 +1,277 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../../messages/en.json';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi, type ApiFailure } from '../../api/client.ts';
+import { messageOf } from './popup-commands.ts';
+import { PopupEditor } from './popup-editor.tsx';
+import { formOf, mapProblems, requestOf, validate } from './popup-form.ts';
+import { PopupNew } from './popup-new.tsx';
+import { PopupReviewDialog } from './popup-review-dialog.tsx';
+import type { PopupDetail, PopupVersion } from './popup-types.ts';
+
+// The sign-up form as a popup (guest sign-up PR 1.1): its own sections, no offer, guests only, a
+// page of the visit it opens from, and maybe no end date.
+
+const call = vi.mocked(callApi);
+const ZONE = 'Australia/Brisbane';
+const NO_END = '9999-12-31T00:00:00Z';
+const gates = { edit: true, pause: true, approve: true };
+
+const version = (patch: Partial<PopupVersion> = {}): PopupVersion => ({
+  id: 'v2',
+  versionNo: 2,
+  internalName: 'Guest sign-up',
+  format: 'modal',
+  content: {
+    layout: 'sign-up',
+    eyebrow: null,
+    headline: 'Make your next shop easier',
+    body: null,
+    benefits: ['Keep your cart', 'Follow the stores you like'],
+    ctaLabel: null,
+    ctaPath: null,
+    dismissLabel: null,
+    image: null,
+    offer: null,
+  },
+  targeting: {
+    audience: 'guests',
+    holdoutPercent: 50,
+    devices: 'all',
+    areas: [],
+    pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
+  },
+  timing: { trigger: 'page-number', pageNumber: 3, delaySeconds: 5, restDays: 14, maxViews: 3 },
+  priority: 80,
+  startsAt: '2026-12-25T00:00:00Z',
+  endsAt: NO_END,
+  noEnd: true,
+  endsWithOffer: false,
+  createdAt: '2026-12-24T00:00:00Z',
+  approvedAt: null,
+  ...patch,
+});
+const detail = (patch: Partial<PopupDetail> = {}): PopupDetail => ({
+  id: 'p1',
+  format: 'modal',
+  internalName: 'Guest sign-up',
+  status: 'pending',
+  startsAt: '2026-12-25T00:00:00Z',
+  endsAt: NO_END,
+  noEnd: true,
+  priority: 80,
+  hasDraft: true,
+  updatedAt: '2026-12-24T00:00:00Z',
+  attention: [],
+  draft: version(),
+  live: null,
+  blockedFields: [],
+  pending: true,
+  offers: {},
+  submittedBy: null,
+  ownDraft: false,
+  versions: [],
+  ...patch,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'network' } } as never);
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const show = (node: ReactElement) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone={ZONE}>
+      {node}
+    </NextIntlClientProvider>,
+  );
+const editor = (popup: PopupDetail) =>
+  show(<PopupEditor popup={popup} gates={gates} csrfToken="csrf-1" zone={ZONE} />);
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const fill = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const sent = (method: string) => call.mock.calls.find(([each]) => each === method)?.[2];
+
+describe('a sign-up form in the editor', () => {
+  it('starts from its template, filled, and is saved without an end or an offer', async () => {
+    show(<PopupNew gates={gates} csrfToken="csrf-1" zone={ZONE} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Top bar' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Guest sign-up' }).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Popup window' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Guest sign-up' }));
+    press('Continue');
+
+    expect(screen.getByText(/Popup window, sign-up form/u)).toBeTruthy();
+    expect(screen.getByText('The buyer site does not show sign-up forms yet')).toBeTruthy();
+    // The site has its own button, and there is no picture, small line or offer to choose.
+    for (const label of ['Button label', 'Small line above the headline', 'Upload a picture']) {
+      expect(screen.queryByLabelText(new RegExp(`^${label}`, 'u'))).toBeNull();
+    }
+    expect(screen.getByText('A sign-up form has no offer.')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'After a few seconds' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'End with the offer' })).toBeNull();
+    expect(screen.getByText('Only guests see it: people who are not logged in.')).toBeTruthy();
+    expect(screen.getByText(/Only guests see it, and 50% of them never do\./u)).toBeTruthy();
+
+    press('Save to draft');
+    await waitFor(() => expect(sent('POST')).toBeDefined());
+    expect(sent('POST')).toMatchObject({
+      format: 'modal',
+      internalName: 'Guest sign-up',
+      content: {
+        layout: 'sign-up',
+        headline: 'Make your next shop easier',
+        body: null,
+        benefits: [
+          'Keep your cart on all your devices',
+          'Follow the stores you like',
+          'Track orders and buy again quickly',
+        ],
+        dismissLabel: null,
+        offer: null,
+      },
+      targeting: {
+        audience: 'guests',
+        holdoutPercent: 50,
+        pages: [{ scope: 'home' }, { scope: 'category' }, { scope: 'product' }],
+      },
+      timing: {
+        trigger: 'page-number',
+        pageNumber: 3,
+        delaySeconds: 5,
+        restDays: 14,
+        maxViews: 3,
+      },
+      noEnd: true,
+      endsWithOffer: false,
+    });
+    expect(sent('POST')).not.toHaveProperty('endsAt');
+  });
+
+  it('gives it an end date when "No end date" is turned off', async () => {
+    vi.useFakeTimers({ now: new Date('2027-06-01T00:00:00Z'), toFake: ['Date'] });
+    editor(detail());
+    expect(screen.queryByLabelText('Ends')).toBeNull();
+    expect(screen.getByText(/with no end date\./u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /^No end date/u }));
+    // It started long ago, so it starts again now: an end is at most 90 days after the start.
+    expect(screen.getByLabelText<HTMLInputElement>('Starts').value).toBe('2027-06-01T10:00');
+    expect(screen.getByLabelText<HTMLInputElement>('Ends').value).toBe('2027-07-01T10:00');
+    press('Save to draft');
+    await waitFor(() => expect(sent('PUT')).toBeDefined());
+    expect(sent('PUT')).toMatchObject({ endsAt: '2027-07-01T00:00:00.000Z' });
+    expect(sent('PUT')).not.toHaveProperty('noEnd');
+  });
+
+  it('marks what cannot be saved in its own sections', () => {
+    editor(detail());
+    fill(/^Benefit 2/u, 'Keep your cart');
+    fill('Comparison group, in percent', '51');
+    fill('Opens from page number', '1');
+    fill('Delay in seconds', '61');
+    press('Save to draft');
+    expect(screen.getByText('Another benefit already says this.')).toBeTruthy();
+    expect(screen.getAllByText('This number is out of range.')).toHaveLength(3);
+    expect(sent('PUT')).toBeUndefined();
+  });
+
+  it('puts a problem of a sent line on the line it was typed in', () => {
+    const form = { ...formOf(detail(), ZONE), benefits: ['', 'One', 'Two'] };
+    expect(validate(form, ZONE)).toEqual({ fields: {}, rows: {} });
+    expect(requestOf(form, ZONE, false)).toMatchObject({ content: { benefits: ['One', 'Two'] } });
+    expect(
+      mapProblems(form, [
+        { path: 'content.benefits[1]', code: 'length' },
+        { path: 'targeting.holdoutPercent', code: 'range' },
+        { path: 'timing.pageNumber', code: 'range' },
+        { path: 'noEnd', code: 'not-allowed-here' },
+      ]),
+    ).toEqual({
+      fields: {
+        benefit3: 'length',
+        holdoutPercent: 'range',
+        pageNumber: 'range',
+        endsAt: 'not-allowed',
+      },
+      rows: {},
+      other: [],
+    });
+  });
+
+  it('names a blocked word in a benefit once', () => {
+    editor(detail({ blockedFields: ['content.benefits[0]', 'content.benefits[1]'] }));
+    expect(screen.getAllByText('A benefit')).toHaveLength(1);
+  });
+});
+
+describe('a sign-up form in the review', () => {
+  it('compares its own fields and says it has no end', () => {
+    const live = version({
+      id: 'v1',
+      versionNo: 1,
+      timing: {
+        trigger: 'page-number',
+        pageNumber: 2,
+        delaySeconds: 0,
+        restDays: 14,
+        maxViews: 3,
+      },
+      endsAt: '2027-01-24T00:00:00Z',
+      noEnd: false,
+    });
+    show(
+      <PopupReviewDialog
+        open
+        popup={detail({ live })}
+        zone={ZONE}
+        categories={{ rowOf: () => null, pathOf: () => [] } as never}
+        marketId="AU"
+        csrfToken="csrf-1"
+        onClose={() => {}}
+        onDone={() => {}}
+        onStale={() => {}}
+      />,
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/with no end date \(Australia\/Brisbane\)/u)).toBeTruthy();
+    expect(dialog.getByText('From page 2 of the visit, at once')).toBeTruthy();
+    expect(dialog.getByText('From page 3 of the visit, after 5 seconds')).toBeTruthy();
+    expect(dialog.getByText('No end date')).toBeTruthy();
+    // The API would refuse it, so the button is off and says why.
+    expect(dialog.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(dialog.getByText(/cannot be approved before its next update/u)).toBeTruthy();
+  });
+
+  it('says that the site cannot show it yet when an approval is refused for that', () => {
+    const refused = (path: string): ApiFailure => ({
+      status: 409,
+      code: 'storefront.popup-target-not-served',
+      details: { fields: [{ path, code: 'not-served' }] },
+    });
+    expect(messageOf(refused('content.layout'))).toBe('sign-up-not-served');
+    expect(messageOf(refused('targeting.areas[0]'))).toBe('target-not-served');
+  });
+});

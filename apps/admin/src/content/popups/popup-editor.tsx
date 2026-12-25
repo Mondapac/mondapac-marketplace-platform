@@ -50,6 +50,7 @@ import { PopupWhereSection } from './popup-section-where.tsx';
 import { FORM_SECTIONS, sectionStates, type EditorSection } from './popup-sections.ts';
 import {
   ALT_MAX,
+  BENEFIT_MAX,
   BODY_MAX,
   CTA_MAX,
   DESCRIPTION_MAX,
@@ -76,6 +77,9 @@ const MAX: Partial<Record<FormField, number>> = {
   eyebrow: EYEBROW_MAX,
   headline: HEADLINE_MAX,
   body: BODY_MAX,
+  benefit1: BENEFIT_MAX,
+  benefit2: BENEFIT_MAX,
+  benefit3: BENEFIT_MAX,
   ctaLabel: CTA_MAX,
   dismissLabel: CTA_MAX,
   alt: ALT_MAX,
@@ -192,6 +196,7 @@ export function PopupEditor({
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
     }
+    if (field.startsWith('benefit') && code === 'duplicate') return t('error.benefit-duplicate');
     if (field === 'trigger') return t('error.trigger');
     if (field === 'pages' && code === 'count') return t('error.pages-count', { max: MAX_PAGES });
     if (field === 'areas' && code === 'format') return t('error.areas-format');
@@ -410,6 +415,11 @@ export function PopupEditor({
           {t('pending-body')}
         </Banner>
       ) : null}
+      {form.layout === 'sign-up' && !archived ? (
+        <Banner tone="info" title={t('sign-up-later-title')}>
+          {t('sign-up-later-body')}
+        </Banner>
+      ) : null}
       {detail !== null && detail.attention.includes('target-not-served') ? (
         <Banner tone="attention" title={t('not-served-title')}>
           {t('not-served-body')}
@@ -444,7 +454,7 @@ export function PopupEditor({
         </Banner>
       ) : null}
       <BlockedWordsWarning
-        places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
+        places={[...new Set(detail?.blockedFields.map(fieldKeyOf))].map((key) => tblocked(key))}
       />
       {!gates.edit ? <Banner tone="info">{t('read-only')}</Banner> : null}
       {gates.edit && archived ? <Banner tone="info">{t('archived')}</Banner> : null}
@@ -486,14 +496,18 @@ export function PopupEditor({
           />
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
             <EditorCard section="offer" title={t('section.offer')}>
-              <PopupOfferFields
-                offer={form.offer}
-                offers={offers}
-                zone={zone}
-                disabled={!editable}
-                error={errorOf('offer')}
-                onChange={(offer) => change({ offer }, 'offer')}
-              />
+              {form.layout === 'sign-up' ? (
+                <p className="m-0 text-sm text-fg-muted">{t('sign-up-no-offer')}</p>
+              ) : (
+                <PopupOfferFields
+                  offer={form.offer}
+                  offers={offers}
+                  zone={zone}
+                  disabled={!editable}
+                  error={errorOf('offer')}
+                  onChange={(offer) => change({ offer }, 'offer')}
+                />
+              )}
             </EditorCard>
             <PopupWhereSection
               {...section}

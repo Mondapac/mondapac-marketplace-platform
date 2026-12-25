@@ -4,11 +4,13 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import type { MakeRedeemedReward } from '../application/use-cases/make-redeemed-reward.use-case';
 import type { FinishRedemptions } from '../application/use-cases/finish-redemptions.use-case';
 import { RewardRequested } from '../domain/events';
+import type { MembershipsRewardsFacade } from '../../memberships';
 import type { JobContext } from '../../../platform/scheduler/job-registry';
 import { redemptionJobs } from '../presentation/jobs/redemption.jobs';
 import { redemptionSubscriptions } from '../presentation/subscribers/redemption.subscriptions';
 import { FacadeBuyerChecks } from './facade-buyer-checks';
 import { FacadeCreditRewardMaker } from './facade-credit-reward-maker';
+import { FacadePlanRewardMaker } from './facade-plan-reward-maker';
 
 // The edges of turning points into a reward (marketing PR 6.3): the wallet, the checks at the other
 // modules, the event and the job.
@@ -146,6 +148,50 @@ describe.each([
         await expect(answer).rejects.toThrow(/^loyalty: no answer to /);
       }
     });
+  });
+
+  it('asks memberships for the months of a plan, and passes its answer on', async () => {
+    const plan = { kind: 'PLAN', months: 1, freeDeliveriesPerMonth: 1 } as const;
+    const [silver, gold] = [uuid<'MembershipPlan'>(5), uuid<'MembershipPlan'>(6)];
+    const asked: unknown[] = [];
+    let answer: Awaited<ReturnType<MembershipsRewardsFacade['givePlanMonths']>> = ok({
+      sourceId: uuid(7),
+    });
+    const maker = new FacadePlanRewardMaker({
+      ownPlanMonthsOffered: (_context, planIds) => {
+        asked.push(planIds);
+        return Promise.resolve([false, true]);
+      },
+      givePlanMonths: (_context, order) => {
+        asked.push(order);
+        return Promise.resolve(answer);
+      },
+    });
+    const benefits = [silver, gold].map((planId) => ({ ...plan, planId }));
+    expect(await maker.offered(context, benefits)).toEqual([false, true]);
+    const order = {
+      redemptionId: REDEMPTION,
+      accountId: BUYER,
+      currency,
+      benefit: benefits[1]!,
+      requestedAt: T0,
+    };
+    expect(await maker.make(context, order)).toEqual(ok({ madeId: uuid(7) }));
+    expect(asked).toEqual([
+      [silver, gold],
+      {
+        redemptionId: REDEMPTION,
+        accountId: BUYER,
+        planId: gold,
+        months: 1,
+        freeDeliveriesPerMonth: 1,
+        requestedAt: T0,
+      },
+    ]);
+    for (const retry of [true, false]) {
+      answer = err({ retry, code: 'memberships.paused' });
+      expect(await maker.make(context, order)).toEqual(answer);
+    }
   });
 
   it('makes the reward the event names, and fails a delivery or a run that was refused', async () => {

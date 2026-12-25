@@ -1,4 +1,4 @@
-import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -20,17 +20,20 @@ import { ReleaseReferral } from '../../src/modules/promotions/application/use-ca
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { TurnOffReferralProgram } from '../../src/modules/promotions/application/use-cases/turn-off-referral-program.use-case';
 import { ViewMyReferral } from '../../src/modules/promotions/application/use-cases/view-my-referral.use-case';
+import { ViewReferralFigures } from '../../src/modules/promotions/application/use-cases/view-referral-figures.use-case';
 import { ViewReferralProgram } from '../../src/modules/promotions/application/use-cases/view-referral-program.use-case';
 import { PROMOTIONS_EVENTS } from '../../src/modules/promotions/domain/events';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
+import { PrismaDiscountUseReader } from '../../src/modules/promotions/infrastructure/prisma-discount-use.reader';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
+import { PrismaReferralFiguresReader } from '../../src/modules/promotions/infrastructure/prisma-referral-figures.reader';
 import { PrismaReferralListReader } from '../../src/modules/promotions/infrastructure/prisma-referral-list.reader';
 import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
@@ -66,7 +69,13 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../support/test-config';
-import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  modelMap,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import {
   referralProgramOwnerTestDatabaseUrl,
   referralProgramTestDatabaseUrl,
@@ -633,6 +642,101 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
         ),
       ),
     ).toBe(CHECK);
+  });
+
+  it('counts for the dashboard what the Needs review tab holds, of this Market only', async () => {
+    const reader = new PrismaDiscountUseReader(db.service);
+    const queue = async (staleBefore: string, target = market) =>
+      valueOf(
+        db.unitOfWork.run(
+          target,
+          async () => ok(await reader.heldReferrals(target, Temporal.Instant.from(staleBefore))),
+          { readOnly: true },
+        ),
+      );
+    const [LATE, EARLY] = ['2100-01-01T00:00:00Z', '2000-01-01T00:00:00Z'];
+    const other = marketOf(otherMarketOf(code));
+    const [before, elsewhere] = [await queue(LATE), await queue(LATE, other)];
+    await held();
+    const { review } = await valueOf(make(CountReferrals).execute(as('admin'), { query: {} }));
+    const after = await queue(LATE);
+    expect([after.count, after.overdue]).toEqual([review, review]);
+    expect(after.count).toBe(before.count + 1);
+    expect(after.oldestAt).not.toBeNull();
+    expect(await queue(EARLY)).toEqual({ ...after, overdue: 0 });
+    expect(await queue(LATE, other)).toEqual(elsewhere);
+  });
+
+  it('tells the Referrals card the invites, first orders and credits of its days', async () => {
+    // Hours of its own: the clock of this file only goes on, and nothing else happens in them.
+    clock.advance(Temporal.Duration.from({ hours: 48 }));
+    const from = clock.now();
+    const figures = async (over: object = {}, context = as('admin')) =>
+      new ViewReferralFigures(gate, {
+        ...deps,
+        referralFigures: new PrismaReferralFiguresReader(db.service),
+      }).execute(context, {
+        window: { from, to: from.add({ hours: 1 }) },
+        currency,
+        ...over,
+      });
+    await publish();
+    const other = marketOf(otherMarketOf(code));
+    const elsewhere = testCallContext(
+      other,
+      testAuthenticatedActor(other, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'referral-db-person-2',
+    );
+    const heldBefore = (await valueOf(figures())).held;
+    const theirs = await valueOf(figures({}, elsewhere));
+    await friend();
+    await deliver(await friend());
+    await held();
+    const now = { open: true, credits: { count: 1, amount: 700n }, couponUses: [] };
+    // Of three friends one got the reward and one is held: both have a qualifying order.
+    const all = { ...now, invites: 3, firstOrders: 2, held: heldBefore! + 1 };
+    expect(await valueOf(figures())).toEqual(all);
+    expect(await valueOf(figures({ currency: 'XTS' }))).toMatchObject({
+      invites: 3,
+      credits: { count: 0, amount: 0n },
+    });
+    const earlier = { from: from.subtract({ seconds: 1 }), to: from };
+    expect(await valueOf(figures({ window: earlier }))).toMatchObject({ invites: 0 });
+
+    // What joins a trial never counts, nor the credits it only records.
+    await publish({ testMode: true });
+    await deliver(await friend());
+    expect(await valueOf(figures())).toEqual({ ...all, open: false });
+    await publish();
+
+    // Switched off, the past stays and nobody can decide what is held.
+    await valueOf(make(SetPromotionsStatus).execute(as('admin'), { status: 'off' }));
+    expect(await valueOf(figures())).toEqual({ ...all, open: false, held: null });
+    await valueOf(make(SetPromotionsStatus).execute(as('admin'), { status: 'active' }));
+
+    // Nothing made here shows in the other Market.
+    expect(await valueOf(figures({}, elsewhere))).toEqual(theirs);
+    const admin = as('admin');
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+    } as unknown as CallContext;
+    expect(await figures({}, loginAs)).toEqual(err({ code: 'access.denied' }));
+    expect(ViewReferralFigures.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [
+        'commission-payouts.settlement.view',
+        'promotions.promotion.manage',
+        'promotions.referral.view',
+      ],
+    });
+    expect(await figures({}, as('customer'))).toEqual(err({ code: 'access.denied' }));
+    expect(await figures({ currency: 'dollars' })).toEqual(err({ code: 'validation.failed' }));
   });
 
   it('lists, sorts, filters and counts the referrals of one referrer', async () => {

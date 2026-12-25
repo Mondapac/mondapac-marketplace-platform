@@ -60,6 +60,9 @@ import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
+import { REFERRAL_FIGURES_READER } from './application/ports/referral-figures.reader';
+import type { ReferralFiguresDependencies } from './application/referral-figures-flow';
+import { ViewReferralFigures } from './application/use-cases/view-referral-figures.use-case';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
 import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
@@ -176,6 +179,7 @@ import type { CouponFiguresDependencies } from './application/coupon-figures-flo
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
+import { CountReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './application/use-cases/discount-uses-of-orders.use-case';
@@ -413,6 +417,23 @@ function discountUseProvider<U>(
       }),
   };
 }
+
+/** The figures of friends' invites (marketing plan PR 3.10): the shared ports and one reader. */
+const REFERRAL_FIGURES_PROVIDER: FactoryProvider<ViewReferralFigures> = {
+  provide: ViewReferralFigures,
+  inject: [USE_CASE_GATE, REFERRAL_FIGURES_READER, ...PORTS.map(([, token]) => token)],
+  useFactory: (
+    gate: UseCaseGate,
+    reader: ReferralFiguresDependencies['referralFigures'],
+    ...values: unknown[]
+  ) =>
+    new ViewReferralFigures(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as PromotionsDependencies),
+      referralFigures: reader,
+    }),
+};
 
 /** The figures of the coupons (marketing plan PR 1.6): the shared ports, two readers, one probe. */
 function couponFiguresProvider<U>(
@@ -894,10 +915,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(ListRunningDiscounts),
     couponFiguresProvider(ListCodePromotions),
     couponFiguresProvider(ViewCouponFigures),
+    REFERRAL_FIGURES_PROVIDER,
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
+    discountUseProvider(CountReferralsToReview),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
-    // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the two counts.
+    // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the three counts.
     {
       provide: PROMOTIONS_REPORTING_FACADE,
       inject: [
@@ -910,8 +933,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListRunningDiscounts,
         ListCodePromotions,
         ViewCouponFigures,
+        ViewReferralFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
+        CountReferralsToReview,
       ],
       useFactory: (
         sumDiscountCost: SumDiscountCost,
@@ -923,15 +948,27 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         running: ListRunningDiscounts,
         codePromotions: ListCodePromotions,
         coupons: ViewCouponFigures,
+        invites: ViewReferralFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
+        heldReferrals: CountReferralsToReview,
       ) =>
         new PromotionsReportingFacadeImplementation(
           sumDiscountCost,
           cashback,
           referrals,
           referralsGiven,
-          { discountedOrders, usesOfOrders, running, codePromotions, coupons, reviews, budgets },
+          {
+            discountedOrders,
+            usesOfOrders,
+            running,
+            codePromotions,
+            coupons,
+            invites,
+            reviews,
+            budgets,
+            heldReferrals,
+          },
         ),
     },
   ],

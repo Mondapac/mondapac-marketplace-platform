@@ -38,6 +38,8 @@ export interface CatalogMarketPolicy {
   maxCategoryImportRows(market: MarketContext): number;
   /** The largest category tree import file in bytes (C7a; AU 5 MiB). */
   maxCategoryImportBytes(market: MarketContext): number;
+  /** The most products a seller may prepare before it is approved (ADR-0071; AU 20, missing 0). */
+  maxProductsBeforeApproval(market: MarketContext): number;
   /** The most option attributes one product may vary on (attributes A2; AU 2). */
   maxVariantAttributes(market: MarketContext): number;
   /** The units a number-with-unit attribute may offer in this Market, with labels (attributes A3). */

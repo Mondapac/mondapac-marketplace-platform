@@ -172,12 +172,14 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
           englishFingerprint: row.englishFingerprint,
           sensitive: row.sensitive,
           authorAccountId: row.authorAccountId,
+          ai: row.ai,
           approvedByAccountId: REVIEWER,
           at: T0,
         },
         {
           id: id<'TranslationRevision'>(0x900 + key.length),
           translationId: row.id,
+          ai: null,
           language: 'fa',
           key,
           version: row.version + 1,
@@ -232,6 +234,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       },
       buyers: { count: () => Promise.resolve(buyers) },
       defaults,
+      manifest: { current: () => manifest },
       audit,
       ids,
       clock,
@@ -294,6 +297,18 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(audit.rows.map((row) => row.action)).toEqual(
       expect.arrayContaining(['languages.legal-sign-off.added', 'languages.native-review.signed']),
     );
+  });
+
+  it('waits for the running release to judge the stored texts with its claim words', async () => {
+    const claimWords = async () => ok(await view()).checks[3]?.done;
+    expect(await claimWords()).toBe(true);
+    manifest = manifestOf(200, SITE);
+    expect(await claimWords()).toBe(false);
+    ok(await sync());
+    expect(await claimWords()).toBe(true);
+    // A node of the release before may still answer beside the new one.
+    manifest = manifestOf(100, SITE);
+    expect(await claimWords()).toBe(true);
   });
 
   it('voids a legal sign-off when the English of its page changes', async () => {

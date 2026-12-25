@@ -106,6 +106,23 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   three keys, Order Fulfilment the view and the status. In an existing store they wait until its owner
   confirms "Update team access".
 
+## Store breaks in bulk (seller map PR 3, 2026-12-25)
+
+- **Read.** `SellersFacade.storeBreaksOf(context, sellerIds)`, up to `MAX_BULK_SELLER_IDS` (5,000) ids in
+  one call: for each id `none`, `break` (`paused` until an instant, or `closed` with its last local date),
+  `unreadable` or `no-approved-seller`. Contract only, no HTTP route. Rule `sellers.seller.view`. For the
+  admin seller map, composed in `dashboard`.
+- **Same answer as the state.** `storeBreakAt` is the `paused` and `closed` of `storeStateAt` (tested hour
+  by hour). A store that is only outside its opening hours is on no break. The pause reason and the
+  store's message are not in the answer.
+- **The Market's switch off** means `none` for every approved store: no order looks at a status then.
+- **Why not `storeSchedulesOf` with a higher limit.** Measured with 5,000 stores (10 special days each,
+  500 on a pause): reading the whole schedules took about 4 s, and `storeStateAt` walks 60 days, about 10 ms
+  a store, about 48 s of blocked CPU. The bulk read takes the open status rows, and the hours only for
+  stores whose planned closed days began in the last 48 hours, as the evening before may still run:
+  about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
+  keeps its 100 ids.
+
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
 
 - **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key
@@ -270,6 +287,46 @@ Nothing is decrypted and the index does not leave the module. Revisions that wer
 and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
 answer leaves the module; what was opened is never returned, logged or audited.
 
+## The GST question in the application (seller sign-up PR 0.3, ADR-0071 decision 4, 2026-12-25)
+
+- The business step asks "Are you registered for GST?". One Save sends the answer when
+  it changed (`PUT /sellers/my-file/tax-registration`, over the version the page shows) and then the shop's details.
+  The answer is a draft part, so an application cannot be submitted without it. Rules: `docs/design/domain/sellers.md` 11.8.
+- The first tax period is written by the approval, in the same unit, once. Its id is the revision's id.
+- An application that waited before this PR has no answer: it can be approved, writes no period and flags
+  the seller `tax-registration-missing`. No screen shows that flag yet (`FE-20261225-tax-registration-missing-flag`).
+- The reviewer sees the answer in the register card. A difference with the register is a warning only.
+- `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are not touched. What checkout does for a seller
+  that is not registered is a separate decision.
+- Deploy: the migration, then API and worker, then the panels. Between API and seller panel a seller without
+  an answer cannot submit, so keep that gap short. After the last old API node is gone, or after an API
+  rollback, check for approvals made by old code: approved onboarding revisions with
+  `registered_for_indirect_tax IS NOT NULL` whose seller has no row in `sellers.tax_registration_periods`.
+  A draft saved by an old node can miss from the "Incomplete" tab until its next save; it still cannot be submitted.
+- The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
+  carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.
+
+## What the seller agrees to when sending the application (VER-11; seller sign-up PR 0.5b, 2026-12-25)
+
+- **Three ticks on the review step.** The Seller terms, the licence statement and "These details are true."
+  `GET /sellers/my-file/documents` answers the version of each; `POST /sellers/my-file/submit` takes the three
+  versions the seller ticked (`{sellerTerms, licenceStatement, detailsStatement}`). A missing one is
+  `validation.failed`, an old one `terms.outdated` with the document and its current version.
+- **Order.** After the draft's own checks and before the register is asked, `legal` records both acceptances in
+  its own unit; then the revision keeps their ids and the version of the details statement. An acceptance
+  stays when a later step refuses; the next submission answers the same record.
+- **Nobody can submit without published Seller terms** (`terms.unavailable`). A legal page needs a second admin to
+  publish it. `ops-data` and `demo-seed` publish a text that says it is a sample.
+- **Refusals count.** Like every refusal of a submission, `terms.outdated` and `terms.unavailable` use one of the
+  day's five submissions.
+- **The words.** The panel shows the whole source text of the published page, with the section titles of its
+  layout. If it cannot draw a part of it, it offers no ticks and nobody can submit: keep pictures and modules
+  other than text and questions out of the Seller terms. New words for the details statement need a new number (`domain/submission-agreement.ts`).
+- **Older applications.** A revision from before has no agreement and can still be approved.
+- **Not shown to an admin yet.** The reviewer's page shows it in PR 2.4b (`legal`'s `sellerAcceptanceOf`).
+- **Deploy.** Publish the Seller terms, then migration, API and worker, then the seller panel at once: the panel
+  from before cannot submit.
+
 ## Preparing the store before approval (ADR-0071 decision 2; seller sign-up PR 3.1a, 2026-12-25)
 
 - **The contract.** `SellersFacade.draftingEligibility(context)` answers `approved`, `drafting` or `closed` for
@@ -290,6 +347,10 @@ answer leaves the module; what was opened is never returned, logged or audited.
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
+  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that,
+  once the other conditions in `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+- **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
+  seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
+  nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).

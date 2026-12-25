@@ -22,6 +22,8 @@ import {
 import { identifierIndexKeyOf } from '../domain/business-identifier';
 import { REGISTER_MISMATCHES, type RegisterMismatch } from '../domain/register-check';
 import type { SealedRevisionContent } from '../domain/sealed';
+import type { SubmissionAgreement } from '../domain/submission-agreement';
+import { fromLocalDate, toLocalDate } from './local-date';
 
 /** The largest id list one read takes (sellers design 7.1a row 4). */
 const MAX_IDS = 100;
@@ -56,6 +58,12 @@ const METADATA = {
   serviceAreaCode: true,
   addressTimezone: true,
   operatingPostcode: true,
+  registeredForIndirectTax: true,
+  taxEffectiveFromLocal: true,
+  taxEffectiveZone: true,
+  sellerTermsAcceptanceId: true,
+  licenceStatementAcceptanceId: true,
+  detailsStatementVersionNo: true,
   registerOutcome: true,
   registerMismatches: true,
   registerCheckedAt: true,
@@ -85,6 +93,12 @@ interface Row {
   readonly serviceAreaCode: string;
   readonly addressTimezone: string | null;
   readonly operatingPostcode: string | null;
+  readonly registeredForIndirectTax: boolean | null;
+  readonly taxEffectiveFromLocal: Date | null;
+  readonly taxEffectiveZone: string | null;
+  readonly sellerTermsAcceptanceId: string | null;
+  readonly licenceStatementAcceptanceId: string | null;
+  readonly detailsStatementVersionNo: number | null;
   readonly registerOutcome: string;
   readonly registerMismatches: string[];
   readonly registerCheckedAt: Date | null;
@@ -100,6 +114,24 @@ interface Row {
 }
 
 const isOneOf = (list: readonly string[], value: string): boolean => list.includes(value);
+
+/** The CHECK `business_file_revisions_agreement_check` keeps the three together. */
+function agreementOf(row: Row): SubmissionAgreement | null {
+  const {
+    sellerTermsAcceptanceId: terms,
+    licenceStatementAcceptanceId: licence,
+    detailsStatementVersionNo: details,
+  } = row;
+  if (terms === null && licence === null && details === null) return null;
+  if (terms === null || licence === null || details === null) {
+    throw new StoredBusinessFileRevisionError('agreement');
+  }
+  return {
+    sellerTermsAcceptanceId: terms as Id<'SellerAcceptance'>,
+    licenceStatementAcceptanceId: licence as Id<'SellerAcceptance'>,
+    detailsStatementVersionNo: details,
+  };
+}
 
 function revisionOf(row: Row): BusinessFileRevision {
   if (!isOneOf(REVISION_KINDS, row.kind)) throw new StoredBusinessFileRevisionError('kind');
@@ -132,6 +164,10 @@ function revisionOf(row: Row): BusinessFileRevision {
       at: toInstant(row.withdrawnAt),
     };
   }
+  // The CHECK `business_file_revisions_tax_answer_check` keeps the answer and its zone together.
+  if ((row.registeredForIndirectTax === null) !== (row.taxEffectiveZone === null)) {
+    throw new StoredBusinessFileRevisionError('tax_effective_zone');
+  }
   return {
     id: row.id as Id<'BusinessFileRevision'>,
     sellerId: row.sellerId as Id<'Seller'>,
@@ -149,12 +185,22 @@ function revisionOf(row: Row): BusinessFileRevision {
     operatingTimezone: row.operatingTimezone,
     serviceAreaCode: row.serviceAreaCode,
     addressTimezone: row.addressTimezone,
+    taxRegistration:
+      row.registeredForIndirectTax === null || row.taxEffectiveZone === null
+        ? null
+        : {
+            registered: row.registeredForIndirectTax,
+            effectiveFrom:
+              row.taxEffectiveFromLocal === null ? null : toLocalDate(row.taxEffectiveFromLocal),
+            zone: row.taxEffectiveZone,
+          },
     register: {
       outcome: row.registerOutcome as RegisterSnapshotOutcome,
       mismatches: row.registerMismatches as RegisterMismatch[],
       checkedAt: row.registerCheckedAt === null ? null : toInstant(row.registerCheckedAt),
     },
     operatingPostcode: row.operatingPostcode,
+    agreement: agreementOf(row),
     createdAt: toInstant(row.createdAt),
     statusChangedAt: toInstant(row.statusChangedAt),
     decidedAt: row.decidedAt === null ? null : toInstant(row.decidedAt),
@@ -209,6 +255,15 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
           serviceAreaCode: revision.serviceAreaCode,
           addressTimezone: revision.addressTimezone,
           operatingPostcode: revision.operatingPostcode,
+          registeredForIndirectTax: revision.taxRegistration?.registered ?? null,
+          taxEffectiveFromLocal:
+            revision.taxRegistration?.effectiveFrom == null
+              ? null
+              : fromLocalDate(revision.taxRegistration.effectiveFrom),
+          taxEffectiveZone: revision.taxRegistration?.zone ?? null,
+          sellerTermsAcceptanceId: revision.agreement?.sellerTermsAcceptanceId ?? null,
+          licenceStatementAcceptanceId: revision.agreement?.licenceStatementAcceptanceId ?? null,
+          detailsStatementVersionNo: revision.agreement?.detailsStatementVersionNo ?? null,
           registerOutcome: revision.register.outcome,
           registerMismatches: [...revision.register.mismatches],
           registerCheckedAt:

@@ -10,6 +10,21 @@ export interface StoreCard {
 }
 
 export interface ReferralShops {
+  /** For an admin: the store name of each shop (null: none known), as sellers lets them see it. */
+  namesOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, string | null> | 'unavailable'>;
+  /**
+   * The shops whose public store name contains `term` (2 to 80 characters): at most 200, and
+   * `capped` when there are more.
+   */
+  named(
+    context: CallContext,
+    term: string,
+  ): Promise<
+    { readonly sellerIds: readonly Id<'Seller'>[]; readonly capped: boolean } | 'unavailable'
+  >;
   /** The public store of a shop that may sell now; null when it has none. A request actor only. */
   storeOf(context: CallContext, sellerId: Id<'Seller'>): Promise<StoreCard | null | 'unavailable'>;
   /** When an admin first approved the shop; null while none has. */

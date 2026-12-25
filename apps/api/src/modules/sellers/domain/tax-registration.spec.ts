@@ -10,6 +10,8 @@ import {
 // Market fixtures' shapes: a registration date is turned into an instant in the owning zone.
 
 const SELLER = '01928a3c-0000-7000-8000-000000000001' as Id<'Seller'>;
+/** The id the application derives for the profile's events; never the seller id. */
+const AGGREGATE = '01990000-0000-7000-8000-0000000000aa' as Id<'SellerTaxProfile'>;
 const ACCOUNT = '01928a3c-0000-7000-8000-0000000000a1' as Id<'Account'>;
 const idOf = (n: number) =>
   `01928a3c-0000-7000-8000-00000000f${String(n).padStart(3, '0')}` as Id<'TaxRegistrationPeriod'>;
@@ -78,7 +80,7 @@ describe.each(FIXTURES)('SellerTaxProfile in $marketId (zone $zone)', ({ marketI
       profile.record(registered('2026-03-10', NOW, { registeredForIndirectTax: false })),
     ).toEqual({ ok: false, error: { code: 'tax.effective-from-unexpected' } });
     expect(profile.version).toBe(1);
-    expect(profile.pendingEvents).toEqual([]);
+    expect(profile.pendingEventsOf(AGGREGATE)).toEqual([]);
   });
 
   it('accepts exactly 1970-01-01 and refuses the day before, in the owning zone', () => {
@@ -175,14 +177,14 @@ describe.each(FIXTURES)('SellerTaxProfile in $marketId (zone $zone)', ({ marketI
     const profile = newProfile();
     profile.record(registered('2026-01-01'));
     profile.record(notRegistered(NOW.add({ hours: 1 })));
-    const events = profile.pendingEvents;
+    const events = profile.pendingEventsOf(AGGREGATE);
     expect(
       events.map((event) => [event.type, event.aggregateType, event.aggregateVersion]),
     ).toEqual([
       ['sellers.tax-registration-recorded.v1', 'seller-tax-profile', 2],
       ['sellers.tax-registration-recorded.v1', 'seller-tax-profile', 3],
     ]);
-    expect(events[0]!.aggregateId).toBe(SELLER);
+    expect(events.map((event) => event.aggregateId)).toEqual([AGGREGATE, AGGREGATE]);
     expect(events[0]!.payload).toEqual({ sellerId: SELLER });
   });
 
@@ -211,7 +213,7 @@ describe.each(FIXTURES)('SellerTaxProfile in $marketId (zone $zone)', ({ marketI
       expect(profile.changes.deleted).toEqual([future!.id]);
       expect(profile.changes.validToChanged).toEqual([{ id: first!.id, validTo: null }]);
       expect(profile.version).toBe(4);
-      expect(profile.pendingEvents).toHaveLength(1);
+      expect(profile.pendingEventsOf(AGGREGATE)).toHaveLength(1);
     });
 
     it('re-opens the previous period only up to the next remaining one (three periods)', () => {

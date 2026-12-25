@@ -17,6 +17,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { newPendingRevision, type BusinessFileContent } from '../../domain/business-file-revision';
 import { SameOwner } from './same-owner.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // `sameOwner` (marketing plan PR 3.6) on both Market fixtures, in memory: which files are compared
 // and what an unreadable one answers. The comparison itself is in domain/owner-match.spec.ts.
@@ -70,10 +71,12 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
         serviceAreaCode: 'area-1',
         addressTimezone: 'Australia/Brisbane',
         identifierIndex: null,
+        taxRegistration: null,
       },
       contentHash: sealed.value.contentHash,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
+      agreement: TEST_AGREEMENT,
       now: START,
     });
     await revisions.add(market, { ...revision, status }, sealed.value);

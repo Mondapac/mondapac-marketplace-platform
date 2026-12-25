@@ -826,9 +826,9 @@ describe('forgot password', () => {
       },
     };
     await ask('jo.citizen@example.com');
-    await within(main()).findByText(/If an account uses that email, a reset link/);
+    await within(main()).findByText(/If an account uses that email and we can send/);
     fireEvent.click(within(main()).getByRole('button', { name: 'Send it again' }));
-    expect(await within(main()).findByText(/a new link is on its way/)).toBeTruthy();
+    expect(await within(main()).findByText(/If we can send another link/)).toBeTruthy();
     const asked = called('POST', 'identity/customer/password-reset-email');
     expect(asked).toHaveLength(2);
     expect(asked[1]?.body).toEqual({ email: 'jo.citizen@example.com' });

@@ -107,6 +107,27 @@ export class SaveIdentifierRequest {
   identifier?: string | null;
 }
 
+export class SaveTaxRegistrationRequest {
+  @ApiProperty({ description: "Whether the business is registered for the Market's indirect tax." })
+  registered!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'YYYY-MM-DD, the day the registration started: required for a yes and not in the future; ' +
+      'null or absent for a no.',
+  })
+  effectiveFrom?: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the file the page shows; another one answers conflict.stale.',
+  })
+  expectedVersion!: number;
+}
+
 export class CheckIdentifierRequest {
   @ApiProperty({
     maxLength: 128,
@@ -220,6 +241,14 @@ class GeneralView {
   contactEmail!: string | null;
 }
 
+class TaxRegistrationView {
+  @ApiProperty()
+  registered!: boolean;
+
+  @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD; null for a no.' })
+  effectiveFrom!: string | null;
+}
+
 export class OnboardingStepBody {
   @ApiProperty({ enum: ['sellers'] })
   owningModule!: string;
@@ -261,6 +290,59 @@ export class SubmittedBody extends SubmissionBody {
   resubmission!: boolean;
 }
 
+export class SubmitRequest {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the Seller terms the seller was shown and ticked.',
+  })
+  sellerTerms!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the licence statement ticked.',
+  })
+  licenceStatement!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the statement that the details are true, ticked.',
+  })
+  detailsStatement!: number;
+}
+
+class CurrentTermsView {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  versionNo!: number;
+
+  @ApiProperty({ format: 'date-time' })
+  publishedAt!: string;
+}
+
+class CurrentStatementView {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  versionNo!: number;
+
+  @ApiProperty()
+  text!: string;
+}
+
+export class MyFileDocumentsBody {
+  @ApiProperty({
+    type: CurrentTermsView,
+    description: 'The published Seller terms; the text is GET storefront/pages/seller-terms.',
+  })
+  sellerTerms!: CurrentTermsView;
+
+  @ApiProperty({ type: CurrentStatementView })
+  licenceStatement!: CurrentStatementView;
+
+  @ApiProperty({ type: CurrentStatementView })
+  detailsStatement!: CurrentStatementView;
+}
+
 export class WithdrawnBody {
   @ApiProperty({ description: "The file's version after the withdrawal." })
   version!: number;
@@ -281,6 +363,13 @@ export class MyFileBody {
 
   @ApiProperty({ type: GeneralView })
   general!: GeneralView;
+
+  @ApiProperty({
+    type: TaxRegistrationView,
+    nullable: true,
+    description: 'The answer to the indirect-tax question; null while it is not answered.',
+  })
+  taxRegistration!: TaxRegistrationView | null;
 
   @ApiProperty({
     type: 'object',

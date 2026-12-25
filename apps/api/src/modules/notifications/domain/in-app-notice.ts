@@ -323,6 +323,15 @@ export const ADMIN_CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 
 /**
+ * The hourly cap of mailed sign-in codes is half or 80% used, or used up; or the sign-up popup used
+ * up its share of it (guest sign-up PR 0.1). Codes only: no number, address or origin.
+ */
+export const ADMIN_EMAIL_CODE_CAP = 'admin.email-code-cap';
+/** identity's codes; in-app-notice-use-cases.spec checks they match identity's event. */
+export const EMAIL_CODE_CAP_SHARE_CODES = ['market', 'popup'] as const;
+export const EMAIL_CODE_CAP_LEVEL_CODES = ['half', 'most', 'reached'] as const;
+
+/**
  * The daily check of the store credit wallet found places where the books disagree (marketing
  * 3.1a2). How many only (at most 100); the error log has the wallet accounts and journals.
  */
@@ -515,6 +524,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
+  | typeof ADMIN_EMAIL_CODE_CAP
   | typeof ADMIN_CANCELS_HELD
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
@@ -539,6 +549,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
@@ -695,6 +706,10 @@ const PARAM_SHAPES: Readonly<
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
+  [ADMIN_EMAIL_CODE_CAP]: {
+    ids: [],
+    enums: { share: EMAIL_CODE_CAP_SHARE_CODES, level: EMAIL_CODE_CAP_LEVEL_CODES },
+  },
   [ADMIN_CANCELS_HELD]: { ids: ['sellerId'], enums: { cause: CANCELS_HELD_CAUSE_CODES } },
   [ADMIN_ORDER_CREDIT_STUCK]: { ids: ['orderId'], enums: { step: ORDER_CREDIT_STEP_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {

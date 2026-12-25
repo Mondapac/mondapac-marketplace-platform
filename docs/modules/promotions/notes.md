@@ -234,6 +234,12 @@ attempt) when a live promotion needs them, so turning the switch on before the o
 reads is loud, not silent. With the switch off, or no live promotion of the type, a delivery is recorded as
 handled without reading anything.
 
+### Figures of friend referrals (marketing 3.10)
+
+`promotions.view-referral-figures` (`referralFigures` of the reporting facade) counts invites, first orders
+and credits in a window, the invite coupons used in it, and what is held now. `open` is true only while
+new invites are taken with real rewards. A failed store is `promotions.unavailable`, never zeros.
+
 ### The check of a friend referral (marketing 3.2, R16)
 
 - The module that owns the data compares it, and only `same`, `different` or `unknown` comes out

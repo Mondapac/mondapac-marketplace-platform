@@ -393,6 +393,11 @@ export class OwnProductCreated {
   offerId!: string;
 }
 
+export class OwnProductDeleted {
+  @ApiProperty({ type: Boolean, enum: [true] })
+  deleted!: true;
+}
+
 export class OwnProductOwnBrandRequest {
   @ApiProperty({
     type: Boolean,

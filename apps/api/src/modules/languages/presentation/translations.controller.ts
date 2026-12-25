@@ -25,6 +25,9 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ApproveAiDrafts, BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
+import { ListAiDraftParts } from '../application/use-cases/list-ai-draft-parts.use-case';
+import { SampleAiDrafts } from '../application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
 import { ExportTranslations } from '../application/use-cases/export-translations.use-case';
 import { ImportTranslations } from '../application/use-cases/import-translations.use-case';
@@ -36,6 +39,12 @@ import { ViewTranslationCoverage } from '../application/use-cases/view-translati
 import { KEY_KINDS } from '../domain/translation';
 import { closedBody, closedQuery, refusal } from './http-answers';
 import {
+  AiDraftPartsBody,
+  aiDraftPartsBody,
+  AiDraftSampleBody,
+  aiDraftSampleBody,
+  AiDraftsApprovedBody,
+  ApproveAiDraftsRequest,
   ApproveTranslationRequest,
   coverageBody,
   exportInput,
@@ -97,6 +106,9 @@ export class AdminTranslationsController {
     private readonly fileParts: ListTranslationFileParts,
     private readonly exportFile: ExportTranslations,
     private readonly importFile: ImportTranslations,
+    private readonly aiDraftParts: ListAiDraftParts,
+    private readonly aiDraftSample: SampleAiDrafts,
+    private readonly approveDrafts: ApproveAiDrafts,
   ) {}
 
   @Get('coverage')
@@ -278,7 +290,8 @@ export class AdminTranslationsController {
       'other HTML, control or bidi-control characters, the claim check): a refused text answers ' +
       '422 translations.rejected with details.problems (codes and names, never the text). A ' +
       'passing text is Reviewed at once, or Needs approval when it holds a claim word or belongs to ' +
-      'a legal page, or Draft with asDraft. A stale expectedVersion is 409 translations.conflict.',
+      'a legal page, or Draft with asDraft. A stale expectedVersion is 409 translations.conflict; ' +
+      'the words of an AI draft that nobody approved are 409 translations.ai-draft (approve it).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: SaveTranslationRequest })
@@ -290,7 +303,10 @@ export class AdminTranslationsController {
     ...ERROR,
     description: 'languages.not-found or translations.key-not-found',
   })
-  @ApiConflictResponse({ ...ERROR, description: 'translations.conflict' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'translations.conflict or translations.ai-draft',
+  })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
     description: 'translations.rejected (details.problems)',
@@ -324,11 +340,12 @@ export class AdminTranslationsController {
   @Post('approve')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Approve a sensitive translation written by someone else (admin)',
+    summary: 'Approve a sensitive translation written by someone else, or an AI draft (admin)',
     description:
-      'Needs languages.translation.approve; refused in an acting-as session. Only a text with ' +
-      'status needs-approval (409 translations.not-awaiting-approval); never the author ' +
-      '(409 translations.own-text). The checks run again. The text reaches buyers within seconds.',
+      'Needs languages.translation.approve; refused in an acting-as session. Only an AI draft or a ' +
+      'text with status needs-approval (409 translations.not-awaiting-approval); never the author ' +
+      '(409 translations.own-text), nor a text only people translate (409 translations.human-only). ' +
+      'The checks run again. The text reaches buyers within seconds.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ApproveTranslationRequest })
@@ -340,7 +357,7 @@ export class AdminTranslationsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'translations.conflict, translations.not-awaiting-approval or translations.own-text',
+      'translations.conflict, translations.not-awaiting-approval, translations.own-text or translations.human-only',
   })
   async approveTranslation(
     @Call() context: CallContext,
@@ -362,6 +379,97 @@ export class AdminTranslationsController {
     return rowResultBody(result.value);
   }
 
+  @Get('ai-draft-parts')
+  @ApiOperation({
+    summary: 'The panel areas that hold AI drafts of a language (admin)',
+    description:
+      'Needs languages.translation.approve. Query: language. Per panel and area: how many drafts may be ' +
+      'approved together, and how many a person reads one by one.',
+  })
+  @ApiQuery({ name: 'language', required: true })
+  @ApiOkResponse({ type: AiDraftPartsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async listAiDraftParts(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AiDraftPartsBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const unknownQuery = closedQuery(query, ['language']);
+    if (unknownQuery !== null) throw unknownQuery;
+    const result = await this.aiDraftParts.execute(context, query);
+    const outcome = result.ok ? 'read' : result.error.code;
+    logRoute(this.#logger, 'languages.list-ai-draft-parts-route', context, outcome);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return aiDraftPartsBody(result.value);
+  }
+
+  @Get('ai-draft-sample')
+  @ApiOperation({
+    summary: 'A sample of the AI drafts one approval takes (admin)',
+    description:
+      'Needs languages.translation.approve. Query: language, kind (admin or seller) and area. At most ' +
+      '1,000 drafts, none sensitive or doubtful, and 20 of them to read. The digest names exactly these ' +
+      'texts at their versions.',
+  })
+  @ApiQuery({ name: 'language', required: true })
+  @ApiQuery({ name: 'kind', required: true, enum: BULK_KINDS })
+  @ApiQuery({ name: 'area', required: true })
+  @ApiOkResponse({ type: AiDraftSampleBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async readAiDraftSample(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AiDraftSampleBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const unknownQuery = closedQuery(query, ['language', 'kind', 'area']);
+    if (unknownQuery !== null) throw unknownQuery;
+    const result = await this.aiDraftSample.execute(context, query);
+    const outcome = result.ok ? 'read' : result.error.code;
+    logRoute(this.#logger, 'languages.sample-ai-drafts-route', context, outcome);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return aiDraftSampleBody(result.value);
+  }
+
+  @Post('approve-ai-drafts')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Approve the AI drafts of one panel area together (admin)',
+    description:
+      'Needs languages.translation.approve; refused in an acting-as session. Only the texts that the ' +
+      'digest of the sample names: when one of them changed, or another joined, nothing is approved (409 ' +
+      'translations.conflict). The checks run again. Texts of the site, mails and pages, sensitive and ' +
+      'doubtful ones are never among them.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ApproveAiDraftsRequest })
+  @ApiOkResponse({ type: AiDraftsApprovedBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
+  @ApiConflictResponse({ ...ERROR, description: 'translations.conflict' })
+  async approveAiDrafts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<AiDraftsApprovedBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['language', 'kind', 'area', 'digest']);
+    if (invalid !== null) throw invalid;
+    const result = await this.approveDrafts.execute(context, body as Record<string, unknown>);
+    const outcome = result.ok ? 'approved' : result.error.code;
+    logRoute(this.#logger, 'languages.approve-ai-drafts-route', context, outcome);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return { approved: result.value.approved, skipped: result.value.skipped };
+  }
+
   @Post('import')
   @HttpCode(200)
   @ApiOperation({
@@ -373,7 +481,10 @@ export class AdminTranslationsController {
       'translation is skipped; a row whose English changed since the file was made (column ' +
       'Fingerprint), an unknown or repeated key, or a text that a check refuses is refused and ' +
       'listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
-      'claim word or a legal page, or Draft with asDraft). With dryRun nothing is written. The ' +
+      'claim word or a legal page, or Draft with asDraft). With ' +
+      'aiDrafts the file is one of the draft tools and every row becomes an AI draft: it goes live ' +
+      'only when a person approves it, and takes the place of no text that a person wrote or ' +
+      'approved. With dryRun nothing is written. The ' +
       'answer holds counts and the first 200 refused rows (key and reason, never a text).',
   })
   @ApiHeader(CSRF)
@@ -406,7 +517,13 @@ export class AdminTranslationsController {
   ) {
     response.setHeader('Cache-Control', 'no-store');
     const sent = jsonOf(body);
-    const invalid = closedBody(request, sent, ['language', 'data', 'asDraft', 'dryRun']);
+    const invalid = closedBody(request, sent, [
+      'language',
+      'data',
+      'asDraft',
+      'aiDrafts',
+      'dryRun',
+    ]);
     if (invalid !== null) throw invalid;
     const result = await this.importFile.execute(context, sent as Record<string, unknown>);
     logRoute(

@@ -4,6 +4,8 @@
 
 export const PASSWORD = process.env.DEMO_PASSWORD ?? 'Mondapac-Demo-2026-Passw0rd!';
 export const ADMIN = { email: 'admin@demo.example', displayName: 'Demo Admin' };
+/** Publishes the sample Seller terms: a legal page needs a second admin. */
+export const REVIEWER = { email: 'reviewer@demo.example', displayName: 'Demo Reviewer' };
 export const BUYER = { email: 'buyer@demo.example', password: PASSWORD };
 
 /** An 11-digit ABN with a valid checksum, built from a 9-digit core. */
@@ -31,6 +33,7 @@ export const SELLERS = [
     abn: abn('824753556'),
     address: { line1: '12 Logan Road', suburb: 'Woolloongabba', state: 'QLD', postcode: '4102' },
     stockName: 'Woolloongabba shop',
+    taxRegisteredFrom: '2021-07-01',
   },
   {
     key: 'sunnybank',

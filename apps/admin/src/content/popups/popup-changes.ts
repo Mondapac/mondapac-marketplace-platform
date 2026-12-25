@@ -1,3 +1,4 @@
+import { waits } from './popup-form.ts';
 import {
   MAX_WINDOW_DAYS,
   popupOfferKey,
@@ -23,6 +24,7 @@ export const CHANGE_FIELDS = {
   eyebrow: 'content',
   headline: 'content',
   body: 'content',
+  benefits: 'content',
   ctaLabel: 'content',
   ctaPath: 'content',
   dismissLabel: 'content',
@@ -35,6 +37,7 @@ export const CHANGE_FIELDS = {
   link: 'content',
   alignment: 'content',
   offer: 'offer',
+  holdout: 'where',
   devices: 'where',
   areas: 'where',
   pages: 'where',
@@ -53,6 +56,7 @@ export interface ChangeWords {
   readonly decorative: string;
   readonly alignment: (alignment: NonNullable<PopupContent['alignment']>) => string;
   readonly offer: (ref: PopupOfferRef) => string;
+  readonly holdout: (percent: number) => string;
   readonly devices: (devices: PopupDevices) => string;
   readonly area: (id: string) => string;
   readonly everyArea: string;
@@ -60,6 +64,8 @@ export interface ChangeWords {
   readonly trigger: (timing: PopupTiming) => string;
   readonly frequency: (timing: PopupTiming) => string;
   readonly instant: (value: string) => string;
+  /** Said for the end of a popup without one. */
+  readonly noEnd: string;
   /** Said under an end that follows the linked offer. */
   readonly withOffer: string;
 }
@@ -101,7 +107,10 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
     startsAt: said(String(Date.parse(version.startsAt)), words.instant(version.startsAt)),
     endsAt: {
       key: `${Date.parse(version.endsAt)}|${version.endsWithOffer ? 'offer' : ''}`,
-      value: [words.instant(version.endsAt), ...(version.endsWithOffer ? [words.withOffer] : [])],
+      value: [
+        version.noEnd === true ? words.noEnd : words.instant(version.endsAt),
+        ...(version.endsWithOffer ? [words.withOffer] : []),
+      ],
     },
     priority: text(String(version.priority)),
   };
@@ -111,6 +120,8 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
     facts.eyebrow = text(content.eyebrow);
     facts.headline = text(content.headline);
     facts.body = text(content.body);
+    const benefits = content.benefits ?? [];
+    facts.benefits = { key: JSON.stringify(benefits), value: benefits };
     facts.ctaLabel = text(content.ctaLabel);
     facts.ctaPath = text(content.ctaPath);
     facts.dismissLabel = text(content.dismissLabel);
@@ -140,6 +151,8 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
   }
   if (targeting !== null) {
     const areas = [...targeting.areas].sort();
+    const holdout = targeting.holdoutPercent ?? null;
+    if (holdout !== null) facts.holdout = said(String(holdout), words.holdout(holdout));
     facts.devices = said(targeting.devices, words.devices(targeting.devices));
     facts.areas = {
       key: areas.join(),
@@ -151,9 +164,12 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
     };
   }
   if (timing !== null) {
-    // The seconds are kept for every trigger and count for one.
-    const seconds = timing.trigger === 'delay' ? timing.delaySeconds : '';
-    facts.trigger = said(`${timing.trigger}|${seconds}`, words.trigger(timing));
+    // The seconds are kept for every trigger and count for the ones that wait.
+    const seconds = waits(timing.trigger) ? timing.delaySeconds : '';
+    facts.trigger = said(
+      `${timing.trigger}|${seconds}|${timing.pageNumber ?? ''}`,
+      words.trigger(timing),
+    );
     facts.frequency = said(`${timing.maxViews}|${timing.restDays}`, words.frequency(timing));
   }
   return facts;

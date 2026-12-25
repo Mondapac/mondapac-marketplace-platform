@@ -47,6 +47,7 @@ import { LoyaltyProgramModule } from './loyalty/loyalty-program.module';
 import { LoyaltyRedemptionModule } from './loyalty/loyalty-redemption.module';
 import { LoyaltyCouponRewardModule } from './loyalty/loyalty-coupon-reward.module';
 import { LoyaltyCreditRewardModule } from './loyalty/loyalty-credit-reward.module';
+import { LoyaltyPlanRewardModule } from './loyalty/loyalty-plan-reward.module';
 import { MarketingModule } from './marketing';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
@@ -114,6 +115,8 @@ export const CORE_MODULES = [
  * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
  * (ordering imports customers, which imports loyalty). `LoyaltyProgramModule` binds the club's plans, the
  * sales and the admins' names to the admin side of the points program the same way.
+ * `LoyaltyCreditRewardModule` and `LoyaltyPlanRewardModule` bind the maker of a reward for points:
+ * customers' wallet and memberships.
  * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
  * (settings imports identity).
  */
@@ -135,5 +138,6 @@ export const BINDING_MODULES = [
   LoyaltyRedemptionModule,
   LoyaltyCreditRewardModule,
   LoyaltyCouponRewardModule,
+  LoyaltyPlanRewardModule,
   SignInSwitchesBindingModule,
 ];

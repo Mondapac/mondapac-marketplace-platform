@@ -594,7 +594,7 @@ your seller account. A customer account with the same email is separate." (also 
 | `confirm-email.seller` · `.customer` | Confirm your email for your MondaPac seller account · … customer account | Confirm email |
 | `welcome.seller` | Welcome to Mondapac: your seller account | Continue your application; without approval: View your account |
 | `admin-seller-waiting` | A new seller is waiting for approval | Open seller accounts |
-| `seller-approved` | Your MondaPac seller account is approved | Sign in |
+| `seller-approved` | Your Mondapac store is approved | Get ready to sell |
 | `seller-rejected` (L) | Your MondaPac seller application needs changes | Read the reason |
 | `seller-suspended` (L) | Your MondaPac seller account has been suspended | — |
 | `seller-unsuspended` | Your MondaPac seller account is active again | Sign in |
@@ -635,7 +635,8 @@ The 2.2 criteria that shape these screens: 2.4.11 (focus not obscured), 2.5.8 (t
   and hyphens are removed; no auto-advance, auto-submit or countdown. A backup code is a text input:
   10 characters (Crockford base32, shown in two groups of five), not case-sensitive, spaces and
   hyphens ignored (Hassan). No step asks the user to solve or remember anything (3.3.8): the design
-  has no CAPTCHA, and no remote CAPTCHA service may be added (Hassan).
+  has no CAPTCHA, and no remote CAPTCHA service may be added (Hassan). This covers the buyer's emailed sign-in code
+  too (25 Dec 2026): bots are stopped at the edge (FE-20261129-edge-waf-bot-control), not in the form.
 - **Password managers and paste.** Real forms; `autocomplete` values `username`, `current-password`,
   `new-password`; A6 and A9 carry the account email as a username field. Paste is never blocked; no
   `maxlength` below the policy maximum. Show/hide is a button with `aria-pressed`. A2, A6, A9 and B4

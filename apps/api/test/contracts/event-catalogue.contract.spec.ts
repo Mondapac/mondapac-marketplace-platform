@@ -208,6 +208,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
+      // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
+      'notifications.admin-email-code-cap-notice',
       'notifications.admin-language-turned-off-notice',
       // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
       // Marketing 3.1b: the store credit of a refund or a payment waits for a person.
@@ -231,6 +233,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
       'notifications.customer-review-notice',
+      'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',
       'notifications.new-order-push',
       'notifications.order-accepted-mail',
@@ -249,6 +252,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.push-seller-rejected',
       'notifications.push-seller-suspended',
       'notifications.push-session-signed-out',
+      'notifications.record-approved-seller',
       'notifications.review-request',
       'notifications.seller-access-approved-notice',
       'notifications.seller-access-reinstated-notice',
@@ -535,6 +539,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and search follows publication and revisions to keep its read model fresh.
     // Notifications tells the seller (in-app notifications package 4).
     expect(subscriptions.subscribersOf('catalog.offer-published.v1')).toEqual([
+      'notifications.first-product-live-mail',
       'notifications.seller-offer-published-notice',
       'search.index-published-offer',
     ]);
@@ -614,6 +619,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.seller-access-approved.v1')).toEqual([
       'identity.seller-approved-mail',
       'inventory.ensure-seller-inventory-approved',
+      'notifications.record-approved-seller',
       'notifications.seller-access-approved-notice',
       'search.index-approved-seller',
       'sellers.close-decision-approved',

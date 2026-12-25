@@ -111,7 +111,8 @@ model PricingRegularPriceRecord {
   submittedAt          DateTime                    @map("submitted_at") @db.Timestamptz(6)
   /// The account that wrote the price (P8; plain id).
   submittedByAccountId String                      @map("submitted_by_account_id") @db.Uuid
-  /// The record this one was measured against (D 2.4); null only for the first price.
+  /// The record this one was measured against (D 2.4); null when not measured: the first price,
+  /// or a price set before the seller's approval (ADR-0071).
   anchorRecordId       String?                     @map("anchor_record_id") @db.Uuid
   anchorAmountMinor    BigInt?                     @map("anchor_amount_minor")
   /// R4 (ADR-0051): the reference a first price was measured against (the median of the other live
@@ -383,7 +384,8 @@ model PricingCostRecord {
 /// R4 of the risk-based Offer approval (ADR-0051): one row per first regular price of a series that
 /// was checked against the Variant's reference. Insert once; the re-check columns are written once,
 /// together, when the Variant's reference first forms (grants and the write-once trigger, by hand).
-/// `post_review_reason` set = the Offer is on the post-publication review list for its price.
+/// `post_review_reason` set = the Offer is on the post-publication review list for its price, or, for
+/// a price set before the seller's approval (ADR-0071), would be: that flag is not sent.
 model PricingFirstPriceCheck {
   /// The first-price record that was checked.
   recordId                    String                    @id @map("record_id") @db.Uuid

@@ -6295,6 +6295,27 @@ a.strig {
 .stb.flush {
   padding: 0;
 }
+/* Checkout's Account step for a guest: the log-in form in the page. A field stays short on a wide
+   page; a field brought into view keeps its title and clears the bars. */
+.ckacc {
+  box-sizing: border-box;
+  max-width: 512px;
+}
+.ckacc h3 {
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  font-weight: 800;
+}
+.ckacc :is(input, .ac-note) {
+  scroll-margin-block: 200px 96px;
+}
+/* The boxes keep their left-to-right order, so in a right-to-left page the start is on the right. */
+.ckacc .ac-code-row {
+  justify-content: start;
+}
+[dir='rtl'] .ckacc .ac-code-row {
+  justify-content: end;
+}
 .aopts {
   display: grid;
   gap: 10px;
@@ -16311,6 +16332,70 @@ button.login {
   (max-width: 699.98px) and (max-height: 699.98px) and (orientation: portrait) {
   .pu-img {
     display: none;
+  }
+}
+/* A sign-up form (guest sign-up): it holds fields, so the sheet is up to 90% of a phone and all of it
+   scrolls, the button too; its text is never cut on a short screen. */
+.pu-sign .pu-scroll {
+  padding-block-end: 20px;
+}
+/* The room beside the close button, which stays in sight over what scrolls under it. */
+.pu-sign .pu-text h2 {
+  padding-inline-end: 28px;
+}
+.pu-sign .pu-x {
+  background: var(--sf-white);
+}
+.pu-sign .pu-body {
+  display: block;
+  order: 0;
+  overflow: visible;
+}
+.pu-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pu-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.pu-benefits .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-block-start: 3px;
+  color: var(--sf-teal);
+}
+.pu-sent {
+  overflow-wrap: anywhere;
+}
+.pu-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.pu-ways .btn {
+  flex: 1 1 100%;
+}
+.pu-ways .lnk {
+  min-height: 44px;
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-dialog.pu-sign {
+    max-height: 90dvh;
+  }
+  .pu-sign .pu-scroll {
+    padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Without the handle, on the code and Welcome steps. */
+  .pu-sign > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 28px;
   }
 }
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most

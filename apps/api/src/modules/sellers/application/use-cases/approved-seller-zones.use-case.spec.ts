@@ -23,6 +23,7 @@ import { OperatingZones } from './operating-zones.use-case';
 import { OperatingZonesSystem } from './operating-zones-system.use-case';
 import { PickupPostcodesSystem } from './pickup-postcodes-system.use-case';
 import { PickupPostcodes } from './pickup-postcodes.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The contract of approvedSellerZones (sellers design 7.1a; certification #124): one entry per
 // distinct id; { zone, addressZone } of the approved revision (slice 5b), nulls for any id with
@@ -199,10 +200,12 @@ function revision(
       ...zones,
       serviceAreaCode: 'area-1',
       identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(1)),
+      taxRegistration: null,
     },
     contentHash: `hmac-sha256:${'a'.repeat(64)}` as never,
     register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
     operatingPostcode,
+    agreement: TEST_AGREEMENT,
     now: NOW,
   });
   const market = testMarketContext(code, 'default');

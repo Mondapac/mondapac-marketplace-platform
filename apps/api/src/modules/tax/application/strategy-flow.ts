@@ -13,7 +13,7 @@ import type { TaxDependencies } from './tax-dependencies';
 
 // Tax strategies (admin settings): an admin defines how tax is worked out for the Market, and
 // picks the one in force. A change applies to orders placed after it; the module that placed an
-// order freezes the answer it was given. With no active strategy the Market's built-in flat
+// order freezes the answer it was given. With no active strategy the Market's built-in
 // strategy (Market config) applies. Each change is audited.
 
 export type StrategyFailure =
@@ -37,8 +37,10 @@ export interface StrategyView {
 }
 
 export interface StrategyListView {
-  /** The Market's built-in strategy, in force while no strategy is active. */
+  /** The built-in strategy, in force while no strategy is active: its rate for a line in no category. */
   readonly builtInRateBps: number;
+  /** The built-in strategy's rate of each tax category of the Market. */
+  readonly builtInCategoryRatesBps: Readonly<Record<string, number>>;
   readonly activeStrategyId: Id<'TaxStrategy'> | null;
   /** The tax category codes a by-category strategy may name. */
   readonly categoryCodes: readonly string[];
@@ -83,7 +85,8 @@ export async function listStrategies(
     async () => {
       const records = await deps.strategies.list(context.market);
       return ok({
-        builtInRateBps: settings.defaultRateBps,
+        builtInRateBps: settings.builtIn.defaultRateBps,
+        builtInCategoryRatesBps: settings.builtIn.categoryRatesBps,
         activeStrategyId: records.find((record) => record.active)?.id ?? null,
         categoryCodes: settings.categoryCodes,
         categories: settings.categories,
@@ -239,7 +242,8 @@ export async function activateStrategy(
     }
     const records = await deps.strategies.list(context.market);
     return ok({
-      builtInRateBps: settings.defaultRateBps,
+      builtInRateBps: settings.builtIn.defaultRateBps,
+      builtInCategoryRatesBps: settings.builtIn.categoryRatesBps,
       activeStrategyId: records.find((record) => record.active)?.id ?? null,
       categoryCodes: settings.categoryCodes,
       categories: settings.categories,

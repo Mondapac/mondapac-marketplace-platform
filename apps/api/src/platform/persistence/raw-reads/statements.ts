@@ -127,6 +127,12 @@ export interface TranslationGroupCounts {
   readonly myEdits: number;
 }
 
+/** What an AI draft is marked with; null for a text of a person or one a person approved. */
+export interface AiDraftColumns {
+  readonly doubts: readonly string[];
+  readonly note: string | null;
+}
+
 /**
  * One row of `languages.translation-groups`: the counts over every group the filters keep, and one
  * group of the page. A page without a group gives one row whose `group` is null.
@@ -144,6 +150,7 @@ export interface TranslationGroupPageRow {
     readonly sensitive: boolean;
     readonly mine: boolean;
     readonly updatedAt: Date | null;
+    readonly aiDraft: AiDraftColumns | null;
   } | null;
 }
 
@@ -170,6 +177,7 @@ export interface TranslationKeyPageRow {
     readonly version: number;
     readonly mine: boolean;
     readonly updatedAt: Date | null;
+    readonly aiDraft: AiDraftColumns | null;
   } | null;
 }
 
@@ -387,6 +395,7 @@ export interface RawReadStatements {
       readonly limit: string;
       readonly offset: string;
       readonly kinds: readonly string[];
+      readonly doubt: string;
     };
     readonly row: TranslationGroupPageRow;
   };
@@ -518,6 +527,10 @@ const dateOrNull = (value: unknown): Date | null => {
   if (!(value instanceof Date) || Number.isNaN(value.getTime())) throw new Error('row');
   return value;
 };
+const aiDraftColumns = (row: Readonly<Record<string, unknown>>): AiDraftColumns | null =>
+  row['ai_doubts'] === null
+    ? null
+    : { doubts: textList(row['ai_doubts']), note: textOrNull(row['ai_note']) };
 const parseTranslationGroupPageRow = (raw: unknown): TranslationGroupPageRow => {
   const row = asRecord(raw);
   const counts: TranslationGroupCounts = {
@@ -542,6 +555,7 @@ const parseTranslationGroupPageRow = (raw: unknown): TranslationGroupPageRow => 
       sensitive: flag(row['sensitive']),
       mine: flag(row['mine']),
       updatedAt: dateOrNull(row['updated_at']),
+      aiDraft: aiDraftColumns(row),
     },
   };
 };
@@ -568,6 +582,7 @@ const parseTranslationKeyPageRow = (raw: unknown): TranslationKeyPageRow => {
             version: wholeNumber(row['version']),
             mine: flag(row['mine']),
             updatedAt: dateOrNull(row['updated_at']),
+            aiDraft: aiDraftColumns(row),
           },
   };
 };
@@ -645,7 +660,9 @@ const translationRowsCte = (kinds: '$11' | '$15'): string => `listed AS (
   SELECT k.key, k.kind, k.english, k.area, (k.claim_word IS NOT FALSE) AS claim,
          COALESCE(t.status, 'missing') AS status, t.text,
          COALESCE(t.sensitive, false) AS sensitive, COALESCE(t.version, 0) AS version,
-         t.updated_at, COALESCE(t.author_account_id = $3::uuid, false) AS mine
+         t.updated_at, COALESCE(t.author_account_id = $3::uuid, false) AS mine,
+         CASE WHEN t.author_kind = 'ai' AND t.status = 'draft' THEN t.ai_doubts END AS ai_doubts,
+         CASE WHEN t.author_kind = 'ai' AND t.status = 'draft' THEN t.ai_note END AS ai_note
     FROM "languages"."translation_keys" k
     LEFT JOIN "languages"."translations" t
       ON t.market_id = $1 AND t.language = $2::text AND t.key = k.key
@@ -669,23 +686,24 @@ const TRANSLATION_GROUPS_SQL = `WITH ${translationRowsCte('$15')},
 groups AS (
   SELECT min(l.key COLLATE "C") AS id, array_agg(l.key ORDER BY l.key COLLATE "C") AS keys,
          array_agg(l.version ORDER BY l.key COLLATE "C") AS versions,
-         l.kind, l.english, l.status, l.text, l.sensitive, l.mine,
+         l.kind, l.english, l.status, l.text, l.sensitive, l.mine, l.ai_doubts, l.ai_note,
          count(*) AS uses, max(l.updated_at) AS updated_at
     FROM listed l
-   GROUP BY l.kind, l.english, l.status, l.text, l.sensitive, l.mine
+   GROUP BY l.kind, l.english, l.status, l.text, l.sensitive, l.mine, l.ai_doubts, l.ai_note
   HAVING ($5::text = '' OR count(*) FILTER (WHERE l.area = $5::text) > 0)
      AND ($6::text = '' OR l.kind = $6::text)
      AND ($7::text = '' OR l.status = $7::text)
      AND ($8::text = '' OR count(*) FILTER (WHERE l.claim) > 0)
      AND ($9::text = '' OR l.english LIKE '%{%' OR l.english LIKE '%<%')
+     AND ($16::text = '' OR l.ai_doubts <> '{}')
      AND ($10::text = '' OR l.english COLLATE "und-x-icu" ILIKE $10::text
           OR l.text COLLATE "und-x-icu" ILIKE $10::text
           OR count(*) FILTER (WHERE l.key COLLATE "und-x-icu" ILIKE $10::text) > 0)
 ),
 totals AS (
   SELECT count(*) AS all_groups,
-         count(*) FILTER (WHERE g.status IN ('missing', 'draft')) AS to_translate,
-         count(*) FILTER (WHERE g.status = 'needs-approval') AS needs_approval,
+         count(*) FILTER (WHERE g.status IN ('missing', 'draft') AND g.ai_doubts IS NULL) AS to_translate,
+         count(*) FILTER (WHERE g.status = 'needs-approval' OR g.ai_doubts IS NOT NULL) AS needs_approval,
          count(*) FILTER (WHERE g.status = 'changed') AS english_changed,
          count(*) FILTER (WHERE g.mine) AS my_edits
     FROM groups g
@@ -694,8 +712,8 @@ page AS (
   SELECT g.*
     FROM groups g
    WHERE $4::text = 'all'
-      OR ($4::text = 'to-translate' AND g.status IN ('missing', 'draft'))
-      OR ($4::text = 'needs-approval' AND g.status = 'needs-approval')
+      OR ($4::text = 'to-translate' AND g.status IN ('missing', 'draft') AND g.ai_doubts IS NULL)
+      OR ($4::text = 'needs-approval' AND (g.status = 'needs-approval' OR g.ai_doubts IS NOT NULL))
       OR ($4::text = 'english-changed' AND g.status = 'changed')
       OR ($4::text = 'my-edits' AND g.mine)
       OR ($4::text = 'ids' AND g.id = ANY ($11::text[]))
@@ -705,16 +723,18 @@ page AS (
 SELECT n.all_groups::int4 AS all_groups, n.to_translate::int4 AS to_translate,
        n.needs_approval::int4 AS needs_approval, n.english_changed::int4 AS english_changed,
        n.my_edits::int4 AS my_edits, p.id::text AS id, p.keys::text[] AS keys, p.versions, p.kind,
-       p.english, p.status, p.text, p.sensitive, p.mine, p.updated_at
+       p.english, p.status, p.text, p.sensitive, p.mine, p.updated_at, p.ai_doubts, p.ai_note
   FROM totals n
   LEFT JOIN page p ON true
  ORDER BY ${TRANSLATION_GROUP_ORDER('p')}`;
 
+// `ai-draft` among the statuses keeps the AI drafts, whose status is `draft`.
 const TRANSLATION_KEY_ROWS_SQL = `WITH ${translationRowsCte('$11')},
 kept AS (
-  SELECT l.key, l.kind, l.english, l.status, l.text, l.sensitive, l.version, l.updated_at, l.mine
+  SELECT l.key, l.kind, l.english, l.status, l.text, l.sensitive, l.version, l.updated_at, l.mine,
+         l.ai_doubts, l.ai_note
     FROM listed l
-   WHERE l.status = ANY ($4::text[])
+   WHERE (l.status = ANY ($4::text[]) OR ('ai-draft' = ANY ($4::text[]) AND l.ai_doubts IS NOT NULL))
      AND ($5::text = '' OR l.area = $5::text)
      AND ($6::text = '' OR l.mine)
      AND ($7::text = '' OR l.english COLLATE "und-x-icu" ILIKE $7::text
@@ -741,7 +761,7 @@ page AS (
 SELECT n.total::int4 AS total, s.missing::int4 AS missing, s.draft::int4 AS draft,
        s.reviewed::int4 AS reviewed, s.needs_approval::int4 AS needs_approval,
        s.changed::int4 AS changed, s.obsolete::int4 AS obsolete, p.key, p.kind, p.english,
-       p.status, p.text, p.sensitive, p.version, p.updated_at, p.mine
+       p.status, p.text, p.sensitive, p.version, p.updated_at, p.mine, p.ai_doubts, p.ai_note
   FROM totals n
   JOIN statuses s ON true
   LEFT JOIN page p ON true
@@ -1412,6 +1432,7 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
       { name: 'limit', type: 'text' },
       { name: 'offset', type: 'text' },
       { name: 'kinds', type: 'text[]', maxLength: 5 },
+      { name: 'doubt', type: 'text' },
     ],
     parseRow: parseTranslationGroupPageRow,
   },
@@ -1425,7 +1446,7 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
     params: [
       { name: 'language', type: 'text' },
       { name: 'viewer', type: 'uuid' },
-      { name: 'statuses', type: 'text[]', maxLength: 6 },
+      { name: 'statuses', type: 'text[]', maxLength: 7 },
       { name: 'area', type: 'text' },
       { name: 'mine', type: 'text' },
       { name: 'search', type: 'text' },

@@ -13,6 +13,7 @@ import {
 import type { MarketId, Population } from '@mondapac/shared-kernel';
 import { z } from 'zod';
 import { postcodeRegionsSchema } from './postcode-regions';
+import { regionNameIssues, sellerMapSchema } from './seller-map-config';
 
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const TIME_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
@@ -575,8 +576,10 @@ const identitySchema = z
      * between two codes for one address (45). `signUpWindowMinutes`: how long a correct code for a
      * new address stays good for the "Welcome" step (30). `failedThrottle`: wrong codes per address
      * across codes, at most 10 in a window of at least 24 hours, then a lock of at least 24 hours.
-     * `hourlyCap`: codes mailed per Market per hour, all addresses together. Absent: no sign-in
-     * code in the Market (its routes fail closed).
+     * `hourlyCap`: codes mailed per Market per hour, all addresses together.
+     * `popupSharePercent`: the part of it that codes asked for in the sign-up popup may use; at most
+     * 80, so log-in and checkout always keep codes of their own. Absent: no sign-in code in the
+     * Market (its routes fail closed).
      */
     emailCode: z
       .strictObject({
@@ -596,6 +599,7 @@ const identitySchema = z
             .max(7 * 24 * 60),
         }),
         hourlyCap: z.number().int().min(1).max(1_000_000),
+        popupSharePercent: z.number().int().min(1).max(80),
       })
       .optional(),
     /**
@@ -1656,6 +1660,13 @@ const catalogSchema = z
      */
     maxPendingCategoryProposals: z.number().int().min(1).max(50).optional(),
     /**
+     * The most products a seller may prepare as drafts before its application is approved (ADR-0071
+     * decision 2, point 5; AU 20). Exact: creates of one seller run one after the other under a lock
+     * of their own. Approval ends the limit. Optional: a Market without it lets a seller that is not
+     * approved prepare none (fail closed).
+     */
+    maxProductsBeforeApproval: z.number().int().min(0).max(50).optional(),
+    /**
      * The most variant (option) attributes one product may vary on (attributes plan A2; AU 2). A
      * configurable product whose feature set marks more option attributes is refused by the
      * product type's variant check. Required: a Market never defaults it.
@@ -2623,9 +2634,12 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Tax settings, owned by `tax`. `defaultRateBps`: the tax rate of the built-in strategy used
-     * while an admin has not activated a strategy of their own (AU GST 1000 = 10 %). Without this
-     * section the Market has no built-in strategy and tax calculation fails closed.
+     * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
+     * strategy of their own. `categoryRatesBps`: the rate of each tax category of
+     * `catalog.taxCategories`, every one named and no other (checked below), so a tax-free category
+     * is never taxed for want of a rate. `defaultRateBps`: the rate of a line in no category, such
+     * as a delivery (AU GST 1000 = 10 %). Without this section the Market has no built-in strategy
+     * and tax calculation fails closed.
      * `refundCredit.enabled`: refunds with their tax reversal and credit note (tax step 3); off
      * (false or absent) until the registered tax agent confirms in writing and the owner turns it
      * on, so nothing reaches real money before.
@@ -2636,6 +2650,7 @@ const marketSchema = z
     tax: z
       .strictObject({
         defaultRateBps: z.number().int().min(0).max(5000),
+        categoryRatesBps: z.record(z.string(), z.number().int().min(0).max(5000)),
         refundCredit: z.strictObject({ enabled: z.boolean() }).optional(),
         invoice: z.strictObject({ enabled: z.boolean() }).optional(),
       })
@@ -2845,6 +2860,11 @@ const marketSchema = z
     certification: certificationSchema.optional(),
     /** Owned by `shipping`: the real-time carrier (SHP-02/03). Absent: sellers ship themselves. */
     shipping: shippingSchema.optional(),
+    /**
+     * Owned by `dashboard`: the admin panel's seller map (ADR-0074; `seller-map-config.ts`). Absent:
+     * the Market has no seller map.
+     */
+    sellerMap: sellerMapSchema.optional(),
     /** Read by `platform/ai`: residency. Absent: no route is usable (AI off). */
     aiRouting: aiRoutingSchema.optional(),
     /**
@@ -2861,6 +2881,13 @@ const marketSchema = z
   .superRefine(checkOriginsAgainstLinkTargets)
   .superRefine(checkMailLinkOrigins)
   .superRefine((market, context) => {
+    // Every region a postcode can fall in has a name on the seller map, and no other has.
+    if (market.sellerMap === undefined) return;
+    for (const message of regionNameIssues(market.sellerMap, market.shipping?.postcodeRegions)) {
+      context.addIssue({ code: 'custom', message, path: ['sellerMap', 'regions'] });
+    }
+  })
+  .superRefine((market, context) => {
     // A postcode's region must be one the Market's customer addresses know.
     const table = market.shipping?.postcodeRegions;
     const regions = market.customers?.address?.regions;
@@ -2873,6 +2900,27 @@ const marketSchema = z
           path: ['shipping', 'postcodeRegions', region],
         });
       }
+    }
+  })
+  .superRefine((market, context) => {
+    // The built-in tax strategy names the rate of every tax category a product may carry: one left
+    // out would be taxed at the default rate, an unknown one is a typing error.
+    if (market.tax === undefined) return;
+    const codes = (market.catalog?.taxCategories ?? []).map((category) => category.code);
+    const rated = Object.keys(market.tax.categoryRatesBps);
+    for (const code of codes.filter((one) => !rated.includes(one))) {
+      context.addIssue({
+        code: 'custom',
+        message: `tax.categoryRatesBps has no rate for the tax category ${code}`,
+        path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+    for (const code of rated.filter((one) => !codes.includes(one))) {
+      context.addIssue({
+        code: 'custom',
+        message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
+        path: ['tax', 'categoryRatesBps', code],
+      });
     }
   })
   .superRefine((market, context) => {

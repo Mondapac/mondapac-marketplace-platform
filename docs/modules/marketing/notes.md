@@ -227,8 +227,9 @@ sold enough, both have earned what the admin's terms say. Marketing decides **wh
 the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 
 - **Switch**: Market config `marketing.sellerReferral.enabled`, off when absent (AU is off). It also
-  needs the Market's commission rate. Off, every route answers `marketing.unavailable`, but the
-  hourly check goes on with the shops that are in.
+  needs the Market's commission rate. Off, the routes that offer or change something answer
+  `marketing.unavailable`; an admin still reads the terms, their cost and every referral, and the hourly
+  check goes on with the shops that are in.
 - **Terms** (`seller_referral_terms`) are published as versions and never change. A referral finishes
   on the version of the day it joined. `open: false` closes the program for new shops. Each side has
   a rate (basis points, months, the most it saves), an amount off (months to use it), both or
@@ -278,6 +279,16 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   `CANCELLING` and `marketing.seller-referral-rejected.v1` in one unit; `marketing.close-referral-rewards` handles it,
   and the hourly check does when that did not come through. A closed one never gets a reward again,
   also when the grant and the close meet. Taking a given reward away needs a fresh two-step code.
+- **The admin's list** (PR 3.7) is a super list with a tab per state and a search by the public store
+  name of either shop (asked of sellers, at most 200 shops; `searchCapped` says there are more, and no file is made then), or by an id. A shop that is not approved
+  yet has no public name: it is found by its id or its inviting shop. The names on the rows come from
+  sellers with the caller's own rights; when sellers cannot say, the rows stay and the names are empty.
+- **The cost check** (R17, `domain/referral-cost.ts`) adds the most each part of the terms can cost one
+  referral and sets it next to what the goal's sales leave: the Market's normal commission, on
+  the sales without the tax in their prices as if all were taxed, less the card fees of example orders
+  (`promotions.referral.costCheck`). **Free delivery is not counted**, and the
+  answer says so (`leftOut`). It warns (no limit, more than is left, a rate that is not lower, a rate that
+  costs before the goal, nobody gets anything) and never blocks a publication.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
   and dates. Never the other shop's name or sales. One that is held, or reached but not rewarded yet,
   looks like one on its way until its time is over, and `waiting` after it. A sign-up nobody approved
@@ -295,6 +306,8 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   until then a link opens the form without the code, so the switch stays off.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
+- **Figures** (PR 3.10): `marketing.view-shop-referral-figures` counts for Analytics > Marketing who joined
+  and who reached the goal in a window, and what is held now, also while the switch is off.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
   (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
@@ -328,8 +341,9 @@ only the Seller Owner has it, as with the invite link for customers
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`, `/:id/content`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
 (POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public: `campaign-links/counting` (GET) and
-`POST marketing/campaign-links/open`. For PR 3.5: `seller-referral-terms` (GET, POST),
-`seller-referrals/:id` (GET) and `/:id/decision` (POST); for shops `marketing/seller/referrals` (GET),
+`POST marketing/campaign-links/open`. For PR 3.5: `seller-referral-terms` (GET, POST;
+`/preview`: the cost check), `seller-referral-list` (super list; `/counts`, `/export`; saved filters under
+`admin.marketing.seller-referrals`), `seller-referrals/:id` (GET) and `/:id/decision` (POST); for shops `marketing/seller/referrals` (GET),
 `/referrals/link` (POST), `marketing/seller/referral-program` (GET: whether to show the page) and
 `marketing/seller/referral` (GET, POST: the shop's own); public
 `POST marketing/seller-referral-codes/open`. All are `no-store`; logs hold codes only.
@@ -352,6 +366,11 @@ only the Seller Owner has it, as with the invite link for customers
   that are hidden from screen readers: each row has its dates in words. The dates of an occasion are
   confirmed here.
 - The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
+- **Seller referral** (`/seller-referral`, `apps/admin/src/seller-referral`, PR 3.7) has the tabs Reward and
+  the list's states. The first form offers no amounts, because a Market's currency decides them. The
+  cost card asks the API again as the terms change and only warns. A decision stays with the row its dialog
+  opened on, and waits while the list is read again. The page shows the stored `status`, not the
+  softer words a shop reads. Screenshots: `apps/admin/test/seller-referral-shots`.
 
 ## Email consent per kind (PR 5.1)
 

@@ -388,6 +388,21 @@
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
   "(shell)/settings/wallet": ["settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
+  "(shell)/seller-referral": [
+    "bulk-decide",
+    "catalog.queue.bulk",
+    "catalog.review",
+    "catalog.version.decision",
+    "offer-review.age",
+    "offer-review.bulk",
+    "offer-review.edits",
+    "offer-review.first",
+    "offer-review.reason",
+    "promotions.unavailable",
+    "seller-referral",
+    "settings.bar",
+    "settings.leave"
+  ],
   "(shell)/automatic-emails": [
     "automatic-emails",
     "campaigns.emails.result",

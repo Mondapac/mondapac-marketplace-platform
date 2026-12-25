@@ -47,6 +47,7 @@ const TRANSLATIONS: ListDefinition = {
           status: value.status,
           claim: value.claim ? 'yes' : null,
           placeholders: value.placeholders ? 'yes' : null,
+          doubt: value.doubt ? 'yes' : null,
         }),
       };
     },

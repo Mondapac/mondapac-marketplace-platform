@@ -2,7 +2,7 @@
   "id": "FE-20261225-marketing-cost-coupon-sources",
   "area": "admin",
   "title": "Marketing cost rows for points and invite coupons",
-  "desc": "The Coupons row of Marketing cost holds every personal coupon. Coupons bought with points belong to Mondapoint and coupons given for an invite to Referrals, so promotions has to tell the source of the coupon behind each use and the two new rows take them out of Coupons.",
+  "desc": "The Coupons row of Marketing cost holds every personal coupon. Coupons bought with points belong to Mondapoint and coupons given for an invite to Referrals, so promotions has to tell the source of the coupon behind each use and the two new rows take them out of Coupons. The store credits given for an invite are in no row of Marketing cost yet: the Referrals row has to add them, and then the hint of the Referrals card (marketing 3.10) loses the sentence that says so.",
   "src": "Marketing PR 1.6, 25 Dec 2026 (build brief, one discount in one row)",
   "date": "2026-12-25",
   "trig": "With the first coupon that has the source POINTS or INVITE (marketing 3.3 and 6.x)",
