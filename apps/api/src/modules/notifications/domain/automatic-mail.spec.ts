@@ -49,7 +49,8 @@ describe('the text of an automatic email', () => {
     const { text } = renderAutomaticMail('welcome-offer', 'en', values);
     expect(text).toContain('First order discount: 10%\nMaximum discount: $15.00\n');
     expect(text).not.toContain('Minimum spend');
-    expect(text).not.toMatch(/\{\w+\}|\u0000/);
+    expect(text).not.toMatch(/\{\w+\}/);
+    expect(text).not.toContain('\u0000');
   });
 
   it('writes the end with its day, time and zone, and a percentage without needless digits', () => {

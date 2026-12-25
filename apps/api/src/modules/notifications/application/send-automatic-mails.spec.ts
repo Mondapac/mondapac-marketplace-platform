@@ -187,7 +187,7 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
               ? ok({ lastOrderAt: orders.get(accountId)! })
               : err({ code: 'customers.customer-unknown' }),
           ),
-      } as Pick<CustomersReadFacade, 'lastOrderAt'>,
+      },
       audience: {
         customersLastOrderedIn: (_context, { from, to, after, limit }) => {
           const page = pageOf(
@@ -207,7 +207,7 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
             }),
           );
         },
-      } as Pick<CustomerGroupAudienceFacade, 'customersLastOrderedIn'>,
+      },
       promotions: {
         endingCouponOwners: (_context, { from, to, after, limit }) =>
           Promise.resolve(

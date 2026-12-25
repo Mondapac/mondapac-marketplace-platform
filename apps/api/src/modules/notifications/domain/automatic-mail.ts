@@ -127,7 +127,7 @@ export const mailInstant = (at: Temporal.Instant, locale: string, timeZone: stri
     minute: '2-digit',
     timeZone,
     timeZoneName: 'short',
-  }).format(new Date(at.epochMilliseconds));
+  }).format(at.epochMilliseconds);
 
 /** Basis points as a percentage without needless digits ("10%", "7.5%"). */
 export const mailPercent = (bps: number): string => `${bps / 100}%`;
