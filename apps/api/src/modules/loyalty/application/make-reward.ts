@@ -28,6 +28,9 @@ import { reasonOf } from './run-tally';
 
 const logger = new Logger('LoyaltyMakeReward');
 
+/** What must be left of a try for its owner to answer in. */
+const OWNER_TIME = { seconds: 30 };
+
 export type MakeOutcome =
   /** Not there, settled before, or another try is at work. */
   | 'nothing-to-do'
@@ -175,8 +178,9 @@ export async function makeReward(
     if (sent !== 'waiting') return sent;
   }
   if (maker === null) return later('no-maker');
-  // Too late: another try may be at work, and could have given the points back meanwhile.
-  if (mine.checkAt!.epochMilliseconds <= deps.clock.now().epochMilliseconds) return 'waiting';
+  // Too late: another try may start while the owner is at work, and could give the points back.
+  const askBefore = mine.checkAt!.subtract(OWNER_TIME);
+  if (askBefore.epochMilliseconds <= deps.clock.now().epochMilliseconds) return 'waiting';
 
   const requestedAt = mine.createdAt;
   const made = await maker

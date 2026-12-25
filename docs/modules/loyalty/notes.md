@@ -146,10 +146,10 @@ The buyer never ends with both or neither, by three rules:
 - `sent_at` is written before the owner is asked. Without it loyalty may give the points back itself. With
   it, only the owner's own final refusal does; after an unclear answer the redemption waits.
 - A refusal counts only for the try that is the last one begun (`attempts`), so a slow old answer never
-  gives points back for a reward that a later try got. A try asks no owner once its two minutes are over.
-  What is left: a process that stops for minutes between that look and the owner's own transaction, while
-  a later try is refused. The buyer then has both; the log says `loyalty.reward-made-after-return`
-  (error), and an admin takes the credit back.
+  gives points back for a reward that a later try got. A try asks no owner in the last 30 seconds of its
+  two minutes. What is left: an owner that takes longer than that, a later try that is refused, and a wallet
+  that changes its answer before the first one runs. The buyer then has both; the log says
+  `loyalty.reward-made-after-return` (error), and an admin takes the credit back.
 
 **Before the first try** the buyer is checked (`infrastructure/facade-buyer-checks.ts`): a verified email, no
 account opened again after an erasure, no refund on its way and no open dispute among the paid orders of
