@@ -428,7 +428,7 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   `domain/panel-sensitive.ts`, with key prefixes for seller declarations, certificate decisions and
   money, and one rule for every text about deleting or removing, so new dialogs are covered by
   themselves; the few places whose key does not say that they delete are listed too. The spec also reads
-  the English for questions about deleting and payouts. About one text in twelve. The owner of the project decides what is on it: adding is free, taking away
+  the English for questions about deleting and payouts. About one text in thirteen. The owner of the project decides what is on it: adding is free, taking away
   needs the owner's word. A renamed section fails `panel-sensitive.spec.ts` until its prefix follows.
 - **A new claim word in a panel is a warning**, not a refusal (`hasNewClaim`, `newClaim` in the list and
   in the answer of a save): the status column says so and the bulk Approve leaves the row out. If the

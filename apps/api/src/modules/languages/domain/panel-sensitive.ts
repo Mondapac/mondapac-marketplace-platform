@@ -135,6 +135,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
     deletes: [
       'account-deletion.buyer.',
       'account-deletion.cancel-request.',
+      'account-deletion.reason.',
       'account-deletion.settings.confirm.',
       'blog.publish.unschedule',
       'business-activities.page.confirm.',
