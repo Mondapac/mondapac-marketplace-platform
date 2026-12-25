@@ -228,6 +228,13 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
   confirmed here.
 - The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
 
+## Email consent per kind (PR 5.1)
+
+The customer chooses offers, news, cart reminders and review invitations one by one; `legal` holds the
+consent and `notifications` asks it before each mail. Switch: Market config
+`notifications.emailKinds.enabled`, off for AU. A campaign mail (5.3) is of the kind `offers` or
+`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email".
+
 ## Later
 
 - FE-20261224-marketing-friend-invite-source: the friend's invite as a source, with PR 3.2.
