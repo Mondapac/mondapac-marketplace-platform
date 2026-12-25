@@ -44,7 +44,16 @@ export class AutomaticMailsBody {
       'The setting of the Market, not of this page. off: nothing is sent. test: to test accounts only.',
   })
   mode!: 'off' | 'test' | 'live';
-  @ApiProperty({ description: 'The share of customers kept without the emails, in basis points.' })
+  @ApiProperty({
+    description:
+      'False while the business name, number and address or the contact address are missing: all ' +
+      'marketing email is held then.',
+  })
+  senderReady!: boolean;
+  @ApiProperty({
+    description:
+      'The share of customers left out of each email, others for each one, in basis points.',
+  })
   holdOutBps!: number;
   @ApiProperty({ description: 'The counts cover this many days, up to now.' })
   days!: number;

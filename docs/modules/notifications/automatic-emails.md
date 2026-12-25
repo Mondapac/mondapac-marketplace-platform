@@ -2,11 +2,11 @@
 
 Three marketing mails that go out by themselves. john approved their texts on 25 Dec 2026.
 
-| Message | Who and when | Once for |
-|---|---|---|
-| `welcome` | 1 to 72 hours after a customer first agrees to marketing email, before their first order. Names the first-order discount when an order of this customer would get it, by the rule of the Rewards page | the customer |
-| `coupon-ending` | a coupon or added code in the account can be used and ends in 12 to 72 hours. One mail for all of them, with the first end | the first end |
-| `win-back` | 60 to 67 days after the last paid order. No discount in it for now | the last order |
+| Message         | Who and when                                                                                                                                                                                          | Once for       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `welcome`       | 1 to 72 hours after a customer first agrees to marketing email, before their first order. Names the first-order discount when an order of this customer would get it, by the rule of the Rewards page | the customer   |
+| `coupon-ending` | a coupon or added code in the account can be used and ends in 12 to 72 hours. One mail for all of them, with the first end                                                                            | the first end  |
+| `win-back`      | 60 to 67 days after the last paid order. No discount in it for now                                                                                                                                    | the last order |
 
 All three need the customer's consent to `offers` and leave through `sendMarketingMail`: consent asked
 again at the send, two marketing mails a week, quiet hours, an identified sender, the unsubscribe link
@@ -44,18 +44,19 @@ changed it last and what became of its mails in the last 30 days. Numbers only, 
    occasion, also with two runs at once.
 4. Looks at the switch and the moment again, then sends. A moment that is gone leaves no row.
 
-| State | Meaning | Tried again |
-|---|---|---|
-| `sent` | the transport took it | no |
-| `held-out` | in the 5 percent that get none, to compare with later; the same customers each time; `live` only | no |
-| `weekly-limit` | the customer's week was full | a day later, while due |
-| `no-consent`, `no-address` | changed between the check and the send | no |
-| `failed` | the provider refused it | no |
-| `taken` | the send gave no answer: it may have left | no |
+| State                      | Meaning                                                                                                       | Tried again            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `sent`                     | the transport took it                                                                                         | no                     |
+| `held-out`                 | in the 5 percent left out of this message, to compare with later; each message leaves out others; `live` only | no                     |
+| `weekly-limit`             | the customer's week was full                                                                                  | a day later, while due |
+| `no-consent`, `no-address` | changed between the check and the send                                                                        | no                     |
+| `failed`                   | the provider refused it                                                                                       | no                     |
+| `taken`                    | the send gave no answer: it may have left                                                                     | no                     |
 
 A send that surely did not leave (provider down or not set up) and a hold of all marketing mail delete
 the row: the moment stays due. The run ends at the first hold, send without an answer or failed read,
-after five refusals in a row, and after four minutes; the next run continues.
+and after five refusals in a row. Each message has 80 seconds a run; the next run goes on after the
+customer where it stopped (kept in memory).
 
 ## Data
 
@@ -74,6 +75,7 @@ Migration `20261225182100_notifications_automatic_mails`. The log holds counts a
 
 - This version on every API and worker node; then `mode: test` with staff accounts, all three mails.
 - The points in docs/modules/legal/notes.md ("Before the first real send") and Business details.
+- No email to a customer who asked for deletion (`FE-20261225-marketing-mail-pending-deletion`).
 - Decide how the held-out customers are compared: rows are deleted after 30 days
   (`FE-20261225-automatic-mail-hold-out-report`).
 - Deploy the API before the admin panel; roll the panel back first.

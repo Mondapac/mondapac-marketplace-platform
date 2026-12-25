@@ -6,6 +6,6 @@
   "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
   "date": "2026-12-25",
   "trig": "before marketing email goes live",
-  "prio": "پایین",
+  "prio": "بالا",
   "status": "موکول"
 }

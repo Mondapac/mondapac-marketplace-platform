@@ -12,6 +12,7 @@ import {
   type AutomaticMail,
   type AutomaticMailState,
 } from '../domain/automatic-mail';
+import { marketingContactEmail, type MarketingDependencies } from './marketing-mail-flow';
 import type { NotificationsDependencies } from './notifications-dependencies';
 import type {
   AutomaticMailRepository,
@@ -21,6 +22,7 @@ import type {
 export interface AutomaticMailAdminDependencies extends NotificationsDependencies {
   readonly mails: AutomaticMailRepository;
   readonly stepUp: StepUpProofConsumer;
+  readonly sender: MarketingDependencies['sender'];
 }
 
 export type AutomaticMailAdminFailure =
@@ -47,6 +49,8 @@ export interface AutomaticMailView extends AutomaticMailSwitch {
 export interface AutomaticMailsView {
   /** The Market's own setting: while it is `off`, nothing is sent whatever the switches say. */
   readonly mode: 'off' | 'test' | 'live';
+  /** False while the Market's sender details are incomplete: all marketing mail is held then. */
+  readonly senderReady: boolean;
   readonly holdOutBps: number;
   readonly days: number;
   readonly messages: readonly AutomaticMailView[];
@@ -98,6 +102,9 @@ export async function viewAutomaticMails(
   const settings = deps.policy.automaticMails(market);
   return ok({
     mode: settings?.mode ?? 'off',
+    senderReady:
+      (await marketingContactEmail(deps, context)) !== null &&
+      (await deps.sender.isIdentified(market)),
     holdOutBps: settings?.holdOutBps ?? 0,
     days: AUTOMATIC_MAIL_KEPT_DAYS,
     messages,

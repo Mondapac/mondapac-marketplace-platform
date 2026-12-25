@@ -72,9 +72,11 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
   let quiet: { from: string; until: string } | null;
   let identified: boolean;
   let down: boolean;
+  let addressDown: boolean;
   /** Runs at each read of the consent, the last thing asked before a mail is taken or sent. */
   let onConsent: () => void;
   let clock: FixedClock;
+  let deps: AutomaticMailDependencies;
   let useCase: SendAutomaticMails;
 
   const within = (when: Temporal.Instant, from: Temporal.Instant, to: Temporal.Instant) =>
@@ -122,9 +124,10 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
     quiet = NEVER_QUIET;
     identified = true;
     down = false;
+    addressDown = false;
     onConsent = () => undefined;
     clock = new FixedClock(T0);
-    const deps: AutomaticMailDependencies = {
+    deps = {
       unitOfWork: new FakeUnitOfWork(),
       contacts: {
         latest: () =>
@@ -155,7 +158,11 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
       } as unknown as LegalFacade,
       identity: {
         contactEmailOf: (_context: CallContext, target: { accountId: Account }) =>
-          Promise.resolve(ok(`${target.accountId}@customer.example`)),
+          Promise.resolve(
+            addressDown
+              ? err({ code: 'access.unavailable' })
+              : ok(`${target.accountId}@customer.example`),
+          ),
         customerLanguageOf: () => Promise.resolve(ok(null)),
       } as unknown as IdentityFacade,
       languages: {
@@ -429,6 +436,42 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
     failure = null;
     await runAt(4);
     expect(sent.map((mail) => mail.to)).toEqual([`${BOB}@customer.example`]);
+  });
+
+  it('keeps the moment when the address cannot be read just before the send', async () => {
+    agreedAt.set(ALICE, T0);
+    addressDown = true;
+    expect((await runAt(2)).ok).toBe(false);
+    expect(states()).toEqual([]);
+    addressDown = false;
+    await runAt(3);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('goes on where the time of a message ran out, and leaves time for the other ones', async () => {
+    const people = [1, 2, 3].map((n) => id<'Account'>(0x3000 + n));
+    for (const one of people) {
+      agreedAt.set(one, T0);
+      orders.set(one, null);
+      // Nobody of them agrees now, so no row says that they were looked at.
+    }
+    coupons.set(ALICE, [at(40)]);
+    const looked: Account[] = [];
+    const consentOf = deps.legal.marketingEmailConsentOf.bind(deps.legal);
+    deps.legal.marketingEmailConsentOf = (context, accountId, kind) => {
+      looked.push(accountId);
+      if (people.includes(accountId)) clock.advance({ seconds: 50 });
+      return consentOf(context, accountId, kind);
+    };
+    await runAt(2);
+    expect(looked.filter((one) => people.includes(one))).toEqual(people.slice(0, 2));
+    expect(sent).toHaveLength(1);
+    looked.length = 0;
+    await runAt(3);
+    expect(looked[0]).toBe(people[2]);
+    looked.length = 0;
+    await runAt(4);
+    expect(looked[0]).toBe(people[0]);
   });
 
   it('goes on after a refused address, and stops after five in a row', async () => {

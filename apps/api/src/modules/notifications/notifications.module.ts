@@ -300,7 +300,12 @@ const automaticMailProvider: FactoryProvider<SendAutomaticMails> = {
 const AUTOMATIC_MAIL_ADMIN_PORTS: readonly [
   keyof AutomaticMailAdminDependencies,
   InjectionToken,
-][] = [...PORTS, ['mails', AUTOMATIC_MAIL_REPOSITORY], ['stepUp', STEP_UP_CONSUMER]];
+][] = [
+  ...PORTS,
+  ['mails', AUTOMATIC_MAIL_REPOSITORY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['sender', MAIL_SENDER_IDENTITY],
+];
 
 /** The admin page of the automatic emails: the switches, the counts and the audit. */
 function automaticMailAdminProvider<U>(
