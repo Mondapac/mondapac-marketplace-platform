@@ -86,6 +86,9 @@ export const SellerReferralDecided = defineAuditAction({
     rejectReason: auditField.optional(auditField.enumOf(codesOf(REFERRAL_REJECT_REASONS))),
     /** False also when the referring shop had used its yearly limit. */
     referrerRewarded: auditField.boolean(),
+    /** Set when an admin approved it. */
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 
@@ -132,4 +135,6 @@ export const auditReferralOf = (referral: SellerReferral) => ({
   holdReasons: referral.holdReasons.map(auditCode),
   rejectReason: referral.rejectReason === null ? null : auditCode(referral.rejectReason),
   referrerRewarded: referral.referrerReward !== null,
+  stepUpSessionId: null,
+  stepUpVerifiedAt: null,
 });

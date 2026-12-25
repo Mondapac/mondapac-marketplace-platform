@@ -16293,6 +16293,9 @@
         },
         "seller-referral-terms": {
           "publish": "publish the seller referral terms"
+        },
+        "seller-referral": {
+          "decide": "make this decision on a seller referral"
         }
       },
       "blog": {

@@ -1,7 +1,11 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { LedgerPage, LedgerRepository } from '../application/ports/ledger.repository';
+import type {
+  LedgerPage,
+  LedgerRepository,
+  PlatformBorneRefund,
+} from '../application/ports/ledger.repository';
 import {
   isCredit,
   LEDGER_KINDS,
@@ -93,6 +97,26 @@ export class PrismaLedgerRepository implements LedgerRepository {
       orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toEntry);
+  }
+
+  async recordPlatformBorne(market: MarketContext, refund: PlatformBorneRefund): Promise<void> {
+    await this.prisma.tx(market).commissionPayoutsPlatformBorneRefund.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          refundId: refund.refundId,
+          tenantId: market.tenantId,
+          sellerId: refund.sellerId,
+          orderId: refund.orderId,
+          sellerOrderId: refund.sellerOrderId,
+          goodsAmount: refund.goods.amount,
+          currency: refund.goods.currency,
+          settledAt: toDate(refund.settledAt),
+          recordedAt: toDate(refund.recordedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 
   async append(market: MarketContext, entries: readonly LedgerEntry[]): Promise<number> {

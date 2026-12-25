@@ -5,8 +5,8 @@ import type { BusinessMatch } from '../contracts/sellers-business-match.facade';
 import { identifierIndexKeyOf } from '../domain/business-identifier';
 
 /**
- * {@link BusinessMatchReader} on the approved revisions of `sellers.seller_files`. The keyed index
- * is compared; no identifier is decrypted.
+ * {@link BusinessMatchReader} on the revisions an admin approved, the one in force and those before
+ * it. The keyed index is compared; no identifier is decrypted.
  */
 export class PrismaBusinessMatchReader implements BusinessMatchReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -18,15 +18,27 @@ export class PrismaBusinessMatchReader implements BusinessMatchReader {
   ): Promise<BusinessMatch> {
     const files = await this.prisma.tx(market).sellersSellerFile.findMany({
       where: { marketId: market.marketId, sellerId: { in: [first, second] } },
-      select: { sellerId: true, approvedRevision: { select: { identifierIndex: true } } },
+      select: {
+        sellerId: true,
+        approvedRevision: { select: { identifierIndex: true } },
+        revisions: {
+          where: { status: 'superseded', identifierIndex: { not: null } },
+          select: { identifierIndex: true },
+        },
+      },
     });
-    const indexOf = (sellerId: Id<'Seller'>) => {
-      const index = files.find((file) => file.sellerId === sellerId)?.approvedRevision
-        ?.identifierIndex;
-      return index == null ? null : identifierIndexKeyOf(new Uint8Array(index));
+    const keyOf = (index: Uint8Array) =>
+      Buffer.from(identifierIndexKeyOf(new Uint8Array(index))).toString('hex');
+    /** Null while the file in force names no identifier. */
+    const indexesOf = (sellerId: Id<'Seller'>) => {
+      const file = files.find((one) => one.sellerId === sellerId);
+      const inForce = file?.approvedRevision?.identifierIndex;
+      if (inForce == null) return null;
+      const before = file!.revisions.flatMap(({ identifierIndex }) => identifierIndex ?? []);
+      return new Set([inForce, ...before].map(keyOf));
     };
-    const [mine, theirs] = [indexOf(first), indexOf(second)];
+    const [mine, theirs] = [indexesOf(first), indexesOf(second)];
     if (mine === null || theirs === null) return 'unknown';
-    return Buffer.from(mine).equals(Buffer.from(theirs)) ? 'same' : 'different';
+    return [...mine].some((one) => theirs.has(one)) ? 'same' : 'different';
   }
 }
