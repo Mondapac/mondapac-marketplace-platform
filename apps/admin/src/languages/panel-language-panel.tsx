@@ -11,12 +11,13 @@ import {
   SettingsSection,
   toast,
 } from '@mondapac/ui';
-import { formatDate, formatNumber } from '@mondapac/ui/format';
+import { formatNumber } from '@mondapac/ui/format';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiResult } from '../api/client.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
 import { HistoryList } from './history-list.tsx';
@@ -66,6 +67,8 @@ export function PanelLanguagePanel({
   const p = useTranslations('languages.panel');
   const errors = useTranslations('languages.error');
   const locale = useLocale();
+  // In the admin's zone on the server and in the browser alike.
+  const instant = useInstant();
   const router = useRouter();
   const guarded = useGuardedCall();
   const [gate, setGate] = useState(initialGate);
@@ -303,7 +306,7 @@ export function PanelLanguagePanel({
                           <div className="flex flex-wrap items-center gap-2">
                             {seen === null ? null : (
                               <span className="text-fg-muted">
-                                {p('seen-on', { date: formatDate(seen.at, locale) })}
+                                {p('seen-on', { date: instant(seen.at) })}
                               </span>
                             )}
                             {!canManage || published ? null : seen !== null ? (

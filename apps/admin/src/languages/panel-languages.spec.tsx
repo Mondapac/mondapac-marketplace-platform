@@ -10,6 +10,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 import { callApi } from '../api/client.ts';
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { PanelLanguagePanel } from './panel-language-panel.tsx';
 import { TranslatorsSection } from './translators-section.tsx';
 import {
@@ -23,7 +24,7 @@ import {
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    {node}
+    <PanelZoneProvider zone="Australia/Brisbane">{node}</PanelZoneProvider>
   </NextIntlClientProvider>
 );
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
@@ -41,7 +42,8 @@ const persian: MarketLanguage = {
   addedAt: '2026-12-06T01:00:00Z',
   updatedAt: '2026-12-06T01:00:00Z',
 };
-const SEEN = { at: '2026-12-25T01:00:00Z', byAccountId: 'a' };
+// The next day in Brisbane: the zone of the machine that renders must not show.
+const SEEN = { at: '2026-12-24T22:03:00Z', byAccountId: 'a' };
 const gateOf = (over: Partial<PanelLanguageGate> = {}): PanelLanguageGate => ({
   language: 'fa',
   surface: 'seller-panel',
@@ -168,7 +170,7 @@ describe('PanelLanguagePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'I saw the pages' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'I saw the pages' }));
-    expect(await screen.findByText('Seen on 25 Dec 2026')).toBeTruthy();
+    expect(await screen.findByText('Seen on 25 Dec 2026, 8:03 am AEST')).toBeTruthy();
     expect(call.mock.calls).toEqual([
       ['POST', `${PATH}/pages-seen`, { seen: true, expectedVersion: 0 }, 'csrf'],
       ['GET', `${PATH}/gate`],
@@ -184,7 +186,7 @@ describe('PanelLanguagePanel', () => {
         'csrf',
       ),
     );
-    await waitFor(() => expect(screen.queryByText('Seen on 25 Dec 2026')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Seen on 25 Dec 2026, 8:03 am AEST')).toBeNull());
   });
 
   it('keeps the focus on the page when a change takes its button away', async () => {
