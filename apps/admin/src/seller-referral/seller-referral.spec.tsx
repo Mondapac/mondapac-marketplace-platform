@@ -388,7 +388,7 @@ describe('one referral', () => {
       if (path.endsWith('/decision')) return Promise.resolve(no(409, 'marketing.changed'));
       if (path.includes('seller-referrals/')) {
         return new Promise((resolve) => {
-          answerRead = resolve as typeof answerRead;
+          answerRead = resolve;
         });
       }
       return usual(method, path, body, csrf);
