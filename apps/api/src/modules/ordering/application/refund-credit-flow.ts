@@ -22,6 +22,10 @@ export interface Settled {
 
 /** How long a refund waits after the wallet refused its credit for a reason a retry won't mend. */
 const REFUSED_RETRY = Temporal.Duration.from({ hours: 24 });
+/** The wait after a wallet that did not answer: as long as the refund waited so far, within these. */
+const NO_ANSWER_RETRY = { least: 5 * 60_000, most: 60 * 60_000 };
+/** A wallet that does not answer for this long is brought to the admins. */
+const NO_ANSWER_ALERT_MS = 2 * 60 * 60_000;
 
 const logger = new Logger('RefundCredit');
 
@@ -73,9 +77,11 @@ export async function finishRefund(
 
 /**
  * Gives back the credit part of a refund whose card part is done (or that has none), then settles
- * it. Rule: only with the worker's system context. A wallet that does not answer is asked again on
- * the next run. Any other refusal (a closed wallet above all) needs a person: the admins get one
- * notice and the refund is tried once a day; it never fails and never goes to the card instead.
+ * it. Rule: only with the worker's system context. A wallet that does not answer is asked again after
+ * a wait that grows to an hour, so refunds that wait for it never keep others (whose Stripe key is
+ * forgotten in a day) out of the worker's batch. Any other refusal (a closed wallet above all) is
+ * tried once a day. The admins get one notice, for a refusal at once and for no answer after two
+ * hours. The refund never fails and never goes to the card instead.
  */
 export async function settleCredit(
   deps: OrderingDependencies,
@@ -107,25 +113,26 @@ export async function settleCredit(
   }
   const at = deps.clock.now();
   if (returned.ok) return finishRefund(deps, context, refund, refund.stripeRefundId, at);
-  if (returned.error.code === 'wallet.unavailable') {
-    await deps.unitOfWork.run<true, never>(context.market, async () => {
-      await deps.refunds.countAttempt(context.market, refund, null);
-      return ok(true as const);
-    });
-    return {
-      state: 'pending',
-      refund: { ...refund, attempts: refund.attempts + 1 },
-      creditNoteId: null,
-    };
+  const noAnswer = returned.error.code === 'wallet.unavailable';
+  const waitedMs =
+    at.epochMilliseconds - (refund.cardSettledAt ?? refund.requestedAt).epochMilliseconds;
+  const wait = noAnswer
+    ? {
+        milliseconds: Math.min(Math.max(waitedMs, NO_ANSWER_RETRY.least), NO_ANSWER_RETRY.most),
+      }
+    : REFUSED_RETRY;
+  const tellAdmins = !noAnswer || waitedMs >= NO_ANSWER_ALERT_MS;
+  if (!noAnswer) {
+    logger.error({ msg: 'ordering.refund-credit.refused', ...fields, code: returned.error.code });
   }
-  logger.error({ msg: 'ordering.refund-credit.refused', ...fields, code: returned.error.code });
   await deps.unitOfWork.run<true, never>(context.market, async () => {
-    const postponed = await deps.refunds.postponeCredit(
+    const first = await deps.refunds.postponeCredit(
       context.market,
       refund,
-      at.add(REFUSED_RETRY),
+      at.add(wait),
+      tellAdmins ? at : null,
     );
-    if (postponed === 'first') {
+    if (first) {
       await deps.outbox.append(context, [
         OrderCreditStuck.record({
           aggregateId: deps.ids.next(),
@@ -137,5 +144,9 @@ export async function settleCredit(
     }
     return ok(true as const);
   });
-  return { state: 'pending', refund, creditNoteId: null };
+  return {
+    state: 'pending',
+    refund: { ...refund, attempts: refund.attempts + 1 },
+    creditNoteId: null,
+  };
 }

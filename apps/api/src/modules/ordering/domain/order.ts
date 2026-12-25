@@ -297,6 +297,11 @@ export interface OrderState {
   readonly cancelReason: CancelReason | null;
   readonly paymentState: PaymentState;
   readonly total: Money;
+  /**
+   * The part of `total` paid with store credit (marketing 3.1), frozen at placement; the card pays the
+   * rest. Read it with {@link creditOf}: absent means none.
+   */
+  readonly credit?: bigint;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
   readonly stripePaymentIntentId: string | null;
@@ -319,6 +324,13 @@ export interface OrderState {
   readonly sellerOrders: readonly SellerOrder[];
   readonly lines: readonly OrderLine[];
 }
+
+/** What the order pays with store credit, in minor units of its currency. */
+export const creditOf = (order: Pick<OrderState, 'credit'>): bigint => order.credit ?? 0n;
+
+/** What the card pays: the total less the store credit. */
+export const cardDueOf = (order: Pick<OrderState, 'credit' | 'total'>): bigint =>
+  order.total.amount - creditOf(order);
 
 /**
  * What a seller order's shipping tax adds to the order tax: the recorded tax, or nothing for a

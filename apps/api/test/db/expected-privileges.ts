@@ -611,6 +611,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_reason',
         'cancelled_at',
         'confirmed_at',
+        'credit_finish_at',
+        'credit_finish_attempts',
         'next_accept_by',
         'oldest_pickup_ready_at',
         'payment_state',
@@ -2175,6 +2177,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'attempts',
         'card_settled_at',
+        'credit_alerted_at',
         'credit_retry_at',
         'ledger_attempts',
         'ledger_recorded_at',

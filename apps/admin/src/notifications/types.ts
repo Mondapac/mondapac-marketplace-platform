@@ -173,8 +173,9 @@ export interface AdminNoticeParams {
   readonly campaignId?: string;
   /** admin.wallet-books-mismatch: how many places disagree (at most 100). */
   readonly mismatches?: number;
-  /** admin.order-credit-stuck (its `step` is always `refund` so far). */
+  /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
   readonly orderId?: string;
+  readonly step?: 'refund' | 'payment';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

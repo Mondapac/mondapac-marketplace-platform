@@ -477,10 +477,42 @@ changes. Nothing writes a credit amount yet: checkout does in a later part, behi
 - Only the worker (`ordering.settle-refunds`, every minute, refunds older than a minute) returns
   credit: the wallet takes it from the system actor alone, and a request never acts as the system. So a
   refund with a credit part answers `pending` to the person who asked and is done a minute or two later.
-- The wallet does not answer: tried again every run, at any age. Any other refusal (the buyer's wallet is
+- The wallet does not answer: tried again after as long as the refund waited so far (5 minutes to an
+  hour, `credit_retry_at`), at any age, so refunds that wait never fill the worker's batch of 20 and
+  keep card refunds past Stripe's 24 hour key; after two hours the admins are told. Any other refusal (the buyer's wallet is
   closed): error line `ordering.refund-credit.refused` with the code, one event
   `ordering.order-credit-stuck.v1` and one admin notice (`admin.order-credit-stuck`, urgent at launch, for
-  `ordering.order.refund`), and one try a day (`credit_retry_at`). It never goes to the card instead.
+  `ordering.order.refund`), and one try a day (`credit_retry_at`). One notice per refund
+  (`credit_alerted_at`). It never goes to the card instead.
+- `findPending` leaves out an order without a PaymentIntent: an order paid wholly by credit is part 3.1c.
+- The audit action `ordering.refund.requested` names the credit part of the amount.
 - Before the switch goes on: the refund emails and the order page still say "goes back to the card you
   paid with"; they must name store credit where there is some (part 3.1d; the email text needs the
   owner's approval).
+
+## Store credit in ordering: payment and cancel (marketing 3.1b, part 2, 25 Dec 2026)
+
+Still dormant: checkout writes no credit and places no hold before part 3.
+
+- `OrderState.credit` (absent = none); the card pays `cardDueOf(order)`. A PaymentIntent that holds
+  another amount is voided, as before.
+- Steps of `completePayment`: stock commit, `captureHold` (`ordering:<orderId>:credit-capture`), card
+  capture, confirm. Final refusals (hold expired or gone, wallet frozen, disabled, not found or
+  closed): the card is voided, the stock goes back, the order is cancelled `payment-failed`. No answer
+  is tried again; so is a fault of ours, with an error line (`ordering.order-credit.failed`).
+- For an order with credit a refused card capture is believed only after reading the PaymentIntent:
+  `taken` (Stripe forgot our key after 24 hours and the money was taken before) goes on to confirm,
+  `cancelled` or `unpaid` cancels the order, anything else is tried again. Orders without credit
+  keep the old rule (FE-20261225-card-capture-refused-check).
+- `ordering.finish-credit-orders` (worker, every minute): orders with credit still `authorised` ten
+  minutes after the card held the money (`orders.credit_finish_at`, set in the same unit). Each try is
+  claimed first (`credit_finish_attempts`), so two workers never run one order at once. Every 5 minutes
+  for ten tries, then one event `ordering.order-payment-stuck.v1` and one admin notice
+  (`admin.order-credit-stuck`, step `payment`), then waits of 10, 20, 40 minutes up to 6 hours. It never
+  gives up.
+- Cancelled before payment: the subscriber `ordering.settle-cancelled-credit` on ordering's own
+  `ordering.order-cancelled.v1` releases the hold; credit already taken is returned in full
+  (`order-cancelled`, key `ordering:<orderId>:credit-return`). A refusal is retried by the outbox and
+  dead-lettered with an alert at the end. It does not depend on `tax.refundCredit.enabled`. A paid
+  order is left to its refunds.
+- Migrations 20261225166100 (columns, partial index, grants) and 166150 (validates the CHECKs).

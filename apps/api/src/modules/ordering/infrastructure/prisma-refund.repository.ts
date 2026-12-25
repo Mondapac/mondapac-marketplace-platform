@@ -624,17 +624,20 @@ export class PrismaRefundRepository implements RefundRepository {
     market: MarketContext,
     refund: Refund,
     until: Temporal.Instant,
-  ): Promise<'first' | 'again' | 'gone'> {
+    alertAt: Temporal.Instant | null,
+  ): Promise<boolean> {
     const tx = this.prisma.tx(market);
     const where = { marketId: market.marketId, id: refund.id, state: 'pending' };
     const data = { creditRetryAt: toDate(until), attempts: { increment: 1 } };
-    const first = await tx.orderingRefund.updateMany({
-      where: { ...where, creditRetryAt: null },
-      data,
-    });
-    if (first.count === 1) return 'first';
-    const again = await tx.orderingRefund.updateMany({ where, data });
-    return again.count === 1 ? 'again' : 'gone';
+    if (alertAt !== null) {
+      const first = await tx.orderingRefund.updateMany({
+        where: { ...where, creditAlertedAt: null },
+        data: { ...data, creditAlertedAt: toDate(alertAt) },
+      });
+      if (first.count === 1) return true;
+    }
+    await tx.orderingRefund.updateMany({ where, data });
+    return false;
   }
 
   async markSucceeded(

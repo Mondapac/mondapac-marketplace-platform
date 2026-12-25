@@ -3807,6 +3807,7 @@
     "before": null,
     "after": {
       "amount": "money",
+      "credit": "optional(money)",
       "lineCount": "integer",
       "lossBearer": "enumOf(seller|platform)",
       "lossReasonCode": "optional(enumOf(platform-error|carrier-loss|seller-unrecoverable|fraud-loss|goodwill|other))",

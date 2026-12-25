@@ -29,6 +29,12 @@ model OrderingOrder {
   /// The part of the total paid with store credit (marketing 3.1), frozen at placement; the card
   /// pays the rest. CHECK: from zero to the total. Its seller orders' parts add up to it (trigger).
   creditAmount          BigInt                    @default(0) @map("credit_amount")
+  /// When the worker finishes the payment of an order with credit whose card holds the money, if
+  /// nobody confirmed it before (`ordering.finish-credit-orders`); set when the card holds it, moved on
+  /// at every try. Null for an order without credit (CHECK).
+  creditFinishAt        DateTime?                 @map("credit_finish_at") @db.Timestamptz(6)
+  /// The worker's tries so far; the admins are told once, when the tenth did not help.
+  creditFinishAttempts  Int                       @default(0) @map("credit_finish_attempts")
   /// The inventory reservation holding the stock while the order is pending.
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
@@ -327,9 +333,10 @@ model OrderingRefund {
   /// was none (then set when the refund is written). Set once; from then on only the credit is open
   /// and the refund can only succeed (CHECK, trigger). Null for a refund without credit.
   cardSettledAt       DateTime?            @map("card_settled_at") @db.Timestamptz(6)
-  /// The wallet refused the credit part for a reason a retry does not mend (a closed wallet): the
-  /// worker tries again from this time on, and the admins were told once.
+  /// The wallet refused the credit part, or did not answer: the worker tries again from this time on.
   creditRetryAt        DateTime?            @map("credit_retry_at") @db.Timestamptz(6)
+  /// When the admins were told that the credit part waits; at most once per refund.
+  creditAlertedAt      DateTime?            @map("credit_alerted_at") @db.Timestamptz(6)
   /// The tax inside `grossAmount` (lines plus shipping).
   taxAmount            BigInt               @map("tax_amount")
   /// The part of the shipping charge refunded (gross) and its tax; zero when none.

@@ -315,12 +315,12 @@ export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 
 /**
- * The store credit of an order waits for a person (marketing 3.1b): the wallet refused the credit
- * part of a refund, for example because the buyer closed their account.
+ * The store credit of an order waits for a person (marketing 3.1b): the credit part of a refund
+ * was refused or not answered for long, or a payment with credit could not be finished.
  */
 export const ADMIN_ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
-/** Mirrors ordering's `ORDER_CREDIT_STEPS`. */
-export const ORDER_CREDIT_STEP_CODES = ['refund'] as const;
+/** `refund` from `ordering.order-credit-stuck.v1`, `payment` from `ordering.order-payment-stuck.v1`. */
+export const ORDER_CREDIT_STEP_CODES = ['refund', 'payment'] as const;
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';

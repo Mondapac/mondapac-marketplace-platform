@@ -183,6 +183,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'ordering.refund-limit.set.after.maxAmount',
   'ordering.refund-limit.set.before.maxAmount',
   'ordering.refund.requested.after.amount',
+  // Marketing 3.1b: the part of that amount that goes back as store credit.
+  'ordering.refund.requested.after.credit',
   'ordering.refund.requested.after.tax',
   'pricing.price-hold.approved.after.amount',
   'pricing.price-hold.approved.after.anchorAmount',

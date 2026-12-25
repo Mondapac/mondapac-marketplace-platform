@@ -101,8 +101,8 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
-  /** Gives back the store credit an order spent (marketing 3.1b); the worker's system actor only. */
-  readonly wallet: Pick<WalletFacade, 'returnCredit'>;
+  /** The store credit of an order, taken or given back (marketing 3.1b); the system actor only. */
+  readonly wallet: Pick<WalletFacade, 'captureHold' | 'releaseHold' | 'returnCredit'>;
   readonly outbox: OutboxWriter;
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;

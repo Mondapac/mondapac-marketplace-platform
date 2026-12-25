@@ -28,7 +28,13 @@ import type {
   Result,
 } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
-import type { ReturnCreditRequest, WalletFacade, WalletFailure } from '../../src/modules/wallet';
+import type {
+  HoldResult,
+  ReturnCreditRequest,
+  SettleHoldRequest,
+  WalletFacade,
+  WalletFailure,
+} from '../../src/modules/wallet';
 import type { CartCheckoutFacade, CartCheckoutFailure, CheckoutLine } from '../../src/modules/cart';
 import type {
   CustomersCheckoutFacade,
@@ -268,10 +274,50 @@ class EmptyRefunds implements RefundRepository {
  * The wallet as ordering calls it (marketing 3.1b): records each return and answers success, or the
  * refusal set in `refuses`, or no answer at all with `down`. A repeated key is recorded again.
  */
-export class FakeOrderWallet implements Pick<WalletFacade, 'returnCredit'> {
+export class FakeOrderWallet implements Pick<
+  WalletFacade,
+  'captureHold' | 'releaseHold' | 'returnCredit'
+> {
   readonly returns: { readonly actor: string; readonly request: ReturnCreditRequest }[] = [];
   refuses: WalletFailure | null = null;
   down = false;
+  /** The holds of the orders, as checkout places them. */
+  readonly holds = new Map<string, { amount: Money; status: HoldResult['status'] }>();
+  /** The steps asked for, as `<step>:<key>`. */
+  readonly steps: string[] = [];
+
+  private settle(
+    context: CallContext,
+    request: SettleHoldRequest,
+    step: 'captured' | 'released',
+  ): Promise<Result<HoldResult, WalletFailure>> {
+    this.steps.push(`${context.actor.kind}:${request.idempotencyKey}`);
+    if (this.down) return Promise.reject(new Error('connection lost'));
+    if (this.refuses !== null) return Promise.resolve(err(this.refuses));
+    const hold = this.holds.get(request.orderId);
+    if (hold === undefined) return Promise.resolve(err({ code: 'wallet.not-found' }));
+    // The same key again answers the same.
+    if (hold.status !== 'held' && hold.status !== step) {
+      return Promise.resolve(err({ code: 'wallet.hold-not-held' }));
+    }
+    this.holds.set(request.orderId, { ...hold, status: step });
+    return Promise.resolve(
+      ok({
+        holdId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f70a' as Id<'WalletHold'>,
+        journalId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f70b' as Id<'WalletJournal'>,
+        amount: hold.amount,
+        status: step,
+      }),
+    );
+  }
+
+  captureHold(context: CallContext, request: SettleHoldRequest) {
+    return this.settle(context, request, 'captured');
+  }
+
+  releaseHold(context: CallContext, request: SettleHoldRequest) {
+    return this.settle(context, request, 'released');
+  }
 
   returnCredit(context: CallContext, request: ReturnCreditRequest) {
     this.returns.push({ actor: context.actor.kind, request });
@@ -512,6 +558,38 @@ export class MemoryOrders implements OrderRepository {
         .slice(0, limit)
         .map((o) => o.id),
     );
+  }
+  /** When the worker finishes an order with credit, and its tries so far. */
+  readonly creditFinish = new Map<string, { at: Temporal.Instant; attempts: number }>();
+  scheduleCreditFinish(_m: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
+    this.creditFinish.set(orderId, { at, attempts: 0 });
+    return Promise.resolve();
+  }
+  findCreditToFinish(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.creditFinish]
+        .filter(([orderId, { at }]) => {
+          const order = this.rows.get(orderId);
+          return (
+            order?.status === 'pending-payment' &&
+            order.paymentState === 'authorised' &&
+            Temporal.Instant.compare(at, now) <= 0
+          );
+        })
+        .slice(0, limit)
+        .map(([orderId, { attempts }]) => ({ orderId: orderId as Id<'Order'>, attempts })),
+    );
+  }
+  claimCreditFinish(
+    _m: MarketContext,
+    waiting: { readonly orderId: Id<'Order'>; readonly attempts: number },
+    next: Temporal.Instant,
+  ) {
+    if (this.creditFinish.get(waiting.orderId)?.attempts !== waiting.attempts) {
+      return Promise.resolve(false);
+    }
+    this.creditFinish.set(waiting.orderId, { at: next, attempts: waiting.attempts + 1 });
+    return Promise.resolve(true);
   }
   findPending(_m: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(

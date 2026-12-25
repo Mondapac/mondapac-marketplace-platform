@@ -297,7 +297,10 @@ export function AdminNotifications({
           alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
         });
       case ORDER_CREDIT_STUCK:
-        return t.rich('kind.order-credit-stuck', { strong });
+        return t.rich('kind.order-credit-stuck', {
+          strong,
+          step: notice.params.step ?? 'refund',
+        });
       case WALLET_BOOKS_MISMATCH:
         return t.rich('kind.wallet-books-mismatch', {
           strong,

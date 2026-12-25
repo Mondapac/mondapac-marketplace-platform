@@ -247,6 +247,19 @@ export const OrderCreditStuck = defineEvent({
   },
 });
 
+/**
+ * The payment of an order with store credit is still not finished after ten tries of the worker
+ * (marketing 3.1b): the card holds the money, but the credit or the card could not be taken. Once per
+ * order; the worker goes on. The order id only. Notifications makes it an admin notice.
+ */
+export const OrderPaymentStuck = defineEvent({
+  type: 'ordering.order-payment-stuck.v1',
+  aggregateType: 'order-credit-alert',
+  payload: {
+    orderId: eventField.id(),
+  },
+});
+
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
 export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
@@ -260,5 +273,6 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   RefundSucceeded,
   SellerRefundLimitReached,
   OrderCreditStuck,
+  OrderPaymentStuck,
   LedgerMarked,
 ];

@@ -193,14 +193,16 @@ export interface RefundRepository {
   ): Promise<boolean>;
 
   /**
-   * The wallet refused the credit part: leaves the pending refund alone until `until` and counts
-   * the attempt. `first` when it had not been refused before, `gone` when it is no longer pending.
+   * The wallet did not give the credit part back: leaves the pending refund alone until `until` and
+   * counts the attempt. With `alertAt` the admins should know: true when they were not told before
+   * (the caller tells them in the same unit).
    */
   postponeCredit(
     market: MarketContext,
     refund: Refund,
     until: Temporal.Instant,
-  ): Promise<'first' | 'again' | 'gone'>;
+    alertAt: Temporal.Instant | null,
+  ): Promise<boolean>;
 
   /**
    * Marks a pending refund succeeded and writes its credit note; `stripeRefundId` is null when all

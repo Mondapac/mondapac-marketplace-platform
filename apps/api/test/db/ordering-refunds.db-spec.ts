@@ -5177,7 +5177,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ]);
       wallet.down = false;
       wallet.refuses = { code: 'wallet.unavailable' };
+      // Out of the queue until its time, so it never keeps a card refund waiting.
       await settleAt({ minutes: 3 });
+      expect(mine(o)).toHaveLength(1);
+      await settleAt({ minutes: 8 });
       wallet.refuses = null;
       // More than a day later: the card part is not asked for again, and cannot fail any more.
       gateway.refundFails = { code: 'payment.provider-rejected' };
@@ -5188,6 +5191,27 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       expect(mine(o)).toHaveLength(3);
       expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
       expect(eventsOf(o).map((e) => e.type)).toEqual(['ordering.refund-succeeded.v1']);
+    });
+
+    it('waits longer and longer for a wallet that does not answer, and tells the admins once', async () => {
+      const o = await withCredit(1000n);
+      await everything(o);
+      wallet.down = true;
+      const asked: number[] = [];
+      for (let minute = 2; minute <= 300; minute += 1) {
+        const before = mine(o).length;
+        await settleAt({ minutes: minute });
+        if (mine(o).length > before) asked.push(minute);
+        if (minute === 119) expect(eventsOf(o)).toEqual([]);
+      }
+      expect(asked).toEqual([2, 7, 14, 28, 56, 112, 172, 232, 292]);
+      expect(eventsOf(o).map((e) => [e.type, e.payload])).toEqual([
+        ['ordering.order-credit-stuck.v1', { orderId: o.orderId, step: 'refund' }],
+      ]);
+      expect(byCard(o)).toHaveLength(1);
+      wallet.down = false;
+      await settleAt({ hours: 7 });
+      expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
     });
 
     it('asks a closed wallet once a day, tells the admins once, and never pays the card instead', async () => {

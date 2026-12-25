@@ -783,4 +783,22 @@ describe('AdminNotifications wallet notice', () => {
     const links = await screen.findAllByRole('link', { name: /store credit part of a refund/ });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([`/orders/${orderId}`]);
   });
+
+  it('says when it is the payment of an order that waits', async () => {
+    const orderId = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f701';
+    const items = [
+      notice('p1', { kind: 'admin.order-credit-stuck', params: { orderId, step: 'payment' } }),
+    ];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    const link = await screen.findByRole('link', { name: /order paid partly with store credit/ });
+    expect(link.getAttribute('href')).toBe(`/orders/${orderId}`);
+  });
 });

@@ -355,6 +355,7 @@ async function executeRefund(
         after: {
           sellerOrderId: priced.sellerOrderId,
           amount: money(priced.gross, priced.currency),
+          credit: priced.credit === 0n ? null : money(priced.credit, priced.currency),
           tax: priced.tax === 0n ? null : money(priced.tax, priced.currency),
           reason: priced.reason,
           lossBearer: priced.lossBearer,
@@ -745,6 +746,7 @@ export async function adminCancelOrder(
           after: {
             sellerOrderId: refund.sellerOrderId,
             amount: money(refund.gross, refund.currency),
+            credit: refund.credit === 0n ? null : money(refund.credit, refund.currency),
             tax: refund.tax === 0n ? null : money(refund.tax, refund.currency),
             reason: refund.reason,
             lossBearer: refund.lossBearer,
