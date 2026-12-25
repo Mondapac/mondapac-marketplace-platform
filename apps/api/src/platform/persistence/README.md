@@ -44,6 +44,9 @@ Implements platform persistence design sections 3 to 9 and 12.3
     `commission-payouts.lock-seller-order` takes an advisory lock (class 1702) on one seller
     order; an admin dispute decision takes both (case first), so decisions of one dispute, and
     decisions on one seller order, run one after the other.
+  - `reporting.lock-order-net-revenue` locks the net revenue rows of one to 1,000 orders
+    `FOR UPDATE` in ascending order id order, before their parts are added up; fewer rows back
+    than ids is `rows-missing`.
   - `agents.lock-join-code` locks the join code row of one agent invitation `FOR UPDATE`, so the
     attempt count, the reservation and the redemption of one code change one join at a time.
   - The Market and tenant are bound from the open unit, never from `params`; every other value

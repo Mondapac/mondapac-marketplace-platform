@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-dashboard-step-two",
+  "area": "seller",
+  "title": "گام دوم داشبورد خلوت فروشنده: رفتن Top categories و Stock watch",
+  "desc": "در گام اول (PR 0.6) کارت‌های Top categories و Stock watch در داشبورد ماندند، چون جای تازه‌شان آماده نبود. در گام دوم Top categories به Analytics › Sales می‌رود، شمارش موجودی کم یک سطر در Today's tasks می‌شود و به صفحهٔ Stock با فیلتر low و out می‌رود، و ردیف آخر به Analytics highlights داده می‌شود (فقط برای عضوی که دو صفحهٔ باز یا بیشتر دارد). خواندن همان دو کارت هم از داشبورد برداشته شود.",
+  "src": "docs/modules/dashboard/notes.md (Slim seller dashboard, step one)، طرح ارتقای پنل فروشنده v3.5 بخش ۱۱",
+  "date": "2026-12-24",
+  "trig": "وقتی PRهای 6.10 و 6.11 ارتقای پنل فروشنده ساخته شوند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

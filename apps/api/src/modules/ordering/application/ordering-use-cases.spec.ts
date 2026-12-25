@@ -5119,6 +5119,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(await record()).toEqual(ok({ recorded: 2, failed: [], stuck: [] }));
 
       const stored = orders.rows.get(order.id)!;
+      // One event per mark, published after the ledger's own.
+      const marks = () => written.filter((e) => e.type === 'ordering.ledger-marked.v1');
+      expect(marks().map((e) => e.payload)).toMatchObject(
+        stored.sellerOrders.map((s) => ({
+          orderId: order.id,
+          sellerOrderId: s.id,
+          refundId: null,
+        })),
+      );
       expect(stored.sellerOrders.map((s) => s.ledgerState)).toEqual(['recorded', 'recorded']);
       const sellerA = stored.sellerOrders.find((s) => s.sellerId === SELLER_A)!;
       const sent = commission.recorded.find((r) => r.sellerOrderId === sellerA.id)!;
@@ -5146,6 +5155,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // Marked, so the next run finds nothing; only the system actor may run it.
       expect(await record()).toEqual(ok({ recorded: 0, failed: [], stuck: [] }));
       expect(commission.recorded).toHaveLength(2);
+      expect(marks()).toHaveLength(2);
       expect(await new RecordLedger(gate, deps).execute(customer, {})).toMatchObject({
         ok: false,
         error: { code: 'access.denied' },

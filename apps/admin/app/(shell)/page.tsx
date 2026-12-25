@@ -5,6 +5,7 @@ import { startAdminKpis } from '../../src/dashboard/kpi-load.ts';
 import { marketToday, selectionOf } from '../../src/dashboard/kpi-range.ts';
 import { DEFAULT_KPI_PERIOD } from '../../src/dashboard/kpi-types.ts';
 import { startAdminDashboard } from '../../src/dashboard/load.ts';
+import { dashboardSections } from '../../src/dashboard/sections.ts';
 import { AdminShell } from '../../src/server/admin-shell.tsx';
 import { requireSession } from '../../src/server/session.ts';
 import { localZone } from '../../src/shared/format.ts';
@@ -28,7 +29,12 @@ export default async function HomePage({
   const selection = selectionOf(await searchParams, DEFAULT_KPI_PERIOD);
   // The Market's days (never the viewer's): a range may end today at the latest.
   const today = marketToday(gate.session.marketTimezone);
-  const kpis = startAdminKpis(gate.session, selection, today);
+  const kpis = startAdminKpis(
+    gate.session,
+    selection,
+    today,
+    dashboardSections(gate.session.permissionKeys),
+  );
   const data = startAdminDashboard(gate.session);
   return (
     <AdminShell session={gate.session} activeId="home" title={t('home.title')}>

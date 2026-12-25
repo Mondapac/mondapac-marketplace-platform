@@ -2,8 +2,10 @@
 
 import { Badge, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCallback } from 'react';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
+import type { RuleWords } from './promotion-rule.ts';
 import type { BudgetUse, PausedBy, PromotionOwner, PromotionStatus } from './types.ts';
 
 const STATUS_TONE: Readonly<Record<PromotionStatus, BadgeTone>> = {
@@ -44,10 +46,13 @@ export function PromotionStatusBadges({
 /** The store that owns a promotion; the short id when its name cannot be read. */
 export function useOwnerName(): (seller: PromotionOwner | null) => string {
   const t = useTranslations('promotions');
-  return (seller) =>
-    seller === null
-      ? t('platform')
-      : (seller.storeName ?? t('store-unknown', { id: seller.id.slice(0, 8) }));
+  return useCallback(
+    (seller) =>
+      seller === null
+        ? t('platform')
+        : (seller.storeName ?? t('store-unknown', { id: seller.id.slice(0, 8) })),
+    [t],
+  );
 }
 
 const BAR: Readonly<Record<BudgetUse['level'], string>> = {
@@ -101,5 +106,20 @@ export function BudgetBar({
         {t(`budget.level.${use.level}`, { percent })}
       </span>
     </span>
+  );
+}
+
+/** The words of a rule in the reader's language, with money in the promotion's currency. */
+export function useRuleWords(): (currency: string) => RuleWords {
+  const t = useTranslations('promotions.rule');
+  const locale = useLocale();
+  return useCallback(
+    (currency) => ({
+      t: (key, values) => t(key, values),
+      money: (minor) => formatMinor(minor, currency, locale),
+      percent: (bps) =>
+        numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000),
+    }),
+    [t, locale],
   );
 }

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
+import { KpiCards } from '../../test/kpi-cards.tsx';
 import {
   kpiMajor,
   kpiDayLabel,
@@ -13,14 +14,7 @@ import {
   kpiSentiment,
   minutesBetween,
 } from './kpi-format.ts';
-import type {
-  AdminKpis,
-  KpiDelta,
-  KpiResult,
-  MarketHealth,
-  OrdersByStatusKpis,
-} from './kpi-types.ts';
-import { KpiItems } from './kpis.tsx';
+import type { AdminKpis, KpiDelta, KpiResult, OrdersByStatusKpis } from './kpi-types.ts';
 
 // A failed phase 2 card offers "Try again" (router.refresh).
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -136,25 +130,6 @@ const topSellers = {
     ],
   },
 };
-const topCategories = {
-  status: 'ok' as const,
-  kpis: {
-    rows: [
-      {
-        categoryId: '01990000-0000-7000-8000-000000000061',
-        name: 'Fresh meat',
-        salesWithTax: { amountMinor: '500000', currency: 'AUD' },
-        orders: 40,
-      },
-      {
-        categoryId: '00000000-0000-0000-0000-000000000000',
-        name: null,
-        salesWithTax: { amountMinor: '20000', currency: 'AUD' },
-        orders: 2,
-      },
-    ],
-  },
-};
 const orderStatus: { status: 'ok'; kpis: OrdersByStatusKpis } = {
   status: 'ok',
   kpis: {
@@ -187,19 +162,6 @@ const withNet = (net: unknown) =>
     ...finance,
     kpis: { ...finance.kpis, net },
   }) as unknown as NonNullable<AdminKpis['finance']>;
-const health: MarketHealth = {
-  uncertifiedListings: { status: 'ok', count: 2 },
-  sellersAtRisk: { status: 'ok', count: 0 },
-  listings: { status: 'ok', active: 8412, outOfStock: 260, outOfStockRateBp: 310 },
-  certificatesExpiring: { status: 'ok', count: 6, withinDays: 30 },
-  payoutsOnHold: {
-    status: 'ok',
-    count: 4,
-    amount: { status: 'not-available', reason: 'not-recorded' },
-  },
-  disputeRate: { status: 'ok', disputes: 3, paidSellerOrders: 1000, rateBp: 30 },
-};
-
 const answer = (parts: Partial<AdminKpis>): KpiResult => ({
   kind: 'ok',
   value: {
@@ -224,8 +186,6 @@ const FULL = answer({
   operations,
   ordersByStatus: orderStatus,
   topSellers,
-  topCategories,
-  health,
 });
 
 const ALL = [
@@ -238,7 +198,7 @@ const page = (result: KpiResult | null, keys: readonly string[] = ALL) =>
   render(
     wrap(
       <DashboardGrid>
-        <KpiItems source={result} period="7d" permissionKeys={keys} />
+        <KpiCards source={result} period="7d" permissionKeys={keys} />
       </DashboardGrid>,
     ),
   );
@@ -270,9 +230,7 @@ describe('the admin KPI cards', () => {
       'Mondapac net revenue',
       'Average order (incl. GST)',
       'Revenue analytics',
-      'Sales by category',
       'Orders by status',
-      'Supply and health',
       'Top sellers',
     ];
     for (const name of names) {
@@ -292,7 +250,6 @@ describe('the admin KPI cards', () => {
     expect(screen.queryByText('Revenue analytics')).toBeNull();
     expect(screen.queryByText('Orders by status')).toBeNull();
     expect(screen.queryByText('Top sellers')).toBeNull();
-    expect(screen.queryByText('Supply and health')).toBeNull();
   });
 
   it('leaves out the money cards and charts of an orders-only session', () => {
@@ -301,7 +258,6 @@ describe('the admin KPI cards', () => {
     expect(screen.queryByText('GMV (incl. GST)')).toBeNull();
     expect(screen.queryByText('Mondapac net revenue')).toBeNull();
     expect(screen.getByText('Orders by status')).toBeTruthy();
-    expect(screen.queryByText('Sales by category')).toBeNull();
   });
 
   it('says a failed section failed in place and never shows a zero for it', () => {
@@ -326,20 +282,6 @@ describe('the admin KPI cards', () => {
   it('shows nothing without a read', () => {
     const { container } = page(null);
     expect(container.querySelectorAll('[data-kpi-card]')).toHaveLength(0);
-  });
-
-  it('lets a single card of the middle row take the whole row', () => {
-    page(answer({ ordersByStatus: orderStatus }), ['ordering.order.view']);
-    expect(screen.getByRole('region', { name: 'Orders by status' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Sales by category' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Supply and health' })).toBeNull();
-    const row = screen.getByRole('region', { name: 'Orders by status' }).parentElement!
-      .parentElement!;
-    // Absent cards leave empty cells, hidden by CSS; the one card is flex-1 (fills the row).
-    const filled = [...row.children].filter((cell) => cell.childElementCount > 0);
-    expect(filled).toHaveLength(1);
-    expect(filled[0]!.className).toContain('lg:flex-1');
-    expect(row.className).toContain('lg:flex');
   });
 
   describe('a change that must agree with its figures', () => {
@@ -470,38 +412,6 @@ describe('the admin KPI cards', () => {
     });
   });
 
-  describe('sales by category', () => {
-    it('shows the donut with its table', () => {
-      page(FULL);
-      const region = screen.getByRole('region', { name: 'Sales by category' });
-      fireEvent.click(within(region).getByRole('button', { name: 'View as table' }));
-      expect(within(region).getByText('Fresh meat')).toBeTruthy();
-      expect(within(region).getByText('Uncategorised')).toBeTruthy();
-    });
-
-    it('says not enough data below five orders, and empty when nothing sold', () => {
-      const few = {
-        status: 'ok' as const,
-        kpis: { rows: [{ ...topCategories.kpis.rows[0]!, orders: 2 }] },
-      };
-      const a = page(answer({ topCategories: few }), ['commission-payouts.settlement.view']);
-      expect(screen.getByText('Not enough data yet')).toBeTruthy();
-      expect(screen.getByText(/ranked once there are 5 or more orders/)).toBeTruthy();
-      a.unmount();
-      page(answer({ topCategories: { status: 'ok', kpis: { rows: [] } } }), [
-        'commission-payouts.settlement.view',
-      ]);
-      expect(screen.getByText('No sales in this period yet.')).toBeTruthy();
-    });
-
-    it('fails in place', () => {
-      page(answer({ topCategories: { status: 'error' } }), ['commission-payouts.settlement.view']);
-      expect(
-        within(screen.getByRole('region', { name: 'Sales by category' })).getByRole('alert'),
-      ).toBeTruthy();
-    });
-  });
-
   describe('orders by status', () => {
     const status = (kpis: Partial<typeof orderStatus.kpis>) =>
       page(
@@ -563,61 +473,6 @@ describe('the admin KPI cards', () => {
         'could not be loaded',
       );
       expect(within(region()).getByText('30%')).toBeTruthy();
-    });
-  });
-
-  describe('supply and health', () => {
-    const region = () => screen.getByRole('region', { name: 'Supply and health' });
-
-    it('shows every count with its words, and never a zero for an unrecorded amount', () => {
-      page(FULL);
-      const text = region().textContent;
-      expect(text).toContain('8,412');
-      expect(text).toContain('3.1%');
-      expect(text).toContain('Approved seller certificates ending in the next 30 days');
-      expect(text).toContain('Incident');
-      expect(text).toContain('All clear');
-      expect(text).toContain('0.3%');
-      expect(within(region()).getByText('Amount held is not recorded yet')).toBeTruthy();
-    });
-
-    it('says "Not enough data" for a dispute rate with no paid orders, never 0%', () => {
-      page(
-        answer({
-          operations,
-          health: {
-            ...health,
-            disputeRate: { status: 'ok', disputes: 0, paidSellerOrders: 0, rateBp: null },
-          },
-        }),
-      );
-      const row = within(region()).getByText('Dispute rate').closest('li')!;
-      expect(row.textContent).toContain('Not enough data');
-      expect(row.textContent).not.toMatch(/%|of 0/);
-    });
-
-    it('leaves out a count the viewer has no key for and shows a failed one in place', () => {
-      page(
-        answer({
-          operations,
-          health: {
-            ...health,
-            listings: null,
-            certificatesExpiring: { status: 'error' },
-            disputeRate: null,
-          },
-        }),
-      );
-      expect(within(region()).queryByText('Active listings')).toBeNull();
-      expect(within(region()).queryByText('Dispute rate')).toBeNull();
-      expect(
-        within(region()).getByText('Certificates expiring').closest('li')!.textContent,
-      ).toContain('Could not be loaded.');
-    });
-
-    it('is left out when there is nothing in it', () => {
-      page(answer({ health: null }), ['catalog.product.view']);
-      expect(screen.queryByText('Supply and health')).toBeNull();
     });
   });
 
@@ -718,7 +573,7 @@ describe('a custom range', () => {
     const { container } = render(
       wrap(
         <DashboardGrid>
-          <KpiItems
+          <KpiCards
             source={{ kind: 'invalid', fields: [{ path: 'from', code: 'too-long' }] }}
             period="custom"
             permissionKeys={ALL}
@@ -742,7 +597,7 @@ describe('a custom range', () => {
     render(
       wrap(
         <DashboardGrid>
-          <KpiItems source={FULL} period="custom" permissionKeys={ALL} />
+          <KpiCards source={FULL} period="custom" permissionKeys={ALL} />
         </DashboardGrid>,
       ),
     );

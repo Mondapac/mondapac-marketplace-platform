@@ -9,7 +9,7 @@ later.
 
 One name, one time, one goal and one budget over some of the platform's promotions. Linking a
 promotion does not start, stop, price or change it: promotions keep their own dates, budgets and
-rules. Nothing here is shown to a buyer or a seller, so there is no Market switch yet; it comes with
+rules; the one exception is the budget check below, which pauses them. Nothing here is shown to a buyer or a seller, so there is no Market switch yet; it comes with
 the first part that is (4.2).
 
 - **Kind**: PLATFORM, CO_FUNDED (shared with sellers) or LOCAL (1 to 50 delivery zones). A seasonal
@@ -20,18 +20,42 @@ the first part that is (4.2).
   (`campaignStateOf`; the same rule in the repository's `stateWhere`).
 - **Changes** name the version they were decided on (`marketing.changed`, 409). The kind is fixed
   once planned, the start once started; an ended campaign is not edited (make a new one from it).
-  Only a draft is deleted.
+  A running campaign can be ended now; its offers go on by their own terms. Only a draft is deleted.
 - **Budget**: minor units in the Market's currency, or null for "no total limit". Planning a budget
   above Market config `marketing.budgetStepUpMinor`, or none, and raising one above it later, spend a
-  fresh two-step code (`marketing.campaign-budget.approve`) in the same unit. Stopping the offers
-  when the budget is used, and the notice at 80%, are the next part of PR 4.1; until it is in, the
-  budget is a plan only.
+  fresh two-step code (`marketing.campaign-budget.approve`) in the same unit. What happens when
+  it is used up is below.
 - **Offers**: at most 50, only promotions the platform owns, each in one campaign at most (the
   primary key of `campaign_promotions`). They are read through `PROMOTIONS_CAMPAIGN_FACADE` as the
   caller, so the caller needs `promotions.promotion.manage`; without it, or with promotions off, the
   campaign is shown and `offers.state` says why its offers are not.
 - **Not ready**: `domain/readiness.ts` says per offer why (waiting for approval, paused, ended, its
   dates do not cover the campaign, test mode, no seller joined). It never blocks planning.
+
+## The budget check
+
+`marketing.check-campaign-budgets` (rule `system`) runs every 5 minutes per Market and looks at each
+started campaign, until a day after its end.
+
+- **What counts** is what the platform pays through each offer from the first check after the
+  campaign starts (or after the offer is added) to the last one before it ends. That is up to 5
+  minutes at each side, and longer when the worker does not run at that time. After the end the
+  offers go on by themselves: only a refund still counts, for a day, and no notice is sent. A refund
+  can then stay hidden behind new spend of the same offer, so the number may not go down. Money the
+  offer spent before is not the campaign's, a seller's part of a shared discount never is, and a
+  refund counts down. What an offer had spent stays counted when it is taken out of the campaign (as
+  last read).
+- **At 80%** the admins who hold `marketing.campaign.view` get a bell notice
+  (`marketing.campaign-budget-alert.v1` to `admin.campaign-budget-alert`); **at the whole budget**
+  one more, and the campaign's live offers are paused through promotions' campaign facade, as paused
+  by an admin (`promotions.promotion.stopped-for-budget`). Only the platform's own offers can be in a
+  campaign, so no seller's own discount is ever stopped.
+- **To go on**, an admin raises the budget (with a two-step code above the Market's amount) and then
+  starts the offers again. Offers started without a higher budget are paused at the next check.
+- The check can be 5 minutes behind, so a campaign can pass its budget by what is spent in that
+  time. An offer's own budget has no such gap: checkout enforces it.
+- The reading is written over the campaign as it was read and does not raise its version, so it
+  neither overwrites an admin's change nor refuses an open form.
 
 ## Occasions
 
@@ -51,10 +75,28 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 
 `campaign-list` (super list; `/counts`, `/export`; saved filters under `admin.marketing.campaigns`),
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
-`/:id/unschedule`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
+`/:id/unschedule`, `/:id/end`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT). All are `no-store`; logs hold codes only.
+
+## Admin panel (`apps/admin/src/marketing`)
+
+- **Campaigns** (`/campaigns`, Marketing group) is a super list with a tab per state; the only bulk
+  action is the file. A viewer opens campaigns and gets no command. Edit, Schedule, Back to draft,
+  End now and Delete show only in the states that allow them, and each sends the version seen.
+- **A campaign** (`/campaigns/:id`) shows its promotions with what is not ready and why, the budget,
+  the goal and the time. Promotions are chosen in a dialog that searches the platform's own ones and
+  saves them as a set. The parts of 4.2, 4.3 and phase 5 go on this page.
+- **The form** (`/campaigns/new`, `/campaigns/:id/edit`) always saves a new campaign as a draft.
+  `?from=` copies the plan without its time and promotions. `?occasion=&year=` takes the confirmed
+  days of the occasion and leaves the times empty while no admin confirmed them. Times are on the
+  Market's clock.
+- **The calendar** (`/campaigns/calendar?year=`) draws one year of campaigns and occasions as bars
+  that are hidden from screen readers: each row has its dates in words. The dates of an occasion are
+  confirmed here.
+- The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
 
 ## Later
 
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
+- FE-20261224-marketing-local-zones-exist: check that a local campaign's zones exist, before 4.2.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.

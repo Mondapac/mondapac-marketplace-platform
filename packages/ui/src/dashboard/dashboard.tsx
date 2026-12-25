@@ -34,9 +34,12 @@ export function StatGrid({
   );
 }
 
-export type GridSpan = 3 | 4 | 6 | 8 | 12;
-/** Where an item sits when the grid is one column wide: KPIs first, the tasks card next, then the rest. */
-export type MobileOrder = 'kpi' | 'tasks' | 'rest';
+export type GridSpan = 3 | 4 | 6 | 8 | 9 | 12;
+/**
+ * Where an item sits when the grid is one column wide: KPIs first, the tasks card next, then the
+ * rest. `page` keeps the order in the page, so what is seen, read and tabbed through is one order.
+ */
+export type MobileOrder = 'kpi' | 'tasks' | 'rest' | 'page';
 
 export interface GridLayout {
   /** Columns of 12 from the desktop width (lg) up. Default 12. */
@@ -52,6 +55,8 @@ export interface GridLayout {
   readonly mobileOrder?: MobileOrder;
   /** `start`: the item keeps its own height instead of stretching to the row's. */
   readonly align?: 'start';
+  /** Extra classes for a panel's own placement (a desktop `lg:order-*`, a state of its grid). */
+  readonly className?: string;
 }
 
 // Whole class names, so Tailwind finds them.
@@ -60,6 +65,7 @@ const LG_SPAN: Record<GridSpan, string> = {
   4: 'lg:col-span-4',
   6: 'lg:col-span-6',
   8: 'lg:col-span-8',
+  9: 'lg:col-span-9',
   12: 'lg:col-span-12',
 };
 const MD_SPAN: Record<GridSpan, string> = {
@@ -67,6 +73,7 @@ const MD_SPAN: Record<GridSpan, string> = {
   4: 'md:col-span-4',
   6: 'md:col-span-6',
   8: 'md:col-span-8',
+  9: 'md:col-span-9',
   12: 'md:col-span-12',
 };
 const PHONE_SPAN: Record<6 | 12, string> = {
@@ -77,6 +84,7 @@ const ORDER: Record<MobileOrder, string> = {
   kpi: 'order-1 md:order-none',
   tasks: 'order-2 md:order-none',
   rest: 'order-3 md:order-none',
+  page: '',
 };
 
 /** The classes of one grid item (exported for tests and for items that are not a plain div). */
@@ -86,14 +94,26 @@ export function gridItemClass({
   phoneSpan = 12,
   mobileOrder = 'rest',
   align,
+  className = '',
 }: GridLayout = {}): string {
-  return `min-w-0 ${PHONE_SPAN[phoneSpan]} ${MD_SPAN[tabletSpan]} ${LG_SPAN[span]} ${ORDER[mobileOrder]}${align === 'start' ? ' self-start' : ''}`;
+  return [
+    'min-w-0',
+    PHONE_SPAN[phoneSpan],
+    MD_SPAN[tabletSpan],
+    LG_SPAN[span],
+    ORDER[mobileOrder],
+    align === 'start' ? 'self-start' : '',
+    className,
+  ]
+    .filter((part) => part !== '')
+    .join(' ');
 }
 
 /**
  * The 12-column grid of a dashboard: one column on a phone (two for items with phoneSpan 6).
  * Known trade-off: the phone order is made with CSS `order`, so it changes what is seen, not the
- * DOM order that keyboard focus and screen readers follow (page order). Items are stretched to the
+ * DOM order that keyboard focus and screen readers follow (page order); a grid whose items all say
+ * `mobileOrder: 'page'` has one order on a phone. Items are stretched to the
  * row's height so cards side by side match.
  */
 export function DashboardGrid({

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-goods-changed-audit",
+  "area": "admin",
+  "title": "Audit that the goods of a promotion changed",
+  "desc": "The audit log keeps only the kind of goods, so one category replaced by another is not seen. A 'goods changed' mark, without the ids, is enough.",
+  "src": "PR 2283 (Mojtaba, Mohammad, Hassan)",
+  "date": "2026-12-24",
+  "trig": "With the next change of the promotions audit shape",
+  "prio": "پایین",
+  "status": "موکول"
+}

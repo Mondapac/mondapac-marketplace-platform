@@ -10282,6 +10282,14 @@ button.login {
   font-size: calc(13px * var(--fs));
   line-height: calc(19px * var(--fs));
 }
+.ac-pickup-address {
+  display: grid;
+  min-width: 0;
+  font-style: normal;
+  font-size: calc(15px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  overflow-wrap: anywhere;
+}
 .ac-pickup-code {
   display: flex;
   gap: 8px;

@@ -138,8 +138,9 @@ if all of these hold:
   its name, or a Market in `HOSTED_MARKETS` has no file (no warn-and-continue, no null policy);
 - it holds no secrets and no ADR-0026 editable setting (those are seeded from a section here);
 - it is versioned and reviewed like this file.
-  Seed data folders (`config/catalog-seed/`, `config/certification-seed/`) are seed input, not
-  Market configuration, and are outside this rule.
+  Seed data folders (`config/catalog-seed/`, `config/certification-seed/`,
+  `config/certification-issuer-seed/`) are seed input, not Market configuration, and are outside
+  this rule.
 
 ## `sellers` section (optional)
 

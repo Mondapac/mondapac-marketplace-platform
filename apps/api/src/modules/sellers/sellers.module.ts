@@ -127,6 +127,7 @@ import { MyFileActivitiesRead } from './application/use-cases/my-file-activities
 import { MyFileActivitiesSave } from './application/use-cases/my-file-activities-save.use-case';
 import { MyFileSaveGeneral } from './application/use-cases/my-file-save-general.use-case';
 import { CarrierPickupRead } from './application/use-cases/carrier-pickup.use-case';
+import { BuyerPickupAddressRead } from './application/use-cases/buyer-pickup-address.use-case';
 import { RebookCarrierPickupRead } from './application/use-cases/rebook-carrier-pickup.use-case';
 import { OperatingZones } from './application/use-cases/operating-zones.use-case';
 import { PickupPostcodes } from './application/use-cases/pickup-postcodes.use-case';
@@ -1615,6 +1616,13 @@ const REVIEW_DECISION_PORTS = {
       sealer: true,
       audit: true,
     }),
+    // The pickup address for the buyer of a paid pickup order (seller panel upgrade 0.2): audited.
+    useCaseProvider(BuyerPickupAddressRead, {
+      unitOfWork: true,
+      revisions: true,
+      sealer: true,
+      audit: true,
+    }),
     // The pickup postcode the real-time carrier quotes from at checkout: a clear column, no audit.
     useCaseProvider(PickupPostcodes, { unitOfWork: true, revisions: true }),
     // The same read under the system actor (reporting's pickup region, through shipping).
@@ -1668,6 +1676,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreRead,
         CarrierPickupRead,
         RebookCarrierPickupRead,
+        BuyerPickupAddressRead,
         PickupPostcodes,
         PickupPostcodesSystem,
         OperatingZones,
@@ -1717,6 +1726,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
         rebookCarrierPickup: RebookCarrierPickupRead,
+        buyerPickupAddress: BuyerPickupAddressRead,
         pickupPostcodes: PickupPostcodes,
         pickupPostcodesSystem: PickupPostcodesSystem,
         operatingZones: OperatingZones,
@@ -1766,6 +1776,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreRead,
           carrierPickup,
           rebookCarrierPickup,
+          buyerPickupAddress,
           pickupPostcodes,
           pickupPostcodesSystem,
           operatingZones,
