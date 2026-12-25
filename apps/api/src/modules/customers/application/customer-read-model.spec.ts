@@ -25,6 +25,7 @@ import {
   customerReadModelSubscriptions,
 } from '../presentation/subscribers/customer-read-model.subscriptions';
 import { InMemoryReadModels } from './testing/in-memory-read-models';
+import { ReadCustomersLastOrderedIn } from './use-cases/read-customers-last-ordered-in.use-case';
 import { ReadCustomerLastOrder } from './use-cases/read-customer-last-order.use-case';
 import { ReadOwnLastOrder } from './use-cases/read-own-last-order.use-case';
 import { ReconcileCustomerReadModels } from './use-cases/reconcile-customer-read-models.use-case';
@@ -496,6 +497,31 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
       peers.accounts.set(BOB, record(BOB));
       await sync().execute(system, { accountId: BOB, delivery: delivery(13) });
       expect(await read.execute(system, { accountId: BOB })).toEqual(ok({ lastOrderAt: null }));
+    });
+
+    it('pages the active customers whose last order is in a window, not one who is leaving', async () => {
+      await sync().execute(system, { accountId: ALICE, delivery: delivery(15) });
+      const read = async (from: number, to: number, context = system) => {
+        const page = await new ReadCustomersLastOrderedIn(gate, deps).execute(context, {
+          from: T0.subtract({ hours: from }),
+          to: T0.subtract({ hours: to }),
+          after: null,
+          limit: 10,
+        });
+        return page.ok ? page.value : page.error.code;
+      };
+      const lastOrderAt = T0.subtract({ hours: 72 });
+      expect(await read(73, 71)).toEqual({
+        customers: [{ accountId: ALICE, lastOrderAt }],
+        nextAfter: null,
+      });
+      expect(await read(72, 71)).toMatchObject({ customers: [{ accountId: ALICE }] });
+      expect(await read(73, 72)).toMatchObject({ customers: [] });
+      models.leaving.add(ALICE);
+      expect(await read(73, 71)).toEqual({ customers: [], nextAfter: null });
+      expect(await read(71, 71)).toBe('validation.failed');
+      expect(await read(32 * 24, 0)).toBe('validation.failed');
+      expect(await read(73, 71, customer(ALICE))).toBe('access.denied');
     });
 
     it('lets a customer read only their own, and refuses a customer asking by id', async () => {

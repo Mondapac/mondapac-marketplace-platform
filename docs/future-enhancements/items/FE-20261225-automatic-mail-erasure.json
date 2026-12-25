@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-automatic-mail-erasure",
+  "area": "admin",
+  "title": "Delete a closed account's automatic email rows at once",
+  "desc": "A row holds an account id and what became of one email, no address. It leaves after 30 days. Do it with FE-20261225-campaign-email-erasure.",
+  "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
+  "date": "2026-12-25",
+  "trig": "with the next change of account erasure",
+  "prio": "پایین",
+  "status": "موکول"
+}

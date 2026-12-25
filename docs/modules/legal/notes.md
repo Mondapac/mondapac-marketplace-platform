@@ -136,3 +136,7 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 - The open points under "Before the first real marketing send" above.
 - A sign-up for visitors without an account needs a confirmation mail:
   `FE-20261219-storefront-footer-newsletter`.
+- `newMarketingEmailAgreements` (rule `system`, marketing PR 5.4, the automatic welcome email) pages the
+  accounts whose first agreement to marketing email falls in a window of 31 days at most and that
+  agree to the kind now. One that had agreed before, withdrew and agrees again is not in it. Email
+  only, through `marketing_consents_granted_changed_at_idx`; ids only.

@@ -77,6 +77,32 @@ export class InMemoryReadModels implements CustomerReadModelRepository {
     return Promise.resolve(ids.slice(0, limit));
   }
 
+  /** The customers whose account deletion is asked for. */
+  readonly leaving = new Set<string>();
+
+  lastOrderedPage(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: Id<'Account'> | null,
+    limit: number,
+  ) {
+    const rows = [...this.stats]
+      .filter(
+        ([key]) =>
+          key.startsWith(`${market.marketId}:`) && this.directory.get(key)?.status === 'active',
+      )
+      .flatMap(([, { accountId, lastOrderAt }]) =>
+        lastOrderAt !== null &&
+        lastOrderAt.epochMilliseconds >= window.from.epochMilliseconds &&
+        lastOrderAt.epochMilliseconds < window.to.epochMilliseconds &&
+        (after === null || accountId > after)
+          ? [{ accountId, lastOrderAt, leaving: this.leaving.has(accountId) }]
+          : [],
+      )
+      .sort((a, b) => (a.accountId < b.accountId ? -1 : 1));
+    return Promise.resolve(rows.slice(0, limit));
+  }
+
   removeAllOf(market: MarketContext, accountId: Id<'Account'>) {
     this.directory.delete(this.key(market, accountId));
     this.stats.delete(this.key(market, accountId));

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-marketing-mail-pending-deletion",
+  "area": "admin",
+  "title": "No marketing email while an account deletion waits",
+  "desc": "A customer who asked for their account to be deleted keeps their consent until the deletion runs, so campaign, welcome, coupon and cart emails may still go. Only the win-back email leaves them out.",
+  "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
+  "date": "2026-12-25",
+  "trig": "before marketing email goes live",
+  "prio": "بالا",
+  "status": "موکول"
+}

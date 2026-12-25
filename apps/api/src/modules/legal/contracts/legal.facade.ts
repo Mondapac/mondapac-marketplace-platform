@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { EmailKind } from '../domain/marketing-consent';
 
@@ -46,6 +46,28 @@ export interface LegalFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<{ readonly withdrawn: boolean }, AccessDenied>>;
+
+  /**
+   * A page of the customer accounts that agreed to marketing email for the first time from `from`
+   * until before `to` (31 days at most) and agree to this kind now, by account id, at most 500 read.
+   * Email only. Rule `system`: the automatic welcome email is sent by a job, which still asks
+   * {@link marketingEmailConsentOf} at its send.
+   */
+  newMarketingEmailAgreements(
+    context: CallContext,
+    page: {
+      readonly kind: EmailKind;
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+      readonly after: Id<'Account'> | null;
+      readonly limit: number;
+    },
+  ): Promise<
+    Result<
+      { readonly accountIds: readonly Id<'Account'>[]; readonly nextAfter: Id<'Account'> | null },
+      AccessDenied | { readonly code: 'validation.failed' }
+    >
+  >;
 
   /**
    * Whether the signed-in customer agreed to marketing notifications on their devices (channel
