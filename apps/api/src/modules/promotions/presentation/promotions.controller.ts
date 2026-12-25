@@ -699,12 +699,13 @@ export class AdminPromotionsController {
 
   @Post('promotions/:id/batch-codes')
   @ApiOperation({
-    summary: 'Generate unique single-use codes for a batch-code promotion (admin manager), as CSV',
+    summary: 'Generate unique codes for a batch-code promotion (admin manager), as CSV',
     description:
       'Needs promotions.promotion.manage; refused in an acting-as session. The answer is a CSV ' +
       '(`text/csv`, header `code`, one code per line): the only time the plain codes exist, since ' +
       'only their hashes are stored, so save it. A code is unguessable (cryptographic random, ' +
-      'the Market length and alphabet) and can be redeemed once. A promotion whose platform ' +
+      'the Market length and alphabet) and can be used by `maxUses` orders, of which one account ' +
+      'may place `maxUsesPerAccount` (both 1 when left out). A promotion whose platform ' +
       'budget is above the Market step-up amount needs a fresh two-step code: ' +
       'second-factor.required (403, details.actionKey) otherwise. Audited with the count, never ' +
       'the codes.',
@@ -730,8 +731,17 @@ export class AdminPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const { count } = bodyOf(request, requestBody, ['count']);
-    const result = await this.generateCodes.execute(context, { promotionId: id, count });
+    const { count, maxUses, maxUsesPerAccount } = bodyOf(request, requestBody, [
+      'count',
+      'maxUses',
+      'maxUsesPerAccount',
+    ]);
+    const result = await this.generateCodes.execute(context, {
+      promotionId: id,
+      count,
+      maxUses,
+      maxUsesPerAccount,
+    });
     const batch = settle(
       this.#logger,
       'promotions.generate-batch-codes-route',
@@ -750,7 +760,7 @@ export class AdminPromotionsController {
 
   @Get('promotions/:id/batch-codes')
   @ApiOperation({
-    summary: 'How many single-use codes a batch-code promotion holds and how many were used',
+    summary: 'How many codes a batch-code promotion holds and how many were used',
     description: 'Needs promotions.promotion.manage. Counts only; a code is never readable again.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })

@@ -128,12 +128,18 @@ export const PromotionBudgetChanged = defineAuditAction({
   after: { budget: auditField.optional(auditField.money()), ...stepUp },
 });
 
-/** An admin generated a batch of single-use codes; the codes themselves are never recorded. */
+/** An admin generated a batch of codes; the codes themselves are never recorded. */
 export const BatchCodesGenerated = defineAuditAction({
   action: 'promotions.batch-codes.generated',
   targetType: PROMOTION_TARGET,
   actors: ['authenticated'],
-  after: { batchId: auditField.id(), count: auditField.integer(), ...stepUp },
+  after: {
+    batchId: auditField.id(),
+    count: auditField.integer(),
+    maxUses: auditField.integer(),
+    maxUsesPerAccount: auditField.integer(),
+    ...stepUp,
+  },
 });
 
 /** A seller opted in to, or withdrew from, a co-funded campaign. */

@@ -71,6 +71,7 @@ model PromotionsPromotion {
   segmentKind        String?                    @map("segment_kind")
   /// RETURNING_CUSTOMER: whole days since the customer's last order (1 to 3650).
   segmentMinDays     Int?                       @map("segment_min_days") @db.SmallInt
+  /// A CART_CODE or BATCH_CODE of the platform may be MANUAL_GROUP too: a code for its members only.
   /// MANUAL_GROUP: the id of a manual customer group owned by `customers` (no foreign key across
   /// modules); set if and only if the segment is MANUAL_GROUP (CHECK).
   segmentGroupId     String?                    @map("segment_group_id") @db.Uuid
@@ -156,28 +157,54 @@ model PromotionsBundleItem {
   @@schema("promotions")
 }
 
-/// A generated single-use code of a BATCH_CODE promotion. Only the HMAC-SHA256 hash (keyed by PROMOTIONS_CODE_PEPPER) of the code is
+/// A generated code of a BATCH_CODE promotion, for one use or several. Only the HMAC-SHA256 hash (keyed by PROMOTIONS_CODE_PEPPER) of the code is
 /// stored (the code is a bearer credential: it is shown once, in the CSV that generating returns).
-/// A code is unique in a Market. `usedAt` is set when an order redeems it (package T2); the quote
-/// treats a used code as not applicable. Never deleted.
+/// A code is unique in a Market. The orders that took it are its `PromotionsCodeUse` rows; `uses`
+/// counts those that hold (not RELEASED), and the quote treats a code with no use left as not
+/// applicable. Only `uses` changes, one at a time (trigger). Never deleted.
 model PromotionsBatchCode {
-  marketId        String              @map("market_id") @db.VarChar(8)
-  tenantId        String              @map("tenant_id")
-  codeHash        String              @map("code_hash")
-  promotionId     String              @map("promotion_id") @db.Uuid
+  marketId          String              @map("market_id") @db.VarChar(8)
+  tenantId          String              @map("tenant_id")
+  codeHash          String              @map("code_hash")
+  promotionId       String              @map("promotion_id") @db.Uuid
   /// The generating call that made the code (to tell batches of one promotion apart).
-  batchId         String              @map("batch_id") @db.Uuid
-  createdAt       DateTime            @map("created_at") @db.Timestamptz(6)
-  /// Set with `redeemedOrderId` when an order redeems the code (package T2); cleared when that
-  /// order's redemption is released (CHECK: both or neither; trigger: only set or clear).
-  usedAt          DateTime?           @map("used_at") @db.Timestamptz(6)
-  redeemedOrderId String?             @map("redeemed_order_id") @db.Uuid
-  promotion       PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  batchId           String              @map("batch_id") @db.Uuid
+  createdAt         DateTime            @map("created_at") @db.Timestamptz(6)
+  /// How many orders may use the code: 1 to 1000 (CHECK).
+  maxUses           Int                 @default(1) @map("max_uses")
+  /// How many of them one account may place: 1 to `maxUses` (CHECK).
+  maxUsesPerAccount Int                 @default(1) @map("max_uses_per_account")
+  /// The uses that hold now: 0 to `maxUses` (CHECK), moved under this row's lock.
+  uses              Int                 @default(0)
+  codeUses          PromotionsCodeUse[]
+  promotion         PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, codeHash])
   /// Counting and listing the codes of one promotion.
   @@index([marketId, promotionId])
   @@map("promotion_batch_codes")
+  @@schema("promotions")
+}
+
+/// One use of a generated code by one order. RESERVED when the order redeems the code, CONFIRMED
+/// when it is paid, RELEASED when it is cancelled (the code gets the use back). One row per order:
+/// an order takes one code. Never deleted, and only the state changes (trigger). The orders and
+/// accounts (other modules) are plain ids.
+model PromotionsCodeUse {
+  marketId          String              @map("market_id") @db.VarChar(8)
+  tenantId          String              @map("tenant_id")
+  orderId           String              @map("order_id") @db.Uuid
+  codeHash          String              @map("code_hash")
+  customerAccountId String              @map("customer_account_id") @db.Uuid
+  /// RESERVED, CONFIRMED or RELEASED (CHECK).
+  status            String
+  reservedAt        DateTime            @map("reserved_at") @db.Timestamptz(6)
+  confirmedAt       DateTime?           @map("confirmed_at") @db.Timestamptz(6)
+  releasedAt        DateTime?           @map("released_at") @db.Timestamptz(6)
+  code              PromotionsBatchCode @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, orderId])
+  @@map("promotion_code_uses")
   @@schema("promotions")
 }
 

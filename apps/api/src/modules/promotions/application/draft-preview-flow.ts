@@ -32,7 +32,7 @@ export interface PreviewResult extends QuoteResult {
   readonly draft: DraftPreview | null;
 }
 
-/** What a single-use code of a draft is called while it is tried (no real code is made). */
+/** What a generated code of a draft is called while it is tried (no real code is made). */
 const TRIED_CODE = 'TRIED-CODE';
 /** As in checkout: the commission moves with the sellers' shares, which the quote answers. */
 const ATTEMPTS = 5;
@@ -123,7 +123,9 @@ export async function quoteDraft(
   const { cart, usage } = read.value;
 
   const found: BatchCodeRecord | null =
-    record.type === 'BATCH_CODE' ? { promotionId: record.id, usedAt: null } : null;
+    record.type === 'BATCH_CODE'
+      ? { promotionId: record.id, maxUses: 1, maxUsesPerAccount: 1, uses: 0 }
+      : null;
   const records = [
     // The saved version of the draft, and a live promotion with the same code, make way for it.
     ...cart.records.filter(

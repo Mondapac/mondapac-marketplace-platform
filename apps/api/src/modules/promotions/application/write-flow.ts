@@ -219,7 +219,7 @@ export async function createPromotion(
       createdAt: now,
       updatedAt: now,
     };
-    // One code per order: a public code cannot be the text of a generated single-use code.
+    // One code per order: a public code cannot be the text of a generated code.
     if (
       record.code !== null &&
       deps.codeCrypto.available &&

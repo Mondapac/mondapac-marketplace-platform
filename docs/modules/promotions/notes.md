@@ -148,7 +148,8 @@ Six types on top of the core (migration `20261031090000_promotions_phase2_types`
   come from Market config `promotions.batchCodes` (absent means unavailable, fail closed; entropy at least
   60 bits). Step-up is needed for each generating call when the platform budget is above the Market
   threshold; the audit action records the count and batch id, never a code. One code per order still holds;
-  a used code quotes as `NOT_APPLIED`, an unknown one as `UNKNOWN`.
+  a code with no use left quotes as `NOT_APPLIED`, an unknown one as `UNKNOWN`. How often a code may be
+  used: "Codes used several times and codes for a group" below.
 - Multi-unit offers are worked out over the whole pool of qualifying units and become per-line candidates;
   a line is then covered by one offer or none (best for the buyer). One item discount per line, the line
   cap, the caps and the GST test-mode rule are unchanged. A stored row without the terms its type needs
@@ -158,8 +159,8 @@ Six types on top of the core (migration `20261031090000_promotions_phase2_types`
   item-level offer wins does not count toward a buy X get Y, multi-buy or bundle: the pools are rebuilt
   without such lines and the per-line competition is run again until no pooled line is won by another
   offer. The batch-code hash is HMAC-SHA256 keyed by `PROMOTIONS_CODE_PEPPER` (without it no code is
-  generated or matched); a public code and a single-use code cannot share text (checked on both
-  sides; the single-use code wins a quote); a malformed stored row is skipped in a quote and logged.
+  generated or matched); a public code and a generated code cannot share text (checked on both
+  sides; the generated code wins a quote); a malformed stored row is skipped in a quote and logged.
 
 Package T2 (below) marks a code used on redemption and counts flash units sold. Still open: checking a
 flash limit lowered below the units already sold. There is no re-download of generated codes.
@@ -364,7 +365,7 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
 
 - **`promotions.redemptions`**: one row per order and promotion (unique `(market, order, promotion_key)`). The
   key is the promotion's id, `first-order` or `free-shipping:<zone>` (`kind` PROMOTION, FIRST_ORDER,
-  FREE_SHIPPING). Amount with its seller and platform shares, the customer, the hash of a redeemed single-use
+  FREE_SHIPPING). Amount with its seller and platform shares, the customer, the hash of a redeemed generated
   code, the units of a flash sale, and for first-order rows the budget month (`YYYY-MM` in the Market zone,
   Market config `timezone`). Status RESERVED, then CONFIRMED (paid) or RELEASED (`ORDER_CANCELLED`, or
   `ORDER_REFUNDED` per the owner's refund rule). Never deleted; a trigger allows only RESERVED to CONFIRMED,
@@ -372,21 +373,21 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   inserted RESERVED (trigger). Each redeemed order also has a **head row** (`kind` ORDER, key `order`, zero
   amounts). A cancellation writes that row RELEASED when the order has none, so a cancellation and a redemption
   of one order always meet on the same unique key: whichever comes second sees the first, in either order.
-  Backstop unique indexes: one live first-order row per customer, one live row per single-use code hash.
+  Backstop unique indexes: one live first-order row per customer.
   Every cancelled order leaves one RELEASED head row, even without a discount (small, accepted growth); a
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
-- **`promotion_batch_codes.redeemed_order_id`**: set with `used_at` (CHECK both or neither); a trigger allows
-  only claim (unused to used) and give back (used to unused). The app may now UPDATE those two columns and the
-  `promotion_usage` counters (the core CHECK keeps them at zero or above).
+- **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
+  used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
+  CHECK keeps them at zero or above).
 - **Facade `redeem`** (rule `system`, use case `promotions.redeem-discounts`): ordering stores the order with the
   discounts of a `quote`, then asks to redeem them, sending the quote request and `discountSummaryOf(quote)`.
   In one unit: the order's rows are looked up (a repeat with the same discounts answers `already-redeemed`,
   with other discounts `validation.failed`; a released order `promotions.redemption-released`); the usage rows of the promotions the order took are locked in id order (and
   the Market's switch row when it took the first-order discount); everything is read again under the locks and
   the same calculation runs (`loadCart` + `priceCart`, shared with the quote). Equal to what the order holds: the
-  code is claimed in one conditional update, the rows are written RESERVED and the counters move. Not equal (a
+  use of the code is taken under the code's lock, the rows are written RESERVED and the counters move. Not equal (a
   budget, a total or per-customer use limit, the flash units or the code was taken meanwhile): nothing is
   written and the answer is `promotions.quote-changed` with the fresh quote, so the buyer confirms the new total.
   A lock that cannot be taken in time is `conflict.retry`. Off since the order was priced: `quote-changed` with
@@ -768,6 +769,39 @@ a reward, a budget or a funding split.
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
+
+## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
+
+Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
+platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
+
+- **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
+  `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
+  means. They belong to the generating call: each of its codes has the same limits, and they never
+  change afterwards (trigger). The summary adds `uses` and `maxUses` over all codes; `used` counts the
+  codes that at least one order holds.
+- **One row per use.** `promotion_code_uses` holds the Market, tenant, code hash, order, account and
+  state, with the redemptions' words: RESERVED (held: the order is placed), CONFIRMED (final: it is
+  paid), RELEASED (it was cancelled). Its key is the order, because an order takes one code. It
+  replaces `used_at` and `redeemed_order_id` of the code and the index `redemptions_code_live_idx`.
+- **The last use.** `claimCode` locks the code's row, then checks the counter (`uses < max_uses`) and
+  the account's live uses, and only then adds the row and one to the counter. The CHECK
+  `uses <= max_uses` is the backstop. The order that finds no use left gets
+  `promotions.quote-changed` with the price without the code. A release gives one use back, once.
+- **Codes for one group.** A platform CART_CODE or BATCH_CODE may carry
+  `segment: {kind: 'MANUAL_GROUP', groupId}`. Only a member of that group gets the discount, also when
+  the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
+  unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
+  Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+- **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
+  reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
+  and the worker up together and leave no older node running.
+- **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
+  group code's discount to everybody. Create no group code and no code for several uses until every
+  API and worker node runs this version. Before going back to the earlier version, pause those codes
+  first. `down.sql` refuses while any of them exists.
+- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
+  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 

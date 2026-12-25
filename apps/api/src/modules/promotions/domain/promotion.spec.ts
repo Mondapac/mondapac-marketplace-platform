@@ -786,6 +786,30 @@ describe.each([
     expect(codes(parsed(rawFollower()), platform)).toContain('type:not-allowed');
   });
 
+  it('lets the platform, and only the platform, keep a code to one manual group', () => {
+    const groupId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    const member = { kind: 'MANUAL_GROUP', groupId };
+    for (const type of [{ type: 'CART_CODE', code: 'STAFF' }, { type: 'BATCH_CODE' }]) {
+      const code = (over: Record<string, unknown> = {}) =>
+        parsed(rawGroup(platformDraft({ ...type, segment: member, ...over })));
+      expect(codes(code(), platform)).toEqual([]);
+      expect(codes(code({ segment: undefined }), platform)).toEqual([]);
+      expect(codes(code({ segment: { kind: 'MANUAL_GROUP' } }), platform)).toEqual([
+        'segment.groupId:required',
+      ]);
+      for (const kind of ['DELIVERY_ZONE', 'SELLER_EXCLUSIVE', 'RETURNING_CUSTOMER']) {
+        expect(codes(code({ segment: { kind } }), platform)).toContain('segment.kind:not-allowed');
+      }
+      expect(
+        codes(code({ segment: { ...member, minDaysSinceLastOrder: 30 } }), platform),
+      ).toContain('segment.minDaysSinceLastOrder:not-allowed');
+      // A seller may make a public code, but not for a group; it generates no codes at all.
+      expect(codes(code({ funding: 'SELLER', budgetMinor: undefined }), seller)).toContain(
+        type.type === 'CART_CODE' ? 'segment.kind:not-allowed' : 'type:not-allowed',
+      );
+    }
+  });
+
   it('lets a seller, and only a seller, make the exclusive-customer discount (customers phase 4a)', () => {
     const exclusive = (over: Record<string, unknown> = {}) =>
       parsed(
