@@ -1252,7 +1252,8 @@
         "version": "Version {version}, published {date}",
         "close": "Close",
         "all": "Tick all three boxes to submit.",
-        "outdated": "These texts were updated while this page was open. Read the new version and tick the boxes again.",
+        "missing": "You haven't ticked every box. Tick all three to submit.",
+        "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
         "unavailable": "You can't submit right now because the Seller terms aren't available. Your details are saved. Try again later."
       }
     },

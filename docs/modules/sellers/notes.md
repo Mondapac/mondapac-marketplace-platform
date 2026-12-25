@@ -284,8 +284,11 @@ answer leaves the module; what was opened is never returned, logged or audited.
   stays when a later step refuses; the next submission answers the same record.
 - **Nobody can submit without published Seller terms** (`terms.unavailable`). A legal page needs a second admin to
   publish it. `ops-data` and `demo-seed` publish a text that says it is a sample.
-- **The words.** The panel shows the whole source text of the published page. If it cannot draw a part of it, it
-  offers no ticks. New words for the details statement need a new number (`domain/submission-agreement.ts`).
+- **Refusals count.** Like every refusal of a submission, `terms.outdated` and `terms.unavailable` use one of the
+  day's five submissions.
+- **The words.** The panel shows the whole source text of the published page, with the section titles of its
+  layout. If it cannot draw a part of it, it offers no ticks and nobody can submit: keep pictures and modules
+  other than text and questions out of the Seller terms. New words for the details statement need a new number (`domain/submission-agreement.ts`).
 - **Older applications.** A revision from before has no agreement and can still be approved.
 - **Not shown to an admin yet.** The reviewer's page shows it in PR 2.4b (`legal`'s `sellerAcceptanceOf`).
 - **Deploy.** Publish the Seller terms, then migration, API and worker, then the seller panel at once: the panel

@@ -1,7 +1,7 @@
 // The Seller terms as the seller reads them beside the tick (VER-11): the published source text,
 // from GET storefront/pages/seller-terms without a language. What the seller agrees to must be the
 // whole text, so nothing is cut or left out: a part this panel cannot draw answers null, and the
-// page then takes no agreement. A link that is not a site path or https keeps its words only.
+// page then takes no agreement: a picture is such a part, because it can carry words. A link that is not a site path or https keeps its words only.
 
 export interface TermsSpan {
   readonly text: string;
@@ -52,7 +52,7 @@ export function termsHref(value: unknown, siteOrigin: string | null): string | n
 /** The published terms out of the page read, or null when they are not published or not readable. */
 export function sellerTermsOf(body: unknown, siteOrigin: string | null): SellerTermsText | null {
   if (!isObject(body) || body['kind'] !== 'page' || !isObject(body['page'])) return null;
-  const { versionNo, slots } = body['page'];
+  const { versionNo, slots, layout } = body['page'];
   if (typeof versionNo !== 'number' || !Number.isInteger(versionNo) || versionNo < 1) return null;
 
   const spans = (value: unknown): TermsSpan[] =>
@@ -96,6 +96,7 @@ export function sellerTermsOf(body: unknown, siteOrigin: string | null): SellerT
       case 'text-block':
         return [...listOf(config['blocks']).flatMap(textBlock), ...action(config)];
       case 'image-text':
+        if (config['image'] !== undefined && config['image'] !== null) throw new Unreadable();
         return [...heading(config['heading'], 2), ...paragraph(config['body']), ...action(config)];
       case 'faq':
         return [
@@ -109,10 +110,39 @@ export function sellerTermsOf(body: unknown, siteOrigin: string | null): SellerT
         throw new Unreadable();
     }
   };
+  /**
+   * The modules of a slot in the order of the page's layout, each section after its title. Without
+   * a layout they follow one another. A layout that does not hold every module once is not read.
+   */
+  const inLayout = (slot: Json): TermsBlock[] => {
+    const modules = listOf(slot['modules']);
+    if (layout === undefined || layout === null) return modules.flatMap(module);
+    if (!isObject(layout) || typeof slot['key'] !== 'string') throw new Unreadable();
+    const sections = layout[slot['key']];
+    if (sections === undefined || sections === null) return modules.flatMap(module);
+    const waiting = new Map(
+      modules.map((placed) => [isObject(placed) ? placed['id'] : null, placed]),
+    );
+    const blocks = listOf(sections).flatMap((section) => {
+      if (!isObject(section)) throw new Unreadable();
+      const placed = listOf(section['columns']).flatMap((column) => {
+        if (!isObject(column)) throw new Unreadable();
+        return listOf(column['modules']).flatMap((id) => {
+          if (!waiting.has(id)) throw new Unreadable();
+          const found = waiting.get(id);
+          waiting.delete(id);
+          return module(found);
+        });
+      });
+      return [...heading(section['title'], 2), ...placed];
+    });
+    if (waiting.size > 0) throw new Unreadable();
+    return blocks;
+  };
   try {
     const blocks = listOf(slots).flatMap((slot) => {
       if (!isObject(slot)) throw new Unreadable();
-      return listOf(slot['modules']).flatMap(module);
+      return inLayout(slot);
     });
     return blocks.length === 0 ? null : { versionNo, blocks };
   } catch (error) {

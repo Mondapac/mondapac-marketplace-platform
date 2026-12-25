@@ -129,14 +129,18 @@ describe('review and submit (S6)', () => {
     const left = screen.getByLabelText('I have the licences my business needs.');
     expect(document.activeElement).toBe(left);
     expect(left.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Tick all three boxes to submit.')).toBeTruthy();
+    // A new text, so the status is read out, and the empty box says why it is wrong.
+    const reason = screen.getByText("You haven't ticked every box. Tick all three to submit.");
+    expect(reason.getAttribute('role')).toBe('status');
+    expect(left.getAttribute('aria-describedby')).toBe(reason.id);
   });
 
   it('shows the whole text of the terms, with the version, beside the box', () => {
     review(file);
     fireEvent.click(screen.getByRole('button', { name: 'Read the Seller terms' }));
     expect(screen.getByRole('heading', { name: 'Selling on the shop' })).toBeTruthy();
-    expect(screen.getByText('Version 4, published 1 Oct 2026')).toBeTruthy();
+    // The focus starts at the top of the text, not at its first link.
+    expect(document.activeElement).toBe(screen.getByText('Version 4, published 1 Oct 2026'));
     expect(screen.getByRole('link', { name: 'guidelines' }).getAttribute('href')).toBe(
       'https://shop.example/sell/guidelines',
     );
@@ -151,14 +155,14 @@ describe('review and submit (S6)', () => {
     const view = review(file);
     tickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
-    expect(await screen.findByText(/These texts were updated/)).toBeTruthy();
+    expect(await screen.findByText(/We updated the terms/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
     expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
 
     view.rerender(
       page(file, { ...documents, sellerTerms: { ...documents.sellerTerms, versionNo: 5 } }),
     );
-    expect(screen.getByText(/These texts were updated/)).toBeTruthy();
+    expect(screen.getByText(/We updated the terms/)).toBeTruthy();
     call.mockResolvedValue({ ok: true, status: 200, body: {} });
     tickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));

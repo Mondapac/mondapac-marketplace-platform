@@ -64,6 +64,37 @@ describe('the published Seller terms', () => {
     });
   });
 
+  const laidOut = (sections: unknown, modules: unknown[]) => {
+    const body = page(modules);
+    return { ...body, page: { ...body.page, layout: { body: sections } } };
+  };
+  const words = (id: string) => ({ ...text([{ type: 'heading', level: 3, text: id }]), id });
+
+  it('keeps the section titles and the order of a page layout', () => {
+    const body = laidOut(
+      [
+        { id: 's1', title: '14 days notice', columns: [{ modules: ['b'] }, { modules: ['c'] }] },
+        { id: 's2', title: null, columns: [{ modules: ['a'] }] },
+      ],
+      [words('a'), words('b'), words('c')],
+    );
+    expect(sellerTermsOf(body, SITE)!.blocks).toEqual([
+      { type: 'heading', level: 2, text: '14 days notice' },
+      { type: 'heading', level: 3, text: 'b' },
+      { type: 'heading', level: 3, text: 'c' },
+      { type: 'heading', level: 3, text: 'a' },
+    ]);
+  });
+
+  it.each([
+    ['leaves a module out', [{ id: 's', columns: [{ modules: ['a'] }] }]],
+    ['names an unknown module', [{ id: 's', columns: [{ modules: ['a', 'b', 'x'] }] }]],
+    ['names a module twice', [{ id: 's', columns: [{ modules: ['a', 'b', 'a'] }] }]],
+    ['is not a list', 'body'],
+  ])('answers null when the layout %s', (_name, sections) => {
+    expect(sellerTermsOf(laidOut(sections, [words('a'), words('b')]), SITE)).toBeNull();
+  });
+
   it('cuts nothing off a long text', () => {
     const long = 'x'.repeat(20_000);
     const blocks = Array.from({ length: 200 }, () => ({
@@ -79,6 +110,10 @@ describe('the published Seller terms', () => {
     ['an unpublished page', page([text([])], [], null)],
     ['an empty page', page([])],
     ['a module it cannot draw', page([{ id: 'a', module: 'video', config: {} }])],
+    [
+      'a picture, which can carry words',
+      page([{ id: 'a', module: 'image-text', config: { image: {}, body: [{ text: 'B' }] } }]),
+    ],
     ['a block it cannot draw', page([text([{ type: 'table' }])])],
     ['a span without text', page([text([{ type: 'paragraph', spans: [{ href: '/x' }] }])])],
     ['a list that is not one', page([text([{ type: 'list', items: 'a' }])])],

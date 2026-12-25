@@ -46,6 +46,7 @@ export function SubmitForm({
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const versionLine = useRef<HTMLParagraphElement>(null);
   const hintId = useId();
 
   if (documents === null) {
@@ -66,6 +67,7 @@ export function SubmitForm({
     detailsStatement: shown.detailsStatement.text,
   };
   const missing = TICKS.filter((tick) => !isTicked(tick));
+  const refused = asked && missing.length > 0;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -121,6 +123,7 @@ export function SubmitForm({
       checked={isTicked(tick)}
       aria-required
       aria-invalid={asked && !isTicked(tick) ? true : undefined}
+      describedBy={asked && !isTicked(tick) ? hintId : undefined}
       onChange={(event) => {
         const versionNo = event.target.checked ? shown[tick].versionNo : null;
         setTicked((before) => ({ ...before, [tick]: versionNo }));
@@ -156,9 +159,13 @@ export function SubmitForm({
             <p
               id={hintId}
               role="status"
-              className={`text-sm ${asked && missing.length > 0 ? 'text-critical-fg' : 'text-fg-muted'}`}
+              className={`text-sm ${refused ? 'text-critical-fg' : 'text-fg-muted'}`}
             >
-              {missing.length > 0 ? t('sellers.submit.agree.all') : null}
+              {refused
+                ? t('sellers.submit.agree.missing')
+                : missing.length > 0
+                  ? t('sellers.submit.agree.all')
+                  : null}
             </p>
           </div>
         </div>
@@ -166,13 +173,15 @@ export function SubmitForm({
       <Dialog
         open={reading}
         size="form"
+        initialFocus={versionLine}
         title={t('sellers.submit.agree.terms-title')}
         onClose={() => setReading(false)}
         actions={
           <Button onClick={() => setReading(false)}>{t('sellers.submit.agree.close')}</Button>
         }
       >
-        <p className="mb-4 text-sm text-fg-muted">
+        {/* Takes the focus, so a long text opens at its start and not at its first link. */}
+        <p ref={versionLine} tabIndex={-1} className="mb-4 text-sm text-fg-muted outline-none">
           {t('sellers.submit.agree.version', {
             version: shown.sellerTerms.versionNo,
             date: formatDate(shown.sellerTerms.publishedAt, locale, timeZone),
