@@ -1,55 +1,77 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { BuyerPlanAt } from '../contracts/memberships.facade';
-import { programsOf } from './member-evaluation';
+import {
+  decide,
+  programsOf,
+  snapshotsFrom,
+  type MemberSnapshot,
+  type ProgramPlans,
+} from './member-evaluation';
+import { mayHaveMore, planInForce } from './member-reads';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import type { MemberState } from './ports/members.repository';
 
 const until = (instant: Temporal.Instant | null, at: Temporal.Instant) =>
   instant !== null && Temporal.Instant.compare(instant, at) <= 0;
 
+/** What was known of a buyer in a program at a past moment, inside a unit. */
+async function stateAt(
+  deps: MembershipsDependencies,
+  market: MarketContext,
+  { program }: ProgramPlans,
+  memberId: Id<'Account'>,
+  at: Temporal.Instant,
+): Promise<MemberState> {
+  const key = { programId: program.id, memberId };
+  const { member } = await deps.members.state(market, key);
+  const begun = await deps.members.sourcesBegunBy(market, key, at);
+  return {
+    memberId,
+    member:
+      member !== null && !until(member.pause?.at ?? null, at) ? { ...member, pause: null } : member,
+    sources: begun
+      .filter(({ endedAt }) => !until(endedAt, at))
+      // One that was ended later counted then: without its version no refund since takes it back.
+      .map(({ endedAt, ...source }) =>
+        endedAt === null ? source : { ...source, planVersionId: null },
+      ),
+  };
+}
+
 /**
- * The plan a buyer was on at a past moment, from the ways in that counted then: the highest one, else
- * the default plan. Of several buyer programs the oldest that is on answers. `unknown` while a plan
- * earned with orders had run out by then and was not reviewed yet: the review may renew it from that
- * very moment.
+ * The plan a buyer was on at a past moment: the evaluator's own rules, as `buyerLevel` applies them,
+ * at that moment. So a level that was reached or renewed by then counts, also when no evaluation had
+ * written it yet. The oldest program that gave a plan answers. `unknown` while the purchases that
+ * decide it cannot be read: ask again later.
  */
 export async function buyerPlanAt(
-  deps: Pick<MembershipsDependencies, 'unitOfWork' | 'planBuilder' | 'members'>,
+  deps: MembershipsDependencies,
   market: MarketContext,
   memberId: Id<'Account'>,
   at: Temporal.Instant,
 ): Promise<BuyerPlanAt> {
-  const read = await deps.unitOfWork.run<BuyerPlanAt, never>(
+  const read = await deps.unitOfWork.run<readonly MemberSnapshot[], never>(
     market,
     async () => {
-      const none = ok({ state: 'known', plan: null } as const);
-      const open = (await programsOf(deps, market, 'buyer')).find(
-        ({ program }) => program.status === 'on',
-      );
-      if (open === undefined) return none;
-      const { program, plans } = open;
-      const key = { programId: program.id, memberId };
-      const { member } = await deps.members.state(market, key);
-      if (until(member?.pause?.at ?? null, at)) return none;
-      const begun = await deps.members.sourcesBegunBy(market, key, at);
-      const review = begun.some(
-        ({ kind, endsAt, endedAt }) => kind === 'orders' && endedAt === null && until(endsAt, at),
-      );
-      if (review) return ok({ state: 'unknown' } as const);
-      const held = new Set(
-        begun
-          .filter(({ endsAt, endedAt }) => !until(endsAt, at) && !until(endedAt, at))
-          .map(({ planId }) => planId),
-      );
-      const plan =
-        plans.filter(({ id }) => held.has(id)).sort((a, b) => b.rank - a.rank)[0] ??
-        plans.find(({ isDefault, retiredAt, live }) => isDefault && !retiredAt && live !== null);
-      return plan === undefined
-        ? none
-        : ok({ state: 'known', plan: { id: plan.id, key: plan.key } } as const);
+      const snapshots: MemberSnapshot[] = [];
+      for (const program of await programsOf(deps, market, 'buyer')) {
+        const state = await stateAt(deps, market, program, memberId, at);
+        snapshots.push(...(await snapshotsFrom(deps, market, program, [state], at)));
+      }
+      return ok(snapshots);
     },
     { readOnly: true },
   );
   if (!read.ok) throw new Error('unreachable: the unit has no failure');
-  return read.value;
+  for (const snapshot of read.value) {
+    const member = await decide(deps, market, snapshot);
+    if (mayHaveMore(member)) return { state: 'unknown' };
+    const then = planInForce(member);
+    if (then === null) continue;
+    // A level that had run out and could not be reviewed: the review may end it from that moment.
+    if (until(then.effective.until, at)) return { state: 'unknown' };
+    return { state: 'known', plan: { id: then.plan.id, key: then.plan.key } };
+  }
+  return { state: 'known', plan: null };
 }

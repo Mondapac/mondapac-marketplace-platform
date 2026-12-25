@@ -3,6 +3,12 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { PurchaseIdsReader } from '../application/ports/purchase-ids.reader';
 import type { PurchaseIdsRequest } from '../contracts/ordering-purchases.facade';
 
+/**
+ * No refund takes longer to succeed. `settled_at` has no index of its own, so the index on the
+ * requested time bounds the read.
+ */
+const LONGEST_REFUND = { hours: 90 * 24 };
+
 const windowOf = ({ from, to }: PurchaseIdsRequest) => ({
   gte: new Date(from.epochMilliseconds),
   lt: new Date(to.epochMilliseconds),
@@ -36,7 +42,11 @@ export class PrismaPurchaseIdsReader implements PurchaseIdsReader {
       where: {
         marketId: market.marketId,
         state: 'succeeded',
-        requestedAt: windowOf(request),
+        settledAt: windowOf(request),
+        requestedAt: {
+          gte: new Date(request.from.subtract(LONGEST_REFUND).epochMilliseconds),
+          lt: new Date(request.to.epochMilliseconds),
+        },
         ...(request.after === null ? {} : { id: { gt: request.after } }),
       },
       orderBy: { id: 'asc' },

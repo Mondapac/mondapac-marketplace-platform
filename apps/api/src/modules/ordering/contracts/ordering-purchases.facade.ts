@@ -67,8 +67,8 @@ export interface OrderingPurchasesFacade {
     request: PurchaseIdsRequest,
   ): Promise<Result<PurchaseIds<'Order'>, PurchaseIdsFailure>>;
   /**
-   * The seller orders of the refunds that succeeded and were asked for in `[from, to)`, by refund;
-   * one with several refunds may come several times.
+   * The seller orders of the refunds that succeeded in `[from, to)`, by refund; one with several
+   * refunds may come several times. A refund that took over 90 days to succeed is left out.
    */
   refundedSellerOrderIds(
     context: CallContext,

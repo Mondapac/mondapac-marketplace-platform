@@ -37,6 +37,7 @@ import {
 import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
+import { SettleRefunds } from '../../src/modules/ordering/application/use-cases/settle-refunds.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
 import { PrismaCapturedPaymentsReader } from '../../src/modules/ordering/infrastructure/prisma-captured-payments.reader';
@@ -1265,6 +1266,18 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     });
     const pending = (await refunded(ids.next<'Seller'>(), 1, 'pending')).orderId;
     expect(await partOf(pending)).toMatchObject({ refundedGoods: 0n, refundPending: true });
+    // What came back of the delivery takes no points of the goods.
+    const withDelivery = await paidOrder(ids.next<'Seller'>());
+    gateway.refundAnswers = 'succeeded';
+    const back = await new AdminRefundOrder(gate, deps).execute(admin, {
+      orderId: withDelivery.orderId,
+      sellerOrderId: withDelivery.sellerOrderId,
+      lines: [{ orderLineId: withDelivery.lineId, quantity: 3 }],
+      shippingAmount: String(shipping + (inclusive ? 0n : shippingTax)),
+      reason: 'damaged',
+    });
+    expect(back.ok).toBe(true);
+    expect(await partOf(withDelivery.orderId)).toMatchObject({ goods, refundedGoods: goods });
 
     const open = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
     expect(await ask(open.orderId)).toEqual(err({ code: 'ordering.facts-unavailable' }));
@@ -1317,6 +1330,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await all(orders, T0)).toEqual(paid);
     expect(paid).not.toContain(open.orderId);
     expect(await all(refunds, refundsFrom)).toEqual(givenBack);
+    // A refund counts from when it succeeded, not from when it was asked for.
+    const settledFrom = clock.now();
+    clock.advance(Temporal.Duration.from({ minutes: 5 }));
+    expect((await new SettleRefunds(gate, deps).execute(system, {})).ok).toBe(true);
+    tick();
+    const late = await all(refunds, settledFrom);
+    expect(late).toContain(waiting.sellerOrderId);
+    expect(late.filter((id) => givenBack.includes(id))).toEqual([]);
 
     const request = { from: T0, to: clock.now(), after, limit: 500 };
     const early = { ...request, from: T0.subtract({ hours: 1 }), to: T0 };

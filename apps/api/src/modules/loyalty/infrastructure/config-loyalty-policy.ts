@@ -7,16 +7,11 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
   settings(market: MarketContext): LoyaltySettings {
-    const { loyalty, promotions, defaultCurrency } = this.markets.get(market.marketId);
-    const digits = new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency: defaultCurrency,
-    }).resolvedOptions().maximumFractionDigits!;
+    const { loyalty, promotions } = this.markets.get(market.marketId);
     return {
       enabled: loyalty?.enabled === true,
       // The Market's one flag for every reward the platform pays.
       taxConfirmed: promotions?.gstRulingConfirmed === true,
-      minorUnitsPerMajor: 10n ** BigInt(digits),
     };
   }
 }

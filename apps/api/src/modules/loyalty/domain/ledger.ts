@@ -119,6 +119,14 @@ export interface Settlement extends Movement {
   readonly part: OrderPoints;
 }
 
+/** How many of a part's points its refunds and its dispute take back, all in all. */
+export function reversedBy(
+  { given, goods }: Pick<OrderPoints, 'given' | 'goods'>,
+  { disputeLost, refundedGoods }: Pick<PartFacts, 'disputeLost' | 'refundedGoods'>,
+): bigint {
+  return disputeLost ? given : given - keptPoints(given, goods, refundedGoods);
+}
+
 /**
  * Brings a part's points in line with what is known: takes back the refunded share, and makes the
  * rest final when nothing can come back any more. Repeating it with the same or older facts changes
@@ -133,8 +141,7 @@ export function settleOrderPoints(
   const unchanged = { account, part, entries: [] };
   if (part.state === 'ENDED' || account.closedAt !== null) return unchanged;
   const waiting = part.state === 'WAITING';
-  const kept = facts.disputeLost ? 0n : keptPoints(part.given, part.goods, facts.refundedGoods);
-  const due = part.given - kept;
+  const due = reversedBy(part, facts);
   const reversed = due > part.reversed ? due : part.reversed;
   const taken = reversed - part.reversed;
   const left = part.given - reversed;

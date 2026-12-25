@@ -97,11 +97,22 @@ export async function snapshotOf(
 export async function snapshotsOf(
   deps: EvaluationDependencies,
   market: MarketContext,
-  { program, plans }: ProgramPlans,
+  program: ProgramPlans,
   memberIds: readonly MemberId[],
   now: Temporal.Instant,
 ): Promise<readonly MemberSnapshot[]> {
-  const states = await deps.members.states(market, program.id, memberIds);
+  const states = await deps.members.states(market, program.program.id, memberIds);
+  return snapshotsFrom(deps, market, program, states, now);
+}
+
+/** The snapshots of states that were read already, inside a unit; the answers in their order. */
+export async function snapshotsFrom(
+  deps: EvaluationDependencies,
+  market: MarketContext,
+  { program, plans }: ProgramPlans,
+  states: readonly MemberState[],
+  now: Temporal.Instant,
+): Promise<readonly MemberSnapshot[]> {
   const held = new Map(
     (
       await deps.planBuilder.publishedVersions(market, [

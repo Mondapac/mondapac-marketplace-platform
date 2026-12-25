@@ -16,6 +16,7 @@ import { BUYER_CLUB_KEY, buyerClubPlans } from '../domain/buyer-club';
 import { SELLER_PROGRAM_KEY } from '../domain/programs';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
 import { facadeOf } from '../../../../test/support/memberships-facade';
+import { buyerPlanAt } from './buyer-plan-at';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { evaluateMember } from './member-evaluation';
 import { InMemoryMembers } from './testing/in-memory-members';
@@ -32,7 +33,7 @@ import { ViewOwnClub } from './use-cases/view-own-club.use-case';
 
 // The evaluator over its ports (build PR 0.2): what one evaluation writes, two at once, ports that
 // fail, the hourly review, the buyer's own answer, the seed of the buyer club and the copy of the
-// sellers' plans. The rules themselves are in domain/evaluation.
+// sellers' plans, the plan at a past moment. The rules themselves are in domain/evaluation.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -272,6 +273,113 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       await openClub();
       ledger.failure = 'throws';
       expect(await level()).toEqual({ state: 'unknown' });
+    });
+  });
+
+  describe('the plan at a past moment', () => {
+    const hours = (n: number) => Temporal.Duration.from({ hours: n });
+    const at = (instant: Temporal.Instant) => buyerPlanAt(deps, market, BUYER, instant);
+    const plan = (key: string) => ({ state: 'known', plan: { id: planId(key), key } });
+    const nothing = { state: 'known', plan: null };
+    const give = async (key: string, days: number | null) =>
+      members.addSource(market, {
+        id: deps.ids.next<'MembershipSource'>(),
+        memberId: BUYER,
+        programId: builder.programs.find((program) => program.key === BUYER_CLUB_KEY)!.id,
+        planId: planId(key),
+        planVersionId: null,
+        kind: 'admin',
+        startsAt: clock.now(),
+        endsAt: days === null ? null : clock.now().add({ hours: 24 * days }),
+        reason: null,
+        createdAt: clock.now(),
+        createdBy: null,
+      });
+
+    it('is the default plan of a buyer without another, and none while the program is off', async () => {
+      await new SeedBuyerClub(gate, deps).execute(system(), {});
+      expect(await at(T0)).toEqual(nothing);
+      builder.drafts.splice(0);
+      builder.programs.splice(0);
+      builder.plans.splice(0);
+      await openClub();
+      expect(await at(T0)).toEqual(plan('bronze'));
+      expect(await buyerPlanAt(deps, other, BUYER, T0)).toEqual(nothing);
+    });
+
+    it('agrees with what the buyer was shown, before and after it was written', async () => {
+      await openClub();
+      await evaluate();
+      ledger.buy(T0.add({ hours: 1 }), 250 * unit);
+      clock.advance(hours(2));
+      const placed = clock.now();
+      expect(await level()).toMatchObject({ planRef: { key: 'silver' } });
+      expect(await at(placed)).toEqual(plan('silver'));
+      expect(await at(T0.add({ minutes: 30 }))).toEqual(plan('bronze'));
+      // Written later than the order was placed, and gone further since.
+      clock.advance(hours(5));
+      await evaluate();
+      ledger.buy(clock.now(), 900 * unit);
+      clock.advance(hours(5));
+      await evaluate();
+      expect(await level()).toMatchObject({ planRef: { key: 'gold' } });
+      expect(await at(placed)).toEqual(plan('silver'));
+    });
+
+    it('is the highest plan of the day, from its first instant and not at its last', async () => {
+      await openClub();
+      clock.advance(hours(24));
+      await give('gold', 10);
+      expect(await at(clock.now().subtract({ seconds: 1 }))).toEqual(plan('bronze'));
+      expect(await at(clock.now())).toEqual(plan('gold'));
+      expect(await at(clock.now().add({ hours: 240 }))).toEqual(plan('bronze'));
+    });
+
+    it('keeps a level that a refund took away only after that moment', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 250 * unit);
+      await evaluate();
+      const placed = clock.now().add({ hours: 1 });
+      clock.advance(hours(2));
+      ledger.refund(0, 250 * unit);
+      await evaluate();
+      expect(members.sources[0]!.ended).toMatchObject({ reason: 'refunded' });
+      expect(await at(placed)).toEqual(plan('silver'));
+      expect(await at(clock.now())).toEqual(plan('bronze'));
+    });
+
+    it('finds the renewal of a level nobody reviewed yet, and is unknown while it cannot', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 250 * unit);
+      await evaluate();
+      const { endsAt } = members.sources[0]!;
+      const placed = endsAt!.add({ hours: 1 });
+      clock.advance(clock.now().until(placed));
+      ledger.failure = 'throws';
+      expect(await at(placed)).toEqual({ state: 'unknown' });
+      ledger.failure = null;
+      expect(await at(placed)).toEqual(plan('bronze'));
+      ledger.buy(endsAt!.subtract({ hours: 48 }), 250 * unit);
+      expect(await at(placed)).toEqual(plan('silver'));
+      expect(await review()).toEqual(ok({ evaluated: 1, failed: 0, finished: true }));
+      expect(await at(placed)).toEqual(plan('silver'));
+    });
+
+    it('is unknown for a buyer nobody evaluated while the purchases cannot be read', async () => {
+      await openClub();
+      ledger.failure = 'unavailable';
+      expect(await at(T0)).toEqual({ state: 'unknown' });
+    });
+
+    it('is no plan from the moment an admin paused the buyer', async () => {
+      await openClub();
+      await give('gold', null);
+      await evaluate();
+      const [member] = members.members;
+      const paused = T0.add({ hours: 8 });
+      members.members[0] = { ...member!, pause: { at: paused, by: ADMIN, reason: 'test' } };
+      expect(await at(T0.add({ hours: 7 }))).toEqual(plan('gold'));
+      expect(await at(paused)).toEqual(nothing);
     });
   });
 

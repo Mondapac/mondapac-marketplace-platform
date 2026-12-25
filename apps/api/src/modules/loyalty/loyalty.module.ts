@@ -12,7 +12,7 @@ import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
 /**
  * The points program's ledger (marketing plan section 10; ADR-0065): it counts points and nothing
  * else. A leaf: it imports no other module, because the modules it needs answers from reach the ones
- * that will ask it. Nothing gives points yet (marketing PR 6.1, part 2).
+ * that will ask it. `LoyaltyOrderEventsModule` gives the points of a purchase.
  */
 @Module({
   imports: [PersistenceModule],

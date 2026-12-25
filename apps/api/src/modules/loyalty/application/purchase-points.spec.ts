@@ -1,4 +1,4 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { minorUnitExponent, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -48,21 +48,18 @@ it('is off in the real Market and waits for its tax answer; the fixture has both
   expect(policy.settings(testMarketContext('AU', 'default'))).toEqual({
     enabled: false,
     taxConfirmed: false,
-    minorUnitsPerMajor: 100n,
   });
   expect(policy.settings(testMarketContext('ZZ', 'default'))).toEqual({
     enabled: true,
     taxConfirmed: true,
-    minorUnitsPerMajor: 1n,
   });
 });
 
 describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const { defaultCurrency: currency } = markets.get(market.marketId);
-  const { minorUnitsPerMajor } = new ConfigLoyaltyPolicy(markets).settings(market);
   /** Whole units of the Market's currency. */
-  const money = (major: number) => BigInt(major) * minorUnitsPerMajor;
+  const money = (major: number) => BigInt(major) * 10n ** BigInt(minorUnitExponent(currency));
   const system = testCallContext(market, 'system', 'points-of-purchase-1');
 
   let clock: FixedClock;
@@ -90,7 +87,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
         ],
       },
     ];
-    settings = { enabled: true, taxConfirmed: true, minorUnitsPerMajor };
+    settings = { enabled: true, taxConfirmed: true };
     orders = new Map();
     releases = new Map();
     plan = null;
@@ -226,9 +223,9 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     plan = 'unknown';
     await expect(earn(placed)).rejects.toThrow('not reviewed yet');
     expect(points.decisions.size).toBe(0);
-    expect(await sweep()).toEqual({ ok: true, value: { done: 0, failed: 1 } });
+    expect(await sweep()).toEqual({ ok: true, value: { done: 0, failed: 1, finished: true } });
     plan = null;
-    expect(await sweep()).toEqual({ ok: true, value: { done: 1, failed: 0 } });
+    expect(await sweep()).toEqual({ ok: true, value: { done: 1, failed: 0, finished: true } });
     expect(balance()).toEqual([80, 0]);
   });
 
@@ -236,13 +233,13 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     const placed = order(part(80));
     await earn(placed);
     // Not delivered: looked at once, then again a day later.
-    expect(await settleDue()).toEqual({ ok: true, value: { done: 1, failed: 0 } });
-    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 0 } });
+    expect(await settleDue()).toEqual({ ok: true, value: { done: 1, failed: 0, finished: true } });
+    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 0, finished: true } });
     release(placed, {});
     clock.set(days(1));
     await settleDue();
     clock.set(days(7).subtract({ milliseconds: 1 }));
-    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 0 } });
+    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 0, finished: true } });
     expect(balance()).toEqual([80, 0]);
     clock.set(days(7));
     await settleDue();
@@ -311,8 +308,34 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     await sweep();
     expect(balance()).toEqual([0, 40]);
     const written = points.entries.length;
-    await sweep();
+    // What is right already is not even locked.
+    points.lockAccount = () => Promise.reject(new Error('locked for nothing'));
+    expect(await sweep()).toEqual({ ok: true, value: { done: 3, failed: 0, finished: true } });
     expect(points.entries).toHaveLength(written);
+  });
+
+  it('gives waiting orders their points also when the take-backs use up their time', async () => {
+    const [first, second] = [order(part(80)), order(part(50))];
+    for (const one of [first, second]) {
+      await earn(one);
+      release(one, {});
+    }
+    clock.set(days(7));
+    await settleDue();
+    for (const one of [first, second]) change(one, { refundedGoods: one.parts[0]!.goods! });
+    refunded = [first, second].map((one) => one.parts[0]!.sellerOrderId);
+    order(part(30));
+    const { release: ask } = deps.peers;
+    deps.peers.release = (context, sellerOrderId) => {
+      clock.advance(Temporal.Duration.from({ seconds: 50 }));
+      return ask(context, sellerOrderId);
+    };
+    expect(await sweep()).toEqual({ ok: true, value: { done: 2, failed: 0, finished: false } });
+    expect(balance()).toEqual([30, 50]);
+    // The next run goes on with the rest.
+    deps.peers.release = ask;
+    await sweep();
+    expect(balance()).toEqual([30, 0]);
   });
 
   it('goes on past a part that fails, page after page', async () => {
@@ -324,9 +347,12 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     clock.set(days(7));
     orders.delete(placed[0]!.orderId);
     orders.delete(placed[150]!.orderId);
-    expect(await settleDue()).toEqual({ ok: true, value: { done: 203, failed: 2 } });
+    expect(await settleDue()).toEqual({
+      ok: true,
+      value: { done: 203, failed: 2, finished: true },
+    });
     expect(balance()).toEqual([2, 203]);
     // Both stay due.
-    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 2 } });
+    expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 2, finished: true } });
   });
 });

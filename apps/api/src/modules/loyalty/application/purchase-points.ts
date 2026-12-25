@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PartFacts } from '../domain/ledger';
+import { reversedBy, type PartFacts } from '../domain/ledger';
 import { pointsOfOrder } from '../domain/order-points';
 import { rateFor } from '../domain/program-terms';
 import type { PurchasePointsDependencies } from './loyalty-dependencies';
@@ -74,7 +74,7 @@ export async function earnForOrder(
 ): Promise<GiveOutcome> {
   const { market } = context;
   const nothing = (reason: NothingReason) => decideNothing(deps, market, orderId, reason);
-  const { enabled, taxConfirmed, minorUnitsPerMajor } = deps.policy.settings(market);
+  const { enabled, taxConfirmed } = deps.policy.settings(market);
   if (!enabled) return nothing('PROGRAM_OFF');
   if (!taxConfirmed) return nothing('TAX_NOT_CONFIRMED');
 
@@ -89,7 +89,7 @@ export async function earnForOrder(
   const plan = await deps.peers.planAt(context, accountId, placedAt);
   const goods = parts.reduce((sum, part) => sum + part.goods, 0n);
   const rate = rateFor(terms, goods, plan?.id ?? null);
-  const points = pointsOfOrder(parts, rate, minorUnitsPerMajor);
+  const points = pointsOfOrder(parts, rate, 10n ** BigInt(minorUnitExponent(currency)));
   return giveForOrder(deps, market, {
     orderId,
     accountId,
@@ -124,6 +124,9 @@ export async function settleForPart(
   const purchase = await deps.peers.purchase(context, part.orderId);
   const bought = purchase.parts.find((entry) => entry.sellerOrderId === sellerOrderId);
   if (bought === undefined) throw new Error('loyalty: the order does not have this part');
+  const facts = { refundedGoods: bought.refundedGoods, disputeLost: release.disputeLost };
+  // Most of what the sweep looks at is right already: no lock and no write for it.
+  if (part.state === 'FINAL' && part.reversed >= reversedBy(part, facts)) return 'final';
   const now = deps.clock.now();
   const { eligibleAt } = release;
   const over = eligibleAt !== null && Temporal.Instant.compare(eligibleAt, now) <= 0;
@@ -132,8 +135,7 @@ export async function settleForPart(
       ? true
       : { checkAt: eligibleAt === null || over ? now.add(LOOK_AGAIN) : eligibleAt };
   return settlePart(deps, market, sellerOrderId, {
-    refundedGoods: bought.refundedGoods,
-    disputeLost: release.disputeLost,
+    ...facts,
     final,
   });
 }

@@ -47,9 +47,9 @@ answer must cover points too. No code flips either.
 
 1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
    ordering, the rates in force when it was placed, and the plan the buyer was on then
-   (`memberships.buyerPlanAt`), and puts the points in as pending. Whatever it decides is remembered in
+   (`memberships.buyerPlanAt`: the evaluator's own rules at that moment, so the level the buyer was shown), and puts the points in as pending. Whatever it decides is remembered in
    `order_decisions`, so an order paid while the program is off never earns later. When an answer is
-   missing (a plan that waits for its review, a module that is down) nothing is decided and it is tried
+   missing (purchases that cannot be read, a module that is down) nothing is decided and it is tried
    again.
 2. **Taken back.** `ordering.refund-succeeded.v1` and
    `commission-payouts.seller-order-dispute-decided.v1` run `loyalty.settle-order-points`: a refund takes
@@ -58,7 +58,8 @@ answer must cover points too. No code flips either.
    seller order is due (delivered and the refund window over, AU 7 or 14 days), no payout hold covers it and no
    refund is on its way. Until then it looks again when the window ends, or once a day.
 4. **Lost events.** `loyalty.sweep-points` (every 6 hours) looks 14 days back for paid orders without a
-   decision and for final points refunded or lost since.
+   decision and for final points refunded or lost since. Taking back and giving have 45 seconds each; a
+   run that ends before its work is done logs `loyalty.sweep-points.*-unfinished` as a warning.
 
 What to know:
 
@@ -73,6 +74,8 @@ What to know:
 - Points of a refund that is still pending stay pending.
 - `LoyaltyModule` is a leaf (customers imports it). What needs ordering, commission-payouts, identity and
   memberships is in `LoyaltyOrderEventsModule`.
+- An order that never gets an answer stays without a decision and the sweep's job fails on it every six
+  hours. The alert for it (FE-20261225-points-daily-sum-check) must be there before `loyalty.enabled`.
 - Logs carry ids and outcomes only.
 
 ## An erased buyer (R22)
@@ -85,5 +88,7 @@ a late order event writes nothing. The rows stay with ids only. A shortage stays
 
 Migration first, then API and worker together. The purchase events reach loyalty from the first start:
 with the program off each paid order leaves one PROGRAM_OFF decision. Turn `loyalty.enabled` on only when
-every API and worker node runs this version and rates are published (PR 6.2). Rolling back the code is safe; `down.sql` loses every
+every API and worker node runs this version and rates are published (PR 6.2). Rolling back the code is safe: the
+older worker knows no loyalty subscription, so deliveries that still wait are marked dead, with an alert,
+and after the next deploy the sweep makes up for up to 14 days; `down.sql` loses every
 point, so never use it after points were given.

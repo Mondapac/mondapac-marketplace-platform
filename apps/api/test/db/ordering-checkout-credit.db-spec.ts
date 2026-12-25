@@ -12,10 +12,12 @@ import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases
 import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
 import { ConfirmCreditOrder } from '../../src/modules/ordering/application/use-cases/confirm-credit-order.use-case';
 import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
+import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { RecordLedger } from '../../src/modules/ordering/application/use-cases/record-ledger.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
 import { SettleCancelledCredit } from '../../src/modules/ordering/application/use-cases/settle-cancelled-credit.use-case';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import { PrismaRefundRepository } from '../../src/modules/ordering/infrastructure/prisma-refund.repository';
 import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
 import type { WalletDependencies } from '../../src/modules/wallet/application/wallet-dependencies';
 import { BalanceOf } from '../../src/modules/wallet/application/use-cases/balance-of.use-case';
@@ -341,6 +343,22 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
     expect(await buyer.balance()).toEqual([0n, 0n]);
     expect((await buyer.stored())[0]!.status).toBe('confirmed');
+
+    // What the points of the purchase are counted from: each part names the credit in it.
+    const purchase = await new PurchaseQuery(gate, {
+      ...buyer.deps,
+      refunds: new PrismaRefundRepository(db.service),
+    }).execute(system, { orderId: paid.value.orderId });
+    const parts = purchase.ok
+      ? purchase.value.parts.map(({ total, credit }) => [total, credit])
+      : [];
+    expect(parts).toHaveLength(2);
+    expect(parts).toEqual(
+      expect.arrayContaining([
+        [3000n, 751n],
+        [1000n, 250n],
+      ]),
+    );
   });
 
   it('counts the credit of the orders of a day, without cancelled and foreign ones', async () => {
