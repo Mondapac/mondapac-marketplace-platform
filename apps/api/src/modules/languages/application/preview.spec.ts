@@ -25,6 +25,7 @@ import type { TranslationKeyRecord } from './ports/translation.repository';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryPreviewSessions } from './testing/in-memory-preview-sessions';
 import { InMemoryTranslations } from './testing/in-memory-translations';
+import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import { EndLanguagePreview } from './use-cases/end-language-preview.use-case';
 import { ReadLanguagePreview } from './use-cases/read-language-preview.use-case';
 import { RedeemLanguagePreview } from './use-cases/redeem-language-preview.use-case';
@@ -145,6 +146,7 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
         },
       },
       site: new ConfigPreviewSite(markets),
+      translators: fullTranslatorAccess,
       audit,
       ids: new SequenceIdGenerator(clock),
       clock,

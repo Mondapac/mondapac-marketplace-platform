@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-panel-language-draft-preview",
+  "area": "content",
+  "title": "See a panel in a language before it is published",
+  "desc": "The gate of a panel language asks a person to tick that they saw its pages, but a panel reads only published languages. Fix: a separate read for staff with languages.language.view (never a flag on the panel-texts routes) answers the saved texts of an added language for their own session, in both panels, with a bar that says so, like the staff preview of the site. No session carries the acting-as marker yet, so the seller panel needs its own way in. Needs a security review. Until then the tick would be given without seeing the pages, so no panel language is published.",
+  "src": "Translation plan 1.2",
+  "date": "2026-12-25",
+  "trig": "with translation plan 1.3 and 1.4, before the first panel language is published",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -1,0 +1,144 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type { MarketLanguageHistoryEntry } from '../application/ports/market-language.repository';
+import type {
+  PanelLanguageChange,
+  PanelLanguageRecord,
+  PanelLanguageRepository,
+} from '../application/ports/panel-language.repository';
+import type { LanguageState } from '../domain/market-language';
+import type { PanelSurface } from '../domain/surfaces';
+import { appendLanguageHistory } from './prisma-market-language.repository';
+
+const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+const SELECT = {
+  id: true,
+  language: true,
+  surface: true,
+  state: true,
+  version: true,
+  firstPublishedAt: true,
+  pagesSeenAt: true,
+  pagesSeenByAccountId: true,
+  addedAt: true,
+  updatedAt: true,
+} as const;
+
+interface Row {
+  readonly id: string;
+  readonly language: string;
+  readonly surface: string;
+  readonly state: string;
+  readonly version: number;
+  readonly firstPublishedAt: Date | null;
+  readonly pagesSeenAt: Date | null;
+  readonly pagesSeenByAccountId: string | null;
+  readonly addedAt: Date;
+  readonly updatedAt: Date;
+}
+
+const recordOf = (row: Row): PanelLanguageRecord => ({
+  id: row.id as Id<'PanelLanguage'>,
+  language: row.language,
+  surface: row.surface as PanelSurface,
+  state: row.state as LanguageState,
+  version: row.version,
+  firstPublishedAt: row.firstPublishedAt === null ? null : toInstant(row.firstPublishedAt),
+  pagesSeen:
+    row.pagesSeenAt === null || row.pagesSeenByAccountId === null
+      ? null
+      : { at: toInstant(row.pagesSeenAt), by: row.pagesSeenByAccountId as Id<'Account'> },
+  addedAt: toInstant(row.addedAt),
+  updatedAt: toInstant(row.updatedAt),
+});
+
+/**
+ * {@link PanelLanguageRepository} on `languages.panel_languages`, scoped by `marketId` in every
+ * `where`. A change names the version it expects, so a concurrent change makes it touch no row.
+ */
+export class PrismaPanelLanguageRepository implements PanelLanguageRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(market: MarketContext): Promise<readonly PanelLanguageRecord[]> {
+    const rows = await this.prisma.tx(market).languagesPanelLanguage.findMany({
+      where: { marketId: market.marketId },
+      select: SELECT,
+      orderBy: [{ language: 'asc' }, { surface: 'asc' }],
+    });
+    return rows.map(recordOf);
+  }
+
+  async find(
+    market: MarketContext,
+    language: string,
+    surface: PanelSurface,
+  ): Promise<PanelLanguageRecord | null> {
+    const row = await this.prisma.tx(market).languagesPanelLanguage.findFirst({
+      where: { marketId: market.marketId, language, surface },
+      select: SELECT,
+    });
+    return row === null ? null : recordOf(row);
+  }
+
+  async add(
+    market: MarketContext,
+    record: PanelLanguageRecord,
+    by: Id<'Account'>,
+  ): Promise<boolean> {
+    // ON CONFLICT DO NOTHING: the admin who wrote first wins, with no error that would abort the unit.
+    const inserted = await this.prisma.tx(market).languagesPanelLanguage.createMany({
+      data: [
+        {
+          id: record.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          language: record.language,
+          surface: record.surface,
+          state: record.state,
+          version: record.version,
+          firstPublishedAt: null,
+          pagesSeenAt: record.pagesSeen === null ? null : toDate(record.pagesSeen.at),
+          pagesSeenByAccountId: record.pagesSeen?.by ?? null,
+          addedAt: toDate(record.addedAt),
+          addedByAccountId: by,
+          updatedAt: toDate(record.updatedAt),
+          updatedByAccountId: by,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return inserted.count === 1;
+  }
+
+  async change(
+    market: MarketContext,
+    change: PanelLanguageChange,
+    history: MarketLanguageHistoryEntry | null,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).languagesPanelLanguage.updateMany({
+      where: { marketId: market.marketId, id: change.id, version: change.expectedVersion },
+      data: {
+        state: change.state,
+        version: change.expectedVersion + 1,
+        firstPublishedAt: change.firstPublishedAt === null ? null : toDate(change.firstPublishedAt),
+        pagesSeenAt: change.pagesSeen === null ? null : toDate(change.pagesSeen.at),
+        pagesSeenByAccountId: change.pagesSeen?.by ?? null,
+        updatedAt: toDate(change.at),
+        updatedByAccountId: change.by,
+      },
+    });
+    if (updated.count !== 1) return false;
+    if (history !== null) await appendLanguageHistory(this.prisma, market, history);
+    return true;
+  }
+
+  async removeDrafts(market: MarketContext, language: string): Promise<void> {
+    await this.prisma.tx(market).languagesPanelLanguage.deleteMany({
+      where: { marketId: market.marketId, language, state: 'draft', firstPublishedAt: null },
+    });
+  }
+}

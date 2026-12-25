@@ -1,4 +1,5 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { LanguageSurface } from '../../domain/surfaces';
 import type {
   MarketLanguageChange,
   MarketLanguageHistoryEntry,
@@ -20,7 +21,7 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
     return rows;
   }
 
-  private log(market: MarketContext, entry: MarketLanguageHistoryEntry): void {
+  log(market: MarketContext, entry: MarketLanguageHistoryEntry): void {
     const rows = this.historyRows.get(market.marketId) ?? [];
     rows.push(entry);
     this.historyRows.set(market.marketId, rows);
@@ -32,6 +33,12 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
 
   find(market: MarketContext, language: string): Promise<MarketLanguageRecord | null> {
     return Promise.resolve(this.of(market).find((row) => row.language === language) ?? null);
+  }
+
+  hold(market: MarketContext, id: Id<'MarketLanguage'>, expectedVersion: number): Promise<boolean> {
+    return Promise.resolve(
+      this.of(market).some((row) => row.id === id && row.version === expectedVersion),
+    );
   }
 
   add(
@@ -91,10 +98,11 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
   history(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     limit: number,
   ): Promise<readonly MarketLanguageHistoryEntry[]> {
     const rows = (this.historyRows.get(market.marketId) ?? [])
-      .filter((row) => row.language === language)
+      .filter((row) => row.language === language && row.surface === surface)
       .slice()
       .reverse();
     return Promise.resolve(rows.slice(0, limit));

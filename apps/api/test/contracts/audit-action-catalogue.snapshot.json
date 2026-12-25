@@ -3280,6 +3280,34 @@
     }
   },
   {
+    "action": "languages.panel-language.pages-seen",
+    "targetType": "languages.panel-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "seen": "boolean",
+      "surface": "enumOf(seller-panel|admin-panel)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "languages.panel-language.state-changed",
+    "targetType": "languages.panel-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "state": "enumOf(draft|published|turned-off)"
+    },
+    "after": {
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "state": "enumOf(draft|published|turned-off)",
+      "surface": "enumOf(seller-panel|admin-panel)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "languages.translation.approved",
     "targetType": "languages.translation",
     "targetId": "id",
@@ -3331,6 +3359,34 @@
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "refused": "integer",
       "saved": "integer"
+    }
+  },
+  {
+    "action": "languages.translator-scope.removed",
+    "targetType": "languages.translator-scope",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "languages": "listOf(enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja), max 13)",
+      "surfaces": "listOf(enumOf(site|seller-panel|admin-panel), max 3)"
+    },
+    "after": {
+      "version": "integer"
+    }
+  },
+  {
+    "action": "languages.translator-scope.set",
+    "targetType": "languages.translator-scope",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "languages": "listOf(enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja), max 13)",
+      "surfaces": "listOf(enumOf(site|seller-panel|admin-panel), max 3)"
+    },
+    "after": {
+      "languages": "listOf(enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja), max 13)",
+      "surfaces": "listOf(enumOf(site|seller-panel|admin-panel), max 3)",
+      "version": "integer"
     }
   },
   {

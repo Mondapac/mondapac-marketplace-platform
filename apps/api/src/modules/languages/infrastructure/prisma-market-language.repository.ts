@@ -8,6 +8,7 @@ import type {
   MarketLanguageRepository,
 } from '../application/ports/market-language.repository';
 import type { LanguageHistoryState, LanguageState } from '../domain/market-language';
+import type { LanguageSurface } from '../domain/surfaces';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -68,6 +69,19 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
     return row === null ? null : recordOf(row);
   }
 
+  async hold(
+    market: MarketContext,
+    id: Id<'MarketLanguage'>,
+    expectedVersion: number,
+  ): Promise<boolean> {
+    // The value is the one it has: the statement takes the row's lock, after any change under way.
+    const held = await this.prisma.tx(market).languagesMarketLanguage.updateMany({
+      where: { marketId: market.marketId, id, version: expectedVersion },
+      data: { version: expectedVersion },
+    });
+    return held.count === 1;
+  }
+
   async add(
     market: MarketContext,
     record: MarketLanguageRecord,
@@ -96,7 +110,7 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       skipDuplicates: true,
     });
     if (inserted.count !== 1) return false;
-    await this.appendHistory(market, history);
+    await appendLanguageHistory(this.prisma, market, history);
     return true;
   }
 
@@ -116,7 +130,7 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       },
     });
     if (updated.count !== 1) return false;
-    await this.appendHistory(market, history);
+    await appendLanguageHistory(this.prisma, market, history);
     return true;
   }
 
@@ -136,22 +150,24 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       },
     });
     if (removed.count !== 1) return false;
-    await this.appendHistory(market, history);
+    await appendLanguageHistory(this.prisma, market, history);
     return true;
   }
 
   async history(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     limit: number,
   ): Promise<readonly MarketLanguageHistoryEntry[]> {
     const rows = await this.prisma.tx(market).languagesMarketLanguageHistory.findMany({
-      where: { marketId: market.marketId, language },
+      where: { marketId: market.marketId, language, surface },
       orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
     return rows.map((row) => ({
       id: row.id as Id<'MarketLanguageChange'>,
+      surface: row.surface as LanguageSurface,
       languageId: row.languageId as Id<'MarketLanguage'>,
       language: row.language,
       version: row.version,
@@ -162,25 +178,28 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       changedBy: row.changedByAccountId as Id<'Account'>,
     }));
   }
+}
 
-  private async appendHistory(
-    market: MarketContext,
-    entry: MarketLanguageHistoryEntry,
-  ): Promise<void> {
-    await this.prisma.tx(market).languagesMarketLanguageHistory.create({
-      data: {
-        id: entry.id,
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        languageId: entry.languageId,
-        language: entry.language,
-        version: entry.version,
-        fromState: entry.fromState,
-        toState: entry.toState,
-        reason: entry.reason,
-        changedAt: toDate(entry.changedAt),
-        changedByAccountId: entry.changedBy,
-      },
-    });
-  }
+/** One insert-only history row, of the site's language or a panel's. */
+export async function appendLanguageHistory(
+  prisma: PrismaService,
+  market: MarketContext,
+  entry: MarketLanguageHistoryEntry,
+): Promise<void> {
+  await prisma.tx(market).languagesMarketLanguageHistory.create({
+    data: {
+      id: entry.id,
+      marketId: market.marketId,
+      tenantId: market.tenantId,
+      surface: entry.surface,
+      languageId: entry.languageId,
+      language: entry.language,
+      version: entry.version,
+      fromState: entry.fromState,
+      toState: entry.toState,
+      reason: entry.reason,
+      changedAt: toDate(entry.changedAt),
+      changedByAccountId: entry.changedBy,
+    },
+  });
 }
