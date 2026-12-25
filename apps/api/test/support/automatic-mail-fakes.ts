@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   AutomaticMailKey,
   AutomaticMailRepository,
+  AutomaticMailSwitch,
 } from '../../src/modules/notifications/application/ports/automatic-mail.repository';
 import type {
   AutomaticMail,
@@ -24,8 +25,31 @@ export class MemoryAutomaticMails implements AutomaticMailRepository {
   readonly rows = new Map<string, Row>();
   readonly on = new Set<AutomaticMail>();
 
+  readonly changes = new Map<string, AutomaticMailSwitch>();
+
   switchedOn() {
     return Promise.resolve(new Set(this.on));
+  }
+  switches(market: MarketContext) {
+    const mine = [...this.changes].filter(([key]) => key.startsWith(`${market.marketId}|`));
+    return Promise.resolve(
+      new Map(mine.map(([key, kept]) => [key.split('|')[1] as AutomaticMail, kept])),
+    );
+  }
+  writeSwitch(market: MarketContext, message: AutomaticMail, next: AutomaticMailSwitch) {
+    const key = `${market.marketId}|${message}`;
+    if ((this.changes.get(key)?.version ?? 0) !== next.version - 1) return Promise.resolve(false);
+    this.changes.set(key, next);
+    return Promise.resolve(true);
+  }
+  countsSince(market: MarketContext, since: Temporal.Instant) {
+    const counts = new Map<AutomaticMail, Partial<Record<AutomaticMailState, number>>>();
+    for (const { marketId, message, state, takenAt } of this.rows.values()) {
+      if (marketId !== market.marketId || Temporal.Instant.compare(takenAt, since) < 0) continue;
+      const known = counts.get(message) ?? {};
+      counts.set(message, { ...known, [state]: (known[state] ?? 0) + 1 });
+    }
+    return Promise.resolve(counts);
   }
   keptOf(market: MarketContext, message: AutomaticMail, accountIds: readonly Id<'Account'>[]) {
     const kept = new Map<Id<'Account'>, Row[]>();

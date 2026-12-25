@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   AutomaticMailKey,
   AutomaticMailRepository,
+  AutomaticMailSwitch,
 } from '../application/ports/automatic-mail.repository';
 import {
   isAutomaticMail,
@@ -30,6 +31,58 @@ export class PrismaAutomaticMailRepository implements AutomaticMailRepository {
       select: { message: true },
     });
     return new Set(rows.map((row) => row.message).filter(isAutomaticMail));
+  }
+
+  async switches(market: MarketContext) {
+    const rows = await this.prisma.tx(market).notificationsAutomaticMailSwitch.findMany({
+      where: { marketId: market.marketId },
+      select: { message: true, isOn: true, version: true },
+    });
+    const switches = new Map<AutomaticMail, AutomaticMailSwitch>();
+    for (const { message, isOn, version } of rows) {
+      if (isAutomaticMail(message)) switches.set(message, { isOn, version });
+    }
+    return switches;
+  }
+
+  async writeSwitch(
+    market: MarketContext,
+    message: AutomaticMail,
+    { isOn, version }: AutomaticMailSwitch,
+    by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
+  ) {
+    const table = this.prisma.tx(market).notificationsAutomaticMailSwitch;
+    const key = { marketId: market.marketId, message };
+    const data = {
+      isOn,
+      version,
+      changedAt: date(by.changedAt),
+      changedByAccountId: by.changedBy,
+    };
+    const { count } =
+      version === 1
+        ? await table.createMany({
+            data: [{ ...key, tenantId: market.tenantId, ...data }],
+            skipDuplicates: true,
+          })
+        : await table.updateMany({ where: { ...key, version: version - 1 }, data });
+    return count === 1;
+  }
+
+  async countsSince(market: MarketContext, since: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).notificationsAutomaticMail.groupBy({
+      by: ['message', 'state'],
+      where: { marketId: market.marketId, takenAt: { gte: date(since) } },
+      _count: { _all: true },
+    });
+    const counts = new Map<AutomaticMail, Partial<Record<AutomaticMailState, number>>>();
+    for (const { message, state, _count } of rows) {
+      if (!isAutomaticMail(message)) continue;
+      const known = counts.get(message) ?? {};
+      known[state as AutomaticMailState] = _count._all;
+      counts.set(message, known);
+    }
+    return counts;
   }
 
   async keptOf(
