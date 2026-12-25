@@ -1,4 +1,4 @@
--- Reverses 20261225176000_commission_rewards. A shop would lose a reward it was promised, a closed
+-- Reverses 20261225178000_commission_rewards. A shop would lose a reward it was promised, a closed
 -- source could give again, and a ledger row would lose why its commission is lower: the down refuses
 -- while any such row exists. One transaction, and the tables are locked first, so none arrives between
 -- the check and the drop.

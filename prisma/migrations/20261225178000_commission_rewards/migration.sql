@@ -2,7 +2,7 @@
 -- less commission: a lower rate for a time, or an amount off. The ledger's commission row keeps what
 -- is really taken and, in the new column, the part a reward took off. Additive: the running version
 -- neither reads nor writes any of this, and nothing grants a reward yet. The new CHECK on the ledger
--- is NOT VALID here and validated by 20261225176050.
+-- is NOT VALID here and validated by 20261225178050.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

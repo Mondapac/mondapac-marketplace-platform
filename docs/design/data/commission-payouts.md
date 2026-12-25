@@ -272,7 +272,7 @@ Indexes: `payouts_market_id_open_idx (market_id, state, state_changed_at, id) WH
 
 **`payout_statements`** (V3): `id` PK; `payout_id` FK, unique `(market_id, payout_id)`; `seller_id`; `series`, `document_number` with unique `payout_statements_market_id_series_document_number_key`; `kind` CHECK `statement`, `tax-invoice` (from TX-C1); `issuer_legal_name`, `issuer_tax_number` (copies of `MarketConfig.legalEntity` at `issued_at`: the platform's own entity, not personal, PD12); `issued_at`, `issue_date date`, `issue_zone` (O9; the seller's zone, ADR-0005); totals `gross_minor`, `commission_minor`, `commission_tax_minor`, `seller_share_minor`, `netted_minor`, `transfer_minor`, `currency`. **`payout_statement_lines`** (V3): PK `(market_id, statement_id, line_no)`; `assessment_id` or `assessment_reversal_id` (exactly one, O14); the line's amounts. Both `SELECT, INSERT` only with `reject_mutation()`. No seller identity column today (11.1 L8).
 
-### 3.11 Commission rewards (marketing 3.6, ADR-0067; migrations 20261225176000, 20261225176050)
+### 3.11 Commission rewards (marketing 3.6, ADR-0067; migrations 20261225178000, 20261225178050)
 
 | Table | What it holds | What the database refuses |
 |---|---|---|
