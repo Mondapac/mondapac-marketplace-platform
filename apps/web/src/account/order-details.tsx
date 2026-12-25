@@ -310,10 +310,12 @@ export function OrderDetails({
                 <dt>{t('order.paid-credit')}</dt>
                 <dd className="num">{money(order.paid.credit)}</dd>
               </div>
-              <div>
-                <dt>{t('order.paid-card')}</dt>
-                <dd className="num">{money(order.paid.card)}</dd>
-              </div>
+              {order.paid.card.amount > 0 ? (
+                <div>
+                  <dt>{t('order.paid-card')}</dt>
+                  <dd className="num">{money(order.paid.card)}</dd>
+                </div>
+              ) : null}
             </>
           )}
         </dl>

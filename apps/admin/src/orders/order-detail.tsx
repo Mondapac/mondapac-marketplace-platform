@@ -249,7 +249,9 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
     isPositive(order.storeCredit)
       ? [
           { label: t('field.store-credit'), value: formatMoney(order.storeCredit, locale) },
-          { label: t('field.card'), value: formatMoney(order.cardAmount, locale) },
+          ...(isPositive(order.cardAmount)
+            ? [{ label: t('field.card'), value: formatMoney(order.cardAmount, locale) }]
+            : []),
         ]
       : []),
   ];

@@ -592,6 +592,7 @@ Store credit is a way to pay: it is shown under the total and changes neither th
 - The admin order page shows both, and on a refund the part that goes back as credit (`storeCredit`).
 - Pages show nothing new for an order paid by card alone, or when an older API leaves the fields out.
 - Texts that said "to your card" have a second version for an order with store credit (en, fa, ar draft).
-- The refund emails still name only the card: their new sentence needs the owner's approval first.
+- The refund emails still name only the card: their new sentence needs the owner's approval first, and
+  `wallet.spendAtCheckout` must not be switched on before it is live.
 - The seller ledger and the reports get the same figures however an order was paid; a test in
   `ordering-checkout-credit.db-spec.ts` holds that.

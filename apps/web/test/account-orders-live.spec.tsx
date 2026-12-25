@@ -398,8 +398,10 @@ describe('order page', () => {
     });
     renderLive([order], <OrderDetails reference={ORDER} order={order} />);
     const page = await mainWithContent();
-    expect(within(page).getByText('Store credit').nextElementSibling?.textContent).toBe('A$12.34');
-    expect(within(page).getByText('Card').nextElementSibling?.textContent).toBe('A$7.66');
+    expect(within(page).getByText('Paid with store credit').nextElementSibling?.textContent).toBe(
+      'A$12.34',
+    );
+    expect(within(page).getByText('Paid by card').nextElementSibling?.textContent).toBe('A$7.66');
     expect(within(page).getByText(/the way you paid \(card or store credit\)/u)).toBeTruthy();
     expect(within(page).queryByText(/to your card/u)).toBeNull();
   });

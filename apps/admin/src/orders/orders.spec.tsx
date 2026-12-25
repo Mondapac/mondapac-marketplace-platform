@@ -114,7 +114,7 @@ describe('order detail', () => {
         />,
       ),
     );
-    expect(screen.getByText('Store credit')).toBeTruthy();
+    expect(screen.getByText('Paid with store credit')).toBeTruthy();
     expect(screen.getByText('$12.34')).toBeTruthy();
     expect(screen.getByText('$7.66')).toBeTruthy();
     expect(screen.getByText(/\$3\.21 as store credit/)).toBeTruthy();

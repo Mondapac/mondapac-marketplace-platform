@@ -761,8 +761,8 @@
       ["account.order.delivery", "52bfe584a5fc", "ارسال"],
       ["account.order.delivery-discount", "ca4c44ba7a01", "تخفیف ارسال"],
       ["account.order.total", "c9b3c38247f7", "جمع کل"],
-      ["account.order.paid-credit", "53c7548e8a05", "اعتبار فروشگاهی"],
-      ["account.order.paid-card", "be3702e3f1af", "کارت"],
+      ["account.order.paid-credit", "46b189831976", "پرداخت با اعتبار فروشگاهی"],
+      ["account.order.paid-card", "c0b64214200f", "پرداخت با کارت"],
       ["account.order.gst", "fb59777e442e", "قیمت‌ها شامل GST است. شامل {amount} GST."],
       [
         "account.order.cashback-on",
@@ -4792,8 +4792,8 @@
       ["account.order.delivery", "52bfe584a5fc", "التوصيل"],
       ["account.order.delivery-discount", "ca4c44ba7a01", "خصم التوصيل"],
       ["account.order.total", "c9b3c38247f7", "الإجمالي"],
-      ["account.order.paid-credit", "53c7548e8a05", "رصيد المتجر"],
-      ["account.order.paid-card", "be3702e3f1af", "البطاقة"],
+      ["account.order.paid-credit", "46b189831976", "مدفوع برصيد المتجر"],
+      ["account.order.paid-card", "c0b64214200f", "مدفوع بالبطاقة"],
       ["account.order.gst", "fb59777e442e", "الأسعار شاملة GST. تشمل {amount} GST."],
       [
         "account.order.cashback-on",

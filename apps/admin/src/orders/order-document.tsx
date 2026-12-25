@@ -236,10 +236,14 @@ export function OrderDocumentView({
             <dd className="text-end text-sm tabular-nums">
               {formatMoney(document.payment.storeCredit, locale)}
             </dd>
-            <dt className="text-sm">{to('field.card')}</dt>
-            <dd className="text-end text-sm tabular-nums">
-              {formatMoney(document.payment.card, locale)}
-            </dd>
+            {isPositive(document.payment.card) ? (
+              <>
+                <dt className="text-sm">{to('field.card')}</dt>
+                <dd className="text-end text-sm tabular-nums">
+                  {formatMoney(document.payment.card, locale)}
+                </dd>
+              </>
+            ) : null}
           </>
         ) : null}
         <dt className="text-sm text-fg-muted">{t(inclusive ? 'gst-included' : 'gst-added')}</dt>
