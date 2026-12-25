@@ -1532,6 +1532,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "sellers.offer-review-flags-system", "rule": "system" },
+  { "name": "sellers.onboarding-area", "rule": "anonymous" },
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
   { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
