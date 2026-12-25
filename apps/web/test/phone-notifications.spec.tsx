@@ -31,7 +31,7 @@ const NOT_FOUND = { status: 404, body: { code: 'notifications.push-device-not-fo
 
 type Answer = { status: number; body?: unknown };
 let answers: Record<string, Answer>;
-let calls: { method: string; path: string; body: unknown }[];
+let calls: { method: string; path: string; body: unknown; token?: string }[];
 let api: { publicKey: string | null; devices: string[] };
 
 /** The browser: its permission and its one subscription. */
@@ -48,7 +48,9 @@ const subscriptionOf = (key: string) => ({
     return Promise.resolve(true);
   },
 });
+const closed = vi.fn();
 const registration = {
+  getNotifications: () => Promise.resolve([{ close: closed }]),
   pushManager: {
     getSubscription: () =>
       Promise.resolve(subscription === null ? null : subscriptionOf(subscription.key)),
@@ -119,6 +121,7 @@ beforeEach(() => {
   order = [];
   permission = 'granted';
   subscription = null;
+  closed.mockClear();
   api = { publicKey: KEY, devices: [] };
   answers = {
     'GET identity/customer/session': {
@@ -146,7 +149,8 @@ beforeEach(() => {
     const method = init?.method ?? 'GET';
     const path = url.replace(/^\/api\//, '');
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-    calls.push({ method, path, body });
+    const { 'x-csrf-token': token } = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ method, path, body, token });
     const answer = answerOf(method, path);
     return Promise.resolve(
       new Response(answer.status === 204 ? null : JSON.stringify(answer.body ?? {}), {
@@ -202,7 +206,7 @@ describe('notifications on this device', () => {
     await (await card()).findByText(words.done.on);
     expect((await toggle()).checked).toBe(true);
     expect(order).toEqual(['permission', 'subscribe']);
-    expect(writes()[0]).toEqual({
+    expect(writes()[0]).toMatchObject({
       method: 'POST',
       path: `${PATH}/devices`,
       body: {
@@ -248,11 +252,53 @@ describe('notifications on this device', () => {
     api.devices = [DEVICE, OTHER];
     subscription = { key: KEY };
     open();
-    expect((await card()).getByText('Also on for 1 other device.')).toBeTruthy();
+    expect((await card()).getByText('On for 1 other device.')).toBeTruthy();
     fireEvent.click((await card()).getByRole('button', { name: words['all-off'] }));
     await (await card()).findByText(words.done['all-off']);
     expect(writes().at(-1)).toMatchObject({ method: 'DELETE', path: PATH });
     expect([(await toggle()).checked, subscription]).toEqual([false, null]);
+    // The pressed button is gone.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(words.done['all-off']));
+  });
+
+  it('say that they are off also where the Market no longer offers them', async () => {
+    api = { publicKey: null, devices: [DEVICE] };
+    subscription = { key: KEY };
+    open();
+    fireEvent.click(await toggle());
+    expect(await (await card()).findByText(words.done.off)).toBeTruthy();
+  });
+
+  it('never record the consent for another customer who signed in here meanwhile', async () => {
+    answers[`POST ${PATH}/devices`] = { status: 403, body: { code: 'request.csrf' } };
+    open();
+    await toggle();
+    const first = answers['GET identity/customer/session']!;
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { ...(first.body as object), email: 'sam@example.com', csrfToken: 'csrf-2' },
+    };
+    fireEvent.click(await toggle());
+    await waitFor(() => expect(subscription).toBeNull());
+    await waitFor(() =>
+      expect((screen.getAllByRole('switch').at(-1) as HTMLInputElement).ariaDisabled).toBeNull(),
+    );
+    const sent = calls.filter((c) => c.method === 'POST' && c.path === `${PATH}/devices`);
+    // Once, with the token of the page the buyer pressed on.
+    expect(sent.map(({ token }) => token)).toEqual(['csrf-1']);
+    expect(api.devices).toEqual([]);
+  });
+
+  it('ask again when the buyer comes back, while it is not clear whose device this is', async () => {
+    subscription = { key: KEY };
+    const confirm = `POST ${PATH}/devices/confirm`;
+    answers[confirm] = { status: 503, body: { code: 'access.unavailable' } };
+    open();
+    await toggle();
+    delete answers[confirm];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(subscription).toBeNull());
+    expect(closed).toHaveBeenCalled();
   });
 
   it.each([
@@ -272,7 +318,9 @@ describe('notifications on this device', () => {
     await toggle();
     permission = 'denied';
     fireEvent.click(await toggle());
-    expect(await (await card()).findByText(words.reason.blocked)).toBeTruthy();
+    const alert = await (await card()).findByRole('alert');
+    expect(alert.textContent).toBe(words.reason.blocked);
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect((await toggle()).disabled).toBe(true);
     expect([order, writes()]).toEqual([['permission'], []]);
   });
@@ -298,5 +346,6 @@ describe('notifications on this device', () => {
     const banner = within(screen.getByRole('banner'));
     fireEvent.click(await banner.findByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(subscription).toBeNull());
+    expect(closed).toHaveBeenCalled();
   });
 });

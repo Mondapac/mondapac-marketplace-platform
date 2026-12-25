@@ -1,4 +1,4 @@
-import { call, isRecord, type ApiResult } from '../account/customer-api.ts';
+import { call, callAs, isRecord, type ApiResult } from '../account/customer-api.ts';
 
 // The buyer's marketing notifications on their devices (marketing plan PR 5.5): the answers of
 // `notifications/me/push` (docs/modules/notifications/customer-push.md).
@@ -36,10 +36,16 @@ function browserOf(subscription: PushSubscription) {
   return { endpoint, keys: { p256dh: keys?.p256dh, auth: keys?.auth } };
 }
 
-/** The switch was turned on: keeps this browser and records the consent. Answers the device's id. */
-export function addDevice(subscription: PushSubscription): Promise<ApiResult<string>> {
+/**
+ * The switch was turned on: keeps this browser and records the consent, for the session whose
+ * `token` the page held at the press. Answers the device's id.
+ */
+export function addDevice(
+  subscription: PushSubscription,
+  token: string,
+): Promise<ApiResult<string>> {
   const body = { ...browserOf(subscription), wording: PUSH_WORDING };
-  return call('POST', `${PATH}/devices`, body, deviceId);
+  return callAs(token, 'POST', `${PATH}/devices`, body, deviceId);
 }
 
 /** The site was opened here: keeps a device that is on. Never turns one on. */

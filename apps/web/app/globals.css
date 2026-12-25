@@ -11309,7 +11309,8 @@ button.login {
 .ac-sw2 input:disabled {
   cursor: not-allowed;
 }
-.ac-sw2 input:disabled + i {
+.ac-sw2 input:disabled + i,
+.ac-sw2 input[aria-disabled='true'] + i {
   opacity: 0.55;
 }
 .ac-sw2 input:focus-visible + i {

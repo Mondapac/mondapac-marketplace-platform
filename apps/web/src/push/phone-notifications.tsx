@@ -1,15 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingToggle } from '../account/setting-toggle.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { readPushView, removeEveryDevice, type PushView } from './push-api.ts';
+import { readPushView, type PushView } from './push-api.ts';
 import { browserFacts, pushSupport, type PushSupport } from './support.ts';
 import {
   confirmHere,
-  forgetHere,
+  turnOffEverywhere,
   turnOffHere,
   turnOnHere,
   type TurnOnProblem,
@@ -41,7 +41,7 @@ const isBlocked = (support: PushSupport): boolean =>
  * device is on.
  */
 export function usePhoneNotifications(live: boolean): PhoneNotifications | null {
-  const { setCustomer } = useStore();
+  const { setCustomer, finishCodeSignIn } = useStore();
   const [known, setKnown] = useState<Known | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<PhoneNotifications['outcome']>(null);
@@ -49,7 +49,8 @@ export function usePhoneNotifications(live: boolean): PhoneNotifications | null 
   const read = useCallback(async (): Promise<Known | null> => {
     const support = pushSupport(browserFacts());
     // First, so that the list below no longer holds what another customer left here.
-    const here = support === 'supported' ? await confirmHere().catch(() => null) : null;
+    const confirmed = support === 'supported' ? await confirmHere() : null;
+    const here = confirmed?.kind === 'on' ? confirmed.id : null;
     const answer = await readPushView();
     if (answer.kind === 'signed-out') setCustomer(null);
     if (answer.kind !== 'ok') return null;
@@ -74,9 +75,10 @@ export function usePhoneNotifications(live: boolean): PhoneNotifications | null 
     };
   }, [live, read]);
 
-  if (known === null || (known.view.publicKey === null && known.view.devices.length === 0)) {
-    return null;
-  }
+  if (known === null) return null;
+  const nothing = known.view.publicKey === null && known.view.devices.length === 0;
+  // After the last device was turned off the card stays to say so.
+  if (nothing && !busy && outcome === null) return null;
 
   /** One change at a time: the switch keeps the focus, a second press waits for the answer. */
   const change = (work: () => Promise<PhoneNotifications['outcome']>) => () => {
@@ -107,7 +109,8 @@ export function usePhoneNotifications(live: boolean): PhoneNotifications | null 
         return 'on';
       }
       if (answer.kind === 'problem') return answer.problem;
-      setCustomer(null);
+      // Whoever is signed in here now sees their own page, and can press for themselves.
+      if (answer.kind === 'signed-out' || (await finishCodeSignIn()) !== 'ok') setCustomer(null);
       return null;
     }),
     turnOff: change(async () => {
@@ -119,8 +122,7 @@ export function usePhoneNotifications(live: boolean): PhoneNotifications | null 
       return 'off';
     }),
     turnEveryOff: change(async () => {
-      if ((await removeEveryDevice()).kind !== 'ok') return 'off-failed';
-      await forgetHere();
+      if (!(await turnOffEverywhere())) return 'off-failed';
       now(null, []);
       return 'all-off';
     }),
@@ -144,10 +146,15 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
   const reason = reasonOf(phone);
   const others = view.devices.filter((id) => id !== here).length;
   const done = outcome === 'on' || outcome === 'off' || outcome === 'all-off' ? outcome : null;
-  // The reason below says it already.
-  const problem = done === null && !(outcome === 'denied' && reason === 'blocked') ? outcome : null;
+  const problem = done === null ? outcome : null;
+  // The button is gone, or the switch is locked now: the focus moves to what is said about it.
+  const said = useRef<HTMLParagraphElement>(null);
+  const moved = outcome === 'all-off' || outcome === 'denied';
+  useEffect(() => {
+    if (moved) said.current?.focus();
+  }, [moved]);
   return (
-    <section className="ac-card" aria-labelledby="settings-phone" aria-busy={phone.busy}>
+    <section className="ac-card" aria-labelledby="settings-phone">
       <h2 id="settings-phone">{t('title')}</h2>
       <div>
         <SettingToggle
@@ -156,6 +163,7 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
           on={here !== null}
           // One that is on can always be turned off.
           locked={reason !== null && here === null}
+          busy={phone.busy}
           onChange={() => (here === null ? phone.turnOn() : phone.turnOff())}
         />
       </div>
@@ -163,16 +171,15 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
         <div className="ac-note">
           <Icon name="info" />
           <div>
-            {t('iphone.help')}
+            {t('iphone.help')} {t('iphone.version')}
             <ol className="ac-steps">
               <li>{t('iphone.share')}</li>
               <li>{t('iphone.add')}</li>
               <li>{t('iphone.open')}</li>
             </ol>
-            {t('iphone.version')}
           </div>
         </div>
-      ) : reason !== null ? (
+      ) : reason !== null && problem !== 'denied' ? (
         <p className="ac-note">
           <Icon name="info" />
           <span>{t(`reason.${reason}`)}</span>
@@ -193,16 +200,20 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
       ) : null}
       <div className="ac-live" role="status">
         {done === null ? null : (
-          <p className="ac-note">
+          <p className="ac-note" ref={said} tabIndex={-1}>
             <Icon name="check" />
             <span>{t(`done.${done}`)}</span>
           </p>
         )}
       </div>
       {problem === null ? null : (
-        <p className="ac-note ac-warn" role="alert">
+        <p className="ac-note ac-warn" role="alert" ref={said} tabIndex={-1}>
           <Icon name="info" />
-          <span>{t(`problem.${problem}`, { limit: view.limit })}</span>
+          <span>
+            {problem === 'denied'
+              ? t('reason.blocked')
+              : t(`problem.${problem}`, { limit: view.limit })}
+          </span>
         </p>
       )}
     </section>

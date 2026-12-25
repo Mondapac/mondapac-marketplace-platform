@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SOURCE = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://shop.example.test';
@@ -36,7 +36,7 @@ function load(opts: { version?: string; online?: boolean; htmlAssets?: string[] 
     .join('')}</html>`;
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const opened: string[] = [];
-  const push = { subscribed: true };
+  const push = { subscribed: true, stuck: false };
   const sandbox = {
     self: {
       registration: {
@@ -50,6 +50,7 @@ function load(opts: { version?: string; online?: boolean; htmlAssets?: string[] 
               push.subscribed
                 ? {
                     unsubscribe: () => {
+                      if (push.stuck) return Promise.resolve(false);
                       push.subscribed = false;
                       return Promise.resolve(true);
                     },
@@ -263,10 +264,12 @@ describe('notifications of a campaign', () => {
     language: 'en',
   };
   const push = (message: unknown) => ({ data: { json: () => message } });
+  const close = vi.fn();
   const click = (path: unknown, action = '') => ({
     action,
-    notification: { close: () => undefined, data: { path } },
+    notification: { close, data: { path } },
   });
+  beforeEach(() => close.mockClear());
 
   it('shows the title and text it carries, with the button that stops them', async () => {
     const sw = load();
@@ -327,5 +330,13 @@ describe('notifications of a campaign', () => {
     await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
     await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
     expect([sw.push.subscribed, sw.opened, sw.fetched]).toEqual([false, [], []]);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Stop these" leaves the notification there when the browser could not stop them', async () => {
+    const sw = load();
+    sw.push.stuck = true;
+    await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
+    expect(close).not.toHaveBeenCalled();
   });
 });

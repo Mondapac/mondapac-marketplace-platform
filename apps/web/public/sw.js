@@ -167,15 +167,17 @@ self.addEventListener('push', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
   if (event.action === 'stop') {
+    // It closes once they really stopped; a browser that could not leaves it there to press again.
     event.waitUntil(
       self.registration.pushManager
         .getSubscription()
-        .then((subscription) => subscription && subscription.unsubscribe()),
+        .then((subscription) => subscription === null || subscription.unsubscribe())
+        .then((stopped) => stopped && event.notification.close()),
     );
     return;
   }
+  event.notification.close();
   const path = event.notification.data && event.notification.data.path;
   event.waitUntil(self.clients.openWindow(CAMPAIGN_PATH.test(path) ? path : '/'));
 });

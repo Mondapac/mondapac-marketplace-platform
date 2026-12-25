@@ -1,9 +1,9 @@
 // This browser's part of the buyer's notifications: its push subscription, and what the API knows of
 // it. The browser remembers nothing else: the API says which device it is when it confirms it.
 
-import type { ApiResult } from '../account/customer-api.ts';
+import { knownCsrfToken, type ApiResult } from '../account/customer-api.ts';
 import { registerServiceWorker } from '../pwa/register-service-worker.tsx';
-import { addDevice, confirmDevice, removeDevice } from './push-api.ts';
+import { addDevice, confirmDevice, removeDevice, removeEveryDevice } from './push-api.ts';
 
 const NOT_FOUND = 'notifications.push-device-not-found';
 /** A worker that does not start in this time counts as a failure, not as a spinner without end. */
@@ -22,6 +22,18 @@ async function within<T>(milliseconds: number, promise: Promise<T>): Promise<T |
   } finally {
     clearTimeout(timer);
   }
+}
+
+let last: Promise<unknown> = Promise.resolve();
+
+/**
+ * One change of this browser's subscription after the other: a late answer to the opening of the
+ * site must not end what the switch turned on meanwhile.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const next = last.then(work, work);
+  last = next.catch(() => {});
+  return next;
 }
 
 async function subscriptionHere(): Promise<PushSubscription | null> {
@@ -58,11 +70,14 @@ export type TurnOnProblem = 'dismissed' | 'denied' | 'limit' | 'browser' | 'unav
 export type TurnedOn =
   | { readonly kind: 'on'; readonly id: string }
   | { readonly kind: 'signed-out' }
+  /** Another session began on this browser since the page read its own. */
+  | { readonly kind: 'session-changed' }
   | { readonly kind: 'problem'; readonly problem: TurnOnProblem };
 
 function refused(result: Exclude<ApiResult<string>, { readonly kind: 'ok' }>): TurnedOn {
   if (result.kind === 'signed-out') return { kind: 'signed-out' };
   if (result.kind === 'invalid') {
+    if (result.code === 'request.csrf') return { kind: 'session-changed' };
     if (result.code === 'notifications.push-device-limit') {
       return { kind: 'problem', problem: 'limit' };
     }
@@ -78,35 +93,56 @@ function refused(result: Exclude<ApiResult<string>, { readonly kind: 'ok' }>): T
  * anything else: Safari takes the question only while the click still counts.
  */
 export async function turnOnHere(publicKey: string): Promise<TurnedOn> {
+  // The session of the press: the questions below take time, and the consent is this buyer's only.
+  const token = knownCsrfToken();
   const permission = await window.Notification.requestPermission();
   if (permission !== 'granted') {
     return { kind: 'problem', problem: permission === 'denied' ? 'denied' : 'dismissed' };
   }
-  let subscription: PushSubscription;
-  try {
-    subscription = await subscribe(publicKey);
-  } catch {
-    // The browser has no push service (some private windows and Chromium builds), or it is down.
-    return { kind: 'problem', problem: 'browser' };
-  }
-  const answer = await addDevice(subscription);
-  if (answer.kind === 'ok') return { kind: 'on', id: answer.value };
-  // The API does not know this browser: a subscription of its own would be of no use.
-  await forgetHere();
-  return refused(answer);
+  if (token === null) return { kind: 'session-changed' };
+  return inTurn(async () => {
+    let subscription: PushSubscription;
+    try {
+      subscription = await subscribe(publicKey);
+    } catch {
+      // The browser has no push service (some private windows and Chromium builds), or it is down.
+      return { kind: 'problem', problem: 'browser' };
+    }
+    const answer = await addDevice(subscription, token);
+    if (answer.kind === 'ok') return { kind: 'on', id: answer.value };
+    // The API does not know this browser: a subscription of its own would be of no use.
+    await forgetHere();
+    return refused(answer);
+  });
 }
 
 /** Turns this browser's device off; true also when it was off already. */
-export async function turnOffHere(id: string): Promise<boolean> {
-  const answer = await removeDevice(id);
-  const off = answer.kind === 'ok' || (answer.kind === 'invalid' && answer.code === NOT_FOUND);
-  if (off) await forgetHere();
-  return off;
+export function turnOffHere(id: string): Promise<boolean> {
+  return inTurn(async () => {
+    const answer = await removeDevice(id);
+    const off = answer.kind === 'ok' || (answer.kind === 'invalid' && answer.code === NOT_FOUND);
+    if (off) await forgetHere();
+    return off;
+  });
 }
 
-/** Ends this browser's subscription; the API is told apart from this. */
-export async function forgetHere(): Promise<void> {
+/** Turns every device of the buyer off and withdraws the consent. */
+export function turnOffEverywhere(): Promise<boolean> {
+  return inTurn(async () => {
+    if ((await removeEveryDevice()).kind !== 'ok') return false;
+    await forgetHere();
+    return true;
+  });
+}
+
+/**
+ * Ends this browser's subscription, and closes the notifications still shown: the next person here
+ * may be another customer. The API is told apart from this.
+ */
+async function forgetHere(): Promise<void> {
   try {
+    const registration = await window.navigator.serviceWorker?.getRegistration('/');
+    for (const shown of (await registration?.getNotifications?.()) ?? []) shown.close();
     await (await subscriptionHere())?.unsubscribe();
   } catch {
     // The API no longer sends to it, and the push service drops it in time.
@@ -118,17 +154,26 @@ export async function forgetAtSignOut(): Promise<void> {
   await within(FORGET_MILLISECONDS, forgetHere());
 }
 
+export type Confirmed =
+  | { readonly kind: 'on'; readonly id: string }
+  | { readonly kind: 'off' }
+  /** Subscribed, and the API did not say whose it is: ask again later. */
+  | { readonly kind: 'unanswered' };
+
 /**
- * Tells the API that the site was opened on this device, when it is subscribed, and answers the
- * device's id. One that was turned off elsewhere, or belongs to another customer of a shared
- * browser, ends its subscription and is never turned on again by itself. Any other refusal keeps
- * it: the Market's switch or the API may come back.
+ * Tells the API that the site was opened on this device, when it is subscribed. One that was turned
+ * off elsewhere, or belongs to another customer of a shared browser, ends its subscription and is
+ * never turned on again by itself. Any other refusal keeps it: the Market's switch or the API may
+ * come back.
  */
-export async function confirmHere(): Promise<string | null> {
-  const subscription = await subscriptionHere();
-  if (subscription === null) return null;
-  const answer = await confirmDevice(subscription);
-  if (answer.kind === 'ok') return answer.value;
-  if (answer.kind === 'invalid' && answer.code === NOT_FOUND) await forgetHere();
-  return null;
+export function confirmHere(): Promise<Confirmed> {
+  return inTurn(async (): Promise<Confirmed> => {
+    const subscription = await subscriptionHere();
+    if (subscription === null) return { kind: 'off' };
+    const answer = await confirmDevice(subscription);
+    if (answer.kind === 'ok') return { kind: 'on', id: answer.value };
+    if (answer.kind !== 'invalid' || answer.code !== NOT_FOUND) return { kind: 'unanswered' };
+    await forgetHere();
+    return { kind: 'off' };
+  }).catch(() => ({ kind: 'unanswered' }));
 }

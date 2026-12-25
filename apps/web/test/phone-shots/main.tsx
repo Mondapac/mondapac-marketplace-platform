@@ -13,8 +13,9 @@ const q = new URLSearchParams(location.search);
 const scenario = q.get('s') ?? 'off';
 const persian = q.get('lang') === 'fa';
 
-const id = (n: number) => ({ id: `0190a000-0000-7000-8000-00000000000${n}` });
-const devices = { on: [id(1), id(2)], limit: [2, 3, 4, 5, 6, 7, 8, 9].map(id) }[scenario] ?? [];
+const id = (n: number) => ({ id: `0190a000-0000-7000-8000-0000000000${n + 10}` });
+const devices =
+  { on: [id(1), id(2)], limit: Array.from({ length: 10 }, (_, n) => id(n + 2)) }[scenario] ?? [];
 const answers: Record<string, unknown> = {
   'GET identity/customer/session': {
     accountId: 'a1',

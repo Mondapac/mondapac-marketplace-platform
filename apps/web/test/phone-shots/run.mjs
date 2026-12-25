@@ -44,6 +44,7 @@ for (const [scenario, language] of [
   ['off', 'en'],
   ['off', 'fa'],
   ['on', 'en'],
+  ['on', 'fa'],
   ['blocked', 'en'],
   ['iphone', 'en'],
   ['limit', 'en'],
