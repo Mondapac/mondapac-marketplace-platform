@@ -845,6 +845,28 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         expect(await decide()).toEqual({ rewarded: 1 });
       });
 
+      it('stops a run when promotions are turned off meanwhile', async () => {
+        await joined(FRIEND_2);
+        await deliverWithReturns(FRIEND);
+        await deliverWithReturns(FRIEND_2);
+        pass(7 * DAY);
+        const grant = p3.walletCredit.grant.bind(p3.walletCredit);
+        const spy = jest.spyOn(p3.walletCredit, 'grant').mockImplementation((...args) => {
+          setting.row = { ...setting.row!, status: 'off' };
+          return grant(...args);
+        });
+        expect(await decide()).toEqual({ rewarded: 1 });
+        spy.mockRestore();
+        expect(referralOf(FRIEND_2).status).toBe('WAITING');
+      });
+
+      it('pays nothing for an order that kept no goods, whatever the first order must be', async () => {
+        await publish({ minFirstOrderMinor: '0' });
+        await joined(FRIEND_2);
+        expect(await deliver(FRIEND_2, 0n)).toBe('pending');
+        expect(referralOf(FRIEND_2).status).toBe('PENDING');
+      });
+
       it('retries a delivery whose payout release is not known yet', async () => {
         p3.payoutAnchors.broken = true;
         expect(await deliver(FRIEND)).toBe('promotions.try-again');

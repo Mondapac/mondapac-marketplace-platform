@@ -147,8 +147,11 @@ export async function decideDueReferrals(
   );
   if (!due.ok) return tryAgain();
   for (const referral of due.value) {
+    // Read for each one: a run takes a while, and nothing is paid after promotions went off.
+    const current = await switchState(deps, context);
+    if (current === 'off' || current === 'fault') break;
     try {
-      report[await decideOne(deps, context, settings, referral)] += 1;
+      report[await decideOne(deps, context, current, referral)] += 1;
     } catch (error) {
       report.postponed += 1;
       // Put back too, so that one that always fails does not stay at the front.

@@ -819,7 +819,8 @@ export async function qualifyReferralOnDelivery(
   // An order the program would not pay for is not compared (it costs reads of Stripe).
   const { program } = read.value;
   const pay = program === null ? null : payFor(program, settings, order, now);
-  if (program === null || pay === null || order.goodsPaid.amount < minFirstOrderOf(program)) {
+  const kept = order.goodsPaid.amount;
+  if (program === null || pay === null || kept < 1n || kept < minFirstOrderOf(program)) {
     return handled(deps, context, input.delivery, 'pending');
   }
 
