@@ -442,6 +442,34 @@ describe('the files of a requirement', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
+  it('says that the requirements changed when a file withdraws a submission under review', async () => {
+    form(
+      detail(
+        {
+          answers: answered,
+          publishedRevisionId: R2,
+          changed: true,
+          changes: [{ key: 'mixed', change: 'changed' }],
+        },
+        {
+          certificate: summary({ status: 'awaiting-review', deletable: false, withdrawable: true }),
+        },
+      ),
+    );
+    expect(screen.queryByText('The requirements have changed')).toBeNull();
+    const uploading = uploaded(D2, 'suppliers');
+    post.mockResolvedValue({
+      ...uploading,
+      body: { ...uploading.body, withdrawnSubmissionId: D1 },
+    });
+    call.mockResolvedValue({ ok: true, status: 200, body: detail() });
+    const group = screen.getByRole('group', { name: 'Supplier list (optional)' });
+    fireEvent.change(input(group), { target: { files: [pdf('list.pdf')] } });
+    press('Save and withdraw');
+    const title = await screen.findByText('The requirements have changed');
+    expect(document.activeElement?.contains(title)).toBe(true);
+  });
+
   it('sends a file of the certificate without a requirement', async () => {
     form(detail({ answers: answered }));
     const card = document.getElementById('certificate-documents')!;
