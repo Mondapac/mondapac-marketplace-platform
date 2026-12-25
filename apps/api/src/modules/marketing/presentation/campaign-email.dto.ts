@@ -1,9 +1,15 @@
-import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  getSchemaPath,
+  type ApiPropertyOptions,
+} from '@nestjs/swagger';
 import type {
   CampaignEmailsView,
   CampaignEmailView,
 } from '../application/use-cases/view-campaign-emails.use-case';
 import {
+  CAMPAIGN_EMAIL_CHANNELS,
   CAMPAIGN_EMAIL_HALTS,
   CAMPAIGN_EMAIL_KINDS,
   CAMPAIGN_EMAIL_STATUSES,
@@ -13,6 +19,8 @@ import {
   MAX_EMAIL_PARAGRAPH,
   MAX_EMAIL_PARAGRAPHS,
   MAX_EMAIL_SUBJECT,
+  MAX_PUSH_BODY,
+  MAX_PUSH_TITLE,
   type CampaignEmailRecord,
 } from '../domain/campaign-email';
 
@@ -35,19 +43,35 @@ export class EmailTextsBody {
   @ApiProperty({ maxLength: MAX_EMAIL_BUTTON }) button!: string;
 }
 
-const TEXTS = {
+export class PushTextsBody {
+  @ApiProperty({ maxLength: MAX_PUSH_TITLE, description: 'One line, no address of any kind.' })
+  title!: string;
+  @ApiProperty({ maxLength: MAX_PUSH_BODY, description: 'One line, no address of any kind.' })
+  body!: string;
+}
+
+const TEXTS: ApiPropertyOptions = {
   type: 'object',
-  additionalProperties: { $ref: getSchemaPath(EmailTextsBody) },
-  description: 'By language; the default language of the Market is required.',
-} as const;
+  additionalProperties: {
+    oneOf: [{ $ref: getSchemaPath(EmailTextsBody) }, { $ref: getSchemaPath(PushTextsBody) }],
+  },
+  description:
+    'By language; the default language of the Market is required. An email has subject, heading, paragraphs and button; a phone notification has title and body.',
+};
 
 export class CampaignEmailRequest {
+  @ApiPropertyOptional({
+    enum: CAMPAIGN_EMAIL_CHANNELS,
+    default: 'email',
+    description: 'push: a notification on the devices of customers. It cannot be changed later.',
+  })
+  channel?: string;
   @ApiProperty({
     enum: CAMPAIGN_EMAIL_KINDS,
     description: 'The kind of mail the customers agreed to.',
   })
   kind!: string;
-  @ApiProperty(TEXTS) texts!: Record<string, EmailTextsBody>;
+  @ApiProperty(TEXTS) texts!: Record<string, EmailTextsBody | PushTextsBody>;
   @ApiProperty({ format: 'uuid', description: 'The link of the campaign its button opens.' })
   linkId!: string;
   @ApiProperty({
@@ -82,8 +106,9 @@ export class CampaignEmailIdBody {
 export class CampaignEmailBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) campaignId!: string;
+  @ApiProperty({ enum: CAMPAIGN_EMAIL_CHANNELS }) channel!: string;
   @ApiProperty({ enum: CAMPAIGN_EMAIL_KINDS }) kind!: string;
-  @ApiProperty(TEXTS) texts!: Record<string, EmailTextsBody>;
+  @ApiProperty(TEXTS) texts!: Record<string, EmailTextsBody | PushTextsBody>;
   @ApiProperty({ format: 'uuid' }) linkId!: string;
   @ApiProperty({ format: 'uuid', type: String, nullable: true }) groupId!: string | null;
   @ApiProperty({ enum: CAMPAIGN_EMAIL_STATUSES }) status!: string;
@@ -128,7 +153,8 @@ export class CampaignEmailRecipientsBody {
   @ApiProperty({ description: 'Already had two marketing emails that week.' })
   weeklyLimit!: number;
   @ApiProperty({ description: 'Withdrew the consent before their turn.' }) noConsent!: number;
-  @ApiProperty() noAddress!: number;
+  @ApiProperty({ description: 'No confirmed address; for a notification, no device left.' })
+  noAddress!: number;
   @ApiProperty() failed!: number;
   @ApiProperty({ description: 'May have got it; not tried again.' }) uncertain!: number;
 }
@@ -150,6 +176,8 @@ export class CampaignEmailsBody {
     description: 'off: drafts only. test: counts and mails the staff test accounts only.',
   })
   mode!: string;
+  @ApiProperty({ enum: ['off', 'test', 'live'], description: 'The same for phone notifications.' })
+  pushMode!: string;
   @ApiProperty({ type: [String], description: 'Languages of the texts, the default first.' })
   languages!: string[];
   @ApiProperty({
@@ -165,6 +193,26 @@ export class CampaignEmailsBody {
   @ApiProperty({ type: [CampaignEmailRowBody] }) emails!: CampaignEmailRowBody[];
 }
 
+const textsBody = (email: CampaignEmailRecord): CampaignEmailBody['texts'] =>
+  email.channel === 'push'
+    ? Object.fromEntries(
+        Object.entries(email.texts).map(([language, { title, body }]) => [
+          language,
+          { title, body },
+        ]),
+      )
+    : Object.fromEntries(
+        Object.entries(email.texts).map(([language, texts]) => [
+          language,
+          {
+            subject: texts.subject,
+            heading: texts.heading,
+            paragraphs: [...texts.paragraphs],
+            button: texts.button,
+          },
+        ]),
+      );
+
 export const campaignEmailBody = (email: CampaignEmailRecord): CampaignEmailBody => {
   const { count, sample, contentVersion } = email;
   const counted = count?.contentVersion === contentVersion ? count : null;
@@ -172,18 +220,9 @@ export const campaignEmailBody = (email: CampaignEmailRecord): CampaignEmailBody
   return {
     id: email.id,
     campaignId: email.campaignId,
+    channel: email.channel,
     kind: email.kind,
-    texts: Object.fromEntries(
-      Object.entries(email.texts).map(([language, texts]) => [
-        language,
-        {
-          subject: texts.subject,
-          heading: texts.heading,
-          paragraphs: [...texts.paragraphs],
-          button: texts.button,
-        },
-      ]),
-    ),
+    texts: textsBody(email),
     linkId: email.linkId,
     groupId: email.groupId,
     status: email.status,
@@ -222,6 +261,7 @@ const rowBody = ({
 
 export const campaignEmailsBody = (view: CampaignEmailsView): CampaignEmailsBody => ({
   mode: view.mode,
+  pushMode: view.pushMode,
   languages: [...view.languages],
   approvalAbove: view.approvalAbove,
   holdOutBps: view.holdOutBps,

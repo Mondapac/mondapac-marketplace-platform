@@ -25,6 +25,27 @@ composed mail is read back with the mail layout, and a text that would come out 
 together become something else, such as a sign-in code. A customer whose
 language the email is not written in gets the default one.
 
+## A phone notification (PR 5.5)
+
+The same record with `channel: push`, chosen when it is written and never changed. Everything on this
+page holds for it, but:
+
+- **Mode** `campaignEmails.pushMode`, apart from `mode`; off for AU, and off when absent. The other
+  settings are shared, and so is the limit for one person: emails and notifications count together.
+- **Texts** per language: a title of at most 50 characters and a text of at most 120, one line each.
+  The same rules on addresses and hidden characters. A tap opens the campaign's link.
+- **Who gets it**: who agreed to notifications (legal's channel `push`, never the email consent) and
+  has a device turned on. The count may hold a few whose device was signed out: they end as
+  `noAddress`.
+- **The sample** is an email with the texts and the page.
+- **Sent** by notifications through `CAMPAIGN_PUSH_REGISTRY`; rules in
+  [customer-push.md](../notifications/customer-push.md). `sender-unconfigured` means that this server
+  has no Web Push key or the Market's `notifications.customerPush` is off.
+
+Before `pushMode` goes to `live`: every API and worker node on this version (an older worker takes a
+notification for an email), the switch on the buyer site, then `test` with real phones of staff
+accounts: Android, iPhone from the Home Screen, a computer. Migration: `_marketing_campaign_email_channel`; its rollback deletes the notifications and who got them.
+
 ## States
 
 `DRAFT` → `SCHEDULED` → `SENDING` → `SENT`, or `STOPPED`; `AWAITING_APPROVAL` is a stop on the way.
@@ -120,4 +141,4 @@ Rollback: `mode` to `off`, the panel, the code, then the migration (it drops who
 `FE-20261225-campaign-email-customer-time-zone`, `FE-20261225-campaign-email-extra-sales`,
 `FE-20261225-campaign-email-erasure`, `FE-20261225-campaign-email-claim-words`,
 `FE-20261225-campaign-email-approver-notice`,
-`FE-20261225-campaign-email-resumable-count`. Automatic emails are PR 5.4, push is PR 5.5.
+`FE-20261225-campaign-email-resumable-count`. Automatic emails are PR 5.4.

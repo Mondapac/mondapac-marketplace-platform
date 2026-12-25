@@ -31,6 +31,19 @@ export interface CustomerPushDeviceRepository {
     id: Id<'CustomerPushDevice'>,
   ): Promise<boolean>;
 
+  /** Those of these accounts with a device renewed at or after `since`. */
+  accountsWithDevices(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlySet<Id<'Account'>>>;
+
+  /** Deletes these devices unless one was renewed since it was read; answers how many. */
+  removeSeen(
+    market: MarketContext,
+    seen: readonly Pick<CustomerPushDevice, 'id' | 'accountId' | 'renewedAt'>[],
+  ): Promise<number>;
+
   /** Deletes every device of the account; answers how many. */
   removeAll(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
 

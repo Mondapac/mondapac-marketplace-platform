@@ -3044,15 +3044,21 @@ describe('the emails of campaigns (marketing PR 5.3)', () => {
 
   it('are off for Australia', () => {
     const [au] = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, [testMarketId('AU')]).values();
-    expect(au!.marketing!.campaignEmails).toMatchObject({ mode: 'off' });
+    expect(au!.marketing!.campaignEmails).toMatchObject({ mode: 'off', pushMode: 'off' });
   });
 
   it('take a mode, the limits and the origin of the buyer site', () => {
     expect(load(withEmails({})).marketing!.campaignEmails).toEqual(campaignEmails);
   });
 
+  it.each(['off', 'test', 'live'])('take the mode %s of the phone notifications', (pushMode) => {
+    const { campaignEmails: read } = load(withEmails({ pushMode })).marketing!;
+    expect(read).toEqual({ ...campaignEmails, pushMode });
+  });
+
   it.each([
     ['another mode', { mode: 'on' }],
+    ['another mode of the notifications', { pushMode: true }],
     ['no approval limit', { approvalAbove: 0 }],
     ['more than half held out', { holdOutBps: 5001 }],
     ['a page in place of an origin', { linkOrigin: 'https://shop.qq.test/go' }],

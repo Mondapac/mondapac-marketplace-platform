@@ -75,6 +75,41 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
     return deleted.count > 0;
   }
 
+  async accountsWithDevices(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    since: Temporal.Instant,
+  ) {
+    if (accountIds.length === 0) return new Set<Id<'Account'>>();
+    const rows = await this.prisma.tx(market).notificationsCustomerPushDevice.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId: { in: [...accountIds] },
+        renewedAt: { gte: date(since) },
+      },
+      select: { accountId: true },
+    });
+    return new Set(rows.map((row) => row.accountId as Id<'Account'>));
+  }
+
+  async removeSeen(
+    market: MarketContext,
+    seen: readonly Pick<CustomerPushDevice, 'id' | 'accountId' | 'renewedAt'>[],
+  ) {
+    if (seen.length === 0) return 0;
+    const deleted = await this.prisma.tx(market).notificationsCustomerPushDevice.deleteMany({
+      where: {
+        marketId: market.marketId,
+        OR: seen.map(({ id, accountId, renewedAt }) => ({
+          id,
+          accountId,
+          renewedAt: date(renewedAt),
+        })),
+      },
+    });
+    return deleted.count;
+  }
+
   async removeAll(market: MarketContext, accountId: Id<'Account'>) {
     const deleted = await this.prisma.tx(market).notificationsCustomerPushDevice.deleteMany({
       where: { marketId: market.marketId, accountId },
