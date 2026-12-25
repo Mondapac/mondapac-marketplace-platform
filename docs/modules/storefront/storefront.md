@@ -1030,13 +1030,15 @@ English, with a warning in the list. No migration.
   footer: an admin can add it there or in a menu (information page "Cookie policy").
 - AU has a starting text (`config/storefront-page-seeds/AU.json`). It is a draft for the lawyer, not
   an approved text: it was drafted with AI from the code's own list of cookies, and ADR-0019 R10
-  leaves legal texts to people. Its `{{Lawyer's approval ...}}` line and other gaps keep Publish
-  refused until a person replaces them; then the second admin rule applies as for every legal page.
+  leaves legal texts to people. The first line, `{{DRAFT ...}}`, and the other gap keep
+  Publish refused until a person removes them. That line proves nothing by itself: the admin who
+  publishes must hold the lawyer's written approval. The second admin rule applies as for every
+  legal page.
 - A new cookie of the buyer site needs a line in the policy and its name in the list of
   `apps/web/test/cookie-policy.spec.tsx`, which checks the AU starting text. A published page is not changed by that file: an admin
   edits it and publishes a new version.
-- `sf-campaign` is named in it. Counting of campaign links stays off in a Market until this page is
-  published there.
+- `sf-campaign` is named in it. Counting of campaign links must be kept off in a Market until this page
+  is published there (no code checks it).
 
 ## Starting texts of the legal pages (footer pages phase 1, 8 Dec 2026)
 

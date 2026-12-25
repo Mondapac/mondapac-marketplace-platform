@@ -33,8 +33,8 @@ export default async function CookiesPage() {
     <div className="state cookies">
       <h1>{t('title')}</h1>
       <p>{t('intro')}</p>
-      {/* Not before an admin publishes it: until then the policy's route says "coming soon". */}
-      {policy.kind === 'none' ? null : (
+      {/* Only once an admin has published it: until then the policy's route says "coming soon". */}
+      {policy.kind !== 'page' ? null : (
         <p>
           {t.rich('policy', {
             policy: (chunks: ReactNode) => <Link href={INFO_PAGES.cookies}>{chunks}</Link>,

@@ -102,8 +102,7 @@ describe('the checked-in starting texts', () => {
 
   it('keeps the AU Cookie policy a draft until a lawyer has approved it', () => {
     const texts = Object.values(textsOf(seeds.AU!.cookies)).join(' ');
-    expect(texts).toContain('DRAFT for legal review.');
-    expect(texts).toContain("{{Lawyer's approval");
+    expect(texts).toContain('{{DRAFT for legal review, drafted with AI.');
   });
 
   it('starts the AU plan pages in the order of the design, with no program and no number', () => {

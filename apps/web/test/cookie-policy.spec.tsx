@@ -114,8 +114,8 @@ describe('the cookie settings page', () => {
     );
   });
 
-  it('names no policy while there is none', async () => {
-    read.mockResolvedValue({ kind: 'none' });
+  it.each(['none', 'failed'] as const)('names no policy when the read says %s', async (kind) => {
+    read.mockResolvedValue({ kind });
     const { container } = await show(await CookiesPage());
     expect(within(container).queryByRole('link', { name: 'Cookie policy' })).toBeNull();
   });

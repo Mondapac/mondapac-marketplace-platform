@@ -624,15 +624,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
-                  }
-                ]
-              },
-              {
-                "type": "paragraph",
-                "spans": [
-                  {
-                    "text": "{{Lawyer's approval: replace this line once a lawyer has approved the text}}"
+                    "text": "{{DRAFT for legal review, drafted with AI. A lawyer must approve this text in writing before it is published; then remove this line.}}"
                   }
                 ]
               },
@@ -701,7 +693,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "If your browser sends the Global Privacy Control signal, we don't remember what you view or the campaign link you came by, even if you agreed to it here."
+                    "text": "If your browser sends the Global Privacy Control signal, we don't remember what you view or the campaign link you came by, even if you agreed to it here. The signal does not turn off Analytics; use Cookie settings for that."
                   }
                 ]
               },
@@ -797,7 +789,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We use these only if you agree. Some of them may be switched off for everyone; then we don't set them or ask about them."
+                    "text": "We use these only if you agree. Some may be switched off for everyone. If so, we don't set them or ask about them."
                   }
                 ]
               },
@@ -806,7 +798,7 @@
                 "items": [
                   [
                     {
-                      "text": "Personalization (__Host-engagement-guest-AU): remembers the products you view, search for and add to your cart, so we can suggest products. 30 days."
+                      "text": "Personalization (__Host-engagement-guest-AU): remembers the products you view, so we can suggest products. 30 days."
                     }
                   ],
                   [
@@ -851,7 +843,7 @@
                   ],
                   [
                     {
-                      "text": "Small windows you have seen or closed, so we don't show them too often. Up to 120 days."
+                      "text": "A note of pop-ups you have seen or closed, so we don't show them too often. Up to 120 days; the date you last closed one stays until you clear your browser's storage."
                     }
                   ],
                   [
@@ -861,12 +853,12 @@
                   ],
                   [
                     {
-                      "text": "A random number that decides whether the shopping assistant shows for you. Kept only if you agreed to Personalization."
+                      "text": "A random number that decides whether the shopping assistant shows for you. Kept only if you agreed to Personalization, until you turn it off or clear your browser's storage."
                     }
                   ],
                   [
                     {
-                      "text": "A copy of our page for when you are offline, with its images and code. Replaced when we update the site."
+                      "text": "A copy of our offline page, with its images and code. Replaced when we update the site."
                     }
                   ]
                 ]
@@ -886,7 +878,7 @@
                   ],
                   [
                     {
-                      "text": "Mapbox provides our maps. When you open a map, it keeps a random ID in your browser's storage to count how its maps are used. {{How long the Mapbox ID stays}}"
+                      "text": "Mapbox provides our maps. When you open a map, it keeps a random ID in your browser's storage to count how its maps are used. The ID is replaced after 24 hours. Mapbox may also save map images so maps load faster. Both stay until you clear your browser's storage."
                     }
                   ],
                   [
