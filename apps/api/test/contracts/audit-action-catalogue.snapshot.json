@@ -3207,7 +3207,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "version": "integer"
     }
   },
@@ -3220,7 +3220,7 @@
       "state": "enumOf(draft|published|turned-off)"
     },
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "state": "enumOf(draft|published|turned-off|removed)",
       "version": "integer"
     }
@@ -3232,7 +3232,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "page": "enumOf(terms|privacy|cookies)"
     }
   },
@@ -3243,7 +3243,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
@@ -3253,7 +3253,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "lifetimeSeconds": "integer"
     }
   },
@@ -3266,7 +3266,7 @@
       "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)"
     },
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
       "version": "integer"
     }
@@ -3278,7 +3278,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "sensitive": "boolean",
       "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
       "version": "integer"
@@ -3291,7 +3291,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "rows": "integer"
     }
   },
@@ -3303,7 +3303,7 @@
     "before": null,
     "after": {
       "asDraft": "boolean",
-      "language": "enumOf(en|fa|ar)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "refused": "integer",
       "saved": "integer"
     }

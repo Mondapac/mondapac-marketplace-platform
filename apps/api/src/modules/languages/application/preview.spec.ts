@@ -14,6 +14,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
+import { SUPPORTED_LANGUAGE_CODES } from '../domain/supported-languages';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { ConfigPreviewSite } from '../infrastructure/config-preview-site';
 import { RandomPreviewSecrets } from '../infrastructure/random-preview-secrets';
@@ -192,6 +193,14 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     expect(failure(await start('fa'))).toEqual({ code: 'languages.not-found' });
     expect(failure(await start('xx'))).toMatchObject({ code: 'validation.failed' });
     expect(failure(await start(42))).toMatchObject({ code: 'validation.failed' });
+  });
+
+  it('previews every language of the registry but the default one', async () => {
+    const defaultLanguage = markets.get(market.marketId).defaultLocale;
+    for (const language of SUPPORTED_LANGUAGE_CODES.filter((code) => code !== defaultLanguage)) {
+      addLanguage(language, 'draft');
+      expect(ok(await read(await cookie(language)))).toMatchObject({ language });
+    }
   });
 
   it('refuses a non-admin actor', async () => {

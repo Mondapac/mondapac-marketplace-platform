@@ -269,7 +269,21 @@ export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
  */
 export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
-export const LANGUAGE_CODES = ['en', 'fa', 'ar'] as const;
+export const LANGUAGE_CODES = [
+  'en',
+  'fa',
+  'ar',
+  'zh',
+  'hi',
+  'ru',
+  'it',
+  'fil',
+  'ms',
+  'de',
+  'el',
+  'ko',
+  'ja',
+] as const;
 
 /**
  * A page's schedule needs an admin (storefront page editor PR 4.1): it published late, was
