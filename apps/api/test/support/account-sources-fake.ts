@@ -20,7 +20,7 @@ export class MemoryAccountSources implements AccountSources {
     );
   }
 
-  claimOwn(context: CallContext, source: AccountSource) {
+  claimOwn(context: CallContext, source: AccountSource): ReturnType<AccountSources['claimOwn']> {
     if (this.broken) return Promise.resolve(this.failure);
     this.claims.push(source);
     const key = this.ownKey(context);
