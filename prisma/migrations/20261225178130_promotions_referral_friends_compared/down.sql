@@ -1,4 +1,4 @@
--- Reverses 20261225178070_promotions_referral_friends_compared. What two friends share is kept as the
+-- Reverses 20261225178130_promotions_referral_friends_compared. What two friends share is kept as the
 -- reason of the same kind the version before this one knows; a shared card between friends, which is
 -- a doubt and no block, and friends not compared, as a card that could not be compared.
 SET lock_timeout = '5s';

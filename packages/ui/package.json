@@ -14,6 +14,9 @@
     "./storefront-modules": "./src/storefront-modules/index.ts",
     "./languages": "./src/languages/index.ts",
     "./navigation-progress": "./src/loading/navigation-progress.tsx",
+    "./format": "./src/format/index.ts",
+    "./icu-messages": "./src/format/icu-messages.ts",
+    "./panel-messages": "./src/format/panel-messages.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

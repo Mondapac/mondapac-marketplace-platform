@@ -989,6 +989,7 @@
       "failed": "We can’t show your invites right now.",
       "failed-received": "We can’t show the invite you joined with right now.",
       "retry": "Try again",
+      "order-first": "Place your first order to get your own invite link.",
       "off-title": "Invites are not open right now",
       "off-body": "There is nothing to do here for the moment.",
       "give-get": "Give {give}, get {get}",

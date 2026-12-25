@@ -54,6 +54,7 @@ import {
   saveCodeBody,
   SaveCodeRequest,
 } from './coupons.dto';
+import { GiftCouponAnswerBody, giftAnswerBody } from './admin-gift-coupons.dto';
 import { closedBody, closedQuery, limitOf, refusal } from './http-answers';
 
 const ERROR = { type: Object };
@@ -61,7 +62,14 @@ const INVALID = { ...ERROR, description: 'validation.failed (details.fields)' };
 const UNAUTHENTICATED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
 const UNAVAILABLE = { ...ERROR, description: 'promotions.unavailable' };
 const CSRF = { name: CSRF_HEADER, required: true, description: 'Required on every unsafe route.' };
-const GRANT_FIELDS = ['customerAccountId', 'maxUses', 'amountMinor', 'endsAt', 'issueKey'] as const;
+const GRANT_FIELDS = [
+  'customerAccountId',
+  'maxUses',
+  'amountMinor',
+  'endsAt',
+  'note',
+  'issueKey',
+] as const;
 
 /** Logs codes only, then returns the value or throws the HTTP form of the refusal. */
 function settle<T>(
@@ -105,14 +113,16 @@ export class AdminCouponsController {
       'Needs promotions.promotion.manage; refused in an acting-as session. The promotion says what ' +
       'the coupon takes off; it must be live, and not for a customer group. Platform money before ' +
       "the Market's tax ruling is promotions.tax-ruling-pending: only a promotion in test mode can " +
-      'give one, and that coupon is good for test orders only, for ever. A coupon that can cost the ' +
-      'platform more than the Market step-up amount needs a fresh two-step code: ' +
-      'second-factor.required (403, details.actionKey) otherwise. Audited.',
+      'give one, and that coupon is good for test orders only, for ever. Within what one customer ' +
+      'and one admin a month may be given (the Market says how much; every use counts at its full ' +
+      'value) the coupon is given at once: status GIVEN. Above either one the answer is PENDING, ' +
+      'with no coupon, until a second admin decides, and a note is required. The coupon never takes ' +
+      'off more than that value, however the promotion is edited later. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: GrantCouponRequest })
-  @ApiCreatedResponse({ type: CouponBody })
+  @ApiCreatedResponse({ type: GiftCouponAnswerBody })
   @ApiBadRequestResponse(INVALID)
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({
@@ -122,7 +132,8 @@ export class AdminCouponsController {
   @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled or promotions.not-found' })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'promotions.invalid-state or promotions.tax-ruling-pending',
+    description:
+      'promotions.own-account, promotions.invalid-state or promotions.tax-ruling-pending',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async grantCoupon(
@@ -139,8 +150,14 @@ export class AdminCouponsController {
       ...(requestBody as Record<string, unknown>),
       promotionId: id,
     });
-    return couponBody(
-      settle(this.#logger, 'promotions.grant-coupon-route', context, result, 'granted'),
+    return giftAnswerBody(
+      settle(
+        this.#logger,
+        'promotions.grant-coupon-route',
+        context,
+        result,
+        result.ok && result.value.coupon === null ? 'waiting' : 'granted',
+      ),
     );
   }
 

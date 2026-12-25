@@ -15,6 +15,7 @@ import {
   type WorkQueueStatus,
   type WorkQueueTile,
 } from './work-queue.ts';
+import { dateFormat, formatNumber } from '../format/index.ts';
 
 /** The words of the card; the panel owns them (English, LTR) and the card only places them. */
 export interface WorkQueueCardLabels {
@@ -92,7 +93,6 @@ function Tile({
   readonly href: string | undefined;
 }) {
   const tone = tileTone(tile);
-  const number = new Intl.NumberFormat(locale);
   const small =
     tile.queues === 0
       ? labels.tileClear
@@ -101,7 +101,7 @@ function Tile({
         : labels.tileQueues(tile.queues);
   const body = (
     <>
-      <span className="text-xs font-semibold uppercase tracking-wide">
+      <span className="text-xs font-semibold uppercase tracking-wide rtl:tracking-normal">
         {labels.level(tile.level)}
       </span>
       <span className="flex items-center gap-1 text-2xl font-semibold tabular-nums">
@@ -110,7 +110,7 @@ function Tile({
         ) : tile.failed && tile.items === 0 ? (
           '-'
         ) : (
-          number.format(tile.items)
+          formatNumber(tile.items, locale)
         )}
       </span>
       <span className="text-xs">{small}</span>
@@ -158,8 +158,8 @@ function Row({
   return (
     <li className="col-span-full grid min-h-12 grid-cols-subgrid items-center py-2">
       {name}
-      <span className="text-end font-semibold tabular-nums">
-        {row.state.kind === 'ok' ? new Intl.NumberFormat(locale).format(row.state.count) : ''}
+      <span className="text-end rtl:text-start font-semibold tabular-nums">
+        {row.state.kind === 'ok' ? formatNumber(row.state.count, locale) : ''}
       </span>
       <span className="min-w-24">{text === '' ? null : <Badge tone={tone}>{text}</Badge>}</span>
     </li>
@@ -190,7 +190,7 @@ export function WorkQueueCard({
   const summary = summarizeWorkQueue(rows);
   const shown = wide ? summary.urgent : summary.urgent.slice(0, PHONE_ROWS);
   const more = summary.more + (summary.urgent.length - shown.length);
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = dateFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
     ...(zone === null ? {} : { timeZone: zone }),
@@ -239,7 +239,7 @@ export function WorkQueueCard({
           </Line>
         ) : (
           <div className="flex flex-col gap-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">
+            <h3 className="text-xs font-semibold uppercase tracking-wide rtl:tracking-normal text-fg-secondary">
               {labels.mostUrgent}
             </h3>
             {/* The rows share the columns of the list, so the numbers stand under each other. */}

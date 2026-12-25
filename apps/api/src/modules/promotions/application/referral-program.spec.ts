@@ -151,6 +151,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
     p3 = phase3Fakes();
     p3.referralSignals.matches = CLEAR;
     p3.referralSignals.isFriend = (account) => FRIENDS.some((one) => one === account);
+    p3.orderHistory.lastOrder.set(REFERRER, T0.subtract({ hours: 24 }));
     seesCustomers = true;
     events = 0;
     deps = {
@@ -629,7 +630,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       const tryCode = (code: string, friend = FRIEND) =>
         applyReferralCode(deps, as('customer', friend), { code, clientOrigin: '203.0.113.9' });
       const mine = await viewMyReferral(deps, as('customer', REFERRER));
-      if (!mine.ok) throw new Error(mine.error.code);
+      if (!mine.ok || mine.value.code === null) throw new Error('no code');
       const { code } = mine.value;
       const wrong = code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A');
       const subject = `friend-code:${market.marketId}:${FRIEND}`;

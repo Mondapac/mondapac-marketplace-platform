@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CouponsView } from '../../../src/coupons/coupons-view.tsx';
-import { APOLOGY_APPROVE, COUPONS_LIST_PATH, givesOf } from '../../../src/coupons/types.ts';
+import { approvesOf, COUPONS_LIST_PATH, givesOf } from '../../../src/coupons/types.ts';
 import { ORDERS_VIEW } from '../../../src/customers/page-types.ts';
 import { VIEW_KEY } from '../../../src/customers/security-types.ts';
 import { PROMOTIONS_SETTINGS_VIEW } from '../../../src/promotions-settings/types.ts';
@@ -86,7 +86,7 @@ export default async function CouponsPage({
       gates={{
         manager: keys.has(PROMOTIONS_MANAGE),
         gives: customers ? givesOf(keys) : [],
-        approver: keys.has(APOLOGY_APPROVE),
+        approves: approvesOf(keys),
         customers,
         orders: keys.has(ORDERS_VIEW),
       }}

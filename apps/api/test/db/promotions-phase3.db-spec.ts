@@ -1994,6 +1994,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
             }),
             'promo3-db-customer-1',
           );
+        facts.orderHistory.lastOrder.set(referrer, clock.now());
         const mine = await make(ViewMyReferral).execute(as(referrer), {});
         if (!mine.ok) throw new Error(`view failed ${JSON.stringify(mine.error)}`);
         const again = await make(ViewMyReferral).execute(as(referrer), {});
@@ -2127,6 +2128,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       const referralFlow = async () => {
         const referrer = ids.next<'Account'>();
         const newcomer = ids.next<'Account'>();
+        facts.orderHistory.lastOrder.set(referrer, clock.now());
         const mine = await make(ViewMyReferral).execute(asCustomer(referrer), {});
         if (!mine.ok) throw new Error(`view failed ${JSON.stringify(mine.error)}`);
         facts.orderHistory.lastOrder.set(newcomer, null);

@@ -2,7 +2,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EmailKind } from '../../domain/marketing-consent';
 import type { LegalDependencies } from '../legal-dependencies';
-import { marketingEmailAudience, type MarketingEmailAudiencePage } from '../marketing-consent-flow';
+import { marketingAudience, type MarketingAudiencePage } from '../marketing-consent-flow';
 
 interface Input {
   readonly kind: EmailKind;
@@ -15,7 +15,7 @@ interface Input {
  * one kind, a page at a time (rule `system`; the campaign emails of marketing are sent by a job).
  * Not exposed over HTTP.
  */
-export class ReadMarketingEmailAudience extends UseCase<Input, MarketingEmailAudiencePage, never> {
+export class ReadMarketingEmailAudience extends UseCase<Input, MarketingAudiencePage, never> {
   static override readonly access: AccessDeclaration = {
     name: 'legal.read-marketing-email-audience',
     rule: { kind: 'system' },
@@ -29,6 +29,6 @@ export class ReadMarketingEmailAudience extends UseCase<Input, MarketingEmailAud
   }
 
   protected handle(context: CallContext, input: Input) {
-    return marketingEmailAudience(this.deps, context, input);
+    return marketingAudience(this.deps, context, 'email', input);
   }
 }

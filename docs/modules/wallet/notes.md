@@ -233,7 +233,8 @@ checked running total so the books stop summing the whole history).
 - Facade `WALLET_FACADE` for system callers only (no ordering wiring yet): `grantCredit`,
   `placeHold`, `captureHold`, `releaseHold`, `balanceOf`.
 - Customer HTTP: `GET /wallet/me` and `GET /wallet/me/history` (own resources; reads are allowed
-  in an acting-as session; nothing here can be spent over HTTP).
+  in an acting-as session; nothing here can be spent over HTTP). The history gives no `orderId` for a promo
+  grant or a clawback: the reward for an invite carries the friend's order. Admins still see it.
 - Spend order: soonest-expiring lot first, promo before refund at an equal expiry; an expired lot
   is never spent. Money is integer minor units. Time comes from the injected Clock; promo expiry
   is calendar months in the Market's time zone.

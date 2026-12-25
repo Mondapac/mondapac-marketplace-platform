@@ -746,6 +746,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: a promotion has at most one open review entry (a unique key over open rows only).
   'promotions.promotion_reviews_one_open_idx':
     "CREATE UNIQUE INDEX promotion_reviews_one_open_idx ON promotions.promotion_reviews USING btree (market_id, promotion_id) WHERE (status = 'OPEN'::text)",
+  // Promotions: the gift coupons that wait for a second admin, longest wait first.
+  'promotions.promotion_gift_coupons_pending_idx':
+    "CREATE INDEX promotion_gift_coupons_pending_idx ON promotions.promotion_gift_coupons USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",
   // Promotions: the apology coupons that wait for a second admin, longest wait first.
   'promotions.promotion_apologies_pending_idx':
     "CREATE INDEX promotion_apologies_pending_idx ON promotions.promotion_apologies USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",

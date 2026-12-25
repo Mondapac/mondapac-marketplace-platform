@@ -57,6 +57,9 @@ import { ListPendingApologyCoupons } from '../src/modules/promotions/application
 import { ApproveApologyCoupon } from '../src/modules/promotions/application/use-cases/approve-apology-coupon.use-case';
 import { DeclineApologyCoupon } from '../src/modules/promotions/application/use-cases/decline-apology-coupon.use-case';
 import { CancelCoupon } from '../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
+import { ApproveGiftCoupon } from '../src/modules/promotions/application/use-cases/approve-gift-coupon.use-case';
+import { DeclineGiftCoupon } from '../src/modules/promotions/application/use-cases/decline-gift-coupon.use-case';
+import { ListPendingGiftCoupons } from '../src/modules/promotions/application/use-cases/list-pending-gift-coupons.use-case';
 import { GrantCoupon } from '../src/modules/promotions/application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
 import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
@@ -122,6 +125,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.code-taken': 409,
     'promotions.own-account': 409,
     'promotions.apology-decided': 409,
+    'promotions.gift-coupon-decided': 409,
     'promotions.approver-is-requester': 409,
     'promotions.invalid-state': 409,
     'promotions.not-editable': 409,
@@ -224,6 +228,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['pending-apologies', ListPendingApologyCoupons],
     ['approve-apology', ApproveApologyCoupon],
     ['decline-apology', DeclineApologyCoupon],
+    ['pending-gifts', ListPendingGiftCoupons],
+    ['approve-gift', ApproveGiftCoupon],
+    ['decline-gift', DeclineGiftCoupon],
     ['referral-program', ViewReferralProgram],
     ['referral-versions', ListReferralVersions],
     ['referral-options', ViewReferralOptions],
@@ -1249,11 +1256,27 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       const session = admin();
       const URL = `/promotions/admin/promotions/${PROMOTION}/coupons`;
       const body = { customerAccountId: CUSTOMER, amountMinor: '700', issueKey: 'gift-0001' };
-      next = ok(VIEW);
+      const gift = {
+        id: id<'GiftCoupon'>(0xc111),
+        promotionId: PROMOTION,
+        customerAccountId: CUSTOMER,
+        valueMinor: 1400n,
+        currency: 'AUD',
+        maxUses: 2,
+        note: null,
+        endsAt: null,
+        status: 'GIVEN',
+        overLimit: null,
+        requestedAt: START,
+        decidedAt: null,
+        declineReason: null,
+      };
+      next = ok({ gift, coupon: VIEW });
       const granted = await call('admin', 'post', URL, session, body);
       expect(granted.status).toBe(201);
       expect(granted.headers['cache-control']).toBe('no-store');
-      expect(granted.body).toEqual({
+      expect(granted.body).toMatchObject({ id: gift.id, status: 'GIVEN', valueMinor: '1400' });
+      expect((granted.body as { coupon: unknown }).coupon).toEqual({
         id: COUPON,
         customerAccountId: CUSTOMER,
         promotionId: PROMOTION,
@@ -1467,6 +1490,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
           id: PROMOTION,
           name: 'Sorry',
           reward: { kind: 'FIXED', amount: 2000n },
+          perUseMinor: 2000n,
           currency: 'AUD',
           endsAt: null,
           testMode: true,
@@ -1578,11 +1602,22 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         {
           ...OPTIONS.promotions[0],
           reward: { kind: 'FIXED', bps: null, amountMinor: '2000' },
+          perUseMinor: '2000',
         },
       ];
-      next = ok(OPTIONS);
-      const plain = await call('admin', 'get', '/promotions/admin/coupon-options', admin());
-      expect(plain.body).toEqual({ ...OPTIONS, promotions });
+      next = ok({
+        ...OPTIONS,
+        limits: { perCustomerMonthlyMinor: 2000n, monthlyPerStaffMinor: 20_000n },
+        usedInMonthMinor: 500n,
+      });
+      const gifts = await call('admin', 'get', '/promotions/admin/coupon-options', admin());
+      expect(gifts.body).toEqual({
+        ...OPTIONS,
+        promotions,
+        perCustomerMonthlyMinor: '2000',
+        monthlyMinor: '20000',
+        usedInMonthMinor: '500',
+      });
       next = ok({
         ...OPTIONS,
         limits: { perOrderMinor: 2000n, monthlyPerStaffMinor: 20_000n },
@@ -1674,6 +1709,102 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(calls.at(-1)?.input).toEqual({ apologyId: APOLOGY, reason: 'DUPLICATE' });
       // The path says which one, never the body.
       const stray = { reason: 'DUPLICATE', apologyId: ORDER };
+      expect((await call('admin', 'post', DECLINE, session, stray)).status).toBe(400);
+    });
+
+    it('lists, approves and declines the gifts above a limit, with CSRF and closed bodies', async () => {
+      await boot();
+      const session = admin();
+      const GIFT = id<'GiftCoupon'>(0xc111);
+      const URL = '/promotions/admin/gift-coupons';
+      const gift = {
+        id: GIFT,
+        promotionId: PROMOTION,
+        customerAccountId: CUSTOMER,
+        amountMinor: 1500n,
+        capMinor: null,
+        maxUses: 2,
+        valueMinor: 3000n,
+        currency: 'AUD',
+        note: 'Prize',
+        endsAt: null,
+        issueKey: 'gift-0001',
+        localMonth: '2026-10',
+        status: 'PENDING',
+        overLimit: 'CUSTOMER',
+        requestedBy: ADMIN,
+        requestedAt: START,
+        decidedBy: null,
+        decidedAt: null,
+        declineReason: null,
+        couponId: null,
+      };
+      const BODY = {
+        id: GIFT,
+        status: 'PENDING',
+        overLimit: 'CUSTOMER',
+        customerAccountId: CUSTOMER,
+        promotionId: PROMOTION,
+        valueMinor: '3000',
+        currency: 'AUD',
+        maxUses: 2,
+        note: 'Prize',
+        endsAt: null,
+        requestedAt: START.toString(),
+        decidedAt: null,
+        declineReason: null,
+      };
+      next = ok({
+        items: [{ gift, promotionName: 'Gift', requestedByLabel: null, isOwnRequest: false }],
+        total: 1,
+        seesCustomers: false,
+      });
+      const waiting = await call('admin', 'get', `${URL}/pending`, session);
+      expect(waiting.headers['cache-control']).toBe('no-store');
+      expect(waiting.body).toEqual({
+        items: [
+          {
+            ...BODY,
+            customerAccountId: null,
+            promotionName: 'Gift',
+            requestedByName: null,
+            isOwnRequest: false,
+          },
+        ],
+        total: 1,
+      });
+      // One asked for above a limit answers without a coupon.
+      next = ok({ gift, coupon: null });
+      const asked = await call(
+        'admin',
+        'post',
+        `/promotions/admin/promotions/${PROMOTION}/coupons`,
+        session,
+        { customerAccountId: CUSTOMER, issueKey: 'gift-0001', note: 'Prize' },
+      );
+      expect(asked.status).toBe(201);
+      expect(asked.body).toEqual({ ...BODY, coupon: null });
+
+      const APPROVE = `${URL}/${GIFT}/approve`;
+      next = ok({ gift: { ...gift, status: 'APPROVED' }, coupon: null });
+      const approved = await call('admin', 'post', APPROVE, session, {});
+      expect(approved.status).toBe(200);
+      // Whoever decides may not be allowed to see whose it is.
+      expect(approved.body).toEqual({ ...BODY, status: 'APPROVED', customerAccountId: null });
+      expect(calls.at(-1)).toEqual({ name: 'approve-gift', input: { giftId: GIFT } });
+      const bare = { cookie: session.cookie };
+      expect((await call('admin', 'post', APPROVE, bare, {})).status).toBe(403);
+      expect((await call('admin', 'post', APPROVE, session, { force: true })).status).toBe(400);
+      next = err({ code: 'promotions.gift-coupon-decided' });
+      expect((await call('admin', 'post', APPROVE, session, {})).status).toBe(409);
+
+      const DECLINE = `${URL}/${GIFT}/decline`;
+      next = ok({ gift: { ...gift, status: 'DECLINED' }, coupon: null });
+      const reason = { reason: 'WRONG_CUSTOMER' };
+      expect((await call('admin', 'post', DECLINE, session, reason)).status).toBe(200);
+      expect(calls.at(-1)).toEqual({ name: 'decline-gift', input: { giftId: GIFT, ...reason } });
+      expect((await call('admin', 'post', DECLINE, bare, reason)).status).toBe(403);
+      const stray = { ...reason, giftId: PROMOTION };
       expect((await call('admin', 'post', DECLINE, session, stray)).status).toBe(400);
     });
   });

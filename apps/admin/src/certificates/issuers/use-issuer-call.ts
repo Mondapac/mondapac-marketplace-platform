@@ -38,5 +38,8 @@ export function useIssuerCall(csrfToken: string) {
     [csrfToken],
   );
 
-  return { run, pending, problem };
+  /** Forgets the last refusal once the admin changes what was refused. */
+  const clear = useCallback(() => setProblem(null), []);
+
+  return { run, pending, problem, clear };
 }
