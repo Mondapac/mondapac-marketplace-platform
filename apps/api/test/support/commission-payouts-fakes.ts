@@ -326,6 +326,13 @@ export class MemoryRewards implements CommissionRewardRepository {
   bySource(market: MarketContext, source: RewardSource) {
     return Promise.resolve(this.rewardsIn(market).filter((one) => one.sourceId === source.id));
   }
+  ofSeller(market: MarketContext, sellerId: Id<'Seller'>, kind: string, ids: readonly Id[]) {
+    return Promise.resolve(
+      this.rewardsIn(market).filter(
+        (one) => one.sellerId === sellerId && one.sourceKind === kind && ids.includes(one.sourceId),
+      ),
+    );
+  }
   lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>) {
     const ends = this.rewardsIn(market)
       .filter((one) => one.sellerId === sellerId && one.kind === 'RATE' && one.cancelledAt === null)

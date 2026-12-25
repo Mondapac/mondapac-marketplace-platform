@@ -188,6 +188,7 @@
   ],
   "(shell)/account-setup": ["sellers"],
   "(shell)/discounts/new": ["discounts"],
+  "(shell)/refer-a-seller": ["referrals"],
   "(shell)/exclusive-perks": ["customers.perks"],
   "(shell)/products/import": ["catalog.import"],
   "(shell)/tag-suggestions": [

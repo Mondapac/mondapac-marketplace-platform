@@ -3,6 +3,7 @@ import { REQUESTED_PATH_HEADER, withReturnTo } from '@mondapac/panel-server/retu
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
+import { withReferralProgram } from './referral-program-switch.ts';
 import { serverGet } from './server-fetch.ts';
 import { withStoreHoursSwitch } from './store-hours-switch.ts';
 
@@ -50,7 +51,16 @@ export const readSession = cache(async (): Promise<SessionRead> => {
     timeoutMs: SESSION_READ_TIMEOUT_MS,
   });
   if (read.kind === 'ok') {
-    return { kind: 'signed-in', session: await withStoreHoursSwitch(read.body) };
+    // What the Market or the store has switched off goes from the session; both reads side by side.
+    const [hours, referrals] = await Promise.all([
+      withStoreHoursSwitch(read.body),
+      withReferralProgram(read.body),
+    ]);
+    const left = new Set(referrals.permissionKeys);
+    return {
+      kind: 'signed-in',
+      session: { ...hours, permissionKeys: hours.permissionKeys.filter((key) => left.has(key)) },
+    };
   }
   return read.kind === 'signed-out' ? { kind: 'signed-out' } : { kind: 'unavailable' };
 });
