@@ -52,6 +52,7 @@ describe.each(['AU', 'ZZ'] as const)('the automatic email switches in market %s'
   const admin = by('admin');
   let asked: string[];
   let allowed: boolean;
+  let identified: boolean;
   let mails: MemoryAutomaticMails;
   let audit: InMemoryAuditTrail;
   let stepUp: FakeStepUp;
@@ -61,6 +62,7 @@ describe.each(['AU', 'ZZ'] as const)('the automatic email switches in market %s'
   beforeEach(() => {
     asked = [];
     allowed = true;
+    identified = true;
     const clock = new FixedClock(T0);
     mails = new MemoryAutomaticMails();
     audit = new InMemoryAuditTrail(clock);
@@ -76,6 +78,8 @@ describe.each(['AU', 'ZZ'] as const)('the automatic email switches in market %s'
       unitOfWork,
       mails,
       stepUp,
+      sender: { isIdentified: () => Promise.resolve(identified) },
+      contacts: { latest: () => Promise.resolve({ version: 1, email: 'help@market.example' }) },
       audit,
       trail: changeTrailOf(unitOfWork, audit, new FakeChangeActors()),
       policy: new ConfigNotificationsPolicy(markets),
@@ -180,5 +184,8 @@ describe.each(['AU', 'ZZ'] as const)('the automatic email switches in market %s'
       },
     });
     expect(JSON.stringify(body)).not.toContain('01990000');
+    expect(body.senderReady).toBe(true);
+    identified = false;
+    expect(await view.execute(admin, {})).toMatchObject({ value: { senderReady: false } });
   });
 });
