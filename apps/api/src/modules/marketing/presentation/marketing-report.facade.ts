@@ -1,4 +1,6 @@
 import type { CallContext } from '@mondapac/shared-kernel';
+import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
+import type { CountShopReferralsToReview } from '../application/use-cases/count-referrals-to-review.use-case';
 import type { ViewCampaignForReport } from '../application/use-cases/view-campaign-for-report.use-case';
 import type { ViewOrderSourcesForReport } from '../application/use-cases/view-order-sources-for-report.use-case';
 import type { MarketingReportFacade, OrderSourcesWindow } from '../contracts';
@@ -8,6 +10,7 @@ export class MarketingReportFacadeImplementation implements MarketingReportFacad
   constructor(
     private readonly view: ViewCampaignForReport,
     private readonly orderSources: ViewOrderSourcesForReport,
+    private readonly heldReferrals: CountShopReferralsToReview,
   ) {}
 
   campaignForReport(context: CallContext, request: { readonly campaignId: string }) {
@@ -16,5 +19,9 @@ export class MarketingReportFacadeImplementation implements MarketingReportFacad
 
   orderSourcesForReport(context: CallContext, window: OrderSourcesWindow) {
     return this.orderSources.execute(context, window);
+  }
+
+  referralsToReview(context: CallContext, query: WorkQueueCountQuery) {
+    return this.heldReferrals.execute(context, query);
   }
 }

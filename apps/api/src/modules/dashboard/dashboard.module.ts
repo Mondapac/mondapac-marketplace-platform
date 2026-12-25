@@ -30,6 +30,12 @@ import {
 } from '../commission-payouts';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import {
+  MARKETING_REPORT_FACADE,
+  MARKETING_SELLER_REFERRAL_VIEW,
+  MarketingModule,
+  type MarketingReportFacade,
+} from '../marketing';
+import {
   ORDERING_ORDER_VIEW,
   ORDERING_SELLER_ORDER_VIEW,
   ORDERING_WORK_QUEUE_FACADE,
@@ -74,6 +80,7 @@ import {
 } from '../sellers';
 import {
   PROMOTIONS_PROMOTION_MANAGE,
+  PROMOTIONS_REFERRAL_VIEW,
   PROMOTIONS_REPORTING_FACADE,
   PromotionsModule,
   type PromotionsReportingFacade,
@@ -116,7 +123,11 @@ export interface WorkQueueOwners {
   readonly payments: PaymentsWorkQueueFacade;
   readonly commissionPayouts: CommissionPayoutsWorkQueueFacade;
   readonly reviews: ReviewsWorkQueueFacade;
-  readonly promotions: Pick<PromotionsReportingFacade, 'reviewsToDecide' | 'budgetsNearLimit'>;
+  readonly promotions: Pick<
+    PromotionsReportingFacade,
+    'reviewsToDecide' | 'budgetsNearLimit' | 'referralsToReview'
+  >;
+  readonly marketing: Pick<MarketingReportFacade, 'referralsToReview'>;
 }
 
 /**
@@ -127,7 +138,7 @@ export interface WorkQueueOwners {
  */
 export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSource[] {
   const { ordering, catalog, pricing, sellers, security, certification, payments } = owners;
-  const { commissionPayouts, reviews, promotions } = owners;
+  const { commissionPayouts, reviews, promotions, marketing } = owners;
   return [
     {
       key: 'catalog.claims-without-certificate',
@@ -363,6 +374,24 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       live: false,
       count: (context, query) => promotions.reviewsToDecide(context, query),
     },
+    {
+      // Marketing plan PR 3.7: buyers whose invite waits for an admin.
+      key: 'promotions.referrals',
+      panel: 'admin',
+      level: 'review',
+      requires: [PROMOTIONS_REFERRAL_VIEW.key],
+      live: false,
+      count: (context, query) => promotions.referralsToReview(context, query),
+    },
+    {
+      // Marketing plan PR 3.7: shops whose invite of a shop waits for an admin.
+      key: 'marketing.seller-referrals',
+      panel: 'admin',
+      level: 'review',
+      requires: [MARKETING_SELLER_REFERRAL_VIEW.key],
+      live: false,
+      count: (context, query) => marketing.referralsToReview(context, query),
+    },
     // The seller tasks (PR 6): always the session's own seller.
     {
       key: 'ordering.late-orders',
@@ -450,6 +479,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     CommissionPayoutsModule,
     ReviewsModule,
     PromotionsModule,
+    MarketingModule,
     ReportingModule,
     SearchModule,
   ],
@@ -473,6 +503,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
         REVIEWS_WORK_QUEUE_FACADE,
         PROMOTIONS_REPORTING_FACADE,
+        MARKETING_REPORT_FACADE,
       ],
       useFactory: (
         ordering: OrderingWorkQueueFacade,
@@ -485,6 +516,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         commissionPayouts: CommissionPayoutsWorkQueueFacade,
         reviews: ReviewsWorkQueueFacade,
         promotions: PromotionsReportingFacade,
+        marketing: MarketingReportFacade,
       ) => {
         const sources = workQueueSources({
           ordering,
@@ -497,6 +529,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           commissionPayouts,
           reviews,
           promotions,
+          marketing,
         });
         checkWorkQueueSources(sources);
         return sources;

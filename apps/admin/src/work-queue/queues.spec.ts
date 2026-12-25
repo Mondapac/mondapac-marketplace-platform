@@ -54,6 +54,18 @@ describe('the admin queues against the API', () => {
     });
   });
 
+  it('opens the held referrals on the Needs review tab of their page, with its own key', () => {
+    const queue = (key: string) => ADMIN_QUEUES.find((entry) => entry.key === key);
+    expect(queue('promotions.referrals')).toMatchObject({
+      requires: 'promotions.referral.view',
+      href: '/buyer-referral?tab=review',
+    });
+    expect(queue('marketing.seller-referrals')).toMatchObject({
+      requires: 'marketing.seller-referral.view',
+      href: '/seller-referral?tab=review',
+    });
+  });
+
   it('opens the seller promotions to review and the budgets near their limit on their lists', () => {
     const queue = (key: string) => ADMIN_QUEUES.find((entry) => entry.key === key);
     expect(queue('promotions.reviews')).toMatchObject({

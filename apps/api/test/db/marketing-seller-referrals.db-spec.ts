@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import type { SellerReferralDependencies } from '../../src/modules/marketing/application/seller-referral-dependencies';
 import { CheckSellerReferrals } from '../../src/modules/marketing/application/use-cases/check-seller-referrals.use-case';
 import { CloseReferralRewards } from '../../src/modules/marketing/application/use-cases/close-referral-rewards.use-case';
+import { CountShopReferralsToReview } from '../../src/modules/marketing/application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from '../../src/modules/marketing/application/use-cases/count-shop-referrals.use-case';
 import { DecideSellerReferral } from '../../src/modules/marketing/application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from '../../src/modules/marketing/application/use-cases/draw-own-referral-link.use-case';
@@ -1223,6 +1224,22 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       expect(valueOf(await count.execute(admin, { query: { shop: referrer } }))).toEqual({
         counts,
         searchCapped: false,
+      });
+
+      // The dashboard's queue: this one is in it, waiting since its goal, and a seller sees none.
+      const queue = new CountShopReferralsToReview(gate, deps);
+      const asked = (staleBefore: string) => ({
+        now: clock.now(),
+        staleBefore: Temporal.Instant.from(staleBefore),
+        signal: new AbortController().signal,
+      });
+      const waits = valueOf(await queue.execute(admin, asked('2100-01-01T00:00:00Z')));
+      expect(waits.count).toBeGreaterThan(0);
+      expect(waits.overdue).toBe(waits.count);
+      expect(waits.oldestAt).not.toBeNull();
+      expect(valueOf(await queue.execute(admin, asked('2000-01-01T00:00:00Z')))).toEqual({
+        ...waits,
+        overdue: 0,
       });
 
       const only = async (query: object) => (await list({ shop: referrer, ...query })).ids;

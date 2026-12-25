@@ -1800,5 +1800,25 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     if (!counts.ok) throw new Error('unit failed');
     const { all, none, open } = counts.value;
     expect([all.count, all.overdue, none.count, none.overdue]).toEqual([open, open, open, 0]);
+
+    // The held referrals, against the list's own count of its Needs review tab.
+    const referrals = await db.unitOfWork.run(
+      market,
+      async () => {
+        const held = db.service.tx(market).promotionsReferral;
+        return ok({
+          queue: await reader.heldReferrals(market, Temporal.Instant.from('2100-01-01T00:00:00Z')),
+          count: await held.count({ where: { marketId: market.marketId, status: 'HELD' } }),
+        });
+      },
+      { isolation: 'serializable' },
+    );
+    if (!referrals.ok) throw new Error('unit failed');
+    const { queue, count } = referrals.value;
+    expect([queue.count, queue.overdue, queue.oldestAt === null]).toEqual([
+      count,
+      count,
+      count === 0,
+    ]);
   });
 });

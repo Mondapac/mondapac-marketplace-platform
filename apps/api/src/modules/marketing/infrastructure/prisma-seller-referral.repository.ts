@@ -360,6 +360,20 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     ) as Record<ReferralStatus, number>;
   }
 
+  async held(market: MarketContext, staleBefore: Temporal.Instant) {
+    const table = this.prisma.tx(market).marketingSellerReferral;
+    const where = { marketId: market.marketId, status: 'HELD' };
+    const [all, overdue] = await Promise.all([
+      table.aggregate({ where, _count: { _all: true }, _min: { goalReachedAt: true } }),
+      table.count({ where: { ...where, goalReachedAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return {
+      count: all._count._all,
+      overdue: Math.min(overdue, all._count._all),
+      oldestAt: all._min.goalReachedAt === null ? null : fromDate(all._min.goalReachedAt),
+    };
+  }
+
   async open(market: MarketContext, after: Id<'SellerReferral'> | null, limit: number) {
     const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: {
