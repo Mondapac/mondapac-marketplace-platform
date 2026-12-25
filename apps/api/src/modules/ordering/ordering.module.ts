@@ -23,7 +23,7 @@ import { ListsModule, registerLists } from '../lists';
 import { ORDERING_LISTS } from './application/saved-views/list-definitions';
 import { COMMISSION_PAYOUTS_FACADE, CommissionPayoutsModule } from '../commission-payouts';
 import { CUSTOMERS_CHECKOUT_FACADE, CustomersModule } from '../customers';
-import { IdentityModule } from '../identity';
+import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
@@ -389,6 +389,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
   ['wallet', WALLET_FACADE],
+  ['identity', IDENTITY_FACADE],
   ['orderSources', ORDER_SOURCES],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],

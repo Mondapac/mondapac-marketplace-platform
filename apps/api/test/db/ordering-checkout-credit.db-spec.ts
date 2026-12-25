@@ -38,6 +38,7 @@ import {
   FakeAttemptLimits,
   FakeCart,
   FakeCommission,
+  FakeCreditGuard,
   FakeCustomers,
   FakeGateway,
   FakeInventory,
@@ -175,7 +176,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     }
     const policy = testOrderingPolicy(markets);
     // No Market may switch it on yet (its config is refused at start-up).
-    policy.storeCredit = () => ({ minimumCardMinor: 50n });
+    policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: 1500n });
     const gateway = new FakeGateway();
     gateway.intentPrefix = `pi_${accountId.replaceAll('-', '')}_`;
     // A ciphertext the order store accepts.
@@ -183,6 +184,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     shipTo.seal = () => Promise.resolve(ok(`v1.ship-to-of-${accountId}`));
     const inventory = new FakeInventory();
     const events: PendingEvent[] = [];
+    const guard = new FakeCreditGuard();
     const deps: OrderingDependencies = {
       unitOfWork: db.unitOfWork,
       orders,
@@ -197,6 +199,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
         releaseHold: (c, r) => new ReleaseHold(gate, wallet).execute(c, r),
         returnCredit: (c, r) => new ReturnCredit(gate, wallet).execute(c, r),
       },
+      identity: guard,
       policy,
       cart,
       customers,
@@ -231,6 +234,15 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       gateway,
       inventory,
       events,
+      guard,
+      /** The credit of the account's orders since then, as the Market's limit counts it. */
+      spentSince: async (since: Temporal.Instant, by = accountId) => {
+        const read = await db.unitOfWork.run<bigint, never>(market, async () =>
+          ok(await orders.creditSpentSince(market, by, since)),
+        );
+        if (!read.ok) throw new Error('unreadable');
+        return read.value;
+      },
       summary: async () => {
         const read = await new CheckoutSummaryOf(gate, deps).execute(context, { addressId });
         if (!read.ok) throw new Error(read.error.code);
@@ -284,6 +296,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       available: amount(1001n),
       usable: amount(1001n),
       held: amount(0n),
+      needsConfirmation: false,
+      lockedUntil: null,
     });
     const paid = await buyer.pay(1001n);
     if (!paid.ok) throw new Error(JSON.stringify(paid.error));
@@ -296,6 +310,34 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
     expect(await buyer.balance()).toEqual([0n, 0n]);
     expect((await buyer.stored())[0]!.status).toBe('confirmed');
+  });
+
+  it('counts the credit of the orders of a day, without cancelled and foreign ones', async () => {
+    const buyer = await buyerWith(1501n);
+    expect(await buyer.spentSince(T0)).toBe(0n);
+    await buyer.summary();
+    expect(buyer.guard.aboveLimit).toEqual([true]);
+    const paid = await buyer.pay(1501n);
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    expect(await buyer.spentSince(T0)).toBe(1501n);
+    expect(await buyer.spentSince(T0.add({ milliseconds: 1 }))).toBe(0n);
+    expect(await buyer.spentSince(T0, ids.next<'Account'>())).toBe(0n);
+
+    const declined = await buyerWith(1001n);
+    declined.gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: null };
+    expect((await declined.pay(1001n)).ok).toBe(false);
+    expect((await declined.stored())[0]!.status).toBe('cancelled');
+    expect(await declined.spentSince(T0)).toBe(0n);
+  });
+
+  it('writes, holds and charges nothing while the buyer has not confirmed', async () => {
+    const buyer = await buyerWith(1001n);
+    buyer.guard.answer = { code: 'confirmation-required' };
+    expect(await buyer.pay(1001n)).toEqual(err({ code: 'ordering.credit-confirmation-required' }));
+    expect(await buyer.stored()).toEqual([]);
+    expect(await buyer.balance()).toEqual([1001n, 0n]);
+    expect(buyer.inventory.calls).toEqual([]);
+    expect(buyer.gateway.cardPayments).toEqual([]);
   });
 
   it('pays a whole order with credit: no card, one event, and the money is taken once', async () => {

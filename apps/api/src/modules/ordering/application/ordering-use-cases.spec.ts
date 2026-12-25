@@ -25,6 +25,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   FakeCart,
   FakeGateway,
@@ -244,6 +245,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       audit: NO_AUDIT,
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,

@@ -298,6 +298,8 @@ export class OrdersController {
           : {
               ...creditBody(credit),
               cardAmount: moneyBody(subtractMoney(totals.total, credit.usable)),
+              confirmation: credit.needsConfirmation ? 'needed' : 'not-needed',
+              lockedUntil: credit.lockedUntil?.toString() ?? null,
             },
       coupons: result.value.coupons?.map(couponOfferBody) ?? null,
     };
@@ -346,6 +348,10 @@ export class OrdersController {
       'held when they were redeemed, then the order was cancelled and nothing was charged), ' +
       'ordering.credit-changed (details.credit: available and usable now, or null when no store ' +
       'credit can be used; nothing was charged), ' +
+      'ordering.credit-locked (details.until: the sign-in details changed lately, so no store ' +
+      'credit before then; paying by card alone works), ordering.credit-confirmation-required ' +
+      '(ask for a code at POST /identity/customer/credit-confirmation, verify it, then Pay again; ' +
+      'nothing was reserved or charged), ' +
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
       'sellerId, reason below-minimum or check-unavailable, minimum), ' +
       'ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; ' +
