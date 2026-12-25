@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import type { CourierInvoiceDependencies } from '../../src/modules/shipping/application/shipping-dependencies';
 import { ConfirmCourierInvoice } from '../../src/modules/shipping/application/use-cases/confirm-courier-invoice.use-case';
 import { DecideCourierInvoiceLines } from '../../src/modules/shipping/application/use-cases/decide-courier-invoice-lines.use-case';
+import { EnterCourierInvoiceGst } from '../../src/modules/shipping/application/use-cases/enter-courier-invoice-gst.use-case';
 import { VoidCourierInvoice } from '../../src/modules/shipping/application/use-cases/void-courier-invoice.use-case';
 import { SHIPPING_AUDIT_ACTIONS } from '../../src/modules/shipping/domain/audit';
 import { newBooking } from '../../src/modules/shipping/domain/carrier-booking';
@@ -94,7 +95,10 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
           return Promise.resolve();
         },
       },
-      stepUp: { consume: (context: CallContext, key: string) => stepUp.consume(context, key) },
+      stepUp: {
+        consume: (context: CallContext, key: string, subject?: string) =>
+          stepUp.consume(context, key, subject),
+      },
       invoices: new PrismaCourierInvoiceRepository(db.service),
       invoiceLists: new PrismaCourierInvoiceListReader(db.service),
     } as unknown as CourierInvoiceDependencies;
@@ -177,6 +181,8 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
       periodFrom: null,
       periodTo: null,
       amountsIncludedGst: true,
+      noGst: false,
+      enteredGst: null,
       version: 1,
       createdAt: NOW,
       createdBy: account,
@@ -199,6 +205,14 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
     new ConfirmCourierInvoice(gate, deps).execute(context, { invoiceId, version });
   const cancel = (invoiceId: string, version: unknown, reason: unknown = 'Sent twice') =>
     new VoidCourierInvoice(gate, deps).execute(admin, { invoiceId, version, reason });
+  const enterGst = (invoiceId: string, input: object, context = admin) =>
+    new EnterCourierInvoiceGst(gate, deps).execute(context, {
+      version: 1,
+      gstMinor: '91',
+      reason: 'From the paper',
+      ...input,
+      invoiceId,
+    });
   const code_ = (result: Result<unknown, { code: string }>) =>
     result.ok ? 'ok' : result.error.code;
 
@@ -464,6 +478,106 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
       code_(await decide(mine.id, { action: 'dispute', ids: [...mine.lines, ...second.lines] })),
     ).toBe('shipping.courier-invoice-line-not-found');
     expect((await linesOf(mine.id))[0]?.[2]).toBeNull();
+  });
+
+  it('keeps the GST entered from the paper beside lines that stay unknown', async () => {
+    const booking = await book();
+    const { id: invoiceId } = await store([
+      { result: 'matched', ...booking },
+      { result: 'matched', ...(await book()), gstMinor: 50n },
+    ]);
+    // Open: the code of its Confirm covers it.
+    stepUp.proofs = 0;
+    expect(value(await enterGst(invoiceId, { reason: ' From the paper ' }))).toEqual({
+      id: invoiceId,
+      status: 'open',
+      undecidedCount: 0,
+      version: 2,
+    });
+    stepUp.proofs = 1;
+    value(await confirm(invoiceId, 2));
+
+    // Confirmed: a correction needs a code for this invoice at this version.
+    expect(await enterGst(invoiceId, { version: 3, gstMinor: '0' })).toEqual({
+      ok: false,
+      error: { code: 'second-factor.required', actionKey: 'shipping.courier-invoice.enter-gst' },
+    });
+    stepUp.proofs = 1;
+    value(await enterGst(invoiceId, { version: 3, gstMinor: '0', reason: 'Read again' }));
+    expect(stepUp.spent.at(-1)).toBe('shipping.courier-invoice.enter-gst');
+    expect(stepUp.subjects.at(-1)).toBe(`${invoiceId}:3`);
+
+    const { rows } = await owner.query(
+      `SELECT i.gst_entered_minor, i.gst_entered_by, i.gst_entered_reason, i.version,
+              array_agg(l.gst_minor ORDER BY l.row_number) AS gst
+         FROM shipping.courier_invoices i JOIN shipping.courier_invoice_lines l
+           ON l.market_id = i.market_id AND l.invoice_id = i.id
+        WHERE i.id = $1 GROUP BY i.id`,
+      [invoiceId],
+    );
+    expect(rows).toEqual([
+      {
+        gst_entered_minor: '0',
+        gst_entered_by: admin.actor.kind === 'authenticated' ? admin.actor.accountId : null,
+        gst_entered_reason: 'Read again',
+        version: 4,
+        gst: [null, '50'],
+      },
+    ]);
+    const audit = (await auditOf(invoiceId)).filter(({ action }) => action.endsWith('gst-entered'));
+    expect(audit).toMatchObject([
+      {
+        before: { gstMinor: null, version: 1 },
+        after: { gstMinor: 91, version: 2, status: 'open', reasonGiven: true },
+      },
+      {
+        before: { gstMinor: 91, version: 3 },
+        after: { gstMinor: 0, version: 4, status: 'confirmed', reasonGiven: true },
+      },
+    ]);
+    expect(audit[0]?.after).toMatchObject({ stepUpSessionId: null, stepUpVerifiedAt: null });
+    expect(audit[1]?.after).toMatchObject({
+      stepUpSessionId: expect.any(String) as unknown,
+      stepUpVerifiedAt: expect.any(String) as unknown,
+    });
+    expect(JSON.stringify(audit)).not.toMatch(/paper|Read again/);
+  });
+
+  it('takes no GST that is known, does not fit or is for something else', async () => {
+    const known = await store([{ gstMinor: 0n }]);
+    expect(code_(await enterGst(known.id, {}))).toBe('shipping.courier-invoice-gst-known');
+    const { id: invoiceId } = await store([{}]);
+    expect(code_(await enterGst(invoiceId, { version: 2 }))).toBe(
+      'shipping.courier-invoice-conflict',
+    );
+    for (const [input, path, issue] of [
+      [{ gstMinor: '1000' }, 'gstMinor', 'range'],
+      [{ gstMinor: '-1' }, 'gstMinor', 'range'],
+      [{ gstMinor: 91 }, 'gstMinor', 'format'],
+      [{ gstMinor: '9.1' }, 'gstMinor', 'format'],
+      [{ gstMinor: undefined }, 'gstMinor', 'format'],
+      [{ version: '1' }, 'version', 'format'],
+    ] as const) {
+      expect([input, await enterGst(invoiceId, input)]).toEqual([
+        input,
+        { ok: false, error: { code: 'validation.failed', fields: [{ path, code: issue }] } },
+      ]);
+    }
+    expect(code_(await enterGst(invoiceId, { reason: ' ' }))).toBe('validation.failed');
+    const foreign = await store([{}], {}, other);
+    for (const elsewhere of [foreign.id, 'x']) {
+      expect(code_(await enterGst(elsewhere, {}))).toBe('shipping.courier-invoice-not-found');
+    }
+    const actingAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { sellerId: ids.next<'Seller'>() } },
+    } as unknown as CallContext;
+    expect(code_(await enterGst(invoiceId, {}, actingAs))).toBe('access.denied');
+    value(await cancel(invoiceId, 1));
+    expect(code_(await enterGst(invoiceId, { version: 2 }))).toBe(
+      'shipping.courier-invoice-voided',
+    );
+    expect(stepUp.spent).toEqual([]);
   });
 
   it('refuses a request it cannot read, and never takes a missing choice for every line', async () => {

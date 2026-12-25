@@ -370,6 +370,62 @@ describe('the check page', () => {
     expect(screen.queryByRole('button', { name: 'Void' })).toBeNull();
   });
 
+  it('says that the GST is not known, and takes the total from the paper with a reason', async () => {
+    serve((method) => (method === 'POST' ? ok({}) : undefined));
+    check();
+    const factOf = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+    expect(factOf('GST in the total')).toBe('Not known');
+    expect(screen.getByText('The GST of this invoice is not known')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter GST' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'GST of invoice UD-2026-1183' }),
+    );
+    const save = () => fireEvent.click(dialog.getByRole('button', { name: 'Save GST' }));
+    save();
+    expect(dialog.getByText('Type the GST as an amount, such as 175.11.')).toBeTruthy();
+    expect(dialog.getByText('Write a reason.')).toBeTruthy();
+    const amount = dialog.getByLabelText('GST total (AUD)');
+    fireEvent.change(amount, { target: { value: '1926.20' } });
+    expect(dialog.getByText(/must be less than the invoice total of \$1,926\.20/)).toBeTruthy();
+    fireEvent.change(amount, { target: { value: '175.11' } });
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: ' On the paper ' } });
+    expect(asked('POST', ONE)).toHaveLength(0);
+    detail = {
+      ...DETAIL,
+      gst: {
+        ...DETAIL.gst,
+        entered: { minor: '17511', at: '2026-12-24T01:00:00Z', reason: 'On the paper' },
+      },
+    };
+    save();
+    expect(await screen.findByText('GST of invoice UD-2026-1183 saved')).toBeTruthy();
+    expect(asked('POST', ONE)[0]!.slice(1, 5)).toEqual([
+      `${ONE}/gst`,
+      { version: 3, gstMinor: '17511', reason: 'On the paper' },
+      'csrf-1',
+      { actionKey: 'shipping.courier-invoice.enter-gst', subject: `${DETAIL.id}:3` },
+    ]);
+    await waitFor(() => expect(factOf('GST in the total')).toBe('$175.11, from the invoice'));
+    expect(factOf('GST entered on')).toBe('24 Dec 2026');
+    expect(factOf('Reason for the GST')).toBe('On the paper');
+    expect(screen.queryByText('The GST of this invoice is not known')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change GST' })).toBeTruthy();
+  });
+
+  it('shows a GST the file states, or that there is none, with nothing to enter', () => {
+    const known = { none: false, knownMinor: '17511', unknownCount: 0, entered: null };
+    for (const [gst, text] of [
+      [known, '$175.11'],
+      [{ ...known, none: true, knownMinor: '0' }, 'No GST charged'],
+    ] as const) {
+      detail = { ...DETAIL, gst };
+      check();
+      expect(screen.getByText('GST in the total').nextElementSibling?.textContent).toBe(text);
+      expect(screen.queryByRole('button', { name: /GST$/ })).toBeNull();
+      cleanup();
+    }
+  });
+
   it('reads the page again when the invoice changed meanwhile', async () => {
     serve((method) =>
       method === 'POST' ? refused('shipping.courier-invoice-confirmed') : undefined,
@@ -407,7 +463,7 @@ describe('the check page', () => {
     check({ canManage: false, canOpenOrders: false });
     const row = within(await rowOf('MP-7K3D-9QX1-1'));
     expect(row.queryAllByRole('button')).toEqual([]);
-    for (const name of ['Void', 'Confirm'])
+    for (const name of ['Void', 'Confirm', 'Enter GST'])
       expect(screen.queryByRole('button', { name })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select MP-7K3D-9QX1-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
@@ -483,11 +539,14 @@ describe('Add invoice', () => {
       screen.getByText('Choose a type for each word of the type of charge column.'),
     ).toBeTruthy();
     type('return trip', 'return');
-    // GST is a column to choose only when the amounts are without it.
-    expect(screen.queryAllByRole('option', { name: 'GST' })).toEqual([]);
-    fireEvent.click(screen.getByRole('switch', { name: 'Amounts include GST' }));
+    // GST inside the amounts with no column for it: said before the invoice is added.
+    expect(screen.getByText(/the GST stays unknown/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /^GST is in its own column/ }));
     expect(screen.getByText('Choose the column with the GST.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: 'Amounts include GST' }));
+    expect(screen.queryByText(/the GST stays unknown/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'No GST on this invoice' }));
+    expect(screen.queryAllByRole('option', { name: 'GST' })).toEqual([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Amounts include GST' }));
     fireEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/delivery-costs/invoices/inv-9'));
     expect(asked('POST', LIST).at(-1)!.slice(1)).toEqual([
@@ -508,6 +567,7 @@ describe('Add invoice', () => {
           },
           dateFormat: null,
           amountsIncludeGst: true,
+          noGst: false,
           kindWords: [
             { word: 'delivery fee', kind: 'delivery' },
             { word: 'return trip', kind: 'return' },
@@ -529,6 +589,7 @@ describe('Add invoice', () => {
     },
     dateFormat: null,
     amountsIncludeGst: true,
+    noGst: false,
     kindWords: [],
   };
   const known = (answer: ApiResult<unknown>) =>

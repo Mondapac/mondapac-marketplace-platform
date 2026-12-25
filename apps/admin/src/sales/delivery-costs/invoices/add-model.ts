@@ -35,6 +35,7 @@ export interface FileMapping {
   readonly columns: Readonly<Record<Role, number | null>>;
   readonly dateFormat: DateFormat | null;
   readonly amountsIncludeGst: boolean;
+  readonly noGst: boolean;
   readonly kindWords: readonly { readonly word: string; readonly kind: ChargeKind }[];
 }
 
@@ -57,11 +58,15 @@ export interface AddedInvoice {
   readonly skipped: readonly { readonly rowNumber: number; readonly reason: 'total' | 'blank' }[];
 }
 
+/** Where the GST of the file is: in the amounts, in its own column on top of them, or nowhere. */
+export const GST_CHOICES = ['included', 'added', 'none'] as const;
+export type GstChoice = (typeof GST_CHOICES)[number];
+
 /** The choices on the page: a role for each column (by index), and what the roles need. */
 export interface Draft {
   readonly roles: Readonly<Record<number, Role>>;
   readonly dateFormat: DateFormat | null;
-  readonly includesGst: boolean;
+  readonly gst: GstChoice;
   /** The kind of each word of the "type of charge" column; a word without one is missing here. */
   readonly kinds: Readonly<Record<string, ChargeKind>>;
 }
@@ -88,7 +93,8 @@ export function draftOf(answer: FileAnswer): Draft {
   return {
     roles,
     dateFormat: layout?.dateFormat ?? null,
-    includesGst: layout?.amountsIncludeGst ?? true,
+    gst:
+      layout?.noGst === true ? 'none' : layout?.amountsIncludeGst === false ? 'added' : 'included',
     kinds: kindsOf(answer),
   };
 }
@@ -101,12 +107,16 @@ export function withRole(draft: Draft, index: number, role: Role | null): Draft 
   return { ...draft, roles: role === null ? roles : { ...roles, [index]: role } };
 }
 
-/** Amounts with GST need no GST column, and the API refuses one. */
-export const withGst = (draft: Draft, includesGst: boolean): Draft => {
+/** An invoice without GST has no GST column, and the API refuses one. */
+export const withGst = (draft: Draft, gst: GstChoice): Draft => {
   const index = columnOf(draft, 'gst');
-  const next = includesGst && index !== null ? withRole(draft, index, null) : draft;
-  return { ...next, includesGst };
+  const next = gst === 'none' && index !== null ? withRole(draft, index, null) : draft;
+  return { ...next, gst };
 };
+
+/** The file will not say how much GST the amounts hold: it stays unknown until an admin enters it. */
+export const gstNotStated = (draft: Draft): boolean =>
+  draft.gst === 'included' && columnOf(draft, 'gst') === null;
 
 /** What still has to be chosen before the file can be checked (`missing.<key>`). */
 export type Missing = 'amount' | 'reference' | 'gst' | 'date-format' | 'kinds';
@@ -117,7 +127,7 @@ export function missingOf(draft: Draft, answer: FileAnswer): readonly Missing[] 
   return [
     ...(has('amount') ? [] : ['amount' as const]),
     ...(has('courierReference') || has('orderReference') ? [] : ['reference' as const]),
-    ...(draft.includesGst || has('gst') ? [] : ['gst' as const]),
+    ...(draft.gst !== 'added' || has('gst') ? [] : ['gst' as const]),
     ...(has('date') && draft.dateFormat === null ? ['date-format' as const] : []),
     ...(words.some(({ word }) => draft.kinds[word] === undefined) ? ['kinds' as const] : []),
   ];
@@ -131,7 +141,8 @@ export function mappingOf(draft: Draft, answer: FileAnswer): FileMapping {
   return {
     columns,
     dateFormat: columns.date === null ? null : draft.dateFormat,
-    amountsIncludeGst: draft.includesGst,
+    amountsIncludeGst: draft.gst === 'included',
+    noGst: draft.gst === 'none',
     kindWords:
       columns.kind === null
         ? []

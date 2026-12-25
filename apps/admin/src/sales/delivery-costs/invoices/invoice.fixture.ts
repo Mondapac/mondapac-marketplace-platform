@@ -113,6 +113,7 @@ export const DETAIL: InvoiceDetail = {
   decidedCount: 2,
   disputedCount: 1,
   voidReason: null,
+  gst: { none: false, knownMinor: '0', unknownCount: 153, entered: null },
   notOnInvoiceCount: 4,
 };
 

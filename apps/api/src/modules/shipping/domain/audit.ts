@@ -250,11 +250,33 @@ export const CourierInvoiceVoided = defineAuditAction({
   after: { status: INVOICE_STATUS_FIELD, version: auditField.integer() },
 });
 
+/**
+ * An admin entered or corrected the GST of a fleet's invoice from its paper: the figure before and
+ * after in minor units of the invoice's currency (an audit `money` is above zero; a GST may be zero, or
+ * below it on a credit note), on which version, and the code spent when the invoice was confirmed.
+ * The reason they wrote stays on the invoice.
+ */
+export const CourierInvoiceGstEntered = defineAuditAction({
+  action: 'shipping.courier-invoice.gst-entered',
+  targetType: COURIER_INVOICE_TARGET,
+  actors: ['authenticated'],
+  before: { gstMinor: auditField.optional(auditField.integer()), version: auditField.integer() },
+  after: {
+    gstMinor: auditField.integer(),
+    version: auditField.integer(),
+    status: INVOICE_STATUS_FIELD,
+    reasonGiven: auditField.boolean(),
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
+  },
+});
+
 export const SHIPPING_AUDIT_ACTIONS = [
   CourierInvoiceAdded,
   CourierInvoiceLinesDecided,
   CourierInvoiceConfirmed,
   CourierInvoiceVoided,
+  CourierInvoiceGstEntered,
   DeliverySettingsChanged,
   SellerDeliveryMethodsSet,
   DeliverySettingsReverted,

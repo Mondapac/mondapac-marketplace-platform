@@ -7,7 +7,13 @@ import type {
   ListOrder,
   ListWindow,
 } from '../application/ports/courier-invoice-list.reader';
-import type { CourierInvoice, CourierInvoiceLine, InvoiceStatus } from '../domain/courier-invoice';
+import type {
+  CourierInvoice,
+  CourierInvoiceLine,
+  EnteredGst,
+  InvoiceLineGst,
+  InvoiceStatus,
+} from '../domain/courier-invoice';
 import type {
   InvoiceLineFilter,
   InvoiceLineSort,
@@ -30,6 +36,17 @@ const contains = (text: string) => ({
 type InvoiceRow = Prisma.ShippingCourierInvoiceGetPayload<object>;
 type LineRow = Prisma.ShippingCourierInvoiceLineGetPayload<object>;
 
+/** The four columns are set together (CHECK). */
+const enteredGstOf = (row: InvoiceRow): EnteredGst | null =>
+  row.gstEnteredMinor === null || row.gstEnteredAt === null
+    ? null
+    : {
+        minor: row.gstEnteredMinor,
+        at: instantOf(row.gstEnteredAt),
+        by: row.gstEnteredBy as Id<'Account'>,
+        reason: row.gstEnteredReason ?? '',
+      };
+
 const toInvoice = (row: InvoiceRow): CourierInvoice => ({
   id: row.id as Id<'CourierInvoice'>,
   fleet: row.fleet as FleetCode,
@@ -47,6 +64,8 @@ const toInvoice = (row: InvoiceRow): CourierInvoice => ({
   periodFrom: dayText(row.periodFrom),
   periodTo: dayText(row.periodTo),
   amountsIncludedGst: row.amountsIncludedGst,
+  noGst: row.noGst,
+  enteredGst: enteredGstOf(row),
   version: row.version,
   createdAt: instantOf(row.createdAt),
   createdBy: row.createdBy as Id<'Account'>,
@@ -232,6 +251,15 @@ export class PrismaCourierInvoiceListReader implements CourierInvoiceListReader 
       decision: group.decision as InvoiceLineTally['decision'],
       lines: group._count._all,
     }));
+  }
+
+  async lineGst(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<InvoiceLineGst> {
+    const { _sum, _count } = await this.prisma.tx(market).shippingCourierInvoiceLine.aggregate({
+      where: { marketId: market.marketId, invoiceId },
+      _sum: { gstMinor: true },
+      _count: { _all: true, gstMinor: true },
+    });
+    return { knownMinor: _sum.gstMinor ?? 0n, unknownCount: _count._all - _count.gstMinor };
   }
 
   async linesByIds(

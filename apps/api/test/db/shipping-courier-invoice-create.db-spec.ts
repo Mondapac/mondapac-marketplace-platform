@@ -56,6 +56,7 @@ const MAPPING = {
   columns: { amount: 3, courierReference: 0, orderReference: 1, kind: 2, date: 4, gst: null },
   dateFormat: 'dmy',
   amountsIncludeGst: true,
+  noGst: false,
   kindWords: [
     { word: 'trip', kind: 'delivery' },
     { word: 'waiting', kind: 'waiting' },
@@ -499,6 +500,29 @@ describe.each(TEST_MARKETS)('adding a courier invoice in market %s (database)', 
         action: 'shipping.courier-invoice.added',
         after: { fleet: 'uber-direct', lineCount: 1, undecidedCount: 1 },
       },
+    ]);
+  });
+
+  it('keeps what the file says about GST: a figure, nothing, or no GST at all', async () => {
+    const rows: Row[] = [['x', '', 'Trip', 1100, '03/12/2026']];
+    const gstOf = async (id: string) =>
+      (
+        await sql.query<Record<string, unknown>>(
+          `SELECT i.amounts_included_gst, i.no_gst, l.billed_minor, l.gst_minor
+             FROM shipping.courier_invoices i JOIN shipping.courier_invoice_lines l
+               ON l.market_id = i.market_id AND l.invoice_id = i.id WHERE i.id = $1`,
+          [id],
+        )
+      ).rows;
+    const included = await added(rows);
+    expect(await gstOf(included.id)).toEqual([
+      { amounts_included_gst: true, no_gst: false, billed_minor: '1100', gst_minor: null },
+    ]);
+    const none = await added(rows, {
+      mapping: { ...MAPPING, amountsIncludeGst: false, noGst: true },
+    });
+    expect(await gstOf(none.id)).toEqual([
+      { amounts_included_gst: false, no_gst: true, billed_minor: '1100', gst_minor: '0' },
     ]);
   });
 

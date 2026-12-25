@@ -16,10 +16,30 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 ## Rules of a line
 
 - The amount is required, with the fleet's reference or the order reference. Kinds: `delivery`, `waiting`, `return`, `cancel`, `adjustment`, `other`. No kind column: every line is `delivery`.
-- Amounts are exact minor units with GST. When the file's amounts have no GST, its own GST column must be mapped; the platform adds it and never works it out.
+- Amounts are exact minor units with GST. When GST is on top of the file's amounts, its own GST column must be mapped and the platform adds it. See "GST" below.
 - A negative amount is always an `adjustment`.
 - Dates need the admin's choice of day/month order; it is never guessed.
 - A last row without a reference that equals the sum of the others is the file's total: left out and reported, as empty rows are. Any row that cannot be read refuses the whole file with its row number and a code.
+
+## GST
+
+The file is not kept, so what it says about GST is kept with the lines at upload (tax section, PR 0.7). The platform never works a GST out: not from the amount, not from a rate.
+
+| The admin says (`mapping`)                                               | `gst_minor` of a line                                                  |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Amounts include GST (`amountsIncludeGst: true`)                          | the file's GST column when one is mapped; else, and for a blank cell, null |
+| GST in its own column, on top (`amountsIncludeGst: false`)               | that column, required in every row                                     |
+| No GST on this invoice (`noGst: true`, `amountsIncludeGst: false`)       | 0; a GST column is refused                                             |
+
+- `gst_minor` null always means "not known", on older invoices too: nothing was filled in for them. 0 means the courier charged none.
+- A GST goes the same way as its amount and is less than an amount that includes it; else the row is refused (`gst-invalid`).
+- `POST .../:id/gst` takes the GST total of the paper invoice: `version`, `gstMinor` (a string of minor units, `-` in front for a credit note) and a `reason` (up to 500 characters, kept on the invoice only). Only for an invoice with a line whose GST is unknown (else `shipping.courier-invoice-gst-known`, 409), open or confirmed, not voided. It is zero, or less than the total with the same sign. It can be corrected the same way. The lines stay unknown and nothing is split over them.
+- A confirmed invoice needs a two-step code for this invoice at this version (`shipping.courier-invoice.enter-gst`, subject `<invoice id>:<version>`); an open one needs none, because Confirm asks for one.
+- Confirm does not wait for the GST: an unknown GST changes no cost.
+- Audit: `shipping.courier-invoice.gst-entered` with the figure before and after (minor units of the invoice's currency), the versions, the status and the session and time of the code; never the reason.
+- `GET .../:id` answers `gst`: `none`, `knownMinor` (the sum of the lines that state it), `unknownCount` and `entered` (or null). When `entered` is there it is the GST of the whole invoice and stands instead of `knownMinor`, never on top of it.
+
+For the tax statistics (tax section, PR 2.2): `ShippingReportingFacade` does not answer GST or the invoice day for tax yet; 2.2 adds both in one change. A GST entered or corrected after Confirm sends no event; it stamps `updated_at`, so `courierInvoicesChanged` names the invoice.
 
 ## The check of a line
 
@@ -56,8 +76,8 @@ All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as thems
 `POST .../:id/void` takes the `version` and a `reason` (up to 500 characters, kept on the invoice only). A confirmed invoice asks for a two-step code (`shipping.courier-invoice.void`); an open one does not. Every row stays, `counts` is cleared, and the number and the charges are free again. A void cannot be undone.
 
 - A code is spent last, in the unit of the change, so a refusal costs none.
-- Codes, all prefixed `shipping.courier-invoice`: `-not-found`, `-line-not-found` (404); `-confirmed`, `-not-confirmed`, `-voided`, `-conflict` (the version moved), `-undecided`, `-total-mismatch`, `-charge-taken` (409).
-- Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`; ids and counts, never a line's content or the reason.
+- Codes, all prefixed `shipping.courier-invoice`: `-not-found`, `-line-not-found` (404); `-confirmed`, `-not-confirmed`, `-voided`, `-conflict` (the version moved), `-undecided`, `-total-mismatch`, `-charge-taken`, `-gst-known` (409).
+- Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`, `.gst-entered`; ids and counts, never a line's content or the reason.
 - Events, each `{ invoiceId }` only: `shipping.courier-invoice-confirmed.v1`, `shipping.courier-invoice-voided.v1` (only when it had been confirmed) and `shipping.courier-invoice-dispute-settled.v1` (a dispute accepted or closed after Confirm). Reporting takes all three (PR 3.3) and then reads `ShippingReportingFacade` (rule `system`): `courierInvoices` (fleet, day and the disputed charges of no known delivery), `courierInvoiceDeliveries` (the seller orders on it), `courierInvoicesChanged` (for the nightly reconcile) and `deliveryReportCosts`, whose `invoiced` and `fees` say what the counted lines cost a delivery (`domain/courier-invoice-cost.ts`). None of them carries a number, a reference or a line. An invoice that was never confirmed is not answered.
 
 Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute). From the review of the panel pages, done in PR 2.4 of the delivery cost report: a file column without a name reads "Column 6 (no heading)" (FE-20261224-courier-invoice-unnamed-column), and the check page says when its figures could not be read again, with Try again (FE-20261224-courier-invoice-header-refresh-error).
@@ -76,17 +96,18 @@ All behind `shipping.courier-invoice.view`, super lists with the shared query (`
 
 ## The admin panel
 
-`apps/admin/src/sales/delivery-costs/invoices/`, under Fulfilment, Deliveries. The tab and the check page need `shipping.courier-invoice.view`; Add, the decisions, Confirm and Void need `manage`.
+`apps/admin/src/sales/delivery-costs/invoices/`, under Fulfilment, Deliveries. The tab and the check page need `shipping.courier-invoice.view`; Add, the decisions, Confirm, Void and the GST total need `manage`.
 
 - `/delivery-costs?tab=invoices`: the list. The state of an open invoice is worked out in the panel: "Total does not match" before "n to decide" before "Ready to confirm".
 - `/delivery-costs/invoices/new`: the details and the file, then the columns. The file stays in the browser between the steps and is sent again. A total written as a number is turned into minor units without rounding; more decimals than the currency has are refused. Rows the platform left out are named before the check page opens.
 - `/delivery-costs/invoices/:id`: the figures, then the lines. Confirm is off while a line waits or the total does not match, and says which. Confirm and Void send the `version` on show; a refusal that says the invoice moved on reads the page again.
 - A bulk action sends the ticked ids, or the list's own filter for "Select all matching" (asked first). What the API left alone (`skipped`) is shown by reason. Accept and Close after Confirm are asked first too, because they cannot be undone.
 - An estimate that is not known reads "Not known", never zero, and so does its difference. "None" is a line that has no estimate by nature (an extra charge, a delivery not found or billed already).
+- GST: the columns step asks one of three (in the amounts, in its own column on top, none) and says when the GST will stay unknown. The check page shows the GST of the invoice, "Not known" with "Enter GST", or the total from the paper with its reason and "Change GST". A line without a GST reads "Not known".
 - "Open order" looks the order up by its reference (`ordering.order.view`).
 
 Later: the deliveries no invoice bills as a list (FE-20261224-courier-invoice-unbilled-list) and the order id on a line (FE-20261224-courier-invoice-line-order-id).
 
 ## Tables
 
-`courier_invoices` (a number once per fleet while not voided), `courier_invoice_lines` (`counts`: at most one per booking and kind, except `adjustment` and `other`), `courier_invoice_layouts`. An amount, a number and the booking of a line never change after the insert, and nothing is deleted. The result of a line changes only between already billed and extra charge, with `set-kind` and its undo: the application may update only the state columns of an invoice and the decision columns of a line (`kind` and `result` for `set-kind`). CHECKs hold the rules again: a confirmed invoice has no undecided line and its typed total, only a matched or accepted line with a booking counts. Migrations: `20261225042000_shipping_courier_invoices`, `20261225070000_shipping_courier_invoice_decisions` (each with `down.sql`).
+`courier_invoices` (a number once per fleet while not voided), `courier_invoice_lines` (`counts`: at most one per booking and kind, except `adjustment` and `other`), `courier_invoice_layouts`. An amount, a number and the booking of a line never change after the insert, and nothing is deleted. The result of a line changes only between already billed and extra charge, with `set-kind` and its undo: the application may update only the state columns of an invoice and the decision columns of a line (`kind` and `result` for `set-kind`). CHECKs hold the rules again: a confirmed invoice has no undecided line and its typed total, only a matched or accepted line with a booking counts. Migrations: `20261225042000_shipping_courier_invoices`, `20261225070000_shipping_courier_invoice_decisions`, `20261225200400_shipping_courier_invoice_gst` and `20261225200410_shipping_courier_invoice_gst_validate` (each with `down.sql`). The GST of an invoice from the paper (`gst_entered_*`) can be updated; `no_gst` and the GST of a line cannot.

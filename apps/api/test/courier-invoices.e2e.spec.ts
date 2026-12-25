@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { ConfirmCourierInvoice } from '../src/modules/shipping/application/use-cases/confirm-courier-invoice.use-case';
 import { DecideCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/decide-courier-invoice-lines.use-case';
+import { EnterCourierInvoiceGst } from '../src/modules/shipping/application/use-cases/enter-courier-invoice-gst.use-case';
 import { VoidCourierInvoice } from '../src/modules/shipping/application/use-cases/void-courier-invoice.use-case';
 import { AddCourierInvoice } from '../src/modules/shipping/application/use-cases/add-courier-invoice.use-case';
 import { ExportCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/export-courier-invoice-lines.use-case';
@@ -74,6 +75,8 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
           .overrideProvider(ConfirmCourierInvoice)
           .useValue(stub)
           .overrideProvider(VoidCourierInvoice)
+          .useValue(stub)
+          .overrideProvider(EnterCourierInvoiceGst)
           .useValue(stub)
           .overrideProvider(ListCourierInvoices)
           .useValue(stub)
@@ -262,9 +265,13 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       next = ok(state);
       const voided = await send({ version: 2, reason: 'Sent twice' }, session(), at('void'));
       expect(voided.body).toEqual(state);
+      // No code is asked in front of it: only a confirmed invoice needs one, inside the use case.
+      const gst = { version: 2, gstMinor: '91', reason: 'From the paper' };
+      expect((await send(gst, session(), at('gst'))).body).toEqual(state);
       expect(inputs).toEqual([
         { ...body, invoiceId: ADMIN },
         { version: 2, reason: 'Sent twice', invoiceId: ADMIN },
+        { ...gst, invoiceId: ADMIN },
       ]);
     });
 
@@ -278,7 +285,7 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       expect(inputs).toEqual([]);
     });
 
-    it.each(['lines/decisions', 'confirm', 'void'])(
+    it.each(['lines/decisions', 'confirm', 'void', 'gst'])(
       '%s needs the CSRF token, and refuses a field it does not know',
       async (path) => {
         const { cookie } = session();
@@ -297,6 +304,7 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       [{ code: 'shipping.courier-invoice-not-confirmed' }, 409, undefined],
       [{ code: 'shipping.courier-invoice-voided' }, 409, undefined],
       [{ code: 'shipping.courier-invoice-conflict' }, 409, undefined],
+      [{ code: 'shipping.courier-invoice-gst-known' }, 409, undefined],
       [{ code: 'shipping.courier-invoice-total-mismatch' }, 409, undefined],
       [
         { code: 'shipping.courier-invoice-undecided', undecidedCount: 3 },
@@ -349,6 +357,8 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       periodFrom: null,
       periodTo: null,
       amountsIncludedGst: true,
+      noGst: false,
+      enteredGst: null,
       version: 1,
       createdAt: START,
       createdBy: ADMIN,
@@ -401,17 +411,31 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
 
     it('answers the header and the lines of one invoice; unknown stays null', async () => {
       const counted = { counts: { all: 1 }, decidedCount: 0, disputedCount: 0 };
-      next = ok({ invoice, ...counted, notOnInvoiceCount: null });
+      const lineGst = { knownMinor: 20n, unknownCount: 1 };
+      next = ok({ invoice, ...counted, lineGst, notOnInvoiceCount: null });
       const header = await get(`/${ADMIN}`);
       expect(header.body).toMatchObject({
         number: 'INV-7',
         notOnInvoiceCount: null,
         confirmedAt: at,
         voidReason: null,
+        gst: { none: false, knownMinor: '20', unknownCount: 1, entered: null },
+      });
+      const enteredGst = { minor: 91n, at: START, by: ADMIN, reason: 'From the paper' };
+      next = ok({
+        invoice: { ...invoice, enteredGst },
+        ...counted,
+        lineGst,
+        notOnInvoiceCount: null,
+      });
+      expect((await get(`/${ADMIN}`)).body).toHaveProperty('gst.entered', {
+        ...enteredGst,
+        minor: '91',
+        at,
       });
       next = ok({ ...page, currency: 'AUD', items: [line], counts: { all: 1 } });
       const lines = await get(`/${ADMIN}/lines?page=x`);
-      expect(inputs).toEqual([ADMIN, { invoiceId: ADMIN, query: { page: 'x' } }]);
+      expect(inputs).toEqual([ADMIN, ADMIN, { invoiceId: ADMIN, query: { page: 'x' } }]);
       expect(lines.body).toEqual({
         ...page,
         currency: 'AUD',

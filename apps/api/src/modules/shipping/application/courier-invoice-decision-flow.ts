@@ -1,6 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
-import type { StepUpRefusal } from '../../../platform/authz';
+import type { ConsumedStepUp, StepUpRefusal } from '../../../platform/authz';
 import {
   SHIPPING_COURIER_INVOICE_CONFIRM_STEP_UP,
   SHIPPING_COURIER_INVOICE_VOID_STEP_UP,
@@ -41,7 +41,7 @@ import { isActingAs } from './shipping-review';
 
 /** Lines one request may name; a filter reaches every line of the invoice. */
 export const MAX_DECISION_IDS = 200;
-export const MAX_VOID_REASON_CHARS = 500;
+export const MAX_REASON_CHARS = 500;
 /** An invoice holds up to 5,000 lines; the default 5 s would be tight under load. */
 const WRITE_TIMEOUT_MS = 20_000;
 
@@ -97,17 +97,23 @@ export interface DecidedLines extends CourierInvoiceState {
   readonly skipped: readonly { readonly code: LineSkipCode; readonly count: number }[];
 }
 
-const stateOf = ({ id, status, undecidedCount, version }: CourierInvoice): CourierInvoiceState => ({
+export const stateOf = ({
+  id,
+  status,
+  undecidedCount,
+  version,
+}: CourierInvoice): CourierInvoiceState => ({
   id,
   status,
   undecidedCount,
   version,
 });
 
-const invalid = (...fields: FieldIssue[]) => err({ code: 'validation.failed', fields } as const);
+export const invalid = (...fields: FieldIssue[]) =>
+  err({ code: 'validation.failed', fields } as const);
 
 /** A signed-in admin who acts as themselves. */
-function adminOf(context: CallContext): Id<'Account'> | null {
+export function adminOf(context: CallContext): Id<'Account'> | null {
   const { actor } = context;
   return actor.kind === 'authenticated' && actor.population === 'admin' && !isActingAs(context)
     ? actor.accountId
@@ -118,7 +124,7 @@ function adminOf(context: CallContext): Id<'Account'> | null {
  * The invoice of the path, read again under its fleet's lock; another Market's is not found. The
  * fleet of an invoice never changes, so the first read only names the lock.
  */
-async function lockedInvoice(
+export async function lockedInvoice(
   deps: CourierInvoiceDependencies,
   market: MarketContext,
   invoiceId: unknown,
@@ -133,7 +139,7 @@ async function lockedInvoice(
 }
 
 /** Writes the new state; the lock is held, so a version that moved is a bug, not a race. */
-async function save(
+export async function save(
   deps: CourierInvoiceDependencies,
   market: MarketContext,
   before: CourierInvoice,
@@ -349,17 +355,23 @@ async function heldCharges(
 
 // Confirm and Void
 
-const versionOf = (raw: unknown): number | null =>
+export const versionOf = (raw: unknown): number | null =>
   Number.isSafeInteger(raw) && (raw as number) >= 1 ? (raw as number) : null;
 
-/** Spends the admin's code inside the open unit, right before the change it allows. */
-async function spendStepUp(
+/**
+ * Spends the admin's code inside the open unit, right before the change it allows; `subject` names
+ * the one record an action's code is bound to.
+ */
+export async function spendStepUp(
   deps: CourierInvoiceDependencies,
   context: CallContext,
   actionKey: string,
-): Promise<Result<true, CourierInvoiceStepUpFailure | { readonly code: 'access.denied' }>> {
-  const spent = await deps.stepUp.consume(context, actionKey);
-  if (spent.ok) return ok(true);
+  subject?: string,
+): Promise<
+  Result<ConsumedStepUp, CourierInvoiceStepUpFailure | { readonly code: 'access.denied' }>
+> {
+  const spent = await deps.stepUp.consume(context, actionKey, subject);
+  if (spent.ok) return ok(spent.value);
   const refused: StepUpRefusal = spent.error;
   if (
     refused.code === 'second-factor.required' ||
@@ -461,10 +473,10 @@ export async function confirmCourierInvoice(
   );
 }
 
-function reasonOf(raw: unknown): Result<string, FieldIssue> {
+export function reasonOf(raw: unknown): Result<string, FieldIssue> {
   const reason = typeof raw === 'string' ? raw.trim() : '';
   if (reason === '') return err({ path: 'reason', code: 'required' });
-  if (reason.length > MAX_VOID_REASON_CHARS) return err({ path: 'reason', code: 'too-long' });
+  if (reason.length > MAX_REASON_CHARS) return err({ path: 'reason', code: 'too-long' });
   // Line breaks are fine; any other control character is not text.
   if (/\p{C}/u.test(reason.replace(/\r?\n/g, ''))) return err({ path: 'reason', code: 'format' });
   return ok(reason);

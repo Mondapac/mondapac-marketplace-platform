@@ -41,6 +41,7 @@ const mapping: CourierInvoiceMapping = {
   },
   dateFormat: 'dmy',
   amountsIncludeGst: true,
+  noGst: false,
   kindWords: [{ word: 'trip', kind: 'delivery' }],
 };
 
@@ -166,6 +167,12 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
     decided_at: T0.toString(),
     decided_by: ids.next<string>(),
   });
+  const entered = (minor: number) => ({
+    gst_entered_minor: minor,
+    gst_entered_at: T0.toString(),
+    gst_entered_by: ids.next<string>(),
+    gst_entered_reason: 'From the paper',
+  });
   let row = 1;
   const line = (invoiceId: string, overrides: Readonly<Record<string, unknown>> = {}) => ({
     id: ids.next<string>(),
@@ -247,8 +254,24 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       { void_reason: 'Sent twice' },
       { period_from: '2026-12-01' },
       { period_from: '2026-12-02', period_to: '2026-12-01' },
+      { no_gst: true },
+      { no_gst: true, amounts_included_gst: false, ...entered(0) },
+      { ...entered(100), gst_entered_by: null },
+      { ...entered(100), gst_entered_reason: null },
+      { ...entered(100), gst_entered_reason: ' x' },
+      { gst_entered_reason: 'From the paper' },
+      entered(1340),
+      entered(-1),
     ]) {
       expect([wrong, await insert('courier_invoices', invoice(wrong))]).toEqual([wrong, CHECK]);
+    }
+    for (const right of [
+      { no_gst: true, amounts_included_gst: false },
+      entered(0),
+      entered(1339),
+      { total_minor: -500, file_total_minor: -500, difference_minor: -1700, ...entered(-45) },
+    ]) {
+      expect([right, await insert('courier_invoices', invoice(right))]).toEqual([right, 'allowed']);
     }
     const parent = invoice({ total_minor: -500, file_total_minor: -500, difference_minor: -1700 });
     expect(await insert('courier_invoices', parent)).toBe('allowed');
@@ -257,6 +280,9 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
     for (const wrong of [
       { kind: 'tip' },
       { billed_minor: -1 },
+      { gst_minor: 1341 },
+      { gst_minor: -1 },
+      { kind: 'adjustment', billed_minor: -100, gst_minor: 9 },
       { result: 'matched', ...booked },
       { result: 'matched', estimate_minor: 1300, ...booked },
       { result: 'extra-charge' },
@@ -276,7 +302,9 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       expect([wrong, refused]).toEqual([wrong, CHECK]);
     }
     for (const right of [
-      { kind: 'adjustment', billed_minor: -1 },
+      { kind: 'adjustment', billed_minor: -100, gst_minor: -9 },
+      { gst_minor: 0 },
+      { gst_minor: null },
       { result: 'matched', estimate_minor: 1340, ...booked },
     ]) {
       expect(await insert('courier_invoice_lines', line(parent.id, right))).toBe('allowed');
@@ -301,7 +329,9 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
     for (const text of [
       'courier_invoices SET total_minor = 0',
       `courier_invoices SET number = 'x'`,
+      'courier_invoices SET no_gst = true',
       'courier_invoice_lines SET billed_minor = 0',
+      'courier_invoice_lines SET gst_minor = 0',
       'courier_invoice_lines SET booking_id = NULL',
     ]) {
       expect([text, await attempt(`UPDATE shipping.${text}`)]).toEqual([text, DENIED]);

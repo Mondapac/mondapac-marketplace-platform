@@ -16264,6 +16264,7 @@
       "shipping": {
         "courier-invoice": {
           "confirm": "confirm a courier invoice",
+          "enter-gst": "change the GST of a confirmed courier invoice",
           "void": "void a confirmed courier invoice"
         }
       },
@@ -28113,8 +28114,35 @@
           "issued": "Invoice date",
           "deliveries": "Deliveries from",
           "no-days": "Not known",
+          "gst": "GST in the total",
+          "gst-entered": "GST entered on",
+          "gst-reason": "Reason for the GST",
           "not-on-invoice": "Not on this invoice",
           "confirmed": "Confirmed on"
+        },
+        "gst": {
+          "none": "No GST charged",
+          "unknown": "Not known",
+          "entered": "{amount}, from the invoice",
+          "enter": "Enter GST",
+          "change": "Change GST",
+          "unknown-title": "The GST of this invoice is not known",
+          "unknown-all": "The file does not state it, so we show it as not known.",
+          "unknown-some": "The file does not state the GST of {unknown, number} of {lines, plural, one {# line} other {# lines}}. The rest hold {known} of GST.",
+          "unknown-do": "Enter the GST total printed on the invoice.",
+          "title": "GST of invoice {number}",
+          "body": "Copy the GST total printed on the invoice. The invoice total is {total}, incl. GST.",
+          "now": "Entered now: {amount}.",
+          "amount": "GST total ({currency})",
+          "amount-help": "As printed on the invoice. Start a credit note with a minus. Type 0 if it shows no GST.",
+          "amount-invalid": "Type the GST as an amount, such as 175.11.",
+          "amount-range": "The GST must be less than the invoice total of {total}, with the same sign.",
+          "reason": "Reason",
+          "reason-help": "Say where the figure comes from. Kept with the invoice. Don't write personal details.",
+          "reason-required": "Write a reason.",
+          "save": "Save GST",
+          "done": "GST of invoice {number} saved",
+          "refused": "The GST was not saved. Check the amount and the reason."
         },
         "kpi": {
           "what": "What is {name}?",
@@ -28224,9 +28252,14 @@
           "choose": "Choose a type"
         },
         "gst": {
-          "label": "Amounts include GST",
-          "on": "The amounts of the file are used as they are.",
-          "off": "Choose the GST column too. We add it to each amount and never work it out."
+          "label": "GST in this file",
+          "included": "Amounts include GST",
+          "included-help": "The amounts are used as they are. If the file has a GST column too, choose it above.",
+          "added": "GST is in its own column, on top of the amounts",
+          "added-help": "Choose the GST column above. We add it to each amount and never work it out.",
+          "none": "No GST on this invoice",
+          "none-help": "Choose this only when the invoice shows that the courier charged no GST.",
+          "not-stated": "Without a GST column, the GST stays unknown. After adding the invoice, enter the GST total printed on it."
         },
         "missing": {
           "title": "Before the invoice can be checked",
@@ -28286,7 +28319,7 @@
           "amount-required": "the amount is missing",
           "amount-invalid": "the amount is not an amount",
           "gst-required": "the GST is missing",
-          "gst-invalid": "the GST is not an amount",
+          "gst-invalid": "the GST is not an amount, or does not fit its amount",
           "reference-invalid": "the reference is missing or cannot be read",
           "kind-unknown": "the type of charge has no match",
           "date-invalid": "the date does not fit the chosen order",

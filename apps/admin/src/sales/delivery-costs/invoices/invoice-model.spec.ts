@@ -6,6 +6,8 @@ import {
   missingOf,
   totalMinorOf,
   withGst,
+  GST_CHOICES,
+  gstNotStated,
   withRole,
 } from './add-model.ts';
 import { FILE, KINDS, invoice, line } from './invoice.fixture.ts';
@@ -16,6 +18,7 @@ import {
   daysOf,
   estimateMissing,
   lineDifference,
+  gstFits,
   problemOf,
   rowsOf,
   statusOf,
@@ -78,6 +81,21 @@ describe('the state of an invoice and its lines', () => {
     expect(daysOf(null, 'Australia/Brisbane')).toBeNull();
   });
 
+  it('takes a GST of zero, or less than the total and the same way round', () => {
+    expect(['0', '10', '1099', '1100', '-1'].map((gst) => gstFits(gst, '1100'))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(['-100', '100', '-1100'].map((gst) => gstFits(gst, '-1100'))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
   it('names why a change was refused, and the rows of it', () => {
     const failure = (code: string, status = 409) => ({ status, code });
     expect(problemOf(failure('shipping.courier-invoice-conflict'))).toBe('changed');
@@ -111,6 +129,7 @@ describe('the mapping of a file', () => {
       },
       dateFormat: null,
       amountsIncludeGst: true,
+      noGst: false,
       kindWords: [],
     });
   });
@@ -123,7 +142,7 @@ describe('the mapping of a file', () => {
 
   it('needs the date order, the GST column and a type for every word', () => {
     const answer = { ...FILE, kinds: KINDS };
-    const asked = withGst(withRole(withRole(chosen, 4, 'date'), 1, 'kind'), false);
+    const asked = withGst(withRole(withRole(chosen, 4, 'date'), 1, 'kind'), 'added');
     expect(missingOf(asked, answer)).toEqual(['gst', 'date-format', 'kinds']);
     const full = {
       ...withRole(asked, 5, 'gst'),
@@ -140,8 +159,19 @@ describe('the mapping of a file', () => {
         { word: 'return trip', kind: 'return' },
       ],
     });
-    // GST in the amounts: the API refuses a GST column, so the choice goes.
-    expect(withGst(full, true).roles).not.toHaveProperty('5');
+    // The column may also state the GST inside the amounts; without GST the API refuses it.
+    const inside = withGst(full, 'included');
+    expect(mappingOf(inside, answer)).toMatchObject({
+      columns: { gst: 5 },
+      amountsIncludeGst: true,
+      noGst: false,
+    });
+    expect(gstNotStated(inside)).toBe(false);
+    expect(gstNotStated(chosen)).toBe(true);
+    const none = withGst(full, 'none');
+    expect(none.roles).not.toHaveProperty('5');
+    expect(gstNotStated(none)).toBe(false);
+    expect(mappingOf(none, answer)).toMatchObject({ amountsIncludeGst: false, noGst: true });
   });
 
   it('opens with what was remembered, the type column only while its words still fit', () => {
@@ -150,6 +180,10 @@ describe('the mapping of a file', () => {
       roles: { 0: 'courierReference', 1: 'kind', 2: 'amount' },
       kinds: { 'delivery fee': 'delivery' },
     });
+    for (const gst of GST_CHOICES) {
+      const kept = mappingOf(withGst(withRole(chosen, 5, 'gst'), gst), FILE);
+      expect(draftOf({ ...FILE, layout: kept }).gst).toBe(gst);
+    }
     expect(draftOf({ ...FILE, layout }).roles).toEqual({ 0: 'courierReference', 2: 'amount' });
   });
 });

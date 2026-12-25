@@ -143,7 +143,8 @@ const COLUMN_NAMES = [
 /**
  * Checks a mapping against a file of `columnCount` columns. It needs an amount and at least one of
  * the two references; a date column needs its format; amounts without GST need the file's own GST
- * column, because the platform never works a fleet's GST out by itself.
+ * column, because the platform never works a fleet's GST out by itself. Amounts with GST may have
+ * that column too. `noGst` (absent: false) says the fleet charged none.
  */
 export function parseInvoiceMapping(
   input: unknown,
@@ -196,19 +197,29 @@ export function parseInvoiceMapping(
 
   const amountsIncludeGst = input.amountsIncludeGst;
   if (typeof amountsIncludeGst !== 'boolean') issue('amountsIncludeGst', 'type');
-  else if (!amountsIncludeGst && gst === null) issue('columns.gst', 'required');
-  else if (amountsIncludeGst && gst !== null) issue('columns.gst', 'unexpected');
+  const noGst = input.noGst ?? false;
+  if (typeof noGst !== 'boolean') issue('noGst', 'type');
+  else if (noGst) {
+    if (amountsIncludeGst === true) issue('noGst', 'unexpected');
+    if (gst !== null) issue('columns.gst', 'unexpected');
+  } else if (amountsIncludeGst === false && gst === null) issue('columns.gst', 'required');
 
   const kindWords = parseKindWords(input.kindWords ?? [], issue);
   if (kind === null && kindWords.length > 0) issue('kindWords', 'unexpected');
 
-  if (issues.length > 0 || amount === null || typeof amountsIncludeGst !== 'boolean') {
+  if (
+    issues.length > 0 ||
+    amount === null ||
+    typeof amountsIncludeGst !== 'boolean' ||
+    typeof noGst !== 'boolean'
+  ) {
     return err(issues);
   }
   return ok({
     columns: { amount, courierReference, orderReference, kind, date, gst },
     dateFormat,
     amountsIncludeGst,
+    noGst,
     kindWords,
   });
 }
@@ -251,7 +262,10 @@ export interface CourierInvoiceFileLine {
   readonly kind: CourierChargeKind;
   /** Minor units, GST included; below zero for a credit, which is always an `adjustment`. */
   readonly billedMinor: bigint;
-  /** The GST added from the file's own column; null when the amounts included it. */
+  /**
+   * The GST in `billedMinor`, from the file's own column; zero when the fleet charged none, and null
+   * when the file does not state it. It is never worked out from the amount.
+   */
   readonly gstMinor: bigint | null;
   /** The day of the delivery (`YYYY-MM-DD`), when the file has one. */
   readonly chargedOn: string | null;
@@ -364,6 +378,13 @@ export function parseInvoiceDate(text: string, format: InvoiceDateFormat): strin
 
 /** Ids only: a name, an address or a sentence is not a reference and is never stored as one. */
 const REFERENCE = /^[A-Za-z0-9._:#/-]+$/;
+/** GST goes the same way as its amount, and is less than an amount that includes it. */
+function gstFits(gst: bigint, amount: bigint, included: boolean): boolean {
+  if ((amount > 0n && gst < 0n) || (amount < 0n && gst > 0n)) return false;
+  if (!included || gst === 0n) return true;
+  return amount < 0n ? gst > amount : gst < amount;
+}
+
 const TOTAL_WORD = /^(?:grand |invoice )?total:?$/i;
 
 /**
@@ -377,7 +398,7 @@ export function readInvoiceLines(
   mapping: CourierInvoiceMapping,
   currency: string,
 ): Result<CourierInvoiceFileLines, InvoiceRowsRefusal> {
-  const { columns, dateFormat, amountsIncludeGst } = mapping;
+  const { columns, dateFormat, amountsIncludeGst, noGst } = mapping;
   const kinds = new Map(mapping.kindWords.map(({ word, kind }) => [word, kind]));
   const lines: CourierInvoiceFileLine[] = [];
   const skipped: { rowNumber: number; reason: 'total' | 'blank' }[] = [];
@@ -421,19 +442,18 @@ export function readInvoiceLines(
       }
     }
 
-    let gstMinor: bigint | null = null;
-    if (!amountsIncludeGst) {
-      const gstText = cellOf(row.cells, columns.gst);
-      gstMinor = gstText === '' ? null : parseInvoiceAmount(gstText, currency);
-      if (gstMinor === null) {
-        refuse(gstText === '' ? 'gst-required' : 'gst-invalid');
-        continue;
-      }
-      // GST goes the same way as its amount.
-      if ((amount > 0n && gstMinor < 0n) || (amount < 0n && gstMinor > 0n)) {
+    let gstMinor: bigint | null = noGst ? 0n : null;
+    const gstText = cellOf(row.cells, columns.gst);
+    if (gstText !== '') {
+      gstMinor = parseInvoiceAmount(gstText, currency);
+      if (gstMinor === null || !gstFits(gstMinor, amount, amountsIncludeGst)) {
         refuse('gst-invalid');
         continue;
       }
+    } else if (!amountsIncludeGst && !noGst) {
+      // Without it the amount to pay is not known; inside an amount, a blank is only not stated.
+      refuse('gst-required');
+      continue;
     }
     if (
       (courierReference !== '' && !REFERENCE.test(courierReference)) ||
@@ -457,7 +477,7 @@ export function readInvoiceLines(
       refuse('date-invalid');
       continue;
     }
-    const billedMinor = amount + (gstMinor ?? 0n);
+    const billedMinor = amountsIncludeGst ? amount : amount + (gstMinor ?? 0n);
     beforeGst += amount;
     totalMinor += billedMinor;
     lines.push({
