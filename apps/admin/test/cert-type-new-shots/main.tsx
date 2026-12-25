@@ -185,6 +185,7 @@ const conditions: TypeContent = {
 };
 const live = (waiting: boolean): TypeDetail => ({
   typeId: ID,
+  activeIssuers: 2,
   code: 'halal',
   status: 'active',
   version: 4,

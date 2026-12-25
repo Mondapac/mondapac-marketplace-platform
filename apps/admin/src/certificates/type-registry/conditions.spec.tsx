@@ -88,6 +88,7 @@ const detail = (over: Partial<TypeContent> = {}, type: Partial<TypeDetail> = {})
   status: 'active',
   version: 3,
   published: { revisionNo: 2, createdAt: '2026-11-01T01:00:00.000Z', content: content(over) },
+  activeIssuers: 1,
   pendingRevision: null,
   pendingReactivation: null,
   ...type,

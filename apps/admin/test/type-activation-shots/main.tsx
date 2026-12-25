@@ -27,6 +27,7 @@ const proposal = (self: boolean): TypeProposal => ({
 });
 const type = (over: Partial<TypeDetail>): TypeDetail => ({
   typeId: ID,
+  activeIssuers: 1,
   code: 'biodynamic',
   status: 'proposed',
   version: 1,
@@ -63,7 +64,7 @@ const detail = (body: TypeDetail) => (
     canEdit
     csrfToken="c"
     accountId="me"
-    hasActiveIssuer
+    canViewIssuers
     onlyApprover
     canOpenRule
   />
