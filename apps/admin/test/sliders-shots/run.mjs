@@ -166,6 +166,20 @@ const shots = [
     },
   ],
   ['history', '#editor', (p) => tab(p, 'History')],
+  // Marketing 4.2: the slides are in a campaign that sets when they show.
+  [
+    'campaign-editor',
+    '?campaign=SCHEDULED#editor',
+    (p) => p.getByText('Hidden by campaign').first().waitFor(),
+  ],
+  [
+    'panel-campaign',
+    '?campaign=RUNNING#editor',
+    (p) =>
+      panel(p, LAMB, (d) =>
+        d.getByText('A campaign sets when this slide shows').scrollIntoViewIfNeeded(),
+      ),
+  ],
   ['panel', '#editor', (p) => panel(p, LAMB)],
   ['panel-link', '#editor', (p) => panel(p, 'Fix the link of Fresh from the dairy')],
   [

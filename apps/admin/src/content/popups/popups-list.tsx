@@ -13,6 +13,8 @@ import type {
   PagedListConfig,
 } from '../../shared/paged-list/types.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { HiddenByCampaign } from '../campaign-dates/campaign-notes.tsx';
+import { createContentCampaignsStore } from '../campaign-dates/content-campaigns.ts';
 import { PopupAttentionBadges, PopupStatusBadge } from './popup-labels.tsx';
 import { hasUnknown, usePopupRowTexts } from './popup-row-texts.ts';
 import { shareOf } from './popup-stats.ts';
@@ -154,6 +156,8 @@ export function PopupsList({
     [tl, gates, router, onOpen],
   );
 
+  // The campaigns that decide when the rows drawn show, one read per page; again with the list.
+  const campaigns = useMemo(() => createContentCampaignsStore('POPUP'), [refreshKey]);
   const texts = usePopupRowTexts(zone);
   const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const percent = useMemo(
@@ -193,7 +197,14 @@ export function PopupsList({
             id,
             header,
             corner: true,
-            cell: (row) => <PopupStatusBadge status={row.status} />,
+            cell: (row) => (
+              <span className="flex flex-col items-start gap-1">
+                <PopupStatusBadge status={row.status} />
+                {row.status === 'live' ? (
+                  <HiddenByCampaign store={campaigns} id={row.id} zone={zone} />
+                ) : null}
+              </span>
+            ),
           };
         case 'attention':
           return {
@@ -287,7 +298,7 @@ export function PopupsList({
           };
       }
     },
-    [t, tl, locale, zone, texts, numbers, percent, formatOf],
+    [t, tl, locale, zone, texts, numbers, percent, formatOf, campaigns],
   );
 
   const config: PagedListConfig<PopupRow> = useMemo(

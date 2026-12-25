@@ -3636,6 +3636,34 @@ describe('relay of the storefront showcases', () => {
     }
   });
 
+  it('reads the campaigns of popups, slides or showcases, and refuses a malformed kind or id', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    );
+    const path = 'marketing/admin/content-campaigns';
+    const send = async (query: string) => {
+      const upstream = upstreamOk();
+      const sent = request('GET', `${path}?${query}`);
+      return { answer: await relay(config, sent, path.split('/'), upstream), upstream };
+    };
+    for (const kind of ['POPUP', 'SLIDE', 'SHOWCASE']) {
+      const keep = new URLSearchParams({ kind, ids: ids.join(',') }).toString();
+      const { answer, upstream } = await send(`${keep}&x=1`);
+      expect(answer.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    }
+    for (const query of [
+      `kind=PAGE&ids=${ids[0]}`,
+      `kind=POPUP&ids=${'-'.repeat(36)}`,
+      `kind=POPUP&ids=${[...ids, ids[0]].join(',')}`,
+    ]) {
+      const { answer, upstream } = await send(query);
+      expect(answer.status).toBe(400);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('reads the module numbers of one page with only page, from and to, and refuses a malformed id', async () => {
     const page = '0190a000-0000-7000-8000-000000000001';
     const keep = new URLSearchParams({ page, from: '2026-11-23', to: '2026-12-22' }).toString();
@@ -8140,6 +8168,13 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['DELETE', `marketing/admin/campaign-links/${id}?expectedVersion=1`],
     ['PATCH', `marketing/admin/campaign-partners/${id}`],
     ['DELETE', `marketing/admin/campaign-partners/${id}?expectedVersion=1`],
+    ['GET', `${one}/emails`],
+    ['POST', `${one}/emails`],
+    ['PATCH', `marketing/admin/campaign-emails/${id}`],
+    ['DELETE', `marketing/admin/campaign-emails/${id}?expectedVersion=1`],
+    ...['count', 'sample', 'schedule', 'unschedule', 'approve', 'stop'].map(
+      (step): [string, string] => ['POST', `marketing/admin/campaign-emails/${id}/${step}`],
+    ),
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8166,6 +8201,8 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['GET', 'reporting/admin/campaigns'],
     ['POST', `reporting/admin/campaigns/${id}`],
     ['GET', `marketing/admin/campaign-links/${id}`],
+    ['GET', `marketing/admin/campaign-emails/${id}`],
+    ['POST', `marketing/admin/campaign-emails/${id}/send`],
     // The buyer site's own server calls this one, never the panel.
     ['POST', 'marketing/campaign-links/open'],
     ['POST', 'marketing/admin/campaigns/all/end'],

@@ -18,6 +18,7 @@ export function closingProblem(failure: ApiFailure): string {
   if (failure.code === 'access.denied' || failure.code === 'access.acting-as-refused') {
     return 'denied';
   }
+  if (failure.code === 'store-hours.switched-off') return 'switched-off';
   if (failure.code === 'request.csrf') return 'csrf';
   if (failure.status === 429) return 'throttled';
   if (failure.code !== 'validation.failed') return 'unavailable';

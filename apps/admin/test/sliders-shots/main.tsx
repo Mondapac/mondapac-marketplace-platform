@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { withCampaigns } from '../campaign-dates-data.ts';
 import { SliderEditor } from '../../src/content/sliders/slider-editor.tsx';
 import { SlidersList } from '../../src/content/sliders/sliders-list.tsx';
 import { SliderSchedule } from '../../src/content/sliders/slider-schedule.tsx';
@@ -195,7 +196,7 @@ const STATS = {
   ],
 };
 
-window.fetch = ((input: string, init?: RequestInit) =>
+window.fetch = withCampaigns(((input: string, init?: RequestInit) =>
   Promise.resolve(
     new Response(
       JSON.stringify(
@@ -210,7 +211,7 @@ window.fetch = ((input: string, init?: RequestInit) =>
       ),
       { status: 200 },
     ),
-  )) as typeof fetch;
+  )) as typeof fetch);
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -230,6 +231,7 @@ createRoot(document.getElementById('root')!).render(
       ) : (
         <SliderEditor
           view={view}
+          canOpenCampaigns
           gates={gates}
           csrfToken="c"
           zone="Australia/Brisbane"

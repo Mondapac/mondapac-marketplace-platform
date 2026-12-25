@@ -15,7 +15,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   EXTRA_ADD_MAX,
@@ -78,6 +78,7 @@ export function ExtraCategoriesCard({
 }) {
   const t = useTranslations('sellers.extra-categories');
   const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const [list, setList] = useState(initial);
   const [adding, setAdding] = useState(false);
@@ -231,7 +232,7 @@ export function ExtraCategoriesCard({
                         })}
                     {' · '}
                     {t('added-by', {
-                      when: formatInstant(item.addedAt, locale),
+                      when: instant(item.addedAt),
                       who:
                         item.addedBy === null
                           ? t('someone')

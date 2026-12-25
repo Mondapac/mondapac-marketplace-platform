@@ -1,11 +1,11 @@
 'use client';
 
 import { Badge, Banner, Button, Select, SettingsSection, type BadgeTone } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   EVALUATIONS_PATH,
@@ -81,7 +81,7 @@ export function EvaluationPanel({
   readonly scorecard?: ReactNode;
 }) {
   const t = useTranslations('ai-models.evaluation');
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const [family, setFamily] = useState('');
   const [estimate, setEstimate] = useState<EvaluationEstimate | null>(null);
@@ -564,7 +564,7 @@ export function EvaluationPanel({
                       </p>
                       <p className="break-words text-fg-muted">
                         {t('runs.when', {
-                          when: formatInstant(item.requestedAt, locale),
+                          when: instant(item.requestedAt),
                           amount: dollars(item.estimateMicroUsd),
                         })}
                       </p>

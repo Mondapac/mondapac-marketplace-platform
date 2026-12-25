@@ -43,6 +43,8 @@ export interface LineRows {
   readonly commissionBase: bigint;
   /** The commission row's saving (a line lowered for an exclusive customer); null: none. */
   readonly saved?: bigint | null;
+  /** The part of the commission a reward took off; null: none. */
+  readonly reward?: bigint | null;
 }
 
 export interface LineReversal {
@@ -52,6 +54,8 @@ export interface LineReversal {
   readonly base: bigint;
   /** The part of the saving given back; absent when the row has none. */
   readonly saved?: bigint;
+  /** The part of the reward given back; absent when the row has none. */
+  readonly reward?: bigint;
 }
 
 /**
@@ -72,11 +76,13 @@ export function reverseLine(
   const commission = reversalDelta(rows.commission, before, after, total);
   const base = reversalDelta(rows.commissionBase, before, after, total);
   const saved = rows.saved ?? null;
+  const reward = rows.reward ?? null;
   return {
     sale: reversalDelta(rows.sale, before, after, total),
     commission,
     base: base < commission ? commission : base,
     ...(saved === null ? {} : { saved: reversalDelta(saved, before, after, total) }),
+    ...(reward === null ? {} : { reward: reversalDelta(reward, before, after, total) }),
   };
 }
 
