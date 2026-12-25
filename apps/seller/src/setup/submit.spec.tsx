@@ -299,4 +299,28 @@ describe('refusals', () => {
     review(file);
     expect(screen.queryAllByText('Main business activity')).toHaveLength(0);
   });
+
+  it.each([null, { main: null, extras: [] }])(
+    'marks the activity missing and turns submit off, loaded or not (%j)',
+    (activities) => {
+      const f: MyFile = { ...file, status: 'details-incomplete', missing: ['activity'] };
+      render(
+        wrap(
+          <ReviewSubmit
+            file={f}
+            descriptors={descriptors}
+            csrfToken="csrf-1"
+            activities={activities}
+          />,
+        ),
+      );
+      expect(screen.getByText('Missing')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Finish 1 item first.' }).getAttribute('href')).toBe(
+        '/account-setup/business-activity',
+      );
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+      ).toBe(true);
+    },
+  );
 });

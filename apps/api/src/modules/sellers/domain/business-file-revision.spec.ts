@@ -87,6 +87,7 @@ function completeDraft(f: Fixture, overrides: Partial<SellerFileDraft> = {}): Se
     },
     slug: 'al-noor' as ShopSlug,
     identifier: identifierOf(f.requirements.identifierScheme),
+    activityRequested: true,
     ...overrides,
   };
 }

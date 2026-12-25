@@ -991,6 +991,10 @@
           "body": "You've used all your new applications, so you can't submit again. Contact us if you have questions."
         }
       },
+      "rejection": {
+        "title": "Why it wasn't approved",
+        "note": "Only the account owner can see this."
+      },
       "steps": "Steps",
       "submitted-on": "Submitted on {dateTime}",
       "withdrawn": "Your submission was withdrawn on {date} because Mondapac edited your details. Submit again when you're ready.",
@@ -1019,7 +1023,8 @@
       "intro": "Choose the main thing your business sells. You can add up to {max} more. We check your choice when we review your details, and we may change it.",
       "main": {
         "label": "Main business activity",
-        "placeholder": "Choose one"
+        "placeholder": "Choose one",
+        "required": "Choose your main business activity."
       },
       "extra": {
         "label": "Other activities (optional)",
@@ -1036,7 +1041,7 @@
         "limit-reached": "You can choose up to {max}.",
         "none": "None"
       },
-      "none-available": "No business activities are available yet. You can continue; we will set this when we review your details.",
+      "none-available": "No business activities are available yet, and you need one to submit your application. You can fill in the other steps. Contact us if this doesn't change.",
       "load-error": "We couldn't load the list of activities. Try again in a moment."
     },
     "business": {

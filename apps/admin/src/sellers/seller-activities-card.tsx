@@ -250,7 +250,9 @@ export function SellerActivitiesCard({
               </div>
             )}
             <p className="text-sm text-fg-muted">
-              {t('request-when', { when: instant(asked.requestedAt) })}
+              {t(current.mainActivityId === null ? 'request-when' : 'request-when-assigned', {
+                when: instant(asked.requestedAt),
+              })}
             </p>
             {canEdit && !editing ? (
               <ActionRow>
