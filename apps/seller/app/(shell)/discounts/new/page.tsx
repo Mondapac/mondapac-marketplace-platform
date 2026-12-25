@@ -36,8 +36,8 @@ export default async function NewDiscountPage({
   const gate = await catalogGate(DISCOUNTS_MANAGE);
   return discountsPage(
     gate,
-    ({ session, options, discount, marketId }) => {
-      const zone = zoneOf(options, session.timezone, null);
+    ({ session, zone: ownZone, options, discount, marketId }) => {
+      const zone = zoneOf(options, ownZone, null);
       const now = new Date().toISOString();
       const forGroups = discount !== null && isForGroups(discount);
       const shown = discount === null ? type : typeOfTerms(discount);

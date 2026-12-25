@@ -14,6 +14,7 @@ import {
 import { panelHostFor } from './bff.ts';
 import { isUuid, type catalogGate } from './catalog-page.ts';
 import { panelConfig } from './config.ts';
+import { readSellerZone } from './seller-zone.ts';
 import { SellerShell } from './seller-shell.tsx';
 import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
@@ -22,6 +23,8 @@ const ACTIVE_ID = 's_discounts';
 
 export interface DiscountsPageReads {
   readonly session: SellerSession;
+  /** The zone of the page's times (ADR-0005): the member's own, else the store's. */
+  readonly zone: string | null;
   readonly options: FormOptions;
   /** The discount the address names; null when the page asks for none. */
   readonly discount: DiscountDetail | null;
@@ -77,5 +80,8 @@ export async function discountsPage(
     return catalogStateFor({ kind: 'unavailable' }, ACTIVE_ID, title);
   }
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
-  return shell(render({ session, options: options.body, discount: read?.body ?? null, marketId }));
+  const zone = session.timezone ?? (await readSellerZone());
+  return shell(
+    render({ session, zone, options: options.body, discount: read?.body ?? null, marketId }),
+  );
 }
