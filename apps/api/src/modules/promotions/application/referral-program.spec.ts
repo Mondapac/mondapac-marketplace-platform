@@ -149,6 +149,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
     entries = [];
     p3 = phase3Fakes();
     p3.referralSignals.matches = CLEAR;
+    p3.referralSignals.isFriend = (account) => FRIENDS.some((one) => one === account);
     seesCustomers = true;
     events = 0;
     deps = {
@@ -686,6 +687,37 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(wallet()).toEqual([[REFERRER, 700n]]);
     });
 
+    describe('compared with the other friends of the referrer', () => {
+      beforeEach(async () => {
+        await publish({ maxRewardedPerReferrer: 3 });
+        for (const friend of FRIENDS) await joined(friend);
+      });
+
+      it('holds a friend who shares something with an earlier one, for a person', async () => {
+        expect(await deliver(FRIEND)).toBe('issued');
+        p3.referralSignals.friends.set(FRIEND, { address: 'same', card: 'same' });
+        expect(await deliver(FRIEND_2)).toBe('held');
+        expect(referralOf(FRIEND_2)).toMatchObject({
+          status: 'HELD',
+          holdReasons: ['FRIENDS_SAME_ADDRESS', 'FRIENDS_SAME_CARD'],
+        });
+        expect(wallet()).toEqual([[REFERRER, 700n]]);
+        // A held friend counts too, and what cannot be compared between friends is no doubt.
+        p3.referralSignals.friends.set(FRIEND, { address: 'unknown', phone: 'unknown' });
+        p3.referralSignals.friends.set(FRIEND_2, { phone: 'same' });
+        expect(await deliver(FRIEND_3)).toBe('held');
+        expect(referralOf(FRIEND_3).holdReasons).toEqual(['FRIENDS_SAME_PHONE']);
+      });
+
+      it('compares with nobody who has no order yet, and pays when nothing is shared', async () => {
+        p3.referralSignals.friends.set(FRIEND_2, { card: 'same' });
+        expect(await deliver(FRIEND)).toBe('issued');
+        expect(p3.referralSignals.calls).toBe(1);
+        p3.referralSignals.friends.set(FRIEND, { card: 'unknown' });
+        expect(await deliver(FRIEND_3)).toBe('issued');
+      });
+    });
+
     describe('while the order can still be returned', () => {
       const DAY = 24;
       const sellerOrderOf = (friend: Id<'Account'>) =>
@@ -785,14 +817,15 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         await deliverWithReturns(FRIEND);
         await deliverWithReturns(FRIEND_2);
         pass(7 * DAY);
-        // The first of the two is due first.
-        const looks = [
-          { ...CLEAR, address: 'same' as const },
-          { ...CLEAR, card: 'same' as const },
-        ];
+        const matches = {
+          [orderOf(FRIEND)]: { ...CLEAR, address: 'same' as const },
+          [orderOf(FRIEND_2)]: { ...CLEAR, card: 'same' as const },
+        };
         const compare = jest
           .spyOn(p3.referralSignals, 'compare')
-          .mockImplementation(() => Promise.resolve(looks.shift()!));
+          .mockImplementation((_context, { orderId, otherAccountId }) =>
+            Promise.resolve(otherAccountId === REFERRER ? matches[orderId]! : CLEAR),
+          );
         expect(await decide()).toEqual({ held: 1, rejected: 1 });
         compare.mockRestore();
         expect(referralOf(FRIEND)).toMatchObject({
@@ -1133,6 +1166,22 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(await release(referralId)).toEqual({
         ok: false,
         error: { code: 'promotions.referral-decided' },
+      });
+    });
+
+    it('pays over what two friends share, once a person has seen it', async () => {
+      await publish();
+      await joined(FRIEND_2);
+      await deliver(FRIEND_2);
+      p3.referralSignals.friends.set(FRIEND_2, { card: 'same' });
+      await joined(FRIEND);
+      expect(await deliver(FRIEND)).toBe('held');
+      const { id: referralId } = referralOf(FRIEND);
+      await release(referralId);
+      expect(await work(referralId)).toBe('issued');
+      expect(referralOf(FRIEND)).toMatchObject({
+        status: 'QUALIFIED',
+        lastCheck: { findings: ['FRIENDS_SAME_CARD'] },
       });
     });
 

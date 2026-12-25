@@ -7,8 +7,7 @@ import { FacadeReferralSignals } from './facade-referral-signals';
 
 const context = testCallContext(testMarketContext('ZZ', 'default'), 'system', 'signals-0001');
 const request = {
-  referrerAccountId: 'referrer' as Id<'Account'>,
-  refereeAccountId: 'referee' as Id<'Account'>,
+  otherAccountId: 'referrer' as Id<'Account'>,
   orderId: 'order' as Id<'Order'>,
 };
 const nothing = { address: 'unknown', phone: 'unknown', card: 'unknown' };

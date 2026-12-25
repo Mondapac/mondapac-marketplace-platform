@@ -260,8 +260,12 @@ handled without reading anything.
   promised no first-order discount and gets none in a quote or a redemption (`CustomerAccounts.isNewPerson` on
   identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
   no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
-- **Before a program goes live:** FE-20261225-referral-compare-referred-accounts is decided (several new
-  accounts that share a card or address with each other, not with the referrer, are not noticed).
+- **The friends of one referrer** are compared with each other too, because one person with several new accounts
+  shares nothing with the referrer: the order against the paid orders of the referrer's newest 10 other friends who
+  came to an order, by the same two facade calls (3 at a time, no more after 8 s; `referral-comparison.ts`). Something
+  shared holds the referral (`FRIENDS_SAME_ADDRESS`, `FRIENDS_SAME_PHONE`, `FRIENDS_SAME_CARD`), a doubt a person may
+  overrule: it can be a family. Unknown between friends is no doubt. A friend paid earlier stays paid. Migration
+  `20261225178070_promotions_referral_friends_compared`.
 - How a held referral is decided: "The buyer referral reward and its review" below.
 - Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
@@ -1080,7 +1084,8 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
+**Before a real program goes live**: john decides about referrers who never ordered
+(FE-20261225-referral-inviter-without-orders). For PR 3.4: do not offer a program in test mode
 (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)

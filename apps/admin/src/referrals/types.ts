@@ -112,6 +112,9 @@ export const HOLD_REASONS = [
   'CARD_UNKNOWN',
   'BUDGET_USED',
   'REWARD_UNAVAILABLE',
+  'FRIENDS_SAME_ADDRESS',
+  'FRIENDS_SAME_PHONE',
+  'FRIENDS_SAME_CARD',
 ] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 export type Finding =
@@ -130,6 +133,9 @@ const DOUBTS: readonly Finding[] = [
   'ADDRESS_UNKNOWN',
   'PHONE_UNKNOWN',
   'CARD_UNKNOWN',
+  'FRIENDS_SAME_ADDRESS',
+  'FRIENDS_SAME_PHONE',
+  'FRIENDS_SAME_CARD',
 ];
 export const isBlock = (finding: Finding): boolean => !DOUBTS.includes(finding);
 /** Blocks that somebody can take away: more budget, another promotion, a released payout. */

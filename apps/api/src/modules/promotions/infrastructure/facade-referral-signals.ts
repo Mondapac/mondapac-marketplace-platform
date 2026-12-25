@@ -13,9 +13,8 @@ export class FacadeReferralSignals implements ReferralSignals {
   ) {}
 
   async compare(
-    ...[context, { referrerAccountId, orderId }]: Parameters<ReferralSignals['compare']>
+    ...[context, request]: Parameters<ReferralSignals['compare']>
   ): Promise<ReferralMatches> {
-    const request = { orderId, otherAccountId: referrerAccountId };
     const [contact, card] = await Promise.all([
       answered('ordering', context, this.ordering.compareOrderContact(context, request)),
       answered('payments', context, this.payments.compareOrderCard(context, request)),

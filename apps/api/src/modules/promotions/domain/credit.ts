@@ -66,6 +66,10 @@ export const REFERRAL_HOLD_REASONS = [
   'CARD_UNKNOWN',
   'BUDGET_USED',
   'REWARD_UNAVAILABLE',
+  // Shared with another friend of the same referrer.
+  'FRIENDS_SAME_ADDRESS',
+  'FRIENDS_SAME_PHONE',
+  'FRIENDS_SAME_CARD',
 ] as const;
 export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
 
@@ -91,6 +95,9 @@ const DOUBTS: readonly ReferralFinding[] = [
   'ADDRESS_UNKNOWN',
   'PHONE_UNKNOWN',
   'CARD_UNKNOWN',
+  'FRIENDS_SAME_ADDRESS',
+  'FRIENDS_SAME_PHONE',
+  'FRIENDS_SAME_CARD',
 ];
 export const isReferralBlock = (finding: ReferralFinding): boolean => !DOUBTS.includes(finding);
 
@@ -274,3 +281,19 @@ export function checkReferral(
   if (matches.card === 'unknown') reasons.push('CARD_UNKNOWN');
   return reasons;
 }
+
+/**
+ * What a new customer shares with the referrer's other friends: one person with several accounts, or
+ * a family, so a person looks. What could not be compared says nothing: most friends have too few
+ * orders to tell, and an outage already shows in the comparison with the referrer.
+ */
+export const sharedWithFriends = (
+  matches: readonly ReferralMatches[],
+): readonly ReferralHoldReason[] => {
+  const isShared = (field: keyof ReferralMatches) => matches.some((one) => one[field] === 'same');
+  return [
+    ...(isShared('address') ? (['FRIENDS_SAME_ADDRESS'] as const) : []),
+    ...(isShared('phone') ? (['FRIENDS_SAME_PHONE'] as const) : []),
+    ...(isShared('card') ? (['FRIENDS_SAME_CARD'] as const) : []),
+  ];
+};
