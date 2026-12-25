@@ -81,6 +81,11 @@ export function FriendInviteUnread() {
   const t = useTranslations('invite.friend');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [isTried, setTried] = useState(false);
+  const again = () => {
+    setTried(true);
+    startTransition(() => router.refresh());
+  };
   return (
     <div className="invf">
       <section className="invf-hero" aria-labelledby="invf-h">
@@ -94,11 +99,14 @@ export function FriendInviteUnread() {
             className="btn"
             type="button"
             aria-disabled={pending}
-            onClick={pending ? undefined : () => startTransition(() => router.refresh())}
+            onClick={pending ? undefined : again}
           >
             {t(pending ? 'unread-trying' : 'unread-again')}
           </button>
         </div>
+        <p className="invf-lead" role="status">
+          {isTried && !pending ? t('unread-still') : null}
+        </p>
       </section>
     </div>
   );

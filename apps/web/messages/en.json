@@ -2939,7 +2939,8 @@
       "unread-title": "We can’t open your friend’s invite just now",
       "unread": "Something went wrong on our side. Try the link again in a moment.",
       "unread-again": "Try again",
-      "unread-trying": "One moment…"
+      "unread-trying": "One moment…",
+      "unread-still": "It still does not open. Wait a little, then try again."
     }
   },
   "popup-preview": {

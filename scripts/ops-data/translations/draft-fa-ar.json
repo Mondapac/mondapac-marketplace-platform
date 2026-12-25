@@ -4357,10 +4357,15 @@
       [
         "invite.friend.unread",
         "7ff0003194e0",
-        "مشکلی از سمت ما پیش آمد. کمی بعد دوباره همین لینک را امتحان کنید."
+        "مشکلی از سمت ما پیش آمد. کمی بعد دوباره همین پیوند را امتحان کنید."
       ],
       ["invite.friend.unread-again", "d8b8392e2c54", "تلاش دوباره"],
       ["invite.friend.unread-trying", "7ce83d453683", "یک لحظه…"],
+      [
+        "invite.friend.unread-still",
+        "680de76278e2",
+        "هنوز باز نمی‌شود. کمی صبر کنید و دوباره امتحان کنید."
+      ],
       ["account.invite.loading", "652a65f1d0cc", "در حال دریافت دعوت‌ها…"],
       ["account.invite.failed", "c1e0615843a0", "الان نمی‌توانیم دعوت‌هایتان را نشان دهیم."],
       [
@@ -8596,6 +8601,11 @@
       ["invite.friend.unread", "7ff0003194e0", "حدث خطأ من جانبنا. جرّب الرابط مرة أخرى بعد قليل."],
       ["invite.friend.unread-again", "d8b8392e2c54", "حاول مرة أخرى"],
       ["invite.friend.unread-trying", "7ce83d453683", "لحظة…"],
+      [
+        "invite.friend.unread-still",
+        "680de76278e2",
+        "ما زال لا يفتح. انتظر قليلًا ثم حاول مرة أخرى."
+      ],
       ["account.invite.loading", "652a65f1d0cc", "جارٍ تحميل دعواتك…"],
       ["account.invite.failed", "c1e0615843a0", "لا يمكننا عرض دعواتك الآن."],
       [

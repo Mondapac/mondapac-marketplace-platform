@@ -289,8 +289,15 @@ describe('the page of a friend’s link', () => {
     show(<FriendInviteUnread />);
     expect(screen.getByText(/Try the link again in a moment/)).toBeTruthy();
     expect(screen.queryByText(/no longer valid/)).toBeNull();
+    expect(screen.queryByText(/^It still does not open/)).toBeNull();
     fireEvent.click(await button('Try again'));
     expect(refresh).toHaveBeenCalledTimes(1);
+    // Still on this page after the read: it says so, and can be tried once more.
+    expect((await screen.findByText(/^It still does not open/)).getAttribute('role')).toBe(
+      'status',
+    );
+    fireEvent.click(await button('Try again'));
+    expect(refresh).toHaveBeenCalledTimes(2);
     refresh.mockRestore();
   });
 
