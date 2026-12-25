@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-last-order-counts-cancelled-part",
+  "area": "orders",
+  "title": "Do not count a shop's cancelled part of an order as an order from it",
+  "desc": "ordering.customerSellerStats counts every seller part of a confirmed order, also one that was cancelled while the order went on. That buyer got nothing from the shop, but is no longer a new customer and starts the days of a returning one again.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "before promotions.shopCustomerGroups is switched on in a Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

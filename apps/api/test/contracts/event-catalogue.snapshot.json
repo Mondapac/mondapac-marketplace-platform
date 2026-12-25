@@ -866,6 +866,13 @@
     }
   },
   {
+    "type": "identity.credit-confirmation-requested.v1",
+    "aggregateType": "credit-confirmation-code",
+    "fields": {
+      "codeId": "id"
+    }
+  },
+  {
     "type": "identity.customer-account-registered.v1",
     "aggregateType": "account",
     "fields": {

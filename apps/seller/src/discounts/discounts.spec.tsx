@@ -32,6 +32,8 @@ const row = (n: string, patch: Partial<DiscountRow> = {}): DiscountRow => ({
   name: `Discount ${n}`,
   code: null,
   type: 'CART_DISCOUNT',
+  segmentKind: null,
+  packDate: null,
   status: 'ACTIVE',
   pausedBy: null,
   startsAt: '2026-11-01T00:00:00Z',
@@ -257,11 +259,12 @@ describe('the Discounts list', () => {
   });
 
   it('offers a gift with purchase only where the Market has them on', async () => {
-    call.mockResolvedValue(ok({ gifts: true }));
+    call.mockResolvedValue(ok({ gifts: true, shopCustomerGroups: false, nearExpirySale: false }));
     wrap(<NewDiscount />);
     fireEvent.click(screen.getByRole('button', { name: 'New discount' }));
     const link = await screen.findByRole('link', { name: /^Gift with purchase/ });
     expect(link.getAttribute('href')).toBe('/discounts/new?type=GIFT_WITH_PURCHASE');
+    expect(screen.queryByRole('link', { name: /^(Near-expiry|New customers)/ })).toBeNull();
     expect(call).toHaveBeenCalledWith('GET', 'promotions/seller/form-options');
   });
 });
@@ -299,6 +302,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   usesCount: 312,
   spentMinor: '168040',
   ...patch,
@@ -403,6 +407,38 @@ describe('the page of one discount', () => {
     page(detail({ type: 'SELLER_SALE', productIds: [id('b1')] }), false);
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByText('1 chosen product')).toBeTruthy();
+  });
+
+  it('names a near-expiry sale and a discount for some customers for what they are', () => {
+    page(
+      detail({
+        type: 'FLASH_SALE',
+        code: null,
+        flash: {
+          unitLimit: 12,
+          timeZone: 'UTC',
+          packDate: { kind: 'BEST_BEFORE', date: '2026-12-31' },
+        },
+      }),
+    );
+    expect(screen.getByText('Near-expiry sale')).toBeTruthy();
+    expect(screen.getByText('Best before')).toBeTruthy();
+    expect(screen.getByText('31 Dec 2026')).toBeTruthy();
+    cleanup();
+    page(
+      detail({
+        type: 'CUSTOMER_GROUP',
+        code: null,
+        segment: { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 60 },
+      }),
+    );
+    expect(
+      screen.getByText(
+        '15% off for customers who last ordered from your store 60 days ago or longer.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open Exclusive perks' })).toBeNull();
   });
 
   it('sends an exclusive perk to its own settings page', () => {

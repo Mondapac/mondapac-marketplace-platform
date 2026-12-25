@@ -56,12 +56,27 @@ export class CardPaymentStartedView {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
 }
 
+/** The units of a cart line with a use-by or best-before date to tell the buyer. */
+export class SummaryPackDateView {
+  @ApiProperty({ enum: ['USE_BY', 'BEST_BEFORE'] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+  @ApiProperty({ description: 'How many of the units have this date.' }) units!: number;
+}
+
 /** One cart line's discount in the checkout summary. */
 export class CheckoutSummaryLineView {
   @ApiProperty({ format: 'uuid' }) offerId!: string;
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty({ type: MoneyView, description: 'Off this line; zero when none applies.' })
   discount!: MoneyView;
+  @ApiProperty({
+    type: SummaryPackDateView,
+    nullable: true,
+    description:
+      'The units a near-expiry sale sells, with the date on their pack: show it before Pay. Null ' +
+      'for ordinary stock.',
+  })
+  packDate!: SummaryPackDateView | null;
 }
 
 export class FreeDeliveryView {

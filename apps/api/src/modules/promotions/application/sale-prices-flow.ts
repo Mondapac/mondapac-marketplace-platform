@@ -22,7 +22,7 @@ import { activeSettings } from './market-switch';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
-import { promotionsForCart, quote } from './quote-flow';
+import { isSwitchedOff, promotionsForCart, quote } from './quote-flow';
 
 // The discounted price of a unit before it is in a cart (marketing plan PR 2.5): search, the product
 // card and the product page show it. There is no second engine: each unit is priced by the cart's
@@ -142,7 +142,11 @@ function salePriceOf(
   );
   const amount = unit.price.amount - best.discount;
   return kept && amount > 0n
-    ? { price: money(amount, settings.currency), endsAt: stopsAt(sale, now) }
+    ? {
+        price: money(amount, settings.currency),
+        endsAt: stopsAt(sale, now),
+        packDate: sale.packDate,
+      }
     : null;
 }
 
@@ -276,7 +280,7 @@ export async function saleScopes(
 ): Promise<Result<readonly SaleScope[], PromotionsFailure>> {
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
-  const { currency } = switched.value;
+  const { currency, rules } = switched.value;
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run(
     context.market,
@@ -286,6 +290,7 @@ export async function saleScopes(
       ).filter(
         (record) =>
           isToldAsPrice(record) &&
+          !isSwitchedOff(record, rules) &&
           !record.testMode &&
           record.zones.length === 0 &&
           record.currency === currency,

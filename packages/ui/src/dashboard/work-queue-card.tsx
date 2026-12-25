@@ -48,6 +48,8 @@ export interface WorkQueueCardProps {
   readonly locale: string;
   /** The instant the ages are measured from (the answer's `generatedAt`, or now). */
   readonly now: number;
+  /** The IANA zone of the counted time: this card is also rendered on a server in UTC. */
+  readonly zone: string | null;
   /** "Open work queue (5 queues)": the full page; the "+N more" line links there too. */
   readonly open?: {
     readonly href: string;
@@ -180,6 +182,7 @@ export function WorkQueueCard({
   labels,
   locale,
   now,
+  zone,
   open,
   levelHref,
 }: WorkQueueCardProps) {
@@ -187,7 +190,11 @@ export function WorkQueueCard({
   const summary = summarizeWorkQueue(rows);
   const shown = wide ? summary.urgent : summary.urgent.slice(0, PHONE_ROWS);
   const more = summary.more + (summary.urgent.length - shown.length);
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(now);
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(zone === null ? {} : { timeZone: zone }),
+  }).format(now);
   return (
     <DashboardCard
       id={id}

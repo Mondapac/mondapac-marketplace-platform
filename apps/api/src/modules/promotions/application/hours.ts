@@ -21,6 +21,22 @@ export async function hoursZoneOf(
   return answer === null ? null : (answer.zone ?? settings.timeZone);
 }
 
+/**
+ * The clock the date on a pack is read on (marketing plan PR 2.4): the owner's own, so a sale of a
+ * near-expiry pack cannot run on past the day by naming a zone further west. Null for no date;
+ * `unavailable` when the zone is not known.
+ */
+export async function packZoneOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  owner: Owner,
+  settings: Pick<PromotionsSettings, 'timeZone'>,
+  draft: Pick<PromotionDraft, 'packDate'>,
+): Promise<string | null> {
+  if (draft.packDate === null) return null;
+  return (await hoursZoneOf(deps, context, owner, settings)) ?? 'unavailable';
+}
+
 /** The hours of a draft with their zone; `unavailable` when it has hours and the zone is not known. */
 export async function hoursOf(
   deps: PromotionsDependencies,

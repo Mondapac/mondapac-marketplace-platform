@@ -9,13 +9,17 @@ import {
 } from '@mondapac/ui';
 import { inputOf, minorOf } from '../../price/money.ts';
 import { instantOfZoned, isKnownZone, localOfInstant } from '../../price/zone-time.ts';
-import type {
-  BundleItem,
-  DiscountDetail,
-  DiscountStatus,
-  DiscountTerms,
-  FormOptions,
-  Reward,
+import {
+  typeOfTerms,
+  type BundleItem,
+  type DiscountDetail,
+  type DiscountStatus,
+  type DiscountTerms,
+  type DiscountType,
+  type FormOptions,
+  type PackDateKind,
+  type Reward,
+  type ShownType,
 } from '../types.ts';
 
 // The seller's discount form (marketing plan PR 0.6): what the fields hold as typed, what fails
@@ -24,15 +28,34 @@ import type {
 
 /** What a seller makes here, grouped by what the discount is for. */
 export const FORM_GROUPS = [
-  { goal: 'products', types: ['SELLER_SALE', 'FLASH_SALE'] },
+  { goal: 'products', types: ['SELLER_SALE', 'FLASH_SALE', 'NEAR_EXPIRY_SALE'] },
   { goal: 'more', types: ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'] },
   { goal: 'cart', types: ['CART_DISCOUNT', 'CART_CODE', 'GIFT_WITH_PURCHASE'] },
-  { goal: 'followers', types: ['STORE_FOLLOWER'] },
+  { goal: 'customers', types: ['NEW_CUSTOMERS', 'RETURNING_CUSTOMERS', 'STORE_FOLLOWER'] },
 ] as const;
 export type FormType = (typeof FORM_GROUPS)[number]['types'][number];
 export const FORM_TYPES: readonly FormType[] = FORM_GROUPS.flatMap((group) => [...group.types]);
 export const isFormType = (value: unknown): value is FormType =>
   FORM_TYPES.some((type) => type === value);
+
+/** The API's type of a discount made here. */
+const API_TYPE: Readonly<Partial<Record<FormType, DiscountType>>> = {
+  NEAR_EXPIRY_SALE: 'FLASH_SALE',
+  NEW_CUSTOMERS: 'CUSTOMER_GROUP',
+  RETURNING_CUSTOMERS: 'CUSTOMER_GROUP',
+};
+const apiTypeOf = (type: FormType): DiscountType => API_TYPE[type] ?? (type as DiscountType);
+
+/** Whether the Market has this type switched on; the others need no switch of their own. */
+export const isOffered = (
+  type: ShownType,
+  options: Pick<FormOptions, 'gifts' | 'shopCustomerGroups' | 'nearExpirySale'>,
+): boolean => {
+  if (type === 'GIFT_WITH_PURCHASE') return options.gifts;
+  if (type === 'NEAR_EXPIRY_SALE') return options.nearExpirySale;
+  if (type === 'NEW_CUSTOMERS' || type === 'RETURNING_CUSTOMERS') return options.shopCustomerGroups;
+  return true;
+};
 
 export const MAX_PRODUCTS = 500;
 export const MAX_BUNDLE_ITEMS = 20;
@@ -41,6 +64,8 @@ export const MAX_NAME = 120;
 const MAX_UNITS = 1000;
 /** The most free units of a gift in one order. */
 const MAX_GIFT_UNITS = 10;
+/** The longest time without an order that the API takes. */
+const MAX_DAYS = 3650;
 const MAX_COUNT = 2_000_000_000;
 const CODE = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
 
@@ -67,6 +92,11 @@ export interface DiscountForm {
   readonly cap: string;
   readonly repeats: string;
   readonly unitLimit: string;
+  /** A near-expiry sale: what the pack says, and the day (`2026-10-27`). */
+  readonly packKind: PackDateKind | '';
+  readonly packDate: string;
+  /** Returning customers: the days since their last order from the store. */
+  readonly minDays: string;
   readonly budget: string;
   readonly totalUses: string;
   readonly usesPerCustomer: string;
@@ -95,11 +125,21 @@ const oneOf =
 /** "Spend this much in the store, get this product free". */
 export const isGift = oneOf('GIFT_WITH_PURCHASE');
 /** The discount is on chosen products, so it needs at least one. */
-export const needsProducts = oneOf('SELLER_SALE', 'FLASH_SALE', 'BUY_X_GET_Y', 'MULTI_BUY');
-export const hasHours = (type: FormType): boolean => type !== 'FLASH_SALE';
+export const needsProducts = oneOf(
+  'SELLER_SALE',
+  'FLASH_SALE',
+  'NEAR_EXPIRY_SALE',
+  'BUY_X_GET_Y',
+  'MULTI_BUY',
+);
+/** A number of units, and a real end. */
+export const isFlash = oneOf('FLASH_SALE', 'NEAR_EXPIRY_SALE');
+export const hasHours = (type: FormType): boolean => !isFlash(type);
 export const hasMinSpend = oneOf(
   'CART_DISCOUNT',
   'CART_CODE',
+  'NEW_CUSTOMERS',
+  'RETURNING_CUSTOMERS',
   'STORE_FOLLOWER',
   'GIFT_WITH_PURCHASE',
 );
@@ -108,8 +148,11 @@ export const hasRepeats = oneOf('BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE');
 export const choosesKind = oneOf(
   'SELLER_SALE',
   'FLASH_SALE',
+  'NEAR_EXPIRY_SALE',
   'CART_DISCOUNT',
   'CART_CODE',
+  'NEW_CUSTOMERS',
+  'RETURNING_CUSTOMERS',
   'STORE_FOLLOWER',
 );
 
@@ -123,7 +166,12 @@ export const zoneOf = (
   saved?.flash?.timeZone ??
   (sellerZone !== null && isKnownZone(sellerZone) ? sellerZone : options.timeZone);
 
-export function emptyForm(type: FormType, zone: string, now: string): DiscountForm {
+export function emptyForm(
+  type: FormType,
+  zone: string,
+  now: string,
+  returningDays: number | null = null,
+): DiscountForm {
   return {
     type,
     name: '',
@@ -144,9 +192,12 @@ export function emptyForm(type: FormType, zone: string, now: string): DiscountFo
     cap: '',
     repeats: '',
     unitLimit: '',
+    packKind: '',
+    packDate: '',
+    minDays: type === 'RETURNING_CUSTOMERS' && returningDays !== null ? String(returningDays) : '',
     budget: '',
     totalUses: '',
-    usesPerCustomer: type === 'CART_CODE' ? '1' : '',
+    usesPerCustomer: type === 'CART_CODE' || type === 'RETURNING_CUSTOMERS' ? '1' : '',
     combinable: true,
     startsAt: localOfInstant(now, zone),
     endsAt: '',
@@ -160,10 +211,10 @@ export function emptyForm(type: FormType, zone: string, now: string): DiscountFo
  * know them, it would cover every product of the shop.
  */
 export const canEdit = (discount: {
-  readonly type: string;
+  readonly type: ShownType;
   readonly status: DiscountStatus;
 }): boolean => isFormType(discount.type) && discount.status !== 'REJECTED';
-export const canDuplicate = (discount: { readonly type: string }): boolean =>
+export const canDuplicate = (discount: { readonly type: ShownType }): boolean =>
   isFormType(discount.type);
 
 /** Basis points as the text of a percent field ("12.5"). */
@@ -183,8 +234,9 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
     minor === null || minor === '0' ? '' : inputOf(minor, saved.currency);
   const count = (value: number | null | undefined) => (value == null ? '' : String(value));
   const multi = saved.type === 'MULTI_BUY';
+  const type = typeOfTerms(saved);
   return {
-    type: isFormType(saved.type) ? saved.type : 'SELLER_SALE',
+    type: isFormType(type) ? type : 'SELLER_SALE',
     name: saved.name,
     code: saved.code ?? '',
     kind: multi ? 'PERCENT' : saved.reward.kind,
@@ -205,6 +257,9 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
     cap: money(saved.capMinor),
     repeats: count(saved.maxRepeatsPerOrder),
     unitLimit: count(saved.flash?.unitLimit),
+    packKind: saved.flash?.packDate?.kind ?? '',
+    packDate: saved.flash?.packDate?.date ?? '',
+    minDays: count(saved.segment?.minDaysSinceLastOrder),
     budget: money(saved.budgetMinor),
     totalUses: count(saved.maxTotalUses),
     usesPerCustomer: count(saved.maxUsesPerCustomer),
@@ -215,7 +270,10 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
   };
 }
 
-/** A copy starts from the old values with no code, running from now with no end. */
+/**
+ * A copy starts from the old values with no code, running from now with no end. Other packs have
+ * another date, so that is typed again too.
+ */
 export const duplicateOf = (
   saved: DiscountDetail,
   zone: string,
@@ -225,9 +283,20 @@ export const duplicateOf = (
   ...formOf(saved, zone),
   name: name.slice(0, MAX_NAME),
   code: '',
+  packKind: '',
+  packDate: '',
   startsAt: localOfInstant(now, zone),
   endsAt: '',
 });
+
+/** The last moment of the day on the pack, on the clock of the form: when a sale of it ends. */
+export const endOfPackDay = (date: string): string => (date === '' ? '' : `${date}T23:59`);
+/** `YYYY-MM-DD` of a real day the date field can hold. */
+const isDay = (text: string): boolean => {
+  const day = /^20\d{2}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : null;
+  // A day that no month has (30 February) reads as another one, or as none.
+  return day !== null && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
+};
 
 const wholeNumber = (text: string, max: number): number | null => {
   const typed = text.trim();
@@ -344,7 +413,11 @@ export function problemsOf(
       problems.bundleQuantity = 'units';
     }
   } else if (needsProducts(type) && form.productIds.length === 0) problems.productIds = 'products';
-  if (type === 'FLASH_SALE') count('unitLimit', true);
+  if (isFlash(type)) count('unitLimit', true);
+  if (type === 'RETURNING_CUSTOMERS') {
+    if (form.minDays.trim() === '') problems.minDays = 'required';
+    else if (wholeNumber(form.minDays, MAX_DAYS) === null) problems.minDays = 'days';
+  }
 
   amount('minSpend', isGift(type));
   amount('maxPerOrder', false);
@@ -367,10 +440,20 @@ export function problemsOf(
   if (form.startsAt === '') problems.startsAt = 'required';
   else if (starts === null) problems.startsAt = 'date';
   if (form.endsAt === '') {
-    if (type === 'FLASH_SALE') problems.endsAt = 'required';
+    // The end of a near-expiry sale follows the date on the pack: without one, only that is said.
+    if (isFlash(type) && !(type === 'NEAR_EXPIRY_SALE' && form.packDate === '')) {
+      problems.endsAt = 'required';
+    }
   } else if (ends === null) problems.endsAt = 'date';
   else if (starts !== null && Date.parse(ends) <= Date.parse(starts)) {
     problems.endsAt = 'before-start';
+  }
+  if (type === 'NEAR_EXPIRY_SALE') {
+    if (form.packKind === '') problems.packKind = 'pack-kind';
+    if (form.packDate === '') problems.packDate = 'required';
+    else if (!isDay(form.packDate)) problems.packDate = 'day';
+    else if (endOfPackDay(form.packDate) < form.startsAt) problems.packDate = 'pack-date-past';
+    else if (form.endsAt > endOfPackDay(form.packDate)) problems.endsAt ??= 'after-pack-date';
   }
   const hours = hasHours(type) ? weeklyHoursProblem(form.hours) : null;
   if (hours !== null) problems.hours = hours;
@@ -403,6 +486,17 @@ export function requestOf(
     },
     CART_CODE: { code: form.code.trim().toUpperCase() },
     FLASH_SALE: { flash: { unitLimit: count(form.unitLimit), timeZone: zone } },
+    NEAR_EXPIRY_SALE: {
+      flash: {
+        unitLimit: count(form.unitLimit),
+        timeZone: zone,
+        packDate: { kind: form.packKind, date: form.packDate },
+      },
+    },
+    NEW_CUSTOMERS: { segment: { kind: 'SELLER_NEW' } },
+    RETURNING_CUSTOMERS: {
+      segment: { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: count(form.minDays) },
+    },
     GIFT_WITH_PURCHASE: {
       giftProductId: form.giftProductId === '' ? undefined : form.giftProductId,
       getQty: count(form.getQty),
@@ -412,7 +506,7 @@ export function requestOf(
     STORE_FOLLOWER: {},
   }[type];
   return {
-    type,
+    type: apiTypeOf(type),
     name: form.name.trim(),
     funding: 'SELLER',
     ...ofType,
@@ -431,7 +525,8 @@ export function requestOf(
     ...(hasRepeats(type) ? { maxRepeatsPerOrder: count(form.repeats) } : {}),
     budgetMinor: minor(form.budget),
     maxTotalUses: count(form.totalUses),
-    maxUsesPerCustomer: count(form.usesPerCustomer),
+    // Nobody has two first orders.
+    maxUsesPerCustomer: type === 'NEW_CUSTOMERS' ? 1 : count(form.usesPerCustomer),
     combinable: form.combinable,
     startsAt: instant(form.startsAt, saved?.startsAt),
     ...(form.endsAt === '' ? {} : { endsAt: instant(form.endsAt, saved?.endsAt) }),
@@ -454,6 +549,7 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   maxPerOrderMinor: 'maxPerOrder',
   maxRepeatsPerOrder: 'repeats',
   flash: 'unitLimit',
+  segment: 'minDays',
   budgetMinor: 'budget',
   maxTotalUses: 'totalUses',
   maxUsesPerCustomer: 'usesPerCustomer',
@@ -470,26 +566,40 @@ const KNOWN = new Set([
   'exceeds-seller-maximum',
   'below-one-gift',
   'not-sold',
+  'after-pack-date',
 ]);
 
 /** The fields an answer of the API names; `unplaced` when it names one the form does not show. */
 export function problemsFromApi(
   fields: readonly { readonly path: string; readonly code: string }[],
   kind: Reward['kind'],
-): { readonly problems: FormProblems; readonly unplaced: boolean } {
+): {
+  readonly problems: FormProblems;
+  readonly unplaced: boolean;
+  /** The Market has switched this type off since the form was opened. */
+  readonly switchedOff: boolean;
+} {
   const problems: Partial<Record<FormField, string>> = {};
   let unplaced = false;
+  let switchedOff = false;
   for (const { path, code } of fields) {
     const root = path.replace(/^promotion\./u, '').split('.')[0] ?? '';
-    const field = root === 'reward' ? (kind === 'PERCENT' ? 'percent' : 'amount') : FIELD_OF[root];
-    if (field === undefined) unplaced = true;
+    const field = path.includes('flash.packDate')
+      ? 'packDate'
+      : root === 'reward'
+        ? kind === 'PERCENT'
+          ? 'percent'
+          : 'amount'
+        : FIELD_OF[root];
+    if (code === 'unavailable') switchedOff = true;
+    else if (field === undefined) unplaced = true;
     else if (field === 'hours') problems.hours ??= weeklyHoursProblemOf(path, code);
     // Only a gift has a share of the cart to answer an amount with.
     else if (field === 'amount' && code === 'exceeds-seller-maximum')
       problems.amount ??= 'gift-share';
     else problems[field] ??= KNOWN.has(code) ? code : 'value';
   }
-  return { problems, unplaced };
+  return { problems, unplaced, switchedOff };
 }
 
 /** The fields the rule in plain words is made of: while one is wrong there is no summary. */
@@ -503,6 +613,9 @@ const RULE_FIELDS: readonly FormField[] = [
   'bundle',
   'bundleQuantity',
   'unitLimit',
+  'packKind',
+  'packDate',
+  'minDays',
   'hours',
 ];
 
@@ -516,15 +629,16 @@ export function previewTerms(
   const needed = isGift(form.type) ? [...RULE_FIELDS, 'minSpend' as const] : RULE_FIELDS;
   if (needed.some((field) => problems[field] !== undefined)) return null;
   const body = requestOf(form, options, zone, null) as Partial<
-    Omit<DiscountTerms, 'reward' | 'bundleItems' | 'hours'>
+    Omit<DiscountTerms, 'reward' | 'bundleItems' | 'hours' | 'flash'>
   > & {
     readonly reward?: Partial<Reward>;
     readonly groupPriceMinor?: string;
     readonly bundleItems?: readonly BundleItem[];
     readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
+    readonly flash?: Partial<NonNullable<DiscountTerms['flash']>>;
   };
   return {
-    type: form.type,
+    type: apiTypeOf(form.type),
     code: body.code ?? null,
     currency: options.currency,
     reward: {
@@ -548,7 +662,11 @@ export function previewTerms(
     groupQty: body.groupQty ?? null,
     bundleItems: body.bundleItems ?? [],
     maxRepeatsPerOrder: body.maxRepeatsPerOrder ?? null,
-    flash: body.flash ?? null,
+    flash:
+      body.flash === undefined
+        ? null
+        : { unitLimit: 0, timeZone: zone, packDate: null, ...body.flash },
+    segment: body.segment ?? null,
     hours:
       body.hours == null || options.hoursTimeZone === null
         ? null

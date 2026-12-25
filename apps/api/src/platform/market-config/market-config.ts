@@ -590,6 +590,33 @@ const identitySchema = z
       })
       .optional(),
     /**
+     * The buyer's confirmation before spending store credit (marketing 3.1e), with a code to the
+     * account's email under the rules of `emailCode`. A confirmation lasts `lifetimeMinutes` in its
+     * session (a day at most) and must be at most `freshMinutes` old above the wallet's limit;
+     * credit is locked for `lockHours` (two days at least) after the sign-in details changed. Off
+     * or absent: its routes fail closed and no credit can be spent.
+     */
+    creditConfirmation: z
+      .strictObject({
+        enabled: z.boolean(),
+        lifetimeMinutes: z
+          .number()
+          .int()
+          .min(10)
+          .max(24 * 60),
+        freshMinutes: z.number().int().min(1).max(60),
+        lockHours: z
+          .number()
+          .int()
+          .min(48)
+          .max(7 * 24),
+      })
+      .refine((value) => value.freshMinutes <= value.lifetimeMinutes, {
+        message: 'freshMinutes cannot be longer than lifetimeMinutes',
+        path: ['freshMinutes'],
+      })
+      .optional(),
+    /**
      * The `second-factor.account` counter (identity design 6.8, HF2; slice 7b): at most 10 failed
      * codes in a window of at least 24 hours, then a block of at least 24 hours (never 0: the block
      * is the lock), both at most 7 days.
@@ -700,6 +727,13 @@ const identitySchema = z
         code: 'custom',
         message: 'emailCode needs challenges (the code lifetime and attempts)',
         path: ['emailCode'],
+      });
+    }
+    if (identity.creditConfirmation !== undefined && identity.emailCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'creditConfirmation needs emailCode (the code rules)',
+        path: ['creditConfirmation'],
       });
     }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the
@@ -2317,7 +2351,10 @@ const marketSchema = z
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
      * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
-     * purchase may be made and are given; off also stops the ones that exist. `firstOrder`: the first-order discount an admin
+     * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
+     * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
+     * and returning customers, and for its flash sales with a use-by or best-before date; before
+     * `nearExpirySale` goes on, see the items named in the promotions notes. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate
@@ -2356,6 +2393,8 @@ const marketSchema = z
         }),
         gstRulingConfirmed: z.boolean(),
         giftWithPurchase: z.boolean().optional(),
+        shopCustomerGroups: z.boolean().optional(),
+        nearExpirySale: z.boolean().optional(),
         maxActivePromotionsPerSeller: z.number().int().min(1).max(10000),
         batchCodes: z
           .strictObject({

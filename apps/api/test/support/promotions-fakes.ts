@@ -1,3 +1,4 @@
+import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
@@ -766,6 +767,16 @@ export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
   settings: (market) => {
     const own = policy.settings(market);
     return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+  },
+});
+
+/** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
+export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null
+      ? null
+      : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
   },
 });
 
@@ -1570,6 +1581,28 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
       value: this.lastOrder.get(accountId)!,
     } as Known<Temporal.Instant | null>);
   }
+  /** Orders per shop, `account:seller`: a customer without a `shopsRead` entry is unknown. */
+  readonly lastOrderAtShop = new Map<string, Temporal.Instant>();
+  readonly shopsRead = new Set<Id<'Account'>>();
+  readonly shopsAsked: (readonly Id<'Seller'>[])[] = [];
+  lastOrdersWith(
+    _context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Known<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>>> {
+    this.shopsAsked.push(sellerIds);
+    if (this.throws) return Promise.reject(new Error('orders unreachable'));
+    if (this.broken || !this.shopsRead.has(accountId)) return Promise.resolve({ known: false });
+    return Promise.resolve({
+      known: true,
+      value: new Map(
+        sellerIds.map((sellerId) => [
+          sellerId,
+          this.lastOrderAtShop.get(`${accountId}:${sellerId}`) ?? null,
+        ]),
+      ),
+    });
+  }
 }
 
 /** Which goods the categories, brands and collections of a test stand for; `broken` is unknown. */
@@ -2104,6 +2137,14 @@ export class MemoryReferrals implements ReferralRepository {
       [...this.rows.values()].find((r) => r.refereeAccountId === refereeAccountId) ?? null,
     );
   }
+  listAfter(_market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => after === null || r.refereeAccountId > after)
+        .sort((a, b) => (a.refereeAccountId < b.refereeAccountId ? -1 : 1))
+        .slice(0, limit),
+    );
+  }
   insert(_market: MarketContext, record: ReferralRecord) {
     if ([...this.rows.values()].some((r) => r.refereeAccountId === record.refereeAccountId)) {
       return Promise.resolve('duplicate' as const);
@@ -2200,6 +2241,7 @@ export function phase3Fakes() {
     exclusiveCustomers: new FakeExclusiveCustomers(),
     orderFacts,
     payoutAnchors,
+    accountSources: new MemoryAccountSources(),
     referralSignals: new FakeReferralSignals(),
     walletCredit: new FakeWalletCredit(),
     sellerCashbackLedger: new FakeSellerCashbackLedger(),

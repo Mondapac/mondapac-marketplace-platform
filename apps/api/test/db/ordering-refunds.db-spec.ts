@@ -74,6 +74,7 @@ import { RecordRefundLedger } from '../../src/modules/ordering/application/use-c
 import { DeliveredPaidGoodsQuery } from '../../src/modules/ordering/application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from '../../src/modules/ordering/application/use-cases/delivered-seller-order-facts.use-case';
 import type { DeliveredPaidGoodsCursor } from '../../src/modules/ordering/domain/paid-goods';
+import { CustomerAudienceFactsQuery } from '../../src/modules/ordering/application/use-cases/customer-audience-facts.use-case';
 import { CustomerSellerStatsQuery } from '../../src/modules/ordering/application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from '../../src/modules/ordering/application/use-cases/seller-customer-orders.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -4982,6 +4983,53 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           currency,
         },
       ]);
+    });
+
+    it('tells when and what a customer ordered in the last year, once per offer (PR 5.2)', async () => {
+      const account = ids.next<'Account'>();
+      const seller = ids.next<'Seller'>();
+      const first = await paidOrder(seller, true, account);
+      const second = await paidOrder(seller, true, account);
+      // An unpaid order and another customer's do not count.
+      await paidOrder(seller, false, account);
+      await paidOrder(seller, true);
+      const offersOf = async (orderId: string) =>
+        (
+          await sql.query<{ offer_id: string }>(
+            'SELECT offer_id FROM ordering.order_lines WHERE order_id = $1',
+            [orderId],
+          )
+        ).rows.map((line) => line.offer_id);
+      const read = await new CustomerAudienceFactsQuery(gate, deps).execute(system, {
+        accountId: account,
+      });
+      if (!read.ok) throw new Error(read.error.code);
+      expect(read.value.orderedAt).toHaveLength(2);
+      expect(read.value.offers.map((offer) => offer.offerId).sort()).toEqual(
+        [
+          ...new Set([...(await offersOf(first.orderId)), ...(await offersOf(second.orderId))]),
+        ].sort(),
+      );
+      const none = { ok: true, value: { orderedAt: [], offers: [], deliveryQuotes: [] } };
+      // More than a year later the same orders say nothing any more.
+      const later = { ...deps, clock: new FixedClock(T0.add({ hours: 366 * 24 })) };
+      expect(
+        await new CustomerAudienceFactsQuery(gate, later).execute(system, { accountId: account }),
+      ).toEqual(none);
+      const elsewhere = marketOf(TEST_MARKETS.find((other) => other !== code)!);
+      expect(
+        await new CustomerAudienceFactsQuery(gate, deps).execute(
+          testCallContext(elsewhere, 'system'),
+          { accountId: account },
+        ),
+      ).toEqual(none);
+      expect(
+        (
+          await new CustomerAudienceFactsQuery(gate, deps).execute(sellerMember(seller), {
+            accountId: account,
+          })
+        ).ok,
+      ).toBe(false);
     });
 
     it('answers nothing for another Market, and refuses a bad account id', async () => {

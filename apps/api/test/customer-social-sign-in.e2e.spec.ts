@@ -301,6 +301,8 @@ describe('customer social sign-in over HTTP (integration)', () => {
       expect([...fakes.externalIdentities.values()]).toEqual([
         expect.objectContaining({ accountId, subject: 'google-sub-1' }),
       ]);
+      // Store credit is locked after a new way in is connected (marketing 3.1e).
+      expect(fakes.signInChanges.has(accountId)).toBe(true);
 
       const again = await start(code);
       expect(outcomeOf(code, await callback(code, `code=c&state=${again.state}`, again.flow))).toBe(

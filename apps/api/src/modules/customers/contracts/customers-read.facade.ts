@@ -59,6 +59,13 @@ export type OwnFoodPreferencesFailure =
   | { readonly code: 'customers.unavailable' }
   | { readonly code: 'access.unavailable' };
 
+/** The answer of `isGroupMember` and `isOwnGroupMember`. */
+export interface CustomerGroupMembership {
+  readonly member: boolean;
+  /** `rule`: the members follow from conditions on their orders, nobody chose them one by one. */
+  readonly kind: 'manual' | 'rule';
+}
+
 /** What `customers` publishes to other modules about a customer's orders (ids and instants only). */
 export interface CustomersReadFacade {
   /**
@@ -79,7 +86,27 @@ export interface CustomersReadFacade {
   ): Promise<Result<{ readonly lastOrderAt: Temporal.Instant | null }, CustomerLastOrderFailure>>;
 
   /**
-   * Whether the customer is in one of the Market's manual groups (an archived group has no
+   * When the customer last had an order confirmed with each of these sellers (1 to 100); null for a
+   * seller they never ordered from. Rule `system`. `customers.customer-unknown` when their orders
+   * per seller are not known yet: the caller fails closed, and never reads it as "never".
+   */
+  lastOrdersWithSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>, CustomerLastOrderFailure>>;
+
+  /**
+   * The signed-in customer's own answer, as {@link lastOrdersWithSellers}. Rule `own-resources`; a
+   * customer session only. For the server's own decisions at checkout, never shown to the buyer.
+   */
+  ownLastOrdersWithSellers(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>, CustomerLastOrderFailure>>;
+
+  /**
+   * Whether the customer is in one of the Market's groups (an archived group has no
    * members for this answer). Rule `system`. An unknown group is `customers.group-not-found`;
    * a caller that gets any failure fails closed.
    */
@@ -87,10 +114,10 @@ export interface CustomersReadFacade {
     context: CallContext,
     groupId: string,
     accountId: Id<'Account'>,
-  ): Promise<Result<{ readonly member: boolean }, CustomerGroupMembershipFailure>>;
+  ): Promise<Result<CustomerGroupMembership, CustomerGroupMembershipFailure>>;
 
   /**
-   * Whether the signed-in customer is in one of the Market's manual groups, as
+   * Whether the signed-in customer is in one of the Market's groups, as
    * {@link isGroupMember} for their own account. Rule `own-resources`, a customer session only
    * (reviews: is the buyer a team account; promotions: a group discount at the buyer's checkout).
    * Any failure: the caller fails closed. The answer is for the server, never shown to the buyer.
@@ -98,7 +125,7 @@ export interface CustomersReadFacade {
   isOwnGroupMember(
     context: CallContext,
     groupId: string,
-  ): Promise<Result<{ readonly member: boolean }, CustomerGroupMembershipFailure>>;
+  ): Promise<Result<CustomerGroupMembership, CustomerGroupMembershipFailure>>;
 
   /**
    * The seller whose exclusive customer the account is at `at`: the customer joined through the

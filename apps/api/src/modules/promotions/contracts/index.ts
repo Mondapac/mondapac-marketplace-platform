@@ -54,6 +54,9 @@ export {
   type PromotionsFacade,
   type FreeDeliveryTerms,
   type GiftOffer,
+  type LinePackDate,
+  type PackDate,
+  type PackDateKind,
   type GiftState,
   type OfferAudience,
   type OfferRef,
@@ -127,3 +130,10 @@ export {
   type CampaignOffersFailure,
   type PromotionsCampaignFacade,
 } from './promotions-campaign.facade';
+export {
+  PROMOTIONS_REFERRAL_FACADE,
+  REFERRAL_PAGE_LIMIT,
+  type PromotionsReferralFacade,
+  type ReferralReadFailure,
+  type ReferredCustomer,
+} from './promotions-referral.facade';

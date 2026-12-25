@@ -68,6 +68,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
     maxRepeatsPerOrder: null,
     flashUnitLimit: null,
     flashTimeZone: null,
+    packDate: null,
     segmentKind: null,
     segmentMinDays: null,
     segmentGroupId: null,

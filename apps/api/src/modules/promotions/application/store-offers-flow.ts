@@ -7,7 +7,7 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
-import { sellerShareCapBps } from './quote-flow';
+import { isSwitchedOff, sellerShareCapBps } from './quote-flow';
 import {
   isToldAsPrice,
   isUsedUp,
@@ -55,6 +55,7 @@ export async function listStoreOffers(
         (record) =>
           record.code === null &&
           !record.testMode &&
+          !isSwitchedOff(record, settings.rules) &&
           record.currency === settings.currency &&
           record.zones.length === 0 &&
           !namesGoodsGroup(record) &&
@@ -100,7 +101,8 @@ const KINDS: Partial<Record<PromotionRecord['type'], StoreOfferTerms['kind']>> =
 
 /**
  * The words of a seller's own discount, or null when the site may not tell it: it is not the
- * seller's own money, or the buyer already sees it as the price of the product.
+ * seller's own money, or the buyer already sees it as the price of the product. A near-expiry sale
+ * is never told in words: they have no place for the date on the pack.
  */
 function termsOf(
   record: PromotionRecord,
@@ -112,6 +114,7 @@ function termsOf(
     kind === undefined ||
     record.ownerSellerId === null ||
     record.funding !== 'SELLER' ||
+    record.packDate !== null ||
     isToldAsPrice(record)
   ) {
     return null;

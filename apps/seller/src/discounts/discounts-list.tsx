@@ -29,6 +29,7 @@ import {
   editDiscountHref,
   type DiscountCounts,
   type DiscountRow,
+  typeOfRow,
   type DiscountTarget,
 } from './types.ts';
 
@@ -97,8 +98,12 @@ export function DiscountsList({
       });
       return [
         go('view', discountHref(row.id)),
-        ...(canEdit(row) ? [go('edit', editDiscountHref(row.id))] : []),
-        ...(canDuplicate(row) ? [go('duplicate', duplicateDiscountHref(row.id))] : []),
+        ...(canEdit({ type: typeOfRow(row), status: row.status })
+          ? [go('edit', editDiscountHref(row.id))]
+          : []),
+        ...(canDuplicate({ type: typeOfRow(row) })
+          ? [go('duplicate', duplicateDiscountHref(row.id))]
+          : []),
         ...(canPause(row.status) ? [ask('pause')] : []),
         ...(canResume(row.status, row.pausedBy) ? [ask('resume')] : []),
       ];
@@ -139,7 +144,7 @@ export function DiscountsList({
             cell: (row) => <DiscountStatusBadge status={row.status} pausedBy={row.pausedBy} />,
           };
         case 'type':
-          return { id, header, cell: (row) => t(`type.${row.type}`) };
+          return { id, header, cell: (row) => t(`type.${typeOfRow(row)}`) };
         case 'runs':
           return {
             id,

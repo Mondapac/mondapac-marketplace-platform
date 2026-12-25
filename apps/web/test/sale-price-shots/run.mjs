@@ -40,7 +40,15 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
-for (const view of ['cards', 'product', 'cart', 'gift-spend-more', 'gift-earned', 'gift-given']) {
+for (const view of [
+  'cards',
+  'product',
+  'cart',
+  'gift-spend-more',
+  'gift-earned',
+  'gift-given',
+  'near-expiry',
+]) {
   if (process.argv[3] !== undefined && !process.argv[3].split(',').includes(view)) continue;
   for (const [width, dir] of [
     [1280, 'ltr'],

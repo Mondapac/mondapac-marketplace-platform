@@ -23,6 +23,8 @@ export const REFERRAL_REJECT_REASONS = [
   'SAME_PAYMENT',
   'CAP_REACHED',
   'BUDGET_EXHAUSTED',
+  // Someone else brought the buyer: the account has one source (ADR-0065).
+  'OTHER_SOURCE',
 ] as const;
 export type ReferralRejectReason = (typeof REFERRAL_REJECT_REASONS)[number];
 

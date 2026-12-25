@@ -120,6 +120,20 @@ export class PrismaSellerCustomerRepository implements SellerCustomerRepository 
     return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, row.customerCode]));
   }
 
+  async lastOrdersOfAccount(market: MarketContext, accountId: Id<'Account'>) {
+    const rows = await this.prisma.tx(market).customersSellerCustomer.findMany({
+      where: { marketId: market.marketId, accountId, lastOrderAt: { not: null } },
+      select: { sellerId: true, lastOrderAt: true },
+    });
+    return new Map(
+      rows.flatMap((row) =>
+        row.lastOrderAt === null
+          ? []
+          : [[row.sellerId as Id<'Seller'>, toInstant(row.lastOrderAt)] as const],
+      ),
+    );
+  }
+
   async codeTaken(market: MarketContext, sellerId: Id<'Seller'>, code: string) {
     const row = await this.prisma.tx(market).customersSellerCustomer.findFirst({
       where: { marketId: market.marketId, sellerId, customerCode: code },

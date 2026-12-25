@@ -187,6 +187,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       startsAt: T0.subtract(DAY),
       hours: null,
       giftProductId: null,
+      packDate: null,
       endsAt: null,
       testMode: !gstRulingConfirmed,
       specialCampaign: false,

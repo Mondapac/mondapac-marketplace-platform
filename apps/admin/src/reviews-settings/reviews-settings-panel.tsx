@@ -131,6 +131,8 @@ function groupOptionsOf(value: unknown): readonly GroupOption[] | null {
   return items.flatMap((item: unknown) => {
     if (typeof item !== 'object' || item === null) return [];
     const row = item as Record<string, unknown>;
+    // Team accounts are named by hand: a group with conditions would let buyers in.
+    if (row['kind'] === 'rule') return [];
     return typeof row['groupId'] === 'string' && typeof row['name'] === 'string'
       ? [{ groupId: row['groupId'], name: row['name'], archived: row['archived'] === true }]
       : [];

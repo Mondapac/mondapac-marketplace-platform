@@ -1,4 +1,4 @@
-import type { Money } from './types.ts';
+import type { Money, PackDate } from './types.ts';
 
 // The sale of a unit or a card as the API sends it (`sale`, marketing plan PR 2.5): promotions
 // decides what is on sale and whether the earlier price may be struck through. Nothing is worked
@@ -11,6 +11,7 @@ export interface Priced {
   readonly wasPrice?: Money;
   readonly onSpecial?: boolean;
   readonly cartPrice?: Money;
+  readonly packDate?: PackDate;
 }
 
 /** A sale already read from the answer. */
@@ -20,6 +21,8 @@ export interface Sale {
   readonly was: Money | undefined;
   /** True when the units differ in what they cost now: "From". */
   readonly varies: boolean;
+  /** The date on the pack of the units at this price; undefined for ordinary stock. */
+  readonly packDate: PackDate | undefined;
 }
 
 /** The entry with the sale price in place of its price; the entry itself without a usable sale. */
@@ -49,5 +52,6 @@ export function onSale<T extends Priced>(entry: T, sale: Sale | undefined): T {
     ...(was === undefined ? {} : { wasPrice: was }),
     onSpecial: true,
     cartPrice: price,
+    ...(sale.packDate === undefined ? {} : { packDate: sale.packDate }),
   };
 }

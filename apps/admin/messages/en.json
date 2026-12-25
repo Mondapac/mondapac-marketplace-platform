@@ -13512,6 +13512,11 @@
           "never-ordered": "Every customer has ordered",
           "disabled": "No disabled accounts",
           "pending-deletion": "No accounts waiting for deletion"
+        },
+        "group": "No customers in this group",
+        "group-help": {
+          "rule": "Customers appear here when they meet the conditions.",
+          "manual": "Add customers from the Customers list or a customer’s page."
         }
       },
       "select": {
@@ -14033,9 +14038,100 @@
       "new": "New group…",
       "new-title": "New group",
       "rename-title": "Rename group",
+      "edit-title": "Edit group",
       "name": "Name",
       "description": "Description",
       "description-help": "What the group is for. Seen by admins only.",
+      "kind": {
+        "legend": "Who is in the group",
+        "manual": "Added by hand",
+        "manual-help": "You add and remove customers yourself.",
+        "rule": "By conditions",
+        "rule-help": "Whoever meets the conditions is in it, and leaves it when they no longer do.",
+        "note": "You can’t change this after the group is created."
+      },
+      "rule": {
+        "start": "Start from",
+        "start-placeholder": "Choose a starting point",
+        "start-help": "This fills in the conditions below and replaces what is there. You can change every value.",
+        "start-option": {
+          "newcomer": "Newcomer",
+          "bought-once": "Bought once",
+          "loyal": "Loyal",
+          "leaving": "Leaving",
+          "region": "Region",
+          "category": "Category interest"
+        },
+        "start-option-help": {
+          "newcomer": "Starts with: signed up, no order yet.",
+          "bought-once": "Starts with: exactly 1 order, more than 14 days ago.",
+          "loyal": "Starts with: at least 3 orders in the last 90 days.",
+          "leaving": "Starts with: last order more than 60 days ago.",
+          "region": "Starts with: an order delivered to one of the areas you choose.",
+          "category": "Starts with: bought from one of the categories you choose."
+        },
+        "legend": "Conditions",
+        "help": "A customer must meet every condition that is on. Never use a group to guess religion, ethnicity or health.",
+        "page-help": "A customer is in the group while every condition below is met.",
+        "unreadable": "The conditions can’t be read, so no one is in this group now. Edit the group and set them again.",
+        "condition": {
+          "orders": "Number of orders",
+          "recentOrders": "Recent orders",
+          "lastOrder": "Time since the last order",
+          "areas": "Delivery area",
+          "categories": "Bought from a category"
+        },
+        "field": {
+          "ordersMin": "At least",
+          "ordersMax": "At most",
+          "recentMin": "At least this many orders",
+          "recentDays": "In the last (days)",
+          "olderThanDays": "More than this many days ago",
+          "withinDays": "Within this many days",
+          "areaCodes": "Areas",
+          "areaDays": "Delivered there in the last (days)",
+          "categoryIds": "Categories",
+          "categoryDays": "Bought in the last (days)"
+        },
+        "areas-help": "Any one of them is enough. The area is saved from new orders only, so older orders don’t count.",
+        "areas-no-access": "{count, plural, one {# area is chosen} other {# areas are chosen}}. You need access to sellers to change them.",
+        "categories-help": "Any one of them is enough. Categories below them count too.",
+        "error": {
+          "required": "Enter a whole number.",
+          "range": "Enter a whole number from {min, number} to {max, number}.",
+          "below": "This can’t be less than the other number.",
+          "not-more": "This must be more than the other number.",
+          "one-of": "Fill in at least one of the two.",
+          "pick": "Choose at least one.",
+          "none-on": "Turn on at least one condition."
+        },
+        "preview": {
+          "incomplete": "Fill in the conditions to see how many customers meet them.",
+          "loading": "Counting customers…",
+          "count": "{count, plural, =0 {No customer meets} one {# customer meets} other {# customers meet}} these conditions now.",
+          "failed": "The customers could not be counted. You can still save.",
+          "retry": "Count again",
+          "live-some": "A promotion that is live, waiting or paused uses this group. Saving changes who gets it right away.",
+          "live-unknown": "We couldn’t check whether a promotion uses this group. If one does, saving changes who gets it right away."
+        },
+        "summary": {
+          "orders-none": "No order yet",
+          "orders-exactly": "{count, plural, one {Exactly # order} other {Exactly # orders}}",
+          "orders-between": "From {min, number} to {max, number} orders",
+          "orders-min": "{count, plural, one {At least # order} other {At least # orders}}",
+          "orders-max": "{count, plural, one {At most # order} other {At most # orders}}",
+          "recent": "{count, plural, one {At least # order} other {At least # orders}} in the last {days, plural, one {day} other {# days}}",
+          "older": "Last order more than {days, plural, one {# day} other {# days}} ago",
+          "within": "Last order within the last {days, plural, one {day} other {# days}}",
+          "areas": "Order delivered in the last {days, plural, one {day} other {# days}} to: {names}",
+          "categories": "Bought in the last {days, plural, one {day} other {# days}} from: {names}",
+          "unnamed": {
+            "areas": "{count, plural, one {# area} other {# areas}} (names not available)",
+            "categories": "{count, plural, one {# category} other {# categories}} (names not available)"
+          },
+          "and-unnamed": "{list} and {count, number} more"
+        }
+      },
       "optional": "Optional",
       "create": "Create group",
       "save": "Save",
@@ -14046,17 +14142,21 @@
       "restored": "Group {name} restored.",
       "archive-title": "Archive {name}?",
       "archive-body": "The {count, plural, one {# member stays} other {# members stay}} in the group, but no one can be added, and no promotion reaches the group any more. You can restore it later.",
+      "archive-body-rule": "No promotion reaches the group any more. You can restore it later.",
       "archive-confirm": "Archive group",
       "restore-title": "Restore {name}?",
       "restore-body": "Customers can be added again, and promotions that name the group reach its members again.",
+      "restore-body-rule": "Promotions that name the group reach the customers who meet its conditions again.",
       "restore-confirm": "Restore group",
       "archived-badge": "Archived",
       "archived-on": "Archived {date}",
       "archived-name": "{name} (archived)",
       "archived-banner": "This group is archived. Its members stay, but no one can be added. Restore it from More to use it again.",
+      "archived-banner-rule": "This group is archived, so no promotion reaches it. Restore it from More to use it again.",
       "col": {
         "name": "Name",
         "members": "Members",
+        "kind": "Type",
         "description": "Description",
         "created": "Created",
         "archived": "Status",
@@ -14065,6 +14165,7 @@
       "row": {
         "open": "Open",
         "rename": "Rename…",
+        "edit": "Edit…",
         "archive": "Archive…",
         "restore": "Restore…",
         "menu": "Actions for {name}"
@@ -14076,7 +14177,7 @@
       "retry": "Retry",
       "empty": {
         "live": "No groups yet",
-        "live-help": "Make a group, then add customers from the Customers list or a customer’s page.",
+        "live-help": "Make a group with conditions, or make one by hand and add customers from the Customers list or a customer’s page.",
         "archived": "No archived groups"
       },
       "back": "Back to customer groups",
@@ -14092,7 +14193,7 @@
       "show-all": "Show all {count, number}",
       "remove-from": "Remove from {name}",
       "card-title": "Groups",
-      "card-empty": "Not in any group.",
+      "card-empty": "Not in any group made by hand. Groups with conditions aren’t shown here.",
       "add-to": "Add to group…",
       "add-title": "{count, plural, one {Add # customer to a group} other {Add # customers to a group}}",
       "remove-title": "{count, plural, one {Remove # customer from a group} other {Remove # customers from a group}}",
@@ -14111,6 +14212,7 @@
         "pick": "Choose a group.",
         "not-found": "That group no longer exists. Reload the page.",
         "archived": "That group is archived and takes no new members.",
+        "has-rule": "This group has conditions, so its members can’t be changed by hand.",
         "too-large": "Up to {max, number} customers can be changed at once; this list has {total, number}. Narrow it first.",
         "denied": "You don’t have access to change groups.",
         "csrf": "Your session changed. Reload the page and try again.",
@@ -14118,9 +14220,9 @@
         "name-required": "Enter a name.",
         "name-long": "Use up to {max, number} characters.",
         "name-taken": "A group with this name already exists.",
-        "limit": "This Market has the most groups it can hold ({max, number}). Archive one you no longer use.",
+        "limit": "This Market has the most groups of this type it can hold ({max, number}), archived ones included.",
         "conflict": "Another admin changed this group. Reload to see their change.",
-        "invalid": "Check the name and description."
+        "invalid": "Check what you entered and try again."
       },
       "more-chips": "+{count, number}",
       "groups-failed": "The groups could not be loaded."
@@ -29323,9 +29425,10 @@
       },
       "customers-groups": {
         "title": "Customer groups",
-        "about": "Manual groups of customers, for promotions and follow-up.",
+        "about": "Groups of customers, for promotions and follow-up: made by hand, or by conditions on their orders.",
         "good": [
-          "A group is a label for admins: do not put personal details in its name or description."
+          "A group is a label for admins: do not put personal details in its name or description.",
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -29340,9 +29443,10 @@
       },
       "customers-groups-groupId": {
         "title": "Customer group",
-        "about": "One group and its members. Add or remove customers here.",
+        "about": "One group and its members. In a group made by hand you add and remove customers; in a group with conditions you edit the conditions.",
         "good": [
-          "A group is a label for admins: do not put personal details in its name or description."
+          "A group is a label for admins: do not put personal details in its name or description.",
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -30792,7 +30896,8 @@
         "good": [
           "A promotion with a budget stops on its own when the budget is used up. From 80% it is marked “running low” and counted at the top.",
           "New promotion opens a form with a test cart: try the discount there before you save it.",
-          "The codes of a single-use promotion can be downloaded only once, when they are made.",
+          "Unique codes can be downloaded only once, when they are made.",
+          "A code can be for one customer group: turn that on under Who can use it.",
           "Test marks a promotion the platform pays for: it stays in test mode until the GST ruling is in.",
           "A seller can pause its own promotion, but cannot resume one that Mondapac paused.",
           "Promotions are never deleted, because orders keep a record of the discount they got."
@@ -31392,8 +31497,11 @@
           },
           {
             "label": "Codes",
-            "text": "How many single-use codes were made, used and are left.",
-            "points": ["The codes themselves are shown only once, when they are made."],
+            "text": "How many unique codes were made and used, and how many uses are left.",
+            "points": [
+              "The codes themselves are shown only once, when they are made.",
+              "When you generate codes, you say how many orders each code is good for. That cannot be changed later."
+            ],
             "related": []
           },
           {
@@ -34912,7 +35020,7 @@
       "MULTI_BUY": "Multi-buy",
       "BUNDLE": "Bundle",
       "FLASH_SALE": "Flash sale",
-      "BATCH_CODE": "Single-use codes",
+      "BATCH_CODE": "Unique codes",
       "CUSTOMER_GROUP": "Customer group",
       "STORE_FOLLOWER": "Store followers",
       "REFERRAL": "Referral",
@@ -35206,12 +35314,16 @@
       "multi-buy": "{count} for {price}.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
-      "batch-code": "{discount} the cart with a single-use code.",
+      "code-group": "{discount} the cart with the code {code}, only for the customers of one customer group.",
+      "batch-code": "{discount} the cart with one of the unique codes.",
+      "batch-code-group": "{discount} the cart with one of the unique codes, only for the customers of one customer group.",
       "segment": {
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
         "MANUAL_GROUP": "{discount} for the customers of a customer group.",
-        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link."
+        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
+        "SELLER_NEW": "{discount} the customer’s first order from this store.",
+        "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
       },
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
@@ -35234,6 +35346,8 @@
       "pays-seller": "Seller",
       "pays-shared": "Platform {platform}, sellers {sellers}",
       "label": {
+        "USE_BY": "Use by",
+        "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
         "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
@@ -35250,11 +35364,11 @@
       }
     },
     "codes": {
-      "title": "Single-use codes",
+      "title": "Unique codes",
       "loading": "Loading the codes",
       "failed": "The codes could not be loaded.",
       "made": "Made",
-      "used": "Used",
+      "used": "Codes used",
       "left": "Uses left",
       "most": "Most for one promotion",
       "generate": "Generate codes…",
@@ -35262,22 +35376,38 @@
       "full": "This promotion holds as many codes as the market allows.",
       "none": "No codes yet. Generate them and hand them out.",
       "dialog": {
-        "title": "Generate single-use codes",
+        "title": "Generate codes",
         "body": "You get the new codes once, as a CSV file. They cannot be shown again, so keep the file safe.",
         "label": "How many codes",
         "help": "Up to {max, number} now.",
+        "uses": {
+          "label": "Orders per code",
+          "help": "How many orders each code is good for, up to {max, number}."
+        },
+        "per-customer": {
+          "label": "Orders per customer with the same code",
+          "help": "At most the number of orders per code."
+        },
+        "summary": {
+          "one": "{count, plural, one {# code, good} other {# codes, each good}} for one order.",
+          "several": "{count, plural, one {# code, good} other {# codes, each good}} for {uses, number} orders, at most {each, number} by the same customer. That is up to {total, number} orders.",
+          "fixed": "You can’t change this after the codes are made.",
+          "total-limit": "Not all of these orders can get the discount: this promotion stops after {limit, plural, one {# order} other {# orders}}, over all its codes. To allow more, raise “Total uses” in the promotion.",
+          "customer-limit": "Each customer gets the discount on {limit, plural, one {# order} other {# orders}} at most, over all the codes of this promotion. To allow more, raise “Uses per customer” in the promotion."
+        },
         "action": "Generate and download",
         "done": "{count, plural, one {# code was made and downloaded.} other {# codes were made and downloaded.}}",
         "error": {
           "count": "Enter a whole number from 1 to {max, number}.",
-          "too-many": "That is more codes than this promotion can hold. Enter a smaller number."
+          "too-many": "That is more codes than this promotion can hold. Enter a smaller number.",
+          "uses": "Enter a whole number from 1 to {max, number}."
         },
         "problem": {
           "network": "The connection failed. Check the number of codes made on this tab before you try again.",
           "denied": "You do not have permission to do this, or you are signed in as a seller.",
           "disabled": "Promotions were switched off in this market. No code was made.",
           "changed": "This promotion changed while you were looking. Reload to see the latest.",
-          "unavailable": "Single-use codes are not set up in this market yet. No code was made.",
+          "unavailable": "Unique codes are not set up in this market yet. No code was made.",
           "generic": "Something went wrong. Check the number of codes made on this tab before you try again."
         }
       }
@@ -35391,7 +35521,7 @@
         "CART_DISCOUNT": "Money off the cart on its own, with no code.",
         "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
         "GIFT_WITH_PURCHASE": "Spend a set amount at one store and get one of its products free.",
-        "BATCH_CODE": "Many unique codes, each good for one order.",
+        "BATCH_CODE": "Many different codes to hand out, each good for one or more orders.",
         "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
         "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
         "FREE_SHIPPING": "Free or cheaper delivery from a minimum spend.",
@@ -35424,7 +35554,7 @@
         "label": "Code",
         "help": "4 to 32 capital letters, digits or hyphens. Buyers type it in the cart."
       },
-      "batch": "You generate the codes after you create the promotion, on its Codes tab.",
+      "batch": "You generate the codes after you create the promotion, on its Codes tab. There you also say how many orders each code is good for.",
       "discount": "Discount",
       "kind": {
         "label": "Kind of discount"
@@ -35467,6 +35597,10 @@
           "MANUAL_GROUP": "A customer group"
         }
       },
+      "group-only": {
+        "label": "Only for one customer group",
+        "help": "Anyone else who types the code sees “This code does not work”."
+      },
       "group": {
         "label": "Customer group",
         "help": "You manage the groups under Customers.",
@@ -35475,7 +35609,8 @@
         "unknown": "The chosen group",
         "archived": "Archived",
         "members": "{count, plural, one {# customer} other {# customers}}",
-        "no-access": "You need access to customers to choose a group."
+        "no-access": "You need access to customers to choose a group.",
+        "by-conditions": "By conditions"
       },
       "min-spend": "Minimum spend ({currency})",
       "goods": {
@@ -35526,7 +35661,9 @@
         "help": "The sale stops when this many units are sold."
       },
       "total-uses": "Total uses",
+      "total-uses-help-codes": "All the codes of this promotion together.",
       "uses-per-customer": "Uses per customer",
+      "uses-per-customer-help-codes": "All the codes one customer uses, together.",
       "step-up": "A budget above {amount} of platform money asks for a fresh sign-in code when you save.",
       "combine": {
         "label": "Combine with other discounts",
@@ -35950,7 +36087,7 @@
       },
       "help": {
         "CART_CODE": "A word such as SPRING15 that anyone, or one customer group, can type in the cart.",
-        "BATCH_CODE": "Codes to print or hand out, each for one or more uses. You also give coupons to single customers from this kind."
+        "BATCH_CODE": "Unique codes to print or hand out, each good for one or more orders. You also give coupons to single customers from this kind."
       }
     },
     "cancel": {

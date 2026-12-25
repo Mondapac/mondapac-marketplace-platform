@@ -95,10 +95,16 @@ describe('step-up action keys contract (BUG-049)', () => {
     (panel) => {
       const unnamed = graphs
         .get('api')!
-        .actions.filter((action) => (action.audience === 'admin' ? 'admin' : 'seller') === panel)
+        .actions.filter((action) => (action.audience ?? 'seller') === panel)
         .map((action) => action.key)
         .filter((key) => !panelNames(panel, key));
       expect(unnamed).toEqual([]);
     },
   );
+
+  // A buyer action has no two-step dialog: the store asks for an emailed code in its own words.
+  it('the only customer action is spending store credit (marketing 3.1e)', () => {
+    const customer = graphs.get('api')!.actions.filter((action) => action.audience === 'customer');
+    expect(customer.map((action) => action.key)).toEqual(['wallet.credit.spend']);
+  });
 });

@@ -193,6 +193,10 @@ promotion data; nothing is hardcoded.
   customer who has never ordered (asked of `CustomerOrderHistory`; unknown refuses). Own code, repeat referral,
   prior orders and unreadable history all answer `promotions.referral-not-eligible` (409); an unknown or
   malformed code answers `promotions.not-found`, so the answer does not reveal which codes exist.
+  Marketing plan PR 3.2 (ADR-0065): the buyer's one source is read before the code and claimed from
+  `marketing` before the referral is written; a buyer brought by a shop's invite is not eligible, and
+  `promotions.unavailable` when the source cannot be asked. The source is read again before the reward: a
+  referrer who is not the source is `REJECTED`, `OTHER_SOURCE`.
   After the referred customer's qualifying seller order is delivered (`ordering.seller-order-delivered.v1`,
   handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`: same household,
   same payment; unknown leaves the referral pending until it expires), then the per-referrer cap and the
@@ -810,7 +814,7 @@ of the offer, for a seller's own discount only (see "Offers page" below).
 ## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
 
 Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
-platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
+platform's money, so no Market pays them before `gstRulingConfirmed`.
 
 - **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
   `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
@@ -830,15 +834,22 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+  Since marketing plan PR 5.2 a group may have conditions instead of members added by hand; nothing
+  changes here (docs/modules/customers/notes.md, "Groups with conditions").
 - **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
   reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
   and the worker up together and leave no older node running.
 - **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
   group code's discount to everybody. Create no group code and no code for several uses until every
   API and worker node runs this version. Before going back to the earlier version, pause those codes
-  first. `down.sql` refuses while any of them exists.
-- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
-  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
+  first. `down.sql` refuses while any of them exists. The panel sends the new fields with every batch, so
+  release the admin panel after the API and the workers, and take it back before them.
+- **In the admin panel** (2026-12-25). The form of a discount code and of unique codes has the switch "Only
+  for one customer group" under Who can use it; turned off, no `segment` is sent and the code is for
+  everybody. The test cart then asks whether its customer is in the group. "Generate codes" asks for the
+  codes, the orders per code and, above one order, the orders per customer with the same code. It says in
+  words what they allow, and when the promotion's own `maxTotalUses` or `maxUsesPerCustomer` is tighter
+  (the total counts the codes made before). What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts codes, not uses.
 
 ## Personal coupons (marketing phase 1, PR 1.2, 2026-12-25)
 
@@ -1285,3 +1296,54 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
 - Everything stays behind the Market switch: with promotions off the page lists special prices only.
 - The page is described in docs/modules/search/search.md "Offers page" and
   docs/modules/storefront/storefront.md "Offers page".
+
+## New or returning customers of a store, and the near-expiry sale (marketing plan PR 2.4, 2026-12-25)
+
+Migration `20261225167000_promotions_shop_customers_near_expiry` (two segment kinds, columns
+`pack_date_kind` and `pack_date`, CHECKs). **Two switches of their own,** both absent (off) in
+Australia: Market config `promotions.shopCustomerGroups` and `promotions.nearExpirySale`. Off, the
+form does not offer the type, nobody can make one, a stored one gives nothing and nothing is asked
+about the customer.
+
+**New and returning customers.** Two more segments of `CUSTOMER_GROUP`, for sellers only and paid by
+the seller.
+
+- `SELLER_NEW`: the customer never had an order confirmed in this store. An order in another store
+  does not count. Always one use per customer.
+- `SELLER_RETURNING`: the last confirmed order in this store is at least `segmentMinDays` old. The form
+  starts with the Market's `customerGroupReturningDays` and one use per customer.
+- The fact is `ownLastOrdersWithSellers` of the customers facade, read from `customers.seller_customers`, once
+  per quote, for the sellers that have such a discount and only for a signed-in customer. While the
+  read model is behind the customer's newest order the answer is "unknown" and the discount is not
+  given: fail closed, never a guess.
+- The buyer sees the amount off at checkout. Cards and store pages never show it, because the price is
+  not everyone's.
+
+**Near-expiry sale.** A seller's `FLASH_SALE` with `flash.packDate` (`USE_BY` or `BEST_BEFORE`, and the
+day). Code: `domain/pack-date.ts`.
+
+- Chosen products and a number of units, as every flash sale. The sale ends by the end of the day on the
+  pack, on the clock of the sale. One sale has one date.
+- The date cannot be changed after creation (use case, and no UPDATE grant): buyers were told it.
+- It is on the seller's own clock (`packZoneOf`): another `flash.timeZone` is refused, because a zone
+  further west would sell food past its use-by day.
+- **The buyer sees the date with the sale price**: on cards, showcases and the product page
+  (`sale.packDate` of the search reads) and on the line in the signed-in cart and at checkout
+  (`lines[].packDate` of the summary, with how many of the units have it). Cards and the product page show no sale whose
+  date it cannot read. The shopping assistant has no place for the date, so it tells the ordinary price
+  (`FE-20261225-assistant-near-expiry-price`).
+- **Before the switch goes on:** `FE-20261225-pack-date-checked-at-pay` (Pay compares only the total, so
+  a sale of the same amount with another date can take over between the summary and Pay),
+  `FE-20261225-pack-date-on-order` (the order and the packing page do not keep the date),
+  `FE-20261225-near-expiry-delivery-after-date` (an order can arrive after it) and
+  `FE-20261225-pack-date-in-guest-cart`.
+
+**Known limits.** A new account gets the first-order discount again
+(`FE-20261225-first-shop-order-new-account`). Until the read models have caught up with a customer's
+first paid order, a second one can still count as new or returning; the uses per customer, counted at
+redemption under the lock, bound it, and a returning discount without that limit is the seller's choice.
+Before `shopCustomerGroups` goes on: `FE-20261225-last-order-counts-cancelled-part`. The admin's test cart does not know the two segments.
+
+**Deploy and roll back.** Switch on only when every API and worker node runs this version, API before
+panels and site: an older node skips the two segments but would sell a near-expiry sale without its
+date. To go back, switch both off or pause them, roll back the code only and keep the migration.

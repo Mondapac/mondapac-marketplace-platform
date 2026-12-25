@@ -804,6 +804,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         offerId: OFFER_1,
         variantId: VARIANT,
         discount: money(100n, currency),
+        packDate: null,
       });
       // The cart's total without the discount is refused with the new total, as before ...
       expect(await pay({ expectedTotal: { amount: TOTAL.toString(), currency } })).toEqual(
@@ -816,6 +817,19 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(paid.ok).toBe(true);
       if (!paid.ok) return;
       expect(paid.value.total).toEqual(money(TOTAL - 100n, currency));
+    });
+
+    it('says the date on the pack of the units a near-expiry sale sells, before Pay (PR 2.4)', async () => {
+      const packDate = { kind: 'USE_BY', date: '2026-12-31' } as const;
+      promotions.packDate = (l) =>
+        l.productId === (OFFER_1 as string) ? { units: 1, packDate } : null;
+
+      const summary = await summarise();
+
+      if (!summary.ok) throw new Error('no summary');
+      expect(
+        summary.value.lines.filter((l) => l.packDate !== null).map((l) => [l.offerId, l.packDate]),
+      ).toEqual([[OFFER_1, { ...packDate, units: 1 }]]);
     });
 
     describe('free delivery progress', () => {

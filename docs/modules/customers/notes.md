@@ -891,7 +891,9 @@ card, the storefront's invite banner and the admin list's screens follow in the 
 - **The claim**: the storefront resolves a token anonymously to the store's address only
   (`GET customers/store-invitations/:token`). After sign-up and email verification the signed-in
   customer claims it (`POST customers/me/store-invitation`). New sign-ups only: signed up within
-  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet. Then the
+  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet.
+  Since marketing plan PR 3.2 the buyer's one source is claimed from `marketing` first (ADR-0065,
+  `ACCOUNT_SOURCE_REGISTRY`): a buyer a friend's code brought is not eligible either. Then the
   store is followed for the customer (best effort, after the commit) and
   `customers.seller-attribution-changed.v1` marks the customer `exclusive` in the seller's
   customers read model (new view `referred`, filter `exclusive`).
@@ -1078,8 +1080,77 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
   `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
 
+## A customer's last order per store (marketing plan PR 2.4, 2026-12-25)
+
+Facade reads `ownLastOrdersWithSellers` (a signed-in customer) and `lastOrdersWithSellers` (the payment
+flow): for 1 to 100 sellers, when this account last had an order confirmed there, or null for never.
+It reads `customers.seller_customers`. "Never" is only said when it is known: without a directory row,
+or while the newest order of the customer is not in the per-seller rows yet, the answer is
+`customers.customer-unknown` and promotions gives no discount for it. When both read models are behind,
+a just confirmed first order still reads as "never".
+
 ## Invite customers in the seller menu (seller panel upgrade PR 0.5, 2026-12-24)
 
 The page moved from Settings to the menu group Marketing: `/invite-customers`, for
 `customers.seller-invite-link.manage` as before. `/settings/invite-customers` redirects to it. The
 group is described in docs/modules/promotions/notes.md.
+
+## Groups with conditions: the audience library (marketing plan PR 5.2, 25 Dec 2026)
+
+- **One library.** `customers.customer_groups` holds both kinds. `manual`: members are added by hand,
+  as in phase 2a. `rule`: whoever meets the conditions in `rule` (JSON, a CHECK ties it to the kind)
+  is in the group now. The kind never changes. Discounts and coupons already name a group through
+  `MANUAL_GROUP`; `isGroupMember` and `isOwnGroupMember` answer for both kinds, so `promotions` did
+  not change and stays the only place that computes a discount. `customers/admin/list` with
+  `filters.group`, its select-all and its export work for both.
+- **Conditions** (`domain/customer-group-rule.ts`, a closed document, all joined by AND, at least
+  one): paid orders ever, orders in the last days, time since the last order, delivery area, goods
+  category (categories below it included). At most 50 groups with conditions per Market, archived
+  ones included, because each is counted live.
+- **RED LINE.** Religion, ethnicity and health are never guessed. There is no condition on food
+  preferences, culture, language, allergens or certifications, the API refuses any unknown key, and
+  no such key may be added. The panel says so where the conditions are chosen.
+- **The limit of that list (Hassan).** It blocks a religion field, not a stand-in for one: a category
+  named after a diet or an occasion, or an area drawn around one neighbourhood, could still act as a
+  proxy. The owner approved category and delivery area as conditions with the marketing plan (24 Dec
+  2026, section 12); using them to guess religion, ethnicity or health is not allowed, and the audit
+  can show it: every rule stays in `customer_group_rules` (insert only) under the group version that
+  set it, with its areas. Before a category named after a religion, an origin, a diet or a health
+  need is created, build `FE-20261225-category-not-for-audiences`.
+- **Before saving:** `POST customers/admin/groups/preview` answers how many active customers meet
+  the conditions, and for a saved group whether a live, waiting or paused promotion names it
+  (`liveSegmentUse`). A number only, writes nothing, same keys as making a group.
+- **Counts on the list.** `GET customers/admin/groups` answers `memberCount: null` for a group with
+  conditions; only the Groups page asks for the live ones with `counts=live` (measured by Mojtaba on
+  100,000 customers: 50 groups in 3 to 4 seconds; 5,000 customers: under 0.2 seconds).
+- **Where the facts come from.** `customer_order_stats` as before, plus two small tables written by
+  the same sync: `customer_recent_orders` (the last 20 paid instants) and `customer_order_marks`
+  (the last paid order per area and per category). `ordering`, `shipping` and `catalog` are asked
+  through their facades. When one does not answer, the directory row and the order totals are still
+  written (a new buyer must not stay "never ordered") and the event is tried again for the facts. The
+  nightly reconcile goes on past a customer that fails and reports `failed`.
+- **What an admin should know.**
+  - The facts follow a paid order by seconds. A "Newcomer" discount can therefore be used twice in
+    that gap: the promotion's limit per customer is the control, not the group.
+  - The area is known only for orders synced within about a day of payment (the delivery quote is
+    asked while it is fresh), so orders from before this release have no area.
+  - A fully refunded order still counts as an order.
+  - Marks are kept for a year (the longest a condition can ask; the nightly run drops older ones)
+    and stay when the product or its
+    category later goes offline.
+  - A stored rule that this version cannot read matches nobody, never everybody.
+- **Members are not changed by hand** in a group with conditions: `customers.group-has-rule` (409).
+  The panel leaves such groups out of "Add to group…" and "Remove from group…", and out of the
+  reviews Team group, whose members are team accounts; `reviews` itself trusts only a `manual` group
+  (the membership answers carry `kind`).
+- **Export.** The audit row of a Customers export names the group the list was narrowed to.
+- **Erasure.** Both fact tables cascade from the customer's directory row.
+- **Privacy notice.** It must say that the delivery area and the categories of orders are kept for a
+  year for offers (with the texts of PR 5.1 or 5.3, before the first group with one is used).
+- **Deploy.** An older API node shows a group with conditions as a manual one with no members, and its
+  discount reaches nobody. Keep the mixed time short.
+- Not built (register): `FE-20261225-audience-groups-in-popups`,
+  `FE-20261225-rule-groups-on-customer-page`, `FE-20261225-audience-member-pages`,
+  `FE-20261225-category-not-for-audiences`, `FE-20261225-reconcile-resume-cursor`,
+  `FE-20261225-group-discount-needs-limit`. Consent, the
+  weekly limit, quiet hours and the hold-out of campaign mail are PR 5.3.

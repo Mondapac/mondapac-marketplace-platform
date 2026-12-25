@@ -875,7 +875,7 @@ describe('role editor over HTTP (integration, slice 10)', () => {
       [
         ...(await fakes.grantReader.grantsOf(marketOf(code), [account])).get(account)!.storedKeys,
       ].sort();
-    const confirm = (headers: Record<string, string>, body: unknown = { revision: 1 }) =>
+    const confirm = (headers: Record<string, string>, body: unknown = { revision: 2 }) =>
       call('post', code, 'seller', 'team-access-update', headers, body);
     const view = (headers: Record<string, string>) =>
       call('get', code, 'seller', 'team-access-update', headers);
@@ -895,11 +895,12 @@ describe('role editor over HTTP (integration, slice 10)', () => {
       const body = pending.body as {
         pending: { revision: number; roles: { seedCode: string; members: number }[] };
       };
-      expect(body.pending.revision).toBe(1);
+      expect(body.pending.revision).toBe(2);
       expect(body.pending.roles.map((r) => [r.seedCode, r.members]).sort()).toEqual([
         ['bookkeeper', 0],
         ['catalogue-stock', 0],
         ['customer-service', 0],
+        ['order-fulfilment', 0],
         ['store-manager', 1],
       ]);
       expect(body.pending.roles).toContainEqual({
@@ -931,14 +932,14 @@ describe('role editor over HTTP (integration, slice 10)', () => {
           targetId: SELLER_ID,
           marketId: code,
           before: { revision: 0 },
-          after: { revision: 1 },
+          after: { revision: 2 },
         }),
       ]);
       expect(fakes.teamAccessSteps).toEqual([
         {
           marketId: code,
           sellerId: SELLER_ID,
-          revision: 1,
+          revision: 2,
           confirmedBy: OWNER,
           reachedAt: START,
         },
@@ -1011,11 +1012,15 @@ describe('role editor over HTTP (integration, slice 10)', () => {
       await seeded(code);
       const owner = sessionOf(code, OWNER, 'seller');
 
-      const newer = await confirm(owner, { revision: 2 });
-      expect([newer.status, (newer.body as { code: string }).code]).toEqual([
-        409,
-        'team-access.changed',
-      ]);
+      // Newer than the seed, and the list of an older build that a newer revision has joined.
+      for (const revision of [3, 1]) {
+        const other = await confirm(owner, { revision });
+        expect([revision, other.status, (other.body as { code: string }).code]).toEqual([
+          revision,
+          409,
+          'team-access.changed',
+        ]);
+      }
       for (const body of [{}, { revision: 0 }, { revision: '1' }, { revision: 1, sellerId: 'x' }]) {
         const refused = await confirm(owner, body);
         expect([body, refused.status, (refused.body as { code: string }).code]).toEqual([
