@@ -367,7 +367,9 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   one stays private until it is added there; `coverage` counts every kind, but the publish gate
   (`evaluateGate`) counts only `site` and `email`, so a new kind needs its own check there or a language
   can be published without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
-  `packages/translation-kit/src/manifest.ts`;
+  `packages/translation-kit/src/manifest.ts`, and one that does not must be left out of `planKeySync`,
+  as `page` is, or the next release turns it obsolete, and needs a sync of its own (`planPageSync` handles
+  only `page`);
   and the relay's shape of `area` takes no capital letter, which some panel areas have.
 - **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
   the text was judged against. A sync waits for it, and a save that comes after a sync answers
