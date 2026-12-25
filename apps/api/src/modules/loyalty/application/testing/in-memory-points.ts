@@ -46,6 +46,10 @@ export class InMemoryPoints implements PointsRepository {
     return Promise.resolve(this.accounts.get(accountId) ?? null);
   }
 
+  findAccount(_market: MarketContext, accountId: Id<'Account'>) {
+    return Promise.resolve(this.accounts.get(accountId) ?? null);
+  }
+
   saveMovement(_market: MarketContext, account: PointsAccount, entries: readonly PointEntry[]) {
     this.accounts.set(account.accountId, account);
     this.entries.push(...entries);

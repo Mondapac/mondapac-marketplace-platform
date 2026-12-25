@@ -222,7 +222,7 @@ export type BuyerLevel =
       readonly planRef: PlanRef;
       /** When the plan ends if nothing else happens; null for no end. */
       readonly until: Temporal.Instant | null;
-      /** Why: bought (`pass`), given (`admin`, `invite`), reached (`orders`) or the `default` plan. */
+      /** Why: bought (`pass`), taken with `points`, given (`admin`, `invite`), reached (`orders`) or the `default` plan. */
       readonly source: SourceKind | 'default';
       readonly progress: LevelProgress;
     }

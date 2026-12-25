@@ -99,13 +99,13 @@ routes, each guarded by `@RequiresStepUp` and spent once by its use case in the 
 (`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
 the write):
 
-| Action key | Route | Use case |
-|---|---|---|
-| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
-| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
-| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
-| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
-| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+| Action key                                | Route                                                                                    | Use case                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- |
+| `identity.admin-team.invite`              | `POST identity/admin/invitations` (also a sensitive role's proposal)                     | `InviteAdmin`                    |
+| `identity.admin-team.change-role`         | `POST identity/admin/accounts/:id/role`                                                  | `AssignAdminRole`                |
+| `identity.admin-team.enable`              | `POST identity/admin/accounts/:id/enable`                                                | `EnableAdminAccount`             |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset`                                   | `ResetOtherAdminSecondFactor`    |
+| `identity.platform-roles.change`          | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
 
 - **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
   re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
@@ -253,7 +253,7 @@ delete waits for another admin's approval. Area `people`, always high risk.
   `canGrant` applies; `roleIsSensitive` in `roles/granting.ts`, `sensitive` on the role catalogue).
   Every check of the invite runs first (actor, reach, grant, `account.exists`, the mail counters,
   one pending invitation per address); then the unit files the proposal with values `{roleId,
-  roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
+roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
   (`invitations.held_for_approval`): pending, with the address as every pending invitation keeps
   it, but without `identity.invitation-issued.v1`, so the mail handler never sends it and no token
   exists. Audited `identity.invitation.proposed` with `requestId`; `invitation.proposed`, HTTP 202.
@@ -518,6 +518,20 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
 
+## Why the log-in dialog opens (guest sign-up PR 2.2, 2026-12-26)
+
+- `setLoginOpen(true, reason)` of the store carries a closed `LoginReason` (`apps/web/src/account/login-reason.ts`):
+  cart, follow (with the store's name), my stores, sellers list, club, assistant, food preferences, deliver to,
+  join (a store's invite), invite (a friend's) and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
+  Welcome and password steps keep their own titles. Closing the dialog forgets the reason. A plain Log in has none.
+- `pay` (the session ended at Pay) keeps the general title, because checkout says why behind it.
+- The reason also sets the `source` of the code request: cart, follow and checkout (`pay`); every other one sends
+  none, which the API counts as `other`. Deploy: every API node with PR 0.1 first, then this site.
+- The cart page shows a guest "Shopping on another device later? Save this cart" above Checkout, in place of the
+  old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
+  with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
+  the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.
+
 ## Seller sign-up with an emailed code (ADR-0071 decision 6; seller sign-up PR 1.1, 2026-12-25)
 
 API only. The public page, the panel's code page and the end of the password on the public page are PR 1.2;
@@ -547,6 +561,8 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
 - After the right code nobody else can end the request by asking for a code for the same address: until the
   password is set or its window ends, such a request is held. **For PR 1.2:** someone who loses that browser
   waits up to 30 minutes; say so. Disable double submit of the code: of two at once, one gets `code.expired`.
+- Accepted (Hassan, low): a reference that opens nothing tells a stranger who tries it that somebody asked for
+  a code for this address a moment ago, or is choosing a password now. A used up mail limit looks the same.
 - Before seller sign-up opens in Australia (Hassan): a stranger can lock an address for 24 hours with ten
   wrong codes, or use its three mails an hour (FE-20261225-seller-code-address-lockout), and the hourly number
   is cheap to use up (the bell above).

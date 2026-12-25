@@ -1,9 +1,8 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { LoyaltyDependencies } from '../loyalty-dependencies';
 import type { LoyaltyFailure } from '../loyalty-failure';
-import { forgetBuyer } from '../points-ledger';
+import { forgetBuyer, type ForgetBuyerDependencies } from '../points-ledger';
 
 /**
  * `loyalty.forget-points-buyer`: account erasure ends the buyer's points and closes the account
@@ -22,7 +21,7 @@ export class ForgetPointsBuyer extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: LoyaltyDependencies,
+    private readonly deps: ForgetBuyerDependencies,
   ) {
     super(gate);
   }

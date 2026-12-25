@@ -1818,5 +1818,12 @@
     "fields": {
       "topicId": "id"
     }
+  },
+  {
+    "type": "loyalty.reward-requested.v1",
+    "aggregateType": "redemption",
+    "fields": {
+      "redemptionId": "id"
+    }
   }
 ]
