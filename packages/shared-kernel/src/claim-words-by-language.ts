@@ -22,6 +22,7 @@ const ZERO = String.raw`(?<![\p{N},.])0[,.]?0?[\s]?%`;
 /** Word starts: any ending may follow. */
 export const EUROPEAN_STEMS: readonly string[] = [
   // Russian.
+  'халяль',
   'органичн',
   'эколог',
   'экопрод',
@@ -71,6 +72,7 @@ export const EUROPEAN_STEMS: readonly string[] = [
   'islamik',
   // Malay.
   'syaria',
+  'syarak',
   'bertauliah',
   'seliak',
   // German.
@@ -79,6 +81,7 @@ export const EUROPEAN_STEMS: readonly string[] = [
   'scharia',
   'pflanzenbasiert',
   'gentechnikfrei',
+  'bio-?(?:fleisch|milch|gemuse|obst|eier|brot|kost|laden|produkt|lebensmittel|siegel|qualitat|huhn|hahnchen|rind|lamm|wein|zertif)',
 ].map(plainLetters);
 
 /** Whole words, too short or too common as a start of other words. */
@@ -100,6 +103,10 @@ export const LATIN_FOODS: readonly string[] = [
   'frumento',
   'zuccher',
   'crostace',
+  'pesc[ei]',
+  'gamber',
+  'nocciol',
+  'mandorl',
   // German.
   'soja',
   'weizen',
@@ -110,6 +117,10 @@ export const LATIN_FOODS: readonly string[] = [
   'haselnuss',
   'mandel',
   'krebstier',
+  'fisch',
+  'garnele',
+  'walnuss',
+  'cashew',
   // Malay.
   'arak',
   'gandum',
@@ -117,49 +128,58 @@ export const LATIN_FOODS: readonly string[] = [
   'bijan',
   'udang',
   'krustasea',
-  'kerang',
-  'gula',
+  'kerang(?!k)',
+  'gula(?!i)',
+  'ikan',
 ];
 
-const RUSSIAN_FOODS = String.raw`(?:свин|алкогол|спирт|этанол|желатин|лактоз|молок|молоч|орех|арахис|яиц|яйц|мяс|со[еи]в|сои${END}|пшениц|кунжут|глютен|клейковин|моллюск|ракообразн|морепродукт|сахар|жир|гмо${END})`;
-const GREEK_FOODS = String.raw`(?:χοιριν|γουρουν|αλκοολ|οινοπνευμ|ζελατιν|λακτοζ|γαλα${END}|γαλακτ|ξηρ(?:ους|ων|οι)[\s-]+καρπ|καρυδ|φιστικ|αραχιδ|αυγ(?:ο|α|ου|ων)${END}|κρεασ|κρεατ|σογια|σιταρ|σουσαμ|οστρακ|ζαχαρ|λιπαρ|γλουτεν|γμο${END}|μεταλλαγμεν|γενετικ)`;
-const FILIPINO_FOODS = String.raw`(?:baboy|alak|alkohol|alcohol|gatas|itlog|mani|karne|toyo|hipon|gelatin|laktosa|lactose|nuts|trigo|linga|asukal|mantika|taba|gluten|dairy)`;
-const ITALIAN_FOODS = String.raw`(?:maial|suin|porc|alcol|alcool|gelatin|lattos|latte|latticin|uov|noci|frutta|arachid|carn|strutto|soia|sesamo|frumento|zuccher|crostace|glutin|ogm|allergen)`;
+const RUSSIAN_FOODS = String.raw`(?:свин|алкогол|спирт|этанол|желатин|рыб|кревет|миндал|кешью|животн${TAIL}[\s-]+(?:компонент|ингредиент|продукт|жир|происхожд)|лактоз|молок|молоч|орех|арахис|яиц|яйц|мяс|со[еи]в|сои${END}|пшениц|кунжут|глютен|клейковин|моллюск|ракообразн|морепродукт|сахар|жир|гмо${END})`;
+const GREEK_FOODS = String.raw`(?:χοιριν|γουρουν|αλκοολ|οινοπνευμ|ζελατιν|λακτοζ|γαλα${END}|γαλακτ|ξηρ(?:ους|ων|οι)[\s-]+καρπ|καρυδ|φιστικ|αραχιδ|α[υβ]γ(?:ο|α|ου|ων)${END}|ζωικ|ψαρι|γαριδ|αμυγδαλ|καρκινοειδ|κρεασ|κρεατ|σογια|σιταρ|σουσαμ|οστρακ|ζαχαρ|λιπαρ|γλουτεν|γμο${END}|μεταλλαγμεν|γενετικ)`;
+const FILIPINO_FOODS = String.raw`(?:baboy|alak|alkohol|alcohol|gatas|itlog|mani|karne|toyo|hipon|gelatin|laktosa|lactose|nuts|trigo|linga|asukal|mantika|taba|gluten|dairy|isda|GMO)(?:ng)?${END}`;
+const ITALIAN_FOODS = String.raw`(?:maial|suin|porc|alcol|alcool|gelatin|lattos|latte|latticin|uov|noci|frutta|arachid|carn|strutto|soia|sesamo|frumento|zuccher|crostace|glutin|ogm|allergen|pesc[ei]${END}|gamber|nocciol|mandorl|(?:ingredienti|prodotti|componenti|derivati)[\s-]+(?:di[\s-]+origine[\s-]+)?animal)`;
 
 /** Whole phrases, each with its own boundaries. */
 export const EUROPEAN_PHRASES: readonly string[] = [
   // Russian.
-  String.raw`${START}(?:без|нет|ноль|не[\s-]+содерж${TAIL}|свобод${TAIL}[\s-]+от|${ZERO})[\s-]+(?:(?:добавлени|добавок|след|содержани|примес|как(?:их|ого)-либо|люб)${TAIL}[\s-]+){0,2}${RUSSIAN_FOODS}`,
+  String.raw`${START}(?:без|ноль|не[\s-]+(?:содерж|использу)${TAIL}|свобод${TAIL}[\s-]+от|${ZERO})[\s-]+(?:(?:добавлени|добавок|след|содержани|примес|как(?:их|ого)-либо|люб)${TAIL}[\s-]+){0,2}${RUSSIAN_FOODS}`,
+  // "Нет мяса в корзине" is an empty basket; "нет свинины" is said of a product.
+  String.raw`${START}нет[\s-]+(?:свин|алкогол|спирт|желатин|лактоз|глютен)`,
+  String.raw`${START}(?:свин|алкогол|желатин|лактоз|глютен)${TAIL}[\s-]+нет${END}`,
   String.raw`${START}на[\s-]+растительн${TAIL}[\s-]+основе`,
+  String.raw`${START}растительн${TAIL}[\s-]+(?:молок|мяс|сыр)`,
   String.raw`${START}растительн${TAIL}[\s-]+происхожд`,
   String.raw`${START}постн${TAIL}[\s-]+(?:блюд|продукт|меню|ед[аы])`,
   String.raw`${START}ритуальн${TAIL}[\s-]+(?:убо|забо)`,
   String.raw`${START}справедлив${TAIL}[\s-]+торгов`,
   // Greek.
-  String.raw`${START}(?:χωρις|διχως|μηδεν|δεν[\s-]+περιεχ${TAIL}|ελευθερ${TAIL}(?:[\s-]+απο)?|απαλλαγμεν${TAIL}[\s-]+απο|${ZERO})[\s-]+(?:(?:προσθηκη|προσθετ|ιχνη|καθολου)${TAIL}[\s-]+){0,2}${GREEK_FOODS}`,
+  String.raw`${START}(?:χωρις|διχως|ανευ|μηδεν|δεν[\s-]+περιεχ${TAIL}|ελευθερ${TAIL}(?:[\s-]+απο)?|απαλλαγμεν${TAIL}[\s-]+απο|${ZERO})[\s-]+(?:(?:προσθηκη|προσθετ|ιχνη|καθολου)${TAIL}[\s-]+){0,2}${GREEK_FOODS}`,
   String.raw`${START}μη[\s-]+(?:αλκοολ|γενετικ|μεταλλαγμεν)`,
   String.raw`${START}φυτικ${TAIL}[\s-]+(?:βασ|προελευσ)`,
+  String.raw`${START}φυτικ${TAIL}[\s-]+(?:γαλα|κρεασ|τυρι)${END}`,
   String.raw`${START}(?:τελετουργικ|θρησκευτικ)${TAIL}[\s-]+σφαγ`,
   String.raw`${START}δικαι${TAIL}[\s-]+εμπορι`,
   // Italian.
-  String.raw`${START}(?:senza|priv[oaie][\s-]+di|non[\s-]+contien[ei]|non[\s-]+contengono|assenza[\s-]+di|esente[\s-]+da|esenti[\s-]+da|non)[\s-]+(?:(?:aggiunta[\s-]+di|tracce[\s-]+di|carne[\s-]+di)[\s-]+)?${ITALIAN_FOODS}`,
+  String.raw`${START}(?:senza|zero|priv[oaie][\s-]+di|non[\s-]+contien[ei]|non[\s-]+contengono|assenza[\s-]+di|esente[\s-]+da|esenti[\s-]+da|non)[\s-]+(?:(?:ne|aggiunta[\s-]+di|tracce[\s-]+di|carne[\s-]+di)[\s-]+)?${ITALIAN_FOODS}`,
   String.raw`${START}(?:commercio[\s-]+equo|equo[\s-]+e[\s-]+solidal)`,
   String.raw`${START}base[\s-]+vegetale`,
   String.raw`${START}macellazione[\s-]+(?:rituale|religiosa)`,
   // Filipino.
-  String.raw`${START}(?:wala(?:ng)?|(?:hindi|di)[\s-]+(?:naglalaman|nagtataglay)[\s-]+ng|libre[\s-]+sa|ligtas[\s-]+sa|${ZERO})[\s-]+(?:(?:halo(?:ng)?|sangkap(?:[\s-]+na)?|anumang|kahit[\s-]+anong|idinagdag[\s-]+na|dagdag[\s-]+na|karneng)[\s-]+){0,2}${FILIPINO_FOODS}`,
+  String.raw`${START}(?:wala(?:ng)?(?:[\s-]+itong)?|(?:hindi|di)[\s-]+(?:ito[\s-]+)?(?:naglalaman|nagtataglay)[\s-]+ng|libre[\s-]+sa|ligtas[\s-]+sa|${ZERO})[\s-]+(?:(?:halo(?:ng)?|sangkap(?:[\s-]+na)?|anumang|kahit[\s-]+anong|idinagdag[\s-]+na|dagdag[\s-]+na|karneng)[\s-]+){0,2}${FILIPINO_FOODS}`,
   String.raw`${START}(?:hindi|di)[\s-]+alkohol`,
   String.raw`${START}(?:batay|gawa|mula)[\s-]+sa[\s-]+halaman`,
   String.raw`${START}patas[\s-]+na[\s-]+kalakalan`,
   String.raw`${START}(?:ritwal|relihiyos[oa])${TAIL}[\s-]+(?:na[\s-]+)?pagkatay`,
   // Malay.
   String.raw`${START}(?:tidak|tak)[\s-]+beralkohol`,
+  String.raw`${START}(?:tanpa|tiada|bebas|tidak[\s-]+mengandungi?)[\s-]+(?:(?:sebarang|apa-apa|bahan|sumber|hasil|daripada)[\s-]+){1,2}(?:babi|khinzir|alkohol|haiwan|arak|gelatin|kacang|susu|telur|gluten)`,
   String.raw`${START}(?:berasaskan|asas|berasas)[\s-]+tumbuh`,
   String.raw`${START}perdagangan[\s-]+adil`,
   String.raw`${START}(?:bukan|tanpa|bebas|tiada)[\s-]+gmo${END}`,
   // German.
   String.raw`${START}(?:auf[\s-]+)?(?:pflanzlicher[\s-]+basis|pflanzenbasis)${END}`,
   String.raw`${START}ohne[\s-]+gentechnik`,
+  String.raw`${START}(?:ohne|frei[\s-]+von|keine?n?)[\s-]+tierisch`,
+  String.raw`${START}rituell${TAIL}[\s-]+(?:ge)?schlacht`,
   String.raw`${START}fair(?:er|em|en)?[\s-]+(?:handel|gehandelt)`,
 ].map(plainLetters);
 
@@ -170,14 +190,14 @@ export const MARKED_SCRIPTS = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Scr
 
 const HINDI_START = String.raw`(?<![\p{L}\p{M}])`;
 const HINDI_END = String.raw`(?![\p{L}\p{M}])`;
-const HINDI_FOODS = String.raw`(?:सूअर|सुअर|पोर्क|अल्कोहल|एल्कोहल|शराब|मदिरा|जिलेटिन|जेलेटिन|लैक्टोज|लेक्टोज|दूध|डेयरी|मेवा|मेवे|मेवों|नट्स|नट|मूंगफली|अंडा|अंडे|अंडों|अण्डा|अण्डे|मांस|मीट|सोया|गेहूं|तिल|शेलफिश|चीनी|शक्कर|शुगर|वसा|चर्बी|ग्लूटेन|जीएमओ|GMO)`;
+const HINDI_FOODS = String.raw`(?:सूअर|सुअर|पोर्क|[अएऐ]ल्कोह[ॉो]?ल|शराब|मदिरा|जिलेटिन|जेलेटिन|लैक्टोज|लेक्टोज|दूध|डेयरी|मेवा|मेवे|मेवों|नट्स|नट|मूंगफली|अंडा|अंडे|अंडों|अण्डा|अण्डे|मांस|मीट|सोया|गेहूं|तिल|शेलफिश|चीनी|शक्कर|शुगर|वसा|चर्बी|ग्लूटेन|काजू|बादाम|अखरोट|मछली|झींगा|जीएमओ|GMO)`;
 const HINDI_OF = String.raw`(?:[\s-]+(?:का|के|की|से)(?:[\s-]+(?:मांस|मीट|दूध|चर्बी))?)?`;
 
-const CHINESE_FOODS = String.raw`(?:猪|酒精|乙醇|明胶|乳糖|牛奶|奶|乳制品|乳|坚果|花生|鸡蛋|蛋|肉(?!眼)|大豆|小麦|芝麻|贝类|甲壳|海鲜|糖|脂肪|麸|转基因|过敏)`;
+const CHINESE_FOODS = String.raw`(?:猪|酒精|乙醇|明胶|乳糖|牛奶|奶|乳制品|乳|坚果|花生|鸡蛋|蛋|肉(?!眼)|大豆|小麦|芝麻|贝类|甲壳|海鲜|鱼|魚|虾|核桃|腰果|杏仁|酒(?![店吧家席窝])|糖(?!果)|脂肪|麸|转基因|过敏|动物)`;
 
-const KOREAN_FOODS = String.raw`(?:돼지고기|돼지|돈육|돈지|알코올|알콜|젤라틴|유당|락토스|우유|유제품|견과류?|땅콩|계란|달걀|난류|고기|육류|대두|참깨|갑각류|조개류?|설탕|글루텐|GMO|유전자\s?변형\p{L}{0,4}|(?<!\p{L})(?:술|밀|콩|라드|주류))`;
+const KOREAN_FOODS = String.raw`(?:돼지고기|돼지|돈육|돈지|알코올|알콜|젤라틴|유당|락토스|우유|유제품|견과류?|땅콩|계란|달걀|난류|고기|육류|대두|참깨|갑각류|조개류?|생선|새우|밀가루|호두|아몬드|캐슈넛?|동물성|설탕|글루텐|GMO|유전자\s?변형\p{L}{0,4}|(?<!\p{L})(?:술|밀|콩|라드|주류))`;
 
-const JAPANESE_FOODS = String.raw`(?:豚肉|豚|ポク|ラド|アルコル|酒精|酒|ゼラチン|乳糖|ラクトス|乳製品|牛乳|乳|ミルク|ナッツ|落花生|ピナッツ|卵|玉子|たまご|肉|大豆|小麦|ゴマ|ごま|胡麻|甲殻類|エビ|カニ|貝類?|砂糖|糖質|糖|グルテン|動物性(?:原料|原材料|成分|食品)?)`;
+const JAPANESE_FOODS = String.raw`(?:豚肉|豚|ポク|ラド|アルコル|酒精|酒|ゼラチン|乳糖|ラクトス|乳製品|牛乳|乳|ミルク|ナッツ|落花生|ピナッツ|卵|玉子|たまご|肉|大豆|小麦|ゴマ|ごま|胡麻|甲殻類|エビ|カニ|貝類?|砂糖|糖質|糖(?!果)|グルテン|魚介?類?|えび|海老|かに|蟹|くるみ|クルミ|アモンド|そば|動物性(?:原料|原材料|成分|食品)?)`;
 
 /**
  * Claim words in the form `foldMarkedScripts` leaves: Devanagari without the nukta and with one
@@ -187,7 +207,7 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   // Hindi.
   'हलाल',
   `${HINDI_START}हराम`,
-  'कोशर',
+  'को[शष][ेै]?र',
   `${HINDI_START}(?:वीगन|वेगन|विगन|वीगान)`,
   'शाकाहार',
   'निरामिष',
@@ -200,7 +220,7 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   String.raw`मान्यता[\s-]+प्राप्त`,
   'ग्ल[ूु]ट[ेै]?न',
   'सीलि[एअय]क',
-  '[एअ]लर्ज',
+  '[एअऐ]लर्ज',
   'मुस्लिम|मुसलमान|मुसलिम',
   'इस्लाम',
   'शर[िी]य',
@@ -211,19 +231,19 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   String.raw`गैर[\s-]*(?:जीएमओ|GMO|अल्कोहल|एल्कोहल|मादक)`,
   String.raw`(?:पौधों|पौधे|पौधा|पादप|वनस्पति)(?:[\s-]+पर)?[\s-]*आधारित`,
   String.raw`प्लांट[\s-]*बेस्ड`,
-  String.raw`${HINDI_START}${HINDI_FOODS}${HINDI_OF}[\s-]*(?:मुक्त|रहित|फ्री|के[\s-]+बिना|नहीं)${HINDI_END}`,
+  String.raw`${HINDI_START}${HINDI_FOODS}${HINDI_OF}[\s-]*(?:मुक्त|रहित|फ्री|के[\s-]+बिना|(?:(?:शामिल|मौजूद)[\s-]+)?नहीं)${HINDI_END}`,
   String.raw`${HINDI_START}(?:बिना|शून्य)[\s-]+(?:किसी[\s-]+)?${HINDI_FOODS}${HINDI_END}`,
   // Chinese, with the traditional signs of the same words. "看清真相" (see the truth) and
   // "所有机构" (all institutions) hold the signs of halal and organic, and are neither.
   '清真(?!(?<=[看认分辨查弄搞说澄]清真)[相假伪正实的])',
   '哈拉(?:尔|勒|里|姆|认证|食品)|哈俩里',
-  '犹太认证|洁食|潔食|可食认证',
-  '(?<![所没拥具现])有[机機](?![会會器构型票场关制的化能])',
+  '犹太认证|犹太教|洁食|潔食|可食认证',
+  '(?<![所没拥具现])有[机機](?![会會器构型票场关密]|制(?!品)|化(?!肥)|的に)',
   '绿色食品|无公害',
   '(?<![元生因毒酵激尿养菌色维绿卜])素食',
   '(?:纯|全)素(?![材质颜人养])',
   '吃素|斋食|蔬食|维根',
-  '植物[基肉]|植物性',
+  '植物[基肉]|植物性|素肉',
   '认证|認證|证书|證書|持证',
   '认可(?:机构|证书|资质)',
   '麸质|麩質|谷蛋白|麦胶|乳糜泻',
@@ -235,7 +255,7 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   `${CHINESE_FOODS}(?:含量)?为[零0]`,
   String.raw`(?<![\p{N},.])0[\s]?%?[\s]?${CHINESE_FOODS}`,
   // Korean.
-  String.raw`(?:할|하)\s?랄(?!\p{Script=Hangul}?라)`,
+  String.raw`(?:할|하)[\s-]?랄(?!\p{Script=Hangul}?라)`,
   String.raw`(?<!\p{L})하람(?=\s?(?:식품|음식|육류)|[^\p{L}]|$)`,
   '코셔|코쉐르|카슈루트',
   '(?<![준소장설경수])비건',
@@ -252,7 +272,7 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   String.raw`공정[\s-]*무역`,
   '무알코올|무알콜|논알코올|논알콜|비알코올|비알콜|무설탕|무지방|무당(?!벌레)|무유당|무글루텐|락토프리|슈가프리',
   String.raw`(?:비|무|논)[\s-]*(?:GMO|유전자[\s-]*변형)`,
-  String.raw`${KOREAN_FOODS}(?:[\s-]*성분)?[이가을를은는도]?[\s-]*(?:프리|무첨가|불포함|없[는음이습]|미함유|미포함|무함유|제로|free|(?:들어[\s-]*있지|들어가지|포함하지|포함되지|함유하지|첨가하지|사용하지|넣지)[\s-]*않)`,
+  String.raw`${KOREAN_FOODS}(?:[\s-]*(?:성분|원료|재료))?[이가을를은는도]?[\s-]*(?:프리|무첨가|불포함|없[는음이습]|미함유|미포함|무함유|제로|free|(?:들어[\s-]*있지|들어가지|포함하지|포함되지|함유하지|첨가하지|사용하지|넣지|쓰지)[\s-]*않|안[\s-]*(?:들어|쓰|넣))`,
   // Japanese.
   'ハラル(?!ド)|はらる|ハラム(?![ァ-ヺ])',
   'コシャ|コシェル|カシェル',
@@ -268,64 +288,78 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   'フェアトレド',
   '非遺伝子組|遺伝子組み?換えでは?ない|ノンGMO',
   'ノン(?:アルコル|ミルク|オイル)|無アルコル|無乳糖|無糖|無脂肪|ノンアル',
-  `${JAPANESE_FOODS}(?:成分)?(?:不使用|不含|無添加|フリ(?!マ|ズ)|なし|無し|抜き|ゼロ|0%|(?:[をはが]|は一切|を一切)?(?:含まない|含まず|含まれな|含まれてい?ま?せ?な?い?|含みません|含んでい(?:ません|ない)|使用しない|使用せず|使用してい(?:ません|ない)|使わない|使わず|使ってい(?:ません|ない)|入ってい(?:ません|ない)))`,
+  `${JAPANESE_FOODS}(?:粉|エキス|由来(?:の)?)?(?:成分|原料|原材料)?(?:不使用|不含|無添加|フリ(?!マ|ズ)|なし|無し|抜き|ゼロ|0%|(?:[をはがも]|は一切|を一切)?(?:含まない|含まず|含まれない|含まれません|含みません|使用しない|使用しません|使用せず|使わない|使いません|使わず|(?:含まれて|含んで|使用して|使って|入って)(?:い|お)(?:ません|りません|ない|らず)))`,
 ];
 
 // ---- Ordinary words of one language ------------------------------------------------------------
 
+/** What an order site confirms; the word "disahkan" beside anything else stays a claim. */
+const MALAY_CONFIRMED =
+  '(?:pesanan|pembayaran|bayaran|bayaran balik|e-mel|emel|alamat|akaun|nombor telefon|tempahan|penghantaran|kata laluan)';
+const MALAY_BETWEEN = '(?:(?:anda|ini|saya|telah|sudah|belum|tidak|berjaya) ){0,3}';
+const ITALIAN_MONEY = '(?:rimborso|importo|somma|pagamento|credito|bonifico|saldo)';
+const ITALIAN_ACCOUNT = '(?:conto|saldo|credito|portafoglio|carta)';
+
 const CHINESE_SIGN_IN =
-  '(?:身份|身分|实名|邮箱|邮件|手机|手机号|电话|短信|账号|账户|帐户|登录|用户|密码|两步|两步式|二步|双重|双因素|多因素|二次|安全|生物|人脸|指纹|支付|银行卡|3D)';
+  '(?:身份|身分|实名|邮箱|邮件|手机|手机号|电话|短信|账号|账户|帐户|登录|用户|密码|两步|两步式|二步|双重|双因素|多因素|二次|人脸|指纹|支付|银行卡|3D|重新)';
 const KOREAN_SIGN_IN =
-  '(?:본인|이메일|메일|휴대폰|휴대전화|전화번호|전화|번호|계정|신원|주소|문자|SMS|카드|결제|비밀번호|로그인|생체|지문|사용자|패스키|OTP|2단계|두 단계|이단계|이중|다중|다단계|추가|재)';
+  '(?:본인|이메일|메일|휴대폰|휴대전화|휴대폰 번호|전화번호|전화|계정|신원|문자|SMS|카드|결제|비밀번호|비밀번호 기반|로그인|얼굴|생체|지문|사용자|패스키|OTP|2단계|두 단계|이단계|이중|다중|다단계|재)';
 const JAPANESE_SIGN_IN =
-  '(?:本人|メール|メールアドレス|電話|電話番号|SMS|携帯|ログイン|ユーザー|アカウント|パスワード|パスキー|カード|生体|顔|指紋|二段階|2段階|二要素|2要素|多要素|追加|再|3Dセキュア|セキュア)';
+  '(?:本人|メール|メールアドレス|電話|電話番号|SMS|携帯|ログイン|ユーザー|アカウント|パスワード|パスワードによる|パスキー|カード|生体|顔|指紋|二段階|2段階|二要素|2要素|多要素|再|3Dセキュア)';
+/** What a certificate is given to: a sign-in word before it is then no sign-in. */
+const CHINESE_CERTIFIED = '(?!机构|食品|产品|商品|牛|羊|鸡|肉|农)';
+const KOREAN_CERTIFIED = String.raw`(?!(?:된|한|받은)?\s?(?:기관|식품|제품|상품|마크|고기|농))`;
+const JAPANESE_CERTIFIED = '(?!(?:済み?|された)?(?:の)?(?:機関|食品|製品|商品|マーク|肉|農))';
 
 /**
  * Words and phrases of one language that hold the letters of a claim and mean something else, by
- * language code. They are matched as the language spells them, never folded, so a disguised
- * spelling is not let through. Only the translation check uses them: a person wrote or read that
- * text in a language we know. The guards of model output take no exception.
+ * language code. Each names the context that makes it ordinary (an order, money, signing in), so an
+ * unknown context stays a claim. They are matched as the language spells them, never folded, so a
+ * disguised spelling is not let through. Only the translation check uses them; the guards of model
+ * output take no exception.
  */
 export const ORDINARY_WORDS: Readonly<Record<string, readonly string[]>> = {
-  // "Confirmed" (an order, a payment): a claim only of a product, or by an authority.
+  // "Confirmed": an order, a payment, an address; or the whole text, as a status.
   ms: [
-    String.raw`(?<!\p{L})(?<!(?:produk|makanan|minuman|daging|ayam|bahan|jualan|pembekal|kilang)[\s]+(?:(?:ini|yang|telah|sudah)[\s]+){0,2})disahkan(?!\p{L})(?![\s]+oleh[\s]+(?:pihak|badan|majlis|jabatan|agensi|kementerian|lembaga|jakim|ulama))`,
+    `(?<=(?<!\\p{L})${MALAY_CONFIRMED} ${MALAY_BETWEEN})disahkan(?!\\p{L})(?! (?:patuh|sebagai)(?!\\p{L}))(?! oleh (?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))`,
+    String.raw`^\s*disahkan[.!]?\s*$`,
+    String.raw`(?<!\p{L})susunan(?!\p{L})`,
   ],
   // "Credited" (money put on an account); "vegetable oil" and "vegetable stock".
   it: [
-    String.raw`(?<!(?:ente|enti|organismo|organismi|laboratorio|laboratori|istituto)[\s]+)(?<!\p{L})(?:ri)?accredit(?:o|i|a|are|ato|ata|ati|ate|ano|eremo|iamo|erà|eranno)(?!\p{L})(?![\s]+(?:da|dal|dall'|come|presso)(?!\p{L}))`,
-    String.raw`(?<!\p{L})(?:oli[oi]|brod[oi]|grass[oi]|fibr[ae])[\s]+vegetal[ei](?!\p{L})`,
+    String.raw`(?<!\p{L})(?:accredit(?:o|eremo|iamo)|riaccredit(?:o|at[oaie]|eremo|iamo))(?!\p{L})`,
+    `(?<=(?<!\\p{L})${ITALIAN_MONEY} (?:(?:è|verrà|sarà|viene|stato|stata|già|non|ancora) ){0,3})accreditat[oa](?!\\p{L})(?! (?:da|dal|dalla|dall'))`,
+    `(?<!\\p{L})accreditat[oaie](?= (?:sul|nel|al|sulla) (?:(?:tuo|tua|suo|sua|mio|mia) )?${ITALIAN_ACCOUNT}(?!\\p{L}))`,
+    String.raw`(?<!\p{L})(?:oli[oi]|brod[oi]|grass[oi]|fibr[ae])\s+vegetal[ei](?!\p{L})`,
   ],
-  // "Smooth"; "vegetable" is not a claim of its own in German either.
-  de: [String.raw`(?<!\p{L})glatt(?!\p{L})(?![\s-]*(?:ko|ka))`],
-  // An election.
-  fil: [String.raw`(?<!\p{L})halalan(?!\p{L})(?![\s]+t[ao]y)`],
-  // Signing in: "certification" and "authentication" are one word.
+  // Signing in: "certification" and "authentication" are one word in the languages below.
   el: [
-    String.raw`(?<!\p{L})(?:πιστοποίηση|πιστοποίησης)[\s]+(?:δύο|ταυτότητας|στοιχείων|χρήστη|λογαριασμού|email)(?!\p{L})`,
+    String.raw`(?<!\p{L})πιστοποίησης?\s+(?:δύο\s+παραγόντων|(?:σε\s+)?δύο\s+βημάτων|σε\s+δύο\s+βήματα|χρήστη|λογαριασμού|email)(?!\p{L})`,
+    String.raw`(?<!\p{L})κωδικ(?:ός|ού|ό)\s+πιστοποίησης(?!\p{L})(?!\s+\p{L})`,
   ],
   hi: [
-    String.raw`(?<![\p{L}\p{M}])प्रमाणित[\s]+(?:करें|करना|करने|कर)(?![\p{L}\p{M}])`,
-    String.raw`वनस्पति[\s]+तेल`,
+    String.raw`(?<=(?<![\p{L}\p{M}])(?:खाता|खाते|ईमेल|फ़ोन नंबर|फोन नंबर|पहचान|स्वयं|खुद)\s+(?:को\s+|की\s+)?)प्रमाणित(?=\s+(?:करें|करना|हो|किया|नहीं)(?![\p{L}\p{M}]))`,
   ],
   zh: [
-    `${CHINESE_SIGN_IN}认证(?!机构|食品|产品)`,
-    '认证(?:码|器|应用|方式|失败|信息|链接|邮件|短信|和授权)',
+    `${CHINESE_SIGN_IN}认证${CHINESE_CERTIFIED}`,
+    String.raw`(?<!\p{L})认证(?:码|成功|失败|和授权)`,
+    '(?:输入|获取|发送)认证码',
     '基于密码的认证',
-    '植物性?(?:油|黄油|奶油)',
   ],
   ko: [
-    String.raw`${KOREAN_SIGN_IN}(?:이|가|을|를|은|는)?\s?인증(?!\s?(?:기관|식품|제품|마크))`,
-    String.raw`인증\s?(?:번호|코드|메일|이메일|링크|문자|앱|방법|수단|요청|실패|시간|정보|기한|오류|토큰|키|공급자)`,
-    String.raw`인증(?:에|을)\s?(?:실패|성공|완료할 수 없)`,
-    String.raw`비밀번호 기반 인증`,
+    String.raw`(?<!\p{L})${KOREAN_SIGN_IN}(?:이|가|을|를|은|는)?\s?인증${KOREAN_CERTIFIED}`,
+    String.raw`(?<!\p{L}\s{0,2})인증\s?(?:번호|코드|메일|이메일|링크|문자|요청|실패|시간|기한|오류|토큰|키)`,
+    String.raw`인증\s?(?:앱|방법|수단|공급자)`,
+    String.raw`(?<=(?<!\p{L})(?:새|받은|보낸|자리)\s)인증\s?(?:번호|코드)`,
+    String.raw`(?<!\p{L}\s{0,2})인증(?:이 필요|에 실패|에 성공|을 완료할 수 없)`,
     String.raw`식물성\s?(?:기름|오일|유지|식용유)`,
   ],
   ja: [
-    `${JAPANESE_SIGN_IN}(?:の|を|が)?認証(?!機関|食品|製品|マーク)`,
-    '認証(?:コード|番号|メール|キー|アプリ|情報|方法|方式|手段|リンク|トークン|エラー|プロバイダー|に失敗|に成功|を完了でき)',
-    'パスワードによる認証',
+    `(?<![\\p{Script=Han}\\p{Script=Katakana}ー])${JAPANESE_SIGN_IN}(?:の|を|が)?認証${JAPANESE_CERTIFIED}`,
+    '(?<![\\p{L}ー])認証(?:コード|番号|メール|キー|方法|方式|手段|リンク|トークン|エラー|が必要|してください|に失敗|に成功|を完了でき)',
+    '認証(?:アプリ|プロバイダー)',
+    '(?<=桁の|新しい)認証(?:コード|番号)',
     '身分証明書|本人証明書|在籍証明書',
-    '植物性?(?:油|油脂)',
+    '植物性油脂',
   ],
 };

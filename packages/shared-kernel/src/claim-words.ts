@@ -454,13 +454,16 @@ const LATIN_BESIDE_MARKED = new RegExp(
 );
 // Chinese and Japanese are written without spaces: one between two signs splits a word ("清 真").
 const NO_SPACE_SCRIPTS = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]`;
-const SPLIT_SIGNS = new RegExp(`(?<=${NO_SPACE_SCRIPTS})[\\s・·•]+(?=${NO_SPACE_SCRIPTS})`, 'gu');
+const SPLIT_SIGNS = new RegExp(
+  `(?<=${NO_SPACE_SCRIPTS})[\\s\\p{Pd}・·•]+(?=${NO_SPACE_SCRIPTS})`,
+  'gu',
+);
 Object.freeze(SCRIPT_CLAIM);
 
 /**
  * The fold for scripts whose marks tell words apart (Devanagari vowel signs, the Japanese voicing
  * marks), which `foldForClaims` would remove: the nukta and the long-vowel sign dropped, the two
- * nasal signs made one, spaces between Chinese or Japanese signs dropped.
+ * nasal signs made one, spaces, dots and dashes between Chinese or Japanese signs dropped.
  */
 function foldMarkedScripts(text: string): string {
   return prepare(text)
