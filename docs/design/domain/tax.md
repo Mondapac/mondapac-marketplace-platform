@@ -5,6 +5,8 @@
 **Ground truth:** `docs/modules/tax/brief.md` (G1 approved by the owner 2026-10-08; sections, owner answers and acceptance criteria are cited as "brief s5", "Q7", "AC 4", ACs numbered in the order of brief s10); ADR-0007 (decisions 1 to 11; the design implements them, it changes none); ADR-0001 (decision 1, extension points), 0002 (Market, `legal_entity`, one currency per Market), 0003 (decisions 3, 5, 9), 0005 (decisions 2, 3, 5, 8), 0006, 0008, 0009 (V2, V3), 0013, 0018 (decision 4, access rules), 0019 (decision 8 and 10, R2), 0020, 0022, 0024, 0025 (decision 1), 0026 (decision 6 and 9: tax configuration is never an editable setting); `docs/features/09-internationalization.md` (INTL-02, INTL-30); `docs/architecture/internationalization-architecture.md` s5; the Phase 5 briefs `docs/modules/ordering`, `payments`, `commission-payouts` and `shipping` (`brief.md`); `docs/modules/sellers/brief.md` and `docs/design/domain/sellers.md` ("SEL 7.1"); `docs/design/domain/pricing.md` ("PRC"; the structure of this document follows it); `catalog.md` ("CAT"); `platform-foundations.md` ("PF") and `platform-persistence-and-events.md` ("PE"); `packages/shared-kernel/src/money.ts` (`Money`, `scaleMoney`, `allocateMoney`); `apps/api/src/platform/market-config/market-config.ts` and `config/markets/AU.json`, `test/fixtures/markets/ZZ.json` (today's Market files).
 **Phase 5 rulings kept outside the repo (read 2026-10-08):** Ali Phase 5 review 2026-10-08 (A ruling 6: ownership), Ali G1 review 2026-10-08 (rulings 2, 6, 7), Phase 5 owner questions 2026-10-08 (answers Q1, Q2, Q7, Q10, Q11), Ali G2 review 2026-10-08 ("Ali G2", binding), `docs/design/data/tax.md` (Mojtaba's data design, "TD"; its points M1 to M4).
 
+**Changed by ADR-0073 (2026-12-25, owner decision; docs only):** rates are dated versions in the database, "no registration period" is unknown and not "unregistered", delivery booked by Mondapac follows Mondapac's own GST status, `tax` owns that status and one gate per adviser topic, and GST on the commission is frozen at placement. Sections 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8, 10, 13.1, 14 and 15.4 are changed below. Where another sentence of this document disagrees, ADR-0073 wins. Section 1.2 lists what is built.
+
 > ADR-0007 says of itself: "this ADR is architecture, not tax advice". Every GST rule below is a **working assumption** until the registered tax agent confirms it in writing. The items the agent must confirm are collected in section 15.3 (the "agent list"); the numeric cases are the worked-example set of 13.3.
 
 ## 1. Scope
@@ -23,13 +25,25 @@ A design, not an implementation. Signatures appear only where the signature is t
 | 2 Line tax extraction with category and seller registration; facade for `ordering` (incl. the flat shipping fee) | 4.4, 4.5, 6.2 `calculateOrderTax` | Hassan; free to code (ruling 6); shipping GST a frozen working assumption |
 | 3 Document kind, required content, thresholds, issue date in the seller's zone, partial invoices (ORD-05) | 4.6, 6.2 `decideInvoiceDocument` | Hassan; **blocked until the agent's written confirmation** |
 | 4 GST reversal for refunds and adjustments (ADR-0007 decision 11) | 4.8, 6.2 `reverseRefundTax` | Hassan; **blocked until the agent's written confirmation** |
-| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation** |
+| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation**, except the ledger readers (ADR-0073 decision 11) |
 | 6 Registration-threshold warning (P1 after launch) | 4.10, 6.3, 6.4, 11 | Hassan; T3 (turnover port) decided first |
+
+### 1.2 What is built, and what ADR-0073 adds (2026-12-25)
+| Subject | Built today | Comes with (build brief of the tax section) |
+|---|---|---|
+| Rates | ADR-0039: strategies in `tax.tax_strategies`, one active, editable while active; one flat built-in rate | Built-in rate per category (PR 0.2); dated versions (0.3) |
+| Calculation | `calculateTax`, `categoryRates`, `includedTax`, by category; no seller | The seller's registration (0.4); Mondapac's status for delivery (1.8) |
+| Refund | `reverseRefundTax` from frozen values; on in AU | Adjustment document (3.2) |
+| Invoice | An order confirmation without a number | Numbering and tax invoice (3.1) |
+| Commission GST | Nothing | Readers (3.3), then rows (3.4) and the commission invoice (3.5) |
+| Adviser answers, Mondapac's status, settings page | Nothing (one flag, `promotions.gstRulingConfirmed`) | 1.1, 1.7, 1.8 |
+
+The code names differ from the signatures of 6.2 and the class names of 2.2: 6.2 stays the target for documents and commission, the code is the truth for the rest.
 
 ## 2. Domain model
 
 ### 2.1 What `tax` is
-`tax` is a **calculator with configuration**, not a record keeper. It owns the meaning of tax rules and answers questions; `ordering` freezes the answers on its snapshot and documents, and `commission-payouts` freezes them in its ledger (ADR-0007 decision 8; review-ali A ruling 6). Slices 1 to 5 hold no table and write nothing. Only slice 6 (P1) owns state: the threshold alerts. Sales figures are read from `ordering` through a port (T3).
+*(ADR-0073: since then `tax` also keeps records of its own: rate versions, Mondapac's GST status and the adviser's answers. It still keeps no copy of an order, a sale or a seller's registration.)* `tax` is a **calculator with configuration**, not a record keeper. It owns the meaning of tax rules and answers questions; `ordering` freezes the answers on its snapshot and documents, and `commission-payouts` freezes them in its ledger (ADR-0007 decision 8; review-ali A ruling 6). Slices 1 to 5 hold no table and write nothing. Only slice 6 (P1) owns state: the threshold alerts. Sales figures are read from `ordering` through a port (T3).
 
 ```
 TaxRuleSet         (per Market, effective-dated, checked-in configuration; V2 in code)
@@ -69,7 +83,7 @@ ThresholdAlert      (slice 6, P1; one per seller per crossing episode)
 | Choice | Reason | Cost |
 |---|---|---|
 | No tables for slices 1 to 5 | Every answer is a pure function of (input, rule set, seller registration, seller zone). The callers freeze the answer (ADR-0007 decision 8; ordering brief s5 "Snapshot"). Storing quotes in `tax` would create a second copy that can disagree with the snapshot | Re-deriving a past answer needs the frozen rule set id; hence the pin test (13) |
-| Tax configuration as effective-dated **code** (`config/markets/<code>.json`, section `tax`) | Ali's ruling (review-ali A6; brief s6 conflict 5): ADR-0003 decision 5 and ADR-0007 decision 9; ADR-0009 V2 dating is kept inside the file (`validFrom` per rule set); ADR-0026 decision 6 and 9 keep tax values out of the editable store | A rate change needs a release, prepared before its `validFrom` |
+| Tax configuration as effective-dated **code** (`config/markets/<code>.json`, section `tax`). *Replaced by ADR-0039 and ADR-0073 decision 1: rates are dated, immutable versions in the database, owned by `tax` (3.1). Only the built-in rate per category, the invoice limits and the limit for Mondapac's own income stay in the Market file* | Ali's ruling (review-ali A6; brief s6 conflict 5): ADR-0003 decision 5 and ADR-0007 decision 9; ADR-0009 V2 dating is kept inside the file (`validFrom` per rule set); ADR-0026 decision 6 and 9 keep tax values out of the editable store | A rate change needs a release, prepared before its `validFrom` |
 | One `ConfiguredRateStrategy` for all simple Markets | ADR-0002 decision 3, INTL-30: AU and NZ are "the same pattern, different rate and registry". A subclass per country would be the `if (country)` the CLAUDE.md forbids, in another form | A Market with rules this strategy cannot express (MY SST, EU, US) needs another implementation or an adapter (14) |
 | `tax` does not read `catalog` (T1 option B, ruled by Ali G2) | `ordering` already reads the published revision id and tax category in one `productsForOrder` read (catalog O-1) and freezes both; a second read by `tax` could see a later revision (an admin override in between) and freeze a category of another revision. `ordering` passes the revision id with the code and `tax` echoes it in the answer, so the frozen pair is visibly one read | `tax` trusts its in-process caller for the category code; it still refuses a code that is not in the rule set (4.2). Tax brief s6 change-log row |
 | `tax` reads the seller's registration itself | The meaning of the profile is `tax`'s (review-ali A6), and `ordering` must not decide who charges GST | One batched `sellers` call per calculation (6.1, ST1) |
@@ -77,7 +91,22 @@ ThresholdAlert      (slice 6, P1; one per seller per crossing episode)
 
 ## 3. Lifecycle
 
-### 3.1 Rule sets
+### 3.1 Rate versions (ADR-0073 decision 1)
+| Stored state | From → to | Rule |
+|---|---|---|
+| `draft` | (none) → `draft` | Holds a rate for every tax category of the Market, one for delivery booked by Mondapac, one for Mondapac's commission and one for a line in no category. Editable; can be discarded |
+| `scheduled` | `draft` → `scheduled` | Code and reason. Start = midnight in the Market's zone, not in the past; "now" only as a correction. No other uncancelled version of the Market has that start. From here nothing changes and nobody deletes it |
+| `cancelled` | `scheduled` → `cancelled` | Only before its start; code and reason. Final |
+| `retired` | (migration) → `retired` | A strategy of ADR-0039 that was not active at the takeover. Read-only, never in force, never deleted: an order may name it |
+
+- **In force** at an instant: the `scheduled` version with the latest start not after it. **Ended**: a started version with a later started one. Both are worked out on read; no job switches a rate.
+- Every write of a Market takes one lock row first, so two admins cannot schedule for the same start.
+- Before the first version starts, the **built-in rates** of the Market file apply, one per category; boot fails when a category has none. After the first start they never come back as a whole. A category added to the Market later takes its built-in rate until a version names it.
+- The active strategy of ADR-0039 becomes a version under its own id, with its rates and an unknown start; a category it does not name, delivery and the commission get the rate it gives today. It counts as started before every other version. `tax_strategy_id` on an order names a version.
+- A version is wrong: schedule the next one. Placed orders keep their tax.
+
+*The rest of this section is the first design (rule sets in code, with a golden list). It applies to the built-in rates only as a PR that Hassan reviews; ADR-0039 replaced the golden list and the boot check by a protected key, a code and the audit.*
+
 A rule set is written in a PR, reviewed by Hassan when a rate, threshold or treatment changes (brief s9 item 1), and becomes effective at its `validFrom`. There is no state machine: "scheduled" is `validFrom > now`, "in effect" is the latest with `validFrom ≤ now`, "superseded" is any earlier one. Forbidden: editing a rule set whose `validFrom` has passed (the pin test fails CI); deleting one; a gap or overlap (by construction there is none: each runs until the next one's `validFrom`).
 
 **Tamper controls (Hassan H3, accepted):**
@@ -100,16 +129,18 @@ An alert decides nothing and never blocks selling (ADR-0007 decision 6; brief s5
 
 ### 4.1 Where the values live (Ali A2 rule, PRC 4.6)
 - **Platform `MarketConfig`** (read by more than one module): `pricesIncludeTax` (exists), currency (exists), `catalog.taxCategories` codes and label keys (exist, owned by `catalog`'s section), and the new `legalEntity` (4.9; read by `tax`, `commission-payouts` and `payments`). A shared-file PR adds `legalEntity` and reserves the `tax` section key (13, prerequisites).
-- **`tax`'s own per-Market policy:** the `tax` section of the Market file, validated by `tax`'s schema at boot, with no default (fail closed), by the same mechanism as `pricing`'s policy loader (PRC 18).
+- *(ADR-0073: this section now holds the built-in rate per category, the invoice limits and the locks `refundCredit.enabled` and `invoice.enabled`. Never a rate version, a status or an adviser's answer.)* **`tax`'s own per-Market policy:** the `tax` section of the Market file, validated by `tax`'s schema at boot, with no default (fail closed), by the same mechanism as `pricing`'s policy loader (PRC 18).
 - No `if (market == 'AU')`, no rate, threshold or currency constant in `modules/tax` (ADR-0003 decision 9; `pnpm boundaries` and a contracts test that greps the module for Market codes).
 
 ### 4.2 Category treatment
+- *(ADR-0073 decision 8: which category a **new** product starts with is a rule of `catalog`, one per catalogue category: a tax category or "seller must choose"; the nearest ancestor wins. `tax` never reads it. The tax category on the product's published revision is the only thing that reaches `tax`.)*
 - Each category code of `catalog.taxCategories` has exactly one treatment in every rule set; boot fails when a code is missing on either side (T4: `catalog` keeps the list it already owns; `tax` adds the meaning).
 - AU (working assumption, ADR-0007 decision 5): `taxable` → rated 0.10; `gst_free` → free. ZZ: `zz_standard` 0.15, `zz_reduced` 0.05, `zz_zero` free.
 - An input category code unknown to the rule set → `tax.unknown-tax-category` for the whole call (fail closed).
 
 ### 4.3 Per-line computation (`ConfiguredRateStrategy`)
 For a line: `amount` = unit price × quantity − allocated discount (discount is 0 until `promotions`, brief s3; the field exists so the interface does not change).
+- Seller with **no period** at the evaluation instant (unknown, 4.4): calculated as if registered, with `sellerRegistered = null`. This keeps the behaviour of today until the gate of ADR-0073 decision 3 closes such a seller.
 - Seller **not registered** at the evaluation instant: treatment `seller-not-registered`, rate `"0"`, `tax = 0`, `net = gross = amount` (ADR-0007 decision 6; TD M1). Treatment `free` (seller registered): rate `"0"`, the same amounts. Both are marked on documents (4.6).
 - Registered and `rated`, basis **inclusive**: `tax = round_half_up(amount × r / (1 + r))`, computed as `scaleMoney(amount, n, 10^k + n)`; `net = amount − tax`; `gross = amount` (ADR-0007 decision 4).
 - Registered and `rated`, basis **exclusive** (ZZ, and any Market with `pricesIncludeTax = false`): `tax = round_half_up(amount × r)`; `net = amount`; `gross = amount + tax`.
@@ -121,11 +152,26 @@ Worked AU examples (they join the agent's fixed set, 13.3): $11.00 → GST $1.00
 
 ### 4.4 Which registration counts
 - At checkout: the seller's registration in effect at the calculation instant (`Clock.now()` of `tax`; the caller supplies no instant, Ali G2 T7), read through `sellers` (ST1, 6.1). The answer carries `sellerRegistered` and the registration period id; `ordering` freezes both and nothing else of the registration (no number, Ali G2 item 2).
-- `registrationPeriodId` (ordering-data X2): always present when `sellerRegistered = true`; present when the period containing the instant records "not registered"; `null` only when the seller has no period at that instant, which counts as not registered. So the backstop `NOT registered OR period IS NOT NULL` holds. The id is **opaque** (Hassan H1): callers store and echo it, never parse it or derive anything from it, and it carries no number or name.
+- **Three answers (ADR-0073 decision 2; replaces "no period counts as not registered").** `sellerRegistered` is `true`, `false` or `null`. `true` and `false` always come with the period id; `null` means the seller has no period at that instant: **unknown, never "not registered"**. So the backstop is `(seller_registered IS NULL) = (registration_period_id IS NULL)`, and an order placed before this was frozen is unknown too. Nothing is backfilled.
+- Whether an unknown or unsettled seller may sell at all is not decided here: `sellers`' may-sell contract closes it (ADR-0073 decision 3).
+- `registrationPeriodId` (ordering-data X2): the id is **opaque** (Hassan H1): callers store and echo it, never parse it or derive anything from it, and it carries no number or name.
 - Later documents follow the **frozen** treatment, not today's profile: an order placed while the seller was not registered never shows GST, and one placed while registered keeps its GST (4.6). The straddling case (registration starts between order and invoice) is agent item AG-9; this rule is the working assumption.
+- **One snapshot per checkout.** Checkout asks twice, before and after the discounts. The rate version, each seller's registration and period, Mondapac's status and period, and every rate must be equal in both answers; otherwise it refuses.
+- A correction of a started period (evidence, reason, code) changes later calculations only. The replaced row is kept, so a frozen period id always resolves.
 - A `sellers` error or timeout → `tax.seller-registration-unavailable`; `ordering` refuses the order (ordering brief s5: fail closed).
 
-### 4.5 Flat shipping fee (Q11; frozen working assumption, Ali ruling 6)
+### 4.5 Delivery (ADR-0073 decision 5; working assumption, AG-5)
+| Who supplies the delivery | Follows | Rate |
+|---|---|---|
+| Mondapac books the courier (every paid delivery of today's checkout; a pickup is free) | Mondapac's status (4.9), never the seller's | Registered: the version's delivery rate. Not registered: 0. Unknown: today's rate, only while payments are in test mode; with real payments checkout refuses |
+| The seller, with a fee of its own (none in checkout today) | The seller's registration, like the goods | As a line of that seller |
+
+- The caller names the supplier of each delivery charge; `tax` does not infer it. Until PR 1.8 a delivery booked by Mondapac keeps today's rate, whatever the seller is.
+- Delivery booked by Mondapac is never the seller's GST, in no document and no report of the seller.
+- It is never in the commission base (Q7).
+
+*The first design, for a flat fee that belongs to the seller (Q11), follows. It holds for the second row only.*
+
 - Each seller sub-order's flat fee (owned by `sellers`, `sellerSummaries.flatShippingFee`, Ali ruling 7) is passed by `ordering` as a **charge** of that seller, with the same price basis as the Market's prices.
 - Treatment: the rule set's `charges.shipping.categoryCode` (AU and ZZ: the standard rated category), and it follows **that seller's** registration (ordering brief s5; Q11). An unregistered seller's fee carries no GST. The answer for a charge always names its category code (ordering-data X1: never null).
 - Never in the commission base (Q7); `tax` does not know the commission base, it only returns `net` per line and per charge so `commission-payouts` can exclude charges.
@@ -150,6 +196,8 @@ Worked AU examples (they join the agent's fixed set, 13.3): $11.00 → GST $1.00
 - The answer carries `net`, `tax`, `gross` per document line and totals, so `ordering`'s invoiced event gives `commission-payouts` the net (COM-05) without a second computation.
 
 ### 4.7 Configuration validation at boot (fail closed)
+*ADR-0073: `MarketConfig.legalEntity` is not built, so nothing here needs it; Mondapac's status comes from `tax`'s own periods (4.9). `commissionTax` takes the values frozen at placement and no `at`. Delivery follows 4.5. `tax` stores its own records (7).*
+
 For every hosted Market: a `tax` section exists; strategy code registered; at least one rule set; ids unique; `validFrom` strictly increasing; rates parse as exact decimals in [0, 1], with `rated` > 0 and `free` = 0; warning ratio in (0, 1] and clear ratio in (0, warning ratio] (4.10); every Money in the Market currency; category codes equal `catalog.taxCategories`; `charges.shipping.categoryCode` and `commission.categoryCode` exist; rounding `half-up` and `line`; document fields from the closed list; `legalEntity` present in `MarketConfig` (its registration list may be empty, 4.9). Any failure stops boot with the Market, rule set id and path (ids and codes only).
 
 ### 4.8 Refund and adjustment reversal (slice 4, gated; ADR-0007 decision 11)
@@ -160,7 +208,15 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 - The adjustment document's kind follows the frozen treatment (4.6 table), its date is the local date in the seller's approved zone, and its required fields come from the rule set (AG-3).
 - Who bears the refund (seller or platform, Q6) changes nothing here: the customer-facing tax reversal is the same; the ledger split is `commission-payouts`'.
 
-### 4.9 GST on commission (slice 5, gated; Q1, Q7)
+### 4.9 Mondapac's GST status, and GST on commission (slice 5, gated; Q1, Q7)
+**ADR-0073 decisions 6 and 7 win over the points below where they differ:**
+- **Status.** `tax` owns it as dated periods, registered or not registered; no period is **unknown**. It is a record, changed with a code and a reason, never Market configuration and never a setting. `MarketConfig.legalEntity.indirectTaxRegistration` is not built. The company's name and ABN come from Business details.
+- **Unknown** blocks every real payout and every commission GST row. Test payouts go on.
+- **When.** Status and rate are frozen on the order **at placement**, not at the invoice's `issuedAt`. An order without them never gets a row. `commissionTax` takes the frozen values and no `at`.
+- **On top** (owner, 2026-12-25): $100.00 of sales without GST gives $15.00 commission and $1.50 GST; $16.50 is taken. The base is the commission really taken, after rewards (ADR-0067). Sellers who are not registered pay it too (AG-4).
+- **Rows.** `commission-tax` (debit) and `refund-commission-tax` (credit), one per commission row, half up; the reversal is cumulative from the stored row.
+- The rate is the version's commission rate, frozen only when Mondapac is registered and the topics `own-registration` and `commission` are open **at placement** (4.11). Otherwise it is null, and that order never gets a row.
+
 - Commission is a separate supply from `Market.legal_entity` to the seller (ADR-0007 decision 7). `commission-payouts` computes the commission amount (15% default, on the line's `net` after discount, excluding charges; Q7) and asks `tax` for the tax on it.
 - `MarketConfig.legalEntity` (platform, A2 rule): `{ legalName, taxScheme, taxNumber | null, indirectTaxRegistration: [{ validFrom, registered }] }`, effective-dated like a rule set. **The entity's status is unknown today** (Q1: the agent decides): the list may be empty. Then `commissionTax` answers `tax.legal-entity-registration-unknown` and `commission-payouts` posts no commission-tax entry and pays out nothing that depends on it (fail closed; there is no safe default in either direction: charging GST without registration and not charging it while registered are both wrong).
 - Registered at the supply instant: `tax = round_half_up(commission × r)` with the rule set's `commission.categoryCode` rate, **exclusive** basis (the commission is a net figure; the seller formula is "net invoiced − commission − GST on commission", commission-payouts brief s5). Not registered: `tax = 0` and `supplierRegistered = false`; PAY-09's tax statement is then not required (brief s3).
@@ -177,10 +233,29 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 - **Clear ratio (TD M3, optional hysteresis):** an alert clears when the total falls below `clearRatio` (rule set, ≤ warning ratio). Default `clearRatio = warningRatio`, which is the behaviour above (no hysteresis; Ali 2026-10-08: Hadi's call, default no hysteresis). Whether AU sets a lower value (for example ratio − 0.05) against flapping alerts is a product rule for Hadi; not blocking.
 - Wording says "sales on this platform only" (brief s7 team default); `tax` stores only the code, Jafar writes the text.
 - The trailing total is read through `SellerTurnoverSource` (T3 option D, ruled by Ali G2; 6.4), implemented by `ordering` from its invoices and adjustment documents, which exist from day one (brief s3: data stored from day one); no backfill. "Data from day one" therefore depends on `ordering` keeping every document with seller, issue instant, net and currency for at least the window plus the AG-12 retention, which its legal-document rules already require (tax brief change-log row with T3).
+- *ADR-0073 decision 6: the threshold, the percentage and the report period of this warning are settings (ADR-0042) that start from the Market file. The warning goes to the seller only, never to an admin's list, and closes nothing. Its data source is decided with PR 2.1 and 4.2 (reporting's projection, or the port of T3).*
+
+### 4.11 A gate per adviser topic (ADR-0073 decision 4)
+| Topic | Agent items (15.4) | Until it is open |
+|---|---|---|
+| `own-registration` | AG-4 (status) | No commission GST and no commission invoice |
+| `unregistered-sellers` | AG-1, AG-9 for such sellers | They cannot sell once the gate is enforced |
+| `tax-invoice` | AG-1, AG-6, AG-8, AG-9, AG-11, AG-12, AG-14, AG-16 | The document stays an order confirmation |
+| `adjustment-document` | AG-3 | The credit note stays without a number |
+| `commission` | AG-4 | No commission GST; no commission rewards |
+| `delivery` | AG-5 | The rule of 4.5, in test mode only |
+| `platform-discounts` | AG-7 | Discounts and free delivery that Mondapac pays are not applied at checkout; a promotion marked as test can only be previewed |
+| `gifts-and-credit` | AG-7 | Gifts, cashback, points and referral rewards stay off |
+| `costs` | (new) GST on courier invoices and card fees, lost disputes | Net revenue stays "before GST" |
+| `accounting-method` | AG-2, AG-10, AG-15 | No real payments |
+
+A topic is **open** only when its latest answer is `confirmed`. "Must change", withdrawn, no row and a failed read are all closed. The panel shows Waiting (no answer), Answered, and In use (open, and the part it opens is on). An answer never writes a rate, a status or a switch. AG-13 (categories that need care) opens nothing: it goes with the starting values of the category rule, which are loaded only after the owner's yes.
 
 ## 5. Authorisation (ADR-0018, PF 6)
 
 ### 5.1 Permission catalogue (`modules/tax/contracts/permissions.ts`)
+*ADR-0073: `tax.strategy.view` and `tax.strategy.manage` exist (ADR-0039) and stay for rate versions. New keys for the settings, Mondapac's status, the adviser's answers, the report and its export are declared by the PR that needs them: all platform keys, all protected, with view, manage and export apart, and the report's rows per seller behind a key of their own. Only the Platform Administrator holds them. The category rule is a key of `catalog`, a seller's registration a key of `sellers`. Sensitive actions also need a code bound to one record and version (ADR-0073 decision 10).*
+
 Declared with the platform helper and registered at boot with `registerPermissions('tax', TAX_PERMISSIONS)` in `TaxModule` (as `identity` and `sellers` do). Slices 1 to 5 add no key (their use cases are `anonymous` or `system`); the call lands with slice 1 if the helper accepts an empty list, otherwise with slice 6.
 
 | Key | Scope | Protected | Allows | Slice |
@@ -188,7 +263,7 @@ Declared with the platform helper and registered at boot with `registerPermissio
 | `tax.own-threshold.view` | seller | no | See the seller's own threshold status and open alert | 6 (P1) |
 | `tax.seller-threshold.view` | platform | no | See any seller's threshold status and the open alerts of the admin's Market | 6 (P1) |
 
-No key edits anything: tax configuration is code (4.1), category overrides are `catalog.tax-category.override` (CAT 4.3), and the seller's registration is `sellers`' (SEL-27). Default roles (identity ID 5.6, R10): Seller Owner and Store Manager get `tax.own-threshold.view`; the admin Finance or Platform Administrator role gets `tax.seller-threshold.view`. **Viewer does not get it by default** (Hassan H5: the view shows a sole trader's turnover, which is personal information); a custom role may grant it. Owner informed at slice 6 (Q5 pattern of pricing).
+*(First design; replaced by ADR-0039 and ADR-0073.)* No key edits anything: tax configuration is code (4.1), category overrides are `catalog.tax-category.override` (CAT 4.3), and the seller's registration is `sellers`' (SEL-27). Default roles (identity ID 5.6, R10): Seller Owner and Store Manager get `tax.own-threshold.view`; the admin Finance or Platform Administrator role gets `tax.seller-threshold.view`. **Viewer does not get it by default** (Hassan H5: the view shows a sole trader's turnover, which is personal information); a custom role may grant it. Owner informed at slice 6 (Q5 pattern of pricing).
 
 ### 5.2 Use cases
 | Use case | Access rule | Seller not approved | Ownership / Market |
@@ -215,17 +290,21 @@ No key edits anything: tax configuration is code (4.1), category overrides are `
 
 ## 6. Boundary
 
-`tax` imports only `contracts/` of `sellers` (and `identity` through the gate), plus the kernel and `platform/`. It imports neither `catalog` (T1), nor `ordering`, `commission-payouts` or `payments`. `ordering` and `commission-payouts` import `tax`; `sellers` does not, so there is no cycle (the slice 6 turnover port keeps the direction `ordering → tax`, T3). No module reads `tax`'s tables. The one port `tax` declares (`SellerTurnoverSource`, slice 6) is implemented by `ordering`, so the import direction stays `ordering → tax`.
+`tax` imports only `contracts/` of `sellers`, `settings`, `lists` and `identity` (ADR-0073; none of them may import `tax`), plus the kernel and `platform/`. What `sellers` needs from `tax`, whether the topic `unregistered-sellers` is open, goes through a port that `sellers` declares and `tax` implements (a fail-closed placeholder until PR 1.7, ADR-0031). It imports neither `catalog` (T1), nor `ordering`, `commission-payouts` or `payments`. `ordering` and `commission-payouts` import `tax`; `sellers` does not, so there is no cycle (the slice 6 turnover port keeps the direction `ordering → tax`, T3). No module reads `tax`'s tables. The one port `tax` declares (`SellerTurnoverSource`, slice 6) is implemented by `ordering`, so the import direction stays `ordering → tax`.
 
 ### 6.1 What `tax` needs from others
 | # | From | Need |
 |---|---|---|
-| ST1 | `sellers` (**new or changed facade; sellers mini-review**) | `taxRegistrationOf(ctx, sellerIds, at)`: 1 to 100 ids, `anonymous` and `system` pair, in-process → per id `{ registered: boolean, periodId, validFrom }` of the period containing `at`, or absent for an unknown, other-Market or no-approved-revision seller. **No scheme number** (not personal data). Hassan H4 (accepted): a contracts snapshot test asserts that the ST1 answer type has no number field, and no `tax` or `ordering` log line carries a tax number (log redaction test). Today SEL 7.1 has only `taxProfileOf(ctx, sellerId, at)`, single id, `system`, with the number: it stays for `ordering`, which the brief and ordering brief s6 ask to make a batch (`sellerIds`). Advisory read (ADR-0025 decision 1) |
+| ST1 | `sellers` (**new or changed facade; sellers mini-review**) | `taxRegistrationOf(ctx, sellerIds, at)`: 1 to 100 ids, `anonymous` and `system` pair, in-process → per id `{ registered: boolean, periodId }` of the period containing `at`, or "no period" (ADR-0073: unknown, not unregistered); an unknown or other-Market id refuses the call. It lives in a restricted contract file that only `tax` may import. **No scheme number** (not personal data). Hassan H4 (accepted): a contracts snapshot test asserts that the ST1 answer type has no number field, and no `tax` or `ordering` log line carries a tax number (log redaction test). Today SEL 7.1 has only `taxProfileOf(ctx, sellerId, at)`, single id, `system`, with the number: it stays for `ordering`, which the brief and ordering brief s6 ask to make a batch (`sellerIds`). Advisory read (ADR-0025 decision 1) |
 | ST2 | `sellers` (exists, SEL 7.1a) | `approvedSellerZones(ctx, sellerIds)` for issue dates (4.6, 4.8) and the slice 6 local days |
 | PL1 | `platform` (**shared-file PR**) | `MarketConfig.legalEntity` (4.9) and the reserved `tax` section key; `Clock`, `MarketContextFactory`, permission registry, gate; from slice 6: UnitOfWork, outbox, inbox, scheduler, audit writer |
 | — | `catalog` | Nothing (T1). `catalog.taxCategories` is read from `MarketConfig` at boot only (4.2) |
 
 ### 6.2 Public facade (`modules/tax/contracts/tax.facade.ts`)
+*`commissionTax` and `reverseCommissionTax` get a system-only facade of their own that only `commission-payouts` imports (ADR-0073).*
+
+*ADR-0073: `MarketConfig.legalEntity` is not built, so nothing here needs it; Mondapac's status comes from `tax`'s own periods (4.9). `commissionTax` takes the values frozen at placement and no `at`. Delivery follows 4.5. `tax` stores its own records (7).*
+
 ```ts
 interface TaxFacade {
   // slice 2; 1..200 lines + 0..100 charges, 1..100 distinct sellers
@@ -247,7 +326,7 @@ type ChargeInput = { ref: string; sellerId: Id<'Seller'>; kind: 'shipping'; amou
 type LineTaxAnswer = { ref: string; gross: Money; tax: Money; net: Money;
   taxCategoryCode: string /* never null, also for a charge */; catalogRevisionId: Id | null /* null for a charge */;
   treatment: 'rated' | 'free' | 'seller-not-registered';
-  rate: string /* exact decimal; "0" unless rated */; sellerRegistered: boolean; registrationPeriodId: string | null;
+  rate: string /* exact decimal; "0" unless rated */; sellerRegistered: boolean | null /* null = unknown, ADR-0073 */; registrationPeriodId: string | null;
   ruleSetId: string; strategyCode: string; evaluatedAt: Instant };
 type OrderTaxAnswer = { ruleSetId: string; strategyCode: string; evaluatedAt: Instant;
   lines: LineTaxAnswer[]; charges: LineTaxAnswer[];
@@ -284,6 +363,8 @@ Events are ids only (PE 5.3) and the vocabulary has no money kind (PRC 6.3), so 
 `sellers.tax-registration-recorded.v1` (SEL 7.4, `sellerId` only) is consumed in slice 6 to clear an open alert at once when a seller registers; the job (11) also clears it, so the event only shortens the delay.
 
 ## 7. Data ownership (for Mojtaba)
+*ADR-0073: `tax` owns, beside `tax.tax_strategies` (which becomes the rate versions, PR 0.3): the Market lock row, Mondapac's status periods (1.8), the adviser's answers with the reference to their private file (1.7), and later the document numbers (3.1). Rights and a trigger keep versions unchangeable from scheduling on (only a cancellation before the start), and answers insert-only except for the withdrawn or replaced mark. `ordering` freezes the seller's registration and period (0.4) and Mondapac's status and period (1.8) on `seller_orders`, all nullable and never backfilled. Each PR brings its own data design to Mojtaba. The text below is the first design, where slices 1 to 5 had no table.*
+
 `tax` owns no table in slices 1 to 5. From slice 6 it owns, in schema `tax`: the threshold alerts, `tax.inbox` and `tax.outbox`. It keeps no copy of sales (T3). Every row carries `market_id` and `tenant_id`; Money is `BigInt` + `char(3)`; indexes start with `market_id` (ADR-0003 decision 3, ADR-0004). It never stores a tax number, a name, an address or any customer data (brief s9 privacy).
 
 | # | Input |
@@ -298,6 +379,8 @@ Events are ids only (PE 5.3) and the vocabulary has no money kind (PRC 6.3), so 
 | PD8 | **For `commission-payouts`' data design:** the commission-tax entry freezes `tax_rule_set_id`, `tax_rate numeric`, `supplier_registered`, `legal_entity_registration_valid_from` (NOT NULL) and `tax_evaluated_at` with the amount (TD 10.2). A reversal entry references the original entry and stores the cumulative commission reversed, so `reverseCommissionTax` gets frozen values only (TD M4, 4.9) |
 
 ## 8. Audit (brief s9; IMP-10)
+*ADR-0073 decision 10: every change of a rate version, Mondapac's status, an adviser's answer or a tax setting writes the values before and after (for a version, every rate), the id and version, the start, that a reason was given, the decision mode (alone, or a second admin), and the session and time of the code. Never an ABN, a turnover, an adviser's name or registration number, or the text of a reason.*
+
 | Action | When | Before/after |
 |---|---|---|
 | (none in slices 1 to 5) | Pure reads write nothing. A rule set change is a reviewed PR (Hassan, brief s9) whose content is pinned (13); boot logs the active rule set id per Market | — |
@@ -312,6 +395,8 @@ Category overrides and registration changes are audited by their owners (`catalo
 - **Consumed events:** inbox `runOnce` (ADR-0006 decision 5).
 
 ## 10. Where each hard rule is enforced
+*ADR-0073: `MarketConfig.legalEntity` is not built, so nothing here needs it; Mondapac's status comes from `tax`'s own periods (4.9). `commissionTax` takes the values frozen at placement and no `at`. Delivery follows 4.5. `tax` stores its own records (7).*
+
 | Rule (brief s5) | Enforcement point | Test |
 |---|---|---|
 | Money in minor units; rates exact; explicit half-up | `TaxRate` parser and `ConfiguredRateStrategy` via kernel `scaleMoney`; no `number` arithmetic on amounts (lint rule on `modules/tax/domain`) | AC 2, AC 14; property tests |
@@ -324,7 +409,7 @@ Category overrides and registration changes are audited by their owners (`catalo
 | Issue date in the seller's approved zone | `decideInvoiceDocument` with `Clock` and ST2; no Market fallback | AC 8 |
 | Partial documents sum exactly | `UnitShareAllocator` (largest remainder) | AC 9 |
 | Refund from the snapshot, never today's rate | `reverseRefundTax` takes only frozen values; it never calls the rule set provider for amounts | AC 10 |
-| Commission GST only when the entity is registered; unknown refuses | `commissionTax` from `MarketConfig.legalEntity` | AC 11, AC 12 |
+| Commission GST only when the entity is registered; unknown refuses | `commissionTax` from the status and rate frozen on the order | AC 11, AC 12 |
 | Commission GST reversed from the frozen entry, never re-evaluated | `reverseCommissionTax` takes only frozen values (4.9) | Property test: all reversals sum to the original tax |
 | Shipping GST follows the seller | Strategy, charge treatment from the rule set | AC 13 |
 | Frozen at order time | `ordering`'s snapshot (PD7); `tax` stores nothing | ordering's tests |
@@ -345,12 +430,14 @@ Category overrides and registration changes are audited by their owners (`catalo
 ## 13. Slices, prerequisites and tests
 
 ### 13.1 Prerequisites
+*ADR-0073: `MarketConfig.legalEntity` is not built, so nothing here needs it; Mondapac's status comes from `tax`'s own periods (4.9). `commissionTax` takes the values frozen at placement and no `at`. Delivery follows 4.5. `tax` stores its own records (7).*
+
 - Shared-file PR announced on the board: `MarketConfig.legalEntity` (AU with an empty registration list until the agent answers; ZZ with both states in fixtures) and the reserved `tax` section key (PL1). Slice 1.
 - `sellers` mini-review: ST1 (`taxRegistrationOf`, batch, `anonymous`/`system`, no number) and the batch form of `taxProfileOf` for `ordering`. Slice 2.
 - Kernel `Money`, `scaleMoney`, `allocateMoney`: exist.
 - Identity permission registry (exists); outbox, inbox, scheduler and audit writer for slice 6.
 - `ordering` G2 accepts the facade of 6.2 and PD7; `commission-payouts` G2 accepts `commissionTax` and PD8.
-- **Agent's written confirmation** (ADR-0036): before any code of slices 3, 4 and 5 (and of `ordering`'s invoice and refund slices, `commission-payouts` 3 and 6, PAY-09); every item of the agent list, including AG-2 and AG-5 that slices 1 and 2 rely on, before Stripe live mode (ADR-0036 decision 7).
+- *(ADR-0073 decisions 4 and 11 replace the next sentence: the answer to a **topic** (4.11) is needed before the code that writes under it. Slice 4 is built, by an owner decision of 2026-11-30. Decision 11 says what holds for the ledger readers of slice 5. ADR-0036 was never moved into `docs/adr/`; its rule on live mode stands here.)* **Agent's written confirmation** (ADR-0036): before any code of slices 3, 4 and 5 (and of `ordering`'s invoice and refund slices, `commission-payouts` 3 and 6, PAY-09); every item of the agent list, including AG-2 and AG-5 that slices 1 and 2 rely on, before Stripe live mode (ADR-0036 decision 7).
 
 ### 13.2 Order and reviews
 As in 1.1. Every slice needs Hassan's review before merge (tier A; Q2(a) replaces the PLAYBOOK human review). Slice 2 runs in Stripe test mode only until the pen test and the agent pass (Ali ruling 6). If the agent rejects an assumption that slices 1 or 2 rely on (rounding level, shipping treatment, extraction formula), a mini-review changes the rule set and tests, not the interfaces.
@@ -380,7 +467,7 @@ A versioned, checked-in file per Market (`test/fixtures/tax/worked-examples/AU.j
 | NZ (same strategy, NZ configuration) | P2 (INTL-30) |
 | MY SST, EU VAT/OSS, US sales tax, buyer tax id (INTL-31 to 34): another strategy or an external adapter behind a separate asynchronous port (ADR-0002 decision 5) | P3, no Market |
 | Platform-funded discounts and coupons and their GST (CRT-06) | `promotions` P2; the `discount` input already exists (AG-7). `ordering`'s base CHECK (4.3) must then include the discount |
-| Admin tax export, BAS figures | Out of Phase 5 (brief s3) |
+| Admin tax export | Decided 2026-12-25: Analytics > Tax with an export (PRs 2.1 to 2.3). It is not a BAS and sends nothing to a tax office |
 | Partial shipping-charge refunds other than by amount | With `returns` (Phase 7), if needed |
 | A Vertical override of category treatment | When a vertical needs it (`TaxRuleSetProvider` is the seam) |
 
@@ -424,6 +511,8 @@ Follow-up rulings (Ali, Ali G2 review 2026-10-08 section 6, 2026-10-08), applied
 | H7 | `reverseCommissionTax` | Accept; originals from C-P's stored entry; validate `before ≤ after` and currency | 4.9, 13.4 |
 
 ### 15.4 Agent list (written confirmation needed; brief s8, Ali review C, owner Q1 and Q2)
+*Each item belongs to a topic (4.11). The question list for the adviser (25 December 2026) has 21 questions in the project files.*
+
 AG-1 issuing customer tax invoices on the seller's behalf (name and ABN); AG-2 per-line rounding; AG-3 adjustment-note content and kinds for refunds; AG-4 GST on commission, exclusive basis, per-entry rounding, and the entity's registration status; AG-5 GST on the per-seller flat shipping fee following the seller; AG-6 the $82.50 threshold per sub-order document and issuing a tax invoice below it; AG-7 platform-funded discounts and delivery (CRT-06); AG-8 buyer identity at $1,000; AG-9 the document kind when registration starts between order and invoice (snapshot rule, 4.4); AG-10 the 12-month period for the warning; AG-11 gap-free sequential invoice numbering (owned by `ordering`); AG-12 retention period of tax documents; AG-13 any product category needing special handling; AG-14 the "Order confirmation" email not being a tax invoice (Q10); AG-16 which invoice of a sub-order carries the flat shipping fee (ordering draft default: the first); AG-15 the worked-example set (13.3).
 
 ## 16. Follow-ups (none in this document's PR)

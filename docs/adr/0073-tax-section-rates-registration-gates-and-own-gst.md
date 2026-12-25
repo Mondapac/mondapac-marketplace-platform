@@ -1,0 +1,304 @@
+# ADR-0073: Tax Section: Dated Rates, the Seller's Registration, a Gate per Adviser Topic, Mondapac's Own GST
+
+**Status:** Accepted, 2026-12-25 (owner decision). The project owner said «ساخت» (build) for the tax
+section on 2026-12-25 and decided the same day: GST on the commission is added on top of it; a product's
+tax comes from its catalogue category; a seller's answer is compared with the ABN register; one admin
+confirms sensitive changes with a two-step code and a reason; Mondapac's GST and the sellers' GST are
+reported apart. Every rule marked **assumption** waits for the registered tax adviser's written answer.
+This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
+**Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
+decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
+**Answers without amending:** ADR-0026 decisions 6 and 9 (decision 6 below).
+**Changes:** `docs/design/domain/tax.md` 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8,
+10, 13.1, 14 and 15.4.
+**Relates to:** ADR-0002, ADR-0004, ADR-0005 decision 3, ADR-0009, ADR-0018, ADR-0031, ADR-0042.
+
+## Context
+- An admin can edit the rate in force, and the next checkout pays it. A rate has no start date.
+- Checkout never asks whether the seller is registered: goods of an unregistered seller carry GST, and the
+  commission base is too low. The design read "no answer" as "not registered", which is a guess.
+- One flag, `promotions.gstRulingConfirmed`, stands for every question to the adviser. One answer would open
+  discounts, points, cashback and rewards together.
+- Nobody owns Mondapac's own GST status. The design put it in Market configuration, so recording it needs
+  a release.
+- The may-sell answer is read by the buyer's side, but also by payouts and by a seller's own product pages.
+
+## Decision
+
+### 1. A rate is a dated version, owned by `tax`
+1. A **rate version** holds a rate for every tax category of the Market, one for delivery booked by
+   Mondapac (decision 5), one for Mondapac's commission (decision 7) and one for a line in no category. It is
+   a draft, then scheduled. A draft can be edited or discarded. From scheduling on, nothing in it changes and nobody can delete it. The database
+   enforces this with rights and a trigger: a scheduled version accepts only its cancellation, before its start.
+2. The version **in force** at an instant is the uncancelled scheduled one with the latest start not after
+   that instant. "In force" and "ended" are worked out, never stored, so no job switches a rate. Two
+   uncancelled versions of a Market never share a start. All writes of a Market take one lock row.
+3. A start is midnight in the Market's zone, never in the past. "Now" corrects a mistake and needs a
+   reason. A version that has not started can be cancelled; one that has is only followed by another.
+4. The **built-in rates** stay in Market configuration, one per tax category; start-up fails when a
+   category has none. They apply until the first version starts and never come back after it. A category
+   that is added to the Market later takes its built-in rate until a version names it, never the rate of
+   "no category". Delivery, the commission and a line in no category use the Market's default rate until then.
+5. The strategy that is active when this ships becomes a version **under its own id**, its rates
+   unchanged and its start recorded as unknown. Orders keep their `tax_strategy_id`, which now names a
+   version. What it does not name (a category, delivery, the commission) is filled with the rate it gives
+   today: its own default or flat rate. Every other stored strategy is kept, read-only, as `retired`: never
+   in force and never deleted, because an order may name it.
+6. `tax` reads its own clock once per call. No caller passes an instant.
+
+### 2. The seller's registration
+1. **`tax` asks `sellers` itself**, for up to 100 sellers in one call: registered, not registered, or no
+   period, with the opaque period id. No number, name or date. The contract is a restricted file that only
+   `tax` imports. A caller passes the seller id of each line and never says or judges who is registered.
+2. **No period means unknown, not unregistered.**
+
+   | Registration | Tax of the seller's own supplies | Frozen on the order |
+   |---|---|---|
+   | registered | the category's rate | `true` and the period id |
+   | not registered | 0 (**assumption**) | `false` and the period id |
+   | no period | as if registered, which is today's behaviour | null and null |
+
+   Null also marks every order placed before this. It is shown as unknown; nothing is backfilled.
+   The unknown row is a bridge: decision 3 closes such a seller before real sales.
+3. A failed read is `tax.seller-registration-unavailable` for the whole call: checkout refuses, a preview
+   shows no figure.
+4. **One snapshot per checkout.** Checkout asks twice, before and after the discounts. The version,
+   the registration and period of each seller, Mondapac's status and period (decision 6), and every rate
+   must be equal in both answers, or the checkout refuses and the buyer tries again.
+5. Previews (cart, delivery prices, a seller's own estimate, a campaign) follow the same rule. A preview
+   for a seller takes the seller from the session; a buyer's preview takes it from the stored Offer. No request
+   names a seller, except an admin's with the permission, inside the same Market.
+6. **A period has money effect; a claim has none.** After approval, a change reported by the seller becomes
+   a period only when the register agrees or an admin confirms it with evidence. The first period is
+   the one that the approval writes (ADR-0071 decision 4) or, for a seller approved without an answer, the one
+   an admin records with evidence, a reason and a code. That one starts when it is recorded, or on an
+   evidenced earlier date under the rules of point 7.
+7. A period that has started can be **corrected** by an admin: evidence, reason, code, and the number of
+   orders in the changed time is shown. The old row is kept and marked as replaced, never deleted. Placed
+   orders do not change.
+8. Units of work do not nest. `tax` calls `sellers` outside any unit, and `sellers` calls the topic port
+   (decision 3.5) outside any unit. One reading of the clock serves the version and the registration. The two
+   reads are not one database snapshot; point 4 is the protection.
+
+### 3. A seller without a settled answer cannot sell
+1. `sellers` adds GST conditions to `sellingEligibility`. An answer is **settled** when the
+   register gave the same answer or an admin confirmed it with evidence. "Not checked" and a register
+   answer that hides the GST status are never settled. The answer is no when:
+   - the seller has no period at this instant;
+   - the period was never settled;
+   - it was settled, a later check differs, and the stored deadline has passed (14 days at first, a
+     setting; a changed setting does not move a stored deadline);
+   - the seller is not registered and the topic "unregistered sellers" (decision 4) is not open.
+
+   A settlement holds for one period and one business identifier; a changed identifier is unsettled. The
+   first check that differs stores the deadline. Later checks that differ, fail or answer "not checked"
+   neither move nor clear it; only a match or an admin's confirmation does.
+2. **Closed for buying is not closed for business.** The answer gets a second field, `approved`: today's
+   answer without the GST conditions (identifier, zone and claim conflicts still count; it is not
+   `identity`'s status `approved`). `eligible` includes them and stays the field to read, so a reader that
+   forgets the difference closes too much, never too little. Only readers on a checked-in list use
+   `approved`: payouts of orders already placed, the seller's own product pages, and the review of products
+   and Offers. Payouts have their own gate (6.3).
+3. At sign-up a difference holds the approval until the reviewer confirms the answer with evidence or asks
+   for changes. A register that did not answer does not hold it, but leaves the shop closed for buying.
+   The reviewer's confirmation needs the same protected key and code as decision 10.
+4. A Market switch in configuration starts the enforcement: missing means on, AU starts with an explicit
+   off, and an admin settles the missing and the unsettled answers first. Real payments: decision 4.5.
+5. `sellers` must not import `tax` (`tax` imports `sellers`). `sellers` declares a port for the topic and
+   `tax` implements it. Until then it is a fail-closed placeholder (ADR-0031) that answers "not open".
+   A binding module of its own, not exported by `sellers`, binds it at start, as `seller-health.module.ts`
+   does; unbound means not open.
+6. A deadline passes, the switch flips or a topic changes without any write on the seller. The product list
+   may be late, checkout never is: cart and checkout ask live. A job tells `search` which sellers changed.
+7. The seller sees why and what to do; a buyer never learns the reason.
+
+### 4. A gate per adviser topic
+1. `tax` holds one record per **topic**, a closed list in code: `own-registration`,
+   `unregistered-sellers`, `tax-invoice`, `adjustment-document`, `commission`, `delivery`,
+   `platform-discounts`, `gifts-and-credit`, `costs`, `accounting-method`.
+2. An answer names the adviser, their registration number, the date and the letter, and says whether the
+   platform's behaviour is **confirmed** or **must change**. Only `confirmed` opens a topic: a written "no"
+   is an answer too. Answers are insert-only. Withdrawing or replacing one closes the topic until a new
+   answer confirms it.
+3. Readers ask one question, "is this topic open in this Market?". No row or a failed read means no. A
+   topic closes for **new** orders, grants and publications; what an order already holds is finished.
+4. Every topic starts closed. A reader moves from `gstRulingConfirmed` to its topic in one step, and
+   until all have moved it needs **both** the old flag and the topic. The flag then goes in its own PR.
+   Nobody turns on `gstRulingConfirmed` or `tax.invoice.enabled` to get there; the invoice switch stays a
+   second lock behind its topic.
+
+   | Reader of `gstRulingConfirmed` today | Topic |
+   |---|---|
+   | `promotions`: discounts, coupons and free delivery that Mondapac pays | `platform-discounts` |
+   | `promotions`: cashback, gift coupons, referral rewards; `loyalty` | `gifts-and-credit` |
+   | `commission-payouts` and `marketing`: commission rewards | `commission` |
+   | `memberships`: buyer plans | both `platform-discounts` and `gifts-and-credit` |
+
+   A reader with more than one subject needs all its topics.
+5. **Real payments** open only when every topic is open (tax design 13.1) and the switch of 3.4 is on.
+   Checkout accepts only test keys today. The PR that changes this keeps a lock in its place: start-up
+   refuses a live key while the switch is off in a hosted Market, and with real payments checkout refuses when
+   a seller's registration or Mondapac's status is unknown or cannot be read, or when a topic that decides the
+   tax of that sale is closed (`own-registration`, `delivery`, `accounting-method`, `commission`
+   while Mondapac is registered, and `unregistered-sellers` for such a seller).
+   Test mode comes only from the server's validated payment key, never from a request; what is not proven to
+   be test is real.
+
+### 5. Who supplies the delivery (assumption)
+1. Delivery **booked by Mondapac** is Mondapac's supply. Its GST follows Mondapac's status, never the
+   seller's, and it is never listed as the seller's GST.
+2. A delivery fee that is the **seller's own** money follows the seller, like the goods. No such fee exists
+   in checkout today.
+3. The caller says for each delivery charge who supplies it. `tax` does not infer it.
+4. Mondapac registered: the version's delivery rate. Not registered: 0. Unknown: the version's delivery
+   rate too, which is today's behaviour, only while payments are in test mode; with real payments checkout
+   refuses. The topic `delivery` does not change this calculation: while it is closed there are no real payments.
+
+### 6. Mondapac's own GST status
+1. **`tax` owns it**, as dated periods: registered or not registered; no period is **unknown**. An admin
+   records it with a code and a reason, and corrects it as in decision 2.7. `MarketConfig.legalEntity` never
+   holds it. The company's name and ABN stay in Business details.
+2. ADR-0026 stands. By its decision 6 rates, statuses and adviser answers are dated records of their module, so
+   they are **never settings**: not in the settings store, no default, no seeding (its decision 9). Only
+   these are settings (ADR-0042): the seller's warning threshold and percentage, the report period, the
+   days to settle a difference, and "second admin required". The days
+   have a hard maximum in code and a safe value of 0, and need a protected key, a code and a reason. The
+   invoice limits, and the limit used for Mondapac's own income, stay in Market configuration.
+3. While the status is unknown, no real payout is sent. Test payouts go on.
+4. The order freezes Mondapac's status and period beside the seller's, null when unknown, and the
+   commission's tax rate under decision 7.3.
+
+### 7. GST on the commission
+1. Added **on top**: $100.00 of sales without GST gives $15.00 commission and $1.50 GST, so $16.50 is taken.
+   It depends on Mondapac's status only and is charged to unregistered sellers too (**assumption**).
+2. Two ledger kinds, `commission-tax` (debit) and `refund-commission-tax` (credit), one row per commission
+   row, with the rate and base. The base is the commission really taken, after rewards (ADR-0067). Each row
+   is rounded half up (**assumption**).
+3. **Status and rate are frozen when the order is placed**, not read at the invoice or the payout. The rate is
+   the version's rate for the commission. `ordering` freezes it only when, at placement, Mondapac is registered
+   and the topics `own-registration` and `commission` are both open; otherwise it is null. The ledger reads only
+   the frozen values, never today's topic, status or rate. An order without a frozen rate gets no row, then or
+   later, also when a topic opens later. A refund reverses cumulatively from the stored row.
+4. It is not Mondapac's income: Net revenue never counts it.
+5. So nothing writes it before both topics are open and Mondapac is registered. It has no switch of its own.
+
+### 8. The category rule belongs to `catalog`
+1. `catalog` keeps one rule per category: a tax category of the Market, or "seller must choose". The nearest
+   ancestor with a rule wins, starting from the product's primary category; no rule means "seller must
+   choose". It has a version, a history that is only added to, and a reason.
+2. The rule is only the **starting value** of a new product. The product's published revision still holds the
+   tax category, and only that reaches `tax`. A changed rule or a moved category never changes a product.
+3. `tax` knows rates per category code and never reads `catalog`. `catalog` knows codes and never a rate.
+
+### 9. Reports
+1. A seller's row uses the seller's own zone at the time of the fact, kept with the fact; Mondapac's rows
+   use the Market's zone. A sale counts on its paid day and a refund on its own day (**assumption**).
+2. Sellers' GST and Mondapac's GST are never added together. Unknown is counted and shown apart, never
+   as 0. No period is ever closed: a refund falls into its own period.
+
+### 10. Sensitive changes
+1. One admin, a protected permission, a reason, and a two-step code bound to `<record id>:<version>`, spent
+   inside the unit. This covers: scheduling, cancelling or starting a rate version; recording, correcting or confirming a
+   seller's registration; Mondapac's status; an adviser answer and its withdrawal; the category rule and a
+   move that changes an inherited one; a bulk product correction (bound to the stored batch and its digest);
+   the invoice switch once it is in the panel; the days to settle; and "second admin required", in both
+   directions. Each action accepts only an admin's session, is locked and bound to its subject, and is refused
+   in an acting-as session. New values are stored as a draft first, so the code covers exactly what the admin
+   saw; where no record exists yet, the subject is that draft or a stored parent with a version. Every write
+   raises the version.
+2. "Second admin required" is one setting, off at first. If it cannot be read it counts as on. While
+   it is on, the proposer cannot approve, and an action with no proposal step is refused. Two actions that only
+   keep or close things stay with one admin: withdrawing an adviser answer, and cancelling a version that has
+   not started. Turning the switch on needs at least two admins who hold the key, so it does not start
+   locked; if one holder remains, sensitive changes wait until a second admin gets the key;
+   turning it off needs the second admin too, or one admin could remove the control alone.
+3. The audit row has the values before and after, ids and versions, that a reason was given, and the session
+   and time of the code. Never an ABN, a turnover, an adviser's name or the text of a reason. The same
+   holds for logs, events, metrics, error details and code subjects.
+4. Evidence and adviser letters are files in private storage: PDF or image, a size limit, a malware scan that
+   fails closed, a protected and audited download, and a retention period. Never public, never sent to AI.
+5. Answers and periods are never updated except to mark them ended, withdrawn or replaced; the database
+   enforces it.
+
+### 11. Ledger readers before the adviser answers
+Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before the tax adviser answers.**
+1. It only teaches readers two kinds that nothing writes, so it charges nobody and changes no figure. For
+   these readers only, this replaces "before any code" in the tax design, 13.1. Going early is safer: today
+   the ledger's sums skip a kind they do not know, so a payout would be too high; the ledger list would show
+   `commission-tax` as a credit; and the seller's share in a dispute would ignore it.
+2. **Conditions.** No use case, job, facade, script or setting can write either kind, and a test proves it.
+   Totals, payouts, statements and reports of existing data stay the same. Tests on both Market fixtures insert
+   the rows directly and check the balance, net per seller order, payout, dispute cap, lists, exports, reporting
+   and both panels. The CHECKs on kind, source, line, zero amount, rate and base change together in
+   `commission_payouts` and `reporting`, NOT VALID first and validated in a second migration. The tax rate gets
+   its own limit, not the commission's 3000 basis points. Hassan and Mojtaba review it.
+3. If the adviser wants another method, the readers and CHECKs change in a new PR before the first row.
+4. **3.4 stays blocked** until the topics `own-registration` and `commission` are confirmed, Mondapac's status is
+   recorded, and 3.3 runs on every API and worker node and in both panels. **3.5 stays blocked** until 3.1 and
+   3.4 are in, so it also waits for the topic `tax-invoice`.
+5. Merging 3.3 opens no topic and is no evidence that the method is right.
+
+## Consequences
+
+### Every reader, by contract
+| What changes | Readers that must follow |
+|---|---|
+| `calculateTax` (seller per line, supplier per delivery charge, new answer fields) | `ordering`: `checkout-pricing.ts` (two calls), `delivery-quotes-flow.ts` |
+| `categoryRates` (seller added) | `pricing` `facade-own-commission.ts`; `promotions` `facade-seller-campaign-reads.ts` |
+| `includedTax` (seller per line) | `cart` `facade-cart-tax.ts` |
+| Provisional tax rate | `commission-payouts` `ledger-flow.ts`, `reward-flow.ts`: only for lines without a frozen rate. `promotions` `config-promotions-policy.ts` (draft preview): an estimate at the standard rate for no particular seller, and labelled as one |
+| `reverseRefundTax` | none: frozen values only (`refund-flow.ts`, `part-cancel-flow.ts`) |
+| Frozen registration on `seller_orders` | order views and documents, `reporting` facts (a missing tax is stored as 0 there today) |
+| `sellingEligibility.eligible` | `cart`, `search`, `storefront`, the public store pages of `sellers`, `pricing` reference prices, `marketing` referral |
+| `sellingEligibility.approved` | `commission-payouts` payouts; `catalog` seller pages, imports and reviews |
+| Topics | `promotions`, `loyalty`, `memberships`, `marketing`, `commission-payouts`, `sellers` (by its port), `ordering` documents |
+| Mondapac's status | `ordering` (delivery, freeze), `commission-payouts` (payouts, ledger), `reporting` |
+| The two ledger kinds | `commission-payouts`: kinds, credit and debit sets, totals and balance, net per seller order, the seller's share and cap in a dispute, lists, statements, exports; its reporting facade; `reporting` ledger facts, the seller's net earnings (`sellerNetEarningsOf`) and Net revenue; the kind filter of the admin's server; CHECKs in both schemas; both panels. `commission-tax` lowers the seller's share in a dispute, `refund-commission-tax` raises it. Readiness compares `LEDGER_REPORT_KINDS`, so a kind is not just added there |
+
+- `TaxFacade` stays closed to every module but `ordering`, `pricing` and `promotions`; `cart` keeps its own
+  facade. Topics and Mondapac's status get a facade of their own that answers a yes or no, or a status, and
+  no amount. `commissionTax` and `reverseCommissionTax` get a system-only facade that only
+  `commission-payouts` imports (3.4). The PR that next changes `TaxFacade` adds the missing `pnpm boundaries` rule.
+- `tax` imports only `sellers`, `settings`, `identity` and `lists`. None of these, nor `languages`
+  and `system-requests` which they reach, may import `tax`.
+
+### Release order
+1. **Registration (0.4).** Nullable columns, then API and worker. An old node writes null, which is
+   "unknown", so a mixed release is safe.
+2. **Rate versions (0.3).** The new API and page go out together. No version is scheduled before every node
+   is new, because an old node reads only "active"; the migration keeps `active` true on the version taken over.
+   From the migration until every node is new, nobody creates, edits, activates or deletes a strategy, and the
+   version taken over is compared with the active strategy before the first one is scheduled. The old edit and
+   delete rights go in a later migration. After the first new version starts, nobody goes back to before 0.3.
+3. **The gate (0.6).** Code with the switch off; count and settle the missing and the unsettled
+   answers; then on.
+4. **Topics (1.7).** All closed, so an old node that reads the old flag gives the same no.
+5. **Mondapac's status (1.8).** Unknown behaves as today. It is recorded only when every node is new.
+6. **GST on the commission (3.3, then 3.4).** Today's balance skips a kind it does not know and would pay
+   the seller too much. Every API and worker node and both panels read the two kinds before anything writes
+   one. After the first row nobody goes back to a version before 3.3.
+   `ordering` freezes a commission tax rate only from 3.4 on, and only after every node that posts ledger rows
+   writes `commission-tax`; else an order would hold a rate and never get its row.
+7. Loaders (`scripts/ops-data`, `scripts/demo-seed`) still build a shop that can sell after each step.
+
+### Costs
+- `tax` now has tables, history and files, and asks another module on every checkout.
+- A shop can be approved and closed for buying at the same time; both panels must say so.
+- GST on the commission cannot be taken later for orders placed before it was on. If Mondapac registers
+  before launch, 3.3 to 3.5 come before launch.
+
+## Alternatives considered
+- **Edit the rate in place, with better audit:** two orders under one strategy id would carry different rates.
+- **Rates only as code** (the first tax design): a rate change needs a release; the owner rejected it
+  in ADR-0039.
+- **No answer means not registered:** a registered seller could sell without GST that may be due
+  (**assumption**).
+- **Refuse the calculation when there is no answer:** every pilot shop closes on the day it ships.
+- **The caller passes the registration:** five callers, each able to be wrong, one of them near a request.
+- **A separate gate beside may-sell:** every buyer-side reader must remember a second question; one that
+  forgets sells.
+- **Put GST into may-sell without a second field:** an open question about GST would stop money the seller
+  has already earned, and the seller could not edit a product.
+- **One ruling flag:** the answer to one question opens the others.
+- **Mondapac's status as a setting:** a default or a seeded value would be a guess about tax.
+- **Net the commission's GST out of the 15 %:** decided by the owner: it is added on top.
