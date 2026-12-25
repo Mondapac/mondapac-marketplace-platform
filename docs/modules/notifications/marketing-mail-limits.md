@@ -23,8 +23,8 @@ are not limited.
   footer, from the same read (kept a minute), and its transport refuses a marketing mail without
   it, whoever sends it.
 
-The two jobs ask `marketingMailHold` before they take a stage and check the quiet hours again before
-each mail, so a stage held back is not used up. Their log line names what held the mail (`held`).
+The two jobs ask `marketingMailHold` at the start and before they take each stage, so a stage held
+back is not used up (at most the one under way when a hold begins). Their log line names what held the mail (`held`).
 
 What the limits cost, accepted in the spec review of 25 Dec 2026:
 
@@ -44,6 +44,8 @@ and a pseudonymous account id only. Migration `20261225177000_notifications_mark
 
 - This version on every API and worker node before any marketing mail goes `live`: an older worker
   does not count the mails it sends.
+- The adapter of the real mail provider answers `mail.transport-timeout` whenever the mail may have
+  been accepted (see `MailSendFailure`); the local catcher does not make that difference.
 - Before the first real send: fill in Business details, and the other open points in
   docs/modules/legal/notes.md.
 - Rollback: switch marketing mail off, roll the code back, then the migration. Dropping the table

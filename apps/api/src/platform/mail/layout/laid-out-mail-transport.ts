@@ -117,6 +117,10 @@ export class LaidOutMailTransport implements MailTransport {
   ) {}
 
   async send(message: MailMessage): Promise<void> {
+    // No marketing mail without its one-click unsubscribe, whoever sends it.
+    if (message.family === 'marketing' && message.listUnsubscribe === undefined) {
+      throw new MailSendError('mail.transport-unconfigured');
+    }
     const settings = await this.settingsOf(message);
     const doc = readMailText(message.text, message.family, message.subject);
     const html = renderHtml(doc, message.subject, settings, message.marketingTopic);

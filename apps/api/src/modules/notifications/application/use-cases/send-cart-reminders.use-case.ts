@@ -11,11 +11,7 @@ import {
   type MarketingDependencies,
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
-import {
-  isMarketingQuiet,
-  marketingMailHold,
-  type MarketingMailHold,
-} from '../marketing-mail-limits-flow';
+import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
 import type { CartReminderRepository } from '../ports/cart-reminder.repository';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -127,16 +123,19 @@ export class SendCartReminders extends UseCase<
             break run;
           }
           for (const cart of idle.value) {
-            if (isMarketingQuiet(this.deps, context)) {
-              held = 'quiet-hours';
-              break run;
-            }
+            held = await marketingMailHold(this.deps, context);
+            if (held !== null) break run;
             const outcome = await this.remind(context, stage, cart, settings.cartPage, now);
             if (outcome === 'failed') {
               failed = true;
               break run;
             }
             if (outcome !== 'taken-before') outcomes[outcome] += 1;
+            // The hold began between the check above and the send: only this stage is used up.
+            if (outcome === 'quiet-hours' || outcome === 'sender-unconfigured') {
+              held = outcome;
+              break run;
+            }
           }
           if (idle.value.length < CART_REMINDER_PAGE_SIZE) break;
           after = idle.value[idle.value.length - 1]!;

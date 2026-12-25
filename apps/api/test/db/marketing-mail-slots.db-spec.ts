@@ -41,8 +41,7 @@ describe.each(TEST_MARKETS)('marketing mail slots in market %s (database)', (cod
   });
   afterAll(async () => {
     await sql.query(
-      `DELETE FROM notifications.marketing_mail_slots WHERE market_id = $1 AND latest_at > '2030-01-01'`,
-      [code],
+      `DELETE FROM notifications.marketing_mail_slots WHERE latest_at > '2030-01-01'`,
     );
     await db.close();
     await sql.end();
@@ -78,10 +77,9 @@ describe.each(TEST_MARKETS)('marketing mail slots in market %s (database)', (cod
     const attempts = await Promise.allSettled(
       Array.from({ length: 6 }, (_, n) => take(NOW.add({ seconds: n }))),
     );
+    expect(attempts.filter((attempt) => attempt.status === 'rejected')).toEqual([]);
     const won = attempts.filter((a) => a.status === 'fulfilled' && a.value !== null);
-    // A job that loses every race gives up without a mail; it never sends a third one.
-    expect(won.length).toBeGreaterThanOrEqual(1);
-    expect(won.length).toBeLessThanOrEqual(2);
+    expect(won).toHaveLength(2);
     const row = await sql.query<{ version: number }>(
       `SELECT version FROM notifications.marketing_mail_slots WHERE market_id = $1 AND account_id = $2`,
       [code, account],

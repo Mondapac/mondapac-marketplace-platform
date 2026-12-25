@@ -348,7 +348,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
     });
   });
 
-  it('stops where quiet hours begin during a run, without taking the next stage', async () => {
+  it('stops where quiet hours begin or the sender goes missing during a run, without taking the next stage', async () => {
     carts.carts = [cart(1, ALICE), cart(2, BOB)];
     afterSend = () => {
       quiet = null;
@@ -358,6 +358,18 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
       value: { held: 'quiet-hours', outcomes: { sent: 1 } },
     });
     expect(reminders.taken.size).toBe(1);
+
+    quiet = NEVER_QUIET;
+    carts.carts = [cart(3, id(0xc3)), cart(4, id(0xc4))];
+    for (const n of [0xc3, 0xc4]) legal.granted.add(`${code}|${id(n)}`);
+    afterSend = () => {
+      identified = false;
+    };
+    expect(await runAt(4.2)).toMatchObject({
+      ok: true,
+      value: { held: 'sender-unconfigured', outcomes: { sent: 1 } },
+    });
+    expect(reminders.taken.size).toBe(2);
   });
 
   it('takes no stage while Business details do not name the sender', async () => {

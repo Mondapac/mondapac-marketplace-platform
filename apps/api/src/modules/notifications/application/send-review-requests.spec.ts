@@ -7,7 +7,6 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
-  identifiedSender,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
 } from '../../../../test/support/marketing-mail-fakes';
@@ -148,6 +147,8 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
   let reviewsDown: boolean;
   let sent: MailMessage[];
   let failSend: boolean;
+  let identified: boolean;
+  let afterSend: () => void;
   let clock: FixedClock;
   let quiet: QuietHours | null;
   let send: SendReviewRequests;
@@ -177,6 +178,8 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     reviewsDown = false;
     sent = [];
     failSend = false;
+    identified = true;
+    afterSend = () => undefined;
     clock = new FixedClock(DELIVERED);
     quiet = NEVER_QUIET;
     facts = new Map();
@@ -216,6 +219,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
         send: (message: MailMessage) => {
           if (failSend) return Promise.reject(new MailSendError('mail.transport-refused'));
           sent.push(message);
+          afterSend();
           return Promise.resolve();
         },
       },
@@ -225,7 +229,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       requests,
       clock,
       slots: new MemoryMarketingMailSlots(),
-      sender: identifiedSender,
+      sender: { isIdentified: () => Promise.resolve(identified) },
     };
     send = new SendReviewRequests(gate, deps);
     const ordering = {
@@ -413,6 +417,31 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       ok: true,
       value: { held: null, outcomes: { sent: 1 } },
     });
+  });
+
+  it('stops where quiet hours begin or the sender goes missing during a run', async () => {
+    for (const n of [1, 2, 3]) {
+      legal.granted.add(`${code}|${id(0xc0 + n)}`);
+      await delivered(n, id(0xc0 + n));
+    }
+    afterSend = () => {
+      quiet = null;
+    };
+    expect(await runAt(49)).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 1 } },
+    });
+    quiet = NEVER_QUIET;
+    afterSend = () => {
+      identified = false;
+    };
+    expect(await runAt(50)).toMatchObject({
+      ok: true,
+      value: { held: 'sender-unconfigured', outcomes: { sent: 1 } },
+    });
+    identified = true;
+    await runAt(51);
+    expect(sent).toHaveLength(3);
   });
 
   it('ends the run at the first failure, and a failed send is not repeated', async () => {

@@ -11,11 +11,7 @@ import {
   type MarketingDependencies,
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
-import {
-  isMarketingQuiet,
-  marketingMailHold,
-  type MarketingMailHold,
-} from '../marketing-mail-limits-flow';
+import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
 import type {
   ReviewRequest,
   ReviewRequestRepository,
@@ -147,16 +143,19 @@ export class SendReviewRequests extends UseCase<
             break run;
           }
           for (const request of due.value) {
-            if (isMarketingQuiet(this.deps, context)) {
-              held = 'quiet-hours';
-              break run;
-            }
+            held = await marketingMailHold(this.deps, context);
+            if (held !== null) break run;
             const outcome = await this.ask(context, stage, request, settings.reviewsPage, now);
             if (outcome === 'failed') {
               failed = true;
               break run;
             }
             if (outcome !== 'taken-before') outcomes[outcome] += 1;
+            // The hold began between the check above and the send: only this stage is used up.
+            if (outcome === 'quiet-hours' || outcome === 'sender-unconfigured') {
+              held = outcome;
+              break run;
+            }
           }
           if (due.value.length < REVIEW_REQUEST_PAGE_SIZE) break;
           after = due.value[due.value.length - 1]!;

@@ -282,6 +282,18 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
     expect(await sendMarketingMail(real, system, mail())).toBe('sent');
   });
 
+  it('asks the clock again right before the send', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    let asked = 0;
+    const closing = Object.assign(Object.create(policy) as ConfigNotificationsPolicy, {
+      marketingQuietHours: () => ((asked += 1) === 1 ? NEVER_QUIET : null),
+    });
+    expect(await sendMarketingMail({ ...deps, policy: closing }, system, mail())).toBe(
+      'quiet-hours',
+    );
+    expect(slots.rows.size).toBe(0);
+  });
+
   it('deletes slots 30 days after the last mail, for the system actor only', async () => {
     const purge = new PurgeMarketingMailSlots(gate, {
       unitOfWork: new FakeUnitOfWork(),

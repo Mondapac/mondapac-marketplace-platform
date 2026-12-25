@@ -9,6 +9,7 @@ import { renderTemplate, type TranslatedTexts } from '../domain/message-template
 import { buyerTexts } from './buyer-texts';
 import {
   giveMarketingMailSlotBack,
+  isMarketingQuiet,
   marketingMailHold,
   takeMarketingMailSlot,
   type MarketingLimitDependencies,
@@ -131,6 +132,8 @@ export async function sendMarketingMail(
     },
     translated,
   );
+  // Again: the reads above take time, and the quiet hours may have begun meanwhile.
+  if (isMarketingQuiet(deps, context)) return 'quiet-hours';
   // Last, so a mail skipped for another reason never uses up one of the customer's two a week.
   const slot = await takeMarketingMailSlot(deps, context, input.accountId);
   if (slot === null) return 'weekly-limit';
