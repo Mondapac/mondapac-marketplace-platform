@@ -16,7 +16,8 @@ import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 // address book before delivery is priced, and Pay goes to the API through the relay. The sample
 // Pay (the server action) is never called.
 
-const push = vi.fn();
+// New for each test: a page of an earlier test whose Pay is answered late keeps its own.
+let push = vi.fn();
 const { payOrder, deliveryAreaFor } = vi.hoisted(() => ({
   payOrder: vi.fn(),
   deliveryAreaFor: vi.fn(),
@@ -122,7 +123,7 @@ let calls: { method: string; path: string; body: unknown }[];
 beforeEach(() => {
   window.sessionStorage.clear();
   calls = [];
-  push.mockReset();
+  push = vi.fn();
   payOrder.mockReset();
   deliveryAreaFor.mockReset();
   deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
@@ -342,7 +343,7 @@ describe('live checkout', () => {
       renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
       await sendCode('first@example.com');
       fireEvent.click(screen.getByRole('button', { name: 'Open log in' }));
-      const dialog = within(await screen.findByRole('dialog'));
+      const dialog = within(await loginDialog());
       fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
       fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
       await dialog.findByRole('group', { name: '6-digit code' });
@@ -363,7 +364,7 @@ describe('live checkout', () => {
     };
     const openDialog = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open log in' }));
-      return within(await screen.findByRole('dialog'));
+      return within(await loginDialog());
     };
 
     it('a dialog that is only opened and closed leaves Welcome as it was', async () => {
@@ -562,6 +563,12 @@ describe('live checkout', () => {
       </NextIntlClientProvider>,
     );
   }
+
+  /**
+   * The log-in dialog once it is open. Closed, it stays in the page, inert and without a title, so
+   * the role alone finds it before it opens; its name comes with the open one.
+   */
+  const loginDialog = () => screen.findByRole('dialog', { name: 'Log in or create account' });
 
   async function readyToPay() {
     await screen.findByText('12 Example Street, Kedron QLD 4031', { exact: false });
@@ -1314,7 +1321,7 @@ describe('live checkout', () => {
     await readyToPay();
     fireEvent.click(payButtons()[0]!);
     // The log-in dialog opens over the page; the Account step waits behind it.
-    const dialog = within(await screen.findByRole('dialog'));
+    const dialog = within(await loginDialog());
     expect(
       dialog.getByRole('heading', { level: 2, name: 'Log in or create account' }),
     ).toBeTruthy();
