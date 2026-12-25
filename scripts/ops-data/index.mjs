@@ -109,6 +109,8 @@ assertLocalDevelopment({
     OPS_API_URL: API,
     MAIL_CATCHER_URL: MAILPIT,
     ...(DB_URL ? { MIGRATION_DATABASE_URL: DB_URL } : {}),
+    // The operator command that invites an admin writes here.
+    ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
   },
 });
 if (!DB_URL) throw new Error('MIGRATION_DATABASE_URL is not set (copy .env.example to .env).');

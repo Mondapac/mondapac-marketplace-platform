@@ -935,6 +935,45 @@ describe('the ops-data review queue lookup', () => {
   });
 });
 
+describe('the Seller terms of the loaders (VER-11)', () => {
+  const loader = (body: string) => {
+    const result = run(
+      `import { submitSellerFile } from './scripts/ops-data/lib.mjs';
+       import { ensureSellerTerms, SAMPLE_SELLER_TERMS } from './scripts/ops-data/packs/seller-terms.mjs';
+       ${body}`,
+    );
+    expect(result.status).toBe(0);
+    return JSON.parse(result.out.trim().split('\n').pop()!) as unknown;
+  };
+
+  it('submits with the versions on show', () => {
+    expect(
+      loader(`const sent = [];
+        await submitSellerFile({
+          ok: async () => ({ sellerTerms: { versionNo: 7 }, licenceStatement: { versionNo: 2 }, detailsStatement: { versionNo: 3 } }),
+          post: async (path, body) => (sent.push([path, body]), { status: 200 }),
+        }, 'a');
+        console.log(JSON.stringify(sent));`),
+    ).toEqual([
+      ['/sellers/my-file/submit', { sellerTerms: 7, licenceStatement: 2, detailsStatement: 3 }],
+    ]);
+  });
+
+  it('leaves published terms alone, and its own text says it is a sample without a gap to fill', () => {
+    expect(
+      loader(`const calls = [];
+        const admin = { ok: async (method, path) => (calls.push(method + ' ' + path), { published: { versionNo: 1 } }) };
+        await ensureSellerTerms({ admin, reviewer: null, log: () => {} });
+        const words = JSON.stringify(SAMPLE_SELLER_TERMS);
+        console.log(JSON.stringify({ calls, sample: words.includes('not the real Seller terms'), gap: words.includes('{{') }));`),
+    ).toEqual({
+      calls: ['GET /storefront/admin/pages/seller-terms'],
+      sample: true,
+      gap: false,
+    });
+  });
+});
+
 describe('the ops-data offers pack after the submit (BUG-021)', () => {
   // A Trusted seller's sealed Offer is published at once and never reaches the review queue; the
   // loader must read the submit's answer and approve only the Offers that wait.

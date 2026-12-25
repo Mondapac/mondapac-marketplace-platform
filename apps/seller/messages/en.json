@@ -1317,6 +1317,18 @@
       "tax": {
         "yes": "Registered since {date}",
         "no": "Not registered"
+      },
+      "agree": {
+        "title": "Before you submit",
+        "terms": "I agree to the Seller terms",
+        "read": "Read the Seller terms",
+        "terms-title": "Seller terms",
+        "version": "Version {version}, published {date}",
+        "close": "Close",
+        "all": "Tick all three boxes to submit.",
+        "missing": "You haven't ticked every box. Tick all three to submit.",
+        "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
+        "unavailable": "You can't submit right now because the Seller terms aren't available. Your details are saved. Try again later."
       }
     },
     "edit-warning": {

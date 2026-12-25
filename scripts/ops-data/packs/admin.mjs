@@ -68,7 +68,7 @@ export async function operatorCommand(command, market, email, { unless }) {
  * Ensures one admin exists (`key` admin or reviewer in the state); answers a signed-in session.
  * The operator command issues the invitation; the loader accepts it from Mailpit.
  */
-async function ensureAdmin({ key, command, person, market, state, save, password, log }) {
+export async function ensureAdmin({ key, command, person, market, state, save, password, log }) {
   const { email, displayName } = person;
   if (state[key]?.accepted) {
     try {

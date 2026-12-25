@@ -290,6 +290,59 @@ export class SubmittedBody extends SubmissionBody {
   resubmission!: boolean;
 }
 
+export class SubmitRequest {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the Seller terms the seller was shown and ticked.',
+  })
+  sellerTerms!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the licence statement ticked.',
+  })
+  licenceStatement!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The version of the statement that the details are true, ticked.',
+  })
+  detailsStatement!: number;
+}
+
+class CurrentTermsView {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  versionNo!: number;
+
+  @ApiProperty({ format: 'date-time' })
+  publishedAt!: string;
+}
+
+class CurrentStatementView {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  versionNo!: number;
+
+  @ApiProperty()
+  text!: string;
+}
+
+export class MyFileDocumentsBody {
+  @ApiProperty({
+    type: CurrentTermsView,
+    description: 'The published Seller terms; the text is GET storefront/pages/seller-terms.',
+  })
+  sellerTerms!: CurrentTermsView;
+
+  @ApiProperty({ type: CurrentStatementView })
+  licenceStatement!: CurrentStatementView;
+
+  @ApiProperty({ type: CurrentStatementView })
+  detailsStatement!: CurrentStatementView;
+}
+
 export class WithdrawnBody {
   @ApiProperty({ description: "The file's version after the withdrawal." })
   version!: number;

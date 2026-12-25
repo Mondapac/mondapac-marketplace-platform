@@ -28,6 +28,7 @@ import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import { BuyerPickupAddressRead } from './buyer-pickup-address.use-case';
 import { CarrierPickupRead } from './carrier-pickup.use-case';
 import { RebookCarrierPickupRead } from './rebook-carrier-pickup.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // `carrierPickup` (SHP-02/03) on both Market fixtures, in memory: the store name, phone and
 // operating address of the approved revision for the real-time carrier, the audit row with the
@@ -106,6 +107,7 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       status,

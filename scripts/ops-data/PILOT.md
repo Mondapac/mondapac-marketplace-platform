@@ -101,6 +101,8 @@ Placeholders in a valid form, not facts. Do not put this database on a public si
 replaced: the 50 products are published, so buyers could order them.
 
 - Seller: owner name, sign-in email, phone, ABN and street address.
+- Seller terms: the build publishes a page that says it is a sample. No real seller may sign up on it; the
+  approved text needs a second admin to publish it.
 - Products: every price, stock level, brand, country of origin and milk source.
 - Products: photos, ingredients and allergens, where empty.
 

@@ -12,7 +12,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { ReviewSubmit } from './review-submit.tsx';
 import { SetupHub } from './setup-hub.tsx';
-import type { FormDescriptors, MyFile } from './types.ts';
+import type { FormDescriptors, MyFile, SubmitDocuments } from './types.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
@@ -71,8 +71,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const review = (f: MyFile) =>
-  render(wrap(<ReviewSubmit file={f} descriptors={descriptors} csrfToken="csrf-1" />));
+const documents: SubmitDocuments = {
+  sellerTerms: {
+    versionNo: 4,
+    publishedAt: '2026-10-01T00:00:00Z',
+    blocks: [
+      { type: 'heading', level: 2, text: 'Selling on the shop' },
+      {
+        type: 'paragraph',
+        spans: [
+          { text: 'Read the', href: null },
+          { text: 'guidelines', href: 'https://shop.example/sell/guidelines' },
+          { text: '.', href: null },
+        ],
+      },
+    ],
+  },
+  licenceStatement: { versionNo: 1, text: 'I have the licences my business needs.' },
+  detailsStatement: { versionNo: 2, text: 'These details are true.' },
+};
+
+const page = (f: MyFile, shown: SubmitDocuments | null = documents) =>
+  wrap(<ReviewSubmit file={f} descriptors={descriptors} csrfToken="csrf-1" documents={shown} />);
+const review = (f: MyFile, shown?: SubmitDocuments | null) => render(page(f, shown));
+const boxes = () => screen.getAllByRole<HTMLInputElement>('checkbox');
+const tickAll = () => boxes().forEach((box) => fireEvent.click(box));
 
 describe('review and submit (S6)', () => {
   it('lists the saved values and submits once, then returns to the account page', async () => {
@@ -80,12 +103,91 @@ describe('review and submit (S6)', () => {
     review(file);
     expect(screen.getByText('1 Queen St, Brisbane, 4000')).toBeTruthy();
     expect(screen.getByText('Registered since 1 July 2024')).toBeTruthy();
+    tickAll();
     const button = screen.getByRole('button', { name: 'Submit for review' });
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup'));
     expect(call).toHaveBeenCalledTimes(1);
-    expect(call).toHaveBeenCalledWith('POST', 'sellers/my-file/submit', {}, 'csrf-1');
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'sellers/my-file/submit',
+      { sellerTerms: 4, licenceStatement: 1, detailsStatement: 2 },
+      'csrf-1',
+    );
+  });
+
+  it('starts with three empty boxes and sends nothing until all are ticked', () => {
+    review(file);
+    expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
+    expect(screen.getByLabelText('I agree to the Seller terms')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('I agree to the Seller terms'));
+    fireEvent.click(screen.getByLabelText('These details are true.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+    expect(call).not.toHaveBeenCalled();
+    const left = screen.getByLabelText('I have the licences my business needs.');
+    expect(document.activeElement).toBe(left);
+    expect(left.getAttribute('aria-invalid')).toBe('true');
+    // A new text, so the status is read out, and the empty box says why it is wrong.
+    const reason = screen.getByText("You haven't ticked every box. Tick all three to submit.");
+    expect(reason.getAttribute('role')).toBe('status');
+    expect(left.getAttribute('aria-describedby')).toBe(reason.id);
+  });
+
+  it('shows the whole text of the terms, with the version, beside the box', () => {
+    review(file);
+    fireEvent.click(screen.getByRole('button', { name: 'Read the Seller terms' }));
+    expect(screen.getByRole('heading', { name: 'Selling on the shop' })).toBeTruthy();
+    // The focus starts at the top of the text, not at its first link.
+    expect(document.activeElement).toBe(screen.getByText('Version 4, published 1 Oct 2026'));
+    expect(screen.getByRole('link', { name: 'guidelines' }).getAttribute('href')).toBe(
+      'https://shop.example/sell/guidelines',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('heading', { name: 'Selling on the shop' })).toBeNull();
+    // Reading is not agreeing.
+    expect(boxes()[0]!.checked).toBe(false);
+  });
+
+  it('shows the new version with empty boxes when the terms changed meanwhile', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'terms.outdated' } });
+    const view = review(file);
+    tickAll();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    expect(await screen.findByText(/We updated the terms/)).toBeTruthy();
+    expect(router.refresh).toHaveBeenCalled();
+    expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
+
+    view.rerender(
+      page(file, { ...documents, sellerTerms: { ...documents.sellerTerms, versionNo: 5 } }),
+    );
+    expect(screen.getByText(/We updated the terms/)).toBeTruthy();
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    tickAll();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(call.mock.calls[1]![2]).toEqual({
+      sellerTerms: 5,
+      licenceStatement: 1,
+      detailsStatement: 2,
+    });
+  });
+
+  it('empties the box of a text that changed under it', () => {
+    const view = review(file);
+    tickAll();
+    view.rerender(
+      page(file, { ...documents, sellerTerms: { ...documents.sellerTerms, versionNo: 5 } }),
+    );
+    expect(boxes().map((box) => box.checked)).toEqual([false, true, true]);
+  });
+
+  it('has no button to submit while the terms cannot be shown, and says why', () => {
+    review(file, null);
+    expect(screen.getByText(/the Seller terms aren't available/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('disables submit and names what is missing', () => {
@@ -145,6 +247,7 @@ describe('review and submit (S6)', () => {
       failure: { status: 409, code: 'seller-access.reapply-limit' },
     });
     review({ ...file, status: 'changes-needed' });
+    tickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
     expect(await screen.findByText(/reached the limit for new applications/)).toBeTruthy();
   });
@@ -152,6 +255,7 @@ describe('review and submit (S6)', () => {
   it('shows the reason when the file is incomplete and reloads', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 422, code: 'file.incomplete' } });
     review(file);
+    tickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
     expect(await screen.findByText(/Some required details are missing/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
@@ -206,6 +310,7 @@ describe('refusals', () => {
   const refuse = async (failure: { status: number; code: string }) => {
     call.mockResolvedValue({ ok: false, failure });
     review(file);
+    tickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
     await waitFor(() => expect(call).toHaveBeenCalled());
   };

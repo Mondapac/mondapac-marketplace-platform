@@ -1,10 +1,10 @@
-import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
+import { Badge, Banner, Button, Card, PageHeader } from '@mondapac/ui';
 import { formatDate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { SETUP_ROOT, SETUP_STEPS, type SetupStepKey } from './steps.ts';
-import { SubmitButton } from './submit-button.tsx';
-import type { FormDescriptors, MissingPart, MyFile } from './types.ts';
+import { SubmitForm } from './submit-form.tsx';
+import type { FormDescriptors, MissingPart, MyFile, SubmitDocuments } from './types.ts';
 
 const SUBMITTABLE: ReadonlySet<string> = new Set([
   'details-incomplete',
@@ -12,6 +12,9 @@ const SUBMITTABLE: ReadonlySet<string> = new Set([
   'ready-to-submit',
   'changes-needed',
 ]);
+
+/** Whether the file can be sent in its state; a status this panel does not know cannot. */
+export const isSubmittable = (file: MyFile): boolean => SUBMITTABLE.has(file.status);
 
 export interface ReviewActivities {
   readonly main: string | null;
@@ -37,12 +40,15 @@ export function ReviewSubmit({
   descriptors,
   csrfToken,
   activities = null,
+  documents = null,
 }: {
   readonly file: MyFile;
   readonly descriptors: FormDescriptors;
   readonly csrfToken: string;
   /** The chosen activities by name; null when they could not be loaded (BUG-038). */
   readonly activities?: ReviewActivities | null;
+  /** What the seller agrees to when submitting; null when it cannot be shown now. */
+  readonly documents?: SubmitDocuments | null;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -178,8 +184,7 @@ export function ReviewSubmit({
   const problems = rows.filter((row) => row.missing || row.blocked);
   const first = problems[0];
   const waiting = file.status === 'awaiting-review';
-  // Only these states may submit; a status this panel has no words for yet shows no button.
-  const submittable = SUBMITTABLE.has(file.status);
+  const again = file.status === 'changes-needed';
   return (
     <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
       <header className="flex flex-col gap-2">
@@ -226,20 +231,25 @@ export function ReviewSubmit({
           ))}
         </dl>
       </Card>
-      {waiting || !submittable ? null : (
+      {!isSubmittable(file) ? null : first === undefined ? (
+        <SubmitForm
+          csrfToken={csrfToken}
+          documents={documents}
+          again={again}
+          timeZone={file.timezone?.operatingTimezone ?? 'UTC'}
+        />
+      ) : (
         <div className="flex flex-col gap-2">
-          <SubmitButton
-            csrfToken={csrfToken}
-            disabled={problems.length > 0}
-            again={file.status === 'changes-needed'}
-          />
-          {first === undefined ? null : (
-            <p className="text-sm text-fg-muted">
-              <Link href={hrefOf(first.step)} className="text-link hover:underline">
-                {t('sellers.submit.help.blocked', { count: problems.length })}
-              </Link>
-            </p>
-          )}
+          <div>
+            <Button disabled>
+              {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
+            </Button>
+          </div>
+          <p className="text-sm text-fg-muted">
+            <Link href={hrefOf(first.step)} className="text-link hover:underline">
+              {t('sellers.submit.help.blocked', { count: problems.length })}
+            </Link>
+          </p>
         </div>
       )}
     </div>

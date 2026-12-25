@@ -22,6 +22,7 @@ import type { Sealed, SealedField } from './sealed';
 import { EMPTY_DRAFT, type DraftRequirements, type SellerFileDraft } from './seller-file';
 import type { ShopSlug } from './shop-slug';
 import { parseStoreName } from './store-name';
+import { TEST_AGREEMENT } from '../../../../test/support/seller-agreement';
 
 // The revision of a seller's business file (sellers design 2.4, 3.1; data design 3.2): canonical
 // content, the keyed hash input, the submission check and the status rules. Run for the shapes
@@ -357,6 +358,7 @@ describe.each(FIXTURES)('revision status rules in $marketId', (f) => {
       contentHash: HASH,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
+      agreement: TEST_AGREEMENT,
       now: T0,
       ...overrides,
     });

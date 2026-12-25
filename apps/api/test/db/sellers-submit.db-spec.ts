@@ -27,6 +27,7 @@ import { MyFileSaveGeneral } from '../../src/modules/sellers/application/use-cas
 import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
 import { MyFileSaveTaxRegistration } from '../../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
+import { LEGAL_PAGE_VERSIONS } from '../../src/modules/legal';
 import { MyFileSubmit } from '../../src/modules/sellers/application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import { ReconcileDecisions } from '../../src/modules/sellers/application/use-cases/reconcile-decisions.use-case';
@@ -67,6 +68,7 @@ import { createTestApp } from '../support/test-app';
 import { panelHeaders, TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
 import { sellerSubmitOwnerTestDatabaseUrl, sellerSubmitTestDatabaseUrl } from './test-database';
+import { AGREED, PublishedSellerTerms } from '../support/seller-agreement';
 
 const ACTIVITY_PART_MIGRATION = join(
   __dirname,
@@ -131,6 +133,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
   let fakeRegister: FakeRegisterLookup;
   const registerPolicy = new FixedRegisterLookupPolicy();
   const area = { open: true };
+  const terms = new PublishedSellerTerms();
   const areas: ServiceAreas = {
     areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: area.open }),
     lookup: () =>
@@ -190,6 +193,8 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
           .useValue(transport)
           .overrideProvider(AUTHORISATION_CHECK)
           .useValue(sellerOwnerCheck)
+          .overrideProvider(LEGAL_PAGE_VERSIONS)
+          .useValue(terms)
           .overrideProvider(SERVICE_AREAS)
           .useValue(areas)
           .overrideProvider(REVIEWER_NOTIFIER)
@@ -359,7 +364,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     ).rows.map((flag) => flag.code);
 
   const submit = (context: CallContext) =>
-    app.get(MyFileSubmit).execute(context, { origin: ORIGIN });
+    app.get(MyFileSubmit).execute(context, { agreed: AGREED, origin: ORIGIN });
   const withdraw = (context: CallContext) => app.get(MyFileWithdraw).execute(context, {});
 
   const revisions = async (sellerId: string) =>
@@ -374,6 +379,29 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         [code, sellerId],
       )
     ).rows;
+  /** What the revision names, joined to what `legal` recorded. */
+  const agreements = async (sellerId: string) =>
+    (
+      await owner.query<Record<string, unknown>>(
+        `SELECT r.details_statement_version_no AS details, r.author_account_id AS submitted_by,
+                t.document AS terms, t.version_no AS terms_version, t.account_id AS accepted_by,
+                l.document AS licence, l.version_no AS licence_version
+           FROM sellers.business_file_revisions r
+           LEFT JOIN legal.seller_acceptances t
+             ON t.id = r.seller_terms_acceptance_id AND t.seller_id = r.seller_id
+           LEFT JOIN legal.seller_acceptances l
+             ON l.id = r.licence_statement_acceptance_id AND l.seller_id = r.seller_id
+          WHERE r.market_id = $1 AND r.seller_id = $2 ORDER BY r.revision_no`,
+        [code, sellerId],
+      )
+    ).rows;
+  const acceptanceCount = async (sellerId: string) =>
+    (
+      await owner.query(
+        'SELECT 1 FROM legal.seller_acceptances WHERE market_id = $1 AND seller_id = $2',
+        [code, sellerId],
+      )
+    ).rowCount;
   const fileVersion = async (sellerId: string) =>
     (
       await sql.query<{ version: number }>(
@@ -449,6 +477,48 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     expect((await submit(context)).ok).toBe(true);
     // The first period belongs to the approval: the submission writes none.
     expect(await periods(sellerId)).toEqual([]);
+  });
+
+  it('names what the seller agreed to in the revision; a second submission names the same acceptances', async () => {
+    const { sellerId, context } = await readySeller();
+    const actor = context.actor as { readonly accountId: string };
+    const agreement = {
+      details: 1,
+      submitted_by: actor.accountId,
+      terms: 'seller-terms',
+      terms_version: 1,
+      accepted_by: actor.accountId,
+      licence: 'licence-statement',
+      licence_version: 1,
+    };
+
+    expect((await submit(context)).ok).toBe(true);
+    expect(await agreements(sellerId)).toEqual([agreement]);
+
+    expect((await withdraw(context)).ok).toBe(true);
+    expect((await submit(context)).ok).toBe(true);
+    expect(await agreements(sellerId)).toEqual([agreement, agreement]);
+    expect(await acceptanceCount(sellerId)).toBe(2);
+  });
+
+  it('sends nothing without published Seller terms or for an old version', async () => {
+    const { sellerId, context } = await readySeller();
+    const published = terms.published!;
+    try {
+      terms.published = null;
+      expect(await submit(context)).toEqual({ ok: false, error: { code: 'terms.unavailable' } });
+
+      terms.published = { ...published, versionNo: 2 };
+      expect(await submit(context)).toEqual({
+        ok: false,
+        error: { code: 'terms.outdated', document: 'seller-terms', currentVersionNo: 2 },
+      });
+      expect(await acceptanceCount(sellerId)).toBe(0);
+    } finally {
+      terms.published = published;
+    }
+    expect(await revisions(sellerId)).toEqual([]);
+    expect(await slugRows(sellerId)).toEqual([]);
   });
 
   it('completes the draft with the first choice of activities, and leaves the file alone after it', async () => {
@@ -812,6 +882,8 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     });
     expect(await revisions(refused.sellerId)).toEqual([]);
     expect(await slugRows(refused.sellerId)).toEqual([]);
+    // What the seller agreed to stands by itself: the acceptance was recorded before the refusal.
+    expect(await acceptanceCount(refused.sellerId)).toBe(2);
   });
 
   /** A valid number of the Market's scheme that the fake register answers "active" (ends in 3 to 9). */
@@ -861,7 +933,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     const { sellerId, headers } = await readySeller();
     const http = () => request(app.getHttpServer());
 
-    const submitted = await http().post('/sellers/my-file/submit').set(headers);
+    const submitted = await http().post('/sellers/my-file/submit').set(headers).send(AGREED);
     expect(submitted.status).toBe(200);
     expect(submitted.headers['cache-control']).toBe('no-store');
     expect(submitted.body).toMatchObject({ revisionNo: 1, resubmission: false });
@@ -876,7 +948,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     });
     expect((read.body as { onboardingSteps: { state: string }[] }).onboardingSteps).toHaveLength(6);
 
-    const again = await http().post('/sellers/my-file/submit').set(headers);
+    const again = await http().post('/sellers/my-file/submit').set(headers).send(AGREED);
     expect(again.status).toBe(409);
     expect(again.body).toEqual({ statusCode: 409, code: 'file.already-submitted' });
 
@@ -1140,6 +1212,23 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       await owner.query(
         'UPDATE sellers.seller_files SET draft_complete = false WHERE market_id = $1 AND seller_id = $2',
         [code, sellerId],
+      );
+      expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
+      expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
+        ok: true,
+        value: { decision: 'approved', revisionId },
+      });
+      await settle();
+    });
+
+    it('approves an application submitted before the seller had to agree to the terms', async () => {
+      const { sellerId, revisionId } = await submitted(ownIdentifier(17));
+      await owner.query(
+        `UPDATE sellers.business_file_revisions
+            SET seller_terms_acceptance_id = NULL, licence_statement_acceptance_id = NULL,
+                details_statement_version_no = NULL
+          WHERE id = $1`,
+        [revisionId],
       );
       expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
       expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
