@@ -144,6 +144,45 @@ describe('popups list', () => {
     expect(screen.getAllByRole('button', { name: 'New popup' }).length).toBeGreaterThan(0);
   });
 
+  it('says a live one is hidden while its campaign does not run, from one read for the page', async () => {
+    const answer = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      String(path).startsWith('marketing/admin/content-campaigns?')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            body: {
+              byCampaignDates: true,
+              items: items
+                .filter((_, index) => index < 2)
+                .map(({ id }) => ({
+                  id,
+                  hidden: true,
+                  campaigns: [
+                    {
+                      id: 'c1',
+                      name: 'Ramadan 2027',
+                      state: 'SCHEDULED',
+                      startsAt: '2027-02-07T14:00:00Z',
+                      endsAt: '2027-03-09T14:00:00Z',
+                    },
+                  ],
+                })),
+            },
+          })
+        : answer(method, path, ...rest),
+    );
+    mount([]);
+    expect((await screen.findAllByText('Hidden by campaign')).length).toBeGreaterThan(0);
+    const rowOf = (name: string) =>
+      screen.getAllByRole('link', { name })[0]!.closest('tr')!.textContent;
+    expect(rowOf('Summer offer')).toContain('“Ramadan 2027” runs from');
+    // A draft is not on the site anyway.
+    expect(rowOf('First order')).not.toContain('Hidden by campaign');
+    const reads = call.mock.calls.filter(([, path]) => String(path).startsWith('marketing/'));
+    expect(reads).toHaveLength(1);
+  });
+
   it('marks a popup the site does not show where it is aimed, and has a Needs attention view', async () => {
     mount([]);
     expect((await screen.findAllByText('Partly or not shown on the site')).length).toBeGreaterThan(

@@ -13,11 +13,13 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
+import { useCampaignsOfMany, useContentCampaigns } from '../campaign-dates/campaign-notes.tsx';
+import { isHidden } from '../campaign-dates/content-campaigns.ts';
 import { useDocumentCommand } from '../document-command.ts';
 import { AddFromDialog } from './add-from-dialog.tsx';
 import { DisplayForm } from './display-form.tsx';
@@ -98,6 +100,7 @@ export function SliderEditor({
   zone,
   marketZone = zone,
   marketId,
+  canOpenCampaigns = false,
 }: {
   readonly view: SliderView;
   readonly gates: SliderGates;
@@ -106,6 +109,8 @@ export function SliderEditor({
   /** The Market's zone: a weekly slide's hours (PR 3.1). */
   readonly marketZone?: string;
   readonly marketId: string;
+  /** The signed-in admin may open the page of a marketing campaign. */
+  readonly canOpenCampaigns?: boolean;
 }) {
   const t = useTranslations('content.sliders');
   const router = useRouter();
@@ -130,6 +135,15 @@ export function SliderEditor({
   const { limits } = view.choices;
   const { canEdit, canPublish, canPause } = gates;
   const facts = useSlideFacts(draft, view, gates, csrfToken);
+  // Of the slides as saved: one just added is in no campaign yet.
+  const savedSlides = useMemo(
+    () =>
+      [...view.draft.document.slides, ...(view.published?.document.slides ?? [])].map(
+        ({ id }) => id,
+      ),
+    [view],
+  );
+  const campaignsOf = useCampaignsOfMany(useContentCampaigns('SLIDE'), savedSlides);
   // A picture on its way is a change too: a save now would leave it out.
   const dirty = uploads > 0 || !sameDocument(draft, baseline);
   const leave = useEditorLeaveGuard(dirty, view.name);
@@ -144,6 +158,8 @@ export function SliderEditor({
     canPickStores: gates.canPickStores,
     canPickBrands: gates.canPickBrands,
     canPickPromotions: gates.canPickPromotions,
+    campaignsOf,
+    canOpenCampaigns,
     offers: view.offers ?? {},
     pictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId),
     phonePictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId, 'mobile-small'),
@@ -286,7 +302,9 @@ export function SliderEditor({
       ? problem.fields.map((field) => ({ ...field, path: field.path.replace(/^document\.?/u, '') }))
       : [];
   const versionsLeft = limits.versions - view.version;
-  const liveCount = Object.values(view.slides).filter(({ site }) => site === 'live').length;
+  const liveCount = Object.entries(view.slides).filter(
+    ([id, { site }]) => site === 'live' && !isHidden(campaignsOf(id)),
+  ).length;
   const saveFirst = dirty ? { disabled: true, reason: t('save-first') } : {};
   const isLive = view.published !== null && !paused;
 

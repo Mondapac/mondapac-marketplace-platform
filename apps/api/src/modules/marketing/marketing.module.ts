@@ -77,6 +77,9 @@ import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.u
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
 import { ViewContentTimesSystem } from './application/use-cases/view-content-times-system.use-case';
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
+import { ViewPopupCampaigns } from './application/use-cases/view-popup-campaigns.use-case';
+import { ViewShowcaseCampaigns } from './application/use-cases/view-showcase-campaigns.use-case';
+import { ViewSlideCampaigns } from './application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
@@ -117,6 +120,7 @@ import { marketingProviders } from './infrastructure/marketing-providers';
 import { AdminCampaignLinksController } from './presentation/admin-campaign-links.controller';
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
+import { AdminContentCampaignsController } from './presentation/admin-content-campaigns.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
@@ -238,6 +242,7 @@ function sourceUseCaseProvider<U>(
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
+    AdminContentCampaignsController,
     AdminMarketingCalendarController,
     AdminCampaignLinksController,
     CampaignLinksController,
@@ -280,6 +285,9 @@ function sourceUseCaseProvider<U>(
       SetCampaignContent,
       ViewContentTimes,
       ViewContentTimesSystem,
+      ViewPopupCampaigns,
+      ViewSlideCampaigns,
+      ViewShowcaseCampaigns,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,

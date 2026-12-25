@@ -149,6 +149,7 @@ const piece = (
     ...patch,
   },
   issues,
+  hidden: scenario === 'dates-ended' && kind !== 'PAGE',
 });
 const SITE: readonly CampaignContentItem[] = [
   piece('PAGE', 21, { name: 'Ramadan 2027', detail: '/l/ramadan', startsAt: null, endsAt: null }),

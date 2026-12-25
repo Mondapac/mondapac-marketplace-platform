@@ -346,9 +346,16 @@
           "too-few": "Shown once each part has {minimum} or more coupons.",
           "table": "View as table",
           "chart": "View as chart",
-          "col": { "kind": "Coupons", "count": "Count", "share": "Share" }
+          "col": {
+            "kind": "Coupons",
+            "count": "Count",
+            "share": "Share"
+          }
         },
-        "amount": { "label": "Discount given", "part": "Part of Marketing cost" },
+        "amount": {
+          "label": "Discount given",
+          "part": "Part of Marketing cost"
+        },
         "refunds-not-counted": "Older orders are still being read, so discounts given back by refunds are still in the amounts.",
         "apology": {
           "label": "Apology coupons",
@@ -4397,6 +4404,28 @@
         "picture-description": "What the picture says"
       }
     },
+    "campaign-dates": {
+      "hidden": "Hidden by campaign",
+      "line": {
+        "SCHEDULED": "“{name}” runs from {from} to {to}.",
+        "RUNNING": "“{name}” is running until {to}.",
+        "ENDED": "“{name}” ended on {to}."
+      },
+      "title": {
+        "SCHEDULED": "Hidden until its campaign starts",
+        "RUNNING": "A campaign sets when this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} shows",
+        "ENDED": "Hidden because its campaign has ended"
+      },
+      "body": {
+        "SCHEDULED": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while the campaign runs. It still needs its own approval and dates.",
+        "RUNNING": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
+        "ENDED": "Buyers do not see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}}, whatever its own dates are. To show it again, take it out of the campaign or add it to one that runs."
+      },
+      "open": "Open campaign",
+      "open-named": "Open campaign “{name}”",
+      "failed": "We could not check if a campaign sets when buyers see this. Reload the page to try again.",
+      "failed-short": "Campaign dates not checked"
+    },
     "slides": {
       "title": "Slides",
       "new": "New slide",
@@ -5973,7 +6002,7 @@
         "blocked-words": "A text of this showcase holds a word that is not allowed. The draft is saved, but fix it before publishing.",
         "read-only": "Your role can view showcases but not change them.",
         "archived": "This showcase is archived and cannot be changed.",
-        "draft-note": "Buyers keep seeing the live version until this draft is published.",
+        "draft-note": "The live version stays as it is until this draft is published.",
         "section": {
           "content": "Content",
           "products": "Products",
@@ -6879,7 +6908,7 @@
         "draft-open": "Draft v{version} · not sent for approval",
         "not-live": "Not live yet",
         "pending-title": "Waiting for approval",
-        "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "pending-body": "A second platform admin must approve this draft. The live version stays as it is until then, and saving a change withdraws the request.",
         "no-translation-title": "Not fully translated",
         "no-translation-body": "Buyers who read the site in another language see the untranslated parts in English. Add them under Translations in the Content section.",
         "form": "Popup",
@@ -37007,7 +37036,8 @@
       },
       "hidden": "You need permission to choose: {kinds}. They stay as they are.",
       "slides-failed": "The slides could not be read.",
-      "save": "Save site content"
+      "save": "Save site content",
+      "hidden-now": "Buyers do not see it now: no campaign it is in is running."
     },
     "report": {
       "title": "Results",

@@ -104,6 +104,17 @@ const shots = [
     },
   ],
   ['list-off', '#list-off', (p) => p.getByText('Eid specials').first().waitFor()],
+  // Marketing 4.2: the popups are in a campaign that sets when they show.
+  [
+    'campaign-list',
+    '?campaign=SCHEDULED#list',
+    (p) => p.getByText('Hidden by campaign').first().waitFor({ state: 'attached' }),
+  ],
+  ...['SCHEDULED', 'RUNNING', 'ENDED'].map((state) => [
+    `campaign-editor-${state.toLowerCase()}`,
+    `?campaign=${state}#performance`,
+    (p) => p.getByRole('link', { name: /^Open campaign/u }).waitFor(),
+  ]),
   ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
   ['settings-turn-off', '#settings', (p) => turnOff(p)],
   ['start', '#new', (p) => p.getByRole('dialog').waitFor()],

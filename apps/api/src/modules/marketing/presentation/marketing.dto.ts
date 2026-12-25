@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { ContentCampaignsView } from '../application/content-campaigns-flow';
 import type { OccasionDatesRecord } from '../application/use-cases/confirm-occasion-dates.use-case';
 import type { CampaignListCounts } from '../application/use-cases/count-campaigns.use-case';
 import {
@@ -266,6 +267,12 @@ export class CampaignContentItemBody {
   content!: CampaignContentFactsBody | null;
   @ApiProperty({ enum: [...CONTENT_ISSUES], isArray: true, description: 'Empty: ready.' })
   issues!: readonly string[];
+  @ApiProperty({
+    description:
+      'Buyers do not see it now: no planned campaign that holds it runs. Always false for a page, ' +
+      'and while the Market does not show content by campaign dates.',
+  })
+  hidden!: boolean;
 }
 export class CampaignContentBody {
   @ApiProperty({ description: 'How many of those that were read are not ready.' })
@@ -277,6 +284,43 @@ export class CampaignContentBody {
   byCampaignDates!: boolean;
   @ApiProperty({ type: [CampaignContentItemBody] }) items!: CampaignContentItemBody[];
 }
+export class HoldingCampaignBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ['SCHEDULED', 'RUNNING', 'ENDED'] }) state!: string;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+}
+export class ContentCampaignsItemBody {
+  @ApiProperty({ format: 'uuid', description: 'Of the popup, showcase or slide.' }) id!: string;
+  @ApiProperty({ description: 'No campaign that holds it runs now, so buyers do not see it.' })
+  hidden!: boolean;
+  @ApiProperty({ type: [HoldingCampaignBody], description: 'The earliest start first.' })
+  campaigns!: HoldingCampaignBody[];
+}
+export class ContentCampaignsBody {
+  @ApiProperty({ description: 'The Market shows this content by the dates of its campaigns.' })
+  byCampaignDates!: boolean;
+  @ApiProperty({
+    type: [ContentCampaignsItemBody],
+    description: 'Only what a planned campaign holds; empty while `byCampaignDates` is false.',
+  })
+  items!: ContentCampaignsItemBody[];
+}
+export const contentCampaignsBody = (view: ContentCampaignsView): ContentCampaignsBody => ({
+  byCampaignDates: view.byCampaignDates,
+  items: view.items.map(({ id, hidden, campaigns }) => ({
+    id,
+    hidden,
+    campaigns: campaigns.map(({ id: campaignId, name, state, startsAt, endsAt }) => ({
+      id: campaignId,
+      name,
+      state,
+      startsAt: startsAt.toString(),
+      endsAt: endsAt.toString(),
+    })),
+  })),
+});
 export class CampaignDetailsBody extends CampaignBody {
   @ApiProperty({ nullable: true, type: String }) occasionName!: string | null;
   @ApiProperty({ type: CampaignPartsBody }) offers!: CampaignPartsBody;
@@ -328,6 +372,7 @@ const contentItemBody = (item: CampaignContentItem): CampaignContentItemBody => 
           areas: item.content.areas,
         },
   issues: item.issues,
+  hidden: item.hidden,
 });
 export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBody {
   const { parts, content } = details;

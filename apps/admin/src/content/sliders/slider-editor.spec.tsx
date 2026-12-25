@@ -138,6 +138,44 @@ describe('the slides of a slider', () => {
     expect(screen.getByText('4 slides, 1 live now')).toBeTruthy();
   });
 
+  it('calls no slide live that waits for its campaign, and says so in its panel', async () => {
+    const answer = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body) =>
+      path.startsWith('marketing/admin/content-campaigns?')
+        ? (Promise.resolve(
+            ok({
+              byCampaignDates: true,
+              items: [
+                {
+                  id: IDS.live,
+                  hidden: true,
+                  campaigns: [
+                    {
+                      id: 'c1',
+                      name: 'Grill week',
+                      state: 'SCHEDULED',
+                      startsAt: '2027-01-09T14:00:00Z',
+                      endsAt: '2027-01-16T14:00:00Z',
+                    },
+                  ],
+                },
+              ],
+            }),
+          ) as never)
+        : answer(method, path, body),
+    );
+    mount();
+    await ready();
+    expect(await within(row(HEADLINE)).findByText('Hidden by campaign')).toBeTruthy();
+    expect(within(row(HEADLINE)).getByText(/“Grill week” runs from 10 Jan/)).toBeTruthy();
+    expect(screen.getByText('4 slides, 0 live now')).toBeTruthy();
+    // Its switch still says it is on: the admin did not turn it off.
+    expect(rowSwitch(HEADLINE).getAttribute('aria-checked')).toBe('true');
+    press(HEADLINE);
+    expect(dialog().getByText('Hidden until its campaign starts')).toBeTruthy();
+    expect(dialog().queryByRole('link', { name: /Open campaign/ })).toBeNull();
+  });
+
   it('says what needs attention on the site, by slide name and in the Market time', async () => {
     mount(
       viewOf({

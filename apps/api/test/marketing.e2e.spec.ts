@@ -29,6 +29,9 @@ import { SetCampaignPromotions } from '../src/modules/marketing/application/use-
 import { UnscheduleCampaign } from '../src/modules/marketing/application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaignFormOptions } from '../src/modules/marketing/application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaign } from '../src/modules/marketing/application/use-cases/view-campaign.use-case';
+import { ViewPopupCampaigns } from '../src/modules/marketing/application/use-cases/view-popup-campaigns.use-case';
+import { ViewShowcaseCampaigns } from '../src/modules/marketing/application/use-cases/view-showcase-campaigns.use-case';
+import { ViewSlideCampaigns } from '../src/modules/marketing/application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from '../src/modules/marketing/application/use-cases/view-marketing-calendar.use-case';
 import type { CampaignRecord } from '../src/modules/marketing/domain/campaign';
 import { MARKETING_STATUS } from '../src/modules/marketing/presentation/http-answers';
@@ -124,6 +127,9 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['open', OpenCampaignLink],
     ['counting', ViewLinkCounting],
     ['content', SetCampaignContent],
+    ['popup-campaigns', ViewPopupCampaigns],
+    ['slide-campaigns', ViewSlideCampaigns],
+    ['showcase-campaigns', ViewShowcaseCampaigns],
   ] as const;
 
   let session: Record<string, string>;
@@ -471,8 +477,15 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     const gone = { kind: 'POPUP', id: PROMOTION, slideId: null };
     const content = {
       items: [
-        { ...PAGE, slideId: null, state: 'read', content: facts, issues: ['not-published'] },
-        { ...gone, state: 'denied', content: null, issues: [] },
+        {
+          ...PAGE,
+          slideId: null,
+          state: 'read',
+          content: facts,
+          issues: ['not-published'],
+          hidden: false,
+        },
+        { ...gone, state: 'denied', content: null, issues: [], hidden: true },
       ],
       notReady: 1,
       byCampaignDates: true,
@@ -513,8 +526,9 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
               areas: null,
             },
             issues: ['not-published'],
+            hidden: false,
           },
-          { ...gone, state: 'denied', content: null, issues: [] },
+          { ...gone, state: 'denied', content: null, issues: [], hidden: true },
         ],
       },
     });
@@ -523,6 +537,42 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       occasionName: null,
       offers: { state: 'off', count: 2, notReady: null, items: [] },
     });
+  });
+
+  it('answers the campaigns that decide when a popup, slide or showcase shows', async () => {
+    const [one, two] = [id<'CampaignContent'>(0xc001), id<'CampaignContent'>(0xc002)];
+    const { name, startsAt, endsAt } = RECORD;
+    const holder = { id: CAMPAIGN, name, startsAt, endsAt, state: 'SCHEDULED' };
+    next = ok({ byCampaignDates: true, items: [{ id: one, hidden: true, campaigns: [holder] }] });
+    const path = `${BASE}/content-campaigns`;
+    for (const kind of ['POPUP', 'SLIDE', 'SHOWCASE']) {
+      const answer = await call('get', `${path}?kind=${kind}&ids=${one},${two}`);
+      expect(answer.status).toBe(200);
+      expect(answer.headers['cache-control']).toBe('no-store');
+      expect(answer.body).toEqual({
+        byCampaignDates: true,
+        items: [
+          {
+            id: one,
+            hidden: true,
+            campaigns: [{ ...holder, startsAt: BODY.startsAt, endsAt: BODY.endsAt }],
+          },
+        ],
+      });
+      expect(calls.at(-1)).toMatchObject({
+        name: `${kind.toLowerCase()}-campaigns`,
+        input: { ids: [one, two] },
+      });
+    }
+    calls = [];
+    for (const query of [`kind=PAGE&ids=${one}`, `ids=${one}`, `kind=POPUP&ids=${one}&q=x`]) {
+      expect((await call('get', `${path}?${query}`)).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+    next = err({ code: 'access.unauthenticated' });
+    const anonymous = await call('get', `${path}?kind=POPUP&ids=${one}`, undefined, {});
+    expect(anonymous.status).toBe(401);
+    expect(calls.map((made) => made.actor)).toEqual(['anonymous']);
   });
 
   it('answers the list, the counts and the file', async () => {

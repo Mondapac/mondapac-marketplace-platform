@@ -33,6 +33,9 @@ import { UnscheduleCampaign } from '../../src/modules/marketing/application/use-
 import { ViewCampaign } from '../../src/modules/marketing/application/use-cases/view-campaign.use-case';
 import { ViewContentTimesSystem } from '../../src/modules/marketing/application/use-cases/view-content-times-system.use-case';
 import { ViewContentTimes } from '../../src/modules/marketing/application/use-cases/view-content-times.use-case';
+import { ViewPopupCampaigns } from '../../src/modules/marketing/application/use-cases/view-popup-campaigns.use-case';
+import { ViewShowcaseCampaigns } from '../../src/modules/marketing/application/use-cases/view-showcase-campaigns.use-case';
+import { ViewSlideCampaigns } from '../../src/modules/marketing/application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from '../../src/modules/marketing/application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
@@ -666,6 +669,20 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     }
   });
 
+  /** Turns `marketing.campaignDisplay` on for the use cases made after it. */
+  const showByCampaignDates = () => {
+    const policy = new ConfigMarketingPolicy(markets);
+    deps = {
+      ...deps,
+      policy: {
+        settings: (of) => {
+          const settings = policy.settings(of);
+          return settings === null ? null : { ...settings, campaignDisplay: true };
+        },
+      },
+    };
+  };
+
   it('answers the times of the planned campaigns of a piece, and only where they decide', async () => {
     const [popup, slide, page] = [piece('POPUP'), piece('SLIDE'), piece('PAGE')];
     const twin = { ...slide, id: ids.next<'CampaignContent'>() };
@@ -690,16 +707,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       );
     };
     expect(await times()).toEqual({});
-    const policy = new ConfigMarketingPolicy(markets);
-    deps = {
-      ...deps,
-      policy: {
-        settings: (of) => {
-          const settings = policy.settings(of);
-          return settings === null ? null : { ...settings, campaignDisplay: true };
-        },
-      },
-    };
+    showByCampaignDates();
     expect(await times()).toEqual({
       [contentKey(popup)]: [String(first.startsAt), String(second.startsAt)],
       [contentKey(slide)]: [String(first.startsAt)],
@@ -721,6 +729,85 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       ),
     ).toEqual({});
     expect(codeOf(await make(ViewContentTimesSystem).execute(buyer, asked))).toBe('access.denied');
+  });
+
+  it('tells the editors which campaigns decide, and what is hidden now', async () => {
+    const [popup, slide, page, free] = [
+      piece('POPUP'),
+      piece('SLIDE'),
+      piece('PAGE'),
+      piece('SHOWCASE'),
+    ];
+    const first = await planned({ name: 'Ramadan' });
+    const second = await planned({
+      name: 'Eid',
+      startsAt: '2027-04-01T14:00:00Z',
+      endsAt: '2027-04-08T14:00:00Z',
+    });
+    for (const [campaign, pieces] of [
+      [second, [popup]],
+      [first, [popup, slide, page]],
+      // A draft decides nothing.
+      [await created(), [popup, free]],
+    ] as const) {
+      expect(codeOf(await setContent(campaign, pieces.map(refOf)))).toBe('ok');
+    }
+    const ask = async (
+      type: typeof ViewPopupCampaigns | typeof ViewSlideCampaigns | typeof ViewShowcaseCampaigns,
+      asked: unknown,
+      context = admin,
+    ) => {
+      const read = await make<InstanceType<typeof type>>(type).execute(context, { ids: asked });
+      if (!read.ok) return codeOf(read);
+      const { byCampaignDates, items } = read.value;
+      return byCampaignDates
+        ? items.map(({ id, hidden, campaigns }) => [
+            id,
+            hidden,
+            campaigns.map(({ name, state }) => `${name} ${state}`),
+          ])
+        : 'off';
+    };
+    expect(await ask(ViewPopupCampaigns, [popup.id])).toBe('off');
+    expect((await contentOf(first)).items.map(({ hidden }) => hidden)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    showByCampaignDates();
+    const hiddenOf = async () =>
+      Object.fromEntries((await contentOf(first)).items.map(({ kind, hidden }) => [kind, hidden]));
+    try {
+      const before = [popup.id, true, ['Ramadan SCHEDULED', 'Eid SCHEDULED']];
+      expect(await ask(ViewPopupCampaigns, [popup.id, popup.id, slide.slideId])).toEqual([before]);
+      // A slide by its own id; what only a draft holds is not touched.
+      expect(await ask(ViewSlideCampaigns, [slide.slideId, slide.id])).toEqual([
+        [slide.slideId, true, ['Ramadan SCHEDULED']],
+      ]);
+      expect(await ask(ViewShowcaseCampaigns, [free.id])).toEqual([]);
+      expect(await hiddenOf()).toEqual({ PAGE: false, POPUP: true, SLIDE: true });
+
+      clock.set(Temporal.Instant.from('2027-02-07T14:00:00Z'));
+      expect(await ask(ViewPopupCampaigns, [popup.id])).toEqual([
+        [popup.id, false, ['Ramadan RUNNING', 'Eid SCHEDULED']],
+      ]);
+      expect(await hiddenOf()).toEqual({ PAGE: false, POPUP: false, SLIDE: false });
+
+      // Over, but a popup that another campaign runs still shows.
+      clock.set(Temporal.Instant.from('2027-04-02T14:00:00Z'));
+      expect(await ask(ViewPopupCampaigns, [popup.id])).toEqual([
+        [popup.id, false, ['Ramadan ENDED', 'Eid RUNNING']],
+      ]);
+      expect(await hiddenOf()).toEqual({ PAGE: false, POPUP: false, SLIDE: true });
+    } finally {
+      clock.set(NOW);
+    }
+    expect(await ask(ViewPopupCampaigns, [popup.id], adminOf(otherMarketOf(code)))).toEqual([]);
+    for (const wrong of [null, [], ['x'], Array(101).fill(popup.id)]) {
+      expect(await ask(ViewPopupCampaigns, wrong)).toBe('validation.failed');
+    }
+    const buyer = testCallContext(market, 'anonymous', 'marketing-db-buyer');
+    expect(await ask(ViewPopupCampaigns, [popup.id], buyer)).toMatch(/^access\./);
   });
 
   it('refuses the rows of site content the domain never makes, and any change of a link', async () => {
