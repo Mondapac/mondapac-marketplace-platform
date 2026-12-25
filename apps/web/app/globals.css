@@ -5825,6 +5825,32 @@ a.strig {
   font-size: calc(12px * var(--fs));
   line-height: calc(16px * var(--fs));
 }
+/* A guest's "Save this cart", and what became of it after the log-in. */
+.csave {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 12px 0;
+  border-radius: 10px;
+  background: var(--sf-mist-soft);
+  color: var(--sf-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(19px * var(--fs));
+}
+.csave .ico {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--sf-teal);
+}
+.csave .lnk {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: -6px;
+}
+p.csave {
+  padding-block-end: 10px;
+}
 .ctr {
   display: grid;
   gap: 8px;
@@ -9275,6 +9301,11 @@ button.login {
 .amh h2 {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Why the dialog asks, under the first step's title. */
+.ac-why {
+  color: var(--sf-slate);
 }
 /* The back arrow of a step after the first, beside the title. */
 .amback {

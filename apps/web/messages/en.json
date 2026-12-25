@@ -244,6 +244,44 @@
       "back-to-log-in": "Back to log in",
       "agree": "By creating an account you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
       "cart-kept": "Your cart is kept. Items you added before logging in are merged into your account cart.",
+      "why": {
+        "cart": {
+          "title": "Save this cart",
+          "text": "Log in or create an account to open this cart on your other devices."
+        },
+        "follow": {
+          "title": "Follow {store}",
+          "text": "Log in or create an account to follow this store and find it quickly next time."
+        },
+        "my-stores": {
+          "title": "Change the stores you follow",
+          "text": "Log in to your account to follow or unfollow stores."
+        },
+        "sellers": {
+          "title": "See the stores you follow",
+          "text": "Log in or create an account. The stores you follow are kept there."
+        },
+        "club": {
+          "title": "See your level",
+          "text": "Log in or create an account to see your level."
+        },
+        "assistant": {
+          "title": "Chat with the shopping assistant",
+          "text": "Log in or create an account to ask it a question."
+        },
+        "food": {
+          "title": "Use your food preferences",
+          "text": "Log in so your baskets can follow the preferences you saved."
+        },
+        "deliver": {
+          "title": "Use a saved address",
+          "text": "Log in to choose an address you saved in your account."
+        },
+        "invite": {
+          "title": "Use your invite",
+          "text": "Log in or create an account, then choose to use the invite."
+        }
+      },
       "close": "Close",
       "back": "Back",
       "show-password": "Show password",
@@ -1846,7 +1884,9 @@
     "add-amount-from": "Add {amount} from {seller} to reach its minimum order",
     "checkout": "Checkout",
     "view-cart": "View cart",
-    "guest-note": "You will log in or create an account in the next step. Your cart is kept.",
+    "save-cart-hint": "Shopping on another device later?",
+    "save-cart": "Save this cart",
+    "save-cart-done": "You are logged in. This cart is in your account, on all your devices.",
     "trust-card": "Card details go straight to Stripe in a secure field, not through Mondapac.",
     "trust-split": "Your items come from {count} sellers, so they arrive in separate deliveries.",
     "save-for-later": "Save for later",

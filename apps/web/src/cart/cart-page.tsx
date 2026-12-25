@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crumbs } from '../catalog/results.tsx';
 import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
@@ -144,8 +144,8 @@ export function CartPage() {
           <FreeDeliveryCard view={view} />
           <DiscountBox />
           <SummaryTotals view={view} />
+          <SaveCartStrip />
           <CheckoutAction view={view} onCheckout={checkout} />
-          {customer ? null : <small>{t('guest-note')}</small>}
           <TrustLines sellerCount={view.groups.length} />
         </div>
       </div>
@@ -163,6 +163,51 @@ export function CartPage() {
           {t('checkout')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A guest's way to keep the cart: the log-in dialog, saying why. Nothing until the session is read,
+ * so a signed-in buyer never sees it. After a log-in from here the strip says where the cart is now
+ * and takes the focus its button had.
+ */
+function SaveCartStrip() {
+  const t = useTranslations('cart');
+  const { customer, sessionReady, loginOpen, setLoginOpen } = useStore();
+  const [asked, setAsked] = useState(false);
+  const saved = useRef<HTMLParagraphElement>(null);
+  const signedIn = customer !== null;
+  useEffect(() => {
+    if (!asked || loginOpen) return;
+    // The dialog closed: without a log-in the strip is as it was.
+    if (!signedIn) setAsked(false);
+    else if (document.activeElement === null || document.activeElement === document.body)
+      saved.current?.focus({ preventScroll: true });
+  }, [asked, loginOpen, signedIn]);
+  if (!sessionReady || (signedIn && !asked)) return null;
+  if (signedIn)
+    return (
+      <p className="csave" role="status" ref={saved} tabIndex={-1}>
+        <Icon name="check" />
+        <span>{t('save-cart-done')}</span>
+      </p>
+    );
+  return (
+    <div className="csave">
+      <Icon name="bag" />
+      <span>{t('save-cart-hint')}</span>
+      <button
+        className="lnk"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setAsked(true);
+          setLoginOpen(true, { for: 'cart' });
+        }}
+      >
+        {t('save-cart')}
+      </button>
     </div>
   );
 }

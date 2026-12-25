@@ -13,6 +13,7 @@ import {
   type SetStateAction,
 } from 'react';
 import * as api from '../account/customer-api.ts';
+import type { LoginReason } from '../account/login-reason.ts';
 import { clearPendingCode, readPendingCode } from '../account/pending-code.ts';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '../checkout/checkout-draft.ts';
 import {
@@ -218,7 +219,10 @@ interface StoreState {
   readonly deliverGuess: DeliverTo | null;
   /** The log-in dialog (header Log in, the rail's My Account, the Account tab when signed out). */
   readonly loginOpen: boolean;
-  readonly setLoginOpen: (open: boolean) => void;
+  /** `reason` says what the buyer asked for that needs an account; the dialog names it. */
+  readonly setLoginOpen: (open: boolean, reason?: LoginReason) => void;
+  /** Why the dialog is open; null for a plain Log in and while it is closed. */
+  readonly loginReason: LoginReason | null;
   /** The account menu panel of the phone and tablet layout (the Account tab when signed in). */
   readonly accountOpen: boolean;
   readonly setAccountOpen: (open: boolean) => void;
@@ -342,7 +346,12 @@ export function StoreProvider({
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [languageOpen, setLanguageShown] = useState(false);
   const [deliverTo, setDeliverTo] = useState<DeliverTo | null>(initialDeliverTo);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginOpen, setLoginShown] = useState(false);
+  const [loginReason, setLoginReason] = useState<LoginReason | null>(null);
+  const setLoginOpen = useCallback((open: boolean, reason?: LoginReason) => {
+    setLoginShown(open);
+    setLoginReason(open ? (reason ?? null) : null);
+  }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   // One thing open at a time: an overlay closes the mega menu panel, also for after it closes. (The
   // reverse cannot happen: the header is inert behind an overlay.)
@@ -798,6 +807,7 @@ export function StoreProvider({
       deliverGuess,
       loginOpen,
       setLoginOpen,
+      loginReason,
       accountOpen,
       setAccountOpen,
       assistantOpen,
@@ -856,6 +866,8 @@ export function StoreProvider({
       deliverTo,
       deliverGuess,
       loginOpen,
+      setLoginOpen,
+      loginReason,
       accountOpen,
       assistantOpen,
       layers,

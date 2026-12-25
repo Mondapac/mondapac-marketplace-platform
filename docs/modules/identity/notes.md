@@ -517,3 +517,16 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   popup keeps its own "open again after a reload" state.
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
+
+## Why the log-in dialog opens (guest sign-up PR 2.2, 2026-12-26)
+
+- `setLoginOpen(true, reason)` of the store carries a closed `LoginReason` (`apps/web/src/account/login-reason.ts`):
+  cart, follow (with the store's name), my stores, sellers list, club, assistant, food preferences, deliver to,
+  invite and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
+  Welcome and password steps keep their own titles. Closing the dialog forgets the reason. A plain Log in has none.
+- `pay` (the session ended at Pay) keeps the general title, because checkout says why behind it.
+- The reason also sets the `source` of the code request: cart, follow and checkout (`pay`); every other one sends
+  none, which the API counts as `other`. Deploy: every API node with PR 0.1 first, then this site.
+- The cart page shows a guest "Shopping on another device later? Save this cart" above Checkout, in place of the
+  old note under it. It waits for the session read, so a signed-in buyer never sees it, and after a log-in from
+  there it says that the cart is in the account. A new place that needs an account adds a reason and its two texts.

@@ -184,7 +184,7 @@ export function FollowControl({
         return;
       }
       setFollowing(false);
-      if (result.kind === 'signed-out') return setLoginOpen(true);
+      if (result.kind === 'signed-out') return setLoginOpen(true, { for: 'follow', store: storeName });
       if (result.kind === 'throttled') {
         setWait(Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60)));
         return setProblem('throttled');
@@ -267,7 +267,7 @@ export function FollowControl({
     setBusy(false);
     if (result.kind === 'ok') return setAnnounce(t('unfollowed-announce', { store: storeName }));
     setFollowing(true);
-    if (result.kind === 'signed-out') return setLoginOpen(true);
+    if (result.kind === 'signed-out') return setLoginOpen(true, { for: 'my-stores' });
     if (result.kind === 'throttled') {
       setWait(Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60)));
       return setProblem('throttled');
@@ -278,7 +278,7 @@ export function FollowControl({
   const onClick = () => {
     if (!signedIn) {
       keepFollowIntent({ sellerId, path });
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'follow', store: storeName });
       return;
     }
     if (following === true) void unfollow();
