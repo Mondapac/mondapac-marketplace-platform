@@ -322,8 +322,6 @@ consent and `notifications` asks it before each mail. Switch: Market config
 
 ## Later
 
-- FE-20261224-marketing-friend-invite-source: the friend's invite as the source of an order, before
-  link counting is switched on.
 - FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
 - FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
