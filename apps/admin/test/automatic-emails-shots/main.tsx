@@ -26,6 +26,7 @@ const by = (byDisplayName: string, hours: number) => ({
 });
 const PAGE: AutomaticEmails = {
   mode: off ? 'off' : 'live',
+  senderReady: !off,
   holdOutBps: 500,
   days: 30,
   messages: off

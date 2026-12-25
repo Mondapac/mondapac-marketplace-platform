@@ -132,7 +132,9 @@ export function AutomaticEmailsView({
           <span className="font-semibold">{counts.sent.toLocaleString(locale)}</span>
           {OTHERS.filter((state) => counts[state] > 0).map((state) => (
             <span key={state} className="text-sm text-fg-muted">
-              {result(state, { count: counts[state] })}
+              {state === 'weeklyLimit'
+                ? t('weekly-limit', { count: counts[state] })
+                : result(state, { count: counts[state] })}
             </span>
           ))}
         </span>
@@ -150,6 +152,7 @@ export function AutomaticEmailsView({
         })}
       </p>
       {mode === 'live' ? null : <Banner tone="info">{t(`mode-${mode}`)}</Banner>}
+      {read.senderReady ? null : <Banner tone="attention">{t('sender')}</Banner>}
       {manager ? null : <p className="text-sm text-fg-muted">{t('view-only')}</p>}
       <SuperTable
         caption={t('card')}

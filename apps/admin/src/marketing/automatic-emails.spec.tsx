@@ -38,6 +38,7 @@ const email = (message: AutomaticEmail['message'], patch: Partial<AutomaticEmail
 });
 const answer = (patch: Partial<AutomaticEmails> = {}): AutomaticEmails => ({
   mode: 'live',
+  senderReady: true,
   holdOutBps: 500,
   days: 30,
   messages: [
@@ -82,7 +83,9 @@ describe('the automatic emails page', () => {
     expect(screen.getByText('2 may not have arrived')).toBeTruthy();
     expect(screen.queryByText(/refused by the mail service/)).toBeNull();
     expect(screen.getByText(/^Ada, /)).toBeTruthy();
-    expect(screen.getByText(/^They go only to customers.*5% of the customers/)).toBeTruthy();
+    expect(
+      screen.getByText(/^They go only to customers.*For each email, 5% of the customers/),
+    ).toBeTruthy();
     expect(screen.queryByText(/switched off for this market/)).toBeNull();
   });
 
@@ -153,7 +156,8 @@ describe('the automatic emails page', () => {
       true,
     );
     unmount();
-    show(answer({ mode: 'test' }));
+    show(answer({ mode: 'test', senderReady: false }));
+    expect(screen.getByText(/^Nothing is sent until the business name/)).toBeTruthy();
     expect(screen.getByText(/test accounts only/)).toBeTruthy();
   });
 });

@@ -20,6 +20,8 @@ export interface AutomaticEmail {
 export interface AutomaticEmails {
   /** The setting of the Market: while it is not `live`, no customer gets one. */
   readonly mode: 'off' | 'test' | 'live';
+  /** False while the sender details are incomplete: all marketing email is held then. */
+  readonly senderReady: boolean;
   readonly holdOutBps: number;
   readonly days: number;
   readonly messages: readonly AutomaticEmail[];

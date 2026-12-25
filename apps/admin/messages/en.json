@@ -207,12 +207,14 @@
   "automatic-emails": {
     "title": "Automatic emails",
     "card": "Emails that go out by themselves",
-    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. {part} of the customers get none of these, so that you can compare.",
-    "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent.",
+    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
+    "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
     "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
     "view-only": "You can see this page, but not change it.",
     "no-access": "You do not have access to this page.",
     "unavailable": "The automatic emails could not be read. Try again.",
+    "weekly-limit": "{count, number} not sent: two emails in that week already",
     "on": "On",
     "off": "Off",
     "changed": "{who}, {when}",
@@ -224,15 +226,15 @@
     "email": {
       "welcome": {
         "name": "Welcome",
-        "when": "One hour after a customer first agrees to offers by email, if they have not ordered yet. Names the first-order discount when they can use it."
+        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
       },
       "coupon-ending": {
         "name": "Coupon ends soon",
-        "when": "Three days before the first coupon in the account ends."
+        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
       },
       "win-back": {
         "name": "It has been a while",
-        "when": "60 days after the last order. It has no coupon."
+        "when": "60 to 67 days after the last paid order. It has no coupon."
       }
     },
     "done": {
