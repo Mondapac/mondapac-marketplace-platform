@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
 import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
+import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
 import { DECISION_BEARERS, DECISION_REASON_CODES } from './dispute';
 
 // The audited actions of commission-payouts (Phase 5 package 5), registered at boot with
@@ -187,6 +188,60 @@ export const PayoutApproved = defineAuditAction({
   },
 });
 
+/** The audit target types of the commission rewards: a reward, and what earned it. */
+export const COMMISSION_REWARD_TARGET = 'commission-payouts.commission-reward';
+export const REWARD_SOURCE_TARGET = 'commission-payouts.reward-source';
+
+/** The codes the audit log writes for a reward's part and for why a source was closed. */
+export const REWARD_PART_CODES = {
+  REFERRER_RATE: 'referrer-rate',
+  REFERRER_AMOUNT: 'referrer-amount',
+  SHOP_RATE: 'shop-rate',
+  SHOP_AMOUNT: 'shop-amount',
+} as const satisfies Record<RewardSourcePart, string>;
+export const REWARD_CLOSE_CODES = {
+  SAME_BUSINESS: 'same-business',
+  SAME_BANK_ACCOUNT: 'same-bank-account',
+  SAME_OWNER: 'same-owner',
+  FRAUD: 'fraud',
+  OTHER_SOURCE: 'other-source',
+  OTHER: 'other',
+} as const satisfies Record<RewardCloseReason, string>;
+
+/** A seller was given a commission reward (marketing plan PR 3.6). `cap` null: no limit. */
+export const CommissionRewardGranted = defineAuditAction({
+  action: 'commission-payouts.commission-reward.grant',
+  targetType: COMMISSION_REWARD_TARGET,
+  actors: ['system'],
+  after: {
+    sellerId: auditField.id(),
+    sourceId: auditField.id(),
+    part: auditField.enumOf(['referrer-rate', 'referrer-amount', 'shop-rate', 'shop-amount']),
+    rateBps: auditField.optional(auditField.integer()),
+    cap: auditField.optional(auditField.money()),
+    startsAt: auditField.instant(),
+    endsAt: auditField.instant(),
+  },
+});
+
+/** What is left of a source's rewards was cancelled, and the source gives none again. */
+export const CommissionRewardsClosed = defineAuditAction({
+  action: 'commission-payouts.commission-rewards.close',
+  targetType: REWARD_SOURCE_TARGET,
+  actors: ['system'],
+  after: {
+    reason: auditField.enumOf([
+      'same-business',
+      'same-bank-account',
+      'same-owner',
+      'fraud',
+      'other-source',
+      'other',
+    ]),
+    cancelled: auditField.integer(),
+  },
+});
+
 export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   CommissionRateSet,
   CommissionRateCleared,
@@ -198,4 +253,6 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutHoldReleased,
   DisputeDecided,
   PayoutApproved,
+  CommissionRewardGranted,
+  CommissionRewardsClosed,
 ] as const;

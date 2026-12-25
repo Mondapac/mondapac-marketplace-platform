@@ -85,6 +85,12 @@ export function LedgerTable({
         ) : (
           <span className="tabular-nums">{money(row.baseAmount)}</span>
         );
+      case 'reward':
+        return row.rewardAmount === null ? (
+          none
+        ) : (
+          <span className="tabular-nums">{money(row.rewardAmount)}</span>
+        );
       case 'source':
         return row.sourceId === null ? none : <IdCell id={row.sourceId} />;
       case 'entry':

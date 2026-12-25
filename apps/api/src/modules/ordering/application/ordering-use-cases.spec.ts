@@ -31,6 +31,7 @@ import {
   FakeGateway,
   FakeInventory,
   FakeCommission,
+  FakeCommissionRewards,
   FakeCustomers,
   FakeLabels,
   FakeAttemptLimits,
@@ -110,6 +111,7 @@ import {
 import { ComparablePaymentsQuery } from './use-cases/comparable-payments.use-case';
 import { CompareOrderContact } from './use-cases/compare-order-contact.use-case';
 import { finishWait } from './finish-credit-orders';
+import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
 import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
 import { SettleCancelledCredit } from './use-cases/settle-cancelled-credit.use-case';
 import { OrderPaymentRefQuery } from './use-cases/order-payment-ref.use-case';
@@ -186,6 +188,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   let cart: FakeCart;
   let shipping: FakeShipping;
   let commission: FakeCommission;
+  let commissionRewards: FakeCommissionRewards;
   let tax: FakeTax;
   let taxCategories: FakeTaxCategories;
   let promotions: FakePromotions;
@@ -222,6 +225,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     cart = new FakeCart();
     shipping = new FakeShipping();
     commission = new FakeCommission();
+    commissionRewards = new FakeCommissionRewards();
     tax = new FakeTax();
     taxCategories = new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard');
     promotions = new FakePromotions();
@@ -255,6 +259,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       inventory,
       shipping,
       commission,
+      commissionRewards,
       tax,
       taxCategories,
       products: new FakeOrderProducts(),
@@ -5787,6 +5792,107 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(promotions.redeems[0]!.request.request).toBe(promotions.quotes[1]!.request);
     });
 
+    describe('commission rewards (marketing 3.6)', () => {
+      const amountOf = (sellerId: Id<'Seller'>, remainingMinor: bigint) =>
+        commission.rewards.set(sellerId, [
+          {
+            id: id<'CommissionReward'>(0x91),
+            kind: 'AMOUNT',
+            rateBps: null,
+            remainingMinor,
+            endsAt: T0.add({ hours: 24 }),
+          },
+        ]);
+      const cardOrder = () => gateway.cardPayments[0]!;
+
+      it('quotes the discounts with the commission left after the rewards, and holds what it counted', async () => {
+        await placed();
+        const full = promotions.quotes[0]!.request.orderCommission.amount;
+        expect(commissionRewards.held).toEqual([]);
+        orders.rows.clear();
+        amountOf(SELLER_A, 40n);
+        const order = await placed();
+
+        expect(promotions.quotes.at(-1)!.request.orderCommission.amount).toBe(full - 40n);
+        expect(commissionRewards.held).toHaveLength(1);
+        const [held] = commissionRewards.held;
+        expect(held!.orderId).toBe(order.id);
+        const lines = held!.sellerOrders.flatMap((one) => one.lines);
+        expect(lines.map((line) => line.orderLineId).sort()).toEqual(
+          order.lines.map((line) => line.id).sort(),
+        );
+        expect(lines.reduce((sum, line) => sum + line.quotedReward, 0n)).toBe(40n);
+        const sellerB = held!.sellerOrders.find((one) => one.sellerId === SELLER_B)!;
+        expect(sellerB.lines.every((line) => line.quotedReward === 0n)).toBe(true);
+      });
+
+      it('holds what the quote the order kept counted with, after the seller share of its discounts', async () => {
+        promotions.lineDiscount = (l) =>
+          l.productId === (OFFER_1 as string) ? { sellerShare: 1000n, platformShare: 10n } : null;
+        amountOf(SELLER_A, 1_000_000n);
+        const order = await placed();
+        // Seller A pays no commission, so only seller B's is left to fund a discount.
+        const last = promotions.quotes.at(-1)!.request.orderCommission.amount;
+        const halfUp = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
+        const commissionOf = (amount: bigint) =>
+          halfUp(halfUp(amount * 10_000n, 10_000n + BigInt(tax.rateBps)) * 1500n, 10_000n);
+        expect(last).toBe(commissionOf(750n));
+        const held = commissionRewards.held[0]!.sellerOrders.flatMap((one) => one.lines).find(
+          (line) => line.orderLineId === order.lines.find((l) => lineKey(l) === OFFER_1)!.id,
+        )!;
+        expect([held.lineAmount, held.quotedReward]).toEqual([1000n, commissionOf(1000n)]);
+      });
+
+      it('holds what the returned quote counted when the shares go back and forth', async () => {
+        let first: bigint | null = null;
+        const calculate = promotions.calculate.bind(promotions);
+        promotions.calculate = (request) => {
+          first ??= request.orderCommission.amount;
+          const fits = request.orderCommission.amount >= first;
+          promotions.lineDiscount = (l) =>
+            l.productId === (OFFER_1 as string)
+              ? fits
+                ? { sellerShare: 1000n, platformShare: 10n }
+                : { sellerShare: 0n, platformShare: 5n }
+              : null;
+          return calculate(request);
+        };
+        // More than the commission of the smaller line: only the full line can carry it.
+        amountOf(SELLER_A, 200n);
+        const order = await placed();
+        expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(5n);
+        const quoted = commissionRewards.held[0]!.sellerOrders.flatMap((one) => one.lines);
+        expect(quoted.reduce((sum, line) => sum + line.quotedReward, 0n)).toBe(200n);
+      });
+
+      it.each(['refused', 'down'] as const)(
+        'goes on to the card when the hold is %s',
+        async (mode) => {
+          amountOf(SELLER_A, 40n);
+          commissionRewards.mode = mode;
+          const started = await start();
+          expect(started.ok).toBe(true);
+          expect(cardOrder().amount).toBe(3349n);
+        },
+      );
+
+      it('never tells the buyer: the answer and the total are the same with a reward', async () => {
+        amountOf(SELLER_A, 40n);
+        const started = await start();
+        if (!started.ok) throw new Error('not started');
+        expect(started.value.total).toEqual(money(3349n, currency));
+        const summary = await new CheckoutSummaryOf(gate, deps).execute(customer, {
+          addressId: ADDRESS,
+        });
+        expect(summary.ok).toBe(true);
+        const told = JSON.stringify([started, summary], (_key, value: unknown) =>
+          typeof value === 'bigint' ? value.toString() : value,
+        );
+        expect(told).toContain('3349');
+        expect(told).not.toMatch(/reward|commission/iu);
+      });
+    });
+
     it('takes the discount off the delivery price and charges no zero-priced delivery', async () => {
       promotions.shippingDiscount = () => 500n;
       const order = await placed();
@@ -6018,6 +6124,26 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           { orderId: unknown, outcome: 'cancelled' },
         ]),
       );
+    });
+
+    it('settles the commission rewards the same way, and counts what it could not read', async () => {
+      const paid = await placed();
+      await confirm(paid.id);
+      const waiting = await placed();
+      const unknown = '01JUNKNOWN0RDER0000000000' as Id<'Order'>;
+      commissionRewards.stale.push(paid.id, waiting.id, unknown);
+      expect(await sweep()).toEqual(
+        ok({ confirmed: 0, released: 1, expired: 0, waiting: 1, failed: 0 }),
+      );
+      expect(commissionRewards.settled).toHaveLength(2);
+      expect(commissionRewards.settled).toEqual(
+        expect.arrayContaining([
+          { orderId: paid.id, outcome: 'confirmed' },
+          { orderId: unknown, outcome: 'cancelled' },
+        ]),
+      );
+      commissionRewards.staleRefused = true;
+      expect(await sweep()).toMatchObject({ ok: true, value: { failed: 1 } });
     });
 
     it('cancels a pending order whose payment window ended over an hour ago', async () => {

@@ -10291,6 +10291,7 @@
           "order-line": "Order line",
           "rate": "Commission rate",
           "base": "Amount before GST",
+          "reward": "Taken off by a reward",
           "source": "Refund or dispute",
           "entry": "Row ID",
           "actions": "Actions"
