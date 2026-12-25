@@ -4,11 +4,13 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { CommissionPolicy } from './ports/commission-policy';
 import type { DisputeSource, OrderPaymentLookup } from './ports/dispute-source';
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
+import type { SellerPayoutAccess } from './ports/payout-gateways';
 import type { SellerNames } from './ports/seller-names';
 
 /** What the dispute use cases need (package 8b); built from the same ports as the others. */
@@ -22,6 +24,9 @@ export interface DisputeDependencies {
   readonly source: DisputeSource;
   readonly orders: OrderPaymentLookup;
   readonly sellerNames: SellerNames;
+  /** The Market's lead days and the seller's zone: the seller's own deadline on a dispute. */
+  readonly policy: CommissionPolicy;
+  readonly access: Pick<SellerPayoutAccess, 'zones'>;
   readonly outbox: OutboxWriter;
   readonly securityEvents: SecurityEvents;
   /** Asked whether a seller-side reader also holds `commission-payouts.earnings.view`. */

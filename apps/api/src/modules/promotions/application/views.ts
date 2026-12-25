@@ -2,6 +2,7 @@ import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Reward } from '../domain/calculation/types';
 import type { DisplayStatus } from '../domain/display-status';
 import type { GoodsTargets } from '../domain/goods-target';
+import type { PromotionHours } from '../domain/promotion-hours';
 import type {
   BundleItemDraft,
   Funding,
@@ -29,6 +30,8 @@ interface Common extends GoodsTargets {
   readonly code: string | null;
   readonly startsAt: Temporal.Instant;
   readonly endsAt: Temporal.Instant | null;
+  /** The hours and weekdays it runs in, and whose clock they are on; null for any time. */
+  readonly hours: PromotionHours | null;
   readonly testMode: boolean;
   readonly reward: Reward;
   readonly currency: string;
@@ -123,6 +126,7 @@ function common(record: PromotionRecord): Common {
     code: record.code,
     startsAt: record.startsAt,
     endsAt: record.endsAt,
+    hours: record.hours,
     testMode: record.testMode,
     reward: record.reward,
     currency: record.currency,

@@ -160,6 +160,98 @@ describe.each(['AU', 'ZZ'])(
         ).toThrow(new RoleInvariantError('keys'));
       });
 
+      describe('additions: keys that wait for a store (seller panel upgrade 0.3; R15)', () => {
+        const [BASE, FIRST, SECOND] = [
+          'identity.team-member.view',
+          'inventory.stock.view',
+          'inventory.stock.edit',
+        ] as const;
+        const withFirst = () =>
+          Role.restore({
+            ...storeManager([BASE]).state,
+            additions: [{ key: FIRST, revision: 1 }],
+          });
+
+        it('confers each addition from its revision on, and all of them without a revision', () => {
+          const role = Role.restore({
+            ...storeManager([BASE]).state,
+            additions: [
+              { key: FIRST, revision: 1 },
+              { key: SECOND, revision: 2 },
+            ],
+          });
+          expect(role.keysAt(0)).toEqual([BASE]);
+          expect(role.keysAt(1)).toEqual([BASE, FIRST]);
+          expect(role.keysAt(2)).toEqual([BASE, SECOND, FIRST]);
+          expect(role.keysAt()).toEqual(role.keysAt(2));
+          expect(role.state.permissionKeys).toEqual([BASE]);
+        });
+
+        it('a newer seed offers additions and withdraws them, and never adds them to the keys', () => {
+          const offered = storeManager([BASE]).applySeed({
+            seedVersion: 2,
+            permissionKeys: [BASE],
+            additions: [{ key: FIRST, revision: 1 }],
+          });
+          expect(offered).toMatchObject({
+            addedKeys: [],
+            removedKeys: [],
+            offered: [{ key: FIRST, revision: 1 }],
+            withdrawnKeys: [],
+          });
+          const moved = offered.role.applySeed({
+            seedVersion: 3,
+            permissionKeys: [BASE],
+            additions: [{ key: FIRST, revision: 2 }],
+          });
+          expect(moved).toMatchObject({
+            offered: [{ key: FIRST, revision: 2 }],
+            withdrawnKeys: [FIRST],
+          });
+          expect(offered.role.applySeed({ seedVersion: 3, permissionKeys: [BASE] })).toMatchObject({
+            offered: [],
+            withdrawnKeys: [FIRST],
+          });
+        });
+
+        it('refuses a seed that gives a waiting key to every store, or sooner', () => {
+          expect(() =>
+            withFirst().applySeed({ seedVersion: 2, permissionKeys: [BASE, FIRST] }),
+          ).toThrow(new RoleInvariantError('seed-upgrade'));
+          const waitsForTwo = Role.restore({
+            ...withFirst().state,
+            additions: [{ key: FIRST, revision: 2 }],
+          });
+          expect(() =>
+            waitsForTwo.applySeed({
+              seedVersion: 2,
+              permissionKeys: [BASE],
+              additions: [{ key: FIRST, revision: 1 }],
+            }),
+          ).toThrow(new RoleInvariantError('seed-upgrade'));
+        });
+
+        it('refuses a repeated or malformed addition, and one on a custom, system or platform role', () => {
+          const state = storeManager([BASE]).state;
+          const bad = new RoleInvariantError('additions');
+          for (const additions of [
+            [{ key: BASE, revision: 1 }],
+            [
+              { key: FIRST, revision: 1 },
+              { key: FIRST, revision: 2 },
+            ],
+            [{ key: 'Inventory.stock', revision: 1 }],
+            [{ key: FIRST, revision: 0 }],
+            [{ key: FIRST, revision: 1.5 }],
+          ]) {
+            expect(() => Role.restore({ ...state, additions })).toThrow(bad);
+          }
+          const additions = [{ key: FIRST, revision: 1 }];
+          expect(() => Role.restore({ ...state, scope: 'platform', additions })).toThrow(bad);
+          expect(() => Role.restore({ ...systemRole('seller').state, additions })).toThrow(bad);
+        });
+      });
+
       it('never applies an older or equal version, and never touches a custom role (R10)', () => {
         const stored = Role.restore({ ...storeManager().state, seedVersion: 2 });
         for (const seedVersion of [1, 2, 2.5]) {

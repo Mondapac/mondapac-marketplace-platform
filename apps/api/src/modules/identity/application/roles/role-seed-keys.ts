@@ -10,7 +10,8 @@ export type RoleSeedKeyProblem =
   | 'protected-key'
   | 'system-keys'
   | 'too-many-keys'
-  | 'keys-too-large';
+  | 'keys-too-large'
+  | 'additions-scope';
 
 /** A seed whose keys disagree with the permission registry: fails boot and the seed run. */
 export class RoleSeedKeyError extends Error {
@@ -32,26 +33,32 @@ export class RoleSeedKeyError extends Error {
  * most `MAX_SEED_KEYS_PER_ROW`, within the byte budget of `role-seed-budget.ts` (two separate
  * checks), so that its `seed-applied` row fits the audit writer. Run at
  * boot once the registry is sealed (`PermissionRegistry.whenSealed`) and again by every seed
- * run, so a seed that disagrees is never applied.
+ * run, so a seed that disagrees is never applied. The additions of a default seller role (R15)
+ * count as its keys in every check: a member may hold them all once the store's owner confirms.
  */
 export function checkRoleSeedKeys(
   roles: readonly SeededRole[],
   catalogue: Pick<SealedPermissionCatalogue, 'get'>,
 ): void {
   for (const role of roles) {
+    const additions = (role.additions ?? []).map((addition) => addition.key);
+    if (additions.length > 0 && (role.scope !== 'seller' || role.kind !== 'default')) {
+      throw new RoleSeedKeyError('additions-scope', role.seedCode, null);
+    }
+    const keys = [...role.permissionKeys, ...additions];
     if (role.kind === 'system') {
       if (role.permissionKeys.length > 0) {
         throw new RoleSeedKeyError('system-keys', role.seedCode, null);
       }
       continue;
     }
-    if (role.permissionKeys.length > MAX_SEED_KEYS_PER_ROW) {
+    if (keys.length > MAX_SEED_KEYS_PER_ROW) {
       throw new RoleSeedKeyError('too-many-keys', role.seedCode, null);
     }
-    if (!fitsSeedKeysBudget(role.permissionKeys)) {
+    if (!fitsSeedKeysBudget(keys)) {
       throw new RoleSeedKeyError('keys-too-large', role.seedCode, null);
     }
-    for (const key of role.permissionKeys) {
+    for (const key of keys) {
       const declaration = catalogue.get(key);
       if (declaration === undefined) throw new RoleSeedKeyError('unknown-key', role.seedCode, key);
       if (declaration.scope !== role.scope) {

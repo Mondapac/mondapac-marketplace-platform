@@ -84,6 +84,7 @@ const shortId = (id: string): string => id.slice(-8).toUpperCase();
 export function Earnings({
   initial,
   disputes = [],
+  supportEmail = '',
   payouts,
   accountId = '',
   marketId = '',
@@ -91,6 +92,8 @@ export function Earnings({
   readonly initial: Ledger;
   /** The orders a dispute holds now, listed in a card above the ledger. */
   readonly disputes?: readonly OwnDispute[];
+  /** Where "Contact us" on a disputed order writes to. */
+  readonly supportEmail?: string;
   /** The next payout, the money on hold and the payout history; absent shows none of them. */
   readonly payouts?: PayoutsInitial;
   /** The signed-in account and the Market: the key of the seller's own list preferences. */
@@ -143,7 +146,7 @@ export function Earnings({
       {payouts === undefined ? (
         <>
           <LedgerTotals items={totalItems(totals, t, money)} />
-          <DisputedOrders disputes={disputes} />
+          <DisputedOrders disputes={disputes} supportEmail={supportEmail} />
         </>
       ) : (
         <PayoutSections
@@ -155,7 +158,7 @@ export function Earnings({
           marketId={marketId}
         >
           <LedgerTotals items={totalItems(totals, t, money)} />
-          <DisputedOrders disputes={disputes} />
+          <DisputedOrders disputes={disputes} supportEmail={supportEmail} />
         </PayoutSections>
       )}
       {/* An empty ledger is its own region: the empty state's heading stands for it. */}

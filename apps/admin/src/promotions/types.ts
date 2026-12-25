@@ -1,3 +1,5 @@
+import type { WeeklyHours } from '@mondapac/ui';
+
 // What the panel reads of the promotions routes (apps/api promotions, marketing plan PR 0.3): the
 // super list, its counts and the page of one promotion with its tabs. Amounts are digit strings of
 // minor units with the promotion's own currency; instants are ISO strings.
@@ -152,6 +154,8 @@ export interface PromotionDetail {
   readonly budgetUse: BudgetUse | null;
   readonly maxTotalUses: number | null;
   readonly maxUsesPerCustomer: number | null;
+  /** The hours and weekdays it runs in, on the owner's clock; null for all the time. */
+  readonly hours: WeeklyHours | null;
   /** Empty is any product, any seller, any delivery zone. */
   readonly productIds: readonly string[];
   /** Goods named by a group instead: one of the four lists is filled at most. */

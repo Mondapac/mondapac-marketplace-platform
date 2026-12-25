@@ -456,6 +456,59 @@ describe('certification registry routes over HTTP (integration)', () => {
       expect(logged.join('')).not.toContain('Brand name');
     }, 30_000);
 
+    it('saves the seller guide and the requirements of a type, and names an invalid one (build brief 1.1a)', async () => {
+      await boot();
+      await seeded(code);
+      const a = sessionOf(code, EDITOR_A, 9);
+      const read = async () =>
+        (await http().get(`${types}/${TYPE}`).set(a).expect(200)).body as {
+          published: { content: TypeRevisionContent };
+        };
+      const { content } = (await read()).published;
+      const requirement = (title: string) => ({
+        key: 'audit-report',
+        kind: 'file',
+        required: true,
+        locales: Object.fromEntries(
+          Object.keys(content.locales).map((l) => [l, { title, help: null }]),
+        ),
+        choices: [],
+      });
+      const withRequirement = (title: string) => ({
+        ...content,
+        locales: Object.fromEntries(
+          Object.entries(content.locales).map(([l, c]) => [l, { ...c, sellerGuide: 'Ask first.' }]),
+        ),
+        requirements: [requirement(title)],
+      });
+      const refused = await http()
+        .post(`${types}/${TYPE}/revisions`)
+        .set(a)
+        .send({ version: 1, content: withRequirement('<b>Report</b>') })
+        .expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'type.revision-invalid',
+        details: {
+          issues: Object.keys(content.locales).map((locale) => ({
+            code: 'type.requirement-text-invalid',
+            requirement: 0,
+            locale,
+          })),
+        },
+      });
+      await http()
+        .post(`${types}/${TYPE}/revisions`)
+        .set(a)
+        .send({ version: 1, content: withRequirement('Audit report') })
+        .expect(200);
+      const saved = (await read()).published.content;
+      expect(saved.requirements).toEqual([requirement('Audit report')]);
+      expect(Object.values(saved.locales).map((l) => l.sellerGuide)).toEqual(
+        Object.keys(content.locales).map(() => 'Ask first.'),
+      );
+      expect(logged.join('')).not.toContain('Audit report');
+    }, 30_000);
+
     it('takes a closed JSON body with the CSRF token only', async () => {
       await boot();
       await seeded(code);

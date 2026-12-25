@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { TypeSettings } from '../../domain/seller-certificate';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import type { IssuerState } from '../../domain/validity';
 
 /** An issuer of the registry as a seller picks it (data design 3.7): public name and state. */
@@ -14,6 +15,10 @@ export interface IssuerChoice {
 export interface SellerTypeView extends TypeSettings {
   /** The public name per locale of the published revision. */
   readonly names: Readonly<Record<string, string>>;
+  /** The seller guide per locale that has one. */
+  readonly guides: Readonly<Record<string, string>>;
+  /** In the order shown; none for a revision saved before requirements existed. */
+  readonly requirements: readonly TypeRequirement[];
 }
 
 /**
@@ -31,7 +36,7 @@ export interface CertificateTypeCatalog {
     market: MarketContext,
     typeId: Id<'CertificationType'>,
   ): Promise<readonly IssuerChoice[]>;
-  /** The active types with their form settings and names, by code. */
+  /** The active types with their form settings and names, guides and requirements, by code. */
   activeTypes(market: MarketContext): Promise<readonly SellerTypeView[]>;
 }
 

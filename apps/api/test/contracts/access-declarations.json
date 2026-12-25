@@ -1570,6 +1570,7 @@
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.place-hold", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
+  { "name": "wallet.return-credit", "rule": "system" },
   { "name": "wallet.view-my-history", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.view-my-wallet", "rule": "own-resources", "whenSellerNotApproved": "deny" }
 ]

@@ -91,6 +91,8 @@ export async function quoteDraft(
   const now = deps.clock.now();
   const record: PromotionRecord = {
     ...draft,
+    // Tried as it is while it runs, like its dates: not whether it runs at this minute.
+    hours: null,
     id: editedId ?? deps.ids.next<'Promotion'>(),
     status: 'ACTIVE',
     ownerSellerId: null,

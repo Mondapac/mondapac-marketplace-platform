@@ -1569,6 +1569,19 @@ describe('relay of the seller team routes', () => {
     expect((await relay(config, post('identity/seller/roles'), roles, upstream)).status).toBe(404);
   });
 
+  it('reads and confirms the team access update, without a query, and nothing near it', async () => {
+    const upstream = upstreamOk();
+    const path = 'identity/seller/team-access-update';
+    expect((await relay(config, get(`${path}?x=1`), path.split('/'), upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+    expect((await relay(config, post(path), path.split('/'), upstream)).status).toBe(200);
+    expect(upstream.mock.calls.at(-1)?.[0]).toBe(`http://api.test/${path}`);
+    for (const near of [`${path}/x`, `${path}s`]) {
+      expect((await relay(config, post(near), near.split('/'), upstream)).status).toBe(404);
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
   it('posts an invitation and the anonymous acceptance, and nothing near them', async () => {
     const upstream = upstreamOk();
     for (const path of [

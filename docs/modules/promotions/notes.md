@@ -1003,3 +1003,37 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
   now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
   price such a sale counts for every product of the seller: what was in the group earlier is not kept.
+
+## Hours and weekdays (marketing plan PR 2.2, 2026-12-25)
+
+Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
+
+- A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
+  until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
+  the day; an `until` before `from` runs past midnight and belongs to the day it starts on. All seven
+  days all day is refused (`always`), so is one time twice (`same-time`). An edit that leaves `hours`
+  out, or sends null, removes them. Not for a flash sale, a referral or cashback (`not-allowed`).
+- **Whose clock.** The server stamps `timeZone` at every save and refuses one that a caller sends: a
+  seller's discount is on the seller's own zone, the platform's and its campaigns on the Market's
+  (ADR-0005). A seller without an approved zone gets the Market's; when the zone cannot be read,
+  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller
+  that moves keeps the saved zone until it saves the discount again:
+  `FE-20261225-promotion-hours-zone-change`.
+- **Clock changes.** The rule is what the wall clock shows (`domain/promotion-hours.ts`). A time that is
+  skipped never comes, and an hour that is repeated counts both times.
+- **One gate.** `listLive` and `listLiveOfTypes` leave out what is outside its hours, so the quote, the
+  redemption at Pay, the offers of stores and of the site, and the follower gift all follow. A cart
+  whose discount closed before Pay gets `promotions.quote-changed`. A code outside its hours answers
+  like any code that cannot be used: `FE-20261225-code-outside-hours-message`.
+- The status stays `ACTIVE` outside the hours; the page shows the rule
+  (`FE-20261225-promotion-outside-hours-badge`). A slide, popup or page with such an offer is held as
+  `outside-hours` and comes back by itself.
+- "Try a cart" and "You receive" price the draft as if it were running now.
+- A change of the hours of a shared campaign takes its sellers out, as other changed terms do. The
+  seller sees the hours, with the Market's zone, in the terms and before joining.
+- **Sale price on the site.** Shown only while the sale is in its hours. `endsAt` of the price is the
+  first close of the hours (`closesAt`) or the end of the sale, whichever is sooner. For the
+  struck-through price every day between its dates counts as a day on sale.
+- **Deploy and roll back.** Older code ignores the columns and gives the discount all day. Create no
+  promotion with hours until every API and worker node runs this version, and bring the API up before
+  the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.

@@ -1910,11 +1910,13 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
       "revisionNo": "integer",
-      "supersededProposalId": "id"
+      "supersededProposalId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1924,10 +1926,12 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
-      "revisionNo": "integer"
+      "revisionNo": "integer",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1958,8 +1962,10 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1969,9 +1975,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1997,8 +2005,10 @@
     "before": null,
     "after": {
       "claimTermsChanged": "boolean",
+      "fileRequirementsAdded": "integer",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -2782,6 +2792,18 @@
     "after": {
       "kind": "enumOf(seller-owner|staff|admin)",
       "roleId": "id"
+    }
+  },
+  {
+    "action": "identity.role.additions-seeded",
+    "targetType": "identity.role",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "offeredKeys": "listOf(permissionKey, max 40)",
+      "seedVersion": "integer",
+      "withdrawnKeys": "listOf(permissionKey, max 40)"
     }
   },
   {
@@ -4451,6 +4473,9 @@
       "funding": "enumOf(seller|platform|co-funded)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
+      "hoursFromMinute": "optional(integer)",
+      "hoursUntilMinute": "optional(integer)",
+      "hoursWeekdays": "listOf(integer, max 7)",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
       "rewardAmount": "optional(money)",
@@ -4477,6 +4502,9 @@
       "funding": "enumOf(seller|platform|co-funded)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
+      "hoursFromMinute": "optional(integer)",
+      "hoursUntilMinute": "optional(integer)",
+      "hoursWeekdays": "listOf(integer, max 7)",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
       "rewardAmount": "optional(money)",
@@ -4495,6 +4523,9 @@
       "funding": "enumOf(seller|platform|co-funded)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
+      "hoursFromMinute": "optional(integer)",
+      "hoursUntilMinute": "optional(integer)",
+      "hoursWeekdays": "listOf(integer, max 7)",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
       "rewardAmount": "optional(money)",
@@ -6455,6 +6486,20 @@
     }
   },
   {
+    "action": "wallet.order-credit.returned",
+    "targetType": "wallet.order-credit",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "expired": "optional(money)",
+      "journalId": "id",
+      "orderId": "id",
+      "reasonCode": "enumOf(order-refund|order-cancelled)"
+    }
+  },
+  {
     "action": "catalog.platform-import.started",
     "targetType": "catalog.platform-import",
     "targetId": "id",
@@ -7085,6 +7130,18 @@
     "after": {
       "accountId": "id",
       "boundSubjectId": "id"
+    }
+  },
+  {
+    "action": "identity.team-access.confirmed",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "revision": "integer"
+    },
+    "after": {
+      "revision": "integer"
     }
   },
   {

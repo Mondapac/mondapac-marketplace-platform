@@ -50,6 +50,7 @@ const promotion = (n: string, name: string): ReviewRow['promotion'] => ({
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: null,
+  hours: null,
   productIds: [id('71'), id('72')],
   categoryIds: [],
   brandIds: [],

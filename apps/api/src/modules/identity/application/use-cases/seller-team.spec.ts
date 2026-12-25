@@ -256,7 +256,10 @@ describe.each(TEST_MARKETS)('seller team use cases in market %s (slice 11)', (co
   const roleIdOf = (account: Id<'Account'>) =>
     [...fakes.assignments.values()].find((a) => a.accountId === account)?.roleId;
   const eventTypes = () => fakes.events.map((event) => event.type);
-  const unseeded = () => fakes.audits.filter((a) => a.action !== 'identity.role.seeded');
+  const unseeded = () =>
+    fakes.audits.filter(
+      (a) => !['identity.role.seeded', 'identity.role.additions-seeded'].includes(a.action),
+    );
   const serializable = () => units.some((u) => u?.isolation === 'serializable');
 
   function seedAccount(n: number, idOf: Id<'Account'>, email = `a${n}@example.com`) {

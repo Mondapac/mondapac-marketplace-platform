@@ -233,6 +233,8 @@ describe('issuer request routes over HTTP (integration)', () => {
       code: 'halal',
       revisionId: id<'CertificationTypeRevision'>(0xc201),
       names: { en: 'Halal' },
+      guides: {},
+      requirements: [],
     });
     catalog.addType(market, {
       ...base,
@@ -244,6 +246,8 @@ describe('issuer request routes over HTTP (integration)', () => {
       requiresDocument: false,
       requiresExpiry: false,
       names: { en: 'Vegan' },
+      guides: {},
+      requirements: [],
     });
     catalog.addIssuer(market, {
       id: ISSUER,

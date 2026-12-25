@@ -119,6 +119,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'identity.roles': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'identity.role_permissions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller panel upgrade 0.3 (R15): keys that wait for a store's confirmation, added or removed by
+    // the seed; and the revisions a store reached, append-only by privilege.
+    'identity.role_access_additions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'identity.seller_team_access': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'identity.role_assignments': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
@@ -284,6 +288,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // only retired; a relaxation proposal only decided; platform subject keys never change.
     'certification.type_revision_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.claim_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The requirements of a type revision: insert-only (6.1 triggers).
+    'certification.type_requirements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choice_labels': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],
@@ -770,6 +782,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.journals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
+    'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },
@@ -1042,6 +1056,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_unit_limit',
         'get_qty',
         'group_qty',
+        'hours_from_minute',
+        'hours_time_zone',
+        'hours_until_minute',
+        'hours_weekdays',
         'max_per_order_minor',
         'max_repeats_per_order',
         'max_total_uses',

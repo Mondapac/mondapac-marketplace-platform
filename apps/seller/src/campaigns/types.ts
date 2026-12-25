@@ -1,3 +1,4 @@
+import type { WeeklyHours } from '@mondapac/ui';
 import type { Reward } from '../discounts/types.ts';
 
 // What the panel reads of the campaigns Mondapac shares with sellers (apps/api promotions, marketing
@@ -15,6 +16,8 @@ export interface SellerCampaign {
   readonly name: string;
   readonly startsAt: string;
   readonly endsAt: string | null;
+  /** The hours and weekdays it runs in, on the Market's clock; null for all the time. */
+  readonly hours: WeeklyHours | null;
   readonly started: boolean;
   /** No buyer gets money off yet. */
   readonly testMode: boolean;

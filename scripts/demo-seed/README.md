@@ -28,6 +28,10 @@ node scripts/demo-seed/admin-code.mjs       # the admin's current 6-digit sign-i
 The seed is idempotent: a second run changes nothing. To start over, wipe the database
 (`docker compose down -v`) and delete `.local/demo-state.json`.
 
+A catalog rule that the sample products no longer meet shows up in CI: `apps/api/test/demo-seed.spec.ts`
+puts the working copy of every product (`product-content.mjs`) through the API's own submit check with
+the checked-in Market and catalog seed. Fix the sample data then, never the rule.
+
 ## What is not done through the application yet
 
 - **Claim vocabulary** (`claim-vocabulary.mjs`): catalog refuses every product text and category

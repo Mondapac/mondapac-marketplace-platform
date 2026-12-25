@@ -112,6 +112,7 @@ const saved: PromotionDetail = {
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -238,6 +239,32 @@ describe('the form', () => {
     expect(first().getByRole<HTMLInputElement>('textbox', { name: 'Cart from (AUD)' }).value).toBe(
       '50',
     );
+  });
+
+  it('limits a promotion to days and hours on the clock of the Market', async () => {
+    answer(ok({ id: ID }));
+    page('CART_CODE');
+    spring();
+    fireEvent.click(screen.getByRole('switch', { name: 'Only on certain days or hours' }));
+    press('Create promotion');
+    expect(await screen.findByText(/This leaves no time out/)).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Monday' }));
+    expect(screen.queryByText(/This leaves no time out/)).toBeNull();
+    expect(
+      screen.getByText(`Days and hours are on the clock of ${OPTIONS.timeZone}.`),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Tue, .* and Sun, all day \(/)).toBeTruthy();
+    press('Create promotion');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({
+      hours: { weekdays: [2, 3, 4, 5, 6, 7], from: null, until: null },
+    });
+  });
+
+  it('has no hours for a flash sale', () => {
+    page('FLASH_SALE');
+    expect(screen.queryByRole('switch', { name: 'Only on certain days or hours' })).toBeNull();
   });
 
   it('asks before a step of a tiered cart is removed', async () => {

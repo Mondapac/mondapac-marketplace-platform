@@ -278,6 +278,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],

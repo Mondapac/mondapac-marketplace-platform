@@ -79,15 +79,20 @@ export async function readGrants(
  * The role as `GrantPolicy.canGrant` sees it: what it would confer (identity design 5.5). Its
  * keys are resolved as for a holder of the role who belongs to the role's own seller, so a
  * system role means every key of its scope and a default or custom role its stored keys that
- * the registry still declares (R3, R7).
+ * the registry still declares (R3, R7). Without a team access revision the keys that still wait
+ * for a store's confirmation count too, so a grant is judged on all the role will confer.
  */
-export function grantedRoleOf(role: Role, resolve: EffectiveKeyResolver): GrantedRole {
-  const { id, scope, kind, sellerId, permissionKeys } = role.state;
+export function grantedRoleOf(
+  role: Role,
+  resolve: EffectiveKeyResolver,
+  teamAccessRevision?: number,
+): GrantedRole {
+  const { id, scope, kind, sellerId } = role.state;
   const effectiveKeys = resolve({
     population: scope === 'platform' ? 'admin' : 'seller',
     accountId: id as unknown as Id<'Account'>,
     sellerId,
-    grant: { roleId: id, kind, scope, sellerId, storedKeys: permissionKeys },
+    grant: { roleId: id, kind, scope, sellerId, storedKeys: role.keysAt(teamAccessRevision) },
   });
   return { id, scope, kind, effectiveKeys };
 }

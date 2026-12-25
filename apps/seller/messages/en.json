@@ -460,7 +460,7 @@
         "pickups-uncollected": "Pickups ready, not collected"
       },
       "commission-payouts": {
-        "dispute-reply-needed": "Disputes waiting for your reply",
+        "dispute-reply-needed": "Disputed payments to contact us about",
         "payout-holds": "Payouts on hold, disputes included"
       },
       "payments": {
@@ -809,7 +809,80 @@
         "revoke": "Invitation to {name} cancelled.",
         "change-role": "{name}'s role is changed. It applies from their next action."
       },
+      "access-update": {
+        "card": {
+          "title": "Update team access",
+          "body": "Your ready-made roles can now do more of the daily work. Your team keeps today's access until you confirm.",
+          "action": "Review update"
+        },
+        "dialog": {
+          "intro": "When you confirm, members with these roles can also do this, from their next action:",
+          "members": "{count, plural, =0 {No members yet} one {# member} other {# members}}",
+          "unchanged": "What stays the same",
+          "custom": "Custom roles don't change.",
+          "owner": "Only you can decline an order, change the bank account and manage the team.",
+          "excluded": "Costs and the customer export are not included.",
+          "undo": "You can't undo this update. To give someone less access, change their role.",
+          "cancel": "Not now",
+          "confirm": "Update access"
+        },
+        "toast": "Team access is updated.",
+        "ability": {
+          "ordering": {
+            "seller-order": {
+              "view": "See orders",
+              "mark-ready": "Accept orders and mark them as ready",
+              "confirm-pickup": "Confirm a pickup with its code",
+              "mark-delivered": "Mark orders as delivered",
+              "note": "Write notes on orders"
+            }
+          },
+          "inventory": {
+            "stock": {
+              "view": "See stock",
+              "edit": "Change stock"
+            }
+          },
+          "pricing": {
+            "price": {
+              "view": "See prices",
+              "edit": "Change prices"
+            }
+          },
+          "promotions": {
+            "own-promotion": {
+              "manage": "Create and change discounts, and join campaigns"
+            }
+          },
+          "reviews": {
+            "seller": {
+              "view": "See reviews",
+              "reply": "Reply to reviews",
+              "report": "Report a review"
+            }
+          },
+          "customers": {
+            "seller-customers": {
+              "view": "See the Customers list (first names only)"
+            }
+          },
+          "sellers": {
+            "store-profile": {
+              "view": "See the store profile",
+              "edit": "Change the store profile"
+            }
+          },
+          "reporting": {
+            "seller-report": {
+              "export": "Download sales reports"
+            }
+          }
+        }
+      },
       "reason": {
+        "team-access": {
+          "changed": "This list has just changed. We've refreshed it. Review it again."
+        },
         "access": {
           "denied": "Your role doesn't include this.",
           "unavailable": "This is not available right now. Try again in a moment."
@@ -5901,6 +5974,20 @@
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
+    "reason-line": "Reason: {reason}",
+    "reason": {
+      "not-received": "Order not received",
+      "not-as-described": "Not as described",
+      "payment-not-recognised": "Payment not recognised",
+      "refund-not-received": "Refund not received",
+      "charged-twice": "Charged more than once",
+      "other": "Other"
+    },
+    "contact-by": "Contact us by {when} with anything that can help, such as proof of delivery.",
+    "contact-passed": "The time to contact us ended on {when}. Contact us now if you can still help.",
+    "contact": "Contact us",
+    "contact-label": "Contact us about order {id}",
+    "contact-subject": "Payment dispute on order {id}",
     "closed-recovered": "Dispute closed. {amount} was taken from your earnings.",
     "card": {
       "title": "Disputed orders",
@@ -7061,6 +7148,7 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "If the payment is disputed, a notice at the top shows the reason and how to contact us.",
           "Dates and times are in your store's time zone ({zone}).",
           "When the customer picks up, their order page shows your approved store address from payment until they collect it."
         ],
@@ -7343,6 +7431,7 @@
         "about": "What your store sold on paid orders, the delivery fees, the platform commission, what refunds took back and your balance.",
         "good": [
           "A refund can take your balance below zero.",
+          "If a customer disputes a payment, Disputed orders shows the reason, and until when you can contact us with proof such as a delivery photo.",
           "The payouts tab lists every payout, planned or sent, by payout day.",
           "Dates and times are in your store's time zone ({zone})."
         ],
@@ -7368,6 +7457,7 @@
         "title": "Today's tasks",
         "about": "Everything in your store that needs you, most urgent first.",
         "good": [
+          "A disputed payment is not answered in the panel. Open the task, then contact us before the time shown.",
           "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
         ],
         "related": []
@@ -7461,7 +7551,8 @@
         "title": "Members",
         "about": "The people who can sign in to your store, and what each can do.",
         "good": [
-          "Sign out of all devices ends a member's sign-in everywhere, for example on a tablet that went missing. They stay on the team. For your own account, open Signed-in devices from the account menu."
+          "Sign out of all devices ends a member's sign-in everywhere, for example on a tablet that went missing. They stay on the team. For your own account, open Signed-in devices from the account menu.",
+          "When Mondapac adds abilities to the ready-made roles, Update team access appears here and on the Dashboard. Your team keeps its current access until the store owner confirms. Custom roles never change."
         ],
         "related": []
       },
@@ -7617,6 +7708,7 @@
         "good": [
           "A new store’s discounts, and high percentages, wait for approval first. The page says so before you save.",
           "Set a budget to limit what the discount can cost you.",
+          "Only on certain days or hours: outside them buyers do not get the discount. The hours are on your store’s clock.",
           "The type and the code cannot be changed after you create the discount."
         ],
         "related": [
@@ -8699,6 +8791,7 @@
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
       "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
+        "hours": "Runs only on",
         "products": "Products",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -8991,6 +9084,7 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end date",
+      "hours": "Runs only on",
       "joined": "You joined"
     },
     "detail": {
@@ -9028,6 +9122,7 @@
         "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
         "ends": "It ends on {end}.",
         "no-end": "It has no end date.",
+        "hours": "Buyers get the discount only at these times: {hours}.",
         "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
       },
       "leave": {
