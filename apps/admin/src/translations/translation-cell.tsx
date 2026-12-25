@@ -70,8 +70,10 @@ export function TranslationCell({
   async function commit(move: 'down' | 'empty' | 'stay') {
     if (inFlight.current) return;
     const text = draft.trim();
+    // Enter on a text whose English changed says that its words still fit: that is a save.
+    const confirms = move === 'down' && current.status === 'changed';
     // Nothing typed, or nothing changed: close without a write.
-    if (text === '' || text === (current.text ?? '')) {
+    if (text === '' || (text === (current.text ?? '') && !confirms)) {
       setEditing(false);
       if (move !== 'stay' && holder.current !== null) openNext(holder.current, move);
       return;

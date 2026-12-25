@@ -39,6 +39,7 @@ const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
   mine: false,
   approvableByYou: false,
   newClaim: false,
+  aiDraft: null,
   ...over,
 });
 

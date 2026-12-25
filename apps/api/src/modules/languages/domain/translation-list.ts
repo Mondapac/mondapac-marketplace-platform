@@ -1,3 +1,4 @@
+import type { DraftDoubt } from '@mondapac/translation-kit';
 import type { KeyKind, TranslationListStatus } from './translation';
 
 // The Translations super list (ADR-0057; language module design 6.3, build phase 7). Pure: no I/O.
@@ -22,7 +23,14 @@ export const TRANSLATION_SORTS = ['area', 'uses', 'updated', 'english'] as const
 export type TranslationSort = (typeof TRANSLATION_SORTS)[number];
 
 /** The filter keys of the list, besides the view, the search text and the language. */
-export const TRANSLATION_FILTER_KEYS = ['area', 'kind', 'status', 'claim', 'placeholders'] as const;
+export const TRANSLATION_FILTER_KEYS = [
+  'area',
+  'kind',
+  'status',
+  'claim',
+  'placeholders',
+  'doubt',
+] as const;
 
 /** The optional columns of the export, besides area, English, translation, uses and status. */
 export const TRANSLATION_EXPORT_COLUMNS = ['key', 'updated'] as const;
@@ -32,6 +40,13 @@ export type TranslationExportColumn = (typeof TRANSLATION_EXPORT_COLUMNS)[number
 export interface TranslationGroupKey {
   readonly key: string;
   readonly version: number;
+}
+
+/** What the reader of an AI draft is told; null for every other text, also an approved one. */
+export interface AiDraftMarks {
+  /** Empty: neither the checks nor the second reading found a doubt. */
+  readonly doubts: readonly DraftDoubt[];
+  readonly note: string | null;
 }
 
 /** One row of the list: the keys that share an English text and a translation. */
@@ -52,6 +67,7 @@ export interface TranslationGroup {
   readonly updatedAtMs: number | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
+  readonly aiDraft: AiDraftMarks | null;
 }
 
 /** One key as the list joins it: the key, its English and its translation (or none). */
@@ -67,6 +83,7 @@ export interface TranslationKeyRow {
   readonly updatedAtMs: number | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
+  readonly aiDraft: AiDraftMarks | null;
 }
 
 /** What the filter panel, the search box and the tab of a request select. */
@@ -79,6 +96,8 @@ export interface TranslationSelector {
   readonly status: TranslationListStatus | null;
   readonly claim: boolean;
   readonly placeholders: boolean;
+  /** Only AI drafts with a doubt. */
+  readonly doubt: boolean;
 }
 
 /** Rows per built-in view. */

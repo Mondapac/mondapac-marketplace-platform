@@ -9,7 +9,7 @@ import {
   type TranslationsFailure,
 } from '../translations-flow';
 
-/** `languages.list-translations-to-approve`: the same list, fixed to the texts that wait for a second person, for an approver who does not edit. Rule `permissions [languages.translation.approve]`. */
+/** `languages.list-translations-to-approve`: the same list, fixed to the texts that wait for a second person and the AI drafts, for an approver who does not edit. Rule `permissions [languages.translation.approve]`. */
 export class ListTranslationsToApprove extends UseCase<
   ListTranslationsInput,
   TranslationListView,
@@ -31,8 +31,6 @@ export class ListTranslationsToApprove extends UseCase<
     context: CallContext,
     input: ListTranslationsInput,
   ): Promise<Result<TranslationListView, TranslationsFailure>> {
-    return listTranslations(this.deps, context, { ...(input ?? {}), status: undefined }, [
-      'needs-approval',
-    ]);
+    return listTranslations(this.deps, context, { ...(input ?? {}), status: undefined }, true);
   }
 }
