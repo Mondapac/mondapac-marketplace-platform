@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { deliverySpans } from './store-order-times';
+import { deliverySpans, nextWorkingDayEnd } from './store-order-times';
 import type { SpecialDay, StoreSchedule, WeeklyPeriod } from './store-schedule';
 
 // Both test Markets' zones, and Sydney for the clock change.
@@ -85,6 +85,57 @@ describe.each([BRISBANE, KUALA_LUMPUR])('the time a scheduled window may use (%s
         '01-05T10:00/01-05T11:00',
         '01-08T09:00/01-08T17:00',
       ]);
+    });
+  });
+
+  describe('the end of the next working day', () => {
+    const end = (store: StoreSchedule, after: string) =>
+      nextWorkingDayEnd(store, at(after))
+        ?.toZonedDateTimeISO(zone)
+        .toPlainDateTime()
+        .toString({ smallestUnit: 'minute' }) ?? null;
+
+    it('is on the first later local date the store opens, whatever the hour of the day', () => {
+      expect(end(schedule(), '2027-01-04T00:00')).toBe('2027-01-05T17:00');
+      expect(end(schedule(), '2027-01-04T23:59')).toBe('2027-01-05T17:00');
+      // Friday: the weekend is no working day.
+      expect(end(schedule(), '2027-01-08T10:00')).toBe('2027-01-11T17:00');
+    });
+
+    it('is the end of the last period that starts on that day, also after midnight', () => {
+      const split = schedule({ week: [...every(540, 180), ...every(1080, 480)] });
+      expect(end(split, '2027-01-04T10:00')).toBe('2027-01-06T02:00');
+    });
+
+    it('passes closed days and special days off, and keeps special opening times', () => {
+      const store = schedule({
+        closedDays: {
+          firstDate: date('2027-01-05'),
+          lastDate: date('2027-01-06'),
+          startsAt: at('2027-01-04T12:00'),
+          message: null,
+        },
+        specialDays: [
+          special('2027-01-07'),
+          special('2027-01-08', [{ startMinute: 600, lengthMinutes: 60 }]),
+        ],
+      });
+      expect(end(store, '2027-01-04T10:00')).toBe('2027-01-08T11:00');
+    });
+
+    it('passes a day the store is paused for as a whole', () => {
+      const store = schedule({
+        shortStatus: {
+          kind: 'paused',
+          startsAt: at('2027-01-04T16:00'),
+          until: at('2027-01-05T18:00'),
+        },
+      });
+      expect(end(store, '2027-01-04T16:30')).toBe('2027-01-06T17:00');
+    });
+
+    it('is null when no day opens within the walk', () => {
+      expect(end(schedule({ week: [] }), '2027-01-04T10:00')).toBeNull();
     });
   });
 

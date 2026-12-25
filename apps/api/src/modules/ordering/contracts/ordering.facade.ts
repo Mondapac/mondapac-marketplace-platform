@@ -29,6 +29,13 @@ export interface AuthorisedPayment {
    * never captured.
    */
   readonly card?: { readonly methodType: string; readonly brand: string | null } | null;
+  /**
+   * Whether the provider has already taken the money (the PaymentIntent, read now, is `succeeded`),
+   * and does not only hold it. Such an order is never cancelled for want of a deadline (ADR-0064).
+   */
+  readonly captured: boolean;
+  /** Which try of the same event this is, from 1. */
+  readonly attempt: number;
 }
 
 export type PaymentFailure =

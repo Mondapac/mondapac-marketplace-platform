@@ -254,7 +254,7 @@ import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-lab
 import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
-import { STORE_SCHEDULES } from './application/ports/store-schedules';
+import { STORE_SCHEDULES, type StoreSchedules } from './application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -1332,6 +1332,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ORDERING_POLICY,
         SETTINGS_FACADE,
         SELLER_ZONES,
+        STORE_SCHEDULES,
         CLOCK,
       ],
       useFactory: (
@@ -1341,9 +1342,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         policy: OrderingPolicy,
         settings: SettingsFacade,
         zones: SellerZones,
+        storeSchedules: StoreSchedules,
         clock: Clock,
       ) =>
-        new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, clock }),
+        new SellerViewWaitingOrders(gate, {
+          unitOfWork,
+          orders,
+          policy,
+          settings,
+          zones,
+          storeSchedules,
+          clock,
+        }),
     },
     {
       provide: SellerViewCounterOrders,

@@ -137,6 +137,8 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
         acceptedAt: paid ? now : null,
         acceptBy: null,
         acceptTargetAt: null,
+        readyDeadlineAt: null,
+        collectDeadlineAt: null,
         cancelKind: null,
         rejectReason: null,
         deliveryAttention: null,

@@ -1,8 +1,9 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { acceptanceClockOf, type AcceptanceRules } from './acceptance';
+import { acceptanceClockOf, readyPromiseOf, type AcceptanceRules } from './acceptance';
 import type { DeliveryMethod } from './delivery-method';
 
-// What a store's own opening hours and status do to a new order (ADR-0064 decisions 4 and 5), once
+// What a store's own opening hours and status do to a new order (ADR-0064 decisions 4 and 5) and to
+// the platform's cancels of an accepted or a ready one (decision 6), once
 // the Market's switch is on (`AcceptanceRules.storeHoursEnabled`); with it off, `acceptance.ts`
 // alone decides, as before. The rules of the hours themselves belong to `sellers`: this file asks
 // its questions through {@link StoreHours}. Status is judged at the moment the buyer places the
@@ -28,6 +29,8 @@ export interface StoreHours {
   addOpenMinutes(from: Temporal.Instant, minutes: number): Temporal.Instant | null;
   /** The stretches of a range a scheduled window may lie in, joined and cut to the range. */
   deliverySpans(from: Temporal.Instant, to: Temporal.Instant): readonly TimeSpan[];
+  /** The end of the first working day after the date of `after`; null when none is found. */
+  nextWorkingDayEnd(after: Temporal.Instant): Temporal.Instant | null;
   /** The preparation minutes a busy store adds to an order placed at `at`; else 0. */
   extraMinutesAt(at: Temporal.Instant): number;
 }
@@ -162,3 +165,31 @@ export function storeHoursRefusalOf(
   }
   return isFree(hours, choice.window.start, choice.window.end) ? null : 'window-outside-hours';
 }
+
+/**
+ * The end of the Market's grace from `from` (a ready promise, or a ready mark): the later of
+ * `graceHours` of calendar time and the end of the store's next working day, so a store is never
+ * cancelled over a day off (ADR-0064 decision 6). A store on the Market's week keeps the calendar
+ * time unless its own special day, closing or pause touches the grace (decision 5).
+ */
+export function graceEndBy(
+  hours: StoreHours,
+  from: Temporal.Instant,
+  graceHours: number,
+): Temporal.Instant {
+  const calendar = from.add({ hours: graceHours });
+  // One more millisecond, so that a grace of no length still asks about its instant.
+  if (hours.weekOf === 'market' && isFree(hours, from, calendar.add({ milliseconds: 1 }))) {
+    return calendar;
+  }
+  const dayEnd = hours.nextWorkingDayEnd(from);
+  return dayEnd !== null && Temporal.Instant.compare(dayEnd, calendar) > 0 ? dayEnd : calendar;
+}
+
+/** The ready deadline to store for a seller order accepted at `acceptedAt`. */
+export const readyDeadlineBy = (
+  hours: StoreHours,
+  sellerOrder: Parameters<typeof readyPromiseOf>[0],
+  acceptedAt: Temporal.Instant,
+  graceHours: number,
+): Temporal.Instant => graceEndBy(hours, readyPromiseOf(sellerOrder, acceptedAt), graceHours);

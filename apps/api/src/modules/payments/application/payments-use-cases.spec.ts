@@ -285,6 +285,8 @@ describe.each([
         paymentIntentId: 'pi_test_0001',
         amount: { amount: 3000n, currency: currency.toUpperCase() },
         card: { methodType: 'card', brand: 'visa' },
+        captured: false,
+        attempt: 1,
       });
       expect(inbox.get(code, 'evt_test_0001')).toMatchObject({
         outcome: 'confirmed',

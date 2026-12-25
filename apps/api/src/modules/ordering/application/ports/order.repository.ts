@@ -617,7 +617,7 @@ export interface OrderRepository {
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`, and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
+   * `now`, or their stored ready deadline (ADR-0064) at or before `now`; and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
    * has them, never a seller order paid before; owner decision of 30 Nov 2026). Oldest acceptance
    * first, at most `limit`; a non-scheduled order is looked for among the
    * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
@@ -635,7 +635,8 @@ export interface OrderRepository {
 
   /**
    * Ready pickup seller orders whose buyer has not collected them (seller accept flow, phase 2, part
-   * B2): pickup, accepted, ready at or before `now - graceHours`, still `to-ship` and not cancelled,
+   * B2): pickup, accepted, ready at or before `now - graceHours` (or with a stored collect deadline,
+   * ADR-0064, at or before `now`), still `to-ship` and not cancelled,
    * paid and refundable (confirmed, captured, with its PaymentIntent), with no refund still waiting
    * for Stripe (it would be refused, and starve the batch), and only where the automatic cancels
    * apply (`auto_cancel_applies`: never a seller order paid before them). Oldest ready mark first, at

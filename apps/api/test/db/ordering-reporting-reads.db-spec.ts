@@ -230,6 +230,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -268,6 +270,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     if (!stored.ok) throw new Error('could not store the order');
     if (options.pay === false) return { orderId, sellerOrderId, lineId, accountId };
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

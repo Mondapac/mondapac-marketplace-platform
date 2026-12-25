@@ -201,6 +201,8 @@ describe.each(TEST_MARKETS)(
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -238,6 +240,8 @@ describe.each(TEST_MARKETS)(
 
     const confirm = (use: OrderingDependencies, order: OrderState) =>
       new ConfirmPayment(gate, use).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: order.id,
         paymentIntentId: `pi_${order.id}`,
         card: { methodType: 'card', brand: 'visa' },

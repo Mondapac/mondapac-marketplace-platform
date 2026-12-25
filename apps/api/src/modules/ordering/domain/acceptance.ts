@@ -67,19 +67,26 @@ export function acceptanceClockOf(method: DeliveryMethod): 'clock' | 'business' 
  */
 const MAX_DAYS = 21;
 
+/**
+ * The walk over the Market's week while orders follow the stores' own hours: as long as the walk of
+ * a store's schedule (ADR-0064 decision 7), well above the longest closing.
+ */
+export const STORE_HOURS_WALK_DAYS = 60;
+
 const timeOf = (text: string): Temporal.PlainTime => Temporal.PlainTime.from(text);
 
 /**
  * The instant at which `minutes` of business time have passed since `from`, counting only the
  * open hours of `hours` in `zone`. A day saving change inside an open period counts its real
  * length (the walk is on zoned date-times). Null when the hours are malformed (no open day, or
- * open not before close) or the walk does not reach the deadline within {@link MAX_DAYS}.
+ * open not before close) or the walk does not reach the deadline within `maxDays`.
  */
 export function addBusinessMinutes(
   from: Temporal.Instant,
   minutes: number,
   hours: BusinessHours,
   zone: string,
+  maxDays = MAX_DAYS,
 ): Temporal.Instant | null {
   if (!Number.isSafeInteger(minutes) || minutes < 0) return null;
   const open = timeOf(hours.open);
@@ -88,7 +95,7 @@ export function addBusinessMinutes(
   let left = minutes * 60_000;
   const start = from.toZonedDateTimeISO(zone);
   let day = start.toPlainDate();
-  for (let walked = 0; walked < MAX_DAYS; walked += 1) {
+  for (let walked = 0; walked < maxDays; walked += 1) {
     if (hours.days.includes(day.dayOfWeek)) {
       const opensAt = day.toZonedDateTime({ timeZone: zone, plainTime: open });
       const closesAt = day.toZonedDateTime({ timeZone: zone, plainTime: close });
@@ -182,6 +189,15 @@ export function acceptanceRefusalOf(
     : null;
 }
 
+/** When `minutes` of the seller's open time have passed since `from`; null when never found. */
+export type OpenMinutesClock = (from: Temporal.Instant, minutes: number) => Temporal.Instant | null;
+
+/** The Market's business hours in the seller's zone, as a clock. */
+const businessClock =
+  (rules: AcceptanceRules, sellerZone: string): OpenMinutesClock =>
+  (from, minutes) =>
+    addBusinessMinutes(from, minutes, rules.businessHours, sellerZone);
+
 /**
  * The seller's acceptance deadline of a seller order paid at `paidAt`: `fastMinutes` of clock
  * time for `instant` and `same_day`, `businessMinutes` of business time in the seller's zone for
@@ -198,11 +214,24 @@ export function acceptByOf(
   paidAt: Temporal.Instant,
   sellerZone: string,
 ): Temporal.Instant | null {
+  return acceptByOn(rules, sellerOrder, paidAt, businessClock(rules, sellerZone));
+}
+
+/** {@link acceptByOf} with the open minutes of `clock` (a store's own hours, ADR-0064). */
+export function acceptByOn(
+  rules: AcceptanceRules,
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+  },
+  paidAt: Temporal.Instant,
+  clock: OpenMinutesClock,
+): Temporal.Instant | null {
   if (!rules.enabled) return null;
   if (acceptanceClockOf(sellerOrder.deliveryMethod) === 'clock') {
     return paidAt.add({ minutes: rules.fastMinutes });
   }
-  const by = addBusinessMinutes(paidAt, rules.businessMinutes, rules.businessHours, sellerZone);
+  const by = clock(paidAt, rules.businessMinutes);
   if (by === null) return null;
   const window = sellerOrder.deliveryMethod === 'scheduled' ? sellerOrder.deliveryWindow : null;
   if (window !== null && Temporal.Instant.compare(window.start, by) < 0) {
@@ -217,7 +246,7 @@ export function acceptByOf(
  * flow, phase 2; owner decision Q4): `graceHours` after its ready-by promise. The promise is the
  * start of a scheduled order's window (never before the acceptance), or the acceptance plus the
  * minutes the Market gave to get it ready (none frozen: the acceptance itself). Null while it is
- * not accepted. Pure.
+ * not accepted. A deadline stored at the acceptance wins and never moves (ADR-0064 decision 6). Pure.
  */
 export function readyDeadlineOf(
   sellerOrder: {
@@ -225,19 +254,30 @@ export function readyDeadlineOf(
     readonly deliveryMethod: DeliveryMethod;
     readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
     readonly readyPrepMinutes: number | null;
+    /** Stored where the Market's store hours switch was on at the acceptance; else null. */
+    readonly readyDeadlineAt: Temporal.Instant | null;
   },
   graceHours: number,
 ): Temporal.Instant | null {
-  const accepted = sellerOrder.acceptedAt;
-  if (accepted === null) return null;
+  if (sellerOrder.acceptedAt === null) return null;
+  return (
+    sellerOrder.readyDeadlineAt ??
+    readyPromiseOf(sellerOrder, sellerOrder.acceptedAt).add({ hours: graceHours })
+  );
+}
+
+/** When an order accepted at `accepted` is promised to be ready (see {@link readyDeadlineOf}). */
+export function readyPromiseOf(
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+    readonly readyPrepMinutes: number | null;
+  },
+  accepted: Temporal.Instant,
+): Temporal.Instant {
   const window = sellerOrder.deliveryMethod === 'scheduled' ? sellerOrder.deliveryWindow : null;
-  const promise =
-    window !== null
-      ? Temporal.Instant.compare(window.start, accepted) > 0
-        ? window.start
-        : accepted
-      : accepted.add({ minutes: sellerOrder.readyPrepMinutes ?? 0 });
-  return promise.add({ hours: graceHours });
+  if (window === null) return accepted.add({ minutes: sellerOrder.readyPrepMinutes ?? 0 });
+  return Temporal.Instant.compare(window.start, accepted) > 0 ? window.start : accepted;
 }
 
 /**
@@ -255,8 +295,22 @@ export function acceptTargetOf(
   sellerZone: string,
   acceptBy: Temporal.Instant | null,
 ): Temporal.Instant | null {
+  return acceptTargetOn(rules, sellerOrder, paidAt, businessClock(rules, sellerZone), acceptBy);
+}
+
+/** {@link acceptTargetOf} with the open minutes of `clock` (a store's own hours, ADR-0064). */
+export function acceptTargetOn(
+  rules: AcceptanceRules,
+  sellerOrder: {
+    readonly deliveryMethod: DeliveryMethod;
+    readonly deliveryWindow: { readonly start: Temporal.Instant } | null;
+  },
+  paidAt: Temporal.Instant,
+  clock: OpenMinutesClock,
+  acceptBy: Temporal.Instant | null,
+): Temporal.Instant | null {
   if (acceptBy === null) return null;
-  const target = acceptByOf(
+  const target = acceptByOn(
     {
       ...rules,
       fastMinutes: rules.fastTargetMinutes,
@@ -264,7 +318,7 @@ export function acceptTargetOf(
     },
     sellerOrder,
     paidAt,
-    sellerZone,
+    clock,
   );
   if (target === null) return null;
   return Temporal.Instant.compare(target, acceptBy) > 0 ? acceptBy : target;
@@ -274,7 +328,8 @@ export function acceptTargetOf(
  * When the platform gives up on a ready pickup order its buyer has not collected (seller accept
  * flow, phase 2, part B2): `graceHours` (the same Market setting as the ready deadline,
  * `order-ready-grace-hours`, AU 24) after it was marked ready. Null for any other order: not a
- * pickup, not ready, or no longer waiting (collected or cancelled). Pure.
+ * pickup, not ready, or no longer waiting (collected or cancelled). A deadline stored at the ready
+ * mark wins and never moves (ADR-0064 decision 6). Pure.
  */
 export function collectDeadlineOf(
   sellerOrder: {
@@ -282,6 +337,8 @@ export function collectDeadlineOf(
     readonly fulfilment: string;
     readonly readyAt: Temporal.Instant | null;
     readonly cancelledAt: Temporal.Instant | null;
+    /** Stored where the Market's store hours switch was on at the ready mark; else null. */
+    readonly collectDeadlineAt: Temporal.Instant | null;
   },
   graceHours: number,
 ): Temporal.Instant | null {
@@ -293,5 +350,5 @@ export function collectDeadlineOf(
   ) {
     return null;
   }
-  return sellerOrder.readyAt.add({ hours: graceHours });
+  return sellerOrder.collectDeadlineAt ?? sellerOrder.readyAt.add({ hours: graceHours });
 }

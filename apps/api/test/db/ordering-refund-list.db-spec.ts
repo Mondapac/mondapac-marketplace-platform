@@ -217,6 +217,8 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -253,6 +255,8 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
     });
     if (!stored.ok) throw new Error('could not store the order');
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

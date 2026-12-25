@@ -149,6 +149,13 @@ model OrderingSellerOrder {
   /// payment next to `accept_by` on the same clock from the Market's target minutes. CHECK: only
   /// with a deadline, between the payment and the deadline. Null where `accept_by` is null.
   acceptTargetAt         DateTime?                       @map("accept_target_at") @db.Timestamptz(6)
+  /// When the platform cancels the accepted order for not being ready, fixed at the acceptance from
+  /// the store's own hours (ADR-0064 decision 6). CHECK: only once accepted, not before it. Null
+  /// where the Market's store hours switch was off then: the job works it out at each read.
+  readyDeadlineAt        DateTime?                       @map("ready_deadline_at") @db.Timestamptz(6)
+  /// The same for a pickup its buyer does not collect, fixed at the ready mark. CHECK: only on a
+  /// ready pickup, not before the mark. Null where the switch was off then.
+  collectDeadlineAt      DateTime?                       @map("collect_deadline_at") @db.Timestamptz(6)
   /// When the seller was reminded that the deadline is close (the minute job
   /// `ordering.remind-unanswered-orders`); set once with the reminder event, by a guarded update, on
   /// an order still waiting for its seller's answer. Null: not reminded. CHECK: only with `accept_by`.
@@ -236,7 +243,8 @@ model OrderingSellerOrder {
   /// of the seller orders still waiting for their seller's answer (the acceptance deadline job),
   /// and the partial index (market_id, accepted_at) of the accepted ones still open (the ready
   /// deadline job), and the partial index (market_id, ready_at) of the ready pickups still waiting
-  /// for their buyer (the pickup deadline job).
+  /// for their buyer (the pickup deadline job). The two stored deadlines of ADR-0064 have one each,
+  /// (market_id, ready_deadline_at) and (market_id, collect_deadline_at), over the same open rows.
   @@map("seller_orders")
   @@schema("ordering")
 }

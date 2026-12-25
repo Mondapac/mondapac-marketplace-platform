@@ -84,7 +84,9 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
 - **Effect on orders.** Checkout reads the schedules behind the Market's switch, off by default (PR 1.2;
   `docs/modules/ordering/notes.md`). For it the contract also exports `deliverySpans`: the time a
   scheduled window may lie in. On the Market's week that is everything except what the store's own
-  special days, closed days and pause cover. `sellers.storeHours.pickupDaysAheadMax` of the Market file
+  special days, closed days and pause cover. The deadlines after payment (PR 1.3) also use
+  `nextWorkingDayEnd`: when the first later local date on which the store opens ends.
+  `sellers.storeHours.pickupDaysAheadMax` of the Market file
   is how many local days ahead a closed store may open and still take a pickup.
 - **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
 - **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
