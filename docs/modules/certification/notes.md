@@ -353,4 +353,5 @@ the Market's checks only, and with an extra check marked Problem; it went throug
 settled, without a reload. The malware scanner was a stand-in that answers clean.
 
 Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
-(FE-20261224-manufacturer-certificate-type-checks).
+(FE-20261224-manufacturer-certificate-type-checks), and after a save the location and scope card still
+says "Not recorded yet" until the page is opened again (FE-20261225-certificate-scope-text-after-save).
