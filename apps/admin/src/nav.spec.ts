@@ -551,12 +551,17 @@ describe('admin nav: Marketing', () => {
     ]);
   });
 
+  // Needs action comes along: each key has its queue of held referrals there.
   it('shows Buyer referral for promotions.referral.view only', () => {
-    expect(ids(['promotions.referral.view'])).toEqual(['home', 'buyer-referral']);
+    expect(ids(['promotions.referral.view'])).toEqual(['home', 'work-queue', 'buyer-referral']);
   });
 
   it('shows Seller referral for marketing.seller-referral.view only', () => {
-    expect(ids(['marketing.seller-referral.view'])).toEqual(['home', 'seller-referral']);
+    expect(ids(['marketing.seller-referral.view'])).toEqual([
+      'home',
+      'work-queue',
+      'seller-referral',
+    ]);
   });
 
   it('shows Promotions and Coupons for promotions.promotion.view, and to nobody else', () => {
