@@ -1080,6 +1080,11 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send(`${ledger}?kind=cashback-seller&side=debit`)).url).toBe(
       `http://api.test/${ledger}?kind=cashback-seller&side=debit`,
     );
+    for (const kind of ['refund-cashback-seller', 'commission-tax', 'refund-commission-tax']) {
+      expect((await send(`${ledger}?kind=${kind}`)).url).toBe(
+        `http://api.test/${ledger}?kind=${kind}`,
+      );
+    }
     const ids = Array.from({ length: 200 }, () => ID).join(',');
     const file = await send(`${ledger}/export?format=xlsx&columns=rate,entry-id&ids=${ids}`);
     expect(file.status).toBe(200);

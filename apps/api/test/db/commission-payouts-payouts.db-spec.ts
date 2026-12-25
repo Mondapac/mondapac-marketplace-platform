@@ -46,6 +46,7 @@ import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payout
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { insertCommissionTaxRows } from './commission-tax-rows';
 import {
   createPersistence,
   marketOf,
@@ -1000,6 +1001,61 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     });
   });
 
+  describe('the tax on the commission', () => {
+    it('takes it off what the seller order is worth, and a refund gives its share back', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const sellerOrderId = ids.next<'SellerOrder'>();
+      const commission: LedgerEntry = {
+        id: ids.next<'LedgerEntry'>(),
+        sellerId,
+        orderId: ids.next<'Order'>(),
+        sellerOrderId,
+        orderLineId: ids.next<'OrderLine'>(),
+        kind: 'commission',
+        amount: money(1500n, currency),
+        rateBps: 1500,
+        baseAmount: 10000n,
+        sourceId: null,
+        occurredAt: T0,
+        recordedAt: T0,
+      };
+      const sale: LedgerEntry = {
+        ...commission,
+        id: ids.next<'LedgerEntry'>(),
+        kind: 'sale',
+        amount: money(10000n, currency),
+        rateBps: null,
+        baseAmount: null,
+      };
+      await value(market, () => ledger.append(market, [sale, commission]));
+      const net = () => value(market, () => ledger.netBySellerOrder(market, sellerId, currency));
+      expect(await net()).toEqual([{ sellerOrderId, net: 8500n }]);
+      const taxed: LedgerEntry = {
+        ...commission,
+        id: ids.next<'LedgerEntry'>(),
+        kind: 'commission-tax',
+        amount: money(150n, currency),
+        rateBps: 1000,
+        baseAmount: 1500n,
+      };
+      await insertCommissionTaxRows(sql, market, [taxed]);
+      expect(await net()).toEqual([{ sellerOrderId, net: 8350n }]);
+      const back: LedgerEntry = {
+        ...taxed,
+        id: ids.next<'LedgerEntry'>(),
+        kind: 'refund-commission-tax',
+        amount: money(30n, currency),
+        baseAmount: 300n,
+        sourceId: ids.next<'Refund'>(),
+      };
+      await insertCommissionTaxRows(sql, market, [back]);
+      expect(await net()).toEqual(
+        pureNetBySellerOrder([sale, commission, taxed, back], sellerId, currency),
+      );
+      expect(await net()).toEqual([{ sellerOrderId, net: 8380n }]);
+    });
+  });
+
   // --- the run, end to end ----------------------------------------------------------------------
 
   describe('the payout run on the real stores', () => {
@@ -1142,6 +1198,36 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         value: { paid: 1 },
       });
       expect((await liveOf(sellerId))[0]!.state).toBe('paid');
+    });
+
+    it('pays a seller order less the commission and the tax on it', async () => {
+      const { sellerId, sellerOrderId } = await seller(20000n);
+      const [sale] = await value(market, () => ledger.listSellerOrder(market, sellerOrderId));
+      const commission: LedgerEntry = {
+        ...sale!,
+        id: ids.next<'LedgerEntry'>(),
+        kind: 'commission',
+        amount: money(3000n, currency),
+        rateBps: 1500,
+        baseAmount: 20000n,
+      };
+      await value(market, () => ledger.append(market, [commission]));
+      await insertCommissionTaxRows(sql, market, [
+        {
+          ...commission,
+          id: ids.next<'LedgerEntry'>(),
+          kind: 'commission-tax',
+          amount: money(300n, currency),
+          rateBps: 1000,
+          baseAmount: 3000n,
+        },
+      ]);
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { created: 1 } });
+      const [waiting] = await liveOf(sellerId);
+      expect(waiting).toMatchObject({ gross: 16700n, transfer: 16700n });
+      expect(
+        (await value(market, () => payouts.findWithItems(market, waiting!.id)))?.items,
+      ).toEqual([{ sellerOrderId, amount: 16700n }]);
     });
 
     it('makes one payout when two runs race for the same seller', async () => {

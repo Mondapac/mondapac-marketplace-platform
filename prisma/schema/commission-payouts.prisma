@@ -25,7 +25,9 @@ model CommissionPayoutsSellerCommissionRate {
 /// `refund-shipping` are debits, `refund-commission` a credit. `dispute-debit` is a debit and
 /// `dispute-reinstate` a credit (only allowed by the CHECK so far). `cashback-seller` is a debit:
 /// the cashback a seller funded for its exclusive customer (customers phase 4c);
-/// `refund-cashback-seller` is a credit: what a refund took back of it (phase 4c-2). Insert-only: a trigger refuses
+/// `refund-cashback-seller` is a credit: what a refund took back of it (phase 4c-2).
+/// `commission-tax` is a debit, the tax on the platform's commission, and `refund-commission-tax` a
+/// credit, what a refund gave back of it (ADR-0073; read only, nothing writes them yet). Insert-only: a trigger refuses
 /// UPDATE, DELETE and TRUNCATE and the application role holds only SELECT and INSERT. A
 /// hand-written unique index on (market_id, seller_order_id, kind, order_line_id, source_id)
 /// NULLS NOT DISTINCT stops a fact being written twice.
@@ -40,13 +42,16 @@ model CommissionPayoutsLedgerEntry {
   /// Null for `shipping`, `refund-shipping`, the dispute kinds and the two cashback kinds only (CHECK).
   orderLineId   String?  @map("order_line_id") @db.Uuid
   /// sale, shipping, commission, refund-sale, refund-shipping, refund-commission, dispute-debit,
-  /// dispute-reinstate, cashback-seller or refund-cashback-seller (CHECK).
+  /// dispute-reinstate, cashback-seller, refund-cashback-seller, commission-tax or
+  /// refund-commission-tax (CHECK).
   kind          String
   /// Minor units of `currency`, never negative (CHECK); the kind gives the direction.
   amount        BigInt
   currency      String   @db.VarChar(3)
-  /// `commission` and `refund-commission` only: the rate frozen on the order line and the base
-  /// (line amount without GST; for a reversal, the part of the base it reverses).
+  /// `commission` and `refund-commission`: the rate frozen on the order line (at most 3000) and the
+  /// base (line amount without GST; for a reversal, the part of the base it reverses).
+  /// `commission-tax` and `refund-commission-tax`: the tax rate (at most 5000) and the commission it
+  /// applies to. Null for every other kind (CHECK).
   rateBps       Int?     @map("rate_bps")
   baseAmount    BigInt?  @map("base_amount")
   /// `commission` and `refund-commission` of a line whose rate was lowered for the buyer's exclusive
@@ -62,8 +67,8 @@ model CommissionPayoutsLedgerEntry {
   /// WHERE reward_amount IS NOT NULL (migration 20261225185500, CONCURRENTLY) serves its cost.
   rewardAmount  BigInt?  @map("reward_amount")
   /// The refund (or dispute) a reversal row comes from, or the promotions credit of a
-  /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for the three original kinds and not null for every
-  /// other kind (CHECK).
+  /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for sale, shipping,
+  /// commission and commission-tax and not null for every other kind (CHECK).
   sourceId      String?  @map("source_id") @db.Uuid
   /// When the fact happened (the payment confirmed the order).
   occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
