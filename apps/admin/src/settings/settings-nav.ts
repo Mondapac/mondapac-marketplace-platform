@@ -596,6 +596,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     keywordsKey: 'palette.setting.buyer-sign-in-google-words',
   },
   {
+    id: 'buyer-sign-in-facebook',
+    pageId: 'buyer-sign-in',
+    labelKey: 'palette.setting.buyer-sign-in-facebook',
+    keywordsKey: 'palette.setting.buyer-sign-in-facebook-words',
+  },
+  {
     id: 'support-email',
     pageId: 'support',
     labelKey: 'palette.setting.support-email',

@@ -31,10 +31,10 @@ export type ProviderCallbackFailure =
   /** The provider did not verify the email, or the email is not one an account can hold. */
   | { readonly code: 'email.unverified' };
 
-/** The provider's person, with an email it verified, as an account email. */
+/** The provider's person, with the email it verified as an account email, or null (no email). */
 export interface VerifiedProviderIdentity {
   readonly subject: string;
-  readonly email: EmailAddress;
+  readonly email: EmailAddress | null;
 }
 
 /**
@@ -44,7 +44,9 @@ export interface VerifiedProviderIdentity {
  * derived from it for this Market, provider and intent (compared in constant time), so a
  * callback started in another browser, or for the other intent, is refused before the code is
  * spent; the code is exchanged with the PKCE verifier and the ID token checked (nonce included);
- * the provider verified the email and the email parses as an account email.
+ * a provider that names an email verified it, and it parses as an account email. A provider that
+ * vouches for no email (Facebook) gives `email: null`: the caller opens an account only for a
+ * known subject, never by an email.
  */
 export async function verifyProviderCallback(
   context: CallContext,
@@ -76,6 +78,7 @@ export async function verifyProviderCallback(
   const exchanged = await providers.exchange(market, input.provider, input.code, flow);
   if (!exchanged.ok) return err({ code: exchanged.error });
   const { subject, email, emailVerified } = exchanged.value;
+  if (email === null) return ok({ subject, email: null });
   const parsed = parseEmailAddress(email);
   if (!emailVerified || !parsed.ok) return err({ code: 'email.unverified' });
   return ok({ subject, email: parsed.value });

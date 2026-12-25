@@ -8,7 +8,7 @@ export const SIGN_IN_METHODS_PATH = 'settings/admin/sign-in-methods';
 export const BUYER_SIGN_IN_HREF = '/settings/buyer-sign-in';
 
 /** The providers this page has texts for, in page order; another one in an answer is left out. */
-export const SIGN_IN_METHODS = ['google'] as const;
+export const SIGN_IN_METHODS = ['google', 'facebook'] as const;
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 
 export interface SignInMethodRow {

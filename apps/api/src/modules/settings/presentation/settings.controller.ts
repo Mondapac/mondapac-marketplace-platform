@@ -2137,7 +2137,8 @@ export class AdminSettingsController {
   @ApiOperation({
     summary: 'The buyer sign-in providers of the Market (admin)',
     description:
-      'Needs settings.sign-in-methods.view. buyer-sign-in-google (off or on; on by default), with ' +
+      'Needs settings.sign-in-methods.view. buyer-sign-in-google (off or on; on by default) and ' +
+      'buyer-sign-in-facebook (off by default), with ' +
       'its version (0 while the default is in force). `methods` says for each provider whether the ' +
       'server is set up for it (its keys and the Market redirect URI; null: it cannot be told). ' +
       'The buyer site offers a provider only when it is on and set up. The email code and the ' +

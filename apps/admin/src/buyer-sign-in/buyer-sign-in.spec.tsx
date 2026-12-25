@@ -23,9 +23,16 @@ import { signInMethodsOf } from './types.ts';
 
 const call = vi.mocked(callApi);
 const CODE = 'buyer-sign-in-google';
+const FACEBOOK = 'buyer-sign-in-facebook';
 const answer = (value = 'on', ready: boolean | null = true, version = 0) => ({
-  settings: [{ code: CODE, value, version, updatedAt: null }],
-  methods: [{ method: 'google', code: CODE, ready }],
+  settings: [
+    { code: CODE, value, version, updatedAt: null },
+    { code: FACEBOOK, value: 'off', version: 0, updatedAt: null },
+  ],
+  methods: [
+    { method: 'google', code: CODE, ready },
+    { method: 'facebook', code: FACEBOOK, ready: true },
+  ],
 });
 const mount = (body: unknown = answer(), canManage = true) =>
   render(
@@ -45,6 +52,7 @@ describe('signInMethodsOf', () => {
     body.methods.push({ method: 'myspace', code: 'x', ready: true });
     expect(signInMethodsOf(body)).toEqual([
       { method: 'google', code: CODE, on: false, version: 3, ready: null },
+      { method: 'facebook', code: FACEBOOK, on: false, version: 0, ready: true },
     ]);
   });
 
@@ -57,12 +65,14 @@ describe('signInMethodsOf', () => {
 });
 
 describe('BuyerSignInPanel', () => {
-  it('shows email always on without a switch, and Google with its setup', () => {
+  it('shows email always on without a switch, Google on and Facebook off with their setup', () => {
     mount();
     expect(screen.getByText('Always on')).toBeTruthy();
-    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
     expect(google().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Ready')).toBeTruthy();
+    const facebook = screen.getByRole('switch', { name: 'Facebook' });
+    expect(facebook.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getAllByText('Ready')).toHaveLength(2);
   });
 
   it.each(['on', 'off'])('says why buyers cannot use a method that is not set up (%s)', (value) => {

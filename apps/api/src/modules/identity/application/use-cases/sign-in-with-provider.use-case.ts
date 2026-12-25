@@ -12,6 +12,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { Account } from '../../domain/account';
+import type { EmailAddress } from '../../domain/email-address';
 import { openSession } from '../../domain/session';
 import type { AccountRepository } from '../ports/account.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
@@ -26,7 +27,6 @@ import {
   verifyProviderCallback,
   type ProviderCallbackFailure,
   type ProviderCallbackInput,
-  type VerifiedProviderIdentity,
 } from '../social/provider-callback';
 import type { SignInClient } from './sign-in-customer.use-case';
 import type { SecurityEvents } from '../../../../platform/security-events/security-events';
@@ -52,6 +52,11 @@ export type SignInWithProviderFailure =
    * never connected automatically. The holder signs in with the password and connects it.
    */
   | { readonly code: 'link-required' }
+  /**
+   * The provider vouches for no email and this identity is not connected yet: the person signs in,
+   * or up, with an emailed code first, then connects it.
+   */
+  | { readonly code: 'email-needed' }
   | { readonly code: 'account.disabled' }
   | { readonly code: 'request.busy' }
   | { readonly code: 'access.unavailable' };
@@ -76,8 +81,11 @@ export interface SignInWithProviderDependencies {
 
 type Decided =
   | { readonly kind: 'signed-in'; readonly sessionToken: string }
-  | { readonly kind: 'create' }
-  | { readonly kind: 'refused'; readonly code: 'link-required' | 'account.disabled' };
+  | { readonly kind: 'create'; readonly email: EmailAddress }
+  | {
+      readonly kind: 'refused';
+      readonly code: 'link-required' | 'email-needed' | 'account.disabled';
+    };
 
 const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
 
@@ -89,6 +97,7 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  *    its account signs in (a disabled account answers `account.disabled`). Unknown: a customer
  *    account that holds the email answers `link-required`; it is never connected automatically,
  *    verified or not (an unverified holder can still prove the mailbox with the reset link).
+ *    Without an email from the provider, unknown answers `email-needed` and creates nothing.
  * 2. Only when no account holds the email, a throwaway password nobody holds is hashed outside
  *    any unit, then one serializable unit (HF8: it inserts into `accounts`) checks both again and
  *    creates a verified customer account, its provider identity and a session. A concurrent
@@ -153,8 +162,12 @@ export class SignInWithProvider extends UseCase<
           person.subject,
         );
         if (known !== null) return ok(await this.openFor(context, known.accountId, input, now));
+        if (person.email === null) {
+          await this.record(context, input, null, 'email-needed', null, now);
+          return ok({ kind: 'refused', code: 'email-needed' });
+        }
         const holder = await accounts.findByEmail(market, 'customer', person.email.normalized);
-        if (holder === null) return ok({ kind: 'create' });
+        if (holder === null) return ok({ kind: 'create', email: person.email });
         await this.record(context, input, holder.state.id, 'link-required', null, now);
         return ok({ kind: 'refused', code: 'link-required' });
       });
@@ -165,6 +178,7 @@ export class SignInWithProvider extends UseCase<
     }
     if (decided.kind === 'signed-in') return signedIn(decided.sessionToken, false);
     if (decided.kind === 'refused') return err({ code: decided.code });
+    const { email } = decided;
 
     // HF12: the throwaway password is hashed outside every unit.
     const hashed = await hasher.hash(tokens.issue().token);
@@ -180,11 +194,11 @@ export class SignInWithProvider extends UseCase<
             person.subject,
           );
           if (known !== null) return ok(await this.openFor(context, known.accountId, input, now));
-          if ((await accounts.findByEmail(market, 'customer', person.email.normalized)) !== null) {
+          if ((await accounts.findByEmail(market, 'customer', email.normalized)) !== null) {
             await this.record(context, input, null, 'link-required', null, now);
             return ok({ kind: 'refused', code: 'link-required' });
           }
-          return ok(await this.create(context, input, person, hashed.value, now));
+          return ok(await this.create(context, input, { ...person, email }, hashed.value, now));
         },
         { isolation: 'serializable' },
       );
@@ -223,7 +237,7 @@ export class SignInWithProvider extends UseCase<
   private async create(
     context: CallContext,
     input: SignInWithProviderInput,
-    person: VerifiedProviderIdentity,
+    person: { readonly subject: string; readonly email: EmailAddress },
     passwordHash: string,
     now: Temporal.Instant,
   ): Promise<Decided> {

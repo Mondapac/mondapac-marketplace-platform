@@ -17,6 +17,8 @@ import {
 } from '../../application/ports/sign-in-providers';
 import { SIGN_IN_METHOD_SWITCHES_PORT } from '../../application/ports/sign-in-method-switches';
 import { IDENTITY_SIGN_IN_SWITCHES } from '../../contracts/sign-in-switches.binding';
+import { CombinedSignInProviders } from './combined-sign-in-providers';
+import { FacebookSignInProvider } from './facebook-sign-in-provider';
 import { HmacFlowSecrets } from './hmac-flow-secrets';
 import { LateBoundSignInMethodSwitches } from './late-bound-sign-in-method-switches';
 import { OidcSignInProviders } from './oidc-sign-in-providers';
@@ -28,7 +30,10 @@ export const socialSignInProviders: readonly FactoryProvider[] = [
     provide: SIGN_IN_PROVIDERS_PORT,
     inject: [MarketRegistry, APP_CONFIG, CLOCK],
     useFactory: (markets: MarketRegistry, config: AppConfig, clock: Clock): SignInProviders =>
-      new OidcSignInProviders(markets, config, clock),
+      new CombinedSignInProviders([
+        new OidcSignInProviders(markets, config, clock),
+        new FacebookSignInProvider(markets, config, clock),
+      ]),
   },
   {
     provide: SIGN_IN_METHOD_SWITCHES_PORT,

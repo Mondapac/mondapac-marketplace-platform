@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
+import type { SessionRepository } from '../ports/session.repository';
 import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import {
@@ -22,6 +23,8 @@ export type LinkSignInProviderFailure =
   | ProviderCallbackFailure
   /** The provider's verified email is not the account's sign-in email. */
   | { readonly code: 'email.mismatch' }
+  /** The provider names no email, and the session is not a recent sign-in. */
+  | { readonly code: 'session.not-recent' }
   /**
    * The provider identity is connected to another account, or this account is connected to
    * another identity at the provider.
@@ -36,11 +39,15 @@ export interface LinkSignInProviderDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly externalIdentities: ExternalIdentityRepository;
+  readonly sessions: SessionRepository;
   readonly signInProviders: SignInProviders;
   readonly signInSwitches: SignInMethodSwitches;
   readonly flowSecrets: SignInProviderFlowSecrets;
   readonly clock: Clock;
 }
+
+/** How old a session may be to connect a provider that vouches for no email. */
+export const RECENT_SIGN_IN_MINUTES = 60;
 
 const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
 
@@ -50,7 +57,9 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * signing in, and the provider proves the mailbox: after {@link verifyProviderCallback} (the
  * `link` intent), the provider's verified email must equal the account's sign-in email
  * (`email.mismatch` otherwise), so a provider account of someone else is never connected, even
- * through a forged flow. Connecting the identity the account already holds answers `linked`
+ * through a forged flow. A provider that vouches for no email (Facebook) cannot give that proof:
+ * the session itself must be a recent sign-in ({@link RECENT_SIGN_IN_MINUTES}), so an old session
+ * left open somewhere cannot add a lasting way in (`session.not-recent`). Connecting the identity the account already holds answers `linked`
  * again; another identity on either side answers `identity.taken`. Customers only.
  */
 export class LinkSignInProvider extends UseCase<
@@ -99,7 +108,19 @@ export class LinkSignInProvider extends UseCase<
         async (): Promise<Result<LinkSignInProviderOutput, LinkSignInProviderFailure>> => {
           const account = await accounts.findById(market, actor.accountId);
           if (account === null) return err({ code: 'access.denied' });
-          if (account.state.email.normalized !== person.email.normalized) {
+          const now = this.deps.clock.now();
+          if (person.email === null) {
+            const session = await this.deps.sessions.findById(market, actor.sessionId);
+            const oldest = now.subtract({ minutes: RECENT_SIGN_IN_MINUTES });
+            // Read again: the session may have ended while Facebook answered.
+            if (
+              session === null ||
+              session.revokedAt !== null ||
+              Temporal.Instant.compare(session.createdAt, oldest) < 0
+            ) {
+              return err({ code: 'session.not-recent' });
+            }
+          } else if (account.state.email.normalized !== person.email.normalized) {
             return err({ code: 'email.mismatch' });
           }
           const known = await externalIdentities.findBySubject(
@@ -112,7 +133,6 @@ export class LinkSignInProvider extends UseCase<
               ? ok({ code: 'linked' })
               : err({ code: 'identity.taken' });
           }
-          const now = this.deps.clock.now();
           const added = await externalIdentities.add(market, {
             accountId: account.state.id,
             provider: input.provider,

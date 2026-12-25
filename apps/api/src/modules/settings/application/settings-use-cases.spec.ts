@@ -4467,27 +4467,37 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     const read = (context = anonymous) => new ReadSignInMethods(gate, deps).execute(context, {});
     const off = { code: 'buyer-sign-in-google', value: 'off', expectedVersion: 0 };
 
-    it('starts with Google on and says whether the server is set up for it', async () => {
+    it('starts with Google on, Facebook off, and says whether the server is set up for each', async () => {
       const shown = await view(['google']);
       expect(shown).toMatchObject({
         ok: true,
         value: {
-          settings: [{ code: 'buyer-sign-in-google', value: 'on', version: 0 }],
-          methods: [{ method: 'google', code: 'buyer-sign-in-google', ready: true }],
+          settings: [
+            { code: 'buyer-sign-in-google', value: 'on', version: 0 },
+            { code: 'buyer-sign-in-facebook', value: 'off', version: 0 },
+          ],
+          methods: [
+            { method: 'google', code: 'buyer-sign-in-google', ready: true },
+            { method: 'facebook', code: 'buyer-sign-in-facebook', ready: false },
+          ],
         },
       });
-      expect(await view([])).toMatchObject({ value: { methods: [{ ready: false }] } });
-      expect(await view(null)).toMatchObject({ value: { methods: [{ ready: null }] } });
-      expect(await read()).toEqual({ ok: true, value: { google: true } });
+      expect(await view([])).toMatchObject({
+        value: { methods: [{ ready: false }, { ready: false }] },
+      });
+      expect(await view(null)).toMatchObject({
+        value: { methods: [{ ready: null }, { ready: null }] },
+      });
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: false } });
     });
 
     it('switches a provider off and on with a fresh code each time, audited, live at once', async () => {
       expect((await save({ changes: [off] })).ok).toBe(true);
-      expect(await read()).toEqual({ ok: true, value: { google: false } });
+      expect(await read()).toEqual({ ok: true, value: { google: false, facebook: false } });
       expect((await save({ changes: [{ ...off, value: 'on', expectedVersion: 1 }] })).ok).toBe(
         true,
       );
-      expect(await read()).toEqual({ ok: true, value: { google: true } });
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: false } });
       expect(spentProofs).toEqual([
         'settings.sign-in-methods.change',
         'settings.sign-in-methods.change',
@@ -4496,6 +4506,12 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['settings.market-setting.changed', 'buyer-sign-in-google'],
         ['settings.market-setting.changed', 'buyer-sign-in-google'],
       ]);
+    });
+
+    it('switches Facebook on by itself', async () => {
+      const on = { code: 'buyer-sign-in-facebook', value: 'on', expectedVersion: 0 };
+      expect((await save({ changes: [on] })).ok).toBe(true);
+      expect(await read()).toEqual({ ok: true, value: { google: true, facebook: true } });
     });
 
     it('saves nothing without a fresh code, for a stale version, another setting or value', async () => {
@@ -4549,7 +4565,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       } as unknown as typeof deps;
       expect(await new ReadSignInMethods(gate, broken).execute(anonymous, {})).toEqual({
         ok: true,
-        value: { google: false },
+        value: { google: false, facebook: false },
       });
     });
   });

@@ -699,6 +699,7 @@ const identitySchema = z
     socialSignIn: z
       .strictObject({
         google: z.strictObject({ redirectUri: pageUrl }).optional(),
+        facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),
     /** A never-verified account is deleted this many days after its latest sign-up (M5: 7). */

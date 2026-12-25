@@ -941,7 +941,7 @@ export const foodDataSettingsBody = (view: {
 });
 
 export class SignInMethodBody {
-  @ApiProperty({ enum: ['google'] }) method!: string;
+  @ApiProperty({ enum: ['google', 'facebook'] }) method!: string;
   @ApiProperty({ description: 'The setting that switches it.' }) code!: string;
   @ApiProperty({
     type: Boolean,
