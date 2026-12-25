@@ -93,7 +93,7 @@ export const CORE_MODULES = [
  * `CustomersSectionsModule` binds the customer page's sections to the modules that own their data.
  * `SellerHealthModule` binds the three health feeds (ordering, reviews, commission-payouts) to the
  * sellers nightly run. `SellerStoreStatusModule` binds the open orders a store confirms before it
- * closes for days to ordering. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
+ * closes for days to ordering, and what it offers for a later order to shipping. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
  * and ordering, which reach commission-payouts. `PromotionsOrderEventsModule` subscribes promotions
  * to ordering's events (ordering imports promotions). `MembershipsOrderEventsModule` feeds the buyer
  * club's order counting from ordering the same way. `LanguagesGateBindingModule` binds catalog's and

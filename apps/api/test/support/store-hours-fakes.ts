@@ -28,12 +28,13 @@ const shown = (status: NewStoreStatus): Partial<StoredStoreHours> => {
 
 /**
  * `StoreHoursRepository` over a map the test holds, so that its unit of work can roll it back.
- * `broken` makes every read fail; `pauses` is what the history read answers. PostgreSQL is in test/db/seller-store-hours.db-spec.ts.
+ * `broken` makes every read fail; `damaged` names stores whose rows do not agree; `pauses` is what the history read answers. PostgreSQL is in test/db/seller-store-hours.db-spec.ts.
  */
 export function inMemoryStoreHours(
   rows: () => Map<string, StoredStoreHours>,
   broken: () => boolean = () => false,
   pauses: () => readonly PastPause[] = () => [],
+  damaged: ReadonlySet<string> = new Set(),
 ): StoreHoursRepository {
   const rowOf = (sellerId: string) => rows().get(sellerId) ?? NO_STORE_HOURS;
   const put = (sellerId: string, change: Partial<StoredStoreHours>) =>
@@ -44,13 +45,14 @@ export function inMemoryStoreHours(
         ? Promise.reject(new Error('down'))
         : Promise.resolve(
             new Map(
-              sellerIds.flatMap((id) => {
+              sellerIds.flatMap((id): [typeof id, StoredStoreHours | 'unreadable'][] => {
+                if (damaged.has(id)) return [[id, 'unreadable']];
                 const row = rows().get(id);
                 if (row === undefined) return [];
                 const specialDays = row.specialDays.filter(
                   (day) => Temporal.PlainDate.compare(day.date, from) >= 0,
                 );
-                return [[id, { ...row, specialDays }] as const];
+                return [[id, { ...row, specialDays }]];
               }),
             ),
           ),

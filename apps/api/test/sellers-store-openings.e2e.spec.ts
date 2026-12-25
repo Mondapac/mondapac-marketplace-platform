@@ -55,6 +55,7 @@ describe.each(TEST_MARKETS)('store openings over HTTP in market %s', (code) => {
           opensAt: at('2027-01-09T00:00:00Z'),
           changesAt: at('2027-01-08T15:00:00Z'),
           extraMinutes: null,
+          takesOrdersForLater: true,
           week: [{ startDay: 1, ...period }],
           specialDays: [{ date: date('2027-01-11'), periods: [period], label: 'Harbour Day' }],
           closedDays: {
@@ -84,6 +85,7 @@ describe.each(TEST_MARKETS)('store openings over HTTP in market %s', (code) => {
           opensAt: '2027-01-09T00:00:00Z',
           changesAt: '2027-01-08T15:00:00Z',
           extraMinutes: null,
+          takesOrdersForLater: true,
           week: [{ startDay: 1, ...period }],
           specialDays: [{ date: '2027-01-11', periods: [period], label: 'Harbour Day' }],
           closedDays: { firstDate: '2027-01-05', lastDate: '2027-01-08', message: 'Back soon' },
