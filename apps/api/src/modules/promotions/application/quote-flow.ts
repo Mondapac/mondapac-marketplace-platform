@@ -62,7 +62,6 @@ export interface PromotionExtras {
   readonly goods?: GoodsFacts;
 }
 
-/** A stored promotion that is a discount (the credit types never reach the calculation). */
 /**
  * The largest share of a line a discount paid by the seller may take off: the Market's seller
  * maximum, and until an admin has approved it the approval threshold too.
@@ -75,6 +74,7 @@ export const sellerShareCapBps = (
     ? rules.sellerMaxDiscountBps
     : Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps);
 
+/** A stored promotion that is a discount (the credit types never reach the calculation). */
 export type DiscountRecord = PromotionRecord & { readonly type: DiscountType };
 export const isDiscount = (record: PromotionRecord): record is DiscountRecord =>
   !isCreditType(record.type);

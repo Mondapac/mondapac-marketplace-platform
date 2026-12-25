@@ -480,7 +480,8 @@ export class OfferLineBody {
     nullable: true,
     type: Number,
     description:
-      'For a fixed `reward`: the largest share of the price it takes off (basis points).',
+      'The largest share of an item price it takes off (basis points): of a fixed `reward`, and of ' +
+      'a buy-get percent above it when the items differ.',
   })
   maxShareBps!: number | null;
   @ApiProperty({ description: 'Whether only a number of units is sold at it.' })

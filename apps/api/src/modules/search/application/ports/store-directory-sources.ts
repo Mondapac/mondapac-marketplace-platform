@@ -31,7 +31,10 @@ export interface StoreOfferWords {
   readonly groupQty: number | null;
   /** What one set of a bundle holds, each product with its quantity; empty for the other kinds. */
   readonly setItems: readonly { readonly productId: Id<'Product'>; readonly quantity: number }[];
-  /** For a fixed `reward`: the largest share of the price it can take off; null for no such limit. */
+  /**
+   * The largest share of an item's price it can take off: of a fixed `reward`, and of a percent above
+   * it, which a "buy X get Y" gives only over units of one item. Null for no such limit.
+   */
   readonly maxShareBps: number | null;
   /** Whether only a number of units is sold at it (a flash sale). */
   readonly limitedUnits: boolean;

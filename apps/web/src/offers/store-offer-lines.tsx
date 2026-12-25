@@ -31,12 +31,16 @@ function sentenceOf(
   switch (line.kind) {
     case 'buy-get': {
       const counts = { buy: line.buyQty ?? 0, get: line.getQty ?? 0 };
-      return reward.kind === 'percent' && reward.bps === 10_000
+      if (reward.kind === 'fixed') return t('line-buy-get-amount', { ...counts, amount });
+      return reward.bps === 10_000
         ? t('line-buy-get-free', counts)
         : t('line-buy-get', { ...counts, amount });
     }
     case 'multi-buy':
-      return t('line-multi-buy', { count: line.groupQty ?? 0, price: amount });
+      return t(line.productCount === 1 ? 'line-multi-buy' : 'line-multi-buy-any', {
+        count: line.groupQty ?? 0,
+        price: amount,
+      });
     case 'bundle':
       return t('line-bundle', { amount });
     case 'cart':
@@ -56,10 +60,15 @@ function limitsOf(
   percent: (bps: number) => string,
 ): string[] {
   const { cap, minSpend, usesPerCustomer, timesPerOrder, maxShareBps } = line;
+  // Over units of one item the offer is what it says; a different, cheaper item is held to the share.
+  const mixed = line.kind === 'buy-get' && line.reward.kind === 'percent';
   return [
     minSpend === null || line.kind === 'cart' ? null : t('line-min', { amount: money(minSpend) }),
     cap === null ? null : t('line-cap', { amount: money(cap) }),
-    maxShareBps === null ? null : t('line-max-share', { percent: percent(maxShareBps) }),
+    line.kind === 'buy-get' && line.productCount !== 1 ? t('line-cheapest') : null,
+    maxShareBps === null
+      ? null
+      : t(mixed ? 'line-max-share-mixed' : 'line-max-share', { percent: percent(maxShareBps) }),
     line.limitedUnits ? t('line-limited') : null,
     timesPerOrder === null ? null : t('line-per-order', { count: timesPerOrder }),
     usesPerCustomer === null ? null : t('line-per-customer', { count: usesPerCustomer }),
@@ -75,7 +84,11 @@ function Goods({ line }: { readonly line: StoreOfferLine }) {
     <p className="ofl-goods">
       {line.products.map((product, index) => (
         <span key={product.id}>
-          {index === 0 ? null : <span aria-hidden="true"> · </span>}
+          {index === 0 ? null : (
+            <span className="ofl-dot" aria-hidden="true">
+              {' · '}
+            </span>
+          )}
           <Link href={productHref(product.id, product.name)}>
             <bdi>{product.name}</bdi>
             {product.quantity === null || product.quantity === 1 ? null : (

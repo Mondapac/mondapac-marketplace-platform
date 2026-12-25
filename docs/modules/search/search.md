@@ -754,10 +754,13 @@ anonymous, `public-search` rate class, `no-store`): every live offer of the Mark
   large sale hides neither another store nor the specials. Each unit is then priced by pricing (its
   price now, never the index's) and promotions, at most about 5000 units. A product shows its cheapest
   reduced unit, and the stores take turns on the page too.
-- **Composition:** `OffersReader` keeps one Market's list for 60 s (5 s when a source did not answer),
-  and a list of its own for each store asked by `store`, over sources read once. Every page is checked
+- **Composition:** `OffersReader` keeps one Market's list for 60 s from the moment its sources were
+  read (5 s from the moment it is ready when a source did not answer), and a list of its own for each
+  store asked by `store`, over the same sources. Promotions and a brand's products have a deadline;
+  sales that do not answer once are not waited for again in that composition. Every page is checked
   again with catalog and sellers and priced again: an offer that has just ended shortens the page, it
-  never shows an old price. `total` is `null` when not every candidate was looked at.
+  never shows an old price. `total` is `null` when not every candidate was looked at (a brand longer
+  than catalog lists counts as that) or a source did not answer.
 - **`facets`:** top categories and areas, each counted with the other filters as they are.
 - **`storeOffers`** (first page without a category, at most 12): the stores' own offers that are no
   price of one product, in the terms of `promotions.list-store-offers`; checked against what the
@@ -768,7 +771,10 @@ anonymous, `public-search` rate class, `no-store`): every live offer of the Mark
   offers on a category, brand or collection (`FE-20261224-store-offers-goods-groups`).
 - 503 `search.unavailable` when the stores, the specials, the prices or the visibility check fail. A
   failed read of promotions leaves its offers out while something else is left to show; when nothing
-  is, that is 503 too, never "there are no offers". Promotions switched off is not a failure.
+  is, that is 503 too, never "there are no offers". Promotions switched off is not a failure. Sellers
+  answers its own failed read with "nobody may sell", so 100 products or fewer of which none may be
+  shown count as not told. A collection that cannot be read is told by `goodsKnown: false` of its
+  scope; one that is gone is simply no scope.
 
 ## Store directory (storefront sellers page filters, phases 1, 3 and 4, 22 Dec 2026)
 

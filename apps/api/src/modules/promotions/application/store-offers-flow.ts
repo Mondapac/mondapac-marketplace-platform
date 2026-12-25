@@ -108,6 +108,9 @@ function termsOf(record: PromotionRecord, settings: PromotionsSettings): StoreOf
   const amount = (minor: bigint) => money(minor, record.currency);
   const caps = [record.capMinor, record.maxPerOrderMinor].filter((cap) => cap !== null);
   const { reward } = record;
+  // The cart holds a discount to the seller's share of each line. "Buy 2, get 1 free" keeps within it
+  // over three of the same item, but a cheaper item on a line of its own is then not free.
+  const shareCap = Math.min(sellerShareCapBps(record, settings), settings.lineDiscountCapBps);
   return {
     kind,
     reward:
@@ -120,7 +123,7 @@ function termsOf(record: PromotionRecord, settings: PromotionsSettings): StoreOf
     getQty: record.getQty,
     groupQty: record.groupQty,
     setItems: record.bundleItems.map(({ productId, quantity }) => ({ productId, quantity })),
-    maxShareBps: reward.kind === 'FIXED' ? sellerShareCapBps(record, settings) : null,
+    maxShareBps: reward.kind === 'FIXED' || reward.bps > shareCap ? shareCap : null,
     limitedUnits: record.type === 'FLASH_SALE',
     usesPerCustomer: record.maxUsesPerCustomer,
     timesPerOrder: record.maxRepeatsPerOrder,

@@ -85,13 +85,17 @@ function Body({
       <OffersFilters filter={filter} facets={page.facets} storeName={page.storeName} />
       {/* The lines are the first page's only; later pages go on with the products. */}
       {page.page === 1 && lines.length > 0 ? (
-        <>
-          <StoreOfferLines lines={lines} title={t('lines-title')} />
-          <Link className="offers-stores" href="/sellers?offers=1">
-            {t('stores-with-offers')}
-            <Icon name="chevr" />
-          </Link>
-        </>
+        <StoreOfferLines lines={lines} title={t('lines-title')} />
+      ) : null}
+      {/* Beside a category there are no lines (they are about a store): the way to them stays. */}
+      {page.page === 1 && (lines.length > 0 || filter.category !== undefined) ? (
+        <Link className="offers-stores" href="/sellers?offers=1">
+          {t('stores-with-offers')}
+          <Icon name="chevr" />
+        </Link>
+      ) : null}
+      {page.page === 1 && lines.length > 0 && page.items.length > 0 ? (
+        <h2 className="offers-h2">{t('products-title')}</h2>
       ) : null}
       {whole ? <p className="offers-count">{t('on-offer', { count: page.items.length })}</p> : null}
       <ProductResults

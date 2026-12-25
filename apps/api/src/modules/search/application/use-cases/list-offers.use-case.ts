@@ -11,6 +11,7 @@ import {
 } from '../../domain/offers-page';
 import { withCardFacts, type CardFacts } from '../card-facts';
 import {
+  LINE_PRODUCTS,
   lineProductKey,
   namedProducts,
   type OffersDependencies,
@@ -60,7 +61,7 @@ export interface OfferLine {
 export interface OffersPage {
   readonly items: readonly OfferItem[];
   readonly hasMore: boolean;
-  /** Products under the filters; null when there are more than the list looked at. */
+  /** Products under the filters; null when there may be more than the list looked at. */
   readonly total: number | null;
   readonly facets: OfferFacets;
   /** First page only, and only when no category is asked (a line is about a store). */
@@ -124,7 +125,7 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
                 (endsAt === null || endsAt.epochMilliseconds > now),
             )
             .slice(0, MAX_OFFER_LINES);
-    const [priced, storeOffers] = await Promise.all([
+    const [priced, told] = await Promise.all([
       this.items(
         context,
         entries.slice(start, start + limit).map(({ hit }) => hit),
@@ -133,15 +134,16 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
     ]);
     if (priced === null) return err({ code: 'search.unavailable' });
     const { items } = priced;
+    const { storeOffers } = told;
     // Nothing to show while a source did not answer is not "there are no offers".
-    const unsure = composed.unsure || !priced.known;
+    const unsure = composed.unsure || !priced.known || !told.known;
     if (unsure && items.length === 0 && storeOffers.length === 0) {
       return err({ code: 'search.unavailable' });
     }
     return ok({
       items,
       hasMore: entries.length > start + limit,
-      total: composed.cut ? null : entries.length,
+      total: composed.cut || unsure ? null : entries.length,
       facets: facetsOf(composed.entries, filter, composed.tops),
       storeOffers,
       timeZone: this.deps.policy.settings(context.market).timeZone,
@@ -153,9 +155,9 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
     hits: Parameters<OffersReader['visible']>[1],
   ): Promise<{ readonly items: readonly OfferItem[]; readonly known: boolean } | null> {
     const visible = await this.offers.visible(context, hits);
-    const reduced = visible === null ? null : await this.offers.reducedUnits(context, visible);
+    const reduced = visible === null ? null : await this.offers.reducedUnits(context, visible.hits);
     if (visible === null || reduced === null) return null;
-    const shown = visible.flatMap((hit, index) => {
+    const shown = visible.hits.flatMap((hit, index) => {
       const unit = reduced.units[index];
       return unit === null || unit === undefined ? [] : [{ hit, unit }];
     });
@@ -192,19 +194,19 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
         const { sellerName, badges, onlyLeft } = described[index]!;
         return { ...item, sellerName, badges, onlyLeft };
       }),
-      known: reduced.known,
+      known: visible.known && reduced.known,
     };
   }
 
   private async lines(
     context: CallContext,
     lines: readonly StoreOfferLine[],
-  ): Promise<readonly OfferLine[]> {
-    const names = await this.offers.lineProducts(context, lines);
-    return lines.flatMap(({ store, words, products }): OfferLine[] => {
+  ): Promise<{ readonly storeOffers: readonly OfferLine[]; readonly known: boolean }> {
+    const { found, known } = await this.offers.lineProducts(context, lines);
+    const storeOffers = lines.flatMap(({ store, words, products }): OfferLine[] => {
       const asked = namedProducts({ words, products });
       const named = asked.flatMap((productId) => {
-        const hit = names.get(lineProductKey(store.sellerId, productId));
+        const hit = found.get(lineProductKey(store.sellerId, productId));
         const quantity = words.setItems.find((item) => item.productId === productId)?.quantity;
         return hit === undefined ? [] : [{ productId, name: hit.name, quantity: quantity ?? null }];
       });
@@ -216,9 +218,10 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
           store: { slug: store.slug, name: store.name },
           words,
           productCount: products.length,
-          products: named,
+          products: words.setItems.length > 0 ? named : named.slice(0, LINE_PRODUCTS),
         },
       ];
     });
+    return { storeOffers, known };
   }
 }

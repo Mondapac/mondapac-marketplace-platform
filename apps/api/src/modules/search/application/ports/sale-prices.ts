@@ -22,6 +22,8 @@ export interface SaleScopeRef {
   /** Each stands for every category below it too. */
   readonly categoryIds: readonly Id<'Category'>[];
   readonly brandIds: readonly Id<'Brand'>[];
+  /** False when its goods could not be read: it lists none, which is not "any product". */
+  readonly goodsKnown: boolean;
 }
 
 export interface ToldSales {

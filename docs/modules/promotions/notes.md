@@ -991,11 +991,16 @@ only an admin starts them again). Nothing else here changes a promotion.
 ## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
 
 - **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the
-  reward, the cap, the largest share of a price a fixed amount may take, the minimum spend, the
+  reward, the cap, the largest share of a price the cart lets it take (`maxShareBps`: a fixed amount, and
+  a "buy X get Y" whose percent is above it, see below), the minimum spend, the
   quantities (each product of a bundle with its own), the limits per customer and per order, whether
   the units are limited, whether it combines, and its end. It is `null` for a platform discount, for one the seller does not pay, and for
   a sale that `salePrices` already tells as the price of the product. Never an id, a name, a budget, a
   number of uses or who pays.
+- **"Buy 2, get 1 free" over different items:** the cart holds each line to the seller's share. Three of
+  one item give one free; a cheaper item on a line of its own is discounted up to the share only
+  (70% in Australia). The site says so beside the offer; whether the group should share the limit
+  instead is FE-20261225-buy-get-share-over-group.
 - **`saleScopes`** (`promotions.list-sale-scopes`, rule `anonymous`, in process only) answers where a
   sale told as a price may apply, without the used-up ones (sellers, and products, categories or brands), so that search can look
   for the goods. It is only a hint: `salePrices` alone decides whether a unit has a sale and what it is.

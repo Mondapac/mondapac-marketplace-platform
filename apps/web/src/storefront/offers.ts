@@ -78,6 +78,25 @@ export function offersChunkOf(
 }
 
 /**
+ * The facets with the choice the list is filtered by, also when nothing is under it: a buyer always
+ * sees what is filtered, first in the row so that a phone does not fold it away. `named` is what the site calls a choice; one it has no name for is left out.
+ */
+export function withCurrentChoices(
+  facets: OffersFacets,
+  filter: OffersFilter,
+  named: { readonly category?: string | undefined; readonly area?: string | undefined },
+): OffersFacets {
+  const added = (choices: readonly OffersChoice[], value?: string, name?: string) =>
+    value === undefined || name === undefined || choices.some((one) => one.value === value)
+      ? choices
+      : [{ value, name, count: 0 }, ...choices];
+  return {
+    categories: added(facets.categories, filter.category, named.category),
+    areas: added(facets.areas, filter.area, named.area),
+  };
+}
+
+/**
  * The choices of the filters from an offers answer, in its order. A category the site's tree does
  * not know has no address, so it is left out; an area without a name takes the site's own.
  */

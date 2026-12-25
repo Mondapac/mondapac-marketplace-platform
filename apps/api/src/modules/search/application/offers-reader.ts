@@ -26,7 +26,7 @@ import type {
 } from './ports/store-directory-sources';
 import type { StoreDocumentRepository } from './ports/store-document.repository';
 import type { ShelfDependencies } from './shelf-dependencies';
-import { toldSalesOf } from './sale-facts';
+import { inTime, toldSalesOf } from './sale-facts';
 import { soldStoreOffers } from './sold-store-offers';
 
 /** How long one Market's composed list of offers is reused across requests. */
@@ -44,13 +44,19 @@ export const MAX_OFFER_MATCHES = 10_000;
 export const MAX_OFFER_UNITS = 5000;
 const PRICE_PART = 200;
 /** How many stores' own lists are kept at once (`?store=`). */
-const MAX_STORE_LISTS = 500;
+const MAX_STORE_LISTS = 100;
 /** Brands of catalog read at the same time. */
 const BRAND_READS = 8;
-/** Catalog and sellers take at most this many ids in one call. */
-const VISIBLE_PART = 200;
+/** Sellers answers for at most this many ids in one call, and every hit can be another seller's. */
+const VISIBLE_PART = 100;
+/** How many of those calls run at the same time. */
+const VISIBLE_READS = 4;
+/** How long promotions may take over a whole composition before it goes on without sales. */
+const SALES_BUDGET_MS = 2000;
 /** How many of its products an offer line names; a bundle names them all, each is needed. */
 export const LINE_PRODUCTS = 3;
+/** How many are looked at to find them: the first ones may not be for sale any more. */
+const LINE_CANDIDATES = 12;
 
 /** What the Offers page reads (marketing plan PR 2.6). */
 export interface OffersDependencies extends ShelfDependencies {
@@ -99,6 +105,12 @@ export interface ReducedUnits {
   readonly priced: number;
 }
 
+/** The documents a buyer may see now, and whether that was told for all of them. */
+export interface VisibleHits {
+  readonly hits: readonly OfferHit[];
+  readonly known: boolean;
+}
+
 /** What a list is made from, read once for the Market and every store's own list. */
 interface Sources {
   readonly storeOf: ReadonlyMap<Id<'Seller'>, OfferStore>;
@@ -108,9 +120,12 @@ interface Sources {
   readonly tops: ReadonlyMap<Id<'Category'>, Id<'Category'>>;
   readonly degraded: boolean;
   readonly unsure: boolean;
+  /** Goods of a sale were cut short, so more may be on offer than the list says. */
+  readonly cut: boolean;
 }
 
 interface Kept<T> {
+  /** When it was true: a list is as old as the sources it is made from. */
   readonly at: number;
   readonly value: T;
 }
@@ -136,50 +151,67 @@ export class OffersReader {
    */
   async composed(context: CallContext, slug: string | null): Promise<ComposedOffers | null> {
     const market = `${context.market.marketId}:${context.market.tenantId}`;
-    const sources = await this.#once(this.#sources, market, () => this.#readSources(context));
-    if (sources === null) return null;
+    const kept = await this.#once(this.#sources, market, () => this.#readSources(context));
+    if (kept === null) return null;
+    const { value: sources, at } = kept;
     if (slug === null) {
-      return this.#once(this.#lists, market, () => this.#compose(context, sources, null));
+      const list = await this.#once(
+        this.#lists,
+        market,
+        () => this.#compose(context, sources, null),
+        at,
+      );
+      return list?.value ?? null;
     }
     const store = [...sources.storeOf.values()].find((one) => one.slug === slug);
     // Only addresses of real stores are kept, so made-up ones cannot fill the memory.
     if (store === undefined) {
       return { ...sources, entries: [], lines: [], cut: false, unsure: false };
     }
-    return this.#once(this.#lists, `${market}:${store.sellerId}`, () =>
-      this.#compose(context, sources, store.sellerId),
+    const list = await this.#once(
+      this.#lists,
+      `${market}:${store.sellerId}`,
+      () => this.#compose(context, sources, store.sellerId),
+      at,
     );
+    return list?.value ?? null;
   }
 
-  /** The kept answer while it is fresh, else one new read however many ask. */
+  /**
+   * The kept answer while it is fresh, else one new read however many ask. `since` is when what it is
+   * made from was read; left out: now. An answer without one of its sources is kept briefly from the
+   * moment it is ready, so a slow source never makes every request read again.
+   */
   async #once<T extends { readonly degraded: boolean }>(
     kept: Map<string, Kept<T>>,
     key: string,
     read: () => Promise<T | null>,
-  ): Promise<T | null> {
+    since?: number,
+  ): Promise<Kept<T> | null> {
     const now = this.deps.clock.now().epochMilliseconds;
     const last = kept.get(key);
     if (last !== undefined) {
       const age = now - last.at;
       if (age >= 0 && age < (last.value.degraded ? OFFERS_DEGRADED_TTL_MS : OFFERS_TTL_MS)) {
-        return last.value;
+        return last;
       }
     }
     const flightKey = `${kept === (this.#sources as unknown) ? 'sources' : 'list'}:${key}`;
-    const running = this.#inFlight.get(flightKey) as Promise<T | null> | undefined;
+    const running = this.#inFlight.get(flightKey) as Promise<Kept<T> | null> | undefined;
     if (running !== undefined) return running;
     const flight = (async () => {
       try {
         const value = await read();
-        if (value !== null) {
-          kept.delete(key);
-          kept.set(key, { at: now, value });
-          for (const oldest of kept.keys()) {
-            if (kept.size <= MAX_STORE_LISTS) break;
-            kept.delete(oldest);
-          }
+        if (value === null) return null;
+        const at = value.degraded ? this.deps.clock.now().epochMilliseconds : (since ?? now);
+        const fresh = { at, value };
+        kept.delete(key);
+        kept.set(key, fresh);
+        for (const oldest of kept.keys()) {
+          if (kept.size <= MAX_STORE_LISTS) break;
+          kept.delete(oldest);
         }
-        return value;
+        return fresh;
       } finally {
         this.#inFlight.delete(flightKey);
       }
@@ -188,29 +220,43 @@ export class OffersReader {
     return flight;
   }
 
-  /** Those of these documents a buyer may see now; null when that cannot be told. */
-  async visible(
-    context: CallContext,
-    hits: readonly OfferHit[],
-  ): Promise<readonly OfferHit[] | null> {
+  /**
+   * Those of these documents a buyer may see now; null when that cannot be told. Sellers answers a
+   * read of its own that failed with "none may sell", so a part of which nothing may be shown is not
+   * `known`: it is never taken for "there is nothing".
+   */
+  async visible(context: CallContext, hits: readonly OfferHit[]): Promise<VisibleHits | null> {
+    const parts = Array.from({ length: Math.ceil(hits.length / VISIBLE_PART) }, (_, part) =>
+      hits.slice(part * VISIBLE_PART, (part + 1) * VISIBLE_PART),
+    );
     const shown = new Set<Id<'Offer'>>();
-    for (let at = 0; at < hits.length; at += VISIBLE_PART) {
-      const part = await this.deps.visibility.visible(context, hits.slice(at, at + VISIBLE_PART));
-      if (part === null) return null;
-      for (const offerId of part) shown.add(offerId);
+    let known = true;
+    for (let at = 0; at < parts.length; at += VISIBLE_READS) {
+      const answers = await Promise.all(
+        parts
+          .slice(at, at + VISIBLE_READS)
+          .map((part) => this.deps.visibility.visible(context, part)),
+      );
+      for (const answer of answers) {
+        if (answer === null) return null;
+        if (answer.size === 0) known = false;
+        for (const offerId of answer) shown.add(offerId);
+      }
     }
-    return hits.filter((hit) => shown.has(hit.offerId));
+    return { hits: hits.filter((hit) => shown.has(hit.offerId)), known };
   }
 
   /**
    * For each document, in order, its cheapest in-stock unit that costs less now: a special price of
    * pricing, a sale of promotions, or both; null when no unit does. The price is always pricing's
    * price now, never the index's; a unit without one is left out. Null for the whole list when the
-   * index or pricing cannot answer. Promotions that cannot answer give no sales (`known` false).
+   * index or pricing cannot answer. Promotions that cannot answer, or are not asked (`withSales`
+   * false), give no sales (`known` false).
    */
   async reducedUnits(
     context: CallContext,
     hits: readonly OfferHit[],
+    withSales = true,
   ): Promise<ReducedUnits | null> {
     if (hits.length === 0) return { units: [], known: true, priced: 0 };
     const { market } = context;
@@ -244,7 +290,9 @@ export class OffersReader {
       }),
     );
     const asked = units.flat();
-    const { sales, known } = await toldSalesOf(this.deps.sales, context, asked);
+    const { sales, known } = withSales
+      ? await toldSalesOf(this.deps.sales, context, asked)
+      : { sales: new Map<string, UnitSale>(), known: asked.length === 0 };
     const cost = (unit: ReducedUnit): bigint => unit.sale?.price.amount ?? unit.price.amount;
     return {
       units: units.map((own) =>
@@ -264,8 +312,8 @@ export class OffersReader {
     const [stores, specials, scopes, offers, tree] = await Promise.all([
       directorySources.stores(context),
       directorySources.offersOnSpecial(context),
-      sales.scopes(context),
-      directorySources.storeOffers(context),
+      inTime(sales.scopes(context), null),
+      inTime(directorySources.storeOffers(context), null),
       categoryTree.tree(context),
     ]);
     if (stores === null || specials === null) return null;
@@ -295,31 +343,44 @@ export class OffersReader {
       tops: topCategoriesOf(tree ?? []),
       degraded: unsure || tree === null,
       unsure,
+      cut: wanted.cut,
     };
   }
 
-  /** Where the sales apply, in the index's own terms; not `known` when some goods cannot be read. */
+  /**
+   * Where the sales apply, in the index's own terms; not `known` when some goods cannot be read (in
+   * time), `cut` when a brand has more products than catalog lists.
+   */
   async #candidateScopes(
     context: CallContext,
     scopes: readonly SaleScopeRef[],
     tree: readonly NamedCategory[] | null,
-  ): Promise<{ readonly scopes: readonly CandidateScope[]; readonly known: boolean }> {
+  ): Promise<{
+    readonly scopes: readonly CandidateScope[];
+    readonly known: boolean;
+    readonly cut: boolean;
+  }> {
     // A brand of several sales is read once, a few brands at a time.
     const brandIds = [...new Set(scopes.flatMap((scope) => scope.brandIds))];
     const brands = new Map<Id<'Brand'>, readonly Id<'Product'>[]>();
-    let known = true;
-    for (let at = 0; at < brandIds.length; at += BRAND_READS) {
+    let known = scopes.every((scope) => scope.goodsKnown);
+    let cut = false;
+    let late = false;
+    for (let at = 0; at < brandIds.length && !late; at += BRAND_READS) {
       const part = brandIds.slice(at, at + BRAND_READS);
       const lists = await Promise.all(
-        part.map((brandId) => this.deps.brands.productIdsOfBrand(context, brandId)),
+        part.map((brandId) => inTime(this.deps.brands.productIdsOfBrand(context, brandId), null)),
       );
       lists.forEach((list, index) => {
-        if (list === null || list.truncated) known = false;
+        // One that did not answer: the rest is not waited for either.
+        if (list === null) late = true;
+        if (list?.truncated === true) cut = true;
         brands.set(part[index]!, list?.productIds ?? []);
       });
     }
+    if (late) known = false;
     const found = scopes.flatMap(
-      ({ sellerIds, productIds, categoryIds, brandIds: named }): CandidateScope[] => {
+      ({ sellerIds, productIds, categoryIds, brandIds: named, goodsKnown }): CandidateScope[] => {
         if (productIds.length > 0) return [{ sellerIds, productIds, categoryIds: null }];
         if (categoryIds.length > 0) {
           if (tree === null) known = false;
@@ -332,10 +393,10 @@ export class OffersReader {
             ? []
             : [{ sellerIds, productIds: products, categoryIds: null }];
         }
-        return [{ sellerIds, productIds: null, categoryIds: null }];
+        return goodsKnown ? [{ sellerIds, productIds: null, categoryIds: null }] : [];
       },
     );
-    return { scopes: found, known };
+    return { scopes: found, known, cut };
   }
 
   async #compose(
@@ -387,21 +448,24 @@ export class OffersReader {
     const { hits, sold, counts } = read.value;
     const visible = await this.visible(context, hits);
     if (visible === null) return null;
-    const inOrder = inTurns(visible, (hit) => hit.sellerId);
+    const inOrder = inTurns(visible.hits, (hit) => hit.sellerId);
     const entries: OfferEntry[] = [];
-    let { cut } = read.value;
+    let cut = read.value.cut || sources.cut;
     let units = 0;
-    let known = true;
+    let salesKnown = true;
+    const started = performance.now();
     for (let at = 0; at < inOrder.length; at += PRICE_PART) {
       if (units >= MAX_OFFER_UNITS) {
         cut = true;
         break;
       }
       const part = inOrder.slice(at, at + PRICE_PART);
-      const reduced = await this.reducedUnits(context, part);
+      // Promotions that did not answer once are not waited for again: the specials still are shown.
+      const withSales = salesKnown && performance.now() - started < SALES_BUDGET_MS;
+      const reduced = await this.reducedUnits(context, part, withSales);
       if (reduced === null) return null;
       units += reduced.priced;
-      known &&= reduced.known;
+      salesKnown &&= reduced.known;
       part.forEach((hit, index) => {
         if (reduced.units[index] !== null) entries.push({ hit, store: storeOf.get(hit.sellerId)! });
       });
@@ -417,6 +481,7 @@ export class OffersReader {
         (a, b) =>
           endOf(a.words.endsAt) - endOf(b.words.endsAt) || (a.store.slug < b.store.slug ? -1 : 1),
       );
+    const known = visible.known && salesKnown;
     return {
       entries: inTurns(entries, ({ store }) => store.sellerId),
       lines: inTurns(lines, ({ store }) => store.sellerId),
@@ -427,11 +492,14 @@ export class OffersReader {
     };
   }
 
-  /** The names of the first products of each line, by product, of what a buyer may see now. */
+  /**
+   * The first products of each line that a buyer may see now, by product; not `known` when that
+   * cannot be told.
+   */
   async lineProducts(
     context: CallContext,
     lines: readonly StoreOfferLine[],
-  ): Promise<ReadonlyMap<string, OfferHit>> {
+  ): Promise<{ readonly found: ReadonlyMap<string, OfferHit>; readonly known: boolean }> {
     const { market } = context;
     const scopes = lines.flatMap(({ store, words, products }): CandidateScope[] =>
       products.length === 0
@@ -444,7 +512,7 @@ export class OffersReader {
             },
           ],
     );
-    if (scopes.length === 0) return new Map();
+    if (scopes.length === 0) return { found: new Map(), known: true };
     const read = await this.deps.unitOfWork.run(
       market,
       async () => {
@@ -463,20 +531,23 @@ export class OffersReader {
       { readOnly: true },
     );
     const visible = read.ok ? await this.visible(context, read.value) : null;
-    return new Map(
-      (visible ?? []).map((hit) => [lineProductKey(hit.sellerId, hit.productId), hit]),
-    );
+    return {
+      found: new Map(
+        (visible?.hits ?? []).map((hit) => [lineProductKey(hit.sellerId, hit.productId), hit]),
+      ),
+      known: visible?.known ?? false,
+    };
   }
 }
 
-/** The products a line names. */
+/** The products a line may name: every one of a bundle, else the first ones. */
 export const namedProducts = ({
   words,
   products,
 }: Pick<StoreOfferLine, 'words' | 'products'>): readonly Id<'Product'>[] =>
   words.setItems.length > 0
     ? words.setItems.map((item) => item.productId)
-    : products.slice(0, LINE_PRODUCTS);
+    : products.slice(0, LINE_CANDIDATES);
 
 export const lineProductKey = (sellerId: Id<'Seller'>, productId: Id<'Product'>): string =>
   `${sellerId}/${productId}`;

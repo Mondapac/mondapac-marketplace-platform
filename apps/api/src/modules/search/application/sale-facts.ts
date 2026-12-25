@@ -32,7 +32,7 @@ interface SaleSources {
 }
 
 /** Waits for a read at most {@link SALE_DEADLINE_MS}; a throw or the deadline is `late`. */
-async function inTime<T>(read: Promise<T>, late: T): Promise<T> {
+export async function inTime<T>(read: Promise<T>, late: T): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<T>((resolve) => {
     timer = setTimeout(() => resolve(late), SALE_DEADLINE_MS);

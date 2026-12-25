@@ -13657,6 +13657,9 @@ button.login {
   gap: 12px;
   min-width: 0;
 }
+.offers-filters .act a {
+  min-height: 44px;
+}
 .offers-group {
   display: grid;
   gap: 6px;
@@ -13702,6 +13705,7 @@ button.login {
   gap: 2px 12px;
 }
 .ofls-head h2,
+.offers-h2,
 .offers-items h2 {
   font-size: calc(20px * var(--fs));
   line-height: 1.25;
@@ -13737,6 +13741,22 @@ button.login {
 }
 .ofl-goods a {
   color: inherit;
+}
+/* On a phone each product is a line of its own, tall enough for a finger. */
+@media (max-width: 640px) {
+  .ofl-goods > span {
+    display: block;
+  }
+  .ofl-goods a {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 4px;
+    min-height: 44px;
+  }
+  .ofl-dot {
+    display: none;
+  }
 }
 .ofl-limits {
   color: var(--sf-slate);

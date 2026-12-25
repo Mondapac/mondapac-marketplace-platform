@@ -3171,6 +3171,17 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         buyQty: 2,
         getQty: 1,
       });
+      // The cart holds a different, cheaper item to the seller's share: the buyer is told.
+      expect(
+        await told({
+          type: 'BUY_X_GET_Y',
+          buyQty: 2,
+          getQty: 1,
+          reward: { kind: 'PERCENT', bps: 10_000 },
+        }),
+      ).toMatchObject({
+        maxShareBps: Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps),
+      });
       expect(
         await told({
           type: 'MULTI_BUY',
@@ -3199,7 +3210,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         if (!answer.ok) throw new Error(answer.error.code);
         return answer.value;
       };
-      const goods = { sellerIds: [SELLER], categoryIds: [], brandIds: [] };
+      const goods = { sellerIds: [SELLER], categoryIds: [], brandIds: [], goodsKnown: true };
       await own({ maxUsesPerCustomer: 1 });
       await own({ combinable: false });
       await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
@@ -3364,6 +3375,24 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         const id = await own();
         change(id, { productIds: [], collectionIds: [COLLECTION] });
         expect(await listed()).toEqual([[keyOf(3), 900n]]);
+      });
+
+      it('tells a collection that cannot be read from one that is gone', async () => {
+        const id = await own();
+        change(id, { productIds: [], collectionIds: [COLLECTION] });
+        const scopes = async () => {
+          const answer = await make(ListSaleScopes).execute(anonymous, {});
+          if (!answer.ok) throw new Error(answer.error.code);
+          return answer.value.map(({ productIds, goodsKnown }) => ({ productIds, goodsKnown }));
+        };
+        expect(await scopes()).toEqual([{ productIds: [product(3)], goodsKnown: true }]);
+        for (const fault of ['broken', 'throws'] as const) {
+          groups()[fault] = true;
+          expect(await scopes()).toEqual([{ productIds: [], goodsKnown: false }]);
+          groups()[fault] = false;
+        }
+        groups().lists.clear();
+        expect(await scopes()).toEqual([]);
       });
 
       it('is not shown when the products of the group cannot be read', async () => {

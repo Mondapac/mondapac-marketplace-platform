@@ -108,6 +108,9 @@ describe.each([
   let wasAsked: (readonly WasAsk[])[];
   let compositions: number;
   let brandProducts: readonly Id<'Product'>[] | null;
+  let brandTruncated: boolean;
+  /** Sellers' answer when a read of its own failed: nobody may sell. */
+  let sellersDown: boolean;
   let list: ListOffers;
 
   const add = (
@@ -161,6 +164,8 @@ describe.each([
     wasAsked = [];
     compositions = 0;
     brandProducts = [];
+    brandTruncated = false;
+    sellersDown = false;
     const deps = {
       unitOfWork: new FakeUnitOfWork(),
       clock,
@@ -192,9 +197,16 @@ describe.each([
         },
       },
       visibility: {
-        visible: (_context: CallContext, hits: readonly { readonly offerId: Id<'Offer'> }[]) =>
+        visible: (_context: CallContext, hits: readonly OfferHit[]) =>
           Promise.resolve(
-            new Set(hits.filter((hit) => !hidden.has(hit.offerId)).map((hit) => hit.offerId)),
+            // Sellers refuses a question about more than 100 of them.
+            new Set(hits.map((hit) => hit.sellerId)).size > 100
+              ? null
+              : new Set(
+                  hits
+                    .filter((hit) => !sellersDown && !hidden.has(hit.offerId))
+                    .map((hit) => hit.offerId),
+                ),
           ),
       },
       sellUnits: {
@@ -262,7 +274,9 @@ describe.each([
       brands: {
         productIdsOfBrand: () =>
           Promise.resolve(
-            brandProducts === null ? null : { productIds: brandProducts, truncated: false },
+            brandProducts === null
+              ? null
+              : { productIds: brandProducts, truncated: brandTruncated },
           ),
       },
       directorySources: {
@@ -311,7 +325,13 @@ describe.each([
     add(2);
     putOnSpecial(1);
     sales.scopes_ = [
-      { sellerIds: [FARM], productIds: [product(2)], categoryIds: [], brandIds: [] },
+      {
+        sellerIds: [FARM],
+        productIds: [product(2)],
+        categoryIds: [],
+        brandIds: [],
+        goodsKnown: true,
+      },
     ];
     sales.set(unit(2), money(700n), ENDS);
 
@@ -352,7 +372,13 @@ describe.each([
     add(2, { categoryIds: [BREAD] });
     add(3, { sellerId: BAKERY });
     for (const n of [1, 2, 3]) sales.set(unit(n), money(900n));
-    const scope = { sellerIds: null, productIds: [], categoryIds: [], brandIds: [] };
+    const scope = {
+      sellerIds: null,
+      productIds: [],
+      categoryIds: [],
+      brandIds: [],
+      goodsKnown: true,
+    };
     const found = async (over: object) => {
       sales.scopes_ = [{ ...scope, ...over }];
       clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
@@ -361,7 +387,7 @@ describe.each([
     expect(await found({ sellerIds: [FARM], categoryIds: [MEAT] })).toEqual(['Product 1']);
     expect(await found({ categoryIds: [BREAD] })).toEqual(['Product 2']);
     brandProducts = [product(3)];
-    expect(await found({ brandIds: [BRAND] })).toEqual(['Product 3']);
+    expect(await found({ brandIds: [BRAND], goodsKnown: true })).toEqual(['Product 3']);
     expect(await found({})).toEqual(['Product 1', 'Product 2', 'Product 3']);
   });
 
@@ -474,7 +500,13 @@ describe.each([
     expect(compositions).toBe(2);
   });
 
-  const everything = { sellerIds: null, productIds: [], categoryIds: [], brandIds: [] };
+  const everything = {
+    sellerIds: null,
+    productIds: [],
+    categoryIds: [],
+    brandIds: [],
+    goodsKnown: true,
+  };
   const unavailable = { ok: false, error: { code: 'search.unavailable' } };
 
   it('is unavailable, never "no offers", when promotions cannot answer and nothing is left to show', async () => {
@@ -573,6 +605,89 @@ describe.each([
     hidden.add(offer(2)); // the bundle cannot be bought without it
     expect((await page()).storeOffers).toEqual([]);
     expect(compositions).toBe(1);
+  });
+
+  it('names the products of a line that are for sale, also when the first ones are not', async () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) add(n);
+    for (const n of [1, 2, 3]) hidden.add(offer(n));
+    storeOffers = [
+      {
+        sellerId: FARM,
+        productIds: [1, 2, 3, 4, 5, 6].map(product),
+        needsEveryProduct: false,
+        terms: words(),
+      },
+    ];
+    const [line] = (await page()).storeOffers;
+    expect(line!.products.map((one) => one.name)).toEqual(['Product 4', 'Product 5', 'Product 6']);
+  });
+
+  it('asks sellers in parts it answers, however many stores have an offer', async () => {
+    const sellers = Array.from({ length: 150 }, (_, n) => id<'Seller'>(0x6000 + n));
+    stores = sellers.map((sellerId, n) => store(sellerId, `store-${n}`, 'north'));
+    sellers.forEach((sellerId, n) => {
+      add(0x100 + n, { sellerId });
+      putOnSpecial(0x100 + n);
+    });
+    expect((await page()).total).toBe(150);
+  });
+
+  it('is unavailable, never "no offers", when sellers could not tell who may sell', async () => {
+    add(1);
+    storeOffers = [
+      { sellerId: FARM, productIds: [product(1)], needsEveryProduct: false, terms: words() },
+    ];
+    expect((await page()).storeOffers).toHaveLength(1);
+    sellersDown = true;
+    expect(await list.execute(visitor, {})).toEqual(unavailable); // the line of a kept list
+    storeOffers = [];
+    putOnSpecial(1);
+    clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
+    expect(await list.execute(visitor, {})).toEqual(unavailable);
+    sellersDown = false;
+    clock.set(clock.now().add({ seconds: 5 }));
+    expect(await names()).toEqual(['Product 1']);
+  });
+
+  it('is unsure of a sale whose goods could not be read, and only cut by a brand that is too long', async () => {
+    add(1);
+    sales.set(unit(1), money(900n));
+    sales.scopes_ = [{ ...everything, goodsKnown: false }];
+    expect(await list.execute(visitor, {})).toEqual(unavailable);
+
+    clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
+    sales.scopes_ = [{ ...everything, brandIds: [BRAND] }];
+    brandProducts = [product(1)];
+    brandTruncated = true;
+    const cut = await page();
+    expect([cut.items.length, cut.total]).toEqual([1, null]);
+    const read = compositions;
+    clock.set(clock.now().add({ seconds: 30 }));
+    await page();
+    expect(compositions).toBe(read); // kept for the whole minute
+  });
+
+  it('asks promotions that do not answer once for a long list, and still shows the specials', async () => {
+    for (let n = 0; n < 450; n += 1) {
+      add(0x100 + n);
+      putOnSpecial(0x100 + n);
+    }
+    sales.failing = true;
+    const { items, total } = await page({ limit: 2 });
+    expect([items.length, total]).toEqual([2, null]);
+    expect(sales.asked).toHaveLength(2); // once for the list and once for the page
+  });
+
+  it('keeps a list no longer than what it is made from', async () => {
+    add(1);
+    putOnSpecial(1);
+    await page();
+    clock.set(T0.add({ seconds: 59 }));
+    await page({ store: 'farm' }); // a new list, over sources 59 seconds old
+    specials.clear();
+    onSpecial = new Set();
+    clock.set(T0.add({ seconds: 60 }));
+    expect((await page({ store: 'farm' })).total).toBe(0);
   });
 
   it.each([

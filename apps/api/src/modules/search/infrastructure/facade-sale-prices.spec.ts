@@ -99,7 +99,13 @@ describe.each([
   });
 
   it('answers where sales may apply; none while promotions are off, null when they fail', async () => {
-    const scope = { sellerIds: null, productIds: [], categoryIds: [], brandIds: [] };
+    const scope = {
+      sellerIds: null,
+      productIds: [],
+      categoryIds: [],
+      brandIds: [],
+      goodsKnown: true,
+    };
     const scopes = (saleScopes: PromotionsFacade['saleScopes']) =>
       new FacadeSalePrices({ salePrices: () => Promise.resolve(ok(new Map())), saleScopes }).scopes(
         context,

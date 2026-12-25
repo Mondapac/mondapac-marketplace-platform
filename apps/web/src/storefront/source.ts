@@ -29,6 +29,7 @@ import {
   offersPath,
   type OffersPage,
   type StoreOffers,
+  withCurrentChoices,
 } from './offers.ts';
 import { storeOfferLinesOf } from './store-offers.ts';
 import { withOffersChoice, type OffersFilter } from '../offers/offers-filter.ts';
@@ -612,7 +613,14 @@ export async function loadOffers(
     pageSize,
     hasMore: walked.hasMore,
     filter,
-    facets: offersFacetsOf(first, top, areaName),
+    facets: withCurrentChoices(offersFacetsOf(first, top, areaName), filter, {
+      category: top.find((one) => one.code === filter.category)?.name,
+      // A code without a name is no area of the site.
+      area:
+        filter.area === undefined || areaName(filter.area) === filter.area
+          ? undefined
+          : areaName(filter.area),
+    }),
     lines,
     ...(storeName === undefined ? {} : { storeName }),
   };

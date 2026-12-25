@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { OffersPage } from '../src/offers/offers-page.tsx';
 import { offersFilterOf, offersHref } from '../src/offers/offers-filter.ts';
-import { offersChunkOf, offersPath } from '../src/storefront/offers.ts';
+import { offersChunkOf, offersPath, withCurrentChoices } from '../src/storefront/offers.ts';
 import { storeOfferLinesOf } from '../src/storefront/store-offers.ts';
 import { FALLBACK_LISTING_SETTINGS } from '../src/catalog/listing-settings.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
@@ -377,7 +377,9 @@ describe('OffersPage', () => {
     expect(line.getByRole('heading', { level: 3 }).textContent).toBe('Buy 2, get 1 free');
     expect(line.getByText(/and 3 more/)).toBeTruthy();
     expect(
-      line.getByText('Once per customer, when signed in · Not with other discounts'),
+      line.getByText(
+        'The discount is on the cheapest items · Once per customer (log in to use it) · Not with other discounts',
+      ),
     ).toBeTruthy();
     // It ends at midnight of the Market: the 30th is the last day there, already the 31st in UTC.
     expect(line.getByText(/^Ends 30 Dec 2026$|^Ends Dec 30, 2026$/)).toBeTruthy();
@@ -392,8 +394,10 @@ describe('OffersPage', () => {
       'A$10 off when you spend A$50 or more',
     ],
     [{ kind: 'cart' }, 'A$10 off your order from this store'],
-    [{ kind: 'buy-get', reward: { kind: 'percent', bps: 5000 } }, 'Buy 2, get 50% off the next 1'],
-    [{ kind: 'multi-buy', groupQty: 3 }, '3 for A$10'],
+    [{ kind: 'buy-get', reward: { kind: 'percent', bps: 5000 } }, 'Buy 2, get 1 more at 50% off'],
+    [{ kind: 'buy-get' }, 'Buy 2, get 1 more at A$10 off each'],
+    [{ kind: 'multi-buy', groupQty: 3 }, 'Any 3 for A$10'],
+    [{ kind: 'multi-buy', groupQty: 3, productCount: 1 }, '3 for A$10'],
   ])('says %o as "%s"', (over, words) => {
     const reward = { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } };
     show(okPage({ lines: [lineOf({ reward, ...over })] }));
@@ -406,11 +410,43 @@ describe('OffersPage', () => {
     const over = { kind: 'bundle', reward, maxShareBps: 5000, limitedUnits: true };
     show(okPage({ lines: [lineOf({ ...over, productCount: 2, products })] }));
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(
-      'A$10 off when you buy all of these together',
+      'Buy these together, save A$10',
     );
     expect(screen.getByRole('link', { name: 'Beef mince × 3' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Lamb chops' })).toBeTruthy();
-    expect(screen.getByText(/^At most 50% of the price · Limited quantity/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Discount is never more than 50% of the price · Limited quantity/),
+    ).toBeTruthy();
+  });
+
+  it('says that the free one is held to a share when the items differ', () => {
+    show(okPage({ lines: [lineOf({ maxShareBps: 7000 })] }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Buy 2, get 1 free');
+    expect(screen.getByText(/Up to 70% off if the items are different/)).toBeTruthy();
+  });
+
+  it('heads the products under the lines, and keeps the way to the stores beside a category', () => {
+    const cards = offersChunkOf({ items: [special(1)], hasMore: false }, new Map(), null)!.cards;
+    show(okPage({ lines: [lineOf()], items: cards }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Products on offer' })).toBeTruthy();
+    cleanup();
+    show(okPage({ filter: { category: 'meat' }, items: cards, facets }));
+    expect(screen.queryByRole('heading', { name: 'Products on offer' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Stores with offers' }).getAttribute('href')).toBe(
+      '/sellers?offers=1',
+    );
+  });
+
+  it('shows the choice in use first, with 0, when nothing is under it', () => {
+    const named = { category: 'Seafood', area: undefined };
+    const shown = withCurrentChoices(facets, { category: 'seafood', area: 'nowhere' }, named);
+    expect(shown.categories.map(({ name, count }) => [name, count])).toEqual([
+      ['Seafood', 0],
+      ['Meat', 3],
+      ['Bakery', 2],
+    ]);
+    expect(shown.areas).toEqual(facets.areas);
+    expect(withCurrentChoices(facets, { category: 'meat' }, { category: 'Meat' })).toEqual(facets);
   });
 
   it('folds the lines past three, and leaves them out of the later pages', () => {

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import {
@@ -14,7 +15,7 @@ import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
 import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
-import { productsOfCollections, readGoodsFacts } from './goods-facts';
+import { readCollections, readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
@@ -26,6 +27,8 @@ import { promotionsForCart, quote } from './quote-flow';
 // own calculation, as a cart of one line with one unit. A price is a promise, so only what every
 // buyer gets on one unit, whatever else is in the cart, is shown. Everything else stays what it was:
 // a discount the cart works out.
+
+const logger = new Logger('PromotionsSalePrices');
 
 /** The types that change the price of ONE unit; the rest need more units, a sum or a code. */
 const SINGLE_UNIT_TYPES: ReadonlySet<PromotionRecord['type']> = new Set(UNIT_SALE_TYPES);
@@ -239,6 +242,13 @@ export async function withoutSoldOut(
   const flash = records.filter((record) => record.type === 'FLASH_SALE').map((r) => r.id);
   if (flash.length === 0) return records;
   const sold = await deps.flashSales.soldUnits(context, flash);
+  if (sold === null) {
+    logger.warn({
+      msg: 'promotions.flash-sold-units-unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
   return records.filter((record) => {
     if (record.type !== 'FLASH_SALE') return true;
     const units = sold?.get(record.id);
@@ -286,7 +296,7 @@ export async function saleScopes(
   if (!read.ok) return err({ code: 'promotions.unavailable' });
   const { optIns } = read.value;
   const records = await withoutSoldOut(deps, context, read.value.records);
-  const collections = await productsOfCollections(deps, context, records);
+  const collections = await readCollections(deps, context, records);
   return ok(
     records.flatMap((record): SaleScope[] => {
       const sellerIds = sellersOnSale(record, optIns.get(record.id) ?? []);
@@ -295,9 +305,11 @@ export async function saleScopes(
       const productIds =
         collectionIds.length === 0
           ? record.productIds
-          : collectionIds.flatMap((id) => collections.get(id) ?? []);
-      if (collectionIds.length > 0 && productIds.length === 0) return [];
-      return [{ sellerIds, productIds, categoryIds, brandIds }];
+          : collectionIds.flatMap((id) => collections.products.get(id) ?? []);
+      // A collection nobody told about is not an empty one: the reader must not say "no offers".
+      const goodsKnown = collectionIds.length === 0 || collections.known;
+      if (goodsKnown && collectionIds.length > 0 && productIds.length === 0) return [];
+      return [{ sellerIds, productIds, categoryIds, brandIds, goodsKnown }];
     }),
   );
 }

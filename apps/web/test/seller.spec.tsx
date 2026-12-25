@@ -278,7 +278,7 @@ describe('seller page tabs', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Offers' }));
     const panel = within(screen.getByRole('tabpanel', { name: 'Offers' }));
-    expect(panel.getByRole('heading', { name: '3 for A$10' })).toBeTruthy();
+    expect(panel.getByRole('heading', { name: 'Any 3 for A$10' })).toBeTruthy();
     expect(panel.getByText('Any product from this store')).toBeTruthy();
     expect(panel.getByText('Up to 2 times per order')).toBeTruthy();
     // On its own page the store is not named in each line.
