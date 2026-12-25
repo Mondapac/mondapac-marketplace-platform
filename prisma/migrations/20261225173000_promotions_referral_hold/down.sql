@@ -1,4 +1,4 @@
--- Reverses 20261225168200_promotions_referral_hold. A referral that waits for a person goes back to
+-- Reverses 20261225173000_promotions_referral_hold. A referral that waits for a person goes back to
 -- PENDING, as the version before this one left it: it is compared again at the buyer's next order,
 -- or expires. What a decided referral had been held for is lost.
 SET lock_timeout = '5s';

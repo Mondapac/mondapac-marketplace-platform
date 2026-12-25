@@ -145,6 +145,8 @@ describe.each([
     metadataPaymentFlow: 'card-intent',
     paymentMethodType: 'card',
     cardBrand: 'visa',
+    cardFingerprint: 'fp_test',
+    cardIsWallet: false,
     ...fields,
   });
   const store = async (type: string = TYPES[0]) => {

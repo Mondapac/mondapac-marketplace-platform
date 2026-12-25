@@ -260,7 +260,7 @@ handled without reading anything.
   finishes a referral credit left PENDING. Say what happens to a hold whose program ended (Mohammad: pay if it was
   live at `held_at`). A refusal by a person needs its own reject reason. A held referral still counts as pending
   after its window, so decide it before then. Offer "compare again" for a hold made while Stripe was down.
-- Migration `20261225168200_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
+- Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,
 out of scope: nothing is reversed today), a sweep that retries credits left PENDING (the delivery retry and the

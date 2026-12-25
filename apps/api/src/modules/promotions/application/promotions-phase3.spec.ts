@@ -1926,6 +1926,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       }
     });
 
+    const programOf = (type: string) =>
+      [...promotions.records.values()].find((record) => record.type === type)!;
+    const change = (type: string, over: Record<string, unknown>) => {
+      const record = programOf(type);
+      promotions.records.set(record.id, { ...record, ...over });
+    };
+
     describe('referral reward on delivery', () => {
       let referrerCode: string;
       const qualify = (facts: Parameters<typeof input>[0], d?: EventDelivery) =>
@@ -2234,12 +2241,6 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         p3.orderHistory.lastOrder.set(who, null);
         const result = await make(ApplyReferralCode).execute(customerOf(who), { code });
         expect(result.ok).toBe(true);
-      };
-      const programOf = (type: string) =>
-        [...promotions.records.values()].find((record) => record.type === type)!;
-      const change = (type: string, over: Record<string, unknown>) => {
-        const record = programOf(type);
-        promotions.records.set(record.id, { ...record, ...over });
       };
       /** The next settle throws once, as a crash after the wallet call and before the settlement. */
       const crashOnSettle = () => {

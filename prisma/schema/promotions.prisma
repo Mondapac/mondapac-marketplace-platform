@@ -556,7 +556,7 @@ model PromotionsReferral {
   heldAt                  DateTime?           @map("held_at") @db.Timestamptz(6)
   holdReasons             String[]            @default([]) @map("hold_reasons")
   /// The delivered seller order that qualified the referral, or that it was held at (ids only).
-  /// Hand-written partial index (migration 20261225168200): referrals_held_idx on
+  /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.
   qualifyingOrderId       String?             @map("qualifying_order_id") @db.Uuid
   qualifyingSellerOrderId String?             @map("qualifying_seller_order_id") @db.Uuid
