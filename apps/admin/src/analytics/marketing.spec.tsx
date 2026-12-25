@@ -17,6 +17,7 @@ import {
   BUYERS_ALL,
   CAMPAIGN,
   COST,
+  COUPONS,
   FAILED,
   LAMB,
   NOTHING,
@@ -76,7 +77,12 @@ const page = (source: AdminKpiSource, keys: readonly string[] = [...EVERY, ...LI
       </Suspense>
     </NextIntlClientProvider>,
   );
-const TITLES = ['Discount cost', 'New buyers', 'Running discounts and campaigns'] as const;
+const TITLES = [
+  'Marketing cost',
+  'New buyers',
+  'Running discounts and campaigns',
+  'Coupons',
+] as const;
 const card = (name: (typeof TITLES)[number]) => screen.queryByRole('region', { name });
 const text = (name: (typeof TITLES)[number]) => card(name)?.textContent ?? '';
 /** The row of a discount in the table (the list below 1280 px has the same words). */
@@ -84,14 +90,15 @@ const row = (name: string | RegExp) =>
   within(screen.getByRole('table', { name: TITLES[2] })).getByRole('row', { name });
 
 describe('Analytics > Marketing', () => {
-  it('shows the three cards of phase 0, with nothing of what is off', () => {
+  it('shows the three cards of phase 0, with nothing of what is off, coupons too', () => {
     page(answer(PHASE_0));
     expect(screen.getByRole('heading', { level: 1, name: 'Marketing' })).toBeTruthy();
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual([...TITLES]);
+    ).toEqual(TITLES.slice(0, 3));
     const page0 = TITLES.map(text).join(' ');
     for (const off of [
+      'Coupons',
       'First-order',
       'Free delivery',
       'Mondapac funded',
@@ -120,7 +127,7 @@ describe('Analytics > Marketing', () => {
     cleanup();
     for (const source of [answer(FAILED), { kind: 'error' } as const]) {
       page(source);
-      expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(3);
+      expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(4);
       cleanup();
     }
   });
@@ -135,9 +142,11 @@ describe('Analytics > Marketing', () => {
     for (const title of TITLES) {
       expect(within(card(title)!).getAllByText('Not enough data yet').length).toBeGreaterThan(0);
     }
-    expect(text('Discount cost')).not.toContain('$');
+    expect(text('Marketing cost')).not.toContain('$');
     expect(text('New buyers')).not.toContain('$');
     expect(card('New buyers')!.querySelector('[data-chart]')).toBeNull();
+    expect(text('Coupons')).not.toContain('$');
+    expect(text('Coupons')).not.toContain('3 used');
     expect(text('New buyers')).not.toMatch(/3 new buyers/);
   });
 
@@ -149,6 +158,7 @@ describe('Analytics > Marketing', () => {
         '/promotions',
         '/promotions?view=active',
         '/customers',
+        '/coupons',
         '/settings/promotions',
         `/promotions/${LAMB.key}`,
       ]),
@@ -161,10 +171,10 @@ describe('Analytics > Marketing', () => {
   });
 });
 
-describe('the Discount cost card', () => {
+describe('the Marketing cost card', () => {
   it('gives the share of GMV, who paid and what was given back', () => {
     page(answer(PHASE_0));
-    const cost = within(card('Discount cost')!);
+    const cost = within(card('Marketing cost')!);
     expect(cost.getByText('4.6% of GMV · 251 discounted orders')).toBeTruthy();
     expect(cost.getByText('100% of the total')).toBeTruthy();
     expect(cost.getByText('6 cancelled orders gave back $142.00 (not in the total).')).toBeTruthy();
@@ -173,7 +183,7 @@ describe('the Discount cost card', () => {
 
   it('gives the share under both payers once Mondapac pays too', () => {
     page(answer(ALL_ON));
-    const cost = within(card('Discount cost')!);
+    const cost = within(card('Marketing cost')!);
     expect(cost.getByText('38.7% of the total')).toBeTruthy();
     expect(cost.getByText('61.3% of the total')).toBeTruthy();
     expect(cost.getByText('First-order discount')).toBeTruthy();
@@ -181,8 +191,8 @@ describe('the Discount cost card', () => {
 
   it('says that refunds are not counted yet, not that they are few', () => {
     page(answer(STILL_READING));
-    expect(text('Discount cost')).toContain('given back by refunds are still in the total');
-    expect(text('Discount cost')).not.toContain('fewer than 5');
+    expect(text('Marketing cost')).toContain('given back by refunds are still in the total');
+    expect(text('Marketing cost')).not.toContain('fewer than 5');
   });
 
   it('holds back 1 to 4 given back, and leaves none out', () => {
@@ -199,11 +209,11 @@ describe('the Discount cost card', () => {
         },
       }),
     );
-    expect(text('Discount cost')).toContain(
+    expect(text('Marketing cost')).toContain(
       'given back by refunds: fewer than 5 orders, not shown',
     );
-    expect(text('Discount cost')).not.toContain('cancelled');
-    expect(text('Discount cost')).not.toContain('GMV');
+    expect(text('Marketing cost')).not.toContain('cancelled');
+    expect(text('Marketing cost')).not.toContain('GMV');
   });
 });
 
@@ -367,5 +377,67 @@ describe('the Running discounts and campaigns card', () => {
     page(answer(NOTHING));
     expect(text(TITLES[2])).toContain('No discount is running now.');
     expect(text(TITLES[2])).not.toContain('0 running');
+  });
+});
+
+describe('the Coupons card', () => {
+  const coupons = (kpis: Partial<typeof COUPONS> = {}) =>
+    page(answer({ coupons: { status: 'ok', kpis: { ...COUPONS, ...kpis } } }));
+
+  it('gives the uses, the bar without public codes, the money and what is ready now', () => {
+    page(answer(ALL_ON));
+    const shown = within(card('Coupons')!);
+    expect(text('Coupons')).toContain('92 used');
+    expect(shown.getByText('28 of them with a code anybody can type')).toBeTruthy();
+    expect(text('Coupons')).toContain('+21.1%');
+    expect(
+      shown.getByRole('img', { name: 'Used or ended: Used 62.7%, Ended without use 37.3%' }),
+    ).toBeTruthy();
+    expect(text('Coupons')).toContain('Discount givenPart of Marketing cost$1,150.00');
+    expect(text('Coupons')).toContain('Apology coupons6 orders, part of the amount above$95.00');
+    expect(text('Coupons')).toContain('Ready to use410');
+    expect(text('Coupons')).toContain('End within 7 days52');
+    // The same sum as the row of the cost card.
+    expect(text('Marketing cost')).toContain('Coupons92 uses$1,150.00');
+  });
+
+  it('keeps past figures without the ones of now while coupons are off', () => {
+    coupons({ now: null });
+    expect(text('Coupons')).toContain('92 used');
+    expect(text('Coupons')).not.toContain('Ready to use');
+    expect(text('Coupons')).not.toContain('Now');
+  });
+
+  it.each([
+    ['without the key of the coupons list', null],
+    ['when none was used', { uses: 0, amount: { amountMinor: '0', currency: 'AUD' } }],
+  ])('has no apology line %s', (_why, apology) => {
+    coupons({ apology });
+    expect(text('Coupons')).not.toContain('Apology');
+    expect(text('Coupons')).toContain('$1,150.00');
+  });
+
+  it('holds back what 1 to 4 did, in the bar, the public line and the apologies', () => {
+    coupons({ endedUnused: 2, publicUses: 3, apology: { uses: 2, amount: null } });
+    expect(text('Coupons')).toContain('Shown once each part has 5 or more coupons.');
+    expect(text('Coupons')).not.toContain('anybody can type');
+    expect(text('Coupons')).toContain('2 orders, part of the amount aboveNot enough data yet');
+    cleanup();
+    // The rest would be told by taking one number from the other.
+    coupons({ publicUses: 89 });
+    expect(text('Coupons')).not.toContain('anybody can type');
+  });
+
+  it('has no bar when only public codes were used, and says that refunds are not counted', () => {
+    coupons({ publicUses: 92, endedUnused: 0, refundsCounted: false });
+    expect(text('Coupons')).not.toContain('Used or ended');
+    expect(text('Coupons')).toContain('still in the amounts');
+  });
+
+  it('says a true zero as zero, without an amount of nothing', () => {
+    page(answer(NOTHING));
+    expect(text('Coupons')).toContain('0 used');
+    expect(text('Coupons')).not.toContain('$');
+    expect(text('Coupons')).toContain('Ready to use24');
   });
 });

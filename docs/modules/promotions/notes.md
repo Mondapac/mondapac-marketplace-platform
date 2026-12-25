@@ -656,6 +656,24 @@ case and one read-only unit. None of them returns a customer or a code.
   budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
   Both are empty while promotions are off.
 
+Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), both with the keys
+`commission-payouts.settlement.view` and `promotions.promotion.manage`, for a platform admin acting as
+themselves:
+
+- `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
+  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
+  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+- `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
+  coupons without one use whose own end or promotion's end, whichever came first, is in the window and
+  has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
+  of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
+  is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
+  the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+
+Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
+read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
+totals are needed before coupons grow past about 400,000 (FE-20261225-coupons-list-stored-totals).
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,

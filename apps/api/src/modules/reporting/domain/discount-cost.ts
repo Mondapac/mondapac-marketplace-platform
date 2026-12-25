@@ -1,15 +1,60 @@
 import { MIN_COUNT_BASE, MIN_MONEY_BASE, ratioBp } from './admin-kpi';
 import { delta, type Delta } from './period';
 
-/** The kinds of discount, as the dashboard names them (promotions' kinds, lower-case). */
+/** The kinds of discount as they are stored (promotions' kinds, lower-case). */
 export const DISCOUNT_KINDS = ['promotion', 'first-order', 'free-shipping'] as const;
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
+
+/**
+ * The rows the cost is split in (marketing plan PR 1.6). `coupon` is a promotion used with a code or
+ * a coupon; `promotion` is then the other promotions, so each cent is in one row.
+ */
+export const COST_KINDS = [...DISCOUNT_KINDS, 'coupon'] as const;
+export type CostKind = (typeof COST_KINDS)[number];
 
 /** Money of a discount in minor units: the whole and who funded it. */
 export interface DiscountAmounts {
   readonly amount: bigint;
   readonly platformShare: bigint;
   readonly sellerShare: bigint;
+}
+
+/** The part of the kind `promotion` that came with a code or a coupon. */
+export interface CodeTotals extends DiscountAmounts {
+  readonly uses: number;
+  /** Of `uses`, those of a code anybody may type; the rest are generated codes and coupons. */
+  readonly publicUses: number;
+}
+
+/** What one promotion's discounts that still stand came to. */
+export interface PromotionTotals extends DiscountAmounts {
+  readonly key: string;
+  readonly uses: number;
+}
+
+/** How a promotion is used, as promotions tells it: a public code, or codes made one by one. */
+export type CodeKind = 'public' | 'generated';
+
+/** Sums the promotions that are used with a code. */
+export function codeTotalsOf(
+  promotions: readonly PromotionTotals[],
+  kindOf: ReadonlyMap<string, CodeKind>,
+): CodeTotals {
+  return promotions.reduce<CodeTotals>(
+    (sum, row) => {
+      const kind = kindOf.get(row.key);
+      return kind === undefined
+        ? sum
+        : {
+            uses: sum.uses + row.uses,
+            publicUses: sum.publicUses + (kind === 'public' ? row.uses : 0),
+            amount: sum.amount + row.amount,
+            platformShare: sum.platformShare + row.platformShare,
+            sellerShare: sum.sellerShare + row.sellerShare,
+          };
+    },
+    { uses: 0, publicUses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
+  );
 }
 
 /**
@@ -23,6 +68,8 @@ export interface DiscountTotals {
     readonly kind: DiscountKind;
     readonly uses: number;
   })[];
+  /** Inside the kind `promotion` of `byKind`, never beside it. */
+  readonly codes: CodeTotals;
   readonly released: DiscountAmounts & { readonly orders: number };
   /**
    * What refunds gave back of the orders that stand, already taken off `kept` and `byKind`. Null
@@ -39,7 +86,7 @@ export const MIN_DISCOUNT_DETAIL = MIN_COUNT_BASE;
  * order's discount is not read off the card; 0 uses shows zeros.
  */
 export interface DiscountKindCost {
-  readonly kind: DiscountKind;
+  readonly kind: CostKind;
   /** Redemptions (an order may use several promotions); null when held back. */
   readonly uses: number | null;
   readonly amount: bigint | null;
@@ -77,7 +124,7 @@ export type DiscountCost =
       /** amount against the period before; `na` below 100.00 of the currency before. */
       readonly change: Delta;
       readonly previousAmount: bigint;
-      /** Every kind, zeros included, in {@link DISCOUNT_KINDS} order. */
+      /** Every kind, zeros included, in {@link COST_KINDS} order. */
       readonly byKind: readonly DiscountKindCost[];
       /** Null when 1 to 4 orders gave a discount back (held back like a kind). */
       readonly released: { readonly orders: number; readonly amount: bigint } | null;
@@ -116,7 +163,7 @@ export function sharesBp(amounts: readonly bigint[], total: bigint): (number | n
 const heldBack = (count: number): boolean => count > 0 && count < MIN_DISCOUNT_DETAIL;
 
 function checked(totals: DiscountTotals): DiscountTotals {
-  const amounts = [totals.kept, totals.released, ...totals.byKind];
+  const amounts = [totals.kept, totals.released, totals.codes, ...totals.byKind];
   for (const row of amounts) {
     if (
       row.amount < 0n ||
@@ -134,6 +181,16 @@ function checked(totals: DiscountTotals): DiscountTotals {
   }
   const sum = totals.byKind.reduce((total, row) => total + row.amount, 0n);
   if (sum !== totals.kept.amount) throw new RangeError('kinds do not add up to the total');
+  const { codes } = totals;
+  const promotion = totals.byKind.find((row) => row.kind === 'promotion');
+  if (
+    codes.uses > (promotion?.uses ?? 0) ||
+    codes.publicUses > codes.uses ||
+    codes.platformShare > (promotion?.platformShare ?? 0n) ||
+    codes.sellerShare > (promotion?.sellerShare ?? 0n)
+  ) {
+    throw new RangeError('codes are more than the promotions they are part of');
+  }
   return totals;
 }
 
@@ -150,13 +207,15 @@ export function discountCostOf(
     return { status: 'not-enough-data', orders, minimum: MIN_COUNT_BASE };
   }
   const byKind = new Map(now.byKind.map((row) => [row.kind, row]));
-  const rows = DISCOUNT_KINDS.map((kind) => {
-    const row = byKind.get(kind);
+  const { codes } = now;
+  const rows = COST_KINDS.map((kind) => {
+    const row = kind === 'coupon' ? codes : byKind.get(kind);
+    const apart = kind === 'promotion' ? codes : null;
     return {
       kind,
-      uses: row?.uses ?? 0,
-      amount: row?.amount ?? 0n,
-      platformShare: row?.platformShare ?? 0n,
+      uses: (row?.uses ?? 0) - (apart?.uses ?? 0),
+      amount: (row?.amount ?? 0n) - (apart?.amount ?? 0n),
+      platformShare: (row?.platformShare ?? 0n) - (apart?.platformShare ?? 0n),
     };
   });
   const shares = sharesBp(

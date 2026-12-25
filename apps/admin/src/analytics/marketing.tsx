@@ -5,6 +5,7 @@ import { DiscountCostCard } from '../dashboard/kpi-phase2.tsx';
 import type { KpiSectionName } from '../dashboard/kpi-types.ts';
 import { PROMOTIONS_SETTINGS_VIEW } from '../promotions-settings/types.ts';
 import { PROMOTIONS_VIEW } from '../promotions/types.ts';
+import { CouponsCard } from './coupons.tsx';
 import { NewBuyersCard } from './new-buyers.tsx';
 import { RunningDiscountsCard } from './running-discounts.tsx';
 
@@ -13,10 +14,11 @@ export const MARKETING_SECTIONS = [
   'discount-cost',
   'new-buyers',
   'running-discounts',
+  'coupons',
 ] as const satisfies readonly KpiSectionName[];
 
 /**
- * The cards of Analytics > Marketing. All three have the page's two keys; a link shows only with the
+ * The cards of Analytics > Marketing. They all have the page's two keys; a link shows only with the
  * key of the page it opens.
  */
 export function MarketingCards({
@@ -45,6 +47,9 @@ export function MarketingCards({
           canOpenPromotions={canOpenPromotions}
           canOpenSettings={permissionKeys.includes(PROMOTIONS_SETTINGS_VIEW)}
         />
+      </GridItem>
+      <GridItem span={12}>
+        <CouponsCard {...cards} canOpenCoupons={canOpenPromotions} />
       </GridItem>
     </>
   );

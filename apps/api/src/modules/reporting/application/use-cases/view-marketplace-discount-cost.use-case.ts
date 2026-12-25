@@ -1,18 +1,17 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
-import { discountCostOf, type DiscountCost, type DiscountTotals } from '../../domain/discount-cost';
-import { windowOf, type ResolvedPeriod } from '../../domain/period';
+import { discountCostOf, type DiscountCost } from '../../domain/discount-cost';
+import type { ResolvedPeriod } from '../../domain/period';
 import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
+import { costTotals, type CostTotalsDependencies } from '../cost-totals';
 import { marketingSection, readRows, type MarketingDependencies } from '../marketing-flow';
 import type { AdminKpiReader } from '../ports/admin-kpi-reader';
-import type { DiscountSources } from '../ports/discount-sources';
 
-export interface DiscountCostDependencies extends Omit<MarketingDependencies, 'sources'> {
-  /** promotions' own totals, while the older uses are still being read. */
-  readonly sources: DiscountSources;
+export interface DiscountCostDependencies
+  extends CostTotalsDependencies, Pick<MarketingDependencies, 'zone' | 'clock'> {
   readonly sales: Pick<AdminKpiReader, 'dailyTotals'>;
 }
 
@@ -55,36 +54,21 @@ export class ViewMarketplaceDiscountCost extends UseCase<KpiInput, DiscountCostA
   ): Promise<Result<DiscountCostAnswer, KpiFailure>> {
     const { market } = context;
     return marketingSection('discount-cost', this.deps, context, input, async (scope) => {
-      const { period, currency, zone } = scope;
-      const [recorded, sales] = await Promise.all([
-        readRows(this.deps, context, async (reader) =>
-          (await reader.historyRead(market))
-            ? Promise.all([
-                reader.discountTotals(market, currency, period.current),
-                reader.discountTotals(market, currency, period.previous),
-              ])
-            : null,
-        ),
+      const { period, currency } = scope;
+      const [totals, sales] = await Promise.all([
+        costTotals(this.deps, context, scope),
         readRows({ ...this.deps, reader: this.deps.sales }, context, (reader) =>
           reader.dailyTotals(market, currency, period.current),
         ),
       ]);
       const gmv = sales.days.reduce((sum, day) => sum + day.goodsAmount, 0n);
-      const answer = (current: DiscountTotals, previous: DiscountTotals) =>
-        ok({
-          period,
-          generatedAt: scope.generatedAt,
-          currency,
-          cost: discountCostOf(current, previous, gmv),
-        });
-      if (recorded !== null) return answer(...recorded);
-      const [current, previous] = await Promise.all([
-        this.deps.sources.totalsOf(context, currency, windowOf(period.current, zone)),
-        this.deps.sources.totalsOf(context, currency, windowOf(period.previous, zone)),
-      ]);
-      if (!current.ok) return err(current.error);
-      if (!previous.ok) return err(previous.error);
-      return answer(current.value, previous.value);
+      if (!totals.ok) return totals;
+      return ok({
+        period,
+        generatedAt: scope.generatedAt,
+        currency,
+        cost: discountCostOf(totals.value.current, totals.value.previous, gmv),
+      });
     });
   }
 }

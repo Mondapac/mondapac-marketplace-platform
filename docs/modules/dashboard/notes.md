@@ -407,7 +407,7 @@ default Viewer, which holds the money key and promotion view, does not see it; o
 promotions refuses the key): reporting's `marketplaceDiscountCost`. The discounts of the orders whose
 payment was confirmed in the period's Market days that still stand, with GST (`amount`), Mondapac's
 and the sellers' shares (`platformShare`, `sellerShare`, `platformShareBp`), per kind (`promotion`,
-`first-order`, `free-shipping`, each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
+`first-order`, `free-shipping`, and since marketing plan PR 1.6 `coupon`, each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
 a kind of 1 to 4 uses has every figure null, and the shares of the kinds shown add up to 100.00%),
 `change` and `previousAmount` against the period before (`na` below 100.00 of the currency before), and
 `released`: the orders of the period refunded or cancelled after payment and the discount they gave
@@ -442,8 +442,8 @@ reporting's notes, "Analytics > Marketing". What the answer means:
 Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
 overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
 
-The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has three cards, Discount cost,
-New buyers, and Running discounts and campaigns.
+The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has the cards Marketing cost (named
+Discount cost until PR 1.6), New buyers, Running discounts and campaigns, and Coupons (next heading).
 
 - What is off is absent, not zero: Mondapac's tile without a Mondapac share, a kind of discount with no
   use, and the two first-order figures while `firstOrderDiscount` is null.
@@ -459,6 +459,29 @@ New buyers, and Running discounts and campaigns.
   `/review?type=promotion`. The first count includes the first-order discount's budget, which is a Market
   setting and so not in that list (FE-20261224-budget-queue-first-order). The queue asks for the manage
   key and the list for the view key, so a role with manage alone meets "no access" there (same item).
+
+### Coupons (marketing plan PR 1.6)
+
+The section `coupons` (`?sections=coupons`, keys of `discountCost`, null without either). What it counts
+is in reporting's notes, "Coupons". What the answer means:
+
+- `status: off`: coupons are off in the Market and nothing of them is left to tell. Show no card.
+- `uses` and `amount` are the `coupon` kind of `discountCost`; `amount` is null for 1 to 4 uses. The
+  counts come as they are and the panel says 1 to 4 in words.
+- `publicUses`: uses of a code anybody may type. The bar compares the rest (generated codes and
+  personal coupons) with `endedUnused`, because only those end one by one.
+- `apology` is null without `promotions.promotion.view`, the key of the coupons list where each apology
+  can be seen. Its `amount` is part of the amount above, and null for 1 to 4 uses; the count is shown.
+- `now` is as of the read, whatever the period, and null while coupons are off or the tax ruling is
+  missing. `endsSoonDays` is 7.
+
+The panel: the card "Discount cost" is now "Marketing cost" with a row Coupons, and the dashboard's
+Marketing highlight has the same new name for the same figure. The Coupons card is a row of its own
+below Running discounts, so its absence leaves no hole. "View coupons" needs
+`promotions.promotion.view`.
+
+Deploy: the API first or together with the panel. An older API leaves the section out (no card). An
+older panel has no words for the new kind `coupon`, and its cost card would show the raw text key.
 
 ### Delivery costs (delivery cost report, PR 1.4)
 
@@ -636,7 +659,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 | `highlight-sellers` | `sellers` | Sellers with orders | `ordering.order.view` | `reporting.view-marketplace-active-sellers` |
 | `highlight-catalogue` | `catalogue` | Listings out of stock, now | `catalog.product.view` | `search.count-live-listings` |
 | `highlight-customers` | `customers` | Viewers who paid (paid ÷ viewed) | `ordering.order.view` | `reporting.view-marketplace-viewers-who-paid` |
-| `highlight-marketing` | `marketing` | Discount cost, until marketing 1.6 | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost` |
+| `highlight-marketing` | `marketing` | Marketing cost | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost` |
 | `highlight-finance` | `finance` | Dispute rate | `commission-payouts.dispute.view` and `ordering.order.view` | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
 
 - Each figure is the same number as its full card, with the same minimums: `not-enough-data` below 5

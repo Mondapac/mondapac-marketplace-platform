@@ -1,17 +1,24 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { DISCOUNT_USES_BACKFILL_KIND } from '../application/ports/backfill-progress-store';
-import type { MarketingReader } from '../application/ports/discount-use-store';
+import type {
+  DiscountUseRef,
+  MarketingReader,
+  RecordedTotals,
+} from '../application/ports/discount-use-store';
 import {
   DISCOUNT_KINDS,
   type DiscountAmounts,
   type DiscountKind,
-  type DiscountTotals,
+  type PromotionTotals,
 } from '../domain/discount-cost';
 import type { BuyerCounts } from '../domain/new-buyers';
 import type { DayRange } from '../domain/period';
 import type { DiscountSales } from '../domain/running-discounts';
 import { dayToDate } from './prisma-fact-store';
+
+/** The orders one read of their uses names. */
+const ORDERS_PER_READ = 1_000;
 
 const ZERO: DiscountAmounts = { amount: 0n, platformShare: 0n, sellerShare: 0n };
 const plus = (a: DiscountAmounts, b: DiscountAmounts): DiscountAmounts => ({
@@ -43,7 +50,7 @@ export class PrismaMarketingReader implements MarketingReader {
     market: MarketContext,
     currency: string,
     range: DayRange,
-  ): Promise<DiscountTotals> {
+  ): Promise<RecordedTotals> {
     const tx = this.prisma.tx(market);
     const where = {
       marketId: market.marketId,
@@ -53,7 +60,7 @@ export class PrismaMarketingReader implements MarketingReader {
     };
     const [groups, returnedOrders] = await Promise.all([
       tx.reportingDiscountUse.groupBy({
-        by: ['kind', 'released'],
+        by: ['kind', 'released', 'discountKey'],
         where,
         _sum: {
           orderMark: true,
@@ -78,7 +85,8 @@ export class PrismaMarketingReader implements MarketingReader {
     const byKind = new Map(
       DISCOUNT_KINDS.map((kind) => [kind as string, { ...ZERO, kind, uses: 0 }]),
     );
-    for (const { kind, released: gone, _sum: sum } of groups) {
+    const promotions: PromotionTotals[] = [];
+    for (const { kind, released: gone, discountKey: key, _sum: sum } of groups) {
       const orders = sum.orderMark ?? 0;
       const returnedSeller = sum.returnedSellerShare ?? 0n;
       const returnedPlatform = sum.returnedPlatformShare ?? 0n;
@@ -93,14 +101,63 @@ export class PrismaMarketingReader implements MarketingReader {
       if (own === undefined) throw new RangeError('unknown discount kind');
       kept = { ...plus(kept, amounts), orders: kept.orders + orders };
       returnedAmount += returnedSeller + returnedPlatform;
-      byKind.set(kind, { ...own, ...plus(own, amounts), uses: own.uses + (sum.useMark ?? 0) });
+      const uses = sum.useMark ?? 0;
+      byKind.set(kind, { ...own, ...plus(own, amounts), uses: own.uses + uses });
+      if (kind === 'promotion') promotions.push({ key, uses, ...amounts });
     }
     return {
       kept,
       byKind: [...byKind.values()],
+      promotions,
       released,
       returned: { orders: returnedOrders.length, amount: returnedAmount },
     };
+  }
+
+  async costOfUses(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    uses: readonly DiscountUseRef[],
+  ): Promise<{ readonly uses: number; readonly amount: bigint }> {
+    const tx = this.prisma.tx(market);
+    // By order through (market_id, order_id). The keys are asked per promotion, so an order's other
+    // discounts are never in the sum.
+    const ordersOf = new Map<string, string[]>();
+    for (const { key, orderId } of uses) {
+      ordersOf.set(key, [...(ordersOf.get(key) ?? []), orderId]);
+    }
+    let total = { uses: 0, amount: 0n };
+    for (const [discountKey, orderIds] of ordersOf) {
+      for (let start = 0; start < orderIds.length; start += ORDERS_PER_READ) {
+        const { _sum: sum } = await tx.reportingDiscountUse.aggregate({
+          where: {
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            currency,
+            confirmedDay: daysOf(range),
+            released: false,
+            orderId: { in: orderIds.slice(start, start + ORDERS_PER_READ) },
+            discountKey,
+          },
+          _sum: {
+            useMark: true,
+            amount: true,
+            returnedSellerShare: true,
+            returnedPlatformShare: true,
+          },
+        });
+        total = {
+          uses: total.uses + (sum.useMark ?? 0),
+          amount:
+            total.amount +
+            (sum.amount ?? 0n) -
+            (sum.returnedSellerShare ?? 0n) -
+            (sum.returnedPlatformShare ?? 0n),
+        };
+      }
+    }
+    return total;
   }
 
   async salesByDiscount(

@@ -1,4 +1,5 @@
 import {
+  codeTotalsOf,
   discountCostOf as costOf,
   sharesBp,
   type DiscountCost,
@@ -52,6 +53,7 @@ const totals = (
         sellerShare: 0n,
       },
     ],
+    codes: { uses: 0, publicUses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
     released: {
       orders: released.orders,
       amount: released.amount,
@@ -95,6 +97,7 @@ describe('discountCostOf', () => {
         { kind: 'promotion', uses: 5, amount: 8_000n, platformShare: 2_000n, shareBp: 8000 },
         { kind: 'first-order', uses: 5, amount: 2_000n, platformShare: 2_000n, shareBp: 2000 },
         { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
+        { kind: 'coupon', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
       ],
       released: { orders: 5, amount: 500n },
       returned: { orders: 0, amount: 0n },
@@ -118,8 +121,43 @@ describe('discountCostOf', () => {
       { kind: 'promotion', uses: 6, amount: 8_000n, platformShare: 2_000n, shareBp: 8000 },
       { kind: 'first-order', uses: null, amount: null, platformShare: null, shareBp: null },
       { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
+      { kind: 'coupon', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
     ]);
     expect(out.released).toBeNull();
+  });
+
+  it('moves what came with a code from the promotions to its own row, and the total stays', () => {
+    const before = totals(20, { promotion: [2_000n, 6_000n], firstOrder: 2_000n }, undefined, {
+      firstOrder: 6,
+    });
+    const codes = {
+      uses: 8,
+      publicUses: 3,
+      amount: 3_000n,
+      platformShare: 1_000n,
+      sellerShare: 2_000n,
+    };
+    const old = discountCostOf(before, before);
+    const now = discountCostOf({ ...before, codes }, before);
+    if (old.status !== 'available' || now.status !== 'available') throw new Error('expected both');
+    const { byKind: _old, ...oldTotal } = old;
+    const { byKind, ...total } = now;
+    expect(total).toEqual(oldTotal);
+    expect(byKind).toEqual([
+      { kind: 'promotion', uses: 12, amount: 5_000n, platformShare: 1_000n, shareBp: 5000 },
+      { kind: 'first-order', uses: 6, amount: 2_000n, platformShare: 2_000n, shareBp: 2000 },
+      { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
+      { kind: 'coupon', uses: 8, amount: 3_000n, platformShare: 1_000n, shareBp: 3000 },
+    ]);
+    expect(byKind.reduce((sum, row) => sum + row.amount!, 0n)).toBe(now.amount);
+    // Never more than the promotions they are part of.
+    for (const wrong of [
+      { ...codes, uses: 21 },
+      { ...codes, publicUses: 9 },
+      { ...codes, amount: 4_500n, platformShare: 2_500n },
+    ]) {
+      expect(() => discountCostOf({ ...before, codes: wrong }, before)).toThrow(RangeError);
+    }
   });
 
   it('has no share of GMV without sales', () => {
@@ -174,6 +212,28 @@ describe('discountCostOf', () => {
     expect(() =>
       discountCostOf(good, { ...good, released: { ...good.released, orders: -1 } }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('codeTotalsOf', () => {
+  it('sums the promotions used with a code and counts the public ones apart', () => {
+    const one = (key: string, uses: number) => ({
+      key,
+      uses,
+      amount: 30n,
+      platformShare: 10n,
+      sellerShare: 20n,
+    });
+    expect(
+      codeTotalsOf(
+        [one('sale', 9), one('spring', 4), one('batch', 2)],
+        new Map([
+          ['spring', 'public'],
+          ['batch', 'generated'],
+          ['unused', 'generated'],
+        ]),
+      ),
+    ).toEqual({ uses: 6, publicUses: 4, amount: 60n, platformShare: 20n, sellerShare: 40n });
   });
 });
 

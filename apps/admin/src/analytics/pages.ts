@@ -118,6 +118,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'discount-cost': { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
       'new-buyers': { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
       'running-discounts': { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
+      coupons: { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
     },
     highlight: 'discount-cost',
     ready: true,
