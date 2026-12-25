@@ -142,6 +142,10 @@ read-only unit reading the status only (`AccountRepository.customerStatus`: no c
 customer without a password is answered, and no address); a failed read is `access.unavailable`, so the caller fails closed. Not exposed
 over HTTP.
 
+`IdentityFacade.customerAccountErased(context, accountId)` (use case `identity.customer-account-erased`) answers
+the same callers whether the account is gone. `customerAccountOf` cannot tell an erased account from a
+disabled one, and a disabled one can be enabled again. Used by `promotions` after it gave a coupon.
+
 ## Invitation acceptance lock (2026-11-07)
 
 The closing unit of `AcceptSellerInvitation` (Seller Owner and Staff) first takes the invitation's

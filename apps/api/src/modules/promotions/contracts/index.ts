@@ -142,3 +142,7 @@ export {
   type ReferralReadFailure,
   type ReferredCustomer,
 } from './promotions-referral.facade';
+export {
+  PROMOTIONS_MESSAGES_FACADE,
+  type PromotionsMessagesFacade,
+} from './promotions-messages.facade';

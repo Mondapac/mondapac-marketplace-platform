@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-automatic-mail-sample",
+  "area": "admin",
+  "title": "Send yourself an automatic email",
+  "desc": "A preview and a test mail of each automatic email from the admin page, as campaign emails have.",
+  "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
+  "date": "2026-12-25",
+  "trig": "before the automatic emails go live",
+  "prio": "پایین",
+  "status": "موکول"
+}

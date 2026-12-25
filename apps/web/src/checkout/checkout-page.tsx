@@ -245,7 +245,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   }, [checkingHold]);
   // No card fields for an order the credit pays in full.
   const stripeKey = customer && source.card.kind === 'stripe' && !byCredit ? source.card : null;
-  const stripeCard = useStripeCard(stripeKey, due);
+  const stripeCard = useStripeCard(stripeKey, due, locale);
 
   // Back from a store page opened from the summary: the prices are asked again (the summary does
   // that on every visit), and if the total moved meanwhile the buyer is told once.

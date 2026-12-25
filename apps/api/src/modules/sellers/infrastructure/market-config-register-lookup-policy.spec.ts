@@ -1,11 +1,15 @@
+import { Logger } from '@nestjs/common';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { MarketConfigRegisterLookupPolicy } from './market-config-register-lookup-policy';
 import {
+  MarketConfigRegisterLookups,
   UnknownRegisterLookupAdapterError,
   availableRegisterAdapterCodes,
+  registerAccessKeyed,
+  registerAdaptersOf,
 } from './register-lookups';
 
 // The Market-configured register-lookup values and the start-up check (sellers design 4.1, 4.2;
@@ -67,6 +71,68 @@ describe('MarketConfigRegisterLookupPolicy', () => {
         true,
       );
     }
+  });
+
+  describe('a Market that names `abr`', () => {
+    const KEY = '0a1b2c3d-1111-2222-3333-0123456789ab';
+    const production = { nodeEnv: 'production', nodeEnvExplicit: true } as const;
+    /** Both Markets name `abr`, so each case also shows that one never uses the other's key. */
+    const naming = new MarketRegistry(
+      new Map(
+        [...configs].map(([id, config]) => [
+          id,
+          {
+            ...config,
+            sellers: {
+              ...config.sellers!,
+              registerLookup: { ...config.sellers!.registerLookup, adapter: 'abr' },
+            },
+          },
+        ]),
+      ),
+    );
+    const policyWith = (accessKeys: Record<string, string>) =>
+      new MarketConfigRegisterLookupPolicy(
+        naming,
+        availableRegisterAdapterCodes(production),
+        registerAccessKeyed({ abrLookup: { accessKeys } }),
+      );
+    let warn: jest.SpyInstance;
+    beforeEach(() => {
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => warn.mockRestore());
+
+    it('has no register at all without its key: it starts, and nothing is ever asked', () => {
+      const policy = policyWith({});
+      const lookups = new MarketConfigRegisterLookups(
+        policy,
+        registerAdaptersOf({ ...production, abrLookup: { accessKeys: {} } }),
+      );
+      for (const id of [launch, synthetic]) {
+        const market = testMarketContext(id, 'default');
+        expect(policy.settingsOf(market)).toEqual({ kind: 'none' });
+        expect(lookups.of(market).performsLookups).toBe(false);
+        expect(warn).toHaveBeenCalledWith({
+          msg: 'sellers.register-lookup.no-access-key',
+          adapter: 'abr',
+          marketId: id,
+        });
+      }
+      expect(warn).toHaveBeenCalledTimes(2);
+    });
+
+    it('is on with its key, and only there', () => {
+      const accessKeys = { [launch]: KEY };
+      const policy = policyWith(accessKeys);
+      const lookups = new MarketConfigRegisterLookups(
+        policy,
+        registerAdaptersOf({ ...production, abrLookup: { accessKeys } }),
+      );
+      expect(lookups.of(testMarketContext(launch, 'default')).code).toBe('abr');
+      expect(lookups.of(testMarketContext(synthetic, 'default')).code).toBe('none');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY);
+    });
   });
 
   it('gives a hosted Market with no sellers section no register', () => {

@@ -129,6 +129,23 @@ export class PrismaSavedCodeRepository implements SavedCodeRepository {
     return this.#records(market, customerAccountId, rows);
   }
 
+  async ownersOf(
+    ...[market, promotionIds, after, limit]: Parameters<SavedCodeRepository['ownersOf']>
+  ): Promise<readonly Id<'Account'>[]> {
+    if (promotionIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).promotionsSavedCode.groupBy({
+      by: ['customerAccountId'],
+      where: {
+        marketId: market.marketId,
+        promotionId: { in: [...promotionIds] },
+        ...(after === null ? {} : { customerAccountId: { gt: after } }),
+      },
+      orderBy: { customerAccountId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => row.customerAccountId as Id<'Account'>);
+  }
+
   async forget(market: MarketContext, customerAccountId: Id<'Account'>): Promise<number> {
     const done = await this.prisma.tx(market).promotionsSavedCode.deleteMany({
       where: { marketId: market.marketId, customerAccountId, exclusive: false },

@@ -1,6 +1,7 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { MarketingChannel } from '../../domain/marketing-consent';
 import type {
+  InstantWindow,
   MarketingConsentChange,
   MarketingConsentRecord,
   MarketingConsentRepository,
@@ -25,14 +26,38 @@ export class InMemoryMarketingConsents implements MarketingConsentRepository {
     channel: MarketingChannel,
     after: Id<'Account'> | null,
     limit: number,
+    changed?: InstantWindow,
   ) {
     return Promise.resolve(
       [...this.current]
         .filter(([k]) => k.startsWith(`${market.marketId}|`) && k.endsWith(`|${channel}`))
         .map(([, record]) => record)
         .filter((record) => record.granted && (after === null || record.accountId > after))
+        .filter(
+          ({ changedAt }) =>
+            changed === undefined ||
+            (changedAt.epochMilliseconds >= changed.from.epochMilliseconds &&
+              changedAt.epochMilliseconds < changed.to.epochMilliseconds),
+        )
         .sort((a, b) => (a.accountId < b.accountId ? -1 : 1))
         .slice(0, limit),
+    );
+  }
+
+  agreedBefore(
+    market: MarketContext,
+    channel: MarketingChannel,
+    accountIds: readonly Id<'Account'>[],
+    before: Temporal.Instant,
+  ) {
+    return Promise.resolve(
+      new Set(
+        accountIds.filter((accountId) =>
+          this.own(market, accountId, [channel]).some(
+            (row) => row.granted && row.occurredAt.epochMilliseconds < before.epochMilliseconds,
+          ),
+        ),
+      ),
     );
   }
 

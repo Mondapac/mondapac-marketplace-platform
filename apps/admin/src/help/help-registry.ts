@@ -117,6 +117,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/showcases', slug: 'content-showcases' },
     { route: '/content/showcases/[showcaseId]', slug: 'content-showcases-showcaseId' },
     { route: '/content/translations', slug: 'content-translations' },
+    { route: '/content/translations/import', slug: 'content-translations-import' },
     { route: '/content/menus', slug: 'content-menus' },
     { route: '/content/menus/left', slug: 'content-menus-left' },
     { route: '/content/menus/browse', slug: 'content-menus-browse' },

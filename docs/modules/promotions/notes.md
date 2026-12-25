@@ -990,6 +990,12 @@ customer's Overview, code in `apps/admin/src/coupons`.
   the server answers `promotions.tax-ruling-pending` for any other.
 - **Audit**: apology given, asked for, approved and declined, with ids and amounts and the reason, never
   the note. An account deletion closes the requests that wait and blanks the notes.
+- **An account deleted meanwhile.** After the commit of a gift or an apology (given, asked for or approved) the
+  platform reads again whether the account is there. If it was erased (an account that is only closed keeps
+  its coupons), what a deletion does is done again (`forgetCouponOwner`)
+  and the admin is told the customer is not found. The deletion erases the account before it ends the
+  coupons, so one of the two always sees the other. If the account cannot be read, the coupon stays and
+  `promotions.coupon.owner-unknown` is logged.
 - **Cancelling** locks the coupon's code row, as a checkout does, before it reads the uses: a coupon
   that a checkout is taking at that moment is not given back to the limits. The audit row says the
   source, and the order of an apology.
@@ -1111,6 +1117,14 @@ or puts the referral back with `lastCheck`.
   `promotions.referral-program.publish`.
 
 - A lowered month's budget holds every friend whose older terms cost more than it leaves.
+- **A deleted account gets no reward.** Before a referral is decided the system reads whether both accounts are
+  still there (`identity.customer-account-exists`). A side that is gone gets nothing, and `cost_minor` and
+  the budget count only what the other one gets. When both are gone the referral expires; a held one cannot be
+  released (`NOT_PAYABLE`). What cannot be read is tried again. After the commit the accounts are read once
+  more: a coupon given to one that was deleted meanwhile is ended and its store credit fails with
+  `promotions.account-deleted`. If that read fails, `promotions.referral.accounts-unknown` is logged with the
+  referral's id. In that short moment the cost stays counted for both. A crash right between the commit and
+  this second read leaves the coupon open and may still pay the credit: FE-20261225-coupon-of-deleted-account-after-crash.
 
 **The panel** (Marketing > Buyer referral, `apps/admin/src/referrals`): the tab Rewards is the program, its
 cost check and its versions; Referrals and Needs review are one super list with two fixed scopes. Turning
@@ -1266,6 +1280,23 @@ store credit, coupons and added codes with the code box, and one next step. No m
   discount.
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.
+
+## What the automatic emails ask (marketing plan PR 5.4, 2026-12-25)
+
+`PromotionsMessagesFacade`, rule `system`, never over HTTP. Its answers follow the Rewards page, so an
+email never promises what the page or the checkout would not give:
+
+- `endingCouponOwners`: a page of the customers who may have a coupon or an added code that ends in a
+  window (a coupon's own end through `promotion_coupon_grants_open_ends_at_idx`, or its promotion's).
+- `endingCoupons`: how many of one customer's are ready and end in the window, and the first end.
+  Never which ones.
+- `firstOrderOffer`: the first-order discount by `firstOrderFor`. The job has no session of the
+  customer, so whether their earlier account was erased (R22) comes from identity's
+  `customerAccountReturned`; anything that cannot be read is no offer.
+
+The other two reads of the same emails: legal's `newMarketingEmailAgreements` (who agreed to
+marketing email for the first time in a window) and customers' `customersLastOrderedIn` (whose last
+order was in a window, without the customers who asked for their account to be deleted).
 
 ## Savings and activity (marketing plan PR 3.9, 2026-12-25)
 

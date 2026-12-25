@@ -43,6 +43,9 @@ const FLEET_ID = '[A-Za-z0-9_-]{8,100}';
 /** A Zoom2u API key (a bearer token): printable token characters, 20 to 500 of them. */
 const ZOOM2U_KEY = '[A-Za-z0-9._~+/-]{20,500}';
 
+/** An access key of the ABN Lookup web services: the GUID the register emails after registration. */
+const ABR_GUID = '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}';
+
 /** An Australia Post API key or password: printable token characters, no colon (Basic auth). */
 const AUSPOST_SECRET = '[A-Za-z0-9._~+/-]{8,200}';
 /** An Australia Post account number (MyPost Business): letters and digits. */
@@ -327,6 +330,17 @@ const envSchema = z.object({
     .regex(
       new RegExp(`^${MARKET_VALUE(ZOOM2U_KEY)}(,${MARKET_VALUE(ZOOM2U_KEY)})*$`),
       'must be MARKET=key pairs separated by commas (a key is 20 to 500 of A-Z a-z 0-9 . _ ~ + / -)',
+    )
+    .optional(),
+  // Sellers slice 4b, the business register lookup `abr`: the access key (a GUID) as MARKET=key
+  // pairs separated by commas (each Market at most once and only hosted ones). A Market without
+  // it has no register lookup, whatever its `sellers.registerLookup.adapter` says. A server
+  // secret, never echoed; checked in parseMarketValues.
+  ABR_LOOKUP_GUID: z
+    .string()
+    .regex(
+      new RegExp(`^${MARKET_VALUE(ABR_GUID)}(,${MARKET_VALUE(ABR_GUID)})*$`),
+      'must be MARKET=GUID pairs separated by commas',
     )
     .optional(),
   // The external fleet DoorDash Drive: its developer id, signing key id and signing secret
@@ -810,6 +824,13 @@ export interface AppConfig {
    */
   readonly zoom2u: Readonly<{
     apiKeys: Readonly<Record<string, string>>;
+  }>;
+  /**
+   * The ABN Lookup access key of each hosted Market (`ABR_LOOKUP_GUID`). Holds secrets: read by
+   * the `abr` register adapter of sellers alone.
+   */
+  readonly abrLookup: Readonly<{
+    accessKeys: Readonly<Record<string, string>>;
   }>;
   /**
    * The DoorDash Drive credentials of each hosted Market (`DOORDASH_DEVELOPER_ID`,
@@ -1403,6 +1424,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ? parseMarketValues(parsed.data.ZOOM2U_API_KEY, parsed.data.HOSTED_MARKETS, 'ZOOM2U_API_KEY')
     : { values: {}, issues: [] };
   issues.push(...zoom2uKeys.issues);
+  const abrKeys = parsed.success
+    ? parseMarketValues(parsed.data.ABR_LOOKUP_GUID, parsed.data.HOSTED_MARKETS, 'ABR_LOOKUP_GUID')
+    : { values: {}, issues: [] };
+  issues.push(...abrKeys.issues);
   const doordashValues = (
     variable: 'DOORDASH_DEVELOPER_ID' | 'DOORDASH_KEY_ID' | 'DOORDASH_SIGNING_SECRET',
   ) =>
@@ -1591,6 +1616,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       webhookSecrets: uberWebhook.values,
     }),
     zoom2u: Object.freeze({ apiKeys: zoom2uKeys.values }),
+    abrLookup: Object.freeze({ accessKeys: abrKeys.values }),
     doordashDrive: Object.freeze({
       developerIds: doordashDevelopers.values,
       keyIds: doordashKeys.values,

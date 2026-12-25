@@ -1,7 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
 import { LEGAL_PAGES } from './publish-gate';
-import { TRANSLATION_STATUSES } from './translation';
+import { KEY_KINDS, TRANSLATION_STATUSES } from './translation';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
 // The audited actions of the languages module, registered at boot with
@@ -73,14 +73,21 @@ export const TranslationApproved = defineAuditAction({
 
 /**
  * An admin downloaded the translation file of a language (the keys, the English and the texts so
- * far). The file's contents are not in the audit row.
+ * far): of every place or one (`kind`), of all its areas or one, and which file of the part. The
+ * area's name is free text and the file's contents are not for an audit row: neither is in it.
  */
 export const TranslationsExported = defineAuditAction({
   action: 'languages.translations.exported',
   targetType: MARKET_LANGUAGE_TARGET,
   targetId: auditField.id(),
   actors: ['authenticated'],
-  after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES), rows: auditField.integer() },
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    rows: auditField.integer(),
+    kind: auditField.optional(auditField.enumOf(KEY_KINDS)),
+    oneArea: auditField.optional(auditField.boolean()),
+    part: auditField.optional(auditField.integer()),
+  },
 });
 
 /**

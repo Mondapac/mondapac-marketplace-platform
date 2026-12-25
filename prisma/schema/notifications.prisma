@@ -131,6 +131,48 @@ model NotificationsMarketingMailSlots {
   @@schema("notifications")
 }
 
+/// One automatic email (marketing plan PR 5.4) to one customer for one moment: taken before the send,
+/// so it goes out at most once. Ids, codes and one instant: no address, no content. Deleted 30 days
+/// after it was taken. The CHECKs and the grants are hand-written in the migration.
+model NotificationsAutomaticMail {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  /// `welcome`, `coupon-ending` or `win-back` (CHECK).
+  message   String   @db.VarChar(32)
+  /// The customer's account (a plain id, no foreign key).
+  accountId String   @map("account_id") @db.Uuid
+  /// What it is sent for once: `first`, the end of the first coupon, or the last order's instant.
+  occasion  String   @db.VarChar(40)
+  tenantId  String   @map("tenant_id")
+  /// `taken` (its send never answered), `sent`, `held-out`, `weekly-limit` (tried again a day later),
+  /// `no-consent`, `no-address` or `failed` (CHECK).
+  state     String   @db.VarChar(16)
+  takenAt   DateTime @map("taken_at") @db.Timestamptz(6)
+
+  @@id([marketId, message, accountId, occasion])
+  /// The retention purge and the counts of the last 30 days.
+  @@index([marketId, takenAt])
+  @@map("automatic_mails")
+  @@schema("notifications")
+}
+
+/// Whether an admin has an automatic email switched on; no row is off. The CHECKs and the grants are
+/// hand-written in the migration.
+model NotificationsAutomaticMailSwitch {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  message            String   @db.VarChar(32)
+  tenantId           String   @map("tenant_id")
+  isOn               Boolean  @map("is_on")
+  /// Raised by every change; a change names the version it read.
+  version            Int
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  /// The admin who changed it last (a plain id, no foreign key).
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  @@id([marketId, message])
+  @@map("automatic_mail_switches")
+  @@schema("notifications")
+}
+
 /// One delivered seller order whose buyer may get the "How was your order?" email (reviews v2
 /// phase 5): written when ordering reports the delivery, while the Market's review request mail is
 /// on. The job sends stage 1 about 2 days after `deliveredAt` and stage 2 about 7 days after; each

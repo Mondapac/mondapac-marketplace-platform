@@ -3,6 +3,7 @@ import type { MarketRegistry } from '../../../platform/market-config/market-regi
 import { marketIntlLocale } from '../../../platform/market-config/market-config';
 import type { QuietHours } from '../domain/marketing-mail-limits';
 import type {
+  AutomaticMailSettings,
   CartReminderSettings,
   MailSender,
   NotificationsPolicy,
@@ -79,5 +80,12 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
       reviewsPage: settings.reviewsPage,
       testAccountIds: settings.testAccountIds ?? [],
     };
+  }
+
+  automaticMails(market: MarketContext): AutomaticMailSettings | null {
+    const settings = this.markets.get(market.marketId).notifications?.automaticMails;
+    return settings === undefined
+      ? null
+      : { ...settings, testAccountIds: settings.testAccountIds ?? [] };
   }
 }

@@ -1,3 +1,4 @@
+import { withPanelMessages } from '@mondapac/ui/panel-messages';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -43,4 +44,5 @@ const config: NextConfig = {
   },
 };
 
-export default withNextIntl(config);
+// Numbers inside translated texts follow the one number format (src/format/number.ts).
+export default withNextIntl(withPanelMessages(config));

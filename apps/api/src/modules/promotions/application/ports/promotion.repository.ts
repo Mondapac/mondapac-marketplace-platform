@@ -119,6 +119,12 @@ export interface PromotionRepository {
     market: MarketContext,
     ids: readonly Id<'Promotion'>[],
   ): Promise<readonly PromotionRecord[]>;
+  /** The active promotions with a code, not in a test, that end from `from` until before `to`. */
+  codesEndingBetween(
+    market: MarketContext,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<readonly Id<'Promotion'>[]>;
   /** Newest first. */
   list(market: MarketContext, filter: PromotionFilter): Promise<readonly PromotionRecord[]>;
   /** One page of the admin list with the number of matches; `now` decides what has ended. */

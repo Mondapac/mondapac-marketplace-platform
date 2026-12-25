@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-translator-file-row-version",
+  "area": "content",
+  "title": "Translator file refuses a row whose translation changed after the download",
+  "desc": "The file carries the fingerprint of the English only. If a colleague corrects a translation after the file was made, the translator's untouched cell puts the old text back; for a sensitive text it takes the approved one off the site until it is approved again. The upload page counts such texts (replaced) but does not name them. Fix: an extra column with the version of the translation, and a row whose version moved is refused as a conflict; a file without the column works as today.",
+  "src": "Translation plan 0.6 (Hassan's review)",
+  "date": "2026-12-25",
+  "trig": "before translation plan 1.2, or before outside translators work on a published language",
+  "prio": "متوسط",
+  "status": "موکول"
+}

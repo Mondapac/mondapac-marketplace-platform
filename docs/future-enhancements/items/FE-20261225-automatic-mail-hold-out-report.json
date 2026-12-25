@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-automatic-mail-hold-out-report",
+  "area": "admin",
+  "title": "Orders of mailed and held-out customers",
+  "desc": "Five percent of the customers get no automatic email, to compare with. Their rows are deleted after 30 days, so the comparison must be counted before that, without a list of customers.",
+  "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
+  "date": "2026-12-25",
+  "trig": "before the automatic emails go live",
+  "prio": "متوسط",
+  "status": "موکول"
+}

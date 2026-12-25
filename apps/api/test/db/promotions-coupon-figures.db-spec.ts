@@ -5,6 +5,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { PrismaCouponFiguresReader } from '../../src/modules/promotions/infrastructure/prisma-coupon-figures.reader';
+import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
+import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
+import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-saved-code.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -56,14 +59,17 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
     return answer.value;
   };
 
-  const promotion = async (type: 'BATCH_CODE' | 'CART_CODE' | 'CART_DISCOUNT' = 'BATCH_CODE') => {
+  const promotion = async (
+    type: 'BATCH_CODE' | 'CART_CODE' | 'CART_DISCOUNT' = 'BATCH_CODE',
+    endsAt: Temporal.Instant | null = null,
+  ) => {
     const id = ids.next<'Promotion'>();
     await owner.query(
       `INSERT INTO promotions.promotions (id, market_id, tenant_id, type, status, name, funding,
          combinable, code, starts_at, test_mode, special_campaign, prior_approved, currency,
-         reward_kind, reward_amount_minor, budget_minor, created_by_account_id, created_at, updated_at)
+         reward_kind, reward_amount_minor, budget_minor, created_by_account_id, created_at, updated_at, ends_at)
        VALUES ($1, $2, $3, $4, 'ACTIVE', 'Thanks', 'PLATFORM', true, $5, $6, false, false, false, $7,
-         'FIXED', 500, 100000, $1, $6, $6)`,
+         'FIXED', 500, 100000, $1, $6, $6, $8)`,
       [
         id,
         market.marketId,
@@ -72,6 +78,7 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
         type === 'CART_CODE' ? `T${id.replace(/-/g, '').slice(-12).toUpperCase()}` : null,
         START.toString(),
         currency,
+        endsAt?.toString() ?? null,
       ],
     );
     return id;
@@ -302,5 +309,47 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
       uses: 4,
       amount: 5_590n,
     });
+  });
+
+  it('names the customers whose coupons or added codes end in a window (marketing plan PR 5.4)', async () => {
+    const coupons = new PrismaCouponRepository(db.service);
+    const saved = new PrismaSavedCodeRepository(db.service);
+    const promotions = new PrismaPromotionRepository(db.service);
+    // A time no other test of the file ends anything in.
+    const from = at('2031-06-01T00:00:00Z');
+    const to = at('2031-06-03T00:00:00Z');
+    const inside = at('2031-06-02T00:00:00Z');
+    const open = await promotion();
+    const ending = await promotion('BATCH_CODE', inside);
+    const shared = await promotion('CART_CODE', from);
+    await promotion('CART_DISCOUNT', inside);
+    await promotion('CART_CODE', to);
+    const own = await code(open, { grant: { endsAt: inside } });
+    const ofPromotion = await code(ending, { grant: {} });
+    await code(open, { grant: { endsAt: to } });
+    await code(open, { grant: { endsAt: inside, cancelled: true } });
+    await code(open, { grant: { endsAt: inside, testMode: true } });
+    const adder = ids.next<'Account'>();
+    await run(() =>
+      saved.save(market, {
+        id: ids.next<'SavedCode'>(),
+        customerAccountId: adder,
+        promotionId: shared,
+        code: 'SHARED',
+        codeHash: null,
+        savedAt: START,
+      }),
+    );
+
+    const promotionIds = await run(() => promotions.codesEndingBetween(market, from, to));
+    expect(new Set(promotionIds)).toEqual(new Set([ending, shared]));
+    const owners = (after: Id<'Account'> | null, limit: number) =>
+      run(() => coupons.ownersOfEnding(market, { from, to, promotionIds }, after, limit));
+    const expected = [own.customer, ofPromotion.customer].sort();
+    expect(await owners(null, 10)).toEqual(expected);
+    expect(await owners(null, 1)).toEqual([expected[0]]);
+    expect(await owners(expected[0]!, 10)).toEqual([expected[1]]);
+    expect(await run(() => saved.ownersOf(market, promotionIds, null, 10))).toEqual([adder]);
+    expect(await run(() => saved.ownersOf(market, promotionIds, adder, 10))).toEqual([]);
   });
 });

@@ -23,6 +23,10 @@ import {
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
 import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
+import {
+  AUTOMATIC_TEMPLATES,
+  renderAutomaticMail,
+} from '../src/modules/notifications/domain/automatic-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
 import { brandProposalMail } from '../src/modules/catalog/domain/brand-proposal-mail';
@@ -114,7 +118,9 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
 function notificationSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
   return (Object.keys(TEMPLATE_FAMILY) as TemplateId[])
-    .filter((id) => id !== 'marketing-footer')
+    .filter(
+      (id) => id !== 'marketing-footer' && !(AUTOMATIC_TEMPLATES as readonly string[]).includes(id),
+    )
     .map((id) => {
       const mail = renderTemplate(id, 'en-AU', NOTIFICATION_VALUES);
       const marketing = mail.family === 'marketing';
@@ -129,6 +135,39 @@ function notificationSamples(): Sample[] {
         ...(id.startsWith('review-request') ? { marketingTopic: 'order' as const } : {}),
       };
     });
+}
+
+/** The automatic emails (marketing PR 5.4), with and without the rows that can be left out. */
+function automaticSamples(): Sample[] {
+  const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
+  const shopUrl = 'https://www.mondapac.com.au/';
+  const rewardsUrl = 'https://www.mondapac.com.au/account/rewards';
+  const day = 'Sunday 3 January 2027 at 11:59 pm AEST';
+  const cases = {
+    welcome: ['welcome', { shopUrl }],
+    'welcome-offer': [
+      'welcome-offer',
+      { shopUrl, discount: '$8.00', minimum: '$30.00', cap: null },
+    ],
+    'welcome-offer-capped': [
+      'welcome-offer',
+      { shopUrl, discount: '10%', minimum: null, cap: '$15.00' },
+    ],
+    'coupon-ending': ['coupon-ending', { rewardsUrl, endsAt: day }],
+    'coupons-ending': ['coupons-ending', { rewardsUrl, count: '3', endsAt: day }],
+    'win-back': ['win-back', { shopUrl }],
+  } as const;
+  return Object.entries(cases).map(([name, [id, values]]) => {
+    const mail = renderAutomaticMail(id, 'en-AU', values);
+    return {
+      name: `notifications-${name}`,
+      family: mail.family,
+      subject: mail.subject,
+      text: `${mail.text.replace(/\s+$/u, '')}\n${footer}\n`,
+      listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc',
+      marketingTopic: 'offers',
+    };
+  });
 }
 
 function identitySamples(): Sample[] {
@@ -342,6 +381,7 @@ function campaignSamples(): Sample[] {
 
 const SAMPLES: readonly Sample[] = [
   ...notificationSamples(),
+  ...automaticSamples(),
   ...campaignSamples(),
   ...identitySamples(),
   ...sellerNoticeSamples(),

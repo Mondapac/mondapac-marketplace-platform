@@ -25,6 +25,7 @@ import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryTranslations } from './testing/in-memory-translations';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { ExportTranslations } from './use-cases/export-translations.use-case';
+import { ListTranslationFileParts } from './use-cases/list-translation-file-parts.use-case';
 import { ImportTranslations } from './use-cases/import-translations.use-case';
 import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
@@ -57,11 +58,13 @@ class RecordingAudit implements AuditWriter {
   }
 }
 
-// The translator's file is the site's: no row of a panel goes out in it or comes in with it.
-const PANELS = { admin: { nav: { home: 'Home' } }, seller: { nav: { home: 'Home' } } };
+const NO_PANELS = { admin: {}, seller: {} };
 
-const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: new Map(), panels: PANELS, release });
+const manifestOf = (
+  release: number,
+  site: Record<string, unknown>,
+  panels: Parameters<typeof buildManifest>[0]['panels'] = NO_PANELS,
+): Manifest => buildManifest({ site, identityMail: {}, notifications: new Map(), panels, release });
 
 const SITE = {
   header: {
@@ -253,6 +256,87 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       expect(later.rows.map((row) => row.cells[2])).toEqual(['header.cart']);
     });
 
+    it('makes the file of one kind and area, and names them in the file name and the Read me', async () => {
+      const file = ok(await exportFile({ language: 'fa', kind: 'site', area: 'nav' }));
+      // The audit row says which part left, without the area's name.
+      expect(audit.rows.at(-1)?.after).toMatchObject({ kind: 'site', oneArea: true, part: 1 });
+      expect(file.filename).toBe(
+        `mondapac-translations-fa-${market.marketId}-site-nav-2026-12-06.xlsx`,
+      );
+      const table = await tableOf(file.bytes, 'Persian');
+      expect(table.rows.map((row) => row.cells[2])).toEqual(['nav.back', 'nav.formula']);
+      const readMe = await tableOf(file.bytes, 'Read me');
+      expect(readMe.rows.map((row) => row.cells[0])).toContain('Where: Site · Area: nav');
+      expect(failure(await exportFile({ language: 'fa', kind: 'email', area: 'nav' }))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'area', code: 'value' }],
+      });
+    });
+
+    it.each([
+      [{ kind: 'sms' }, 'kind'],
+      [{ kind: ['site'] }, 'kind'],
+      [{ area: '' }, 'area'],
+      [{ area: ['nav'] }, 'area'],
+      [{ part: 0 }, 'part'],
+      [{ part: '1' }, 'part'],
+      [{ part: 2 }, 'part'],
+    ])('refuses the choice %j', async (choice, path) => {
+      expect(failure(await exportFile({ language: 'fa', ...choice }))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path, code: 'value' }],
+      });
+    });
+
+    it('splits a choice above the row limit into files that each come back', async () => {
+      const bulk = Object.fromEntries(
+        Array.from({ length: 5_002 }, (_, i) => [`k${String(i).padStart(5, '0')}`, `Text ${i}`]),
+      );
+      manifest = manifestOf(101, { ...SITE, bulk });
+      ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+      expect(failure(await exportFile({ language: 'fa', area: 'bulk' }))).toEqual({
+        code: 'batch.too-large',
+        max: 5_000,
+        total: 5_002,
+      });
+      const first = ok(await exportFile({ language: 'fa', area: 'bulk', part: 1 }));
+      const second = ok(await exportFile({ language: 'fa', area: 'bulk', part: 2 }));
+      expect([first.rows, second.rows]).toEqual([5_000, 2]);
+      expect(second.filename).toContain('-bulk-2of2-');
+      const report = ok(
+        await importFile({ language: 'fa', data: asBase64(first.bytes), dryRun: true }),
+      );
+      expect(report).toMatchObject({ rowsRead: 5_000, empty: 5_000, refused: 0 });
+    }, 60_000);
+
+    it('leaves out a text that a cell cannot hold and names it, so the file still comes back', async () => {
+      manifest = manifestOf(101, { ...SITE, long: { story: 'a'.repeat(10_001) } });
+      ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+      const file = ok(await exportFile({ language: 'fa' }));
+      expect(file.rows).toBe(7);
+      const readMe = await tableOf(file.bytes, 'Read me');
+      expect(readMe.rows.some((row) => row.cells[0]?.includes('1. long.story'))).toBe(true);
+      expect(
+        ok(await importFile({ language: 'fa', data: asBase64(file.bytes), dryRun: true })),
+      ).toMatchObject({ rowsRead: 7, refused: 0 });
+    });
+
+    it('counts the texts of every kind and area for the choice of a file', async () => {
+      const parts = (context = admin()) =>
+        new ListTranslationFileParts(gate, deps).execute(context, {});
+      expect(ok(await parts())).toEqual({
+        maxRows: 5_000,
+        parts: [
+          { kind: 'site', area: 'assistant', texts: 1 },
+          { kind: 'site', area: 'footer', texts: 1 },
+          { kind: 'site', area: 'header', texts: 2 },
+          { kind: 'site', area: 'legal', texts: 1 },
+          { kind: 'site', area: 'nav', texts: 2 },
+        ],
+      });
+      expect(failure(await parts(admin('customer')))).toEqual({ code: 'access.denied' });
+    });
+
     it('goes out and comes back in every language, with exactly its plural forms', async () => {
       const defaultLanguage = markets.get(market.marketId).defaultLocale;
       for (const { code, englishName, pluralCategories } of SUPPORTED_LANGUAGES) {
@@ -427,6 +511,26 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       expect(JSON.stringify(report)).not.toContain('<script>');
     });
 
+    it('takes the file of a panel: a new claim word is a warning, and a sensitive text waits', async () => {
+      const admin = {
+        nav: { home: 'Home', back: 'Back' },
+        stores: { delete: 'Delete this store?' },
+      };
+      manifest = manifestOf(101, SITE, { admin, seller: { nav: { home: 'Home' } } });
+      ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+      const made = ok(await exportFile({ language: 'fa', kind: 'admin' }));
+      expect(made.rows).toBe(3);
+      const file = await filled(made.bytes, {
+        'admin-panel.nav.home': 'خانه حلال',
+        'admin-panel.nav.back': 'بازگشت',
+        'admin-panel.stores.delete': 'این فروشگاه حذف شود؟',
+      });
+      for (const dryRun of [true, false]) {
+        const report = ok(await importFile({ language: 'fa', data: asBase64(file), dryRun }));
+        expect(report).toMatchObject({ reviewed: 2, needsApproval: 1, newClaims: 1, refused: 0 });
+      }
+    });
+
     it('refuses an unknown key, a repeated key, and a row without a fingerprint', async () => {
       const file = await filled(await exported(), { 'header.search': 'جستجو' }, (sheet) => {
         sheet.addRow(['99', 'site', 'no.such.key', 'x', '', 'متن', 'abcdef123456', '']);
@@ -441,24 +545,13 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           '',
         ]);
         sheet.addRow(['101', 'site', 'nav.back', '- Back', '', 'بازگشت', '', '']);
-        sheet.addRow([
-          '102',
-          'admin',
-          'admin-panel.nav.home',
-          'Home',
-          '',
-          'خانه',
-          fingerprintOf('Home'),
-          '',
-        ]);
       });
       const report = ok(await importFile({ language: 'fa', data: asBase64(file) }));
-      expect(report).toMatchObject({ reviewed: 1, refused: 4 });
+      expect(report).toMatchObject({ reviewed: 1, refused: 3 });
       expect(report.refusedRows.map((row) => row.code)).toEqual([
         'unknown-key',
         'duplicate-key',
         'incomplete-row',
-        'unknown-key',
       ]);
       expect((await store.find(market, 'fa', 'header.search'))?.text).toBe('جستجو');
     });
@@ -483,6 +576,45 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       const report = ok(await importFile({ language: 'fa', data: asBase64(file), asDraft: true }));
       expect(report).toMatchObject({ drafts: 2, reviewed: 0, needsApproval: 0, asDraft: true });
       expect(ok(await catalogue('fa'))?.messages).toEqual({});
+    });
+
+    it('counts the saved texts it replaces and the ones it confirms, in the check and in the import', async () => {
+      const first = await filled(await exported(), {
+        'header.search': 'جستجو',
+        'nav.back': 'بازگشت',
+      });
+      ok(await importFile({ language: 'fa', data: asBase64(first), asDraft: true }));
+      const second = asBase64(
+        await filled(await exported(), { 'header.search': 'بگرد', 'nav.formula': 'متن' }),
+      );
+      const counts = { reviewed: 3, replaced: 1, confirmed: 1, unchanged: 0 };
+      expect(ok(await importFile({ language: 'fa', data: second, dryRun: true }))).toMatchObject(
+        counts,
+      );
+      expect(ok(await importFile({ language: 'fa', data: second }))).toMatchObject(counts);
+      expect(ok(await importFile({ language: 'fa', data: second }))).toMatchObject({
+        reviewed: 0,
+        replaced: 0,
+        confirmed: 0,
+        unchanged: 3,
+      });
+    });
+
+    it('refuses the row of a text that someone saves while the file is imported', async () => {
+      const data = asBase64(await filled(await exported(), { 'header.search': 'جستجو' }));
+      const findMany = store.findMany.bind(store);
+      store.findMany = async (...args) => {
+        const seen = await findMany(...args);
+        const later = new ImportTranslations(gate, { ...deps, translations: other });
+        ok(await later.execute(admin(), { language: 'fa', data: rival }));
+        return seen;
+      };
+      const other = Object.create(store, { findMany: { value: findMany } }) as typeof store;
+      const rival = asBase64(await filled(await exported(), { 'header.search': 'بگرد' }));
+      const report = ok(await importFile({ language: 'fa', data }));
+      expect(report).toMatchObject({ reviewed: 0, refused: 1 });
+      expect(report.refusedRows[0]?.code).toBe('conflict');
+      expect((await store.find(market, 'fa', 'header.search'))?.text).toBe('بگرد');
     });
 
     it('only checks with dryRun: the same answer, nothing written', async () => {

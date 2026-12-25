@@ -78,6 +78,19 @@ export interface TranslationLanguage {
   readonly percent: number;
 }
 
+/**
+ * The language a page opens with: the one of the address, else the one this admin used last (the
+ * cookie), else the first. A code the Market does not have is passed over.
+ */
+export function languageToOpen(
+  languages: readonly [TranslationLanguage, ...TranslationLanguage[]],
+  asked: string | string[] | undefined,
+  remembered: string | undefined,
+): TranslationLanguage {
+  const known = (code: string | undefined) => languages.find((language) => language.code === code);
+  return known(Array.isArray(asked) ? asked[0] : asked) ?? known(remembered) ?? languages[0];
+}
+
 /** What a save or an approve answers for one key. */
 export interface TranslationKeyAnswer {
   readonly row: {

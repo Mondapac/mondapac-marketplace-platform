@@ -53,7 +53,6 @@ import {
 } from '../application/ports/business-identifier-scheme';
 import {
   BUSINESS_REGISTER_LOOKUPS,
-  type BusinessRegisterLookup,
   type BusinessRegisterLookups,
 } from '../application/ports/business-register-lookup';
 import { IDENTIFIER_INDEX, type IdentifierIndex } from '../application/ports/identifier-index';
@@ -273,8 +272,12 @@ import { PrismaStoreProfileRepository } from './prisma-store-profile.repository'
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
 import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
-import { FAKE_REGISTER_ADAPTER, FakeRegisterLookup } from './register-lookups/fake';
-import { MarketConfigRegisterLookups, availableRegisterAdapterCodes } from './register-lookups';
+import {
+  MarketConfigRegisterLookups,
+  availableRegisterAdapterCodes,
+  registerAccessKeyed,
+  registerAdaptersOf,
+} from './register-lookups';
 import { IdentityRegisteredSellers } from './identity-registered-sellers';
 import { DirectoryServiceAreas, MarketConfigSellerFormats } from './market-config-seller-formats';
 import { MarketConfigSellerPolicy } from './market-config-seller-policy';
@@ -478,21 +481,20 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: REGISTER_LOOKUP_POLICY,
     inject: [MarketRegistry, APP_CONFIG],
     useFactory: (markets: MarketRegistry, config: AppConfig): RegisterLookupPolicy =>
-      new MarketConfigRegisterLookupPolicy(markets, availableRegisterAdapterCodes(config)),
+      new MarketConfigRegisterLookupPolicy(
+        markets,
+        availableRegisterAdapterCodes(config),
+        registerAccessKeyed(config),
+      ),
   },
   {
     // The adapters of this environment: the `fake` only where a development or test start is
-    // explicit (it answers from a table and refuses production); the register's own adapter
-    // joins in slice 4b.
+    // explicit (it answers from a table and refuses production); `abr` with the access keys of
+    // the Markets that have one (slice 4b).
     provide: BUSINESS_REGISTER_LOOKUPS,
     inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG],
-    useFactory: (policy: RegisterLookupPolicy, config: AppConfig): BusinessRegisterLookups => {
-      const adapters = new Map<string, BusinessRegisterLookup>();
-      if (availableRegisterAdapterCodes(config).has(FAKE_REGISTER_ADAPTER)) {
-        adapters.set(FAKE_REGISTER_ADAPTER, new FakeRegisterLookup());
-      }
-      return new MarketConfigRegisterLookups(policy, adapters);
-    },
+    useFactory: (policy: RegisterLookupPolicy, config: AppConfig): BusinessRegisterLookups =>
+      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config)),
   },
   {
     provide: REGISTERED_SELLER_SOURCE,
