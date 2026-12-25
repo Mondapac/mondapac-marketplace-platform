@@ -48,8 +48,9 @@ const toEntry = (row: Row): LedgerReportEntry => ({
   sellerId: row.sellerId as Id<'Seller'>,
   kind: row.kind as LedgerReportKind,
   amount: row.amount,
-  // A cashback row never has a base; a commission row always has one (CHECK).
-  baseAmount: row.kind === 'commission' || row.kind === 'refund-commission' ? row.baseAmount : null,
+  // As stored: the commission kinds and their tax kinds always have a base, a cashback row
+  // never has one (CHECK).
+  baseAmount: row.baseAmount,
   currency: row.currency,
   occurredAt: Temporal.Instant.fromEpochMilliseconds(row.occurredAt.getTime()),
 });

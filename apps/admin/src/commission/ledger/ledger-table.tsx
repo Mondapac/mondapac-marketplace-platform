@@ -27,6 +27,9 @@ const TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
   'dispute-debit': 'critical',
   'dispute-reinstate': 'success',
   'cashback-seller': 'attention',
+  'refund-cashback-seller': 'info',
+  'commission-tax': 'attention',
+  'refund-commission-tax': 'info',
 };
 
 /** An id as a short code; the full id is the tooltip and what a copy takes. */

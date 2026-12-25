@@ -755,8 +755,9 @@ still answers.
   (`commission-payouts/contracts/commission-payouts-reporting.facade.ts`), rule `system`, not over
   HTTP, read only: `ledgerReportEntries` (the rows of at most 100 seller orders) and
   `ledgerEntriesRecorded` (rows recorded in a window, keyset by entry id, at most 500). Only the
-  kinds `commission`, `refund-commission`, `cashback-seller` and `refund-cashback-seller`, and only
-  ids and money: entry, seller order, seller, kind, amount, commission base, currency, occurred at.
+  kinds `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
+  `commission-tax` and `refund-commission-tax` (ADR-0073, tax section PR 3.3; no row exists yet), and only
+  ids and money: entry, seller order, seller, kind, amount, base, currency, occurred at.
   No order, line, rate, source (refund, credit), customer or name.
 - Worker: `commission-payouts.ledger-recorded.v1` (subscriber `reporting.ledger-recorded`, inbox)
   hands the posting's seller order to `reporting.record-ledger-facts`, which reads every reportable
@@ -781,7 +782,8 @@ still answers.
   the commission of a seller's net earnings.
 - Seller net earnings (`reporting.view-seller-net-earnings`, key `commission-payouts.earnings.view`,
   the session's seller only, allowed while not approved like its ledger): commission base of the
-  range's goods − base of its seller-borne refunds − net commission − net seller cashback. A refund
+  range's goods − base of its seller-borne refunds − net commission − net seller cashback − net tax on
+  the commission. A refund
   the platform bears takes nothing from the seller, so it is not in it; delivery fees are not
   goods and are left out. The base uses the ledger's provisional GST until the tax module gives each
   line's tax, so it can differ slightly from GMV without GST of the sales rollups.
@@ -804,6 +806,9 @@ still answers.
   answer only the flag. The readiness checks the `commission` rows only: `refund-commission` and
   the cashback kinds are trusted to travel with them (same ledger table, same event, same
   backfill), so a lost refund or cashback row is not detected by it (the reconcile, FE-170, would).
+- Tax on the commission (ADR-0073 decision 7): never Mondapac's income. Net revenue reads `commission` and
+  `refund-commission` by name (`facade-order-net-revenue-sources.ts`, `prisma-order-net-revenue-store.ts`),
+  and the readiness counts `commission` rows only, so neither moves when a tax row arrives.
 - Indexes and growth (Mojtaba, PR 4 review): the backfill pages commission-payouts' ledger by
   `(market_id, id)`; that ledger has no such index today, so its next migration (in its own module)
   should add `(market_id, id)` before the history grows. `reporting.ledger_entries` needs no

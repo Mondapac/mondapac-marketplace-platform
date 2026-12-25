@@ -10,6 +10,7 @@ import type {
 import { InMemoryTranslations } from '../../src/modules/languages/application/testing/in-memory-translations';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
 import { SYNC_BATCH_KEYS } from '../../src/modules/languages/application/translations-flow';
+import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import {
   KEY_KINDS,
@@ -563,6 +564,8 @@ export function describeTranslationListAtSize(): void {
           unitOfWork: db.unitOfWork,
           translations,
           manifest: { current: () => manifest },
+          defaults: new ConfigMarketDefaultLanguage(markets),
+          audit: { record: () => Promise.resolve() },
           clock,
           ids,
         }) as unknown as TranslationsDependencies;

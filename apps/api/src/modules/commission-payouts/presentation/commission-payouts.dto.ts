@@ -67,9 +67,18 @@ class LedgerTotalsBody {
   })
   sellerCashback!: string;
   @ApiProperty({
+    description: 'Minor units; the tax on the platform commission. 0 while none is charged.',
+  })
+  commissionTax!: string;
+  @ApiProperty({
+    description: 'Minor units; tax on the commission returned to the seller on refunds.',
+  })
+  refundedCommissionTax!: string;
+  @ApiProperty({
     description:
       'Minor units, may be negative: sales + shipping − commission − refunded sales − refunded ' +
-      'shipping + refunded commission − dispute debits + dispute reinstated − seller cashback.',
+      'shipping + refunded commission − dispute debits + dispute reinstated − seller cashback − ' +
+      'commission tax + refunded commission tax.',
   })
   balance!: string;
 }
@@ -85,14 +94,16 @@ class LedgerEntryBody {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'Commission and refund-commission only.',
+    description:
+      'Commission and refund-commission: the commission rate. Commission-tax and ' +
+      'refund-commission-tax: the tax rate. Null on every other kind.',
   })
   rateBps!: number | null;
   @ApiProperty({
     nullable: true,
     type: String,
     description:
-      'Commission and refund-commission only: the line amount without GST (for a reversal, the part reversed), in minor units.',
+      'Commission and refund-commission: the line amount without GST (for a reversal, the part reversed). Commission-tax and refund-commission-tax: the commission the tax applies to. In minor units; null on every other kind.',
   })
   baseAmount!: string | null;
   @ApiProperty({
@@ -107,7 +118,7 @@ class LedgerEntryBody {
     nullable: true,
     type: String,
     description:
-      'The refund (or dispute) a reversal row comes from; null for sale, shipping and commission.',
+      'The refund (or dispute) a reversal row comes from; null for sale, shipping, commission and commission-tax.',
   })
   sourceId!: string | null;
   @ApiProperty({ format: 'date-time' }) occurredAt!: string;
@@ -153,6 +164,8 @@ export const ledgerBody = (view: LedgerView): LedgerBody => ({
     disputeDebits: view.totals.disputeDebits.toString(),
     disputeReinstated: view.totals.disputeReinstated.toString(),
     sellerCashback: view.totals.sellerCashback.toString(),
+    commissionTax: view.totals.commissionTax.toString(),
+    refundedCommissionTax: view.totals.refundedCommissionTax.toString(),
     balance: view.totals.balance.toString(),
   },
   entries: view.entries.map((entry) => ({

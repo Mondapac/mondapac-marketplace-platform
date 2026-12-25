@@ -8,16 +8,20 @@ export const MAX_LEDGER_REPORT_PAGE = 500;
 
 /**
  * The ledger kinds reporting reads (dashboards v2, phase 1): the platform's commission and what a
- * refund gave back of it, and the cashback a seller funds and what a refund returned of it. The
+ * refund gave back of it, the cashback a seller funds and what a refund returned of it, and the tax
+ * on the commission and what a refund gave back of that (ADR-0073; no row of them exists yet). The
  * sale kind is not read; the shipping kinds only as {@link DeliveryCredit}, and `refund-sale` and
- * the dispute kinds only as {@link LedgerNetRevenueEntry}. Reporting's readiness check and nightly
- * match compare exactly this list, so a kind is not added here.
+ * the dispute kinds only as {@link LedgerNetRevenueEntry}. Reporting records exactly
+ * this list, so a kind joins it only together with reporting's own list, its CHECKs and its figures.
+ * Its readiness check looks at the `commission` rows alone.
  */
 export const LEDGER_REPORT_KINDS = [
   'commission',
   'refund-commission',
   'cashback-seller',
   'refund-cashback-seller',
+  'commission-tax',
+  'refund-commission-tax',
 ] as const;
 export type LedgerReportKind = (typeof LEDGER_REPORT_KINDS)[number];
 
@@ -27,7 +31,8 @@ export type LedgerReportFailure = AccessDenied | { readonly code: 'validation.fa
  * One ledger row as reporting records it. Ids and money only: no order, line, rate, source,
  * customer or name. `amount` is never negative, the kind gives the direction, exactly as stored.
  * `baseAmount` is the commission base (goods without GST) of a `commission` or `refund-commission`
- * row, null for the cashback kinds. `occurredAt` is when the fact happened (the payment, the
+ * row, the commission a `commission-tax` or `refund-commission-tax` row applies to, and null for the
+ * cashback kinds. `occurredAt` is when the fact happened (the payment, the
  * refund, the wallet credit or its return).
  */
 export interface LedgerReportEntry {
