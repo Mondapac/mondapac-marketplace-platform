@@ -6,6 +6,7 @@ import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
   EMPTY_PLAN,
+  hasNewClaim,
   judgeSave,
   keyFacts,
   MAX_PAGE_KEYS_READ,
@@ -16,6 +17,7 @@ import {
   PAGE_KEY_PREFIX,
   planKeySync,
   planPageSync,
+  SITE_KINDS,
   TRANSLATION_LIST_STATUSES,
   type KeyKind,
   type KeySyncPlan,
@@ -111,6 +113,8 @@ export interface TranslationRowView {
   readonly mine: boolean;
   /** Needs a second person and the asking admin did not write it. */
   readonly approvableByYou: boolean;
+  /** A panel text with a claim word that its English does not have (a warning, not a refusal). */
+  readonly newClaim: boolean;
 }
 
 function rowOf(
@@ -131,6 +135,7 @@ function rowOf(
     mine: row !== undefined && row.authorAccountId === adminId,
     approvableByYou:
       row !== undefined && row.status === 'needs-approval' && row.authorAccountId !== adminId,
+    newClaim: hasNewClaim({ kind: key.kind, english: key.english, text: row?.text ?? null }),
   };
 }
 
@@ -166,6 +171,7 @@ export async function writeText(
   }
   const judged = judgeSave({
     key: key.key,
+    kind: key.kind,
     english: key.english,
     text: request.text,
     pluralCategories: target.plurals,
@@ -317,6 +323,7 @@ export async function approveTranslation(
     // The checks run again: the claim lists or the English rules may have moved since the save.
     const judged = judgeSave({
       key: key.key,
+      kind: key.kind,
       english: key.english,
       text: existing.text,
       pluralCategories: target.plurals,
@@ -498,6 +505,7 @@ export async function listTranslations(
         language: entry.code,
         rows: listed.rows.map(({ updatedAtMs, ...row }) => ({
           ...row,
+          newClaim: hasNewClaim(row),
           updatedAt:
             updatedAtMs === null ? null : Temporal.Instant.fromEpochMilliseconds(updatedAtMs),
         })),
@@ -514,7 +522,7 @@ export async function listTranslations(
 
 export interface LanguageCoverageView {
   readonly language: string;
-  /** Active keys. */
+  /** Active keys of the site, its mails and its pages; the texts of the panels are not counted. */
   readonly total: number;
   readonly counts: StatusCounts;
   /** Whole percent of the active keys that are Reviewed (100 only when every key is). */
@@ -533,7 +541,10 @@ export async function viewTranslationCoverage(
       const added = (await deps.languages.list(context.market)).filter(
         (row) => row.language !== defaultLanguage,
       );
-      const { activeKeys, byLanguage } = await deps.translations.coverage(context.market);
+      const { activeKeys, byLanguage } = await deps.translations.coverage(
+        context.market,
+        SITE_KINDS,
+      );
       const views = added.map(({ language }): LanguageCoverageView => {
         const counts = emptyCounts();
         for (const [status, count] of byLanguage.get(language) ?? []) counts[status] = count;

@@ -7,11 +7,13 @@ import {
   type ManifestKey,
 } from '@mondapac/translation-kit';
 import type { TranslationProblem } from '@mondapac/translation-kit';
+import { isSensitivePanelKey } from './panel-sensitive';
 
 // The rules of the translation store (ADR-0057 decisions 8 and 9; language module design 6.1 and
 // 6.2). Pure: no I/O. A translator saves a text; if the automatic checks pass it is `reviewed` at
-// once and reaches buyers. Only sensitive texts (a claim word, or a legal page) wait for a second
-// person. A text whose English changed, or whose key left the code, stops reaching buyers.
+// once and reaches its readers. Only sensitive texts (a claim word, or a legal page; in the panels
+// the list of `panel-sensitive.ts`) wait for a second person. A text whose English changed, or whose
+// key left the code, stops being shown.
 
 /**
  * `draft`: saved as work in progress, never shown. `reviewed`: shown to buyers. `needs-approval`:
@@ -34,8 +36,17 @@ export const TRANSLATION_LIST_STATUSES: readonly TranslationListStatus[] = [
   ...TRANSLATION_STATUSES,
 ];
 
-/** The kinds a buyer's catalogue, and its staff preview, hold. Page texts are served with their page. */
+/**
+ * The kinds a buyer's catalogue, and its staff preview, hold. Page texts are served with their page;
+ * panel texts are private and must never be named here.
+ */
 export const CATALOGUE_KINDS: readonly KeyKind[] = ['site', 'email'];
+
+/**
+ * The kinds that together are the site in a language: what its publish gate, its coverage and its
+ * translator file are about. A read that means "the site" names these; panel texts are not among them.
+ */
+export const SITE_KINDS: readonly KeyKind[] = ['site', 'email', 'page'];
 
 export type KeyState = 'active' | 'obsolete';
 
@@ -43,10 +54,13 @@ export type KeyState = 'active' | 'obsolete';
  * What a key translates: `site` and `email` texts come from the code (the release manifest);
  * `page` texts are the published words of a storefront information page (help, about, the legal
  * pages), synced by storefront when the page is published. A release sync never touches a `page`
- * key, and a page sync never touches a code key.
+ * key, and a page sync never touches a code key. `admin` and `seller` texts are those of the two
+ * panels (ADR-0068 decision 3), from the release manifest too.
  */
-export const KEY_KINDS = ['site', 'email', 'page'] as const;
+export const KEY_KINDS = ['site', 'email', 'page', 'admin', 'seller'] as const;
 export type KeyKind = (typeof KEY_KINDS)[number];
+
+export const isPanelKind = (kind: KeyKind): boolean => kind === 'admin' || kind === 'seller';
 
 /**
  * The key prefixes a page text may use: `page.<page>.` and, for a legal page, `legal.<page>.`;
@@ -110,6 +124,7 @@ export interface SaveJudgement {
 
 export interface SaveInput {
   readonly key: string;
+  readonly kind: KeyKind;
   readonly english: string;
   readonly text: string;
   /** The language's CLDR cardinal plural categories. */
@@ -122,7 +137,8 @@ export interface SaveInput {
  * Whether a text may be saved, and in which status. The ICU and character checks come first, then
  * the claim check (it runs on every translation and fails closed, design 6.1): a claim word the
  * English does not have refuses the save; a claim word that the English has, or a legal key, makes
- * the row sensitive.
+ * the row sensitive. In a panel (ADR-0068 decision 6) such a new claim word is a warning
+ * ({@link hasNewClaim}), not a refusal, and the key decides whether the row is sensitive.
  */
 export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly SaveProblem[]> {
   const problems: SaveProblem[] = [
@@ -136,13 +152,34 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   } catch {
     return err([...problems, { code: 'claim.check-unavailable' }]);
   }
-  if (!inEnglish && inText) problems.push({ code: 'claim.new-claim' });
+  const panel = isPanelKind(input.kind);
+  if (!panel && !inEnglish && inText) problems.push({ code: 'claim.new-claim' });
   if (problems.length > 0) return err(problems);
-  const sensitive = isLegalKey(input.key) || inEnglish || inText;
+  const sensitive = panel
+    ? isSensitivePanelKey(input.key)
+    : isLegalKey(input.key) || inEnglish || inText;
   return ok({
     status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
     sensitive,
   });
+}
+
+/**
+ * The warning of a panel text whose translation holds a claim word that its English does not: it is
+ * shown to the person who reads the row, and the row is never approved in bulk. True as well when
+ * the check cannot run. Always false for the other kinds, where such a text is never saved.
+ */
+export function hasNewClaim(row: {
+  readonly kind: KeyKind;
+  readonly english: string;
+  readonly text: string | null;
+}): boolean {
+  if (!isPanelKind(row.kind) || row.text === null) return false;
+  try {
+    return hasClaimWord(row.text) && !hasClaimWord(row.english);
+  } catch {
+    return true;
+  }
 }
 
 /** A key as the catalogue holds it, for planning a sync. */

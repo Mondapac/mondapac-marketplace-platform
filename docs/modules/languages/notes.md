@@ -364,13 +364,13 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
   the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
   Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
-  one stays private until it is added there; `coverage` counts every kind, but the publish gate
-  (`evaluateGate`) counts only `site` and `email`, so a new kind needs its own check there or a language
-  can be published without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
+  one stays private until it is added there; `SITE_KINDS` lists those that count as the site (publish
+  gate, coverage, translator file), and the publish gate (`evaluateGate`) checks only `site` and
+  `email` texts, so a new kind of the site needs its own check there or a language can be published
+  without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
   `packages/translation-kit/src/manifest.ts`, and one that does not must be left out of `planKeySync`,
   as `page` is, or the next release turns it obsolete, and needs a sync of its own (`planPageSync` handles
-  only `page`);
-  and the relay's shape of `area` takes no capital letter, which some panel areas have.
+  only `page`).
 - **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
   the text was judged against. A sync waits for it, and a save that comes after a sync answers
   `translations.conflict`, so no text stays Reviewed for English that is gone.
@@ -397,3 +397,39 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - **Rollback**: old code runs on the new columns; run `down.sql` only after every node is old. If a release
   is withdrawn while its sync is half done, the texts it already moved stay Changed (buyers read
   English) and the release before cannot move them back: go forward with a newer release.
+
+## Panel texts in the key list (translation plan 0.2, ADR-0068 decisions 3 and 6)
+- **Two more kinds, `admin` and `seller`:** every text of `apps/admin/messages/en.json` and
+  `apps/seller/messages/en.json` is a key of the release manifest, about 34,100 beside the site's 3,000.
+  No panel reads them yet: that is 1.2 to 1.4. The panels stay English and look as before.
+- **Key prefix `admin-panel.` and `seller-panel.`** (`PANEL_KEY_PREFIX`). The panels and the site share
+  names, and a key is one key in the store. The plan said `admin.` and `seller.`, but the site has 74 keys
+  of its own that start with `seller.`, so a key could not say where it belongs. `buildManifest` refuses
+  a site or mail key under a panel prefix, and the CHECK `translation_keys_panel_prefix_check` ties the
+  prefix to the kind in the database. `areaOf` answers the segment after the prefix.
+- **Lists.** Panel messages hold lists; the site's may not. `flattenPanelMessages` names an item by its
+  place (`help.steps.0`); `panelMessages(panel, english, texts)` is the way back, for 1.2 to 1.4. It
+  walks the English tree, so a text without a translation stays English and an object with number names
+  stays an object. The outermost list is one unit: when one text in it has no translation, or the
+  translations hold an item the English does not have, the whole list stays English. Pass only texts
+  that may be shown.
+- **Private.** Panel texts are left out by kind of the public catalogue and the staff preview
+  (`CATALOGUE_KINDS`), and of the publish gate, the legal sign-off, the coverage and the translator file
+  (`SITE_KINDS`; `keys`, `ofLanguage` and `coverage` take the kinds, so a new caller has to choose). The
+  Translations page shows every kind. Its "Site 87% done" is the site alone; the texts left count all
+  kinds. The file of a panel comes with 0.6: until then an import refuses a panel key as `unknown-key`.
+- **Which panel texts need a second person** is a list, not the claim-word rule:
+  `domain/panel-sensitive.ts`, with key prefixes for seller declarations, certificate decisions and
+  money, and one rule for every text about deleting or removing, so new dialogs are covered by
+  themselves. About one text in thirteen. The owner of the project decides what is on it: adding is free, taking away
+  needs the owner's word. A renamed section fails `panel-sensitive.spec.ts` until its prefix follows.
+- **A new claim word in a panel is a warning**, not a refusal (`hasNewClaim`, `newClaim` in the list and
+  in the answer of a save): the status column says so and the bulk Approve leaves the row out. If the
+  claim check cannot run, the save is refused as before. The site, mails and pages keep the refusal.
+- A saved panel text also moves the language's catalogue version, so the site reads an unchanged
+  catalogue once more. 1.2 makes the version one per surface.
+- **Deploy**: migration `20261225191000`, then API and worker, then the sync job at the worker's start adds the
+  keys (about 15 s per Market). Translate no panel text before the last old node is gone: a node of before 0.3
+  leaves only pages out of the public catalogue.
+- **Rollback**: the release before runs on these rows and leaves them as they are. `down.sql` fails while a panel
+  key exists, because no key is ever deleted.

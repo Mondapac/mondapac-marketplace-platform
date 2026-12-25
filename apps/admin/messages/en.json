@@ -33370,7 +33370,7 @@
       "turned-off": "Turned off"
     },
     "summary": {
-      "done": "{percent}% done",
+      "done": "Site {percent}% done",
       "left": "{count, plural, one {# unique text left} other {# unique texts left}}",
       "waiting": "{count, plural, one {# needs second approval} other {# need second approval}}"
     },
@@ -33380,7 +33380,8 @@
       "reviewed": "Done",
       "needs-approval": "Needs second approval",
       "changed": "English changed",
-      "obsolete": "No longer used"
+      "obsolete": "No longer used",
+      "new-claim": "New claim word: the English has none"
     },
     "cell": {
       "click": "Click to translate",
@@ -33394,7 +33395,7 @@
       "conflict": "Someone saved this text first. Reload the page to see their version.",
       "own-text": "You wrote this text. A second person has to approve it.",
       "not-awaiting": "This text is not waiting for approval any more. Reload the page.",
-      "key-not-found": "This text is not used on the site any more. Reload the page.",
+      "key-not-found": "This text is not used any more. Reload the page.",
       "language-gone": "This language is no longer in the Market. Reload the page.",
       "invalid": "The request was refused. Reload the page and try again.",
       "throttled": "Too many attempts. Wait a moment and try again.",
@@ -33422,6 +33423,9 @@
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
       "body": "{count, plural, one {This text} other {These texts}} hold a claim word or legal wording and {count, plural, one {was} other {were}} written by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
+      "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
+      "left-out": "{count, plural, one {# text with a new claim word was} other {# texts with a new claim word were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",
       "none": "None of the chosen texts waits for your approval. Texts you wrote yourself need a second person.",
       "confirm": "{count, plural, one {Approve # text} other {Approve # texts}}",
       "working": "Approving…",
@@ -33456,7 +33460,9 @@
         "kind": {
           "site": "Site",
           "email": "Emails",
-          "page": "Pages"
+          "page": "Pages",
+          "admin": "Admin panel",
+          "seller": "Seller panel"
         }
       },
       "sort": {

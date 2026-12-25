@@ -14,6 +14,7 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { useRow, type RowStore } from './row-store.ts';
 import { TranslationCell } from './translation-cell.tsx';
 import {
+  isPanelKind,
   placeOf,
   TRANSLATIONS_PATH,
   TRANSLATIONS_SAVED_KEY,
@@ -36,22 +37,35 @@ const TONE: Readonly<Record<TranslationStatus, 'neutral' | 'success' | 'attentio
 export type TranslationDialog = {
   readonly kind: 'approve';
   readonly rows: readonly TranslationRow[];
+  /** Chosen rows with a new claim word: a bulk approval leaves them out. */
+  readonly leftOut: number;
 };
 
 function StatusBadge({ row, store }: { readonly row: TranslationRow; readonly store: RowStore }) {
   const t = useTranslations('translations.status');
   const current = useRow(store, row);
-  return <Badge tone={TONE[current.status]}>{t(current.status)}</Badge>;
+  const badge = <Badge tone={TONE[current.status]}>{t(current.status)}</Badge>;
+  if (!current.newClaim) return badge;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      {badge}
+      <span className="text-sm text-attention-fg">{t('new-claim')}</span>
+    </span>
+  );
 }
 
 function PlaceCell({ row }: { readonly row: TranslationRow }) {
   const t = useTranslations('translations.list');
   const first = row.keys[0]?.key ?? row.id;
   const place = placeOf(first);
+  const panel = isPanelKind(row.kind) ? (
+    <span className="text-sm text-fg-muted">{t(`filter.kind.${row.kind}`)}</span>
+  ) : null;
   if (row.areas.length > 1) {
     return (
       <span className="flex min-w-0 flex-col">
         <span className="font-semibold">{t('many-areas')}</span>
+        {panel}
         <span className="text-sm text-fg-muted">{t('keys-count', { count: row.keys.length })}</span>
       </span>
     );
@@ -61,6 +75,7 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
       <span className="font-semibold wrap-anywhere">
         {place.where === '' ? place.area : `${place.area} · ${place.where}`}
       </span>
+      {panel}
       {row.keys.length > 1 ? (
         <span className="text-sm text-fg-muted">{t('keys-count', { count: row.keys.length })}</span>
       ) : null}
@@ -71,7 +86,8 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
 /**
  * The translations of one language as a super list (design 6.3): a view per task with its count,
  * search, the area, Where, status, claim-word and placeholder filters, sort, column picker, saved
- * personal and shared filters, row selection with the bulk Approve, export (CSV and XLSX), page numbers or
+ * personal and shared filters, row selection with the bulk Approve (a panel text with a new claim word
+ * is approved one by one), export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone cards. The
  * translation is edited in its own cell; the page owns the dialogs.
  */
@@ -93,7 +109,7 @@ export function TranslationsList({
   dialogs,
 }: {
   readonly language: TranslationLanguage;
-  /** The areas of the site and mails, for the Area filter. */
+  /** The areas of the site, the mails, the pages and the panels, for the Area filter. */
   readonly areas: readonly string[];
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -124,7 +140,7 @@ export function TranslationsList({
         items.push({
           id: 'approve',
           label: tl('actions.approve'),
-          onSelect: () => onOpen({ kind: 'approve', rows: [row] }),
+          onSelect: () => onOpen({ kind: 'approve', rows: [row], leftOut: 0 }),
         });
       }
       items.push({
@@ -259,7 +275,12 @@ export function TranslationsList({
                   const current = store.get(row.id);
                   return current === undefined ? row.approvableByYou : current.approvableByYou;
                 });
-                onOpen({ kind: 'approve', rows: waiting });
+                const plain = waiting.filter((row) => !(store.get(row.id) ?? row).newClaim);
+                onOpen({
+                  kind: 'approve',
+                  rows: plain,
+                  leftOut: waiting.length - plain.length,
+                });
               },
             },
           ]

@@ -21,6 +21,7 @@ import {
 } from '../../../platform/list-query';
 import { supportedLanguage } from '../domain/supported-languages';
 import {
+  hasNewClaim,
   KEY_KINDS,
   TRANSLATION_LIST_STATUSES,
   type KeyKind,
@@ -168,6 +169,8 @@ export interface TranslationGroupRowView {
   readonly updatedAtMs: number | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
+  /** A panel text with a claim word that its English does not have: shown as a warning. */
+  readonly newClaim: boolean;
 }
 
 export type TranslationGroupPage = ListPage<TranslationGroupRowView> & {
@@ -196,6 +199,7 @@ function rowView(group: TranslationGroup): TranslationGroupRowView {
     updatedAtMs: group.updatedAtMs,
     mine: group.mine,
     approvableByYou: group.approvableByYou,
+    newClaim: hasNewClaim(group),
   };
 }
 
@@ -282,7 +286,7 @@ export interface TranslatableLanguageView {
   readonly nativeName: string;
   readonly direction: 'ltr' | 'rtl';
   readonly state: 'draft' | 'published' | 'turned-off';
-  /** Whole percent of the active keys that are Reviewed. */
+  /** Whole percent of the active keys of the site, its mails and its pages that are Reviewed. */
   readonly percent: number;
 }
 

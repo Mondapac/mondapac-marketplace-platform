@@ -1,0 +1,140 @@
+import { PANEL_KEY_PREFIX, panelOfKey, type Panel } from '@mondapac/translation-kit';
+
+// Which panel texts need a second person (ADR-0068 decision 6, approved by the owner on
+// 25 Dec 2026). A panel is read by sellers and admins, not by a buyer who relies on a claim, so the
+// claim-word rule of the site does not decide it. This list does: seller declarations, certificate
+// decisions, money, and every text about deleting or removing.
+//
+// OWNER NOTE. The owner of the project decides what is on this list. Adding a prefix is always
+// allowed. Taking one away, or making one narrower, needs the owner's word first, because texts
+// under it are then shown after one person's work. A new page that states a promise of a seller,
+// decides about a certificate or moves money adds its prefix here in the same pull request.
+//
+// A change here counts from the next save of a text: rows saved before keep the mark they have.
+
+/** Prefixes of the keys inside a panel's message file, by the reason they are sensitive. */
+export const PANEL_SENSITIVE_PREFIXES: Readonly<
+  Record<Panel, Readonly<Record<'declarations' | 'certificates' | 'money', readonly string[]>>>
+> = {
+  seller: {
+    declarations: [
+      'sellers.submit.',
+      'certification.form.claim',
+      'certification.form.correct',
+      'certification.form.declaration.',
+      'catalog.badges.',
+      'catalog.offer.attest',
+      'catalog.offer.not-attested',
+      'catalog.offer-edit.attestation',
+      'store-settings.handled-allergens.',
+    ],
+    certificates: [
+      'certification.add.',
+      'certification.approved.',
+      'certification.changes.',
+      'certification.declined.',
+      'certification.edit-warning.',
+      'certification.expired',
+      'certification.expiring.',
+      'certification.form.requirements',
+      'certification.history.',
+      'certification.issuer-not-recognised.',
+      'certification.renewal-',
+    ],
+    money: [
+      'campaigns.dialog.',
+      'campaigns.terms.',
+      'customers.perks.cashback.',
+      'customers.perks.commission.',
+      'disputes.',
+      'earnings.',
+      'orders.reject.',
+      'orders.unavailable.',
+      'payout.',
+      'payouts.held.',
+      'payouts.history.',
+      'payouts.next.',
+    ],
+  },
+  admin: {
+    declarations: ['offer-review.decide.checklist.'],
+    certificates: [
+      'catalog.productForm.certs.',
+      'certificates.issuers.activate.',
+      'certificates.issuers.close.',
+      'certificates.issuers.derecognise.',
+      'certificates.issuers.expert.',
+      'certificates.issuers.proposal.',
+      'certificates.issuers.reactivate.',
+      'certificates.requests.answer.',
+      'certificates.review.check',
+      'certificates.review.confirmation.',
+      'certificates.review.decision.',
+      'certificates.review.outcome.',
+      'certificates.review.reason.',
+      'certificates.types.conditions.',
+      'certificates.types.creation.',
+      'certificates.types.deactivate.',
+      'certificates.types.policy.',
+      'certificates.types.proposal.',
+      'certificates.types.reactivate.',
+      'certificates.types.revise.',
+      'certificates.types.self.',
+    ],
+    money: [
+      'buyer-referral.panel.',
+      'commission.confirm-line',
+      'commission.reset',
+      'coupons.bulk-cancel.',
+      'coupons.cancel.',
+      'coupons.give.',
+      'coupons.pending.',
+      'delivery-costs.invoices.check.confirm.',
+      'delivery-costs.invoices.lines.ask.',
+      'disputes.decision.',
+      'disputes.part.',
+      'disputes.review.',
+      'orders.actions.',
+      'payouts.account.',
+      'payouts.approval.',
+      'payouts.approve',
+      'payouts.outcome.',
+      'payouts.seller.holds.place',
+      'payouts.seller.holds.release',
+      'payouts.seller.holds.scope.',
+      'payouts.seller.terms.',
+      'payouts.why.',
+      'pricing.holds.dialog.',
+      'promotions.dialog.',
+      'refund-limits.',
+      'system-requests.decide.',
+      'tax.',
+      'wallet.credit.',
+      'wallet.list.approve',
+      'wallet.list.reject',
+      'wallet.meaning.',
+      'wallet.reason.',
+      'wallet.result.',
+      'wallet.settings.',
+    ],
+  },
+};
+
+/** A filter taken off a list deletes nothing. */
+const LIST_CHROME = /(?:^|\.)(?:chip-remove|filter\.remove)$/u;
+
+/**
+ * A text about deleting or removing something, on any page: a name in the key holds the word. This
+ * is a rule and not a list, so the dialogs of a new page are covered from their first day.
+ */
+const DELETES = /(?:^|[.-])(?:delete|remove|retire|revoke|void)(?=[.-]|$)/u;
+
+/** Whether a panel text needs a second person. False for a key that belongs to no panel. */
+export function isSensitivePanelKey(catalogueKey: string): boolean {
+  const panel = panelOfKey(catalogueKey);
+  if (panel === null) return false;
+  const key = catalogueKey.slice(PANEL_KEY_PREFIX[panel].length);
+  if (Object.values(PANEL_SENSITIVE_PREFIXES[panel]).some((list) => list.some((p) => key.startsWith(p))))
+    return true;
+  return DELETES.test(key) && !LIST_CHROME.test(key);
+}

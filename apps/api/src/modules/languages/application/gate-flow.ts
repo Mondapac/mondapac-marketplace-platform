@@ -24,6 +24,7 @@ import {
   type LegalPageStatus,
 } from '../domain/publish-gate';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
+import { SITE_KINDS } from '../domain/translation';
 import { adminAccountId, type FieldIssue } from './languages-flow';
 import type { BuyerLanguageCounter } from './ports/buyer-language-count';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
@@ -160,8 +161,8 @@ async function readGate(
     async () => {
       const row = await deps.languages.find(market, language);
       if (row === null) return ok(null);
-      const keys = (await deps.translations.keys(market)).filter((k) => k.state === 'active');
-      const translations = (await deps.translations.ofLanguage(market, language)).filter(
+      const keys = (await deps.translations.keys(market, SITE_KINDS)).filter((k) => k.state === 'active');
+      const translations = (await deps.translations.ofLanguage(market, language, SITE_KINDS)).filter(
         (t) => t.status !== 'obsolete',
       );
       const legal = await deps.signOffs.newestLegal(market, row.id);
@@ -421,12 +422,12 @@ export async function addLegalSignOff(
     async () => {
       const row = await deps.languages.find(context.market, language.value);
       if (row === null) return err({ code: 'languages.not-found' });
-      const keys = (await deps.translations.keys(context.market)).filter(
+      const keys = (await deps.translations.keys(context.market, SITE_KINDS)).filter(
         (k) => k.state === 'active' && k.key.startsWith(legalPagePrefix(page)),
       );
       const english = legalEnglishOf(keys)[page];
       if (english === null) return err({ code: 'languages.legal-english-missing' });
-      const texts = await deps.translations.ofLanguage(context.market, language.value);
+      const texts = await deps.translations.ofLanguage(context.market, language.value, SITE_KINDS);
       const reviewed = new Set(texts.filter((t) => t.status === 'reviewed').map((t) => t.key));
       if (!keys.every((k) => reviewed.has(k.key))) {
         return err({ code: 'languages.legal-translation-incomplete' });

@@ -11,7 +11,12 @@ import {
 import { translatorNote } from '@mondapac/translation-kit';
 import { TranslationsExported, TranslationsImported } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguage } from '../domain/supported-languages';
-import { judgeSave, type SaveProblem, type TranslationListStatus } from '../domain/translation';
+import {
+  judgeSave,
+  SITE_KINDS,
+  type SaveProblem,
+  type TranslationListStatus,
+} from '../domain/translation';
 import { adminAccountId, type FieldIssue } from './languages-flow';
 import type { TranslationKeyRecord, TranslationRecord } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
@@ -139,8 +144,8 @@ export async function exportTranslations(
     const added = await deps.languages.find(context.market, language.code);
     if (added === null) return err({ code: 'languages.not-found' });
     const [keys, texts, recorded] = await Promise.all([
-      deps.translations.keys(context.market),
-      deps.translations.ofLanguage(context.market, language.code),
+      deps.translations.keys(context.market, SITE_KINDS),
+      deps.translations.ofLanguage(context.market, language.code, SITE_KINDS),
       deps.translations.recordedRelease(context.market),
     ]);
     const byKey = new Map(texts.map((row) => [row.key, row]));
@@ -360,7 +365,7 @@ async function run(
     async () => {
       const row = await deps.languages.find(market, language.code);
       if (row === null) return err({ code: 'languages.not-found' });
-      return ok({ id: row.id, keys: await deps.translations.keys(market) });
+      return ok({ id: row.id, keys: await deps.translations.keys(market, SITE_KINDS) });
     },
     { readOnly: true },
   );
@@ -545,6 +550,7 @@ type ChunkOutcome =
 function dryRowOutcome(item: Pending, language: SupportedLanguage, asDraft: boolean): ChunkOutcome {
   const judged = judgeSave({
     key: item.key.key,
+    kind: item.key.kind,
     english: item.key.english,
     text: item.text,
     pluralCategories: language.pluralCategories,

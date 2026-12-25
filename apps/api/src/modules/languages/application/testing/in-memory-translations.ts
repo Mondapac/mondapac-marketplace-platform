@@ -1,9 +1,12 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { areaOf } from '@mondapac/translation-kit';
 import {
+  CATALOGUE_KINDS,
+  KEY_KINDS,
   keyFacts,
   TRANSLATION_LIST_STATUSES,
   type KeyFacts,
+  type KeyKind,
   type KeySyncPlan,
   type TranslationListStatus,
   type TranslationStatus,
@@ -72,9 +75,14 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve(this.releases.get(market.marketId) ?? null);
   }
 
-  keys(market: MarketContext): Promise<readonly TranslationKeyRecord[]> {
+  keys(
+    market: MarketContext,
+    kinds: readonly KeyKind[] = KEY_KINDS,
+  ): Promise<readonly TranslationKeyRecord[]> {
     return Promise.resolve(
-      [...this.keysOf(market).values()].sort((a, b) => (a.key < b.key ? -1 : 1)),
+      [...this.keysOf(market).values()]
+        .filter((entry) => kinds.includes(entry.kind))
+        .sort((a, b) => (a.key < b.key ? -1 : 1)),
     );
   }
 
@@ -286,9 +294,9 @@ export class InMemoryTranslations implements TranslationRepository {
     return [...new Set(rows.map((row) => row.area))].sort();
   }
 
-  async coverage(market: MarketContext) {
+  async coverage(market: MarketContext, kinds: readonly KeyKind[] = KEY_KINDS) {
     const active = new Set(
-      (await this.keys(market)).filter((key) => key.state === 'active').map((key) => key.key),
+      (await this.keys(market, kinds)).filter((key) => key.state === 'active').map((key) => key.key),
     );
     const byLanguage = new Map<string, Map<TranslationStatus, number>>();
     for (const row of this.rowsOf(market).values()) {
@@ -300,9 +308,15 @@ export class InMemoryTranslations implements TranslationRepository {
     return { activeKeys: active.size, byLanguage };
   }
 
-  ofLanguage(market: MarketContext, language: string): Promise<readonly TranslationRecord[]> {
+  ofLanguage(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[] = KEY_KINDS,
+  ): Promise<readonly TranslationRecord[]> {
     return Promise.resolve(
-      [...this.rowsOf(market).values()].filter((r) => r.language === language),
+      [...this.rowsOf(market).values()].filter(
+        (r) => r.language === language && this.isOfKind(market, r.key, kinds),
+      ),
     );
   }
 
@@ -349,8 +363,9 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve(false);
   }
 
-  private isPage(market: MarketContext, key: string): boolean {
-    return this.keysOf(market).get(key)?.kind === 'page';
+  private isOfKind(market: MarketContext, key: string, kinds: readonly KeyKind[]): boolean {
+    const kind = this.keysOf(market).get(key)?.kind;
+    return kind !== undefined && kinds.includes(kind);
   }
 
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
@@ -359,7 +374,7 @@ export class InMemoryTranslations implements TranslationRepository {
         [...this.rowsOf(market).values()]
           .filter(
             (r) =>
-              r.language === language && r.status === 'reviewed' && !this.isPage(market, r.key),
+              r.language === language && r.status === 'reviewed' && this.isOfKind(market, r.key, CATALOGUE_KINDS),
           )
           .map((r) => [r.key, r.text]),
       ),
@@ -372,7 +387,7 @@ export class InMemoryTranslations implements TranslationRepository {
         [...this.rowsOf(market).values()]
           .filter(
             (r) =>
-              r.language === language && r.status !== 'obsolete' && !this.isPage(market, r.key),
+              r.language === language && r.status !== 'obsolete' && this.isOfKind(market, r.key, CATALOGUE_KINDS),
           )
           .map((r) => [r.key, r.text]),
       ),

@@ -98,7 +98,8 @@ model LanguagesTranslationKey {
   tenantId     String   @map("tenant_id")
   /// Dotted key, 1 to 200 characters (CHECK).
   key          String   @db.VarChar(200)
-  /// `site` or `email` (from the code), or `page` (a storefront page text, CHECK).
+  /// `site` or `email` (from the code), `page` (a storefront page text), or `admin` or `seller` (a
+  /// panel text, private; its key starts with `admin-panel.` or `seller-panel.`) (CHECKs).
   kind         String   @db.VarChar(8)
   english      String
   /// First 12 hex digits of the SHA-256 of the English; a translation remembers the one it follows.

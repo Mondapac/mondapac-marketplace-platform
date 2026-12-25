@@ -65,8 +65,12 @@ class RecordingAudit implements AuditWriter {
   }
 }
 
-const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+const NO_PANELS = { admin: {}, seller: {} };
+const manifestOf = (
+  release: number,
+  site: Record<string, unknown>,
+  panels: { readonly admin: unknown; readonly seller: unknown } = NO_PANELS,
+): Manifest => buildManifest({ site, identityMail: {}, notifications: new Map(), panels, release });
 
 const SITE = {
   header: {
@@ -233,6 +237,82 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     });
     expect(failure(saved)).toEqual({ code: 'translations.conflict' });
     expect(await store.find(market, 'fa', 'header.search')).toBeNull();
+  });
+
+  describe('panel texts (the admin and the seller panel)', () => {
+    const PANELS = {
+      admin: { nav: { home: 'Home' }, tax: { save: 'Save rate' } },
+      seller: { nav: { home: 'Home' }, help: { steps: ['Open', 'Close'] } },
+    };
+    const KEYS = [
+      'admin-panel.nav.home',
+      'admin-panel.tax.save',
+      'seller-panel.help.steps.0',
+      'seller-panel.help.steps.1',
+      'seller-panel.nav.home',
+    ];
+    const SECRET = 'متن پنل';
+
+    beforeEach(async () => {
+      manifest = manifestOf(101, SITE, PANELS);
+      expect(ok(await sync())).toMatchObject({ inserted: 5, changed: 0, obsolete: 0 });
+      for (const key of KEYS) {
+        ok(await save({ language: 'fa', key, text: SECRET, expectedVersion: 0 }));
+      }
+      ok(await approve({ language: 'fa', key: 'admin-panel.tax.save', expectedVersion: 1 }));
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+    });
+
+    it('never leave through the public catalogue, whatever their status', async () => {
+      const found = ok(await list({ language: 'fa', search: SECRET }));
+      expect(found.rows.map((row) => [row.key, row.status])).toEqual(
+        KEYS.map((key) => [key, 'reviewed']),
+      );
+      expect(ok(await catalogue('fa'))?.messages).toEqual({ 'header.search': 'جستجو' });
+      const controller = new PublicCatalogueController(
+        new ReadTranslationCatalogue(gate, deps),
+        new ReadCatalogueVersion(gate, deps),
+        { execute: () => Promise.resolve({ ok: true, value: ['en', 'fa'] }) } as never,
+      );
+      const response = { setHeader: jest.fn(), status: jest.fn() };
+      const body = await controller.catalogueOf(anonymous(), 'fa', undefined, response as never);
+      expect(JSON.stringify(body)).not.toContain(SECRET);
+      expect(JSON.stringify(body)).not.toMatch(/(?:admin|seller)-panel/u);
+    });
+
+    it('never leave through the staff preview or the page texts', async () => {
+      expect([...(await store.previewTexts(market, 'fa')).keys()]).toEqual(['header.search']);
+      for (const prefix of ['admin-panel.', 'seller-panel.', 'admin-panel.nav.']) {
+        const read = await new ReadPageTexts(gate, deps).execute(anonymous(), {
+          language: 'fa',
+          prefix,
+        });
+        expect(read.ok ? read.value : null).toBeNull();
+        const written = await new SyncPageTexts(gate, deps).execute(system(), {
+          prefix,
+          texts: [{ key: `${prefix}x`, english: 'X' }],
+        });
+        expect(failure(written)).toMatchObject({ code: 'validation.failed' });
+      }
+    });
+
+    it('do not count in the coverage of the site', async () => {
+      const [fa] = ok(await new ViewTranslationCoverage(gate, deps).execute(admin(), {}));
+      expect(fa).toMatchObject({ language: 'fa', total: 5, percent: 20 });
+      expect(fa?.counts).toMatchObject({ reviewed: 1, missing: 4 });
+    });
+
+    it('become Obsolete, and come back, with the release like the texts of the site', async () => {
+      manifest = manifestOf(102, SITE, { ...PANELS, seller: { help: { steps: ['Open'] } } });
+      expect(ok(await sync())).toMatchObject({ obsolete: 2 });
+      expect((await store.find(market, 'fa', 'seller-panel.nav.home'))?.status).toBe('obsolete');
+      manifest = manifestOf(103, SITE, PANELS);
+      expect(ok(await sync())).toMatchObject({ revived: 2 });
+      expect(await store.find(market, 'fa', 'seller-panel.nav.home')).toMatchObject({
+        status: 'changed',
+        text: SECRET,
+      });
+    });
   });
 
   describe('page texts (storefront information pages)', () => {
