@@ -85,7 +85,8 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   `docs/modules/ordering/notes.md`). For it the contract also exports `deliverySpans`: the time a
   scheduled window may lie in. On the Market's week that is everything except what the store's own
   special days, closed days and pause cover. The deadlines after payment (PR 1.3) also use
-  `nextWorkingDayEnd`: when the first later local date on which the store opens ends. `sellers.storeHours.pickupDaysAheadMax` of the Market file
+  `nextWorkingDayEnd`: when the first later local date on which the store opens ends.
+  `sellers.storeHours.pickupDaysAheadMax` of the Market file
   is how many local days ahead a closed store may open and still take a pickup.
 - **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
 - **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
@@ -136,3 +137,18 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   only new orders get the busy minutes. The words buyers read are those of the store page (PR 1.6).
 - **Audit.** `sellers.store-status.set` and `.ended`; the message is only counted, never copied. A status
   that runs out by itself writes nothing.
+
+## The pickup address for the buyer (seller panel upgrade 0.2, 2026-12-24)
+
+Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the shop's full address.
+
+- **Read.** `SellersFacade.buyerPickupAddress(context, { sellerId, sellerOrderId })`, access
+  `sellers.buyer-pickup-address`: a signed-in customer only. It gives the operating address of the
+  seller's **approved** revision and nothing else (no phone, no legal name). A pending change shows
+  only after it is approved. It is the same decrypting read as `carrierPickup`.
+- **Audit.** One `sellers.pickup-address.read-by-buyer` row per read, naming the customer, the seller,
+  the revision and the seller order, never the address. When the row is refused nothing is returned.
+- **Who may see it.** sellers does not know orders, so the caller must first find the seller order
+  among the customer's own paid pickups. Ordering's `ViewPickupAddresses` is the only caller; its rules
+  are in `docs/design/domain/ordering.md`.
+- **Privacy.** The address may be a home. It is never in an event, a log, a mail, a cache or a model.

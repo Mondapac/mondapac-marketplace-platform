@@ -190,6 +190,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // AI Gateway G6e2: an in-house auto-rollback becomes an admin bell notice.
       'notifications.admin-ai-in-house-rollback-notice',
       'notifications.admin-assistant-spend-cap-notice',
+      // Marketing PR 4.1: a campaign near or at its budget.
+      'notifications.admin-campaign-budget-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',
@@ -302,6 +304,15 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Dashboards upgrade phase 3: reporting records the facts of ordering's events.
       // Dashboards v2 phase 1 (PR 4): reporting records the ledger's postings.
       'reporting.ledger-recorded',
+      // Net revenue PR 2.2: reporting keeps what each order left the platform right.
+      'reporting.net-revenue-admin-credit',
+      'reporting.net-revenue-credit',
+      'reporting.net-revenue-dispute',
+      'reporting.net-revenue-dispute-decided',
+      'reporting.net-revenue-fee',
+      'reporting.net-revenue-ledger-marked',
+      'reporting.net-revenue-paid',
+      'reporting.net-revenue-refunded',
       'reporting.order-cancelled',
       'reporting.order-paid',
       'reporting.order-shipped',
@@ -388,6 +399,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'payments.enqueue-fee-read',
       'promotions.confirm-redemptions',
       'reporting.delivery-cost-paid',
+      'reporting.net-revenue-paid',
       'reporting.order-paid',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-accepted.v1')).toEqual([
@@ -425,6 +437,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.cancel-carrier-after-refund',
       'promotions.claw-back-on-refund',
       'reporting.delivery-cost-refunded',
+      'reporting.net-revenue-refunded',
       'reporting.refund-succeeded',
     ]);
     expect(subscriptions.subscribersOf('shipping.carrier-delivery-progressed.v1')).toEqual([

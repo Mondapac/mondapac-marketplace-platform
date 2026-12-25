@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-perks-intro-by-card",
+  "area": "seller",
+  "title": "Exclusive perks intro follows the cards the member sees",
+  "desc": "A member with only the earnings key sees the commission card alone, but the intro of Exclusive perks still said that they choose the discount and the cashback. Give that member an intro about the commission only. Done on 24 Dec 2026 with seller panel upgrade PR 0.5 (the page is now under Marketing).",
+  "src": "Seller panel upgrade PR 0.1 (UX review)",
+  "date": "2026-12-24",
+  "trig": "When the page moves to the Marketing menu group (seller panel upgrade PR 0.5)",
+  "prio": "پایین",
+  "status": "انجام‌شد"
+}

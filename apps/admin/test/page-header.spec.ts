@@ -84,6 +84,7 @@ describe('page header', () => {
       'content.pages.new.window-help',
       'content.pages.settings.window-help',
       'promotions.form.zone',
+      'campaigns.form.zone',
     ]);
     const offenders: string[] = [];
     const walk = (value: unknown, path: string) => {

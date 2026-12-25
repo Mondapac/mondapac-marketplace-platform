@@ -1,6 +1,7 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Reward } from '../domain/calculation/types';
 import type { DisplayStatus } from '../domain/display-status';
+import type { GoodsTargets } from '../domain/goods-target';
 import type {
   BundleItemDraft,
   Funding,
@@ -11,12 +12,13 @@ import type {
   SegmentKind,
   TierDraft,
 } from '../domain/promotion';
+import type { ReviewRejection } from '../domain/review-rejection';
 import type { UsageRecord } from './ports/promotion.repository';
 
 // What the use cases answer. Amounts stay bigint here; the presentation layer writes them as digit
 // strings (ADR-0007). A Viewer's view carries usage counts only.
 
-interface Common {
+interface Common extends GoodsTargets {
   readonly id: Id<'Promotion'>;
   readonly type: CreatableType;
   readonly status: PromotionStatus;
@@ -33,7 +35,6 @@ interface Common {
   readonly minSpendMinor: bigint | null;
   readonly maxTotalUses: number | null;
   readonly maxUsesPerCustomer: number | null;
-  readonly productIds: readonly Id<'Product'>[];
   readonly sellerIds: readonly Id<'Seller'>[];
   readonly zones: readonly string[];
   /** TIERED_CART: lowest threshold first; empty for any other type. */
@@ -80,6 +81,10 @@ export interface PromotionDetailView extends PromotionView {
   readonly displayStatus: DisplayStatus;
   /** Null: the platform's own. The store name is null when it cannot be read. */
   readonly seller: { readonly id: Id<'Seller'>; readonly storeName: string | null } | null;
+  /** The entry of the review queue that waits for a decision on it, if there is one. */
+  readonly openReviewId: Id<'PromotionReview'> | null;
+  /** Why an admin rejected it; null when it was not, or before reasons were kept. */
+  readonly rejection: ReviewRejection | null;
 }
 
 /** A seller's view of its own promotion: its own money, never the platform's share. */
@@ -90,6 +95,8 @@ export interface OwnPromotionView extends Common {
   readonly budgetMinor: bigint | null;
   readonly usesCount: number;
   readonly spentMinor: bigint;
+  /** Why an admin rejected it, in the admin's words too; null when it was not. */
+  readonly rejection: ReviewRejection | null;
 }
 
 /** One of the seller's own promotions as its page shows it: what its state reads as now. */
@@ -123,6 +130,9 @@ function common(record: PromotionRecord): Common {
     maxTotalUses: record.maxTotalUses,
     maxUsesPerCustomer: record.maxUsesPerCustomer,
     productIds: record.productIds,
+    categoryIds: record.categoryIds,
+    brandIds: record.brandIds,
+    collectionIds: record.collectionIds,
     sellerIds: record.sellerIds,
     zones: record.zones,
     tiers: record.tiers,
@@ -172,6 +182,7 @@ export const promotionViewOf = (
 export const ownViewOf = (
   record: PromotionRecord,
   usage: UsageRecord | undefined,
+  rejection: ReviewRejection | null = null,
 ): OwnPromotionView => ({
   ...common(record),
   pausedBy: record.pausedBy,
@@ -181,4 +192,5 @@ export const ownViewOf = (
   usesCount: (usage ?? ZERO_USAGE).usesCount,
   // A seller-funded promotion's spend is the seller's own money.
   spentMinor: (usage ?? ZERO_USAGE).spentMinor,
+  rejection,
 });

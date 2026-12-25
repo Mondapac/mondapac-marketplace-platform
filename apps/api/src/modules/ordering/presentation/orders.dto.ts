@@ -11,6 +11,7 @@ import type {
   LabelledOrderView,
   LabelledOwnOrderView,
   LabelledSellerOrderView,
+  OwnPickupAddressView,
   OwnPickupCodeView,
 } from '../domain/order-views';
 import { CANCEL_KINDS, REJECT_REASONS, type ShipTo } from '../domain/order';
@@ -501,6 +502,24 @@ export class PickupConfirmRequest {
     example: '0427',
   })
   code!: string;
+}
+
+/** Where the customer collects one pickup part. Personal data of the seller: never logged. */
+export class OwnPickupAddressBody {
+  @ApiProperty({ format: 'uuid', description: 'The seller whose part is collected there.' })
+  sellerId!: string;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      "The address as display lines (seller text: escape it), in the Market's order; null when " +
+      'it cannot be read now.',
+  })
+  lines!: string[] | null;
+}
+
+export class OwnPickupAddressesBody {
+  @ApiProperty({ type: [OwnPickupAddressBody] }) pickupAddresses!: OwnPickupAddressBody[];
 }
 
 export class OwnTrackingLinkBody {
@@ -1182,6 +1201,15 @@ export const ownPickupCodeBody = (view: OwnPickupCodeView): OwnPickupCodeBody =>
   code: view.code,
   attemptsLeft: view.attemptsLeft,
   locked: view.locked,
+});
+
+export const ownPickupAddressesBody = (
+  views: readonly OwnPickupAddressView[],
+): OwnPickupAddressesBody => ({
+  pickupAddresses: views.map(({ sellerId, lines }) => ({
+    sellerId,
+    lines: lines === null ? null : [...lines],
+  })),
 });
 
 const ownSellerOrderBody = (seller: LabelledSellerOrderView): OwnSellerOrderBody => ({

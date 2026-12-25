@@ -65,6 +65,8 @@ import {
 import { loadBadgeArtworkKeys } from './infrastructure/badge-artwork-keys';
 import { CERTIFICATION_TYPE_SEED, type CertificationTypeSeed } from './application/ports/type-seed';
 import { SeedCertificationTypes } from './application/use-cases/seed-certification-types.use-case';
+import { SeedCertificationIssuers } from './application/use-cases/seed-certification-issuers.use-case';
+import { issuerSeedProviders } from './infrastructure/issuer-seed-providers';
 import { certificationTypeRepositoryProvider } from './infrastructure/certification-type-repository.provider';
 import { CheckedInTypeSeed } from './infrastructure/seed/checked-in-type-seed';
 import { CERTIFICATION_PERMISSIONS } from './contracts/permissions';
@@ -327,21 +329,24 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
           ids,
         }),
     },
+    ...issuerSeedProviders,
     registerJobsFrom(
       'certification',
       [
         SeedCertificationTypes,
+        SeedCertificationIssuers,
         ExpireSellerCertificates,
         ExpireProductCertificates,
         SweepOrphanDocumentFiles,
       ],
       (
         seed: SeedCertificationTypes,
+        seedIssuers: SeedCertificationIssuers,
         expire: ExpireSellerCertificates,
         expireProducts: ExpireProductCertificates,
         sweepFiles: SweepOrphanDocumentFiles,
       ) => [
-        seedCertificationTypesJob(seed),
+        seedCertificationTypesJob(seed, seedIssuers),
         expiryAndWarningsJob(expire, expireProducts),
         sweepOrphanDocumentFilesJob(sweepFiles),
       ],

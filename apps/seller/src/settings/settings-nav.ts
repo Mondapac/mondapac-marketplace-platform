@@ -4,7 +4,6 @@ import {
   CERTIFICATE_VIEW_PERMISSION,
   CERTIFICATES_PATH,
 } from '../certificates/types.ts';
-import { INVITE_LINK_PERMISSION } from '../customers/types.ts';
 import {
   ORDER_ALERTS_DEVICE_PERMISSION,
   ORDER_ALERTS_EDIT_PERMISSION,
@@ -31,8 +30,8 @@ import {
 // disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery,
 // Roles). Personal account pages (profile, two-step sign-in, sessions) are not
 // settings cards: they live only in the account menu. Payout account is under Accounting in the
-// main menu (menu design v2). Filtering is presentation only: the server
-// authorises every route.
+// main menu (menu design v2), Invite customers and Exclusive perks under Marketing (seller panel
+// upgrade, john, 24 Dec 2026). Filtering is presentation only: the server authorises every route.
 
 export interface SettingsLink {
   readonly id: string;
@@ -115,32 +114,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/team',
         view: [TEAM_VIEW_PERMISSION],
         manage: [TEAM_INVITE_PERMISSION, TEAM_ASSIGN_PERMISSION],
-      },
-    ],
-  },
-  {
-    id: 'customers',
-    labelKey: 'settings.hub.group.customers',
-    icon: 'users',
-    links: [
-      {
-        id: 'invite-customers',
-        labelKey: 'settings.hub.link.invite-customers',
-        href: '/settings/invite-customers',
-        view: [INVITE_LINK_PERMISSION],
-        manage: [INVITE_LINK_PERMISSION],
-      },
-      {
-        id: 'exclusive-perks',
-        labelKey: 'settings.hub.link.exclusive-perks',
-        href: '/settings/exclusive-perks',
-        // Held by any seller role that sees or manages promotions; each card hides on its own key.
-        view: [
-          'promotions.promotion.view',
-          'promotions.promotion.manage',
-          'commission-payouts.earnings.view',
-        ],
-        manage: ['promotions.promotion.manage'],
       },
     ],
   },

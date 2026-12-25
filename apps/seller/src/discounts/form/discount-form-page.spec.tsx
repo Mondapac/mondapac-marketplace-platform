@@ -75,6 +75,7 @@ const saved: DiscountDetail = {
   code: 'SPRING15',
   displayStatus: 'ACTIVE',
   pausedBy: null,
+  rejection: null,
   combinable: true,
   startsAt: NOW,
   endsAt: null,
@@ -90,6 +91,8 @@ const saved: DiscountDetail = {
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
   buyQty: null,
   getQty: null,
   groupQty: null,
@@ -168,14 +171,12 @@ describe('the discount form', () => {
     expect(sent()).toHaveLength(0);
   });
 
-  it('says the discount in plain words and that buyers see it in the cart only, then creates it', async () => {
+  it('says the discount in plain words, then creates it', async () => {
     answer(ok({ id: ID }));
     page('CART_CODE');
     spring();
     expect(screen.getByText(/15% off .* with the code SPRING15\./)).toBeTruthy();
-    expect(
-      screen.getByText('Buyers see this discount in the cart only, not on product pages.'),
-    ).toBeTruthy();
+    expect(screen.queryByText(/in the cart only/)).toBeNull();
     expect(screen.queryByText('This discount waits for approval')).toBeNull();
     press('Create discount');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/discounts/${ID}`));

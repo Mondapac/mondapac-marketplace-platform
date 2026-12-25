@@ -2,7 +2,6 @@
 
 import {
   earliestFrom,
-  PageHeader,
   PeriodSelector,
   RangeForm,
   ReportExportMenu,
@@ -52,16 +51,15 @@ function useRangeErrors(fields: readonly RangeField[], today: string, to: string
 }
 
 /**
- * The page title row with the period switch and the Export button on its right (under the title
- * on a phone), and the figures they drive. The choice lives in the address (`?period=`, and for
+ * The period switch and the Export button, and the figures they drive, as items of the page's
+ * DashboardGrid: on a desktop the switch sits on the title's row, below it comes right before the
+ * figures (after the tasks). The choice lives in the address (`?period=`, and for
  * Custom `&from=&to=`), so the server renders the figures; until it answers, the new choice is
  * shown as checked and the figures below are dimmed and marked busy, so a click never looks dead.
  * Choosing Custom opens the from/to pickers; Apply checks the range as the API does (13 months at
- * most, ending by today) and says what is wrong under the field. No subtitle: the title row holds
- * the title and the buttons only.
+ * most, ending by today) and says what is wrong under the field.
  */
 export function PeriodSwitch({
-  title,
   label,
   options,
   selection,
@@ -70,7 +68,6 @@ export function PeriodSwitch({
   canExport,
   children,
 }: {
-  readonly title: string;
   readonly label: string;
   readonly options: readonly PeriodOption[];
   readonly selection: Selection;
@@ -133,75 +130,72 @@ export function PeriodSwitch({
 
   return (
     <>
-      <PageHeader
-        title={title}
-        actionsSlot={false}
-        actions={
-          <>
-            <PeriodSelector
-              label={label}
-              options={options}
-              value={editing ? 'custom' : shown}
-              onChange={(id) => {
-                if (id === 'custom') {
-                  setEditing(true);
-                  return;
-                }
-                if (!isPeriod(id)) return;
-                setEditing(false);
-                setProblems([]);
-                start(() => {
-                  setShown(id);
-                  router.replace(selectionHref({ id }), { scroll: false });
-                });
-              }}
-            />
-            {canExport ? (
-              <ReportExportMenu
-                labels={{
-                  button: te('label'),
-                  title: te('title'),
-                  csv: te('csv'),
-                  csvHelp: te('csv-help'),
-                  xlsx: te('xlsx'),
-                  xlsxHelp: te('xlsx-help'),
-                  done: te('done'),
-                  denied: te('denied'),
-                  invalidFile: te('error.invalid'),
-                  unavailable: te('error.unavailable'),
-                  invalidRange: te('invalid-range'),
-                }}
-                path={DAILY_EXPORT_PATH}
-                queryFor={(format) => dailyExportQuery(selection, format)}
-                fallbackName="seller-daily"
-                zone={zone}
-                disabled={refusedInAddress.length > 0}
-              />
-            ) : null}
-          </>
-        }
-      />
-      {editing ? (
-        <RangeForm
-          labels={{ form: t('label'), from: t('from'), to: t('to'), apply: t('apply') }}
-          from={range.from}
-          to={range.to}
-          min={earliestFrom(range.to)}
-          max={today}
-          fromError={errors.from}
-          toError={errors.to}
-          generalError={errors.general}
-          help={t('help', { today: longDay(today, locale) })}
-          showing={showing === null ? null : t('showing', { period: showing })}
-          busy={pending}
-          focusSignal={attempts}
-          onChange={setRange}
-          onApply={apply}
+      <div className="col-span-12 flex min-w-0 flex-wrap items-center gap-2 xl:order-1 xl:col-span-9 xl:justify-end">
+        <PeriodSelector
+          label={label}
+          options={options}
+          value={editing ? 'custom' : shown}
+          onChange={(id) => {
+            if (id === 'custom') {
+              setEditing(true);
+              return;
+            }
+            if (!isPeriod(id)) return;
+            setEditing(false);
+            setProblems([]);
+            start(() => {
+              setShown(id);
+              router.replace(selectionHref({ id }), { scroll: false });
+            });
+          }}
         />
+        {canExport ? (
+          <ReportExportMenu
+            labels={{
+              button: te('label'),
+              title: te('title'),
+              csv: te('csv'),
+              csvHelp: te('csv-help'),
+              xlsx: te('xlsx'),
+              xlsxHelp: te('xlsx-help'),
+              done: te('done'),
+              denied: te('denied'),
+              invalidFile: te('error.invalid'),
+              unavailable: te('error.unavailable'),
+              invalidRange: te('invalid-range'),
+            }}
+            path={DAILY_EXPORT_PATH}
+            queryFor={(format) => dailyExportQuery(selection, format)}
+            fallbackName="seller-daily"
+            zone={zone}
+            disabled={refusedInAddress.length > 0}
+          />
+        ) : null}
+      </div>
+      {editing ? (
+        <div className="col-span-12 min-w-0 xl:order-2">
+          <RangeForm
+            labels={{ form: t('label'), from: t('from'), to: t('to'), apply: t('apply') }}
+            from={range.from}
+            to={range.to}
+            min={earliestFrom(range.to)}
+            max={today}
+            fromError={errors.from}
+            toError={errors.to}
+            generalError={errors.general}
+            help={t('help', { today: longDay(today, locale) })}
+            showing={showing === null ? null : t('showing', { period: showing })}
+            busy={pending}
+            focusSignal={attempts}
+            onChange={setRange}
+            onApply={apply}
+          />
+        </div>
       ) : null}
+      {/* No box of its own: the figures are items of the page's grid, so each is dimmed itself. */}
       <div
         aria-busy={pending}
-        className={`flex flex-col gap-4 transition-opacity ${pending ? 'opacity-60' : ''}`}
+        className={`contents *:transition-opacity ${pending ? '*:opacity-60' : ''}`}
       >
         {children}
       </div>

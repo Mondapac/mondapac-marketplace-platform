@@ -219,13 +219,11 @@ function useCaseProvider<D, U>(
     useCaseProvider(AvailabilityQuery, {
       unitOfWork: true,
       items: true,
-      signals: true,
       clock: true,
     }),
     useCaseProvider(AvailabilitySystemQuery, {
       unitOfWork: true,
       items: true,
-      signals: true,
       clock: true,
     }),
     useCaseProvider(Reserve, {

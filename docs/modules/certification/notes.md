@@ -117,3 +117,54 @@ Deviations:
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## Organic in the seed (certificate structure, PR 0.5)
+
+`config/certification-seed/AU.json` holds `organic`: active, third-party document, issuer, document
+and expiry date required, artwork `organic`, terms `organic` and `certified organic`. The worker's
+seed job creates it at the next start; `scripts/demo-seed/claim-vocabulary.mjs` no longer writes it,
+so sample and real installations get the same type. No migration.
+
+**What the words do.** From then on a text with one of the terms is refused at its next save, on
+every surface that asks `matchClaimTerms` (product, Offer, category, topic, store, blog, showcase).
+An admin's Approve is refused too (`claim-text.refused`): a product, Offer or Offer change that was
+already waiting for review with one of the words must go back to its author. What is published stays
+published. As for every term, the word is also found split (`o-r-g-a-n-i-c`), inside a longer word
+(`organically`, `inorganic`) and across a word break (`Morgan ice cream` holds "organic"): such a
+text needs other wording. Arabic and Persian words for organic are not terms
+(FE-20261224-organic-terms-ar-fa).
+
+**Before the release that brings it to a database with products**, run the read-only
+`scripts/db/reports/claim-word-product-texts.sql`: it shows the type's row, if any, and counts the
+products and Offers whose texts use the words.
+
+**If the code is already there** (the report's first answer):
+
+- `active` or `inactive` (every sample database): the job leaves it as it is, with its own texts and
+  terms.
+- `proposed` (an admin proposed it by hand): the job logs `certification.seed-types.code-not-live`
+  and fails with `type.seed-code-not-live` at each run; the other types are still created. Read the
+  proposal: a second admin approves it, and the job is quiet from the next run. Rejecting it or
+  withdrawing it closes the code for good (next line), so do that only on purpose.
+- `rejected` or `withdrawn`: a closed type is frozen by a trigger and its code is never reused, so
+  the panel cannot repair it. Organic stays missing and the job keeps failing until a reviewed
+  migration deals with the row (Mojtaba, Hassan). A new installation cannot get here: the job
+  creates `organic` at the worker's first start and the code is then reserved.
+
+## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
+
+- The worker's type seed job now also writes the Market's starting issuers
+  (`SeedCertificationIssuers`, `config/certification-issuer-seed/<MARKET>.json`), always `proposed`.
+  AU: 18 halal bodies of the Department of Agriculture, Fisheries and Forestry's list for red meat
+  **export**. The names were the same in the page's versions of 5 May, 8 July and 1 October 2026.
+- Nothing changes for sellers until an admin activates an issuer with an expert's approval
+  reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
+- Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
+  never undone, and removing a row from the file removes nothing from a database.
+- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
+  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
+  Kosher has no list.
+- `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
+- Postponed: showing the list's source and date in the panel
+  (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
+  (FE-20261224-issuer-official-list-check).

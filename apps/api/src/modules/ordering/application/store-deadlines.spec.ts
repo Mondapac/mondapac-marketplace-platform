@@ -54,6 +54,7 @@ import { ConfigOrderingPolicy } from '../infrastructure/config-ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
 import { NO_DEADLINE_ATTEMPTS } from './payment-flow';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
+import { OwnOpenOrdersBetween } from './use-cases/own-open-orders-between.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
 import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
@@ -580,6 +581,41 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
     await ready(collected);
     expect(await confirm(waiting)).toEqual(ok('already-confirmed'));
     expect([waiting, collected, scheduled].map((orderId) => partOf(orderId))).toEqual(before);
+  });
+
+  describe('the orders a seller confirms before closing for days', () => {
+    const openFrom = (from: Temporal.Instant) =>
+      new OwnOpenOrdersBetween(gate, deps).execute(sellerA, { from, to: from.add({ hours: 72 }) });
+    const count = async (from: Temporal.Instant) => {
+      const result = await openFrom(from);
+      return result.ok ? result.value.orders.length : result.error;
+    };
+
+    it('hold one whose deadline the store hours moved past the grace', async () => {
+      // Closed today and tomorrow: its ready deadline is Friday's closing time.
+      use(store(closedFrom(T0, 2)), { readyGraceHours: 1 });
+      const orderId = await paid(INSTANT, INSTANT);
+      const { fastMinutes } = await rules();
+      expect(fastMinutes).toBeLessThan(60);
+      expect(await count(at('2026-10-16T19:59:00Z'))).toBe(1);
+      expect(await count(at('2026-10-16T20:00:00Z'))).toBe(0);
+      expect((await accept(orderId)).ok).toBe(true);
+      expect(await count(at('2026-10-16T19:59:00Z'))).toBe(1);
+      expect(await count(at('2026-10-16T20:00:00Z'))).toBe(0);
+    });
+
+    it('go by the calendar grace, without a schedule, while the switch is off', async () => {
+      use('unreadable', { storeHoursEnabled: false, readyGraceHours: 1 });
+      await paid(INSTANT, INSTANT);
+      expect(await count(T0.add({ minutes: 1 }))).toBe(1);
+      expect(await count(at('2026-10-16T19:59:00Z'))).toBe(0);
+      expect(schedules.calls).toEqual([]);
+    });
+
+    it('are unavailable, never empty, when the hours cannot be read', async () => {
+      use('unreadable');
+      expect(await openFrom(T0)).toEqual(err({ code: 'ordering.check-unavailable' }));
+    });
   });
 
   it.each(['rules', 'hours'] as const)(

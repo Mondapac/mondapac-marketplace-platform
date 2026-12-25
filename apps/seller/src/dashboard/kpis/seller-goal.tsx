@@ -311,7 +311,8 @@ export function SellerGoalBody({
         </div>
       )}
       <p className="m-0 text-sm text-fg-secondary">{forecast}</p>
-      <div className="grid grid-cols-2 gap-3">
+      {/* One under the other where two would cut a long amount (a narrow column). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         <Tile label={t('goal')}>
           {goal.target === null ? (
             <span className="text-sm font-medium text-fg-secondary">{t('not-set')}</span>

@@ -3,7 +3,8 @@ import { mayBeOpenBetween, type OpenSellerOrder } from './open-between';
 
 const NOW = Temporal.Instant.from('2027-01-04T00:00:00Z');
 const h = (hours: number) => NOW.add({ hours });
-const GRACE = 24;
+/** The Market's grace of 24 hours, in calendar time. */
+const grace = (from: Temporal.Instant) => from.add({ hours: 24 });
 const order = (over: Partial<OpenSellerOrder>): OpenSellerOrder => ({
   reference: 'MP-AAAA-BBBB-1',
   deliveryMethod: 'same_day',
@@ -13,10 +14,12 @@ const order = (over: Partial<OpenSellerOrder>): OpenSellerOrder => ({
   acceptedAt: null,
   readyAt: null,
   readyPrepMinutes: 60,
+  readyDeadlineAt: null,
+  collectDeadlineAt: null,
   ...over,
 });
 const listed = (over: Partial<OpenSellerOrder>, from: number, to: number) =>
-  mayBeOpenBetween(order(over), { from: h(from), to: h(to) }, NOW, GRACE);
+  mayBeOpenBetween(order(over), { from: h(from), to: h(to) }, NOW, grace);
 
 describe('the open orders a closing touches (ADR-0064 decision 9)', () => {
   it('counts a scheduled order by its window: overlapping, or passed and still open', () => {
@@ -41,6 +44,19 @@ describe('the open orders a closing touches (ADR-0064 decision 9)', () => {
     expect(listed({ deliveryMethod: 'pickup' }, 50, 72)).toBe(false);
     expect(listed({ deliveryMethod: 'pickup', readyAt: h(-1) }, 22, 72)).toBe(true);
     expect(listed({ deliveryMethod: 'pickup', readyAt: h(-1) }, 23, 72)).toBe(false);
+  });
+
+  it('goes by a stored deadline, and else by the grace it is given', () => {
+    const accepted = { acceptedAt: h(0), readyDeadlineAt: h(90) };
+    expect(listed(accepted, 89, 200)).toBe(true);
+    expect(listed(accepted, 90, 200)).toBe(false);
+    const ready = { deliveryMethod: 'pickup', readyAt: h(-1), collectDeadlineAt: h(90) } as const;
+    expect(listed(ready, 89, 200)).toBe(true);
+    expect(listed(ready, 90, 200)).toBe(false);
+    // A pickup that is not ready yet: the grace starts at the stored ready deadline.
+    const waiting = { ...accepted, deliveryMethod: 'pickup' } as const;
+    expect(listed(waiting, 113, 200)).toBe(true);
+    expect(listed(waiting, 114, 200)).toBe(false);
   });
 
   it('always counts a ready order that waits for its courier', () => {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-failed-dispute-event-alert",
+  "area": "orders",
+  "title": "Alert when a dispute event fails for good",
+  "desc": "A Stripe dispute event that ends failed after 12 tries only writes an error log. Raise payments.dispute.unmatched as for a rejected one, so an admin looks at it and Net revenue does not miss a lost dispute.",
+  "src": "Net revenue PR 2.2, review of PR 1.3 (docs/modules/payments/notes.md)",
+  "date": "2026-12-24",
+  "trig": "Before real payments, or the first dispute event that ends failed",
+  "prio": "پایین",
+  "status": "موکول"
+}

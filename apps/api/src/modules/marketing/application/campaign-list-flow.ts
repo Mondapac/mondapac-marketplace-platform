@@ -58,6 +58,7 @@ export const CAMPAIGN_EXPORT_COLUMNS = [
   'status',
   'runs',
   'budget',
+  'spent',
   'offers',
   'created',
 ] as const;
@@ -285,6 +286,7 @@ const HEADERS: Readonly<Record<CampaignExportColumn, readonly string[]>> = {
   status: ['Status'],
   runs: ['Starts (UTC)', 'Ends (UTC)'],
   budget: ['Budget', 'Currency'],
+  spent: ['Spent', 'Spent currency'],
   offers: ['Offers'],
   created: ['Created (UTC)'],
 };
@@ -331,6 +333,8 @@ function cellsOf(column: CampaignExportColumn, row: CampaignListRow): readonly E
       return campaign.budgetMinor === null
         ? ['No total limit', null]
         : [amountText(campaign.budgetMinor, campaign.currency), campaign.currency];
+    case 'spent':
+      return [amountText(campaign.spend.minor, campaign.currency), campaign.currency];
     case 'offers':
       return [row.promotionCount];
     case 'created':

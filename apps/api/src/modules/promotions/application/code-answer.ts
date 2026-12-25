@@ -41,6 +41,8 @@ export interface RefusedCode {
       readonly productId: string;
     }[];
   };
+  /** Whether the promotion is for this product (its products, categories, brands, collections). */
+  covers(record: PromotionRecord, productId: string): boolean;
   /** The cart priced again as if the code had no minimum spend; null when that cannot be done. */
   withoutMinimum(record: PromotionRecord): QuoteResult | null;
 }
@@ -74,7 +76,7 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
   if (record.minSpendMinor !== null) {
     const free = input.withoutMinimum(record);
     if (free !== null && free.code === 'APPLIED') {
-      const left = record.minSpendMinor - eligibleGoods(record, input.request.lines, free);
+      const left = record.minSpendMinor - eligibleGoods(input, record, free);
       if (left > 0n) return { reason: 'minimum-spend', remaining: left };
     }
   }
@@ -87,22 +89,21 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
  * calculation applies a code last in its layer).
  */
 function eligibleGoods(
+  { request, covers }: Pick<RefusedCode, 'request' | 'covers'>,
   record: PromotionRecord,
-  lines: RefusedCode['request']['lines'],
   priced: QuoteResult,
 ): bigint {
   const layer = LAYERS.indexOf(
     layerOf(record.type as DiscountType, record.ownerSellerId === null ? 'platform' : 'seller'),
   );
   const covered = new Set(
-    lines
+    request.lines
       .filter(
         (line) =>
           (record.ownerSellerId === null || record.ownerSellerId === line.sellerId) &&
           (record.sellerIds.length === 0 ||
             record.sellerIds.includes(line.sellerId as Id<'Seller'>)) &&
-          (record.productIds.length === 0 ||
-            record.productIds.includes(line.productId as Id<'Product'>)),
+          covers(record, line.productId),
       )
       .map((line) => line.id),
   );

@@ -73,6 +73,8 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
   switch is one of them. Ready reads them for a pickup only.
 - **The ring for waiting orders** (`seller-view-waiting-orders`) repeats scheduled and pickup orders while
   the store itself is open.
+- **The orders a seller confirms before closing for days** (`ownOpenOrdersBetween`, PR 1.1b) go by the
+  stored deadlines too, and by the store's hours for those not stored yet.
 - **Deploy order.** Migrations first, then API and worker in any order: the switch is off. Turn it on only
   when every API and worker node runs this release. Before a rollback turn it off and let the stored
   deadlines pass: an older worker does not read them and cancels by the Market's grace.

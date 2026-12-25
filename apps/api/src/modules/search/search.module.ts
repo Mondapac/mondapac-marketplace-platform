@@ -50,13 +50,13 @@ import { SELL_UNIT_STATES } from './application/ports/sell-unit-states';
 import { OFFER_VARIANT_READER } from './application/ports/offer-variant.reader';
 import { SHELF_DOCUMENTS_READER } from './application/ports/shelf-documents.reader';
 import { SHELF_SOURCES } from './application/ports/shelf-sources';
+import { SALE_PRICES } from './application/ports/sale-prices';
 import { WAS_PRICE_CHECK } from './application/ports/was-price-check';
 import { PRODUCT_DETAIL_SOURCES } from './application/ports/product-detail-sources';
 import { PUBLISHED_VARIANTS } from './application/ports/published-variants';
 import type { ProductDetailDependencies } from './application/product-detail-dependencies';
 import type { RecommendationDependencies } from './application/recommendation-dependencies';
 import type { ShelfDependencies } from './application/shelf-dependencies';
-import type { SpecialsDependencies } from './application/specials-dependencies';
 import { ListBoughtTogether } from './application/use-cases/list-bought-together.use-case';
 import { ListBestsellers } from './application/use-cases/list-bestsellers.use-case';
 import { ListForYouGuest } from './application/use-cases/list-for-you-guest.use-case';
@@ -194,6 +194,8 @@ const PORTS: readonly [keyof SearchDependencies, InjectionToken][] = [
   ['foodFilters', FOOD_FILTER_SOURCE],
   ['zeroResults', ZERO_RESULT_LOG],
   ['cards', PRODUCT_DETAIL_SOURCES],
+  ['sales', SALE_PRICES],
+  ['wasPrice', WAS_PRICE_CHECK],
 ];
 
 /** Every search use case shares one dependency object, built from the same ports. */
@@ -256,17 +258,13 @@ const SHELF_PORTS: readonly [keyof ShelfDependencies, InjectionToken][] = [
   ['images', PRODUCT_IMAGES],
   ['categories', CATEGORY_SUBTREE_SOURCE],
   ['cards', PRODUCT_DETAIL_SOURCES],
-];
-
-/** The specials shelf adds the Market's was-price rule (owned by promotions) to the shelf ports. */
-const SPECIALS_PORTS: readonly [keyof SpecialsDependencies, InjectionToken][] = [
-  ...SHELF_PORTS,
+  ['sales', SALE_PRICES],
   ['wasPrice', WAS_PRICE_CHECK],
 ];
 
 /** The showcase reads add storefront's definitions, the ranks, brands, own reads and the cache. */
 const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = [
-  ...SPECIALS_PORTS,
+  ...SHELF_PORTS,
   ['definitions', SHOWCASE_DEFINITIONS],
   ['ranks', SALES_RANKS],
   ['brands', BRAND_PRODUCTS],
@@ -395,6 +393,8 @@ const DETAIL_PORTS: readonly [keyof ProductDetailDependencies, InjectionToken][]
   ['policy', SEARCH_POLICY],
   ['variants', PUBLISHED_VARIANTS],
   ['images', PRODUCT_IMAGES],
+  ['sales', SALE_PRICES],
+  ['wasPrice', WAS_PRICE_CHECK],
 ];
 
 /** The product page read has its own dependency object. */
@@ -464,7 +464,7 @@ function productDetailProvider<U>(
       useCaseProvider(type as UseCaseClass<unknown>),
     ),
     shelfProvider(ListBestsellers),
-    shelfProvider(ListSpecials, SPECIALS_PORTS),
+    shelfProvider(ListSpecials),
     shelfProvider(ListShowcases, SHOWCASE_PORTS),
     shelfProvider(PreviewShowcase, SHOWCASE_PORTS),
     shelfProvider(ViewPagePreview, PAGE_PREVIEW_PORTS),

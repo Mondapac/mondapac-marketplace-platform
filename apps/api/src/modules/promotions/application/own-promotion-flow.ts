@@ -13,6 +13,7 @@ import {
   type PromotionRecord,
 } from '../domain/promotion';
 import { sellerCaller } from './caller';
+import { factsInside, readGoodsFacts } from './goods-facts';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -54,7 +55,8 @@ export async function viewOwn(
         [record],
         await deps.promotions.usageOf(context.market, [record.id]),
       );
-      const view = ownViewOf(record, usage.get(record.id));
+      const rejections = await deps.reviews.rejectionsOf(context.market, [record.id]);
+      const view = ownViewOf(record, usage.get(record.id), rejections.get(record.id) ?? null);
       return ok({
         ...view,
         displayStatus: displayStatusOf({ ...record, spentMinor: view.spentMinor }, now),
@@ -236,6 +238,12 @@ export async function sampleOwnSale(
     unitPrice: line.unitPrice,
     quantity: line.quantity,
   }));
+  // A product the seller named is asked about; the stand-in is one the promotion is for.
+  const named = lines.flatMap((line) => (line.productId === null ? [] : [line.productId]));
+  const goodsFacts = new Map([
+    ...factsInside(record, [covered]),
+    ...(await readGoodsFacts(deps, context, named, [record])),
+  ]);
   const priced = (reviewed: boolean) =>
     calculateDiscounts({
       currency: settings.currency,
@@ -252,6 +260,7 @@ export async function sampleOwnSale(
         testMode: false,
         // A sale that is not saved has sold nothing.
         flashRemaining: new Map([[record.id, record.flashUnitLimit ?? 0]]),
+        goods: goodsFacts,
       }),
       code: record.code,
       isFirstOrder: false,

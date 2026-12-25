@@ -180,7 +180,7 @@ describe('CustomersList', () => {
     mount({ canInvite: true });
     expect(await screen.findByText(/People appear here when they buy from you/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Invite customers' }).getAttribute('href')).toBe(
-      '/settings/invite-customers',
+      '/invite-customers',
     );
     cleanup();
     mount();
@@ -468,7 +468,7 @@ describe('ExclusivePerks', () => {
       discount: [ok({ items: [promo({ status: 'PAUSED', pausedBy: 'ADMIN' })] })],
     });
     mount();
-    await screen.findByText(/MondaPac paused this discount/);
+    await screen.findByText(/Mondapac paused this discount/);
     expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
   });
 

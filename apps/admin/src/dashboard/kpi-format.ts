@@ -10,6 +10,9 @@ export const PERIOD_KEY: Record<KpiPeriodId, string> = {
   month: 'month',
 };
 
+/** The least height of the revenue chart and its skeleton; it grows with the card beside it. */
+export const CHART_HEIGHT = 360;
+
 /**
  * The panel has one minus sign, U+2212, on every figure (Intl writes a hyphen in English), so a
  * fall reads the same in a card, a table and a report.
@@ -121,6 +124,21 @@ export function guardDelta(
   if (before === 0) return NA;
   if (now === 0 && before > 0) return { value: -10000, direction: 'down', state: 'ok' };
   return delta;
+}
+
+/** An amount less the one before it, signed ("+$120.00", "−$274.50"), with its direction. */
+export function signedMoney(
+  current: KpiMoney,
+  previous: KpiMoney,
+  locale: string,
+): { readonly text: string; readonly direction: KpiDelta['direction'] } {
+  const moved = BigInt(current.amountMinor) - BigInt(previous.amountMinor);
+  const text = kpiMoney({ amountMinor: String(moved), currency: current.currency }, locale);
+  return moved === 0n
+    ? { text, direction: 'flat' }
+    : moved > 0n
+      ? { text: `+${text}`, direction: 'up' }
+      : { text, direction: 'down' };
 }
 
 /** "23 Nov 2026" for a Market day, read as that calendar day whatever the viewer's zone. */

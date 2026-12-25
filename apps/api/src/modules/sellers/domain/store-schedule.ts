@@ -132,8 +132,10 @@ export function openSpans(
   first: Temporal.PlainDate,
   days: number,
 ): readonly OpenSpan[] {
-  const { zone, closedDays, shortStatus } = schedule;
+  const { zone, week, closedDays, shortStatus } = schedule;
   const spans: OpenSpan[] = [];
+  // By date, so that a long walk does not search every special day on each date.
+  const special = new Map(schedule.specialDays.map((day) => [day.date.toString(), [day]]));
   let covered: Temporal.Instant | null = null;
   const add = (start: Temporal.Instant, end: Temporal.Instant): void => {
     if (compare(start, end) < 0) spans.push({ start, end });
@@ -148,7 +150,10 @@ export function openSpans(
       closedDays?.startsAt != null && Temporal.PlainDate.compare(date, closedDays.lastDate) <= 0
         ? closedDays.startsAt
         : null;
-    for (const period of periodsOfDate(schedule, date)) {
+    for (const period of periodsOfDate(
+      { week, specialDays: special.get(date.toString()) ?? [] },
+      date,
+    )) {
       let start = instantAt(date, period.startMinute, zone);
       let end = instantAt(date, period.startMinute + period.lengthMinutes, zone);
       if (covered !== null) start = later(start, covered);

@@ -6,7 +6,7 @@ import type { CheckoutSummary } from '../account/customer-api.ts';
 import { withSummary } from '../checkout/live-summary.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { codeToSend, mayStillWork } from './discount-code.ts';
-import { cartKey, summarise, viewCart, type CartView } from './cart.ts';
+import { automaticDiscountOf, cartKey, summarise, viewCart, type CartView } from './cart.ts';
 import type { Money } from '../storefront/types.ts';
 
 // The cart's discounts (BUG-054 part 2). The cart does not know what promotions gives (a seller's
@@ -14,8 +14,9 @@ import type { Money } from '../storefront/types.ts';
 // cart asks `POST /orders/summary` without an address (the goods only, no delivery) and shows the
 // server's discount and total. Asking waits until the quantities stop changing, so a buyer
 // pressing "+" does not make one call per press. A guest has no customer for promotions to price
-// for, and a failed or slow ask leaves the cart as it was: the price without a discount, which
-// checkout then corrects with the server's own summary.
+// for: `GET /cart` then says what the goods get off without a code and whoever buys, so the cart
+// agrees with the sale prices of the cards (marketing plan PR 2.5). A failed or slow ask leaves the
+// cart with that figure, which checkout then corrects with the server's own summary.
 
 /** How long the cart's quantities must stay unchanged before the server is asked. */
 export const CART_PRICE_DELAY_MS = 400;
@@ -31,11 +32,17 @@ export function useServerPricedView(active = true): CartView | null {
 
 /**
  * The cart's total for the header button: the server's total when this buyer has one (the same
- * figure the cart and the drawer show), otherwise the cart's own sum. Null when the cart is empty.
+ * figure the cart and the drawer show), otherwise the cart's own sum less
+ * the automatic discount. Null when the cart is empty.
  */
 export function useCartTotal(): { readonly count: number; readonly total: Money | null } {
-  const { cart } = useStore();
-  const own = summarise(cart);
+  const { cart, cartSource } = useStore();
+  const { count, total } = summarise(cart);
+  const off = automaticDiscountOf(cart, cartSource);
+  const own = {
+    count,
+    total: total === null || off === null ? total : { ...total, amount: total.amount - off.amount },
+  };
   const summary = useServerSummary(true, own.total !== null);
   return summary !== null && own.total !== null && summary.total.currency === own.total.currency
     ? { count: own.count, total: summary.total }

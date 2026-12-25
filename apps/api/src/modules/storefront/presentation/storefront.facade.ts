@@ -4,6 +4,8 @@ import type { RedeemStorefrontPagePreview } from '../application/use-cases/redee
 import type { RecordShowcaseHealth } from '../application/use-cases/record-showcase-health.use-case';
 import type { ViewLiveShowcasesSystem } from '../application/use-cases/view-live-showcases-system.use-case';
 import type { ViewLiveShowcases } from '../application/use-cases/view-live-showcases.use-case';
+import type { ViewHandPickedProducts } from '../application/use-cases/view-hand-picked-products.use-case';
+import type { ViewHandPickedProductsSystem } from '../application/use-cases/view-hand-picked-products-system.use-case';
 import type { ViewLivePopup } from '../application/use-cases/view-live-popup.use-case';
 import type { ViewLiveSlides } from '../application/use-cases/view-live-slides.use-case';
 import type { ViewServedPlacements } from '../application/use-cases/view-served-placements.use-case';
@@ -17,6 +19,8 @@ export interface StorefrontFacadeUseCases {
   readonly liveShowcasesToCheck: LiveShowcasesToCheck;
   readonly recordShowcaseHealth: RecordShowcaseHealth;
   readonly redeemPagePreview: RedeemStorefrontPagePreview;
+  readonly handPickedProducts: ViewHandPickedProducts;
+  readonly handPickedProductsSystem: ViewHandPickedProductsSystem;
   readonly liveSlides: ViewLiveSlides;
   readonly livePopup: ViewLivePopup;
 }
@@ -41,6 +45,15 @@ export class StorefrontFacadeImplementation implements StorefrontFacade {
       ids,
       ...(language !== undefined ? { language } : {}),
     });
+  }
+
+  handPickedProducts(context: CallContext, ids: readonly string[]) {
+    // Which of the pair; the gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.handPickedProductsSystem
+        : this.useCases.handPickedProducts;
+    return useCase.execute(context, { ids });
   }
 
   liveSlides(context: CallContext, ids: readonly string[]) {

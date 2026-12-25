@@ -570,6 +570,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Net revenue PR 1.2: the relay's claim indexes of promotions.outbox and wallet.outbox.
+  'marketing.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON marketing.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':
@@ -690,6 +692,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX delivery_costs_market_id_result_amount_seller_order_id_idx ON reporting.delivery_costs USING btree (market_id, result_amount, seller_order_id) WHERE (result_amount IS NOT NULL)',
   'reporting.delivery_costs_market_id_seller_order_id_unsettled_idx':
     "CREATE INDEX delivery_costs_market_id_seller_order_id_unsettled_idx ON reporting.delivery_costs USING btree (market_id, seller_order_id) WHERE ((cost_status)::text = ANY ((ARRAY['unknown'::character varying, 'waiting'::character varying])::text[]))",
+  // Reporting: the orders whose net revenue a later read can still settle (net revenue, PR 2.1).
+  'reporting.order_net_revenue_market_id_order_id_unsettled_idx':
+    "CREATE INDEX order_net_revenue_market_id_order_id_unsettled_idx ON reporting.order_net_revenue USING btree (market_id, order_id) WHERE ((status)::text = ANY ((ARRAY['waiting'::character varying, 'disputed'::character varying, 'unknown'::character varying])::text[]))",
   // The admin dashboard's review counts (dashboards v2, phase 2) read the Market's published reviews by time.
   'reviews.product_reviews_market_published_idx':
     "CREATE INDEX product_reviews_market_published_idx ON reviews.product_reviews USING btree (market_id, published_at) WHERE (status = 'published'::text)",
@@ -709,10 +714,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: a promotion has at most one open review entry (a unique key over open rows only).
   'promotions.promotion_reviews_one_open_idx':
     "CREATE UNIQUE INDEX promotion_reviews_one_open_idx ON promotions.promotion_reviews USING btree (market_id, promotion_id) WHERE (status = 'OPEN'::text)",
+  // Promotions: the uses of one generated code that an account holds (its limit per account).
+  'promotions.promotion_code_uses_account_live_idx':
+    "CREATE INDEX promotion_code_uses_account_live_idx ON promotions.promotion_code_uses USING btree (market_id, code_hash, customer_account_id) WHERE (status <> 'RELEASED'::text)",
   // Promotions T2: the redemption counts read over the rows that hold, the open reservations of the
-  // sweep, and the backstops of one live first-order discount per customer and one live row per code.
-  'promotions.redemptions_code_live_idx':
-    "CREATE UNIQUE INDEX redemptions_code_live_idx ON promotions.redemptions USING btree (market_id, code_hash) WHERE ((code_hash IS NOT NULL) AND (status <> 'RELEASED'::text))",
+  // sweep, and the backstop of one live first-order discount per customer.
   'promotions.redemptions_confirmed_idx':
     'CREATE INDEX redemptions_confirmed_idx ON promotions.redemptions USING btree (market_id, confirmed_at) WHERE (confirmed_at IS NOT NULL)',
   'promotions.redemptions_customer_live_idx':
