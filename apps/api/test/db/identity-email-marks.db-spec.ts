@@ -73,11 +73,11 @@ describe('identity.email_marks (database)', () => {
         emailVerifiedAt: NOW,
       } as AccountState;
     }
-    const erase = async (account: AccountState) => {
+    const erase = async (account: AccountState, by = marks) => {
       const done = await db.unitOfWork.run(
         market,
         async () => {
-          await marks.markErased(market, account, NOW);
+          await by.markErased(market, account, NOW);
           return ok(undefined);
         },
         { isolation: 'serializable' },
@@ -148,6 +148,19 @@ describe('identity.email_marks (database)', () => {
         [living.id],
       );
       expect(rowCount).toBe(1);
+    });
+
+    it('deletes a former address’s mark whose key is gone when the account is erased', async () => {
+      const before = `${randomUUID()}@example.com`;
+      const gone = await customer();
+      await keepFormer(gone.id, before);
+      await erase(gone, marksWith({ 2: 'email-mark-next-key-0123456789abcdef' }));
+      const both = marksWith({
+        1: 'email-mark-test-key-0123456789abcdef',
+        2: 'email-mark-next-key-0123456789abcdef',
+      });
+      expect(await returned(await customer(gone.email.normalized), NOW, both)).toBe(true);
+      expect(await returned(await customer(before), NOW, both)).toBe(false);
     });
 
     it('goes with an account that is removed without an erasure', async () => {
