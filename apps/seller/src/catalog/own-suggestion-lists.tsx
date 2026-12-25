@@ -188,7 +188,9 @@ function OwnSuggestionsList<Row extends { readonly id: string; readonly label: s
   canSuggest,
   sent,
 }: Props & { readonly kind: Kind<Row> }) {
+  // messages: by caller
   const t = useTranslations(kind.ns) as unknown as Translate;
+  // messages: by caller
   const tl = useTranslations(`${kind.ns}.list`) as unknown as Translate;
   const locale = useLocale();
   const tp = useTranslations('sales-lists.date-preset');
