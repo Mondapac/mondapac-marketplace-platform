@@ -2063,6 +2063,33 @@
     }
   },
   {
+    "action": "commission-payouts.commission-reward.grant",
+    "targetType": "commission-payouts.commission-reward",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "cap": "optional(money)",
+      "endsAt": "instant",
+      "part": "enumOf(referrer-rate|referrer-amount|shop-rate|shop-amount)",
+      "rateBps": "optional(integer)",
+      "sellerId": "id",
+      "sourceId": "id",
+      "startsAt": "instant"
+    }
+  },
+  {
+    "action": "commission-payouts.commission-rewards.close",
+    "targetType": "commission-payouts.reward-source",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "cancelled": "integer",
+      "reason": "enumOf(same-business|same-bank-account|same-owner|fraud|other-source|other)"
+    }
+  },
+  {
     "action": "commission-payouts.dispute.decide",
     "targetType": "commission-payouts.dispute-decision",
     "targetId": "id",

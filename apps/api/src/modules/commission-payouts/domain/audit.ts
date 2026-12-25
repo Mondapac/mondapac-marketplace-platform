@@ -208,7 +208,7 @@ export const REWARD_CLOSE_CODES = {
   OTHER: 'other',
 } as const satisfies Record<RewardCloseReason, string>;
 
-/** A seller was given a commission reward (marketing plan PR 3.6). `capMinor` null: no limit. */
+/** A seller was given a commission reward (marketing plan PR 3.6). `cap` null: no limit. */
 export const CommissionRewardGranted = defineAuditAction({
   action: 'commission-payouts.commission-reward.grant',
   targetType: COMMISSION_REWARD_TARGET,
@@ -218,7 +218,7 @@ export const CommissionRewardGranted = defineAuditAction({
     sourceId: auditField.id(),
     part: auditField.enumOf(['referrer-rate', 'referrer-amount', 'shop-rate', 'shop-amount']),
     rateBps: auditField.optional(auditField.integer()),
-    capMinor: auditField.optional(auditField.integer()),
+    cap: auditField.optional(auditField.money()),
     startsAt: auditField.instant(),
     endsAt: auditField.instant(),
   },

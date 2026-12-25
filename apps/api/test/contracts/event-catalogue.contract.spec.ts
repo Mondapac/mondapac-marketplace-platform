@@ -123,6 +123,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'commission-payouts.apply-transfer-change',
       'commission-payouts.note-seller-reinstated',
       'commission-payouts.place-suspended-hold',
+      // Marketing PR 3.6: a cancelled order gives back the reward its commission held.
+      'commission-payouts.release-cancelled-rewards',
       // Phase 5 package 8b: dispute effects from payments' dispute events.
       'commission-payouts.sync-dispute',
       // Customers admin email change (Hassan L2): a requested deletion cancels a pending sign-in email change.

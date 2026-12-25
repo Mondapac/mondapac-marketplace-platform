@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { reduceDatabaseError } from '../../../platform/persistence/database-error';
@@ -155,7 +155,7 @@ export async function grantRewards(
               sourceId: reward.sourceId,
               part: REWARD_PART_CODES[reward.sourcePart],
               rateBps: reward.rateBps,
-              capMinor: reward.capMinor === null ? null : Number(reward.capMinor),
+              cap: reward.capMinor === null ? null : money(reward.capMinor, reward.currency),
               startsAt: reward.startsAt,
               endsAt: reward.endsAt,
             },
