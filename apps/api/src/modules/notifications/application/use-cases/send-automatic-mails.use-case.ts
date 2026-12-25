@@ -18,8 +18,8 @@ import type { AutomaticMailSettings } from '../ports/notifications-policy';
 
 /** Customers read per page. */
 export const AUTOMATIC_MAIL_PAGE_SIZE = 500;
-/** A run stops taking customers after this long; the next one starts again from the first. */
-export const AUTOMATIC_MAIL_RUN_MS = 240_000;
+/** Each message stops taking customers after this long; the next run goes on where it stopped. */
+export const AUTOMATIC_MAIL_MESSAGE_MS = 80_000;
 /** This many refusals in a row end the run: the mail provider refuses everything. */
 export const MAX_REFUSALS_IN_A_ROW = 5;
 /** Rows are kept this many days: longer than any message can be due. */
@@ -65,6 +65,12 @@ export class SendAutomaticMails extends UseCase<
 
   readonly #logger = new Logger('SendAutomaticMails');
 
+  /**
+   * Where a message stopped when its time ran out. In memory: a new process starts from the first
+   * customer again, which costs time only, never a second mail.
+   */
+  readonly #resumeAfter = new Map<string, Id<'Account'>>();
+
   constructor(
     gate: UseCaseGate,
     private readonly deps: AutomaticMailDependencies,
@@ -89,7 +95,6 @@ export class SendAutomaticMails extends UseCase<
         const held = await marketingMailHold(this.deps, context);
         const on = held === null ? await switchedOnOf(this.deps, context) : new Set();
         stop = held === null ? null : { held };
-        const start = this.deps.clock.now();
         for (const message of AUTOMATIC_MAILS) {
           if (!on.has(message) || stop !== null) continue;
           const counts = {
@@ -101,7 +106,7 @@ export class SendAutomaticMails extends UseCase<
             failed: 0,
           };
           messages[message] = counts;
-          stop = await this.#sendAll(context, settings, message, counts, start);
+          stop = await this.#sendAll(context, settings, message, counts);
         }
       } catch (error) {
         // The error's class, or a code of this module: another message may carry an address.
@@ -142,11 +147,14 @@ export class SendAutomaticMails extends UseCase<
     settings: AutomaticMailSettings,
     message: AutomaticMail,
     counts: Record<Exclude<AutomaticMailResult, 'skipped'>, number>,
-    start: Temporal.Instant,
   ): Promise<Stop | null> {
     const { clock } = this.deps;
+    const start = clock.now();
+    const place = `${context.market.marketId}|${message}`;
     const testers = settings.mode === 'test' ? new Set<string>(settings.testAccountIds) : null;
-    let after: Id<'Account'> | null = null;
+    let after: Id<'Account'> | null = this.#resumeAfter.get(place) ?? null;
+    this.#resumeAfter.delete(place);
+    let last = after;
     let refusals = 0;
     do {
       const now = clock.now();
@@ -164,7 +172,17 @@ export class SendAutomaticMails extends UseCase<
       );
       for (const accountId of due) {
         const at = clock.now();
-        if (at.epochMilliseconds - start.epochMilliseconds > AUTOMATIC_MAIL_RUN_MS) return null;
+        if (at.epochMilliseconds - start.epochMilliseconds > AUTOMATIC_MAIL_MESSAGE_MS) {
+          if (last !== null) this.#resumeAfter.set(place, last);
+          this.#logger.warn({
+            msg: 'notifications.automatic-mails.time-ran-out',
+            marketId: context.market.marketId,
+            correlationId: context.correlationId,
+            message,
+          });
+          return null;
+        }
+        last = accountId;
         const { result, stop } = await sendAutomaticMail(
           this.deps,
           context,
