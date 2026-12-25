@@ -9,7 +9,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
-import type { LegalFacade } from '../../legal';
+import type { EmailKind, LegalFacade } from '../../legal';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
 import { sendMarketingMail, type MarketingDependencies } from './marketing-mail-flow';
@@ -35,8 +35,10 @@ const ALICE_EMAIL = 'alice.private@customer.example';
 /** legal in memory: the set of accounts that agreed, per Market. */
 class FakeLegal implements LegalFacade {
   readonly granted = new Set<string>();
+  readonly kinds: EmailKind[] = [];
   readonly calls: { method: string; actor: string }[] = [];
-  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>) {
+  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>, kind: EmailKind) {
+    this.kinds.push(kind);
     this.calls.push({ method: 'consent', actor: context.actor.kind });
     if (context.actor.kind !== 'system')
       return Promise.resolve(err({ code: 'access.denied' } as const));
@@ -103,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   });
 
   const mail = (accountId: Id<'Account'> = ALICE) => ({
+    kind: 'news' as const,
     accountId,
     subject: 'New this week',
     text: 'Fresh dates are back in stock.\n\n',
@@ -120,6 +123,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
     const [message] = sent;
     const token = tokens.issue(market, ALICE);
     const settings = markets.get(market.marketId).notifications!;
+    // The consent asked for is the one of this mail's kind.
+    expect(legal.kinds).toEqual(['news']);
     expect(message).toMatchObject({
       to: ALICE_EMAIL,
       from: policy.mailSender(market),

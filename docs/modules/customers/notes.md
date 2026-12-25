@@ -631,7 +631,8 @@ inclusive, `to` exclusive; a bare day, junk, or `to` at or before `from` answers
   its total count the same rows.
 - **Consent (legal.customer-consent.view).** `GET consent` (each channel; not granted until the
   customer agreed) and `POST consent-history` (+ export, channel filter) with the source. Read
-  only.
+  only. Since marketing PR 5.1 both also carry the kinds of email and the version of the words agreed
+  to (docs/modules/legal/notes.md).
 - **Assistant (assistant.customer-conversation.view).** `POST assistant-conversations`
   (+ export): started and last-message dates, `conversationCount` beside every page. Never a
   message, card or turn count; nothing reaches a model. New index

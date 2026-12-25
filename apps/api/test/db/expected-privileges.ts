@@ -1860,7 +1860,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['changed_at', 'granted', 'source'],
+      columnUpdate: ['changed_at', 'granted', 'kinds', 'source', 'wording'],
     },
     'legal.marketing_consent_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.

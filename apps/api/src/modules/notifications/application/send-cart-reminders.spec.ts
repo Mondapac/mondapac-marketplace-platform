@@ -15,7 +15,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { CartReminderFacade, IdleCart } from '../../cart';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
-import type { LegalFacade } from '../../legal';
+import type { EmailKind, LegalFacade } from '../../legal';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
 import type { CartReminderKey, CartReminderRepository } from './ports/cart-reminder.repository';
@@ -45,9 +45,12 @@ const hoursAfter = (hours: number) => CHANGED.add({ milliseconds: Math.round(hou
 /** legal in memory: the accounts that agreed, per Market. */
 class FakeLegal implements LegalFacade {
   readonly granted = new Set<string>();
-  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>) {
+  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>, kind: EmailKind) {
     return Promise.resolve(
-      ok({ granted: this.granted.has(`${context.market.marketId}|${accountId}`) }),
+      ok({
+        granted:
+          kind === 'cart-reminders' && this.granted.has(`${context.market.marketId}|${accountId}`),
+      }),
     );
   }
   withdrawMarketingEmailByLink() {

@@ -34,6 +34,13 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const ACCOUNT = id<'Account'>(0xa101);
+/** The choice per kind is on in the ZZ fixture and off in AU. */
+const NO_KINDS = {
+  offers: false,
+  news: false,
+  'cart-reminders': false,
+  'review-requests': false,
+};
 const fakes = new IdentityFakes();
 const sessionTokens = new RandomSessionTokens();
 
@@ -120,7 +127,11 @@ describe('marketing consent routes over HTTP', () => {
       const before = await http().get('/customers/me/email-preferences').set(headers);
       expect(before.status).toBe(200);
       expect(before.headers['cache-control']).toBe('no-store');
-      expect(before.body).toEqual({ marketing: false, changedAt: null });
+      expect(before.body).toEqual({
+        marketing: false,
+        kinds: code === 'AU' ? null : NO_KINDS,
+        changedAt: null,
+      });
 
       const saved = await http()
         .put('/customers/me/email-preferences')
@@ -128,8 +139,35 @@ describe('marketing consent routes over HTTP', () => {
         .send({ marketing: true, source: 'sign-up' });
       expect(saved.status).toBe(200);
       expect(saved.headers['cache-control']).toBe('no-store');
-      expect(saved.body).toEqual({ marketing: true, changedAt: START.toString() });
+      expect(saved.body).toEqual({
+        marketing: true,
+        kinds: code === 'AU' ? null : { ...NO_KINDS, offers: true, news: true },
+        changedAt: START.toString(),
+      });
       expect(store.changes).toMatchObject([{ granted: true, source: 'sign-up', marketId: code }]);
+    });
+
+    it('takes a choice per kind only where the Market offers it', async () => {
+      await boot();
+      const headers = customerSession(code);
+      const saved = await http()
+        .put('/customers/me/email-preferences')
+        .set(headers)
+        .send({ kinds: { offers: true }, wording: 'kinds-1' });
+      if (code === 'AU') {
+        expect(saved.status).toBe(400);
+        expect(saved.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'kinds', code: 'unknown-field' }] },
+        });
+        expect(store.changes).toEqual([]);
+        return;
+      }
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({ marketing: true, kinds: { ...NO_KINDS, offers: true } });
+      expect(store.changes).toMatchObject([
+        { granted: true, source: 'account', kinds: ['offers'], wording: 'kinds-1' },
+      ]);
     });
 
     it('refuses a write without the CSRF token, with an unknown field or a wrong type', async () => {

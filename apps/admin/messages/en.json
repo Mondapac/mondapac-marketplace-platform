@@ -13951,7 +13951,14 @@
         "never": "Never changed",
         "changed": "Changed {time}",
         "granted": "Granted",
-        "not-granted": "Not granted"
+        "not-granted": "Not granted",
+        "kinds": "Kinds: {kinds}"
+      },
+      "email-kind": {
+        "offers": "Offers and coupons",
+        "news": "News",
+        "cart-reminders": "Cart reminders",
+        "review-requests": "Review invitations"
       },
       "personalization": {
         "title": "Personalisation",
@@ -13978,6 +13985,7 @@
         "empty": "No consent changes yet.",
         "granted": "Granted",
         "withdrawn": "Withdrawn",
+        "no-kinds": "None",
         "sorted": "Sorted by time, {order}",
         "range-open": "{from}–{to}",
         "row": {
@@ -13987,6 +13995,7 @@
           "time": "Time",
           "channel": "Channel",
           "change": "Change",
+          "kinds": "Kinds",
           "source": "Source"
         },
         "source": {

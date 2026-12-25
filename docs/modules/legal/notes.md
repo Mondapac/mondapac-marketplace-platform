@@ -46,10 +46,10 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 
 - Before package 1c (first sender): the footer's business name, ABN and postal address (Spam Act
   s17); the real mail transport carries the two `List-Unsubscribe` headers under DKIM; the
-  storefront unsubscribe page sends `Referrer-Policy: no-referrer` and posts same-origin through
-  its proxy (add an HTTP test with the storefront's `Origin` and `Sec-Fetch-Site` then).
+  storefront unsubscribe page keeps the link's token out of the `Referer` of other sites and posts
+  same-origin (built in marketing PR 5.1, below).
 - `source: sign-up` is what the client says. Later: accept it only shortly after sign-up (or let
-  identity record it), and store the version of the consent wording shown with each change.
+  identity record it). The version of the wording is stored since marketing PR 5.1.
 - Customers package 5 (account deletion): a migration granting DELETE on `marketing_consents` and a
   retention decision for `marketing_consent_changes` (keep as proof for a set period, or
   pseudonymise). Physical model doc `docs/design/data/legal.md` (Mojtaba).
@@ -77,7 +77,45 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
   cart reminders and review invitations. A failed save puts the switch back and says so; a failed
   read shows no switch.
 - The site no longer shows "Recommendations" and "Seller messages": the API holds one marketing
-  consent, not a choice per kind. Later: `FE-20261224-buyer-email-choices-per-kind`.
+  consent, not a choice per kind. The choice per kind came with marketing PR 5.1 (below).
 - "Download my data" is gone from Settings, because nothing was behind it. The page names the
   support address for a copy instead (the contact form shows only once its page is published).
   Later: `FE-20261224-buyer-personal-data-export`.
+
+## Consent per kind of marketing email (marketing PR 5.1, 25 Dec 2026)
+
+- **Kinds.** `offers`, `news`, `cart-reminders`, `review-requests` (`domain/marketing-consent.ts`).
+  Every marketing mail is of exactly one kind, `sendMarketingMail` requires it, and the mail goes only
+  to a customer who agreed to that kind. A new kind of mail needs a new kind here and a new choice by
+  the customer; an older consent never covers it.
+- **Record.** `kinds` and `wording` on both consent tables (migration
+  `20261225162000_legal_consent_email_kinds`, additive and nullable, so API nodes of the version before
+  keep writing). `wording` is the version of the words the customer agreed to: `sign-up-1` (the
+  unticked box "Email me offers and news"), `settings-1` (the one switch), `kinds-1` (a switch per
+  kind). Changing those words needs a new version; `apps/web/test/consent-wording.spec.ts` pins them.
+  `granted` is true while at least one kind is held.
+- **Older consents** (`wording` null) cover only what their screen named: the sign-up box offers and
+  news, the account page all four. So a customer who only ticked the sign-up box no longer counts for
+  cart reminders and review invitations, with the switch on or off. Both mails are in `test` mode, so
+  nobody loses a mail.
+- **Switch.** Market config `notifications.emailKinds.enabled`, off for AU, on in the ZZ fixture. Off:
+  one switch in Settings, `kinds` in the answer is null and a PUT with `kinds` is refused. Choices
+  made while it was on are respected after it goes off.
+- **PUT `kinds`** names only the kinds that change; the others stay as they are, so a second open tab
+  cannot give a consent back. `marketing: false` and the unsubscribe link withdraw all kinds.
+- **Unsubscribe page** `/email/unsubscribe?token=` on the buyer site: the page the mail footer has
+  always named, missing until now. Opening it changes nothing; the button withdraws, without
+  sign-in and without JavaScript. It is `noindex`, left out of analytics page paths, and uses the
+  referrer policy `same-origin`: `no-referrer` makes the browser post `Origin: null`, which Next.js
+  refuses for a server action. It is not behind the switch, because it can only withdraw.
+- The admin customer page and its export show the kinds and the wording. The event is unchanged.
+- Tried on 25 Dec 2026 in a browser on the real API (switch on): choose, reload, unsubscribe by link,
+  bad link, turn all off.
+
+### Before the first real send (marketing PR 5.3)
+
+- A `legal` read that lists the accounts holding a kind, with its index; at most two marketing mails a
+  week and none from 20:00 to 09:00 in the customer's zone.
+- The open points under "Before the first real marketing send" above.
+- A sign-up for visitors without an account needs a confirmation mail:
+  `FE-20261219-storefront-footer-newsletter`.

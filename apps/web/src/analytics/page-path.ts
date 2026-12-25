@@ -1,7 +1,7 @@
 // The path a page view reports. The query string is dropped where it can carry personal data
-// (search words, account and checkout state), so none of it reaches Google.
+// (search words, account and checkout state, the token of a mail's link), so none of it reaches Google.
 
-const NO_QUERY = ['/search', '/cart', '/account', '/checkout'] as const;
+const NO_QUERY = ['/search', '/cart', '/account', '/checkout', '/email'] as const;
 
 /** Routes whose URL query and page title may carry personal data (search words, names, orders). */
 export const isPrivateRoute = (pathname: string): boolean =>
