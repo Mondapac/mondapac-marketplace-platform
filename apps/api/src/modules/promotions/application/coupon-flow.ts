@@ -593,6 +593,19 @@ export async function forgetCouponOwner(
   );
 }
 
+/** {@link forgetCouponOwner} after a commit: a failure is the caller's to log, never to throw. */
+export async function forgetGone(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<boolean> {
+  try {
+    return (await forgetCouponOwner(deps, context, { accountId })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * After the commit of what an admin gave a customer, or asked to give: an account that was deleted
  * meanwhile keeps nothing of it, no coupon and no note. The deletion ends the open coupons after it
@@ -616,10 +629,8 @@ export async function keptByCustomer<T>(
     logger.warn({ msg: 'promotions.coupon.owner-unknown', ...about });
     return given;
   }
-  const forgotten = await forgetCouponOwner(deps, context, { accountId: customerAccountId });
-  if (!forgotten.ok) {
+  if (!(await forgetGone(deps, context, customerAccountId))) {
     logger.error({ msg: 'promotions.coupon.owner-not-forgotten', ...about });
-    return forgotten;
   }
   return err(invalid('customerAccountId', 'not-found'));
 }

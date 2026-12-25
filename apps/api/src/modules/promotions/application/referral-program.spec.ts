@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -804,12 +805,37 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         for (const answer of ['there', 'there', 'erased', 'there'] as const) {
           seen.mockResolvedValueOnce(answer);
         }
-        expect(await deliver(FRIEND)).toBe('failed');
+        expect(await deliver(FRIEND)).toBe('issued');
         expect(wallet()).toEqual([]);
         expect([...p3.credits.rows.values()]).toMatchObject([
           { status: 'FAILED', failureCode: 'promotions.account-deleted' },
         ]);
         expect([...p3.coupons.rows.values()]).toMatchObject([{ cancelledAt: null }]);
+      });
+
+      it('never pays them on a retry, also when the clean-up of the coupons fails', async () => {
+        await publish({
+          referrer: { creditMinor: '700', coupon: null },
+          referee: { creditMinor: '200', coupon: null },
+        });
+        await joined(FRIEND_2);
+        const seen = jest.spyOn(p3.customerAccounts, 'isStillThere');
+        for (const answer of ['there', 'there', 'erased', 'there'] as const) {
+          seen.mockResolvedValueOnce(answer);
+        }
+        jest.spyOn(p3.coupons, 'cancelAllOf').mockRejectedValue(new Error('database down'));
+        const logged = jest.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+        const grant = jest
+          .spyOn(p3.walletCredit, 'grant')
+          .mockResolvedValue({ ok: false, error: { retry: true, code: 'wallet.unavailable' } });
+        expect(await deliver(FRIEND_2)).toBe('promotions.try-again');
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ msg: 'promotions.referral.coupon-not-ended' }),
+        );
+        logged.mockRestore();
+        grant.mockRestore();
+        expect(await deliver(FRIEND_2)).toBe('issued');
+        expect(wallet()).toEqual([[FRIEND_2, 200n]]);
       });
 
       it('decides nothing for a test program', async () => {

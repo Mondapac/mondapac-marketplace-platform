@@ -1123,7 +1123,7 @@ or puts the referral back with `lastCheck`.
   more: a coupon given to one that was deleted meanwhile is ended and its store credit fails with
   `promotions.account-deleted`. If that read fails, `promotions.referral.accounts-unknown` is logged with the
   referral's id. In that short moment the cost stays counted for both. A crash right between the commit and
-  this second read leaves the coupon open: FE-20261225-coupon-of-deleted-account-after-crash.
+  this second read leaves the coupon open and may still pay the credit: FE-20261225-coupon-of-deleted-account-after-crash.
 
 **The panel** (Marketing > Buyer referral, `apps/admin/src/referrals`): the tab Rewards is the program, its
 cost check and its versions; Referrals and Needs review are one super list with two fixed scopes. Turning

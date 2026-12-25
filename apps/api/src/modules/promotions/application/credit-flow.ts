@@ -193,16 +193,23 @@ export async function grantPending(
     }[]
   | null
 > {
+  // Settled before any wallet call, so a retry for somebody else's credit never pays these.
+  const lost = credits.filter(
+    (one) => one.status === 'PENDING' && erased.has(one.recipientAccountId),
+  );
+  const result = { status: 'FAILED' as const, failureCode: 'promotions.account-deleted' };
+  if (lost.length > 0) {
+    const settled = await settleOnly(
+      deps,
+      context,
+      lost.map((credit) => ({ credit, result })),
+    );
+    if (!settled) return null;
+  }
   const settlements = [];
   for (const credit of credits) {
     if (credit.status !== 'PENDING' || credit.grantAfter !== null) continue;
-    if (erased.has(credit.recipientAccountId)) {
-      settlements.push({
-        credit,
-        result: { status: 'FAILED' as const, failureCode: 'promotions.account-deleted' },
-      });
-      continue;
-    }
+    if (erased.has(credit.recipientAccountId)) continue;
     // A seller's own cashback (customers phase 4c) is the seller's money: it is debited from the
     // payout of the same seller order once the wallet holds it, before the credit is settled.
     const funder = await sellerFunderOf(deps, context, credit);

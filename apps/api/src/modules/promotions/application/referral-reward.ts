@@ -13,12 +13,7 @@ import {
   type ReferralReward,
   type ReferralTermsRecord,
 } from '../domain/referral-terms';
-import {
-  couponRefusal,
-  forgetCouponOwner,
-  grantCouponInUnit,
-  type CouponTerms,
-} from './coupon-flow';
+import { couponRefusal, forgetGone, grantCouponInUnit, type CouponTerms } from './coupon-flow';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import type { UsageRecord } from './ports/promotion.repository';
@@ -193,8 +188,8 @@ export async function endCouponsOfErased(
     return new Set();
   }
   for (const accountId of erased) {
-    const forgotten = await forgetCouponOwner(deps, context, { accountId });
-    if (!forgotten.ok) logger.error({ msg: 'promotions.referral.coupon-not-ended', ...about });
+    if (await forgetGone(deps, context, accountId)) continue;
+    logger.error({ msg: 'promotions.referral.coupon-not-ended', ...about });
   }
   return erased;
 }

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -431,6 +432,17 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
         .mockResolvedValueOnce('active');
       expect(await ask({ note: 'Call them' })).toMatchObject({ ok: true });
       expect([...coupons.rows.values()].map((one) => one.cancelledAt !== null)).toEqual([false]);
+    });
+
+    it('logs a clean-up that fails, and still says the customer is gone', async () => {
+      then('gone');
+      jest.spyOn(coupons, 'cancelAllOf').mockRejectedValue(new Error('database down'));
+      const logged = jest.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+      expect(await ask({ note: 'Call them' })).toMatchObject(gone);
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'promotions.coupon.owner-not-forgotten' }),
+      );
+      logged.mockRestore();
     });
 
     it('keeps the coupon when the account cannot be read afterwards', async () => {
