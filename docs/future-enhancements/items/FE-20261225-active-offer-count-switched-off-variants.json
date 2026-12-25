@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-active-offer-count-switched-off-variants",
+  "area": "catalog",
+  "title": "شمارش کالای فعال بدون کالاهایی که همهٔ Variantهایشان خاموش است",
+  "desc": "activeOfferCounts کالایی را که فروشنده همهٔ Variantهایش را خاموش کرده است هنوز فعال می‌شمارد، پس نقشهٔ فروشندگان آن فروشنده را در On sale, no order yet می‌گذارد و نه در No product on sale.",
+  "src": "docs/modules/catalog/notes.md (Active Offers per seller in bulk)، PR ۳ نقشهٔ فروشندگان",
+  "date": "2026-12-25",
+  "trig": "وقتی در نقشهٔ فروشندگان دیده شود که فروشنده‌ها به جای توقف فروش همهٔ Variantها را خاموش می‌کنند",
+  "prio": "پایین",
+  "status": "موکول"
+}
