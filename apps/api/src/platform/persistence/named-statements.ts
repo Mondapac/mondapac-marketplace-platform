@@ -61,7 +61,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         CATEGORY_SLUG.test(values[2])
       );
     }
-    if (sql === LOCK_SELLER_SHELVES_TEXT) {
+    if (sql === LOCK_SELLER_SHELVES_TEXT || sql === LOCK_SELLER_PRODUCTS_TEXT) {
       return (
         values.length === 3 &&
         values[0] === market.marketId &&
@@ -287,6 +287,11 @@ export interface LockedCategorySlug {
 
 /** The answer of `catalog.lock-seller-shelves`: the lock is held until the unit ends. */
 export interface LockedSellerShelves {
+  readonly locked: true;
+}
+
+/** The answer of `catalog.lock-seller-products`: the lock is held until the unit ends. */
+export interface LockedSellerProducts {
   readonly locked: true;
 }
 
@@ -536,6 +541,18 @@ export interface NamedStatements {
   readonly 'catalog.lock-seller-shelves': {
     readonly params: { readonly sellerId: string };
     readonly row: LockedSellerShelves;
+  };
+  /**
+   * Takes the exclusive transaction advisory lock of one seller's product count in the unit's Market
+   * and tenant (catalog; ADR-0071 decision 2, point 5), so two creates of a seller that is not yet
+   * approved count and insert one after the other and never pass the cap together. The key is
+   * `hashtext` of Market, tenant and seller under class 1714, which is this statement's alone; a
+   * collision only makes two sellers wait for each other. Always one row; released at COMMIT or
+   * ROLLBACK; a wait past `lock_timeout` (55P03) ends the unit as a conflict.
+   */
+  readonly 'catalog.lock-seller-products': {
+    readonly params: { readonly sellerId: string };
+    readonly row: LockedSellerProducts;
   };
   /**
    * Takes the exclusive transaction advisory lock of one customer's address book in the unit's
@@ -1252,6 +1269,40 @@ const LOCK_SELLER_SHELVES_TEXT = lockSellerShelvesStatement(
   '',
 ).sql;
 
+/** The advisory-lock class of `catalog.lock-seller-products`. */
+export const CATALOG_SELLER_PRODUCTS_LOCK_CLASS = 1714;
+
+/** The statement of `catalog.lock-seller-products`: Market, tenant, then the seller. */
+export function lockSellerProductsStatement(market: MarketContext, sellerId: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${sellerId}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(CATALOG_SELLER_PRODUCTS_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockSellerProducts(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'catalog.lock-seller-products'>,
+): Promise<LockedSellerProducts[]> {
+  const name = 'catalog.lock-seller-products';
+  if (typeof params.sellerId !== 'string' || !UUID.test(params.sellerId)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockSellerProductsStatement(market, params.sellerId))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_SELLER_PRODUCTS_TEXT = lockSellerProductsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
 /** The advisory-lock class of `customers.lock-address-book`. */
 export const CUSTOMERS_ADDRESS_BOOK_LOCK_CLASS = 1705;
 
@@ -1651,6 +1702,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'catalog.lock-seller-shelves'>,
+      );
+    case 'catalog.lock-seller-products':
+      return await lockSellerProducts(
+        runner,
+        market,
+        params as NamedStatementParams<'catalog.lock-seller-products'>,
       );
     case 'customers.lock-address-book':
       return await lockAddressBook(

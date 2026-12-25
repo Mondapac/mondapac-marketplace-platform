@@ -79,6 +79,7 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       deleted: false,
       priceableVariantIds: new Set([variant]),
       liveVariantIds: new Set(),
+      neverPublished: true,
     });
     expect(calls).toEqual([{ context, ids: [id] }]);
   });
@@ -111,6 +112,43 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
     expect(views.get(a)?.liveVariantIds).toEqual(new Set([live]));
     expect(views.get(b)?.liveVariantIds).toEqual(new Set());
     expect(views.get(c)?.liveVariantIds).toEqual(new Set());
+  });
+
+  it('calls an Offer never published only as a draft with no published Variant (ADR-0071)', async () => {
+    const [draft, sent, platform, deleted, empty] = [
+      ids.next<'Offer'>(),
+      ids.next<'Offer'>(),
+      ids.next<'Offer'>(),
+      ids.next<'Offer'>(),
+      ids.next<'Offer'>(),
+    ];
+    const seen = {
+      variantId: ids.next<'Variant'>(),
+      state: 'published' as const,
+      selling: true,
+      variantSku: null,
+    };
+    const own = offer('draft', [ids.next<'Variant'>()]);
+    const { source } = facade(
+      ok(
+        new Map([
+          [draft, own],
+          [sent, offer('pending-first-publish', [ids.next<'Variant'>()])],
+          // A draft Offer on a product of the platform's catalog, which has a published Variant.
+          [platform, { ...own, sellUnits: [...own.sellUnits, seen] }],
+          [deleted, offer('deleted', [])],
+          [empty, offer('draft', [])],
+        ]),
+      ),
+    );
+    const views = await source.sellUnitsOf(context, [draft, sent, platform, deleted, empty]);
+    expect([...views.values()].map((view) => view.neverPublished)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('gives a deleted Offer no priceable Variant, whatever the answer lists', async () => {

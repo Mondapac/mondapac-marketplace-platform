@@ -1,9 +1,11 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../../platform/authz';
 import type {
   CampaignForReport,
   CampaignForReportFailure,
   OrderSourcesForReport,
   OrderSourcesForReportFailure,
+  ShopReferralFigures,
 } from '../../../marketing';
 import type { InstantWindow } from '../../domain/period';
 
@@ -18,6 +20,11 @@ export interface CampaignSources {
     context: CallContext,
     window: InstantWindow,
   ): Promise<Result<OrderSourcesForReport, OrderSourcesForReportFailure>>;
+  /** The shops that shops brought, in the window and now. */
+  shopReferrals(
+    context: CallContext,
+    window: InstantWindow,
+  ): Promise<Result<ShopReferralFigures, AccessDenied>>;
 }
 
 export const CAMPAIGN_SOURCES = Symbol('reporting.CampaignSources');

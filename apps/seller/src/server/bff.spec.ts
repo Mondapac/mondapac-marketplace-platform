@@ -834,7 +834,7 @@ describe('relay allowlist for stock locations', () => {
       ['DELETE', ['catalog', 'seller', 'offers']],
       ['DELETE', submit],
       ['POST', one],
-      ['DELETE', ['catalog', 'seller', 'products', ID]],
+      ['DELETE', ['catalog', 'admin', 'products', ID]],
     ];
     for (const [method, path] of refused) {
       expect((await relay(config, req(method, path), path, upstream)).status).toBe(404);
@@ -2205,6 +2205,19 @@ describe('relay allowlist for the seller reviews', () => {
     },
   );
 
+  it('relays the delete of an own product by its id only', async () => {
+    const upstream = upstreamOk();
+    const path = ['catalog', 'seller', 'products', ID];
+    expect((await relay(config, send('DELETE', 'x'), path, upstream)).status).toBe(200);
+    for (const bad of [
+      ['catalog', 'seller', 'products', 'not-a-uuid'],
+      ['catalog', 'seller', 'products'],
+      ['catalog', 'admin', 'products', ID],
+    ]) {
+      expect((await relay(config, send('DELETE', 'x'), bad, upstream)).status).toBe(404);
+    }
+  });
+
   it("relays only the seller's own value suggestion write", async () => {
     const upstream = upstreamOk();
     const path = ['catalog', 'seller', 'products', ID, 'attribute-suggestions'];
@@ -3238,7 +3251,7 @@ describe('relay of one own product read (Copy food facts, diet and allergen DA3)
   it.each([
     ['GET', 'catalog/seller/products/not-a-uuid'],
     ['PUT', `catalog/seller/products/${ID}`],
-    ['DELETE', `catalog/seller/products/${ID}`],
+    ['DELETE', `catalog/admin/products/${ID}`],
     ['GET', `catalog/admin/products/${ID}`],
   ])('refuses %s %s', async (method, path) => {
     const { response, upstream } = await run(method, path);

@@ -2,10 +2,10 @@
   "id": "FE-20261204-buyer-code-bot-challenge",
   "area": "users",
   "title": "Bot challenge (Turnstile) on the sign-in code request after a threshold",
-  "desc": "The email sign-in code request has per-address, per-origin and Market-wide hourly limits but no bot challenge. Add a challenge (for example Cloudflare Turnstile) once an origin or Market passes a threshold, as the design v3 section 8 allows. Needs site and secret keys from the owner.",
+  "desc": "The email sign-in code request has per-address, per-origin and Market-wide hourly limits but no bot challenge. Add a challenge (for example Cloudflare Turnstile) once an origin or Market passes a threshold, as the design v3 section 8 allows. Needs site and secret keys from the owner. Closed on 25 Dec 2026 (guest sign-up PR 0.1): the identity rule against any CAPTCHA or remote challenge (docs/modules/identity/ux.md, One-time code) wins. Replaced by FE-20261129-edge-waf-bot-control, which stops bots at the edge without a challenge inside the form.",
   "src": "PR 1 of buyer sign-in redesign phase 1 (email sign-in code)",
   "date": "2026-12-04",
   "trig": "Abuse of the code request seen in logs (hourly cap alert), or before a public marketing launch",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "منسوخ"
 }

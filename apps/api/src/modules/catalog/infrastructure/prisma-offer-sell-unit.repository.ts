@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   OfferSellUnitRefusal,
   OfferSellUnitRepository,
+  OfferSkuReleaser,
   StoredSellUnit,
 } from '../application/ports/offer-sell-unit.repository';
 import type { SellUnitState } from '../domain/offer-sell-unit';
@@ -20,7 +21,7 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
  * Offer's rows, no join), one upsert per changed variant to write. Every statement is scoped by
  * `market_id`.
  */
-export class PrismaOfferSellUnitRepository implements OfferSellUnitRepository {
+export class PrismaOfferSellUnitRepository implements OfferSellUnitRepository, OfferSkuReleaser {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ids: IdGenerator,
@@ -58,6 +59,17 @@ export class PrismaOfferSellUnitRepository implements OfferSellUnitRepository {
         variantSku: row?.variantSku ?? null,
         selling: row?.selling ?? true,
       };
+    });
+  }
+
+  async releaseSkus(
+    market: MarketContext,
+    offerId: Id<'Offer'>,
+    now: Temporal.Instant,
+  ): Promise<void> {
+    await this.prisma.tx(market).catalogOfferSellUnit.updateMany({
+      where: { marketId: market.marketId, offerId, variantSku: { not: null } },
+      data: { variantSku: null, version: { increment: 1 }, updatedAt: toDate(now) },
     });
   }
 

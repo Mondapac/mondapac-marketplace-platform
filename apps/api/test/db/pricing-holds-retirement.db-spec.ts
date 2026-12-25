@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import type { PriceSeriesRepository } from '../../src/modules/pricing/application/ports/price-series.repository';
 import { ApprovePriceHold } from '../../src/modules/pricing/application/use-cases/approve-price-hold.use-case';
@@ -133,6 +134,7 @@ describe.each(TEST_MARKETS)('pricing holds and retirement in market %s (database
 
   const setPrice = (series: PriceSeriesRepository = repository()) =>
     new SetRegularPrice(gate, {
+      drafting: draftingAnswers(),
       unitOfWork: persistence.unitOfWork,
       series,
       throttles: new PrismaWriteRefusalThrottleRepository(persistence.service),

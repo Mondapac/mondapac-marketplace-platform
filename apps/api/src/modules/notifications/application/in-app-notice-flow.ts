@@ -47,6 +47,7 @@ import {
   SETTINGS_AI_MODELS_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
+  SETTINGS_SIGN_IN_METHODS_VIEW,
 } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
@@ -65,6 +66,7 @@ import {
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
@@ -319,6 +321,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see how buyers log in see that the emailed codes run out.
+  [ADMIN_EMAIL_CODE_CAP]: {
+    name: 'notifications.see-admin-email-code-cap-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_SIGN_IN_METHODS_VIEW.key] },
   },
   // The admins who see the acceptance rules and the store hours switch see that sellers cannot answer.
   [ADMIN_CANCELS_HELD]: {

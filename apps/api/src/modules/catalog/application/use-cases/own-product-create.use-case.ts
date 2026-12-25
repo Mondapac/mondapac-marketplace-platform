@@ -17,6 +17,7 @@ import type { AttributeRepository } from '../ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ProductTypeLookup } from '../ports/product-type-lookup';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import type { SaveWorkingCopy } from '../working-copy/save-working-copy.service';
 
@@ -46,6 +47,8 @@ export type OwnProductCreateFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   | { readonly code: 'seller.not-eligible' }
+  /** A seller that is not approved yet holds as many products as its Market allows (ADR-0071). */
+  | { readonly code: 'product.before-approval-limit'; readonly max: number }
   | { readonly code: 'setting.product-creation-off' }
   | { readonly code: 'product.type-not-offered' }
   | { readonly code: 'product.type-unknown' }
@@ -65,6 +68,8 @@ export interface OwnProductCreateDependencies {
   readonly check: CheckClaimText;
   readonly attributes: AttributeRepository;
   readonly eligibility: SellerEligibilityReader;
+  /** Stands in for the may-sell check while the seller drafts before approval (ADR-0071). */
+  readonly drafting: SellerDraftingReader;
   readonly allowedTypes: AllowedProductTypesReader;
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly policy: CatalogMarketPolicy;
@@ -94,6 +99,11 @@ export interface OwnProductCreateDependencies {
  * (SEL-12, `type.not-allowed`; an error from the reader is `access.unavailable`, ADR-0031); the
  * account's save budget is spent (shared with draft saves, so a loop of creates is bounded). Then
  * one unit writes the product and its events.
+ *
+ * A seller that drafts before approval (ADR-0071 decision 2) stands in for one that may sell, with a
+ * cap: under the seller's product lock the unit counts its products that are not deleted and refuses
+ * at the Market's `catalog.maxProductsBeforeApproval` (`product.before-approval-limit`; missing means
+ * none). Every way of creating an own product runs this use case, so none passes the cap by.
  */
 export class OwnProductCreate extends UseCase<
   OwnProductCreateInput,
@@ -103,7 +113,7 @@ export class OwnProductCreate extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'catalog.own-product-create',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   readonly #logger = new Logger('OwnProductCreate');
@@ -144,10 +154,13 @@ export class OwnProductCreate extends UseCase<
     const sellerId = actor.sellerId;
     const { deps } = this;
 
-    if (!(await deps.eligibility.isEligible(context, sellerId))) {
+    const eligible = await deps.eligibility.isEligible(context, sellerId);
+    if (!eligible && (await deps.drafting.draftingEligibility(context)) !== 'drafting') {
       return err({ code: 'seller.not-eligible' });
     }
     let offered: readonly string[];
+    /** Null for a seller who may sell: no cap. */
+    let maxProducts: number | null;
     let familyCode: string;
     try {
       if (!(await deps.policy.sellerCanCreateProduct(market))) {
@@ -155,6 +168,7 @@ export class OwnProductCreate extends UseCase<
       }
       offered = deps.policy.productTypes(market);
       familyCode = deps.policy.defaultFamily(market);
+      maxProducts = eligible ? null : deps.policy.maxProductsBeforeApproval(market);
     } catch {
       return err({ code: 'access.unavailable' });
     }
@@ -211,6 +225,12 @@ export class OwnProductCreate extends UseCase<
     return deps.unitOfWork.run<OwnProductCreateOutput, OwnProductCreateFailure>(
       market,
       async () => {
+        if (maxProducts !== null) {
+          await deps.products.lockSellerProducts(market, sellerId);
+          if ((await deps.products.countOfSeller(market, sellerId)) >= maxProducts) {
+            return err({ code: 'product.before-approval-limit', max: maxProducts } as const);
+          }
+        }
         if ((await deps.attributes.loadSchema(market, familyCode)) === null) {
           return err({ code: 'product.family-unavailable' } as const);
         }

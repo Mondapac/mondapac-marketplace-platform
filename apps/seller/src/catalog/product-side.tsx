@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, CheckboxRow } from '@mondapac/ui';
+import { Badge, Button, Card, CheckboxRow, LinkButton } from '@mondapac/ui';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { readable } from './format.ts';
@@ -34,6 +34,8 @@ export function StatusCard({
   pending,
   onSubmit,
   replacePending,
+  beforeApproval = false,
+  priceHref = null,
 }: {
   readonly status: string;
   /** A revision is waiting for review. */
@@ -49,9 +51,28 @@ export function StatusCard({
     readonly checked: boolean;
     readonly onChange: (on: boolean) => void;
   } | null;
+  /** The seller waits for its approval: a product is prepared now and sent for review after it. */
+  readonly beforeApproval?: boolean;
+  /** Before approval: the page of the product's price; null when it cannot be opened. */
+  readonly priceHref?: string | null;
 }) {
   const t = useTranslations('catalog.edit');
   const blockersId = useId();
+  if (beforeApproval) {
+    return (
+      <Card title={t('status.title')}>
+        <div>
+          <StatusBadge status={status} />
+        </div>
+        <p className="text-sm text-fg-muted">{t('status.before-approval-help')}</p>
+        {priceHref === null ? null : (
+          <LinkButton variant="secondary" href={priceHref} className="max-sm:w-full">
+            {t('status.price')}
+          </LinkButton>
+        )}
+      </Card>
+    );
+  }
   return (
     <Card title={t('status.title')}>
       <div className="flex flex-wrap items-center gap-2">

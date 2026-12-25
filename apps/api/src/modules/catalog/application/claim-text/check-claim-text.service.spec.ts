@@ -107,6 +107,7 @@ describe.each(FIXTURES)('CheckClaimText in market $code', ({ code, locales }) =>
         throw new Error('not used');
       },
       maxVariantsPerProduct: () => 1,
+      maxProductsBeforeApproval: () => 0,
       maxVariantAttributes: () => 2,
       units: () => [],
       maxCategoryDepth: () => 4,

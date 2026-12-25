@@ -403,7 +403,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Every check of a code writes a sign-in record (`CREDIT_CONFIRMATION_OUTCOMES`) for security. The
   customer's sign-ins in the admin panel leave them out: nobody signed in or failed to.
 - The hourly cap of mailed codes (`email-code.global`) is shared with the sign-in code. Review its
-  number before the switch goes on, or a busy sale could stop sign-in mails.
+  number before the switch goes on, or a busy sale could stop sign-in mails. See "Safer sending of
+  emailed codes" below.
 - Deployment: switch it on only when every API and worker node runs this version. An older node
   does not record a change of the sign-in details, so it would start no lock.
 - The owner approved the text of the code mail and of the sentence about the lock in the "password
@@ -470,3 +471,32 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   `down` leaves an erased seller as one that was never registered. The code that calls the erasure may
   ship only after every API and worker node runs this version: an older node would still list the
   seller, fail on its approval and could store a new invitation for it (Mojtaba M2).
+
+## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
+
+- `POST identity/customer/email-code` takes an optional `source`: `popup`, `cart`, `checkout`, `follow`
+  or `other` (absent means `other`). An unknown value is refused (400). It is used for the limits and the
+  log only: it is not stored, not in an event and never changes the answer.
+- One Market has one hourly number of mailed codes, `identity.emailCode.hourlyCap`, for every source and
+  for the store credit confirmation. The popup may use `popupSharePercent` of it (AU 40), so a used up popup
+  leaves the rest to checkout and the log-in page.
+- The browser sends `source`, so a caller can lie. The share protects honest load only. It is no defence
+  against abuse: that is edge bot control (FE-20261129-edge-waf-bot-control). No CAPTCHA (ux.md).
+- The popup's share is counted in the same throttle table under a key that carries the start of the Market
+  counter's window. Both numbers therefore always begin and end together.
+- A code request that sends no mail (the 45 second gap, the hourly number or the popup's share) gives its
+  count back to the address. It stays counted for the network address, so asking without end is still limited.
+  The store credit confirmation does not give its count back.
+- When the limit of the network address refuses a mail, the address is not charged. This holds for every mail
+  with these two counters (codes, sign-up, password reset), so nobody can use up another person's mails
+  after their own network address is stopped.
+- Alerts go to the admins who may see Buyer sign-in settings, in the bell (`admin.email-code-cap`, urgent at
+  launch): at 50% and 80% of the hour's number, at the first refused mail, and when the popup's share is used
+  up; each at most once per window. The event is `identity.email-code-cap-alerted.v1`. A Market whose admins
+  already saved their own list of urgent alerts must add the new kind there.
+- The answer is the same for every address and also when no mail was sent, so the site never promises a code:
+  "If we can send a code…", with the password and Google beside it. When codes are locked for an address the site shows only the ways that work: password, reset, Google.
+- Before the popup is switched on: edge bot control live; `hourlyCap` sized from the expected peak and the
+  mail provider's quota; the privacy
+  policy names the sign-up source and the cookie page the comparison group. Send `source` only when every API node
+  runs this version: an older one ignores it, so the popup would have no share of its own.

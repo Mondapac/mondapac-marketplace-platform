@@ -16,6 +16,7 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from '../../../../../test/support/pricing-fakes';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -78,7 +79,12 @@ describe.each(['AU', 'ZZ'] as const)(
         outbox,
         clock,
       };
-      const setRegular = new SetRegularPrice(gate, { ...deps, policies, ids });
+      const setRegular = new SetRegularPrice(gate, {
+        drafting: draftingAnswers(),
+        ...deps,
+        policies,
+        ids,
+      });
       const setSpecial = new SetSpecialPrice(gate, { ...deps, policies, ids });
       const withdraw = new WithdrawSpecialPrice(gate, deps);
       const publish = new PublishSpecialPriceBoundaries(gate, {

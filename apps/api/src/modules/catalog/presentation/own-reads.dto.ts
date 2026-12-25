@@ -521,6 +521,13 @@ export class OwnProductOptionsLocales {
   @ApiProperty({ type: [String] }) supported!: string[];
 }
 
+export class ProductsBeforeApproval {
+  @ApiProperty({ description: 'The products the seller holds that are not deleted.' })
+  products!: number;
+  @ApiProperty({ description: 'The most it may hold until the approval.' })
+  maxProducts!: number;
+}
+
 export class OwnProductOptions {
   @ApiProperty({
     type: [String],
@@ -548,6 +555,13 @@ export class OwnProductOptions {
       'False when the Market does not let sellers create products (the form should not open).',
   })
   sellerCanCreateProduct!: boolean;
+  @ApiProperty({
+    type: ProductsBeforeApproval,
+    nullable: true,
+    description:
+      'Set while the seller may prepare products before its application is approved; null for every other seller, approved ones included.',
+  })
+  beforeApproval!: ProductsBeforeApproval | null;
   @ApiProperty({ type: [String], description: 'Statuses a seller sees on products in lists.' })
   productStatuses!: string[];
   @ApiProperty({ type: [String], description: 'Statuses a seller sees on Offers in lists.' })

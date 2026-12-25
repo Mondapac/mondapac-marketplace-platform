@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-platform-discard-keeps-draft-content",
+  "area": "catalog",
+  "title": "متن پیش‌نویس محصول پلتفرم پس از دور انداختن می‌ماند",
+  "desc": "وقتی ادمین پیش‌نویس یک محصول پلتفرم را دور می‌اندازد (platform-product-discard)، ردیف product_working_copies می‌ماند. مثل حذف محصول فروشنده باید در همان واحد کار پاک شود (WorkingCopyRemover آماده است). پاک‌سازی PR 0.6b هم باید متن محصول‌هایی را که قبلاً دور انداخته شده‌اند پاک کند.",
+  "src": "docs/modules/catalog/notes.md, \"Product drafts before approval\" (seller sign-up PR 3.1b)",
+  "date": "2026-12-25",
+  "trig": "پیش از PR 0.6b یا نخستین تغییر بعدی در دور انداختن محصول پلتفرم",
+  "prio": "متوسط",
+  "status": "موکول"
+}

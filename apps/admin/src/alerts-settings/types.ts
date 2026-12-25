@@ -113,6 +113,7 @@ export const ALERT_KINDS = [
   'wallet-books-mismatch',
   'cancels-held',
   'order-credit-stuck',
+  'email-code-cap',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',

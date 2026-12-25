@@ -3,14 +3,16 @@ import type {
   CampaignLinkSalesKpis,
   CouponsKpis,
   DiscountCostKpis,
+  FriendReferralsKpis,
   KpiMoney,
   LinkSalesRow,
   NewBuyersKpis,
   RunningDiscount,
   RunningFigures,
+  ShopReferralsKpis,
 } from '../dashboard/kpi-types.ts';
 
-// Answers of the five sections of Analytics > Marketing, for its tests and its pictures.
+// Answers of the sections of Analytics > Marketing, for its tests and its pictures.
 
 const aud = (minor: number): KpiMoney => ({ amountMinor: String(minor), currency: 'AUD' });
 const up = (value: number) => ({ value, direction: 'up' as const, state: 'ok' as const });
@@ -189,6 +191,29 @@ const noSales = (none: boolean, countsLinks: boolean): CampaignLinkSalesKpis => 
   minimum: 5,
 });
 
+export const FRIENDS: Extract<FriendReferralsKpis, { status: 'available' }> = {
+  status: 'available',
+  invites: 124,
+  firstOrders: 37,
+  firstOrdersBp: 2984,
+  rewards: { count: 74, amount: aud(74_000) },
+  held: 2,
+  refundsCounted: true,
+};
+/** Its rewards are the row of {@link COST_REFERRALS}. */
+export const SHOPS: Extract<ShopReferralsKpis, { status: 'available' }> = {
+  status: 'available',
+  joined: 7,
+  reached: 3,
+  goal: { amount: aud(100_000), days: 90 },
+  rewards: { count: 21, amount: aud(45_000) },
+  held: 1,
+};
+const referrals = (friends: FriendReferralsKpis, shops: ShopReferralsKpis) => ({
+  friendReferrals: { status: 'ok' as const, kpis: friends },
+  shopReferrals: { status: 'ok' as const, kpis: shops },
+});
+
 const figures = (orders: number, sales: number, cost: number): RunningFigures => ({
   status: 'available',
   orders,
@@ -284,7 +309,13 @@ export const FIRST_ORDER: RunningDiscount = {
 
 type Answer = Pick<
   AdminKpis,
-  'discountCost' | 'newBuyers' | 'runningDiscounts' | 'coupons' | 'campaignLinkSales'
+  | 'discountCost'
+  | 'newBuyers'
+  | 'runningDiscounts'
+  | 'coupons'
+  | 'campaignLinkSales'
+  | 'friendReferrals'
+  | 'shopReferrals'
 >;
 const answer = (
   cost: DiscountCostKpis,
@@ -299,6 +330,7 @@ const answer = (
   runningDiscounts: { status: 'ok', kpis: { running, rows } },
   coupons: { status: 'ok', kpis: coupons },
   campaignLinkSales: { status: 'ok', kpis: linkSales },
+  ...referrals({ status: 'off' }, { status: 'off' }),
 });
 const PREPARING = { status: 'preparing' as const };
 const FEW = { status: 'not-enough-data' as const, minimum: 5 };
@@ -306,14 +338,17 @@ const again = { withinDays: 30, group: BUYERS.boughtAgain.group };
 
 /** Before the tax answer, as the page looks at the end of phase 0. */
 export const PHASE_0: Answer = answer(COST, BUYERS, 3, [LAMB, NUTS, SWEETS]);
-export const ALL_ON: Answer = answer(
-  COST_ALL,
-  BUYERS_ALL,
-  17,
-  [FREE_DELIVERY, CAMPAIGN, FIRST_ORDER, LAMB, NUTS],
-  COUPONS,
-  LINK_SALES,
-);
+export const ALL_ON: Answer = {
+  ...answer(
+    COST_REFERRALS,
+    BUYERS_ALL,
+    17,
+    [FREE_DELIVERY, CAMPAIGN, FIRST_ORDER, LAMB, NUTS],
+    COUPONS,
+    LINK_SALES,
+  ),
+  ...referrals(FRIENDS, SHOPS),
+};
 /** The first minutes after a deploy: the older orders are still being read. */
 export const STILL_READING: Answer = answer(
   { ...COST_ALL, returned: null, refundsCounted: false },
@@ -362,6 +397,8 @@ export const FAILED: Answer = {
   runningDiscounts: { status: 'error' },
   coupons: { status: 'error' },
   campaignLinkSales: { status: 'error' },
+  friendReferrals: { status: 'error' },
+  shopReferrals: { status: 'error' },
 };
 /** Nothing sold, nothing running. */
 export const NOTHING: Answer = answer(
@@ -390,11 +427,28 @@ export const NOTHING: Answer = answer(
   noSales(true, true),
 );
 
+/** The first days of both programs, while older orders are still being read. */
+export const FEW_REFERRALS = referrals(
+  {
+    ...FRIENDS,
+    invites: 4,
+    firstOrders: 1,
+    firstOrdersBp: null,
+    rewards: { count: 2, amount: null },
+    held: 0,
+    refundsCounted: false,
+  },
+  { ...SHOPS, joined: 2, reached: 0, rewards: { count: 0, amount: aud(0) }, held: 0 },
+);
+
 const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-all': ALL_ON,
   'mk-preparing': STILL_READING,
   'mk-empty': NOTHING,
   'mk-held-back': { ...ALL_ON, campaignLinkSales: { status: 'ok', kpis: HELD_BACK } },
+  'mk-ref-few': { ...ALL_ON, ...FEW_REFERRALS },
+  'mk-ref-one': { ...ALL_ON, friendReferrals: { status: 'ok', kpis: { status: 'off' } } },
+  'mk-ref-failed': { ...ALL_ON, shopReferrals: { status: 'error' } },
   'p2-thin': TOO_FEW,
   'p2-failed': FAILED,
 };

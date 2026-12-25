@@ -86,6 +86,7 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
   } as unknown as BusinessActivityReader;
   const treeReader: CategoryTreeReader = { nodes: () => Promise.resolve([]) };
   const sellerActivities: SellerActivityReader = {
+    requestedActivityIds: () => Promise.resolve({ ok: true as const, value: [] }),
     activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
     usageOf: (_c, ids) =>
       usageDown

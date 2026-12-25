@@ -71,6 +71,11 @@ export class ConfigCatalogMarketPolicy implements CatalogMarketPolicy {
     return this.section(market).maxPendingCategoryProposals ?? DEFAULT_MAX_PENDING_PROPOSALS;
   }
 
+  /** Missing means none (ADR-0071 decision 2, point 5): never a default a Market did not choose. */
+  maxProductsBeforeApproval(market: MarketContext): number {
+    return this.section(market).maxProductsBeforeApproval ?? 0;
+  }
+
   maxVariantAttributes(market: MarketContext): number {
     return this.section(market).maxVariantAttributes;
   }

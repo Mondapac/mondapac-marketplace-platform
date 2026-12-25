@@ -559,6 +559,8 @@ import { reevaluateTagsJob } from './presentation/jobs/reevaluate-tags.job';
 import { OwnProductController } from './presentation/own-product.controller';
 import { OwnTopicController } from './presentation/own-topic.controller';
 import { OwnTopicList } from './application/use-cases/own-topic-list.use-case';
+import { SELLER_DRAFTING_READER } from './application/ports/seller-drafting.reader';
+import { OwnProductDelete } from './application/use-cases/own-product-delete.use-case';
 import { OwnProductCreate } from './application/use-cases/own-product-create.use-case';
 import { OwnBusinessActivities } from './application/use-cases/own-business-activities.use-case';
 import { OwnCategoryPicker } from './application/use-cases/own-category-picker.use-case';
@@ -1045,6 +1047,7 @@ const PORT = {
   evaluator: CLAIM_EVALUATOR,
   categoryPaths: CATEGORY_PATHS_READER,
   eligibility: SELLER_ELIGIBILITY_READER,
+  drafting: SELLER_DRAFTING_READER,
   eligibilityStatus: SELLER_ELIGIBILITY_STATUS_READER,
   allowedTypes: ALLOWED_PRODUCT_TYPES_READER,
   sellerNames: SELLER_NAMES_READER,
@@ -1760,6 +1763,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brandAssigner: true,
       sellerCategories: true,
       aiSuggestions: true,
+      photoStudio: true,
     }),
     useCaseProvider(OwnDescriptionWriterStatus, {
       unitOfWork: true,
@@ -3903,6 +3907,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         check: true,
         attributes: true,
         eligibility: true,
+        drafting: true,
         allowedTypes: true,
         save: true,
         policy: true,
@@ -3971,6 +3976,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         studioPriority: true,
         objectStore: true,
         eligibility: true,
+        drafting: true,
         save: true,
         clock: true,
         ids: true,
@@ -4247,6 +4253,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       check: true,
       attributes: true,
       eligibility: true,
+      drafting: true,
       allowedTypes: true,
       save: true,
       policy: true,
@@ -4256,7 +4263,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
-    useCaseProvider(OwnProductSaveDraft, { saveDraft: true, eligibility: true }),
+    useCaseProvider(OwnProductSaveDraft, { saveDraft: true, eligibility: true, drafting: true }),
+    useCaseProvider(OwnProductDelete, {
+      unitOfWork: true,
+      products: true,
+      offers: true,
+      offerFinder: true,
+      workingCopies: true,
+      sellUnits: true,
+      images: true,
+      objectStore: true,
+      drafting: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(OwnProductSetOwnBrand, {
       unitOfWork: true,
       products: true,
@@ -4282,6 +4302,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       allowedTypes: true,
       unitOfWork: true,
       ownReader: true,
+      products: true,
+      drafting: true,
     }),
     useCaseProvider(OwnProductImageUpload, {
       unitOfWork: true,
@@ -4292,6 +4314,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       studioPriority: true,
       objectStore: true,
       eligibility: true,
+      drafting: true,
       save: true,
       clock: true,
       ids: true,
@@ -4308,6 +4331,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       images: true,
       objectStore: true,
+      drafting: true,
     }),
     useCaseProvider(OwnProductImageStudioChoice, {
       unitOfWork: true,
@@ -4502,6 +4526,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       adminCategoryReader: true,
       policy: true,
       sellerCategories: true,
+      drafting: true,
     }),
     useCaseProvider(OwnPlatformProductSearch, {
       unitOfWork: true,

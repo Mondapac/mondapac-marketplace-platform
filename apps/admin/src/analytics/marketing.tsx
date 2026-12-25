@@ -8,6 +8,7 @@ import { PROMOTIONS_VIEW } from '../promotions/types.ts';
 import { CampaignLinkSalesCard } from './campaign-link-sales.tsx';
 import { CouponsCard } from './coupons.tsx';
 import { NewBuyersCard } from './new-buyers.tsx';
+import { ReferralsCard } from './referrals.tsx';
 import { RunningDiscountsCard } from './running-discounts.tsx';
 
 /** What the Marketing page reads of the KPI answer; each new card adds its own section here. */
@@ -17,11 +18,14 @@ export const MARKETING_SECTIONS = [
   'running-discounts',
   'coupons',
   'campaign-link-sales',
+  'friend-referrals',
+  'shop-referrals',
 ] as const satisfies readonly KpiSectionName[];
 
 /**
  * The cards of Analytics > Marketing. They all have the page's two keys, the sales by campaign link
- * also the campaigns key; a link shows only with the key of the page it opens.
+ * also the campaigns key, and each half of Referrals the key of its page; a link shows only with the
+ * key of the page it opens.
  */
 export function MarketingCards({
   permissionKeys,
@@ -64,6 +68,11 @@ export function MarketingCards({
       <GridItem span={12}>
         <CouponsCard {...cards} canOpenCoupons={canOpenPromotions} />
       </GridItem>
+      {cards.allowed.friendReferrals || cards.allowed.shopReferrals ? (
+        <GridItem span={12}>
+          <ReferralsCard source={cards.source} allowed={cards.allowed} />
+        </GridItem>
+      ) : null}
     </>
   );
 }

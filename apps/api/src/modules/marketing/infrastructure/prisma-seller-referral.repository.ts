@@ -374,6 +374,26 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     };
   }
 
+  async countIn(
+    market: MarketContext,
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  ) {
+    const table = this.prisma.tx(market).marketingSellerReferral;
+    const { marketId } = market;
+    const within = { gte: toDate(from), lt: toDate(to) };
+    const joined = await table.count({ where: { marketId, joinedAt: within } });
+    const reached = await table.count({
+      where: { marketId, goalReachedAt: within, status: { not: 'REJECTED' } },
+    });
+    return { joined, reached };
+  }
+
+  countHeld(market: MarketContext): Promise<number> {
+    return this.prisma
+      .tx(market)
+      .marketingSellerReferral.count({ where: { marketId: market.marketId, status: 'HELD' } });
+  }
+
   async open(market: MarketContext, after: Id<'SellerReferral'> | null, limit: number) {
     const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: {

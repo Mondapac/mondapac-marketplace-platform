@@ -60,6 +60,9 @@ import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
+import { REFERRAL_FIGURES_READER } from './application/ports/referral-figures.reader';
+import type { ReferralFiguresDependencies } from './application/referral-figures-flow';
+import { ViewReferralFigures } from './application/use-cases/view-referral-figures.use-case';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
 import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
@@ -410,6 +413,23 @@ function discountUseProvider<U>(
       }),
   };
 }
+
+/** The figures of friends' invites (marketing plan PR 3.10): the shared ports and one reader. */
+const REFERRAL_FIGURES_PROVIDER: FactoryProvider<ViewReferralFigures> = {
+  provide: ViewReferralFigures,
+  inject: [USE_CASE_GATE, REFERRAL_FIGURES_READER, ...PORTS.map(([, token]) => token)],
+  useFactory: (
+    gate: UseCaseGate,
+    reader: ReferralFiguresDependencies['referralFigures'],
+    ...values: unknown[]
+  ) =>
+    new ViewReferralFigures(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as PromotionsDependencies),
+      referralFigures: reader,
+    }),
+};
 
 /** The figures of the coupons (marketing plan PR 1.6): the shared ports, two readers, one probe. */
 function couponFiguresProvider<U>(
@@ -880,6 +900,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(ListRunningDiscounts),
     couponFiguresProvider(ListCodePromotions),
     couponFiguresProvider(ViewCouponFigures),
+    REFERRAL_FIGURES_PROVIDER,
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     discountUseProvider(CountReferralsToReview),
@@ -897,6 +918,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListRunningDiscounts,
         ListCodePromotions,
         ViewCouponFigures,
+        ViewReferralFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
         CountReferralsToReview,
@@ -911,6 +933,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         running: ListRunningDiscounts,
         codePromotions: ListCodePromotions,
         coupons: ViewCouponFigures,
+        invites: ViewReferralFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
         heldReferrals: CountReferralsToReview,
@@ -926,6 +949,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
             running,
             codePromotions,
             coupons,
+            invites,
             reviews,
             budgets,
             heldReferrals,
