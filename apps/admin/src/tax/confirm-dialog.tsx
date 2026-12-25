@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { taxProblemOf } from './errors.ts';
-import { percentOf, TAX_ACTIVE_PATH, TAX_STRATEGIES_PATH, type TaxStrategy } from './types.ts';
+import { TAX_ACTIVE_PATH, TAX_STRATEGIES_PATH, type TaxStrategy } from './types.ts';
 
 export type ConfirmAction =
   | { readonly kind: 'activate'; readonly strategy: TaxStrategy }
@@ -19,13 +19,14 @@ export type ConfirmAction =
  */
 export function ConfirmDialog({
   action,
-  builtInRateBps,
+  builtInRates,
   csrfToken,
   onClose,
   onChanged,
 }: {
   readonly action: ConfirmAction;
-  readonly builtInRateBps: number;
+  /** The built-in rates as text, for Back to built-in. */
+  readonly builtInRates: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
   /** The list changed (or may have): the screen reads it again. */
@@ -45,7 +46,6 @@ export function ConfirmDialog({
         ? 'delete-dialog'
         : 'built-in-dialog';
   const name = action.kind === 'built-in' ? '' : action.strategy.name;
-  const rate = percentOf(builtInRateBps);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const typedOk = action.kind !== 'delete' || (name.trim() !== '' && typed.trim() === name.trim());
 
@@ -124,7 +124,7 @@ export function ConfirmDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-fg">{t(`${scope}.body`, { rate })}</p>
+        <p className="text-sm text-fg">{t(`${scope}.body`, { rate: builtInRates })}</p>
         {action.kind === 'delete' ? (
           <TextField
             label={t('delete-dialog.type-label')}

@@ -200,11 +200,17 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
     ZZ: [
       { code: 'zz_standard', labelKey: 'catalog.tax.zz-standard' },
       { code: 'zz_reduced', labelKey: 'catalog.tax.zz-reduced' },
+      { code: 'zz_zero', labelKey: 'catalog.tax.zz-zero' },
     ],
+  };
+  const BUILT_IN_RATES: Record<string, Record<string, number>> = {
+    AU: { taxable: 1000, gst_free: 0 },
+    ZZ: { zz_standard: 1500, zz_reduced: 500, zz_zero: 0 },
   };
   const categories = CATEGORIES[code] ?? [];
   const listing = {
     builtInRateBps: 1000,
+    builtInCategoryRatesBps: BUILT_IN_RATES[code],
     activeStrategyId: null,
     categoryCodes: categories.map((category) => category.code),
     categories,
@@ -232,7 +238,7 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
     expect(read.headers['cache-control']).toBe('no-store');
     expect(read.body).toEqual({ ...listing, strategies: [strategyJson] });
     expect((read.body as { categories: unknown }).categories).toEqual(categories);
-    expect(categories).toHaveLength(2);
+    expect(categories).toHaveLength(code === 'AU' ? 2 : 3);
 
     next = ok(strategy);
     const made = await call('post', 'admin', BASE, session, body);

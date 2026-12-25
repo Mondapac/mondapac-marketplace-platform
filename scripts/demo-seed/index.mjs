@@ -20,6 +20,7 @@ import {
   ORIGINS,
   Session,
   adminSignIn,
+  answerTaxRegistration,
   findInReviewQueue,
   mailLink,
   approvalActivities,
@@ -255,6 +256,7 @@ async function ensureSeller(admin, seller) {
   await s.ok('PUT', '/sellers/my-file/slug', { slug: seller.slug });
   await s.ok('PUT', '/sellers/my-file/identifier', { identifier: seller.abn });
   await chooseMainActivity(admin, s, LOCALE);
+  await answerTaxRegistration(s, seller.taxRegisteredFrom);
   const submitted = await s.post('/sellers/my-file/submit', {});
   if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
     throw new Error(

@@ -53,8 +53,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 }
 
 /**
- * Tax: how the tax of an order line is worked out. The Market has a built-in flat strategy (Market
- * config, AU GST 10 %); an admin may define other strategies (a flat rate, or a rate per tax
+ * Tax: how the tax of an order line is worked out. The Market has a built-in strategy (Market
+ * config: a rate per tax category, AU GST 10 % and 0 on GST-free goods); an admin may define other strategies (a flat rate, or a rate per tax
  * category) and pick the one in force. `ordering` asks for the tax of a cart through `TAX_FACADE`
  * and freezes the answer on the order (`cart` shows a guest or a customer the tax its prices include
  * through `TAX_PREVIEW_FACADE`, one sum for display), and for the tax a refund reverses (from the frozen values,

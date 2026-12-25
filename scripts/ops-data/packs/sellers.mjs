@@ -4,7 +4,14 @@
 // approved store gets its About text, logo and minimum order, and its stock location's address.
 // Sellers in the other states stop where the scenario says: in review, rejected, suspended after
 // approval, or a draft file never submitted. A rerun creates only what is missing.
-import { approvalActivities, chooseMainActivity, mailLink, Session, sleep } from '../lib.mjs';
+import {
+  answerTaxRegistration,
+  approvalActivities,
+  chooseMainActivity,
+  mailLink,
+  Session,
+  sleep,
+} from '../lib.mjs';
 import { logo } from '../media.mjs';
 import { settle, write } from './requests.mjs';
 
@@ -76,6 +83,7 @@ async function fillFile(admin, session, seller, scenario) {
     activities: scenario.activities,
     code: seller.activity,
   });
+  await answerTaxRegistration(session, seller.taxRegisteredFrom);
   const submitted = await session.post('/sellers/my-file/submit', {});
   if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
     throw new Error(

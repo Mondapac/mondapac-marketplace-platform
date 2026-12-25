@@ -15,6 +15,7 @@ const FIELD_CODES = new Set([
   'region',
   'not-active',
   'blocked-term',
+  'future',
 ]);
 
 /** Codes that have their own message under `sellers.error`. */

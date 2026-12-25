@@ -65,6 +65,18 @@ export class ReviewContentBody {
   registeredForIndirectTax!: boolean | null;
 }
 
+/** The seller's answer to the indirect-tax question at submission. */
+export class ReviewTaxRegistrationBody {
+  @ApiProperty() registered!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'YYYY-MM-DD, the local date the registration started; null for a no.',
+  })
+  effectiveFrom!: string | null;
+  @ApiProperty({ description: 'IANA zone the date is read in.' }) zone!: string;
+}
+
 export class ReviewRevisionBody {
   @ApiProperty({ description: 'The revision id (UUID).' }) id!: string;
   @ApiProperty({ enum: REVISION_KINDS }) kind!: string;
@@ -85,6 +97,12 @@ export class ReviewRevisionBody {
   })
   serviceAreaOutside!: boolean;
   @ApiProperty({ description: 'IANA zone the seller chose.' }) operatingTimezone!: string;
+  @ApiProperty({
+    type: ReviewTaxRegistrationBody,
+    nullable: true,
+    description: 'Null for a submission older than the question.',
+  })
+  taxRegistration!: ReviewTaxRegistrationBody | null;
   @ApiProperty({ type: ReviewRegisterAtSubmissionBody })
   registerAtSubmission!: ReviewRegisterAtSubmissionBody;
   @ApiProperty({

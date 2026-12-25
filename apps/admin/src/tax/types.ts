@@ -26,7 +26,10 @@ export interface TaxStrategy {
 }
 
 export interface TaxStrategyList {
+  /** The built-in strategy's rate for a line in no tax category, such as a delivery. */
   readonly builtInRateBps: number;
+  /** Its rate of each tax category; absent from an older API, which taxes them all alike. */
+  readonly builtInCategoryRatesBps?: Readonly<Record<string, number>> | undefined;
   readonly activeStrategyId: string | null;
   readonly categoryCodes: readonly string[];
   /** The same categories with the message key each is shown by; absent from an older API. */

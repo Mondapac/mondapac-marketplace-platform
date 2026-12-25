@@ -126,6 +126,7 @@ import { MyFileRead } from './application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from './application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from './application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from './application/use-cases/my-file-save-tax-registration.use-case';
 import { MyFileValidateIdentifier } from './application/use-cases/my-file-validate-identifier.use-case';
 import { MyFileActivitiesRead } from './application/use-cases/my-file-activities-read.use-case';
 import { MyFileActivitiesSave } from './application/use-cases/my-file-activities-save.use-case';
@@ -657,6 +658,8 @@ const REVIEW_DECISION_PORTS = {
   claims: true,
   flags: true,
   slugs: true,
+  taxProfiles: true,
+  outbox: true,
   audit: true,
   ids: true,
   clock: true,
@@ -1044,6 +1047,16 @@ const REVIEW_DECISION_PORTS = {
       counterKeys: true,
       clock: true,
     }),
+    useCaseProvider(MyFileSaveTaxRegistration, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      outbox: true,
+      policy: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+    }),
     useCaseProvider(MyFileCheckSlug, {
       unitOfWork: true,
       slugs: true,
@@ -1207,6 +1220,8 @@ const REVIEW_DECISION_PORTS = {
       claims: true,
       flags: true,
       slugs: true,
+      taxProfiles: true,
+      outbox: true,
       ids: true,
       clock: true,
     }),
@@ -1219,6 +1234,8 @@ const REVIEW_DECISION_PORTS = {
       claims: true,
       flags: true,
       slugs: true,
+      taxProfiles: true,
+      outbox: true,
       ids: true,
       clock: true,
     }),

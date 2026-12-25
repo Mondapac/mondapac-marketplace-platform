@@ -33,6 +33,7 @@ import { MyFileRead } from '../application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../application/use-cases/my-file-save-tax-registration.use-case';
 import { MyFileValidateIdentifier } from '../application/use-cases/my-file-validate-identifier.use-case';
 import { MyFileSaveGeneral } from '../application/use-cases/my-file-save-general.use-case';
 import { MyFileSubmit } from '../application/use-cases/my-file-submit.use-case';
@@ -45,6 +46,7 @@ import {
   parseIdentifierSaveBody,
   parseEmptyBody,
   parseSlugBody,
+  parseTaxRegistrationBody,
   type FieldProblem,
 } from './my-file.body';
 import {
@@ -60,6 +62,7 @@ import {
   SaveGeneralRequest,
   SaveIdentifierRequest,
   SaveSlugRequest,
+  SaveTaxRegistrationRequest,
   SaveActivitiesRequest,
   ActivitiesSavedBody,
   MyActivitiesBody,
@@ -101,6 +104,7 @@ export class MyFileController {
     private readonly saveActivities: MyFileActivitiesSave,
     private readonly saveAddress: MyFileSaveAddress,
     private readonly saveSlug: MyFileSaveSlug,
+    private readonly saveTaxRegistration: MyFileSaveTaxRegistration,
     private readonly checkSlug: MyFileCheckSlug,
     private readonly saveIdentifier: MyFileSaveIdentifier,
     private readonly validateIdentifier: MyFileValidateIdentifier,
@@ -142,6 +146,13 @@ export class MyFileController {
           : {
               revisionNo: view.submission.revisionNo,
               submittedAt: view.submission.submittedAt.toString(),
+            },
+      taxRegistration:
+        view.taxRegistration === null
+          ? null
+          : {
+              registered: view.taxRegistration.registered,
+              effectiveFrom: view.taxRegistration.effectiveFrom?.toString() ?? null,
             },
       latestWithdrawal:
         view.latestWithdrawal === null
@@ -359,6 +370,65 @@ export class MyFileController {
     );
     const result = await this.saveAddress.execute(context, input);
     return this.settle('sellers.my-file-save-address', context, response, result, 'saved');
+  }
+
+  @Put('tax-registration')
+  @RequiresStepUp('sellers.store-terms.change')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Save whether the business is registered for the indirect tax',
+    description:
+      'The answer (no, or yes with the day the registration started, not in the future) belongs ' +
+      'to the draft and to the submitted application; an application cannot be submitted without ' +
+      'it. The tax period is written when the application is approved. A save withdraws a pending ' +
+      'submission. The body is never logged.',
+  })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiBody({ type: SaveTaxRegistrationRequest })
+  @ApiOkResponse({ type: DraftSavedBody })
+  @ApiBadRequestResponse({
+    type: SellersErrorBody,
+    description:
+      'validation.failed (details.fields: paths and codes; effectiveFrom: required, unexpected, ' +
+      'format, range or future)',
+  })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description:
+      'file.change-request-required, file.decision-in-progress or conflict.stale (the file is ' +
+      'at another version than expectedVersion: read again and retry)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiTooManyRequestsResponse({
+    type: SellersErrorBody,
+    description: 'request.throttled (details.retryAfterSeconds, Retry-After)',
+  })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description: 'sellers.unavailable or access.unavailable',
+  })
+  async putTaxRegistration(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<DraftSavedBody> {
+    response.setHeader('Cache-Control', NO_STORE);
+    const input = this.shapeOf(
+      'sellers.my-file-save-tax-registration',
+      context,
+      request,
+      body,
+      parseTaxRegistrationBody,
+    );
+    const result = await this.saveTaxRegistration.execute(context, input);
+    return this.settle('sellers.my-file-save-tax-registration', context, response, result, 'saved');
   }
 
   @Put('slug')
@@ -598,7 +668,8 @@ export class MyFileController {
   @ApiConflictResponse({
     type: SellersErrorBody,
     description:
-      'file.incomplete (details.fields), address.outside-service-area, identifier.not-matched, ' +
+      'file.incomplete (details.fields), address.outside-service-area, ' +
+      'tax.effective-from-future, identifier.not-matched, ' +
       'slug.taken, file.already-submitted, seller-access.wrong-state, seller-access.reapply-limit, ' +
       'file.change-request-required or conflict.stale (read again and retry)',
   })

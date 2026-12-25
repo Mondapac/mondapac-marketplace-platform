@@ -134,6 +134,7 @@
   },
   "tax": {
     "defaultRateBps": 1500,
+    "categoryRatesBps": { "zz_standard": 1500, "zz_reduced": 500, "zz_zero": 0 },
     "refundCredit": { "enabled": false },
     "invoice": { "enabled": false }
   },

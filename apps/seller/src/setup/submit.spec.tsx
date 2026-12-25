@@ -45,6 +45,7 @@ const file: MyFile = {
   },
   slug: 'noor-grocers',
   identifier: { value: '51824753556', display: '51 824 753 556' },
+  taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
   registerResult: 'matched',
   zoneOptions: [],
 };
@@ -78,6 +79,7 @@ describe('review and submit (S6)', () => {
     call.mockResolvedValue({ ok: true, status: 200, body: {} });
     review(file);
     expect(screen.getByText('1 Queen St, Brisbane, 4000')).toBeTruthy();
+    expect(screen.getByText('Registered since 1 July 2024')).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Submit for review' });
     fireEvent.click(button);
     fireEvent.click(button);
@@ -93,6 +95,22 @@ describe('review and submit (S6)', () => {
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
     ).toBe(true);
+  });
+
+  it('marks the GST answer missing, and shows a no', () => {
+    review({
+      ...file,
+      draftComplete: false,
+      missing: ['taxRegistration'],
+      taxRegistration: null,
+    });
+    expect(screen.getByText('Missing')).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+    ).toBe(true);
+    cleanup();
+    review({ ...file, taxRegistration: { registered: false, effectiveFrom: null } });
+    expect(screen.getByText('Not registered')).toBeTruthy();
   });
 
   it('blocks an address outside the service area and a register mismatch', () => {

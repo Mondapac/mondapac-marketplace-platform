@@ -30,7 +30,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
-import { SellerFile } from '../../domain/seller-file';
+import { SellerFile, type SellerFileDraft } from '../../domain/seller-file';
 import { HmacIdentifierIndex } from '../../infrastructure/hmac-identifier-index';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
 import { MarketConfigIdentifierSchemes } from '../../infrastructure/identifier-schemes';
@@ -149,6 +149,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const policy: SellerMarketPolicy = {
     approvalRequired: (m) => realPolicy.approvalRequired(m),
     businessIdentifier: (m) => realPolicy.businessIdentifier(m),
+    timezone: (m) => realPolicy.timezone(m),
     reservedWords: (m) => {
       const words = realPolicy.reservedWords(m);
       if (words === null || extraReserved.slug === null) return words;
@@ -272,6 +273,7 @@ function seller(t: Setup, code: string) {
     }),
   );
   t.files.chooseActivity(market(code), sellerId);
+  t.files.answerTax(market(code), sellerId);
   t.access.set(sellerId, 'pending');
   const accountId = t.ids.next<'Account'>();
   const context: CallContext = testCallContext(
@@ -360,6 +362,12 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       // The pickup postcode the real-time carrier quotes from is the only clear address field.
       expect(revision!.operatingPostcode).toBe(code === 'AU' ? '4000' : '1000001');
       expect(revision!.identifierIndex).not.toBeNull();
+      // The tax answer is kept in clear with the zone of the address (ADR-0071 decision 4).
+      expect(revision!.taxRegistration).toEqual({
+        registered: false,
+        effectiveFrom: null,
+        zone: revision!.operatingTimezone,
+      });
       expect(revision!.addressTimezone).not.toBeNull();
       // The sealed content holds what the draft held, and nothing of it is in the clear columns.
       const sealed = await t.revisions.readSealedContent(market(code), s.sellerId, revision!.id);
@@ -369,7 +377,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         businessName: 'Al Noor Pty Ltd',
         address: fixture.address,
         registeredAddress: null,
-        registeredForIndirectTax: null,
+        registeredForIndirectTax: false,
         identifier: { scheme: expect.any(String) as string, value: expect.any(String) as string },
       });
       expect(JSON.stringify(revision)).not.toContain('Al Noor');
@@ -412,6 +420,31 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
         ok: false,
         error: { code: 'file.incomplete', missing: ['activity'] },
+      });
+      expect(t.revisions.rows.size).toBe(0);
+    });
+
+    it('refuses a draft that lacks only the tax answer, and one whose date is in the future', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      const key = `${code}|${s.sellerId}`;
+      const answer = (taxRegistration: SellerFileDraft['taxRegistration']) => {
+        const file = t.files.stored.get(key)!;
+        t.files.stored.set(key, { ...file, draft: { ...file.draft, taxRegistration } });
+      };
+
+      answer(null);
+      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'file.incomplete', missing: ['taxRegistration'] },
+      });
+
+      const day = START.toZonedDateTimeISO('UTC').toPlainDate().add({ days: 2 });
+      answer({ registered: true, effectiveFrom: day });
+      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'tax.effective-from-future' },
       });
       expect(t.revisions.rows.size).toBe(0);
     });

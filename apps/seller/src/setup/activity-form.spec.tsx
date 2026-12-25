@@ -36,6 +36,7 @@ const file = {
   timezone: null,
   slug: null,
   identifier: null,
+  taxRegistration: null,
   registerResult: null,
   zoneOptions: [],
 } as unknown as MyFile;

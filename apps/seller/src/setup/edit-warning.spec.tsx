@@ -37,6 +37,7 @@ const file: MyFile = {
   timezone: null,
   slug: 'noor-grocers',
   identifier: { value: '51824753556', display: '51 824 753 556' },
+  taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
   registerResult: 'matched',
   zoneOptions: [],
 };

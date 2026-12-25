@@ -363,6 +363,19 @@ export async function chooseMainActivity(admin, session, locale, choice = {}) {
 }
 
 /**
+ * The seller's answer to the indirect-tax question, which its application needs before it can be
+ * submitted: registered since a day (`YYYY-MM-DD`), or not registered when none is given.
+ */
+export async function answerTaxRegistration(session, registeredFrom = null) {
+  const file = await session.ok('GET', '/sellers/my-file');
+  await session.ok('PUT', '/sellers/my-file/tax-registration', {
+    registered: registeredFrom !== null,
+    effectiveFrom: registeredFrom,
+    expectedVersion: file.version,
+  });
+}
+
+/**
  * The business activities an approval names: the ones the seller asked for, which it then assigns.
  * An application submitted before the choice was mandatory has none: the admin sets the activity
  * first and the approval names nothing.

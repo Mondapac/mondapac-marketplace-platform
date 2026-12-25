@@ -178,6 +178,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
           serviceAreaCode: 'open',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: null,
+          taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
