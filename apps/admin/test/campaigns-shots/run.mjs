@@ -58,6 +58,8 @@ const views = [
   ['page', 'page', 'Goal and time', still, true],
   ['results-off', 'results-off', 'Where the orders came from', still, true],
   ['results-few', 'results-few', 'Not enough data yet', still, true],
+  ['results-none', 'results-none', 'No orders yet', still, true],
+  ['results-failed', 'results-failed', 'can’t be read right now', still, true],
   ['page-ended', 'ended', 'Goal and time', still, true],
   ['page-new', 'draft', 'Goal and time', still, true],
   ['schedule', 'draft', 'Goal and time', press('Schedule…'), false],

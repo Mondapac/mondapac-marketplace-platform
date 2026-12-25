@@ -79,6 +79,7 @@ describe.each(TEST_MARKETS)('the report of a campaign over HTTP in market %s', (
           orderId,
           sellerOrderId: orderId,
           goods: 1_000n,
+          goodsTax: 0n,
           refundedGoods: 0n,
           cancelled: false,
           buyerFirstOrder: true,

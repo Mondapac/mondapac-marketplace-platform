@@ -1,11 +1,11 @@
 {
   "id": "FE-20261225-campaign-results-order-index",
   "area": "admin",
-  "title": "Campaign results over 50,000 orders",
-  "desc": "The results of a campaign read reporting.seller_orders by the campaign's paid days, because there is no index by order, and stop at 50,000 orders. Add an index on (market_id, order_id), or a stored daily sum per campaign, when campaigns get that large or the read gets slow.",
+  "title": "Faster campaign results",
+  "desc": "The results of a campaign are read twice on its page (results, then net revenue) and stop at 50,000 orders; at that size the page takes about 2.5 seconds. First share one read between the two. Then, if needed, add an index on reporting.seller_orders (market_id, order_id): today it would not be faster than reading the campaign's paid days.",
   "src": "Marketing PR 4.4",
   "date": "2026-12-25",
-  "trig": "A campaign over 20,000 orders, or the results take over 2 seconds",
+  "trig": "A campaign over 20,000 orders, or reporting.seller_orders over a few million rows",
   "prio": "پایین",
   "status": "موکول"
 }

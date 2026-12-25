@@ -29,6 +29,7 @@ const sold = (orderId: string, over: Partial<CampaignSellerOrder> = {}): Campaig
   orderId,
   sellerOrderId: `${orderId}-1`,
   goods: 1_000n,
+  goodsTax: 0n,
   refundedGoods: 0n,
   cancelled: false,
   buyerFirstOrder: false,
@@ -120,20 +121,58 @@ describe('the results of a campaign', () => {
     expect(figuresOf(results).sales).toBe(3_600n);
   });
 
-  it('splits by what brought the order and holds 1 to 4 back', () => {
-    const links = many(6, 'l');
-    const partners = many(2, 'p');
-    const all = [...links, ...partners];
-    const results = resultsOf(
-      new Map([...sourced(links, LINK), ...sourced(partners, PARTNER)]),
-      [],
-      all.map((id) => sold(id)),
+  /** `counts` orders of each source; `d` is a discount alone. */
+  const splitOf = (counts: Readonly<Record<string, number>>) => {
+    const ids = Object.entries(counts).flatMap(([name, count]) => many(count, `${name}-`));
+    const from = ids.flatMap((id): [string, CampaignOrderSource][] => {
+      const name = id.split('-')[0]!;
+      if (name === 'd') return [];
+      return [[id, { kind: name.startsWith('l') ? 'link' : 'partner', id: name }]];
+    });
+    const uses = ids.filter((id) => id.startsWith('d')).map((id) => use(id));
+    const { bySource, sources } = resultsOf(
+      new Map(from),
+      uses,
+      ids.map((id) => sold(id)),
     );
-    expect(results.bySource).toEqual({ links: 6, partners: null, discountOnly: 0 });
-    expect(results.sources).toEqual([
-      { ...LINK, orders: 6, sales: 6_000n },
-      { ...PARTNER, orders: null, sales: null },
-    ]);
+    return { bySource, sources: sources.map((one) => [one.id, one.orders, one.sales]) };
+  };
+
+  it('splits by what brought the order', () => {
+    expect(splitOf({ l1: 6, l2: 7, p1: 5 })).toEqual({
+      bySource: { links: 13, partners: 5, discountOnly: 0 },
+      sources: [
+        ['l1', 6, 6_000n],
+        ['l2', 7, 7_000n],
+        ['p1', 5, 5_000n],
+      ],
+    });
+  });
+
+  it('holds 1 to 4 back, and what would tell it beside a total', () => {
+    // 21 in all: with 12 and 6 shown, the partners' 3 would be the rest.
+    expect(splitOf({ l1: 6, p1: 3, d: 12 })).toEqual({
+      bySource: { links: null, partners: null, discountOnly: 12 },
+      sources: [
+        ['l1', null, null],
+        ['p1', null, null],
+      ],
+    });
+    // Two held back that are five together tell neither.
+    expect(splitOf({ l1: 6, p1: 3, d: 2 }).bySource).toEqual({
+      links: 6,
+      partners: null,
+      discountOnly: null,
+    });
+    // The same inside one kind, whose total is shown.
+    expect(splitOf({ l1: 6, l2: 1, l3: 9 })).toEqual({
+      bySource: { links: 16, partners: 0, discountOnly: 0 },
+      sources: [
+        ['l1', null, null],
+        ['l2', null, null],
+        ['l3', 9, 9_000n],
+      ],
+    });
   });
 
   it('shows no amount under five orders', () => {
@@ -196,9 +235,10 @@ describe('what a campaign left for Mondapac', () => {
   });
   const marginOf = (
     groups: readonly CampaignNetGroup[],
-    history: Parameters<typeof campaignMarginOf>[1] = READ,
+    history: Parameters<typeof campaignMarginOf>[2] = READ,
     readiness: Pick<LedgerReadiness, 'ready'> = { ready: true },
-  ) => campaignMarginOf(groups, history, readiness as LedgerReadiness);
+    paid: readonly CampaignSellerOrder[] = [],
+  ) => campaignMarginOf(groups, paid, history, readiness as LedgerReadiness);
 
   it('adds up the counted orders and rounds the same on both sides of zero', () => {
     expect(marginOf([counted(8, 20n), waiting(1, 900n)])).toMatchObject({
@@ -218,6 +258,12 @@ describe('what a campaign left for Mondapac', () => {
 
   it('is withheld when too many orders wait, and says so under five orders', () => {
     expect(marginOf([counted(7, 20n), waiting(3)])).toMatchObject({
+      status: 'withheld',
+      reason: 'too-few-orders',
+    });
+    // One large order without a row: most of the orders are known, little of their money is.
+    const paid = [...many(8).map((id) => sold(id)), sold('big', { goods: 500_000n })];
+    expect(marginOf([counted(8, 20n), waiting(1)], READ, undefined, paid)).toMatchObject({
       status: 'withheld',
       reason: 'too-few-orders',
     });

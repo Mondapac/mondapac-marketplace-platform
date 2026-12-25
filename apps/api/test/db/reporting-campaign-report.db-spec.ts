@@ -285,8 +285,9 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
     expect(await results()).toEqual({
       orders: 6,
       leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
-      bySource: { links: 5, partners: 0, discountOnly: null },
-      sources: [{ kind: 'link', id: LINK, orders: 5, sales: 48_000n }],
+      // One order beside five: the five are held back with it, or the rest would tell it.
+      bySource: { links: null, partners: 0, discountOnly: null },
+      sources: [{ kind: 'link', id: LINK, orders: null, sales: null }],
       figures: {
         status: 'available',
         sales: 58_000n,

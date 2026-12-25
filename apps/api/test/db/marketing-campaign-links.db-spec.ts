@@ -462,6 +462,10 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     const openedLast = Temporal.Instant.from('2027-02-28T00:00:00Z');
     const late = await record({ campaignLink: remembered(link.slug, openedLast) });
     await record({ promotionIds: [promotionId] });
+    const lateBoth = await record({
+      promotionIds: [promotionId],
+      campaignLink: remembered(link.slug, openedLast),
+    });
 
     const found = unwrap(await reported());
     expect(found).toMatchObject({
@@ -480,6 +484,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
         { orderId: coded.orderId, source: byCode },
         { orderId: both.orderId, source: byCode },
         { orderId: late.orderId, source: byLink },
+        { orderId: lateBoth.orderId, source: byLink },
       ]),
     );
 

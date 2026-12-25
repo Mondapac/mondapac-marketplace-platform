@@ -164,7 +164,7 @@ export function CampaignLinksSection({
         header: t('col.orders'),
         numeric: true,
         cell: ({ id }) =>
-          broughtBy(report, kind, id).orders?.toLocaleString(locale) ?? tc('report.few'),
+          broughtBy(report, kind, id).orders?.toLocaleString(locale) ?? tc('report.held-back'),
       },
       {
         id: 'sales',
@@ -172,7 +172,9 @@ export function CampaignLinksSection({
         numeric: true,
         cell: ({ id }) => {
           const { sales } = broughtBy(report, kind, id);
-          return sales === null ? '—' : formatMinor(sales, report.currency, locale);
+          return sales === null
+            ? tc('report.held-back')
+            : formatMinor(sales, report.currency, locale);
         },
       },
     ];

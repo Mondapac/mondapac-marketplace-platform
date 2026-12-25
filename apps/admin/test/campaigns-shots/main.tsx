@@ -205,6 +205,8 @@ const PAGES: Readonly<Record<string, CampaignDetail>> = {
   'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
   'results-off': detail(running, PARTS, 2, SITE),
   'results-few': detail(running, PARTS, 2, SITE),
+  'results-none': detail(running, PARTS, 2, SITE),
+  'results-failed': detail(running, PARTS, 2, SITE),
   draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
@@ -322,22 +324,28 @@ const RESULTS_OF: CampaignReport =
           perOrder: null,
         },
       }
-    : scenario === 'results-few'
+    : scenario === 'results-none'
       ? withoutFigures('not-enough-data', {
-          leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
-          bySource: { links: null, partners: 0, discountOnly: 0 },
-          sources: [{ kind: 'link', id: id(21), orders: null, sales: null }],
+          orders: 0,
+          leftOut: { cancelled: 0, refunded: 0, waiting: 0 },
+          bySource: { links: 0, partners: 0, discountOnly: 0 },
         })
-      : {
-          ...REPORT,
-          results: {
-            ...RESULTS,
-            sources: [
-              { kind: 'link', id: id(21), orders: 41, sales: '328000' },
-              { kind: 'partner', id: id(31), orders: null, sales: null },
-            ],
-          },
-        };
+      : scenario === 'results-few'
+        ? withoutFigures('not-enough-data', {
+            leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
+            bySource: { links: null, partners: 0, discountOnly: 0 },
+            sources: [{ kind: 'link', id: id(21), orders: null, sales: null }],
+          })
+        : {
+            ...REPORT,
+            results: {
+              ...RESULTS,
+              sources: [
+                { kind: 'link', id: id(21), orders: null, sales: null },
+                { kind: 'partner', id: id(31), orders: null, sales: null },
+              ],
+            },
+          };
 
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
@@ -360,7 +368,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     },
   },
   'lists/admin/saved-filters': { items: [] },
-  [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`marketing/admin/campaigns/${id(1)}/links`]: { ...LINKS, counting: scenario !== 'results-off' },
   [`reporting/admin/campaigns/${id(1)}`]: RESULTS_OF,
   [`reporting/admin/campaigns/${id(4)}`]: { ...RESULTS_OF, state: 'ENDED' },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
@@ -404,6 +412,10 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const fields = [{ path: 'slug', code: 'format' }];
     const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
     return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
+  }
+  if (scenario === 'results-failed' && path.startsWith('reporting/')) {
+    const failure = JSON.stringify({ statusCode: 503, code: 'access.unavailable' });
+    return Promise.resolve(new Response(failure, { status: 503 }));
   }
   // The popup just added was archived by someone else.
   if (scenario === 'refused' && init?.method === 'PUT') {

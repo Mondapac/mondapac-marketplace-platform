@@ -183,7 +183,7 @@ describe('the links of a campaign', () => {
     await show({ report });
     expect(cells('Instagram bio')).toEqual(expect.arrayContaining(['41', '$3,280.00']));
     expect(cells('Flyer')).toEqual(expect.arrayContaining(['0', '$0.00']));
-    expect(cells('Bakery page')).toEqual(expect.arrayContaining(['1 to 4', '—']));
+    expect(cells('Bakery page')).toEqual(expect.arrayContaining(['Held back', 'Held back']));
     cleanup();
     // Off for the Market, the links have no such columns; a code works without counting.
     await show({ report: { ...report, countsLinks: false } });

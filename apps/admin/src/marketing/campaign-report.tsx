@@ -10,7 +10,7 @@ import {
   type DataListRow,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { kpiMinor } from '../dashboard/kpi-format.ts';
 import { FIGURE, Hint, MUTED, Tile, joined } from '../dashboard/kpi-phase2.tsx';
 import {
@@ -98,38 +98,83 @@ function Figures({
   const buyersOf = (value: number | undefined) =>
     value === undefined ? words(t('not-enough')) : figure(count(value));
   const unknown =
-    buyers === null || buyers.unknownOrders === 0
-      ? null
-      : t('unknown-buyers', { count: buyers.unknownOrders });
+    buyers === null
+      ? t('buyers-few')
+      : buyers.unknownOrders === 0
+        ? null
+        : t('unknown-buyers', { count: buyers.unknownOrders });
   const total = String(BigInt(figures.platformCost) + BigInt(figures.sellersCost));
+  const tiles = [
+    {
+      name: 'orders',
+      tile: <Tile label={t('orders')}>{figure(count(orders))}</Tile>,
+    },
+    {
+      name: 'sales',
+      tile: (
+        <Tile
+          label={t('sales')}
+          hint={t(figures.salesIncomplete ? 'sales-incomplete' : 'sales-hint')}
+        >
+          {figure(money(figures.sales))}
+        </Tile>
+      ),
+    },
+    {
+      name: 'averageOrder',
+      tile: (
+        <Tile
+          label={t('average')}
+          hint={under('averageOrder', figures.salesIncomplete ? t('average-incomplete') : null)}
+        >
+          {figure(money(figures.averageOrder))}
+        </Tile>
+      ),
+    },
+    {
+      name: 'newBuyers',
+      tile: (
+        <Tile label={t('new-buyers')} hint={under('newBuyers', unknown)}>
+          {buyersOf(buyers?.newBuyers)}
+        </Tile>
+      ),
+    },
+    {
+      name: 'repeatOrders',
+      tile: (
+        <Tile label={t('repeat')} hint={under('repeatOrders', unknown)}>
+          {buyersOf(buyers?.repeatOrders)}
+        </Tile>
+      ),
+    },
+    {
+      name: 'cost',
+      tile: (
+        <Tile
+          label={t('cost')}
+          hint={t('cost-hint', {
+            platform: money(figures.platformCost),
+            sellers: money(figures.sellersCost),
+          })}
+        >
+          {figure(money(total))}
+        </Tile>
+      ),
+    },
+    ...(margin === null
+      ? []
+      : [{ name: 'net', tile: <MarginTile margin={margin} currency={currency} /> }]),
+  ];
+  // The figure the campaign was made for comes first.
+  const ordered = [
+    ...tiles.filter(({ name }) => name === aim),
+    ...tiles.filter(({ name }) => name !== aim),
+  ];
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label={t('orders')}>{figure(count(orders))}</Tile>
-      <Tile
-        label={t('sales')}
-        hint={t(figures.salesIncomplete ? 'sales-incomplete' : 'sales-hint')}
-      >
-        {figure(money(figures.sales))}
-      </Tile>
-      <Tile label={t('average')} hint={under('averageOrder')}>
-        {figure(money(figures.averageOrder))}
-      </Tile>
-      <Tile label={t('new-buyers')} hint={under('newBuyers', unknown)}>
-        {buyersOf(buyers?.newBuyers)}
-      </Tile>
-      <Tile label={t('repeat')} hint={under('repeatOrders')}>
-        {buyersOf(buyers?.repeatOrders)}
-      </Tile>
-      <Tile
-        label={t('cost')}
-        hint={t('cost-hint', {
-          platform: money(figures.platformCost),
-          sellers: money(figures.sellersCost),
-        })}
-      >
-        {figure(money(total))}
-      </Tile>
-      {margin === null ? null : <MarginTile margin={margin} currency={currency} />}
+      {ordered.map(({ name, tile }) => (
+        <Fragment key={name}>{tile}</Fragment>
+      ))}
     </div>
   );
 }
@@ -141,7 +186,7 @@ function Orders({ report }: { readonly report: CampaignReport }) {
   const { bySource, leftOut } = report.results;
   if (bySource === null || leftOut === null) return null;
   const count = (value: number | null) =>
-    value === null ? t('few') : value.toLocaleString(locale);
+    value === null ? t('held-back') : value.toLocaleString(locale);
   const rows: readonly DataListRow[] = [
     ...(report.countsLinks || bySource.links !== 0
       ? [{ label: t('source.links'), value: count(bySource.links) }]
@@ -155,7 +200,10 @@ function Orders({ report }: { readonly report: CampaignReport }) {
       {report.results.orders === 0 ? null : (
         <div className="flex flex-col gap-2">
           <h3 className="m-0 text-sm font-semibold text-fg">{t('source.title')}</h3>
-          <DataList rows={rows} missing={t('few')} />
+          <DataList rows={rows} missing={t('held-back')} />
+          {rows.some(({ value }) => value === t('held-back')) ? (
+            <p className={`m-0 ${MUTED}`}>{t('held-back-why')}</p>
+          ) : null}
         </div>
       )}
       {left.length === 0 ? null : (
@@ -179,13 +227,28 @@ function Results({
   readonly at: (instant: string) => string;
 }) {
   const t = useTranslations('campaigns.report');
-  const { results, margin, currency, countsLinks } = report;
+  const { results, margin, currency, countsLinks, state } = report;
   const { status, figures, orders, minimum } = results;
   // `ready` always has figures; without them the card says what a later look will show.
-  const missing = orders === 0 ? 'none' : status === 'ready' ? 'preparing' : status;
+  const missing =
+    orders === 0
+      ? state === 'ENDED'
+        ? 'none-ended'
+        : 'none'
+      : status === 'ready'
+        ? 'preparing'
+        : status;
   return (
     <>
-      {countsLinks ? null : <Banner tone="info">{t('links-off')}</Banner>}
+      {countsLinks ? null : (
+        <Banner tone="info">
+          {t(
+            results.bySource !== null && results.bySource.links !== 0
+              ? 'links-off-earlier'
+              : 'links-off',
+          )}
+        </Banner>
+      )}
       {status === 'ready' && figures !== null && orders !== null ? (
         <>
           <Figures

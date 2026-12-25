@@ -168,7 +168,8 @@ the promotions whose discounts are its own (its own and those of its partner cod
 sourced orders. Ids only, under `marketing.campaign.view`.
 
 - A partner's order counts when it was placed while the campaign ran: the code follows its promotion's
-  dates, not the campaign's. A link's order counts for the seven days a link is remembered.
+  dates, not the campaign's. A link's order counts for the seven days a link is remembered, also when
+  the buyer then used a code of this campaign after its end.
 - The card is there once the campaign has started, for an admin with `marketing.campaign.view`,
   `commission-payouts.settlement.view` and `promotions.promotion.manage`; Net revenue also needs
   `reporting.delivery-report.view` and is left out without it.

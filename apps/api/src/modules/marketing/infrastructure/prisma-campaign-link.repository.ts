@@ -278,9 +278,18 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
       select: { orderId: true, partnerId: true },
       take: limit,
     });
-    // An order with a partner's code is that partner's, whatever link came before it.
+    // An order with a partner's code is that partner's, whatever link came before it; once the campaign
+    // is over its own codes no longer count for it, and the link does.
     const byLink = await tx.marketingOrderSource.findMany({
-      where: { marketId, tenantId, linkId: { in: linkIds }, partnerId: null },
+      where: {
+        marketId,
+        tenantId,
+        linkId: { in: linkIds },
+        OR: [
+          { partnerId: null },
+          { partnerId: { in: partnerIds }, recordedAt: { gte: toDate(partnerWindow.to) } },
+        ],
+      },
       select: { orderId: true, linkId: true },
       take: limit,
     });

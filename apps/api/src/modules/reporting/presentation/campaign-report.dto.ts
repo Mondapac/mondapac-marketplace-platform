@@ -7,10 +7,14 @@ import type {
 import type { CampaignMargin, CampaignResults } from '../domain/campaign-report';
 
 // Body of the campaign report (marketing plan PR 4.4). Money is a decimal string of minor units in
-// `currency`, with tax unless a field says otherwise. A count of 1 to 4 is null.
+// `currency`, with tax unless a field says otherwise. A count that is held back is null.
 
 const NONE = ['not-started', 'preparing', 'too-many-orders'] as const satisfies NoCampaignOrders[];
-const FEW = { nullable: true, type: Number, description: 'Null: 1 to 4, held back.' } as const;
+const FEW = {
+  nullable: true,
+  type: Number,
+  description: 'Null: held back; it is 1 to 4, or would tell one that is.',
+} as const;
 
 export class CampaignReportLeftOutBody {
   @ApiProperty() cancelled!: number;
@@ -23,7 +27,7 @@ export class CampaignReportBySourceBody {
   @ApiProperty(FEW) partners!: number | null;
   @ApiProperty({
     ...FEW,
-    description: 'Took a discount of the campaign, from no link or code of it. Null: 1 to 4.',
+    description: 'Took a discount of the campaign, from no link or code of it. Null: held back.',
   })
   discountOnly!: number | null;
 }
@@ -166,6 +170,18 @@ function marginBody(
     : { ...base, net: answer.net.toString(), perOrder: answer.perOrder.toString() };
 }
 
+/**
+ * The margin counts the paid orders with the cancelled and refunded ones, which are told apart, so
+ * under the minimum it would tell how many were kept.
+ */
+const marginOf = (
+  { answer: results }: CampaignResultsAnswer,
+  { answer }: CampaignMarginAnswer,
+): CampaignReportMarginBody =>
+  typeof results !== 'string' && results.figures.status === 'not-enough-data'
+    ? { status: 'not-enough-data', ...NO_MARGIN }
+    : marginBody(answer);
+
 export const campaignReportBody = (
   results: CampaignResultsAnswer,
   margin: CampaignMarginAnswer | 'denied' | 'unavailable',
@@ -176,5 +192,9 @@ export const campaignReportBody = (
   generatedAt: results.generatedAt.toString(),
   results: resultsBody(results.answer),
   margin:
-    margin === 'denied' ? null : marginBody(typeof margin === 'string' ? margin : margin.answer),
+    margin === 'denied'
+      ? null
+      : margin === 'unavailable'
+        ? marginBody(margin)
+        : marginOf(results, margin),
 });

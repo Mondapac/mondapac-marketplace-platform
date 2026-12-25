@@ -39,6 +39,8 @@ export interface CampaignSellerOrder {
   readonly sellerOrderId: string;
   /** Goods after discounts, with tax, as GMV counts them. */
   readonly goods: bigint;
+  /** The tax in `goods`: GMV of net revenue is without it. */
+  readonly goodsTax: bigint;
   /** The goods of its refunds, with tax. */
   readonly refundedGoods: bigint;
   readonly cancelled: boolean;
@@ -83,7 +85,7 @@ export type CampaignBuyers =
       readonly unknownOrders: number;
     };
 
-/** What one link or partner code brought; `orders` null is 1 to 4, held back with the sales. */
+/** What one link or partner code brought; `orders` null is held back, with the sales. */
 export interface CampaignSourceResult extends CampaignOrderSource {
   readonly orders: number | null;
   readonly sales: bigint | null;
@@ -100,7 +102,10 @@ export interface CampaignResults {
     /** Not paid, or paid a moment ago and not read yet. */
     readonly waiting: number;
   };
-  /** The kept orders by what brought them; a figure of 1 to 4 is null. */
+  /**
+   * The kept orders by what brought them. Null is held back: 1 to 4, or a larger one that would tell
+   * a figure of 1 to 4 beside the total.
+   */
   readonly bySource: {
     readonly links: number | null;
     readonly partners: number | null;
@@ -127,6 +132,23 @@ export interface CampaignResults {
 
 const heldBack = (count: number): number | null =>
   count > 0 && count < MIN_COUNT_BASE ? null : count;
+
+/**
+ * The parts of a total that may be shown. A part of 1 to 4 is held back; when all that is held back
+ * is itself 1 to 4 the total less the shown parts would tell it, so the smallest other part is held
+ * back too.
+ */
+function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, number | null> {
+  const hidden = new Set([...parts.keys()].filter((key) => heldBack(parts.get(key)!) === null));
+  const sum = [...hidden].reduce((total, key) => total + parts.get(key)!, 0);
+  if (heldBack(sum) === null) {
+    const [smallest] = [...parts]
+      .filter(([key, count]) => count > 0 && !hidden.has(key))
+      .sort(([, a], [, b]) => a - b);
+    if (smallest !== undefined) hidden.add(smallest[0]);
+  }
+  return new Map([...parts].map(([key, count]) => [key, hidden.has(key) ? null : count]));
+}
 
 /** Every good was given back; a free order (no goods to pay) is not a refunded one. */
 const allRefunded = (one: CampaignSellerOrder): boolean =>
@@ -208,24 +230,40 @@ export function campaignResultsOf(
     if (typeof order === 'string') leftOut[order] += 1;
     else kept.push(order);
   }
-  const from = (kind: CampaignOrderSource['kind'] | null) =>
-    heldBack(kept.filter((one) => (one.source?.kind ?? null) === kind).length);
   const salesOf = (rows: readonly KeptOrder[]) => rows.reduce((sum, one) => sum + one.sales, 0n);
   const sourced = groupBy(
     kept.filter((one) => one.source !== null),
     (one) => `${one.source!.kind}:${one.source!.id}`,
   );
+  const bySource = shownParts(
+    new Map(
+      (['link', 'partner', null] as const).map((kind) => [
+        kind,
+        kept.filter((one) => (one.source?.kind ?? null) === kind).length,
+      ]),
+    ),
+  );
+  // The links and codes of a kind that is held back would add up to it, so they are too.
+  const ofSource = (['link', 'partner'] as const).flatMap((kind) => {
+    const own = [...sourced.values()].filter((rows) => rows[0]!.source!.kind === kind);
+    const shown = shownParts(new Map(own.map((rows) => [rows, rows.length])));
+    return own.map((rows): CampaignSourceResult => {
+      const count = bySource.get(kind) === null ? null : shown.get(rows)!;
+      return { ...rows[0]!.source!, orders: count, sales: count === null ? null : salesOf(rows) };
+    });
+  });
   const sales = salesOf(kept);
   const averageOrder = averageMinor(sales, kept.length);
   const live = orders.uses.filter((use) => !use.released);
   return {
     orders: kept.length,
     leftOut,
-    bySource: { links: from('link'), partners: from('partner'), discountOnly: from(null) },
-    sources: [...sourced.values()].map((rows) => {
-      const count = heldBack(rows.length);
-      return { ...rows[0]!.source!, orders: count, sales: count === null ? null : salesOf(rows) };
-    }),
+    bySource: {
+      links: bySource.get('link')!,
+      partners: bySource.get('partner')!,
+      discountOnly: bySource.get(null)!,
+    },
+    sources: ofSource,
     figures:
       kept.length < MIN_COUNT_BASE || averageOrder === null
         ? { status: 'not-enough-data', minimum: MIN_COUNT_BASE }
@@ -269,10 +307,12 @@ const averageOf = (sum: bigint, count: bigint): bigint =>
 /**
  * Net revenue of the paid orders of the campaign, the cancelled and refunded ones among them: they
  * cost money too. An order brings all of itself, not only the part a discount was on. Credits given
- * without an order belong to no campaign, so their history holds nothing back here.
+ * without an order belong to no campaign, so their history holds nothing back here. `sellerOrders`
+ * are the same orders as they were paid: they tell the GMV of those without a net revenue row.
  */
 export function campaignMarginOf(
   groups: readonly CampaignNetGroup[],
+  sellerOrders: readonly Pick<CampaignSellerOrder, 'goods' | 'goodsTax'>[],
   history: Pick<NetRevenueHistory, 'orders'>,
   readiness: LedgerReadiness,
 ): CampaignMargin {
@@ -288,7 +328,8 @@ export function campaignMarginOf(
     return { coverage, status: 'not-enough-data', minimum: MIN_COUNT_BASE };
   }
   const inside = groups.filter((group) => group.status === 'counted');
-  if (counted < MIN_COUNT_BASE || !isEnough({ groups, salesGmv: 0n }, inside)) {
+  const salesGmv = sellerOrders.reduce((sum, one) => sum + one.goods - one.goodsTax, 0n);
+  if (counted < MIN_COUNT_BASE || !isEnough({ groups, salesGmv }, inside)) {
     return { coverage, status: 'withheld', reason: 'too-few-orders' };
   }
   const net = inside.reduce((sum, group) => sum + group.net, 0n);

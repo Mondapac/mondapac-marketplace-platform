@@ -7,8 +7,11 @@ import { NET_REVENUE_STATUSES } from '../domain/order-net-revenue';
 import type { DayRange } from '../domain/period';
 import { dayToDate } from './prisma-fact-store';
 
-/** Ids of one statement: well under PostgreSQL's 65,535 bind parameters. */
-const ID_BATCH = 5_000;
+/**
+ * Ids of one statement: under PostgreSQL's 65,535 bind parameters, and large because every batch
+ * reads the campaign's days again.
+ */
+const ID_BATCH = 25_000;
 
 const daysOf = (range: DayRange) => ({ gte: dayToDate(range.from), lte: dayToDate(range.to) });
 
@@ -17,10 +20,10 @@ function* batchesOf(ids: readonly string[]): Generator<string[]> {
 }
 
 /**
- * {@link CampaignReportReader}: `reporting.discount_uses` by its key, `seller_orders` by
- * `(market_id, paid_day)` (it has no index by order, so every batch reads the campaign's days),
- * `refunds` by `(market_id, seller_order_id)` and `order_net_revenue` by its key. One batch after
- * another, so a large campaign never takes more than one connection.
+ * {@link CampaignReportReader}: `reporting.discount_uses` by its key and `seller_orders` by
+ * `(market_id, paid_day)`, as it has no index by order. `refunds` and `order_net_revenue` are asked by
+ * seller order and order; for many ids PostgreSQL reads those tables whole, which is faster. One batch
+ * after another, so a large campaign never takes more than one connection.
  */
 export class PrismaCampaignReportReader implements CampaignReportReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -80,6 +83,7 @@ export class PrismaCampaignReportReader implements CampaignReportReader {
           orderId: true,
           sellerOrderId: true,
           goodsAmount: true,
+          goodsTaxAmount: true,
           cancelledAt: true,
           buyerFirstOrder: true,
         },
@@ -100,6 +104,7 @@ export class PrismaCampaignReportReader implements CampaignReportReader {
           orderId: row.orderId,
           sellerOrderId: row.sellerOrderId,
           goods: row.goodsAmount,
+          goodsTax: row.goodsTaxAmount,
           refundedGoods: refunded.get(row.sellerOrderId) ?? 0n,
           cancelled: row.cancelledAt !== null,
           buyerFirstOrder: row.buyerFirstOrder,

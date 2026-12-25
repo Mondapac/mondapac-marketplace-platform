@@ -62,13 +62,15 @@ describe('the results of a campaign', () => {
       'New buyers31The goal of this campaign · Not known for 5 orders',
     );
     expect(tile('Repeat orders')).toContain('50');
+    const order = (label: string) => text()!.indexOf(label);
+    expect(order('New buyers')).toBeLessThan(order('Average order'));
     expect(tile('Discount cost')).toBe('Discount cost$835.50Mondapac $615.00 · Sellers $220.50');
     // A loss has the panel's minus sign.
     expect(tile('Net revenue')).toContain('−$103.20');
-    expect(tile('Net revenue')).toContain('−$1.26 an order. 82 of 90 paid orders counted');
-    expect(text()).toContain('Partner codes1 to 4');
+    expect(tile('Net revenue')).toContain('−$1.26 an order, before GST. From 82 of 90 paid orders');
+    expect(text()).toContain('Partner codesHeld back');
     expect(text()).toContain('Not counted: 3 cancelled, 1 fully refunded, 4 not paid yet.');
-    expect(screen.queryByText(/does not count campaign links/)).toBeNull();
+    expect(screen.queryByText(/Link counting is off/)).toBeNull();
   });
 
   it('marks another figure for another goal, and says which goals it does not measure', async () => {
@@ -88,9 +90,15 @@ describe('the results of a campaign', () => {
       countsLinks: false,
       results: { ...RESULTS, bySource: { links: 0, partners: 8, discountOnly: 78 } },
     });
-    expect(screen.getByText(/does not count campaign links yet/)).toBeTruthy();
+    expect(screen.getByText(/Only orders with a partner code or a discount/)).toBeTruthy();
     expect(screen.queryByText('Campaign links')).toBeNull();
     expect(text()).toContain('Partner codes8');
+    expect(text()).not.toContain('Held back');
+    cleanup();
+    // Counted before it was switched off: those orders stay.
+    await show({ ...REPORT, countsLinks: false });
+    expect(screen.getByText(/Orders that links brought earlier are still included/)).toBeTruthy();
+    expect(screen.getByText('Campaign links')).toBeTruthy();
   });
 
   it('says in words what it holds back or cannot tell, never zero', async () => {
@@ -101,9 +109,14 @@ describe('the results of a campaign', () => {
       results: { ...RESULTS, figures },
       margin: { ...margin, status: 'withheld', reason: 'too-few-orders' },
     });
-    expect(tile('New buyers')).toBe('New buyersNot enough data yetThe goal of this campaign');
-    expect(tile('Repeat orders')).toBe('Repeat ordersNot enough data yet');
+    expect(tile('New buyers')).toBe(
+      'New buyersNot enough data yetThe goal of this campaign · Shown once new and repeat orders are both 0, or 5 or more',
+    );
+    expect(tile('Repeat orders')).toBe(
+      'Repeat ordersNot enough data yetShown once new and repeat orders are both 0, or 5 or more',
+    );
     expect(tile('Sales')).toContain('Some older orders are missing');
+    expect(tile('Average order')).toContain('Some older sales are missing');
     expect(tile('Net revenue')).toBe(
       'Net revenueNot yetToo many of the orders still wait for a cost',
     );
@@ -141,6 +154,9 @@ describe('the results of a campaign', () => {
     expect(screen.queryByText('Average order')).toBeNull();
     if (body.results.orders === 0) {
       expect(text()).toContain('Not counted: 2 not paid yet.');
+      cleanup();
+      await show({ ...body, state: 'ENDED' });
+      expect(text()).toContain('No paid orders came from this campaign.');
       expect(screen.queryByText('Where the orders came from')).toBeNull();
     }
   });

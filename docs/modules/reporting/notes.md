@@ -1254,8 +1254,12 @@ reporting imports marketing, never the other way: ordering already imports marke
 - **Buyers.** `buyerFirstOrder` of the seller orders; an unknown flag is told, never guessed.
 - **Cost.** The campaign's own discounts on its orders by payer, less what was given back.
 - **Net revenue.** `order_net_revenue` of all paid orders of the campaign, whole orders, behind the
-  same gate as Net revenue (history read, ledger matching, 80% counted by orders and by GMV). The
+  same gate as Net revenue (history read, ledger matching, 80% counted by orders and by GMV; the paid
+  seller orders tell the GMV of an order without a row). The
   histories of credits without an order do not hold it back: those belong to no campaign.
-- **Held back.** No amount under 5 orders; a count of 1 to 4 is null.
+- **Held back.** No amount under 5 orders. In the split by source and by link, a count of 1 to 4 is
+  null, and so is the smallest other one when the total would tell it; sales go with their count. The
+  left-out counts are shown as they are: they carry no amount and name no buyer.
 - **Size.** Over 50,000 orders the answer is `too-many-orders`. `seller_orders` has no index by order,
-  so it is read by the campaign's paid days (to 14 days after the end) in batches of 5,000 ids.
+  so it is read by the campaign's paid days (to 14 days after the end) in batches of
+  25,000 ids: about one second at the limit, and the whole page about 2.5 seconds.

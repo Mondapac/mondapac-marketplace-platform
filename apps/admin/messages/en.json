@@ -36770,11 +36770,11 @@
     "report": {
       "title": "Results",
       "help": "What this campaign brought and what it cost.",
-      "definition": "An order belongs to this campaign when one of its links or partner codes brought it, or when it used one of its discounts while the campaign ran. Each order counts once. Unpaid, cancelled and fully refunded orders are left out of the orders, sales and buyers. If another campaign also had a part in an order, the order is in the results of both, so do not add campaigns together. Sales are what was paid, not extra sales caused by the campaign.",
+      "definition": "Orders that a partner code or link of this campaign brought, or that used one of its discounts while it ran. Each counts once here, but it can also count in another campaign, so do not add campaigns together. Sales are what was paid, not extra sales caused by the campaign. Net revenue already has Mondapac’s discount cost taken off.",
       "loading": "Loading the results",
       "unavailable": "The results can’t be read right now. The rest of the page works.",
       "retry": "Try again",
-      "links-off": "This market does not count campaign links yet, so these results hold only orders that used a partner code or a discount of this campaign.",
+      "links-off": "Link counting is off in this market. Only orders with a partner code or a discount of this campaign are included.",
       "goal": "The goal of this campaign",
       "goal-sellers": "The goal is new sellers. These results do not measure it.",
       "goal-category": "The goal is sales of a category. Sales here are of all goods in these orders, not of one category.",
@@ -36789,7 +36789,7 @@
       "cost": "Discount cost",
       "cost-hint": "Mondapac {platform} · Sellers {sellers}",
       "net": "Net revenue",
-      "net-hint": "{amount} an order. {counted, number} of {orders, number} paid orders counted, before GST",
+      "net-hint": "{amount} an order, before GST. From {counted, number} of {orders, number} paid orders, with cancelled and refunded ones",
       "net-unavailable": "Couldn’t load",
       "not-yet": "Not yet",
       "not-enough": "Not enough data yet",
@@ -36798,7 +36798,6 @@
         "ledger-not-ready": "The accounts are still being checked",
         "too-few-orders": "Too many of the orders still wait for a cost"
       },
-      "few": "1 to 4",
       "source": {
         "title": "Where the orders came from",
         "links": "Campaign links",
@@ -36832,8 +36831,17 @@
         "too-many-orders": {
           "title": "Too many orders to add up here",
           "body": "This page adds up at most 50,000 orders. See Analytics for the totals of the market."
+        },
+        "none-ended": {
+          "title": "No orders",
+          "body": "No paid orders came from this campaign."
         }
-      }
+      },
+      "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
+      "average-incomplete": "Some older sales are missing",
+      "buyers-few": "Shown once new and repeat orders are both 0, or 5 or more",
+      "held-back": "Held back",
+      "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal them."
     }
   }
 }

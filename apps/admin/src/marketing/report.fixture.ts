@@ -7,7 +7,7 @@ export const RESULTS: CampaignResults = {
   minimum: 0,
   orders: 86,
   leftOut: { cancelled: 3, refunded: 1, waiting: 4 },
-  bySource: { links: 41, partners: null, discountOnly: 42 },
+  bySource: { links: null, partners: null, discountOnly: 42 },
   sources: [],
   figures: {
     sales: '688000',

@@ -74,7 +74,7 @@ export class ViewCampaignMargin extends UseCase<
       const match = await ledger.matchFacts(market, currency, window);
       const days = matchLedgerDays(window, match.paid, match.commission, match.knownUnpaid);
       const readiness = ledgerReadinessOf(await ledger.backfillState(market), window, days);
-      return campaignMarginOf([...groups, unread], history, readiness);
+      return campaignMarginOf([...groups, unread], sellerOrders, history, readiness);
     });
   }
 }

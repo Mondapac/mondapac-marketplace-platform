@@ -3,7 +3,7 @@ import { PROMOTIONS_MANAGE } from '../promotions/types.ts';
 import { CAMPAIGNS_VIEW, type CampaignGoal, type CampaignState } from './types.ts';
 
 // The results of one campaign as reporting's route answers them (marketing plan PR 4.4). Money is a
-// digit string of minor units with tax; a count of 1 to 4 is null and is said in words.
+// digit string of minor units with tax; a count that is held back (1 to 4, or one that would tell it) is null.
 
 /** Every key the API asks for the results; net revenue asks one more and is null without it. */
 export const canReadResults = (permissionKeys: readonly string[]): boolean =>
