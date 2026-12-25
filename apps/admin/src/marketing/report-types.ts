@@ -87,12 +87,18 @@ export const GOAL_FIGURE: Readonly<
   CATEGORY_SALES: null,
 };
 
-/** What one link or partner code brought: nothing when the answer does not name it. */
+/**
+ * What one link or partner code brought. The answer names only those that brought an order: another
+ * one brought none, but beside a row that is held back its zero would tell more of that row.
+ */
 export function broughtBy(
   report: CampaignReport,
   kind: CampaignSourceResult['kind'],
   id: string,
 ): Pick<CampaignSourceResult, 'orders' | 'sales'> {
   const found = report.results.sources.find((one) => one.kind === kind && one.id === id);
-  return found ?? { orders: 0, sales: '0' };
+  if (found !== undefined) return found;
+  return report.results.sources.some((one) => one.kind === kind && one.orders === null)
+    ? { orders: null, sales: null }
+    : { orders: 0, sales: '0' };
 }

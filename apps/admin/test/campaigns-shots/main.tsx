@@ -370,7 +370,11 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   'lists/admin/saved-filters': { items: [] },
   [`marketing/admin/campaigns/${id(1)}/links`]: { ...LINKS, counting: scenario !== 'results-off' },
   [`reporting/admin/campaigns/${id(1)}`]: RESULTS_OF,
-  [`reporting/admin/campaigns/${id(4)}`]: { ...RESULTS_OF, state: 'ENDED' },
+  [`reporting/admin/campaigns/${id(4)}`]: {
+    ...RESULTS_OF,
+    state: 'ENDED',
+    countsLinks: false,
+  },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
   'storefront/admin/link-pages': {

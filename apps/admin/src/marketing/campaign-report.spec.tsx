@@ -110,10 +110,10 @@ describe('the results of a campaign', () => {
       margin: { ...margin, status: 'withheld', reason: 'too-few-orders' },
     });
     expect(tile('New buyers')).toBe(
-      'New buyersNot enough data yetThe goal of this campaign · Shown once new and repeat orders are both 0, or 5 or more',
+      'New buyersNot enough data yetThe goal of this campaign · Shown when new buyers and repeat orders are each 0, or at least 5',
     );
     expect(tile('Repeat orders')).toBe(
-      'Repeat ordersNot enough data yetShown once new and repeat orders are both 0, or 5 or more',
+      'Repeat ordersNot enough data yetShown when new buyers and repeat orders are each 0, or at least 5',
     );
     expect(tile('Sales')).toContain('Some older orders are missing');
     expect(tile('Average order')).toContain('Some older sales are missing');

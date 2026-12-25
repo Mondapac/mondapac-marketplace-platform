@@ -67,7 +67,8 @@ export interface CampaignLinkRepository {
   recordSource(market: MarketContext, source: OrderSourceRecord): Promise<void>;
   /**
    * The orders whose one source (`sourceOf`) is a link of the campaign, or a partner code of it when
-   * the order was placed in the half-open window. At most `limit`, in no order.
+   * the order was placed in the half-open window. A code used while its own campaign did not run
+   * leaves the order to the link. At most `limit`, in no order.
    */
   sourcedOrders(
     market: MarketContext,

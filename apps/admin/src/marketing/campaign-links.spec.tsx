@@ -185,6 +185,11 @@ describe('the links of a campaign', () => {
     expect(cells('Flyer')).toEqual(expect.arrayContaining(['0', '$0.00']));
     expect(cells('Bakery page')).toEqual(expect.arrayContaining(['Held back', 'Held back']));
     cleanup();
+    // Beside a link that is held back, one without orders is too.
+    const held = { ...sources[0]!, orders: null, sales: null };
+    await show({ report: { ...report, results: { ...RESULTS, sources: [held] } } });
+    expect(cells('Flyer')).toEqual(expect.arrayContaining(['Held back']));
+    cleanup();
     // Off for the Market, the links have no such columns; a code works without counting.
     await show({ report: { ...report, countsLinks: false } });
     expect(screen.getAllByRole('columnheader', { name: 'Orders' })).toHaveLength(1);

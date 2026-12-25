@@ -36789,7 +36789,7 @@
       "cost": "Discount cost",
       "cost-hint": "Mondapac {platform} · Sellers {sellers}",
       "net": "Net revenue",
-      "net-hint": "{amount} an order, before GST. From {counted, number} of {orders, number} paid orders, with cancelled and refunded ones",
+      "net-hint": "{amount} an order, before GST. From {counted, number} of {orders, number} paid orders, including cancelled and refunded",
       "net-unavailable": "Couldn’t load",
       "not-yet": "Not yet",
       "not-enough": "Not enough data yet",
@@ -36839,9 +36839,9 @@
       },
       "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
       "average-incomplete": "Some older sales are missing",
-      "buyers-few": "Shown once new and repeat orders are both 0, or 5 or more",
+      "buyers-few": "Shown when new buyers and repeat orders are each 0, or at least 5",
       "held-back": "Held back",
-      "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal them."
+      "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small."
     }
   }
 }

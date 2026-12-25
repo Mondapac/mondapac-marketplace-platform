@@ -1258,7 +1258,8 @@ reporting imports marketing, never the other way: ordering already imports marke
   seller orders tell the GMV of an order without a row). The
   histories of credits without an order do not hold it back: those belong to no campaign.
 - **Held back.** No amount under 5 orders. In the split by source and by link, a count of 1 to 4 is
-  null, and so is the smallest other one when the total would tell it; sales go with their count. The
+  null, and so is the smallest other one when the total would tell it; sales go with their count. Counts
+  alone can sometimes still be worked out from many small rows; no amount or buyer can. The
   left-out counts are shown as they are: they carry no amount and name no buyer.
 - **Size.** Over 50,000 orders the answer is `too-many-orders`. `seller_orders` has no index by order,
   so it is read by the campaign's paid days (to 14 days after the end) in batches of

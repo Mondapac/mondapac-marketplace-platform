@@ -457,6 +457,11 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     const both = await record({ promotionIds: [promotionId], campaignLink });
     const elsewhere = await running();
     await record({ campaignLink: remembered((await linkOf(elsewhere)).slug) });
+    // The code of another campaign wins too while that one runs, and not while it is a draft.
+    const theirs = await partnerOf(elsewhere);
+    await record({ promotionIds: [theirs.promotionId], campaignLink });
+    const drafted = await partnerOf(await draft());
+    const beforeDraft = await record({ promotionIds: [drafted.promotionId], campaignLink });
     // After the end the link still counts for its seven days; a code is the promotion's own then.
     clock.set(Temporal.Instant.from('2027-03-03T00:00:00Z'));
     const openedLast = Temporal.Instant.from('2027-02-28T00:00:00Z');
@@ -464,6 +469,10 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     await record({ promotionIds: [promotionId] });
     const lateBoth = await record({
       promotionIds: [promotionId],
+      campaignLink: remembered(link.slug, openedLast),
+    });
+    const lateTheirs = await record({
+      promotionIds: [theirs.promotionId],
       campaignLink: remembered(link.slug, openedLast),
     });
 
@@ -485,6 +494,8 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
         { orderId: both.orderId, source: byCode },
         { orderId: late.orderId, source: byLink },
         { orderId: lateBoth.orderId, source: byLink },
+        { orderId: lateTheirs.orderId, source: byLink },
+        { orderId: beforeDraft.orderId, source: byLink },
       ]),
     );
 

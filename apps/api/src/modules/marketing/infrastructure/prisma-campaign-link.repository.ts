@@ -278,20 +278,31 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
       select: { orderId: true, partnerId: true },
       take: limit,
     });
-    // An order with a partner's code is that partner's, whatever link came before it; once the campaign
-    // is over its own codes no longer count for it, and the link does.
-    const byLink = await tx.marketingOrderSource.findMany({
+    const opened = await tx.marketingOrderSource.findMany({
+      where: { marketId, tenantId, linkId: { in: linkIds } },
+      select: { orderId: true, linkId: true, partnerId: true, recordedAt: true },
+      take: limit,
+    });
+    // An order with a partner's code is that partner's, whatever link came before it, but only while
+    // the campaign of the code ran: before and after it the code is nobody's, and the link counts.
+    const partners = await tx.marketingCampaignPartner.findMany({
       where: {
         marketId,
-        tenantId,
-        linkId: { in: linkIds },
-        OR: [
-          { partnerId: null },
-          { partnerId: { in: partnerIds }, recordedAt: { gte: toDate(partnerWindow.to) } },
-        ],
+        id: { in: [...new Set(opened.flatMap(({ partnerId }) => partnerId ?? []))] },
       },
-      select: { orderId: true, linkId: true },
-      take: limit,
+      select: { id: true, campaign: { select: { status: true, startsAt: true, endsAt: true } } },
+    });
+    const campaignOf = new Map(partners.map(({ id, campaign }) => [id, campaign]));
+    const byLink = opened.filter(({ partnerId, recordedAt }) => {
+      // At the limit some rows were not read: too many, whatever a filter would leave.
+      if (opened.length === limit) return true;
+      const other = partnerId === null ? undefined : campaignOf.get(partnerId);
+      return (
+        other === undefined ||
+        other.status === 'DRAFT' ||
+        recordedAt < other.startsAt ||
+        recordedAt >= other.endsAt
+      );
     });
     return [
       ...byCode.map(({ orderId, partnerId }) => ({
