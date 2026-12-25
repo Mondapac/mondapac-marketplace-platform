@@ -6,6 +6,7 @@ import { adminNav } from '../nav.ts';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { OrderDetail } from './order-detail.tsx';
 import { money, order, part, DETAIL_PROPS, wrap } from './orders-test-kit.tsx';
 
@@ -386,6 +387,47 @@ describe('order detail layout', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Order progress' })).toBeNull();
+  });
+
+  it.each([
+    ['customer-cancelled', 'The customer cancelled it'],
+    ['seller-rejected', 'The seller couldn’t fill it'],
+    ['acceptance-expired', 'The seller didn’t answer in time'],
+    ['not-ready-in-time', 'It wasn’t ready in time'],
+    ['not-collected', 'It wasn’t collected in time'],
+    ['cancelled-in-parts', 'Its parts were cancelled for different reasons'],
+  ])('says why a paid order was cancelled: %s', (cancelReason, words) => {
+    const at = '2026-10-13T03:00:00.000Z';
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            cancelReason,
+            cancelledAt: at,
+            sellerOrders: [part({ cancelledAt: at })],
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText(`This order was cancelled: ${words}.`)).toBeTruthy();
+  });
+
+  it('writes the times on the clock of the panel', () => {
+    render(
+      wrap(
+        <PanelZoneProvider zone="Australia/Brisbane">
+          <OrderDetail
+            {...DETAIL_PROPS}
+            canViewCustomer={false}
+            order={order({ cancelledAt: '2026-10-13T03:00:00.000Z' })}
+          />
+        </PanelZoneProvider>,
+      ),
+    );
+    expect(screen.getAllByText(/13 Oct 2026, 1:00\s?pm AEST/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/UTC/)).toBeNull();
   });
 
   it('shows no steps before payment or after a cancel', () => {

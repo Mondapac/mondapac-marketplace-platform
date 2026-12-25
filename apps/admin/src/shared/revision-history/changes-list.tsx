@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { PagedSuperList } from '../paged-list/paged-super-list.tsx';
 import type { PagedFilterField, PagedListConfig } from '../paged-list/types.ts';
-import { formatInstant } from '../format.ts';
+import { useInstant } from '../panel-zone.tsx';
 import type { ChangeListRow, HistoryChangeRow, RevisionGroupName } from './types.ts';
 
 /** What the Changes list needs from its page: the Market's paging and the session. */
@@ -71,6 +71,7 @@ export function ChangesList({
   const t = useTranslations(source.ns);
   const tl = useTranslations(source.listNs);
   const locale = useLocale();
+  const instant = useInstant();
   const { base, listNs, exportName, savedKey } = source;
 
   const columnDefs = useCallback(
@@ -96,7 +97,7 @@ export function ChangesList({
             ...changeViewOf(row),
             revisionNo: row.revisionNo,
             who: authorOf(row),
-            when: formatInstant(row.at, locale),
+            when: instant(row.at),
             key: `${row.revisionNo}.${row.field}`,
           }),
       };

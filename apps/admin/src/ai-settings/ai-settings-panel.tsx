@@ -9,10 +9,10 @@ import {
   Switch,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import {
   isNoteFailure,
   ReviewNoteField,
@@ -53,7 +53,7 @@ export function AiSettingsPanel({
 }) {
   const t = useTranslations('ai-settings');
   const root = useTranslations();
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const [saved, setSaved] = useState(initial);
   const [pending, setPending] = useState<string | null>(null);
@@ -133,7 +133,7 @@ export function AiSettingsPanel({
   const when = (row: AiSetting) =>
     row.updatedAt === null
       ? t('never-changed')
-      : t('last-changed', { when: formatInstant(row.updatedAt, locale) });
+      : t('last-changed', { when: instant(row.updatedAt) });
 
   const banners = [
     setup?.killSwitch === true ? (

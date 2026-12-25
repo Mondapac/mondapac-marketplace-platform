@@ -27,6 +27,7 @@ import type { ReactNode } from 'react';
 import { UserMenu } from '../auth/user-menu.tsx';
 import { AdminHelpButton, AdminHelpPanel, AdminHelpProvider } from '../help/admin-help.tsx';
 import { localZone } from '../shared/format.ts';
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { adminNav } from '../nav.ts';
 import { adminGoShortcuts, adminPaletteEntries } from '../palette.ts';
 import { AdminNotifications } from '../notifications/admin-notifications.tsx';
@@ -114,106 +115,108 @@ export async function AdminShell({
   const zone = localZone(session.timezone, session.marketTimezone);
   const entries = adminPaletteEntries(session.permissionKeys, (key) => t(key));
   return (
-    <PanelTools
-      panel="admin"
-      market={marketId}
-      accountId={session.accountId}
-      entries={entries}
-      goShortcuts={adminGoShortcuts(entries, (key) => t(key))}
-      labels={panelToolsLabels((key) => t.raw(key) as string)}
-    >
-      <StepUpProvider>
-        <AdminHelpProvider zone={zone}>
-          <NavBadgeProvider>
-            {/* No view permission, no call: the menu item is hidden and the count is never read. */}
-            <SystemRequestsNavBadge
-              enabled={session.permissionKeys.includes(SYSTEM_REQUESTS_VIEW)}
-            />
-            <BlogNavBadge
-              enabled={
-                session.permissionKeys.includes(BLOG_READ_PERMISSION) &&
-                session.permissionKeys.includes(BLOG_REVIEW_PERMISSION)
-              }
-            />
-            <InboxNavBadges
-              workQueue={mayHaveWorkQueue(session.permissionKeys)}
-              offerReviews={session.permissionKeys.includes('catalog.product.view')}
-              issuerRequests={session.permissionKeys.includes(ISSUER_REQUESTS_PERMISSION)}
-            />
-            <PanelNavigationProgress />
-            <AppShell
-              labels={{
-                menu: t('nav.menu'),
-                close: t('nav.close'),
-                more: t('nav.more'),
-                main: t('nav.main'),
-                collapse: t('nav.collapse'),
-                expand: t('nav.expand'),
-                toasts: { region: t('toast.region'), close: t('toast.close') },
-              }}
-              collapsed={collapsed}
-              sidebar={
-                <Sidebar
-                  panelName={t('panel.name')}
-                  items={items}
-                  groups={adminNav.groups}
-                  activeId={activeId}
-                  label={(key) => t(key)}
-                  openGroups={openGroups}
-                  settings={settings}
-                />
-              }
-              topbar={
-                <Topbar
-                  pageTitle={title}
-                  trail={
-                    trail ?? navTrail(items, activeId, title, (key) => t(key), adminNav.groups)
-                  }
-                  trailLabel={t('nav.breadcrumb')}
-                  hidePhoneTitle
-                  actions={
-                    <>
-                      <span className="hidden md:inline-flex">
-                        <PinButton />
-                      </span>
-                      <AdminHelpButton />
-                      <ShortcutsButton />
-                      <PaletteSearchButton />
-                      {session.permissionKeys.includes(SECURITY_VIEW) ? (
-                        <CriticalAlertsBadge />
-                      ) : null}
-                      {bell ? (
-                        <AdminNotifications
-                          csrfToken={session.csrfToken}
-                          alerts={alerts ?? undefined}
-                          opensSettings={session.permissionKeys.includes(
-                            ADMIN_ALERTS_VIEW_PERMISSION,
-                          )}
-                        />
-                      ) : null}
-                      <UserMenu
-                        name={session.displayName}
-                        email={session.email}
-                        theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                        csrfToken={session.csrfToken}
-                        zone={zone}
-                      />
-                    </>
-                  }
-                />
-              }
-            >
-              <EmergencyStopBanner
-                zone={zone}
-                canViewStops={session.permissionKeys.includes('catalog.product.view')}
+    <PanelZoneProvider zone={zone}>
+      <PanelTools
+        panel="admin"
+        market={marketId}
+        accountId={session.accountId}
+        entries={entries}
+        goShortcuts={adminGoShortcuts(entries, (key) => t(key))}
+        labels={panelToolsLabels((key) => t.raw(key) as string)}
+      >
+        <StepUpProvider>
+          <AdminHelpProvider zone={zone}>
+            <NavBadgeProvider>
+              {/* No view permission, no call: the menu item is hidden and the count is never read. */}
+              <SystemRequestsNavBadge
+                enabled={session.permissionKeys.includes(SYSTEM_REQUESTS_VIEW)}
               />
-              <CutoutBanner />
-              {children}
-              <AdminHelpPanel zone={zone} />
-            </AppShell>
-          </NavBadgeProvider>
-        </AdminHelpProvider>
-      </StepUpProvider>
-    </PanelTools>
+              <BlogNavBadge
+                enabled={
+                  session.permissionKeys.includes(BLOG_READ_PERMISSION) &&
+                  session.permissionKeys.includes(BLOG_REVIEW_PERMISSION)
+                }
+              />
+              <InboxNavBadges
+                workQueue={mayHaveWorkQueue(session.permissionKeys)}
+                offerReviews={session.permissionKeys.includes('catalog.product.view')}
+                issuerRequests={session.permissionKeys.includes(ISSUER_REQUESTS_PERMISSION)}
+              />
+              <PanelNavigationProgress />
+              <AppShell
+                labels={{
+                  menu: t('nav.menu'),
+                  close: t('nav.close'),
+                  more: t('nav.more'),
+                  main: t('nav.main'),
+                  collapse: t('nav.collapse'),
+                  expand: t('nav.expand'),
+                  toasts: { region: t('toast.region'), close: t('toast.close') },
+                }}
+                collapsed={collapsed}
+                sidebar={
+                  <Sidebar
+                    panelName={t('panel.name')}
+                    items={items}
+                    groups={adminNav.groups}
+                    activeId={activeId}
+                    label={(key) => t(key)}
+                    openGroups={openGroups}
+                    settings={settings}
+                  />
+                }
+                topbar={
+                  <Topbar
+                    pageTitle={title}
+                    trail={
+                      trail ?? navTrail(items, activeId, title, (key) => t(key), adminNav.groups)
+                    }
+                    trailLabel={t('nav.breadcrumb')}
+                    hidePhoneTitle
+                    actions={
+                      <>
+                        <span className="hidden md:inline-flex">
+                          <PinButton />
+                        </span>
+                        <AdminHelpButton />
+                        <ShortcutsButton />
+                        <PaletteSearchButton />
+                        {session.permissionKeys.includes(SECURITY_VIEW) ? (
+                          <CriticalAlertsBadge />
+                        ) : null}
+                        {bell ? (
+                          <AdminNotifications
+                            csrfToken={session.csrfToken}
+                            alerts={alerts ?? undefined}
+                            opensSettings={session.permissionKeys.includes(
+                              ADMIN_ALERTS_VIEW_PERMISSION,
+                            )}
+                          />
+                        ) : null}
+                        <UserMenu
+                          name={session.displayName}
+                          email={session.email}
+                          theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                          csrfToken={session.csrfToken}
+                          zone={zone}
+                        />
+                      </>
+                    }
+                  />
+                }
+              >
+                <EmergencyStopBanner
+                  zone={zone}
+                  canViewStops={session.permissionKeys.includes('catalog.product.view')}
+                />
+                <CutoutBanner />
+                {children}
+                <AdminHelpPanel zone={zone} />
+              </AppShell>
+            </NavBadgeProvider>
+          </AdminHelpProvider>
+        </StepUpProvider>
+      </PanelTools>
+    </PanelZoneProvider>
   );
 }

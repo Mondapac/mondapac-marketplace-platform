@@ -4134,8 +4134,7 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        },
-        "utc": "{time} UTC"
+        }
       },
       "conditions": {
         "who": "Who can apply",
@@ -12536,6 +12535,12 @@
       "provider-failed": "Payment provider failed",
       "discount-changed": "A discount no longer applied",
       "admin-cancelled": "An admin cancelled it and refunded the customer",
+      "customer-cancelled": "The customer cancelled it",
+      "seller-rejected": "The seller couldn’t fill it",
+      "acceptance-expired": "The seller didn’t answer in time",
+      "not-ready-in-time": "It wasn’t ready in time",
+      "not-collected": "It wasn’t collected in time",
+      "cancelled-in-parts": "Its parts were cancelled for different reasons",
       "unknown": "Other"
     },
     "col": {
@@ -14412,11 +14417,13 @@
         "all": "All",
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin actions"
       },
       "category": {
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin action",
         "other": "Other"
       },
@@ -14428,11 +14435,20 @@
         "account-enabled": "Account enabled",
         "order-paid": "Paid for an order",
         "refund-succeeded": "Got a refund",
+        "review-published": "A review was published",
+        "review-held": "A review waits for a check",
+        "review-hidden": "A review was hidden",
+        "review-restored": "A review was shown again",
+        "consent-changed": "Changed their marketing choices",
         "page-opened": "Opened the {tab}",
         "note-added": "Added a note",
         "group-added": "Added to a group",
         "group-removed": "Removed from a group",
         "renamed-by-admin": "Renamed the customer",
+        "address-revealed": "Showed a full address",
+        "sign-in-address-revealed": "Showed the IP address of a sign-in",
+        "signed-out-by-admin": "Signed the customer out",
+        "password-reset-sent": "Sent a password reset email",
         "other": "Other activity"
       },
       "tab": {
@@ -35529,6 +35545,7 @@
         "USE_BY": "Use by",
         "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
+        "gift": "Gift",
         "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",

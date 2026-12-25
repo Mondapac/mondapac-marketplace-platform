@@ -129,6 +129,17 @@ describe('closing for days', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('says so when Mondapac has switched opening hours off', async () => {
+    call.mockResolvedValueOnce(ok(preview([])));
+    mount();
+    fireEvent.click(button('Close for days'));
+    type('Last day', '2027-01-06');
+    await screen.findByText('You have no open orders on these days.');
+    call.mockResolvedValueOnce(refused({ status: 409, code: 'store-hours.switched-off' }));
+    fireEvent.click(button('Close for 3 days'));
+    expect((await screen.findByRole('alert')).textContent).toContain('switched off right now');
+  });
+
   it('refuses dates by itself, and in words what the API refuses', async () => {
     mount();
     fireEvent.click(button('Close for days'));
