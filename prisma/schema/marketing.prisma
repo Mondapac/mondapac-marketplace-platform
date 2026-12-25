@@ -41,6 +41,7 @@ model MarketingCampaign {
   links              MarketingCampaignLink[]
   partners           MarketingCampaignPartner[]
   contents           MarketingCampaignContent[]
+  emails             MarketingCampaignEmail[]
 
   @@unique([marketId, id])
   @@index([marketId, startsAt])
@@ -89,6 +90,7 @@ model MarketingCampaignLink {
   campaign           MarketingCampaign          @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
   days               MarketingCampaignLinkDay[]
   orders             MarketingOrderSource[]
+  emails             MarketingCampaignEmail[]
 
   @@unique([marketId, id])
   @@unique([marketId, slug])
@@ -269,6 +271,92 @@ model MarketingSellerSource {
 
   @@id([marketId, sellerId])
   @@map("seller_sources")
+  @@schema("marketing")
+}
+
+/// An email of a campaign (marketing plan PR 5.3): texts per language, who gets it, when it goes
+/// and how far it is. At most 20 a campaign. The rules are in marketing/domain/campaign-email.ts.
+model MarketingCampaignEmail {
+  /// UUIDv7; the audit target id.
+  id                    String                            @id @db.Uuid
+  marketId              String                            @map("market_id") @db.VarChar(8)
+  tenantId              String                            @map("tenant_id")
+  campaignId            String                            @map("campaign_id") @db.Uuid
+  /// offers or news: the kind of mail the customer agreed to.
+  kind                  String
+  /// By language: subject, heading, 1 to 4 paragraphs and the button; the application checks it.
+  texts                 Json                              @db.JsonB
+  /// The campaign's link the button opens.
+  linkId                String                            @map("link_id") @db.Uuid
+  /// A customer group (no foreign key across modules); null is everybody who agreed.
+  groupId               String?                           @map("group_id") @db.Uuid
+  /// DRAFT, SCHEDULED, AWAITING_APPROVAL, SENDING, SENT or STOPPED.
+  status                String
+  /// Optimistic lock; the count, the sample, the cursor and the results do not raise it.
+  version               Int
+  /// Rises with the kind, the texts, the link and the group alone.
+  contentVersion        Int                               @map("content_version")
+  /// The last count of its recipients and what it was of; all null before the first. The mode is
+  /// test (staff accounts) or live (every customer who agreed).
+  countedMode           String?                           @map("counted_mode")
+  countedContentVersion Int?                              @map("counted_content_version")
+  countedAudience       Int?                              @map("counted_audience")
+  countedGroupVersion   Int?                              @map("counted_group_version")
+  countedAt             DateTime?                         @map("counted_at") @db.Timestamptz(3)
+  /// The last sample and what it was of; all null before the first.
+  sampleContentVersion  Int?                              @map("sample_content_version")
+  sampleLinkPath        String?                           @map("sample_link_path")
+  sampleAt              DateTime?                         @map("sample_at") @db.Timestamptz(3)
+  sendAt                DateTime?                         @map("send_at") @db.Timestamptz(3)
+  /// When an unfinished send ends.
+  sendBy                DateTime?                         @map("send_by") @db.Timestamptz(3)
+  /// The most recipients before a second person looks at it (again).
+  audienceLimit         Int?                              @map("audience_limit")
+  lastEditedByAccountId String                            @map("last_edited_by_account_id") @db.Uuid
+  scheduledByAccountId  String?                           @map("scheduled_by_account_id") @db.Uuid
+  approvedByAccountId   String?                           @map("approved_by_account_id") @db.Uuid
+  startedAt             DateTime?                         @map("started_at") @db.Timestamptz(3)
+  finishedAt            DateTime?                         @map("finished_at") @db.Timestamptz(3)
+  /// Why it went back, waits again or ended early.
+  haltReason            String?                           @map("halt_reason")
+  /// The last account the send has dealt with; the next page starts after it.
+  cursorAccountId       String?                           @map("cursor_account_id") @db.Uuid
+  progressAt            DateTime?                         @map("progress_at") @db.Timestamptz(3)
+  /// The final counts by recipient state, written once after the end.
+  results               Json?                             @db.JsonB
+  /// When the job has something to do for it; null is never.
+  nextWorkAt            DateTime?                         @map("next_work_at") @db.Timestamptz(3)
+  createdByAccountId    String                            @map("created_by_account_id") @db.Uuid
+  createdAt             DateTime                          @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                          @map("updated_at") @db.Timestamptz(3)
+  campaign              MarketingCampaign                 @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  link                  MarketingCampaignLink             @relation(fields: [marketId, linkId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  recipients            MarketingCampaignEmailRecipient[]
+
+  @@unique([marketId, id])
+  @@index([marketId, campaignId])
+  @@index([marketId, linkId])
+  @@index([marketId, nextWorkAt])
+  @@index([marketId, sendAt])
+  @@map("campaign_emails")
+  @@schema("marketing")
+}
+
+/// What became of one customer of a campaign email. The row is written before the mail leaves, so
+/// nobody gets an email twice. Account ids only, no address; deleted 90 days after the end.
+model MarketingCampaignEmailRecipient {
+  marketId  String                 @map("market_id") @db.VarChar(8)
+  tenantId  String                 @map("tenant_id")
+  emailId   String                 @map("email_id") @db.Uuid
+  accountId String                 @map("account_id") @db.Uuid
+  /// TAKEN (a send whose end is not known), SENT, HELD_OUT, WEEKLY_LIMIT, NO_CONSENT, NO_ADDRESS
+  /// or FAILED.
+  state     String
+  at        DateTime               @db.Timestamptz(3)
+  email     MarketingCampaignEmail @relation(fields: [marketId, emailId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, emailId, accountId])
+  @@map("campaign_email_recipients")
   @@schema("marketing")
 }
 

@@ -121,7 +121,9 @@ export class LaidOutMailTransport implements MailTransport {
     if (message.family === 'marketing' && message.listUnsubscribe === undefined) {
       throw new MailSendError('mail.transport-unconfigured');
     }
-    const settings = await this.settingsOf(message);
+    const market = await this.settingsOf(message);
+    const settings =
+      message.language === undefined ? market : { ...market, locale: message.language };
     const doc = readMailText(message.text, message.family, message.subject);
     const html = renderHtml(doc, message.subject, settings, message.marketingTopic);
     await this.adapter.send({

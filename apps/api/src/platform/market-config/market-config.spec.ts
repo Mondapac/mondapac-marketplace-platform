@@ -3054,3 +3054,54 @@ describe('marketIntlLocale (ADR-0057 decision 3)', () => {
     expect(marketIntlLocale({ code: testMarketId('ZZ'), defaultLocale: 'ja' })).toBe('ja-ZZ');
   });
 });
+
+describe('the emails of campaigns (marketing PR 5.3)', () => {
+  const load = (config: unknown) =>
+    loadMarketConfigs([directoryWith({ 'QQ.json': config })], [testMarketId('QQ')]).get(
+      testMarketId('QQ'),
+    )!;
+  const campaignEmails = {
+    mode: 'live',
+    approvalAbove: 1000,
+    holdOutBps: 500,
+    linkOrigin: 'https://shop.qq.test',
+  };
+  const withEmails = (change: object, extra: object = {}) => ({
+    ...VALID,
+    ...extra,
+    marketing: {
+      budgetStepUpMinor: 1,
+      occasions: [],
+      campaignEmails: { ...campaignEmails, ...change },
+    },
+  });
+
+  it('are off for Australia', () => {
+    const [au] = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, [testMarketId('AU')]).values();
+    expect(au!.marketing!.campaignEmails).toMatchObject({ mode: 'off' });
+  });
+
+  it('take a mode, the limits and the origin of the buyer site', () => {
+    expect(load(withEmails({})).marketing!.campaignEmails).toEqual(campaignEmails);
+  });
+
+  it.each([
+    ['another mode', { mode: 'on' }],
+    ['no approval limit', { approvalAbove: 0 }],
+    ['more than half held out', { holdOutBps: 5001 }],
+    ['a page in place of an origin', { linkOrigin: 'https://shop.qq.test/go' }],
+    ['a test account that is no id', { testAccountIds: ['me@qq.test'] }],
+  ])('refuse %s', (_case, change) => {
+    expect(() => load(withEmails(change))).toThrow(InvalidMarketConfigError);
+  });
+
+  it('refuse an origin the mails of the Market may not link to', () => {
+    const mailLayout = {
+      html: false,
+      assetBaseUrl: 'https://shop.qq.test/email',
+      linkOrigins: ['https://shop.qq.test'],
+    };
+    const elsewhere = withEmails({ linkOrigin: 'https://elsewhere.test' }, { mailLayout });
+    expect(() => load(elsewhere)).toThrow(/elsewhere\.test/);
+  });
+});

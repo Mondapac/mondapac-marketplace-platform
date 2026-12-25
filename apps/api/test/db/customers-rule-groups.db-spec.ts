@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
     expect(made).toBe('ok');
     return id;
   };
-  /** Which of these customers the group holds; the list and the membership read must agree. */
+  /** Which of these customers the group holds; the list and both membership reads must agree. */
   const membersAmong = async (
     groupId: Id<'CustomerGroup'>,
     people: Readonly<Record<string, Id<'Account'>>>,
@@ -165,6 +165,11 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
       expect([name, answer?.member]).toEqual([name, listed.includes(accountId)]);
       if (answer?.member === true) names.push(name);
     }
+    const among = await inUnit(() =>
+      groups.membersAmong(market, groupId, Object.values(people), T0),
+    );
+    expect(among).toMatchObject({ archived: false, version: found?.version });
+    expect([...among!.accountIds].sort()).toEqual(names.map((name) => people[name]!).sort());
     return names;
   };
 
@@ -305,6 +310,21 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
     await expect(
       sql.query('DELETE FROM customers.customer_group_rules WHERE group_id = $1', [groupId]),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it('says who of a page is in a manual group, when it is archived, and nothing of an unknown one', async () => {
+    const [inside, outside] = [await customer(), await customer()];
+    const groupId = await groupOf({ orders: { max: 0 } }, { kind: 'manual', rule: null });
+    await inUnit(() => groups.addMembers(market, groupId, [inside], admin, T0));
+    const among = (target = market) =>
+      inUnit(() => groups.membersAmong(target, groupId, [outside, inside], T0), target);
+    expect(await among()).toEqual({ accountIds: [inside], archived: false, version: 1 });
+    expect(await among(other)).toBeNull();
+    await sql.query('UPDATE customers.customer_groups SET archived_at = $2 WHERE id = $1', [
+      groupId,
+      T0.toString(),
+    ]);
+    expect(await among()).toMatchObject({ archived: true });
   });
 
   it('matches nobody with a rule it cannot read', async () => {

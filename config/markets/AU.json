@@ -182,6 +182,12 @@
   },
   "marketing": {
     "budgetStepUpMinor": 200000,
+    "campaignEmails": {
+      "mode": "off",
+      "approvalAbove": 1000,
+      "holdOutBps": 500,
+      "linkOrigin": "https://storefront.au.mondapac.test"
+    },
     "occasions": [
       {
         "key": "lunar-new-year",

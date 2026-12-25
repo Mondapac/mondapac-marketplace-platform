@@ -1,17 +1,22 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import {
   SERVICE_AREA_READER,
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
+  CUSTOMER_GROUP_AUDIENCE_FACADE,
   CUSTOMERS_CHECKOUT_FACADE,
   CUSTOMERS_INVITED_FACADE,
+  type CustomerGroupAudienceFacade,
   type CustomersCheckoutFacade,
   type CustomersInvitedFacade,
 } from '../../customers';
+import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
+import { LEGAL_FACADE, type LegalFacade } from '../../legal';
 import {
   PROMOTIONS_CAMPAIGN_FACADE,
   PROMOTIONS_REFERRAL_FACADE,
@@ -32,6 +37,10 @@ import { STOREFRONT_CAMPAIGN_FACADE, type StorefrontCampaignFacade } from '../..
 import { CAMPAIGN_CONTENT, type CampaignContent } from '../application/ports/campaign-content';
 import { CAMPAIGN_OFFERS, type CampaignOffers } from '../application/ports/campaign-offers';
 import {
+  CAMPAIGN_EMAIL_REPOSITORY,
+  type CampaignEmailRepository,
+} from '../application/ports/campaign-email.repository';
+import {
   CAMPAIGN_LINK_REPOSITORY,
   type CampaignLinkRepository,
 } from '../application/ports/campaign-link.repository';
@@ -40,6 +49,8 @@ import {
   type CampaignRepository,
 } from '../application/ports/campaign.repository';
 import { DELIVERY_ZONES, type DeliveryZones } from '../application/ports/delivery-zones';
+import { EMAIL_AUDIENCE, type EmailAudience } from '../application/ports/email-audience';
+import { EMAIL_SAMPLE_LIMIT, type EmailSampleLimit } from '../application/ports/email-sample-limit';
 import { MARKETING_POLICY, type MarketingPolicy } from '../application/ports/marketing-policy';
 import {
   OCCASION_DATES_REPOSITORY,
@@ -62,7 +73,11 @@ import {
   type SellerReferralRepository,
 } from '../application/ports/seller-referral.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
+import { TEXT_LANGUAGES, type TextLanguages } from '../application/ports/text-languages';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
+import { FacadeEmailAudience } from './facade-email-audience';
+import { PrismaCampaignEmailRepository } from './prisma-campaign-email.repository';
+import { SubjectEmailSampleLimit } from './subject-email-sample-limit';
 import { PrismaCampaignLinkRepository } from './prisma-campaign-link.repository';
 import {
   FacadeReferralSales,
@@ -92,6 +107,31 @@ export const marketingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CampaignLinkRepository =>
       new PrismaCampaignLinkRepository(prisma),
+  },
+  {
+    provide: CAMPAIGN_EMAIL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CampaignEmailRepository =>
+      new PrismaCampaignEmailRepository(prisma),
+  },
+  {
+    provide: EMAIL_AUDIENCE,
+    inject: [LEGAL_FACADE, CUSTOMER_GROUP_AUDIENCE_FACADE],
+    useFactory: (legal: LegalFacade, groups: CustomerGroupAudienceFacade): EmailAudience =>
+      new FacadeEmailAudience(legal, groups),
+  },
+  {
+    provide: TEXT_LANGUAGES,
+    inject: [LANGUAGES_FACADE],
+    useFactory: (languages: LanguagesFacade): TextLanguages => ({
+      writable: (context) => languages.writableLanguages(context),
+    }),
+  },
+  {
+    provide: EMAIL_SAMPLE_LIMIT,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): EmailSampleLimit =>
+      new SubjectEmailSampleLimit(counters),
   },
   {
     provide: OCCASION_DATES_REPOSITORY,

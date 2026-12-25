@@ -24,7 +24,13 @@ import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identit
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
+import { CAMPAIGN_MAIL_REGISTRY, type CampaignMailRegistry, MarketingModule } from '../marketing';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { SendCampaignMail } from './application/use-cases/send-campaign-mail.use-case';
+import { SendCampaignMailSample } from './application/use-cases/send-campaign-mail-sample.use-case';
+import { ViewCampaignMailReadiness } from './application/use-cases/view-campaign-mail-readiness.use-case';
+import { ViewCampaignMailReadinessSystem } from './application/use-cases/view-campaign-mail-readiness-system.use-case';
+import { NotificationsCampaignMailSender } from './presentation/campaign-mail-sender';
 import {
   MARKETING_MAIL_SLOT_REPOSITORY,
   type MarketingMailSlotRepository,
@@ -215,7 +221,10 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['sender', MAIL_SENDER_IDENTITY],
 ];
 
-/** The marketing use cases (unsubscribe link) share one dependency object. */
+/** Marks that notifications registered itself as the sender of marketing's campaign mail. */
+const CAMPAIGN_MAIL_REGISTRATION = Symbol('NOTIFICATIONS_CAMPAIGN_MAIL_REGISTRATION');
+
+/** The use cases of marketing mail share one dependency object. */
 function marketingProvider<U>(
   type: new (gate: UseCaseGate, deps: MarketingDependencies) => U,
 ): FactoryProvider<U> {
@@ -444,6 +453,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CatalogModule,
     IdentityModule,
     LegalModule,
+    MarketingModule,
     CartModule,
     SellersModule,
     SettingsModule,
@@ -491,6 +501,30 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     orderMailProvider(SendSellerOrderDisputedMail),
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
+    marketingProvider(ViewCampaignMailReadiness),
+    marketingProvider(ViewCampaignMailReadinessSystem),
+    marketingProvider(SendCampaignMailSample),
+    marketingProvider(SendCampaignMail),
+    {
+      provide: CAMPAIGN_MAIL_REGISTRATION,
+      inject: [
+        CAMPAIGN_MAIL_REGISTRY,
+        ViewCampaignMailReadiness,
+        ViewCampaignMailReadinessSystem,
+        SendCampaignMailSample,
+        SendCampaignMail,
+      ],
+      useFactory: (
+        registry: CampaignMailRegistry,
+        view: ViewCampaignMailReadiness,
+        viewSystem: ViewCampaignMailReadinessSystem,
+        sample: SendCampaignMailSample,
+        send: SendCampaignMail,
+      ) => {
+        registry.register(new NotificationsCampaignMailSender(view, viewSystem, sample, send));
+        return true;
+      },
+    },
     cartReminderProvider,
     {
       provide: PurgeMarketingMailSlots,

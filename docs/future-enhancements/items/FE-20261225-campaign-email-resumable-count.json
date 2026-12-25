@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-email-resumable-count",
+  "area": "admin",
+  "title": "Resume the count of a very large campaign email audience",
+  "desc": "A count that does not fit into one run (about 90 seconds shared by all Markets) starts again from the beginning. 100,000 customers fit; near a million they may not, and the email could never be scheduled. It is tried again every 5 minutes and takes one run of the sends each time.",
+  "src": "docs/modules/marketing/campaign-emails.md (review of marketing plan PR 5.3)",
+  "date": "2026-12-25",
+  "trig": "when a Market has more than 300,000 customers who agreed to one kind of email, or the log line marketing.campaign-email.count-unfinished appears",
+  "prio": "پایین",
+  "status": "موکول"
+}
