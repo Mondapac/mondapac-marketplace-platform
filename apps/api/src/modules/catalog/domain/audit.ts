@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { ProductScope } from './product';
+import { TAX_RULE_CHOICES } from './category-tax-rule';
 import { OFFER_REVIEW_REASONS } from './offer-review-policy';
 import { OFFER_HANDLING_AUDIT_CODES } from './offer-handling';
 import { OFFER_CHANGE_REASONS } from './events';
@@ -621,6 +622,34 @@ export const PlatformCategoryAllergenPresetChangedAudit = defineAuditAction({
   after: { containsCount: auditField.integer(), mayContainCount: auditField.integer() },
 });
 
+const TAX_RULE_SNAPSHOT = {
+  choice: auditField.enumOf(TAX_RULE_CHOICES),
+  version: auditField.integer(),
+};
+
+/**
+ * An admin set the tax rule of a category (ADR-0073 decisions 8 and 10; tax section PR 1.3). The
+ * versions name the insert-only rows of `catalog.category_tax_rule_revisions`, which hold the tax
+ * category codes (the audit vocabulary has no text field) and the reason; version 0 is "never
+ * set". The draft and its tree version are what the two-step code was given for.
+ */
+export const PlatformCategoryTaxRuleChangedAudit = defineAuditAction({
+  action: 'catalog.platform-category.tax-rule-changed',
+  targetType: CATALOG_PLATFORM_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  before: TAX_RULE_SNAPSHOT,
+  after: {
+    ...TAX_RULE_SNAPSHOT,
+    /** The live categories whose starting value changed, this one included. */
+    categoriesChanged: auditField.integer(),
+    reasonGiven: auditField.boolean(),
+    draftId: auditField.id(),
+    treeVersion: auditField.integer(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 /**
  * An admin moved a category with its subtree under a new parent (categories C4a; catalog design
  * 4.6, C-8: every move is an audited entry path). Ids, levels and counts only; the reason note is
@@ -638,6 +667,14 @@ export const PlatformCategoryMovedAudit = defineAuditAction({
     tagsMarked: auditField.integer(),
     reasonGiven: auditField.boolean(),
     requestId: auditField.optional(auditField.id()),
+    /**
+     * The live categories that inherit another tax rule after the move, and the two-step code the
+     * move spent for it (ADR-0073 decision 10.1). The undo of a reviewed move spends none.
+     */
+    taxCategoriesChanged: auditField.integer(),
+    taxDraftId: auditField.optional(auditField.id()),
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 
@@ -1601,6 +1638,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryImageChangedAudit,
   PlatformCategoryAgeRuleChangedAudit,
   PlatformCategoryAllergenPresetChangedAudit,
+  PlatformCategoryTaxRuleChangedAudit,
   ProductLinksChangedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,

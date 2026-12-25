@@ -38,6 +38,7 @@ import {
   ConfirmCategoryDialog,
   CreateCategoryDialog,
 } from './category-dialogs.tsx';
+import { CategoryTaxRuleSection } from './category-tax-rule.tsx';
 import { CategoryDetailsPanel } from './category-page-details.tsx';
 import { CategoryProblemBanner } from './category-problem.tsx';
 import { ProductsTab } from './category-details.tsx';
@@ -81,6 +82,7 @@ export function CategoryPage({
   id,
   canEdit,
   canRestructure = false,
+  canManageTax = false,
   csrfToken = '',
   historyList,
   initialTab = 'details',
@@ -91,6 +93,8 @@ export function CategoryPage({
   readonly canEdit: boolean;
   /** `catalog.category-tree.restructure`: Move, Merge and Archive. */
   readonly canRestructure?: boolean;
+  /** `catalog.category-tax.manage`: the tax rule, and a move that changes inherited tax. */
+  readonly canManageTax?: boolean;
   readonly csrfToken?: string;
   readonly historyList?: ChangesListContext;
   readonly initialTab?: PageTab;
@@ -116,6 +120,7 @@ export function CategoryPage({
   const [active, setActive] = useState('');
   // Product rules and Attributes and filters keep their own rows; the page asks before they go.
   const [rulesDirty, setRulesDirty] = useState(false);
+  const [taxDirty, setTaxDirty] = useState(false);
   const [linksDirty, setLinksDirty] = useState(false);
   const latest = useRef(0);
   const show = useCategoryCall(csrfToken);
@@ -165,7 +170,10 @@ export function CategoryPage({
     canEdit &&
     body !== null &&
     (body.category.status === 'active' || body.category.status === 'hidden');
-  const leave = useEditorLeave((dirty || rulesDirty || linksDirty) && editable, tp('page-name'));
+  const leave = useEditorLeave(
+    ((dirty || rulesDirty || linksDirty) && editable) || taxDirty,
+    tp('page-name'),
+  );
 
   if (load === 'loading') {
     return <DetailSkeleton label={t('details.loading')} slowLabel={tl('slow')} rows={4} />;
@@ -338,7 +346,7 @@ export function CategoryPage({
 
   const marked = (value: PageTab): boolean =>
     (value === 'details' && dirty) ||
-    (value === 'product-rules' && rulesDirty) ||
+    (value === 'product-rules' && (rulesDirty || taxDirty)) ||
     (value === 'attribute-links' && linksDirty);
   const tabs = PAGE_TABS.map((value) => ({
     id: value,
@@ -457,6 +465,18 @@ export function CategoryPage({
         ) : null}
         {tab === 'product-rules' ? (
           <div className="flex flex-col gap-6">
+            <CategoryTaxRuleSection
+              category={category}
+              treeVersion={body.treeVersion}
+              canManage={canManageTax}
+              csrfToken={csrfToken}
+              onDirty={setTaxDirty}
+              onSaved={() => {
+                void fetchDetail(true);
+                void fetchTree();
+              }}
+              categoryName={nameOfId}
+            />
             <CategoryAgeRulesSection category={category} canEdit={canEdit} csrfToken={csrfToken} />
             <CategoryAllergenPresetSection
               category={category}
@@ -575,6 +595,7 @@ export function CategoryPage({
           rows={rows}
           locale={tree.defaultLocale}
           maxDepth={tree.maxDepth}
+          canManageTax={canManageTax}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
           onDone={() => afterWrite(t(`toolbar.note-${open}`))}

@@ -2790,6 +2790,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['mark', 'updated_at', 'updated_by'],
     },
+    // Tax section 1.3 (ADR-0073 decision 8): a rule is never deleted, its versions are insert-only
+    // and a draft is written once and deleted.
+    'catalog.category_tax_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['choice', 'tax_category_code', 'updated_at', 'updated_by', 'version'],
+    },
+    'catalog.category_tax_rule_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.category_tax_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],

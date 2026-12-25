@@ -54,7 +54,7 @@ function Card({ section }: { readonly section: Section }) {
             aria-haspopup="dialog"
             onClick={() => {
               setAsked(true);
-              setLoginOpen(true);
+              setLoginOpen(true, { for: 'club' });
             }}
           >
             {t('auth.tabs')}

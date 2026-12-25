@@ -16553,6 +16553,9 @@
         },
         "seller-category-exception": {
           "change": "open or remove a category for one seller"
+        },
+        "category-tax": {
+          "change": "change the tax for new products in a category"
         }
       },
       "storefront": {
@@ -18280,7 +18283,10 @@
       "file_too-many-pixels": "The picture has too many pixels. Choose a smaller one.",
       "file_too-small": "The picture is too small. Choose one at least 200 pixels on its longest side.",
       "file_unreadable": "The picture could not be read. Choose another file.",
-      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided."
+      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided.",
+      "category_tax-rule-unchanged": "This is already the saved choice. Read it again.",
+      "category_tax-draft-not-found": "This change expired or was replaced. Nothing was changed. Read the page again and start once more.",
+      "category_tax-draft-not-needed": "This move no longer changes the tax. Reload and move it again."
     },
     "move-products": {
       "title": "Move products of {name}",
@@ -18349,6 +18355,7 @@
       },
       "action": {
         "move": "Move",
+        "move-code": "Move with a two-step code",
         "merge": "Merge",
         "merge-into": "Merge {name} into {target}",
         "archive": "Archive"
@@ -18389,6 +18396,9 @@
       "reason-long": "The reason is longer than 500 characters.",
       "need-target": "Choose a category to continue.",
       "need-reason": "Add a reason to continue.",
+      "need-impact": "Wait for the count to finish.",
+      "need-tax-permission": "Your role can't make this move. Choose another place or ask an admin.",
+      "need-other": "This can't be done yet. The reason is above.",
       "error": {
         "category_cycle": "A category can't go inside itself.",
         "category_depth-exceeded": "Categories can be at most {max} levels deep.",
@@ -18401,12 +18411,25 @@
         "category_move-unchanged": "It's already there. Choose another place.",
         "category_target-not-found": "The category you chose is no longer available. Reload to choose another.",
         "category_parent-not-found": "The category you chose is no longer available. Reload to choose another.",
-        "reason": "Add a reason of 10 to 500 characters."
+        "reason": "Add a reason of 10 to 500 characters.",
+        "category_tax-changes": "This would change the tax for new products in {n, plural, one {# category} other {# categories}}. First give this category the same tax choice as the one it merges into, and give its subcategories their own choice.",
+        "move-tax-changes": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}. Check the effect below, then move again."
       },
       "approval-note": "Nothing changes until another admin approves it in Admin Inbox > System requests. Your reason is the note for the reviewer.",
       "approval-intro": {
         "merge": "If another admin approves, its subcategories and products move to the category you choose, and {name} is marked merged.",
         "archive": "If another admin approves, {name} leaves the catalog."
+      },
+      "tax": {
+        "title": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}",
+        "change": "{name}: {from} → {to}",
+        "more": "{n, plural, one {# more category} other {# more categories}}",
+        "unnamed": "A category",
+        "seller-chooses": "Seller must choose",
+        "products-keep": "Existing products do not change.",
+        "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from the new choice.",
+        "needs-code": "We ask for a two-step code before it moves.",
+        "not-allowed": "Your role can't change category tax, so you can't make this move. Ask an admin who can."
       }
     },
     "links": {
@@ -18992,6 +19015,58 @@
       },
       "show-all-revisions": "Show all revisions",
       "showing-revision": "Showing changes in revision {number}."
+    },
+    "tax": {
+      "title": "Tax for products in this category",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "legend": "New products start with",
+      "loading": "Reading the tax choice…",
+      "load-error": "The tax choice could not be read.",
+      "retry": "Try again",
+      "not-set": "Not set. The seller must choose the tax of each new product.",
+      "now": "Now: {value}.",
+      "now-from": "Now: {value}, from {name}.",
+      "use-parent": "Use parent category",
+      "parent-value": "{name}: {value}.",
+      "parent-not-set": "{name}: not set. The seller must choose.",
+      "parent-fallback": "Parent category",
+      "starts-as": "New products start as {value}.",
+      "seller-chooses": "Seller must choose",
+      "seller-chooses-help": "For mixed categories. The product cannot be submitted without a choice.",
+      "products-keep": "Existing products do not change.",
+      "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from this choice.",
+      "differs": "{n, plural, one {# published product differs} other {# published products differ}} from this choice.",
+      "followers": "{n, plural, one {# subcategory follows} other {# subcategories follow}} this category.",
+      "discard": "Discard",
+      "save": "Save…",
+      "read-only": "You can view this choice but not change it.",
+      "note-saved": "Tax choice saved.",
+      "confirm-title": "Change the tax for new products in {name}",
+      "confirm-title-unnamed": "Change the tax for new products",
+      "confirm": "Save with a two-step code",
+      "cancel": "Cancel",
+      "reload": "Read again",
+      "effect-change": "New products start as {to} instead of {from}.",
+      "effect-to-seller": "The seller must choose the tax of each new product. Until now, new products started as {from}.",
+      "effect-from-seller": "New products start as {to}. Until now, the seller had to choose.",
+      "effect-same": "New products still start as {to}.",
+      "effect-same-seller": "The seller must still choose the tax of each new product.",
+      "effect-followers": "{n, plural, one {# subcategory that follows} other {# subcategories that follow}} this category {n, plural, one {changes} other {change}} too.",
+      "reason": "Reason",
+      "reason-help": "10 to 500 characters. It is kept in the tax history of this category.",
+      "reason-counter": "{n} / {max}",
+      "reason-short": "Add a reason of 10 to 500 characters.",
+      "reason-long": "The reason is longer than 500 characters.",
+      "code-note": "We ask for a two-step code before anything is saved.",
+      "history": "History of the tax choice",
+      "history-none": "No tax history yet.",
+      "history-show": "Show history ({n})",
+      "history-hide": "Hide history",
+      "history-version": "Version {version}",
+      "history-loading": "Reading the history…",
+      "history-error": "The history could not be read.",
+      "history-more": "Show older",
+      "unknown-author": "Unknown"
     }
   },
   "brands": {
@@ -26482,7 +26557,7 @@
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
-      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it.",
+      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
       "not-author": "Only the admin who made this change can withdraw it.",
       "not-reviewer": "You do not hold the review permission for this area ({permission}).",
@@ -26500,7 +26575,7 @@
       "reload": "Reload the page",
       "approval-changed-since": "The subject changed after this was requested, so the action was not applied and nothing was changed. The request stays open. Reject it, or ask the author to withdraw it.",
       "approval-subject-gone": "The subject no longer exists, so the action was not applied and nothing was changed. The request stays open. Reject it to close it.",
-      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission."
+      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission. If it would change the tax of a category, give the categories fitting tax choices first, then approve it."
     },
     "detail": {
       "not-found": "This request does not exist or you cannot see it.",
