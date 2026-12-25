@@ -358,6 +358,21 @@
     "settings.danger"
   ],
   "(shell)/wallet/credits": ["wallet"],
+  "(shell)/seller-referral": [
+    "bulk-decide",
+    "catalog.queue.bulk",
+    "catalog.review",
+    "catalog.version.decision",
+    "offer-review.age",
+    "offer-review.bulk",
+    "offer-review.edits",
+    "offer-review.first",
+    "offer-review.reason",
+    "promotions.unavailable",
+    "seller-referral",
+    "settings.bar",
+    "settings.leave"
+  ],
   "(shell)/content/sliders": [
     "attributes.select",
     "content.campaign-dates",

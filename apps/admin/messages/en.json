@@ -201,6 +201,7 @@
     "promotions": "Promotions",
     "coupons": "Coupons",
     "buyer-referral": "Buyer referral",
+    "seller-referral": "Seller referral",
     "campaigns": "Campaigns",
     "automatic-emails": "Automatic emails"
   },
@@ -31081,8 +31082,14 @@
           "Switching one on asks for a two-step code. Switching one off does not."
         ],
         "related": [
-          { "label": "Campaigns", "href": "/campaigns" },
-          { "label": "Coupons", "href": "/coupons" }
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Coupons",
+            "href": "/coupons"
+          }
         ]
       },
       "campaigns": {
@@ -31206,6 +31213,29 @@
           {
             "label": "Promotions",
             "href": "/promotions"
+          }
+        ]
+      },
+      "seller-referral": {
+        "title": "Seller referral",
+        "about": "A shop that sells here can invite another shop with a code. When the new shop reaches the goal you set, both get the reward you publish here: a lower commission for a period, an amount off commission, or both.",
+        "good": [
+          "Publishing asks for a two-step code and makes a new version. A shop keeps the version of the day it joined.",
+          "Only delivered orders that can no longer be returned count towards the goal.",
+          "The cost check adds the most each reward can cost and sets it next to what a shop leaves us at the goal. It warns, but does not stop you. Free delivery is not included.",
+          "When the goal is reached we compare the two shops. The same business or the same bank account closes the referral.",
+          "A referral waits under Needs review when something could not be compared, a bank account changed, the owner may be the same, or one of the shops does not sell now.",
+          "Approve gives both shops their reward after one more comparison. Close ends the referral and takes back what is left of its rewards. Closing cannot be undone.",
+          "Shops that already joined go on when you switch new invites off."
+        ],
+        "related": [
+          {
+            "label": "Buyer referral",
+            "href": "/buyer-referral"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
           }
         ]
       },
@@ -36981,6 +37011,478 @@
       }
     },
     "last-check": "Last check: {found, select, none {nothing found} other {{found}}}"
+  },
+  "seller-referral": {
+    "title": "Seller referral",
+    "no-access": "You do not have access to seller referrals.",
+    "unavailable": "Seller referrals can't be loaded right now. Try again in a minute.",
+    "tabs": "Seller referral sections",
+    "tab": {
+      "rewards": "Rewards",
+      "referrals": "Referrals",
+      "review": "Needs review"
+    },
+    "tab-count": "{tab} ({count})",
+    "reload": "Load again",
+    "one-shop": "You see the referrals of one shop, as the shop that invites or as the new shop.",
+    "all-shops": "Show all referrals",
+    "search-capped": "More than 200 shops have this name, so some referrals can be missing. Type more of the name.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "program": {
+      "title": "Program",
+      "never": "Nothing is published yet. Shops cannot invite shops.",
+      "version": "Version {version}, published {when}",
+      "off-in-market": "Seller referral is off in this market, so nothing can be published. You can still see and close referrals.",
+      "rewards-wait": "We are waiting for a tax ruling. Shops can join, but no reward is given until then.",
+      "switch": "New invites",
+      "switch-help": "While this is off, no new shop can join with an invite code. Shops that already joined go on.",
+      "publish": "Publish changes",
+      "publish-first": "Publish",
+      "first-summary": "Not published yet",
+      "applies": "Changes apply to new referrals only. Shops already invited keep their terms.",
+      "done": "Version {version} is published",
+      "dialog": {
+        "title-on": "Publish these rewards?",
+        "title-off": "Publish with new invites off?",
+        "off": "No new shop can join with an invite code from now on.",
+        "cancel": "Cancel",
+        "publish": "Publish",
+        "code": "You will be asked for a two-step code."
+      }
+    },
+    "form": {
+      "referrer": {
+        "title": "The shop that invites",
+        "help": "Gets this when the new shop reaches the goal."
+      },
+      "shop": {
+        "title": "The new shop",
+        "help": "Gets this when it reaches the goal. Its lower commission can also start earlier."
+      },
+      "rate": {
+        "on": "Lower commission for a period",
+        "help": "The normal commission is {rate}%.",
+        "percent": "Commission (%)",
+        "months": "For how many months",
+        "cap": "Most it can save ({currency})",
+        "cap-help": "Leave it empty for no limit. We advise a limit."
+      },
+      "amount": {
+        "on": "Amount off commission",
+        "help": "Taken off the commission of the next orders.",
+        "amount": "Amount ({currency})",
+        "months": "Use within (months)"
+      },
+      "start": {
+        "label": "Lower commission starts",
+        "GOAL": "When the goal is reached",
+        "GOAL-help": "It costs nothing if the shop misses the goal.",
+        "APPROVAL": "When the shop is approved",
+        "APPROVAL-help": "The shop keeps it, even if it misses the goal."
+      },
+      "goal": {
+        "title": "Goal and limit",
+        "help": "Only delivered orders that can no longer be returned count.",
+        "amount": "Sales the new shop must reach ({currency})",
+        "amount-help": "Goods only, after refunds.",
+        "days": "Days to reach it",
+        "days-help": "Counted from the day the shop is approved. From {least} to {most}.",
+        "yearly": "Rewards a year for one shop that invites",
+        "yearly-help": "From 1 to 100. Over the limit, only the new shop gets its reward."
+      },
+      "error": {
+        "amount": "Enter an amount like {example}.",
+        "value": "Check this value.",
+        "percent": "Enter a percentage from 0 to {rate}, like 10 or 7.5.",
+        "months": "Enter a number of months from 1 to 24.",
+        "goal-days": "Enter a number of days from 7 to 365.",
+        "yearly-limit": "Enter a number from 1 to 100."
+      }
+    },
+    "cost": {
+      "title": "Cost check",
+      "loading": "Working out the cost",
+      "failed": "The cost could not be worked out.",
+      "none": "Shows what a referral costs once every field is right.",
+      "total": "Most this can cost per referral: {amount}",
+      "total-open": "There is no limit on what a referral can cost.",
+      "no-limit": "No limit",
+      "part": {
+        "REFERRER_RATE": "Lower commission, shop that invites",
+        "REFERRER_AMOUNT": "Amount off, shop that invites",
+        "SHOP_RATE": "Lower commission, new shop",
+        "SHOP_AMOUNT": "Amount off, new shop"
+      },
+      "left": "A shop that just reaches the goal leaves us about {amount}: the normal commission less card fees.",
+      "left-nothing": "A shop that just reaches the goal leaves us nothing after card fees.",
+      "left-unknown": "We cannot say what a shop leaves us at the goal, because this market has no example order.",
+      "left-out": "Free delivery is not included. We count every sale as taxed; tax-free goods leave a little more.",
+      "finding": {
+        "NO_REWARD": "Nobody gets anything with these terms.",
+        "NO_LIMIT": "A lower commission has no limit on what it saves. Set one, so you know the most it can cost.",
+        "RATE_NOT_LOWER": "A commission here is not below the normal one, so it gives nothing.",
+        "MORE_THAN_LEFT": "This can cost more than a shop leaves us when it just reaches the goal.",
+        "BEFORE_GOAL": "The new shop’s lower commission starts before the goal, so it costs us even if the shop misses it."
+      }
+    },
+    "reward": {
+      "rate": "{count, plural, one {{percent}% commission for # month} other {{percent}% commission for # months}}, no limit",
+      "rate-capped": "{count, plural, one {{percent}% commission for # month} other {{percent}% commission for # months}}, saving up to {most}",
+      "amount": "{count, plural, one {{amount} off commission, within # month} other {{amount} off commission, within # months}}",
+      "nothing": "Nothing"
+    },
+    "terms": {
+      "goal": "Goal",
+      "goal-value": "{count, plural, one {{amount} of delivered sales, within # day after approval} other {{amount} of delivered sales, within # days after approval}}",
+      "referrer": "Shop that invites gets",
+      "shop": "New shop gets",
+      "limit": "Rewards for one shop",
+      "limit-value": "Up to {count, number} a year",
+      "start": "New shop’s commission starts",
+      "start-value": {
+        "GOAL": "When the goal is reached",
+        "APPROVAL": "When the shop is approved"
+      }
+    },
+    "history": {
+      "open": "History",
+      "title": "History of the terms",
+      "close": "Close",
+      "body": "A new shop keeps the version of the day it joined.",
+      "version": "Version {version}",
+      "published": "Published {when}",
+      "older": "Only the newest 50 versions are shown."
+    },
+    "status": {
+      "JOINED": "Waiting for approval",
+      "RUNNING": "Selling to the goal",
+      "HELD": "Needs review",
+      "REACHED": "Goal reached",
+      "EXPIRED": "Goal missed",
+      "REJECTED": "Closed"
+    },
+    "reward-state": {
+      "NONE": "Not yet",
+      "NEVER": "None",
+      "WAITS": "On its way",
+      "EARLY": "Lower commission started",
+      "GIVEN": "Given",
+      "CANCELLING": "Being taken back",
+      "CANCELLED": "Taken back"
+    },
+    "held-for": {
+      "BUSINESS_UNKNOWN": "Business not compared",
+      "BANK_ACCOUNT_UNKNOWN": "Bank account not compared",
+      "BANK_ACCOUNT_CHANGED": "Bank account changed",
+      "OWNER_MAYBE_SAME": "Maybe the same owner",
+      "OWNER_UNKNOWN": "Owner not compared",
+      "SHOP_NOT_SELLING": "New shop is not selling",
+      "REFERRER_NOT_SELLING": "Inviting shop is not selling"
+    },
+    "held-help": {
+      "BUSINESS_UNKNOWN": "We could not compare the business numbers of the two shops.",
+      "BANK_ACCOUNT_UNKNOWN": "We could not compare the bank accounts of the two shops.",
+      "BANK_ACCOUNT_CHANGED": "One of the shops took another bank account after the new shop joined.",
+      "OWNER_MAYBE_SAME": "The two shops share a phone number, a contact email or an address.",
+      "OWNER_UNKNOWN": "We could not compare the contact details of the two shops.",
+      "SHOP_NOT_SELLING": "The new shop is paused or closed. When it sells again, this doubt goes away.",
+      "REFERRER_NOT_SELLING": "The shop that invites is paused or closed. When it sells again, this doubt goes away."
+    },
+    "closed-for": {
+      "SAME_BUSINESS": "Same business",
+      "SAME_BANK_ACCOUNT": "Same bank account",
+      "SAME_OWNER": "Same owner",
+      "FRAUD": "Fraud",
+      "OTHER_SOURCE": "Someone else brought the shop",
+      "OTHER": "Another reason"
+    },
+    "sort": {
+      "joined": {
+        "first": "Newest first",
+        "second": "Oldest first"
+      },
+      "ends": {
+        "first": "Ending soonest first",
+        "second": "Ending latest first"
+      },
+      "reached": {
+        "first": "Longest ago first",
+        "second": "Newest first"
+      }
+    },
+    "shop-unnamed": "Shop {id}",
+    "row-version": "Version {version}",
+    "open-named": "Open the referral of {name}",
+    "of-goal": "of {goal}",
+    "actions": {
+      "open": "Open",
+      "review": "Review",
+      "shop": "Open new shop",
+      "referrer": "Open shop that invites",
+      "of-referrer": "Referrals of the shop that invites"
+    },
+    "panel": {
+      "close": "Close",
+      "failed": "This referral could not be loaded.",
+      "why": "Why it waits",
+      "no-check": "The two shops are not compared yet.",
+      "checked": "Compared {when}. We compare them again every hour.",
+      "blocked-off": "Seller referral is off in this market, so this cannot be approved now. You can close it.",
+      "blocked-old": "The last comparison is more than a day old, so this cannot be approved now. Come back after the next one.",
+      "details": "Referral",
+      "shop": "New shop",
+      "referrer": "Invited by",
+      "sales": "Sales that count",
+      "sales-value": "{sales} of {goal}",
+      "joined": "Joined",
+      "approved": "Approved to sell",
+      "ends": "Goal ends",
+      "reached": "Goal reached",
+      "decided": "Decided",
+      "decided-admin": "{when}, by an admin",
+      "decided-system": "{when}, automatically",
+      "closed-for": "Closed for",
+      "rewards": "Rewards",
+      "referrer-gets": "Shop that invites gets",
+      "limit-used": "Nothing. It used all its rewards of the year.",
+      "shop-gets": "New shop gets",
+      "state": "State",
+      "early": "Lower commission since",
+      "version": "Terms",
+      "rewards-wait": "No reward is given until the tax ruling.",
+      "approve": "Approve…",
+      "reject": "Close…",
+      "cancel": "Cancel",
+      "approve-dialog": {
+        "title": "Approve this referral?",
+        "action": "Approve",
+        "body": "We compare the two shops once more, then give the rewards. The shop that invites gets nothing if it used all its rewards of the year.",
+        "doubts": "You are approving it although we found:"
+      },
+      "close-dialog": {
+        "title": "Close this referral?",
+        "action": "Close referral",
+        "body": "Neither shop gets a reward for it. This cannot be undone.",
+        "body-given": "Both shops lose what is left of their rewards. What orders already used stays. This cannot be undone.",
+        "reason": "Why?",
+        "reason-required": "Choose a reason."
+      },
+      "done": {
+        "approve": "Referral approved",
+        "reject": "Referral closed"
+      }
+    },
+    "problem": {
+      "network": "No connection. Check your internet and try again.",
+      "unavailable": "This does not work right now. Try again in a minute.",
+      "denied": "You may not do this.",
+      "check": "Check the marked fields.",
+      "changed": "A newer version is published. Load it again; what you typed is lost.",
+      "referral-changed": "This referral changed meanwhile. Look at it again, then decide.",
+      "decided": "This referral was decided already.",
+      "gone": "This referral is not there any more.",
+      "generic": "Something went wrong. Try again."
+    },
+    "list": {
+      "no-access": "You do not have access to seller referrals.",
+      "title": "Referrals",
+      "tabs": "Referral views",
+      "tab": {
+        "all": "All",
+        "waiting": "Waiting for approval",
+        "running": "Selling to the goal",
+        "reached": "Goal reached",
+        "expired": "Goal missed",
+        "rejected": "Closed"
+      },
+      "search": {
+        "label": "Search referrals",
+        "placeholder": "Shop name or ID",
+        "invalid": "Type at least 2 letters of a shop name, or paste a whole ID."
+      },
+      "filter": {
+        "title": "Filter referrals",
+        "name": {
+          "reason": "Held for",
+          "refusal": "Closed for"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "joined": "Joined",
+          "ends": "Goal ends",
+          "reached": "Goal reached"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "shop": "New shop",
+        "invited-by": "Invited by",
+        "status": "Status",
+        "reasons": "Reason",
+        "sales": "Sales",
+        "reward": "Reward",
+        "joined": "Joined",
+        "ends": "Goal ends",
+        "reached": "Goal reached",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading referrals",
+      "match": "{count, plural, one {# referral matches} other {# referrals match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} referrals match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Referrals can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No referrals yet",
+        "body": "A referral shows here when a new shop signs up with an invite code.",
+        "no-match": "No referrals match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all referrals on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all": "{count, plural, one {The # matching referral is selected} other {All # matching referrals are selected}}",
+        "all-open": "All matching referrals are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all-open": "All matching referrals selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export referrals",
+        "body": "The file holds every referral the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # referral you ticked} other {The file holds the # referrals you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} referrals match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "queue": {
+      "no-access": "You do not have access to seller referrals.",
+      "title": "Needs review",
+      "tabs": "Referral views",
+      "tab": {
+        "review": "Waiting for a decision"
+      },
+      "search": {
+        "label": "Search referrals",
+        "placeholder": "Shop name or ID",
+        "invalid": "Type at least 2 letters of a shop name, or paste a whole ID."
+      },
+      "filter": {
+        "title": "Filter referrals",
+        "name": {
+          "reason": "Held for"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "joined": "Joined",
+          "ends": "Goal ends",
+          "reached": "Waiting since"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "shop": "New shop",
+        "invited-by": "Invited by",
+        "status": "Status",
+        "reasons": "Reason",
+        "sales": "Sales",
+        "reward": "Reward",
+        "joined": "Joined",
+        "ends": "Goal ends",
+        "reached": "Waiting since"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading referrals",
+      "match": "{count, plural, one {# referral matches} other {# referrals match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} referrals match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Referrals can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "Nothing to decide",
+        "body": "Referrals that need a person show here.",
+        "no-match": "No referrals match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all referrals on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all": "{count, plural, one {The # matching referral is selected} other {All # matching referrals are selected}}",
+        "all-open": "All matching referrals are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all-open": "All matching referrals selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export referrals",
+        "body": "The file holds every referral the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # referral you ticked} other {The file holds the # referrals you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} referrals match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    }
   },
   "coupons": {
     "unavailable": "Coupons can't be loaded right now.",
