@@ -1,4 +1,4 @@
-import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { StoreHoursLimits } from '../../domain/store-hours';
 
 /** What a store picks its special days from; nothing here is a day of the store yet. */
@@ -13,9 +13,12 @@ export interface SpecialDayCalendar {
   readonly occasions: readonly string[];
 }
 
-/** The Market's limits of store hours and status (ADR-0064 decision 10); null: no sellers here. */
+/**
+ * The Market's limits of store hours and status (ADR-0064 decision 10), as the admin set them. Null
+ * when they cannot be read or the Market has no sellers. Read before a unit, never inside one.
+ */
 export interface StoreHoursLimitsPolicy {
-  limits(market: MarketContext): StoreHoursLimits | null;
+  limits(context: CallContext): Promise<StoreHoursLimits | null>;
   /** The public holidays of one zone between two dates, both included, by date. */
   calendar(
     market: MarketContext,

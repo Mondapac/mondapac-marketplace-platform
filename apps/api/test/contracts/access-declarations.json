@@ -1117,7 +1117,13 @@
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },
   { "name": "promotions.discounted-orders", "rule": "system" },
+  { "name": "promotions.forget-coupon-owner", "rule": "system" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
+  {
+    "name": "promotions.list-my-coupons",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
   { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
@@ -1138,6 +1144,11 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
+  {
+    "name": "promotions.save-code",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-automatic-discount", "rule": "anonymous" },
@@ -1422,6 +1433,7 @@
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
+  { "name": "sellers.store-openings", "rule": "anonymous" },
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
   {
@@ -1465,6 +1477,7 @@
   { "name": "settings.read-reviews-blocked-words", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings-system", "rule": "system" },
+  { "name": "settings.read-store-hours-limits", "rule": "anonymous" },
   { "name": "settings.seed-blocked-words", "rule": "system" },
   {
     "name": "settings.view-offer-review-emergency-stop",
@@ -1562,6 +1575,7 @@
   { "name": "wallet.grant-credit", "rule": "system" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.place-hold", "rule": "system" },
+  { "name": "wallet.reconcile-wallet", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
   { "name": "wallet.return-credit", "rule": "system" },
   { "name": "wallet.view-my-history", "rule": "own-resources", "whenSellerNotApproved": "deny" },

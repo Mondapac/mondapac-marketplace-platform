@@ -2527,7 +2527,10 @@
         "denied": "You don't have permission to edit offers.",
         "csrf": "Your session expired. Reload the page and try again.",
         "unknown": "The change could not be saved. Try again."
-      }
+      },
+      "need-certificate-for": "You need an approved certificate for these badges. See what each one asks for:",
+      "can-declare": "You can declare these yourself. See what each one asks for:",
+      "requirements-named": "Requirements for the {name} certificate"
     },
     "offer-actions": {
       "submit": "Submit offer",
@@ -5776,6 +5779,100 @@
       "action": "Open counter screen"
     }
   },
+  "store-status": {
+    "label": "{line}. Store status",
+    "loading": "Checking the store status…",
+    "failed": "Store status: try again",
+    "end-now": "End now",
+    "word": {
+      "open": "Open",
+      "busy": "Busy",
+      "extra": "+{minutes} min",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "detail": {
+      "closes": "closes {time}",
+      "opens": "opens {time}",
+      "until": "until {time}",
+      "back": "back {time}"
+    },
+    "menu": {
+      "open": "Taking orders",
+      "open-until": "Open until {time}",
+      "open-always": "Open now",
+      "opens": "Closed by your opening hours. Opens {time}",
+      "open-help": "Go back to normal now",
+      "busy": "Busy",
+      "busy-help": "Keep taking orders, with more time to prepare new ones",
+      "busy-now": "Until {time}. New orders get {minutes} more minutes",
+      "paused": "Paused",
+      "paused-help": "Stop new Instant and Same day orders for a while",
+      "paused-now": "Buyers see “{text}”",
+      "closed": "Closed for days",
+      "closed-help": "Holiday, renovation or stocktake: choose the dates",
+      "closed-now": "{range}. Choose it to change the last day",
+      "closed-planned": "Planned: {range}",
+      "cancel-planned": "Cancel the planned closing",
+      "blocked": "Your store is closed for days. Choose Taking orders first."
+    },
+    "buyers": {
+      "title": "Buyers see",
+      "back": "Back {when}",
+      "back-today": "Back at {when}",
+      "closed": "Closed now",
+      "busy": "Busy now: orders take about {minutes} min longer",
+      "later": "You can still order for later."
+    },
+    "length": {
+      "label": "For how long?",
+      "minutes": "{minutes, plural, =60 {1 hour} =120 {2 hours} other {# min}}",
+      "opening": "{days, plural, =1 {Until I open tomorrow} other {Until I open on {weekday}}}",
+      "until": "Until {time}"
+    },
+    "pause": {
+      "title": "Pause new orders?",
+      "body": "You get no new Instant or Same day orders until the pause ends. Buyers can still order for a later time, or to collect after the pause.",
+      "existing": "Orders you already have stay as they are, and so do their deadlines. Keep answering and preparing them.",
+      "no-effect": "Your store is closed until then anyway, so this pause changes nothing.",
+      "reason": "Reason",
+      "reason-help": "Only Mondapac sees it.",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "confirm": "{minutes, plural, =60 {Pause for 1 hour} =120 {Pause for 2 hours} other {Pause for # min}}",
+      "confirm-until": "Pause until {time}"
+    },
+    "busy": {
+      "title": "Set the store to busy?",
+      "body": "You keep getting orders. Each new one gets more time to prepare.",
+      "ends-pause": "This ends the pause: new orders start coming in again.",
+      "existing": "Orders you already have keep their times and deadlines.",
+      "extra": "Extra time for each new order",
+      "extra-option": "+{minutes} min",
+      "confirm": "{minutes, plural, =60 {Set busy for 1 hour} =120 {Set busy for 2 hours} other {Set busy for # min}}",
+      "confirm-until": "Set busy until {time}"
+    },
+    "cancel": "Cancel",
+    "done": {
+      "busy": "Your store is set to busy.",
+      "paused": "New orders are paused.",
+      "open": "Your store is taking orders as normal."
+    },
+    "error": {
+      "closed-now": "Your store is closed for days. Open it again first.",
+      "past-next-opening": "Your store opens before that. Choose a shorter time.",
+      "stale": "Someone changed the store status. Check it and try again.",
+      "denied": "You don't have permission to change the store status.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "unavailable": "The store status was not changed. Try again."
+    }
+  },
   "store-hours": {
     "title": "Opening hours",
     "on": "On",
@@ -7643,7 +7740,17 @@
         "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
         "good": [
           "You don't need a certificate to submit your seller application.",
+          "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-certificates-requirements-typeCode": {
+        "title": "Certificate requirements",
+        "about": "What this certificate asks for, which issuers we accept and what happens after approval. Read it before you start.",
+        "good": [
+          "Starting creates a draft. Nothing is sent to MondaPac until you submit it.",
+          "If your issuer isn't listed, you can suggest it."
         ],
         "related": []
       },
@@ -7798,22 +7905,10 @@
       "edit": "Edit certificate"
     },
     "add": {
-      "title": "Add a certificate",
-      "choose": {
-        "help": "Choose the type of certificate you hold."
-      },
       "exists": "You already have a {type} certificate.",
       "none": "No certificate types are open for new certificates.",
-      "start": "Start",
       "open-it": "Open it",
-      "all-open": "You already have a certificate of every type that is open. Open it from the list.",
-      "no-issuer": {
-        "title": "No issuer yet",
-        "body": "{count, plural, one {We haven't approved an issuer for this certificate yet. Tell us who issued yours.} other {We haven't approved an issuer for these certificates yet. Tell us who issued yours.}}",
-        "suggest": "Suggest an issuer",
-        "suggest-for": "Suggest an issuer for {type}"
-      },
-      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
+      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}{dates, select, both {, issue and expiry dates} expiry {, expiry date} other {}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
     "form": {
@@ -7864,7 +7959,14 @@
         "invalid-character": "Remove the characters that are not allowed.",
         "format": "Check this value.",
         "before-issue-date": "The expiry date must be after the issue date.",
-        "invalid": "Check this value."
+        "invalid": "Check this value.",
+        "missing": "{count, plural, one {# item is missing} other {# items are missing}}",
+        "choose": "Choose an answer.",
+        "choice-gone": "This answer is no longer offered. Choose another.",
+        "confirm": "Tick this to confirm it.",
+        "add-file": "Add a file.",
+        "not-asked": "Remove these files. They are no longer needed.",
+        "unknown-answer": "This is no longer asked. Reload the page."
       },
       "review": "Review",
       "review-wait": "Wait until your files have finished uploading.",
@@ -7872,6 +7974,33 @@
       "renew": {
         "banner": "Your current certificate stays valid until {date}. A renewal doesn't extend it until it's approved.",
         "banner-plain": "Your current certificate stays valid until its expiry date. A renewal doesn't extend it until it's approved."
+      },
+      "saved-at": "at {dateTime}",
+      "requirements": {
+        "title": "Requirements",
+        "required": "required",
+        "optional": "optional",
+        "confirm": "I confirm this",
+        "clear": "Clear answer",
+        "clear-named": "Clear answer: {title}",
+        "files": "{kinds}. Up to {count, plural, one {# file} other {# files}}.",
+        "add-file": "Add a file",
+        "no-files": "No files added yet.",
+        "choose": "Choose an answer",
+        "new": "New",
+        "changed": "Changed"
+      },
+      "requirements-changed": {
+        "title": "The requirements have changed",
+        "items": "{count, plural, one {Check the new or changed item before you submit:} other {Check the # new or changed items before you submit:}}",
+        "removed": "{count, plural, one {# item is no longer needed.} other {# items are no longer needed.}}",
+        "other": "We ask for the same items, but other conditions changed. Read them before you submit.",
+        "read": "See all requirements"
+      },
+      "old-files": {
+        "title": "Files no longer needed",
+        "help": "The requirements changed, so we don't need these files any more. Remove them before you submit.",
+        "empty": "All removed."
       }
     },
     "view-only": {
@@ -7913,7 +8042,8 @@
       "renewal-details": "Your renewal",
       "in-force": "Certificate in force",
       "declared": "Given",
-      "quote": "“{text}”"
+      "quote": "“{text}”",
+      "other-files": "Other files"
     },
     "error": {
       "type": {
@@ -7942,7 +8072,9 @@
         "scan-failed": "We couldn't check this file. Try uploading it again."
       },
       "upload": {
-        "limit": "You've added the most files allowed."
+        "limit": "You've added the most files allowed.",
+        "requirement-limit": "You've added the most files allowed for this item.",
+        "not-asked": "This file wasn't added because the requirements have changed. We've loaded the latest ones."
       },
       "request": {
         "throttled": "Too many requests. Wait a moment."
@@ -7957,7 +8089,15 @@
       "gone": "We couldn't find this. It may have been removed.",
       "stale": "This certificate has changed. We've loaded its latest state.",
       "validation": "Check the highlighted fields.",
-      "unavailable": "We couldn't reach MondaPac. Try again."
+      "unavailable": "We couldn't reach MondaPac. Try again.",
+      "limit-of-type": {
+        "validity": "This certificate runs longer than we accept. It can be valid for {max, plural, one {# month} other {# months}} at most. Check the issue and expiry dates.",
+        "validity-plain": "This certificate runs longer than we accept. Check the issue and expiry dates.",
+        "days-left": "This certificate expires too soon. It needs at least {min, plural, one {# day} other {# days}} left when you submit it.",
+        "days-left-plain": "This certificate expires too soon. Add one with more time left.",
+        "activity": "{type} certificates aren't open to your business activity."
+      },
+      "requirements-changed": "The requirements for this certificate have changed. Check them before you submit."
     },
     "issuer-request": {
       "title": "My issuer isn't listed",
@@ -7997,7 +8137,7 @@
       "line": "Certificates aren't needed to submit your application. You can add one now or later."
     },
     "upload": {
-      "title": "Documents",
+      "title": "Certificate file",
       "help": "{kinds}. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF.",
       "help-plain": "Add a scan or photo of your certificate.",
       "drop": "Drop files here or",
@@ -8027,7 +8167,8 @@
         "cancel": "Cancel",
         "download": "Download",
         "download-named": "Download {name}"
-      }
+      },
+      "file": "File {number}"
     },
     "review": {
       "title": "Review your certificate",
@@ -8043,7 +8184,8 @@
       },
       "row": {
         "missing": "Missing",
-        "type": "Type"
+        "type": "Type",
+        "confirmed": "Confirmed"
       },
       "edit": "Edit",
       "edit-named": "Edit {field}",
@@ -8051,7 +8193,11 @@
       "expiry": "Valid until the end of {date}, {zoneName}",
       "expiry-plain": "Valid until the end of {date}",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review"
+      "submitted": "Submitted for review",
+      "changed": {
+        "action": "Check the requirements",
+        "blocked": "Check the changed requirements first."
+      }
     },
     "awaiting": {
       "title": "We're reviewing your certificate",
@@ -8133,6 +8279,68 @@
       "choose-issuer": "Choose the correct issuer, or upload the right document.",
       "contact-support": "If you have questions, contact MondaPac support.",
       "add-new-certificate": "Add a new certificate when you have one."
+    },
+    "available": {
+      "title": "Available to you",
+      "based-on": "Based on your business activity: {activities}",
+      "search": "Search certificates",
+      "no-match": "No certificate matches your search.",
+      "count": "{count, plural, one {# certificate} other {# certificates}}",
+      "nothing": "There are no other certificates for you right now.",
+      "nothing-activity": "There are no other certificates for your activity right now.",
+      "more": "{count, plural, one {Plus # more requirement.} other {Plus # more requirements.}}",
+      "no-issuer": "No issuer yet",
+      "see": "See requirements",
+      "see-named": "See requirements: {type}"
+    },
+    "yours": {
+      "title": "Your certificates"
+    },
+    "requirements": {
+      "guide": "Before you apply",
+      "who": "Who can apply",
+      "who-listed": "Stores with one of these business activities: {activities}.",
+      "who-some": "Only stores with certain business activities.",
+      "need": "What you need",
+      "required": "Required",
+      "optional": "Optional",
+      "always": {
+        "declaration": "Your own statement that you meet the requirements",
+        "issuer": "Issuer",
+        "document": "Certificate",
+        "number": "Certificate number",
+        "issue-date": "Issue date",
+        "expiry": "Expiry date"
+      },
+      "help": {
+        "issuer": "One of the accepted issuers below.",
+        "document": "Every page, in your business name. Add a PDF or photos.",
+        "min-days": "At least {days, plural, one {# day} other {# days}} away when you apply.",
+        "max-validity": "The certificate can be valid for {months, plural, one {# month} other {# months}} at most."
+      },
+      "issuers": "Accepted issuers",
+      "after": "After approval",
+      "after-body": "You choose which offers show the badge.",
+      "after-self": "You choose which offers show it. It will show as a seller's claim, not a certificate.",
+      "back": "Back",
+      "start": "Start application",
+      "not-listed": "My issuer isn't listed",
+      "exists": {
+        "title": "You already have a {type} certificate"
+      },
+      "no-issuer": {
+        "title": "No issuer yet",
+        "body": "We haven't approved an issuer for this certificate yet. Tell us who issued yours.",
+        "suggest": "Suggest an issuer"
+      },
+      "not-eligible": {
+        "title": "Not for your business activity",
+        "listed": "This certificate is for stores with one of these activities: {activities}.",
+        "some": "Only stores with certain business activities can apply for this certificate.",
+        "yours": "Your activity: {activities}.",
+        "ask": "Ask to change your business activity"
+      },
+      "unknown": "We couldn't check your business activity just now. You can start, and we'll check it when you submit."
     }
   },
   "store-settings": {

@@ -6,6 +6,7 @@ import type { FoodDataSettings } from '../application/use-cases/read-food-data-s
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 import type { OrderAlertsSettings } from '../application/use-cases/read-order-alerts.use-case';
+import type { StoreHoursLimitsSettings } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
@@ -15,6 +16,7 @@ export type {
   OrderAcceptanceSettings,
   OrderAlertsSettings,
   ReviewsStoredSettings,
+  StoreHoursLimitsSettings,
 };
 
 /** The two limits of the Offer review queue backlog alert (whole numbers, both at least 1). */
@@ -85,6 +87,13 @@ export interface SettingsFacade {
    * value is invalid, or a refusal or throw happens: ordering then acts on no guess.
    */
   orderAcceptance(context: CallContext): Promise<OrderAcceptanceSettings | null>;
+
+  /**
+   * The Market's limits of store hours and status (ADR-0064 decision 10), for a request of the
+   * Market; the system actor is refused. Null when they cannot be read, one is invalid or the
+   * Market has none: the caller then refuses the change, or the choice at checkout, on no guess.
+   */
+  storeHoursLimits(context: CallContext): Promise<StoreHoursLimitsSettings | null>;
 
   /**
    * The Market's Order alerts (panel sound phase 1), for a signed-in seller user: how the seller

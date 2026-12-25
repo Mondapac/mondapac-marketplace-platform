@@ -5,6 +5,7 @@ import { apiGet, apiGetBytes, type ApiRead } from './api.ts';
 import { hasSessionCookie, sessionGet } from './session.ts';
 import { sessionCookieNames } from './session-relay.ts';
 import { isProductId, productDetailOf, type ProductDetailBody } from './product-detail.ts';
+import { loadPageStoreHours } from '../store-hours/store-hours-source.ts';
 import {
   publicStoreOf,
   publicStorePageOf,
@@ -436,6 +437,12 @@ export async function loadInvitedStoreSlug(token: string): Promise<string | unde
   return typeof slug === 'string' && slug.length <= 50 && STORE_SLUG.test(slug) ? slug : undefined;
 }
 
+/** The store page's opening hours: absent while the Market does not use them. */
+async function pageHoursOf(sellerId: string): Promise<SellerShop['hours']> {
+  const answer = await loadPageStoreHours(sellerId);
+  return answer === undefined ? 'failed' : answer.enabled ? answer : undefined;
+}
+
 /**
  * The seller page's read: profile, terms, certificates and products, or undefined when there is
  * no such seller. With the API configured, `GET sellers/stores/:slug` gives name, area, year and
@@ -467,9 +474,11 @@ export async function loadSeller(
     throw new SellerReadFailed();
   }
   const store = publicStoreOf(answer.body);
-  const [areaName, storeProducts] = await Promise.all([
+  const [areaName, storeProducts, hours] = await Promise.all([
     areaNames(),
     loadStoreProducts(store.slug, page, list),
+    // Beside the products and with a short limit: the hours never slow the page.
+    store.sellerId === undefined ? undefined : pageHoursOf(store.sellerId),
   ]);
   const rings =
     SELLER_RATINGS_SHOWN && store.sellerId !== undefined
@@ -478,6 +487,7 @@ export async function loadSeller(
   return {
     ...shopOf(store, store.serviceAreaName ?? areaName(store.serviceAreaCode)),
     ...(rings === null ? {} : { ratings: rings }),
+    ...(hours === undefined ? {} : { hours }),
     storeProducts,
   };
 }
@@ -686,7 +696,12 @@ const anyFilter = (query: SellerQuery): boolean => {
 };
 
 /** The query of the directory read for the filters and sort of a page view. */
-function directoryParams(query: SellerQuery, page: number, ratingsOff = false): string {
+function directoryParams(
+  query: SellerQuery,
+  page: number,
+  ratingsOff = false,
+  hoursUnknown = false,
+): string {
   const { filters } = query;
   const params = new URLSearchParams();
   if (query.search !== undefined) params.set('q', query.search);
@@ -701,6 +716,7 @@ function directoryParams(query: SellerQuery, page: number, ratingsOff = false): 
   if (filters.topRated && !ratingsOff) params.set('rating', '4');
   if (filters.freeDelivery) params.set('free', '1');
   if (filters.offers) params.set('offers', '1');
+  if (filters.openNow && !hoursUnknown) params.set('open', '1');
   // Always named, so the page never leans on the API's own default. The directory has no distance.
   const unanswered = query.sort === 'nearest' || (query.sort === 'top-rated' && ratingsOff);
   params.set('sort', unanswered ? DEFAULT_SELLER_SORT : query.sort);
@@ -734,13 +750,26 @@ async function readDirectory(
   const stores: DirectoryStore[] = [];
   let first: Directory | undefined;
   let ratingsOff = false;
+  let hoursUnknown = false;
   for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
-    let answer = await read(directoryParams(query, page, ratingsOff));
-    // A rating filter or sort left in an old URL is refused while seller ratings are off: read
-    // again without it, so the page still opens.
-    if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
-      ratingsOff = true;
-      answer = await read(directoryParams(query, page, true));
+    let answer = await read(directoryParams(query, page, ratingsOff, hoursUnknown));
+    // Read again without what the API may refuse, so the page still opens: a rating filter or sort
+    // left in an old URL while seller ratings are off, or "Open now" with an API from before the
+    // store hours (it then sends no count, so the filter is not offered either). One at a time
+    // first: the other one is kept when it is not the refused one.
+    if (!ratingsOff && !hoursUnknown) {
+      const without: readonly (readonly [boolean, boolean])[] = query.filters.openNow
+        ? [
+            [true, false],
+            [false, true],
+            [true, true],
+          ]
+        : [[true, false]];
+      for (const [ratings, hours] of without) {
+        if (answer.kind !== 'failed' || answer.status !== 400) break;
+        [ratingsOff, hoursUnknown] = [ratings, hours];
+        answer = await read(directoryParams(query, page, ratings, hours));
+      }
     }
     if (answer.kind !== 'ok') {
       if (page === 1) return answer;

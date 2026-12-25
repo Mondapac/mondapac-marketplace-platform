@@ -81,7 +81,6 @@ const kpis: AdminKpis = {
       ) as FinanceKpis['deltas'],
       series: [],
       previousSeries: [],
-      net: null,
     },
   },
   topSellers: {

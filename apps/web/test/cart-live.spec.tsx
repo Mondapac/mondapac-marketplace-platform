@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSED_NOW, openingOf, openingsOf } from './fixtures/store-hours.ts';
 import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { CartPage } from '../src/cart/cart-page.tsx';
@@ -127,6 +128,23 @@ describe('the real cart', () => {
     expect(within(main()).getByText('Lamb mince, 500 g')).toBeTruthy();
     expect(within(main()).queryByText('Have a discount code?')).toBeNull();
     expect(called('GET', 'cart')).toHaveLength(0);
+  });
+
+  it('says under the seller whether the store is open, only while store hours are used', async () => {
+    renderLive(liveCartOf(cartBody(line(2)), null));
+    await screen.findByRole('heading', { level: 2, name: 'Halal Corner' });
+    expect(document.querySelector('.sh-now')).toBeNull();
+    cleanup();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.startsWith('/api/store-hours')
+        ? Promise.resolve(
+            Response.json(openingsOf(openingOf(SELLER, { ...CLOSED_NOW, status: 'paused' }))),
+          )
+        : fetchMock(url, init),
+    );
+    renderLive(liveCartOf(cartBody(line(2)), null));
+    expect(await within(main()).findByText('Back Wed 10:00 am')).toBeTruthy();
+    expect(within(main()).getByText('You can still order for later.')).toBeTruthy();
   });
 
   describe("the server's discounts in the cart (BUG-054)", () => {

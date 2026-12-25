@@ -72,6 +72,7 @@ import { ChangeCartModeSetting } from './use-cases/change-cart-mode-setting.use-
 import { ChangeListPagingSetting } from './use-cases/change-list-paging-setting.use-case';
 import { ReadAiDescriptionWriter } from './use-cases/read-ai-description-writer.use-case';
 import { ReadCartMode } from './use-cases/read-cart-mode.use-case';
+import { ReadStoreHoursLimits } from './use-cases/read-store-hours-limits.use-case';
 import { ReadOfferQueueBacklogLimits } from './use-cases/read-offer-queue-backlog-limits.use-case';
 import { ReadListPaging } from './use-cases/read-list-paging.use-case';
 import { ChangeMonthlyRevenueTargetSetting } from './use-cases/change-monthly-revenue-target-setting.use-case';
@@ -144,6 +145,7 @@ import { ReadReviewsSettings } from './use-cases/read-reviews-settings.use-case'
 import { ReadReviewsSettingsSystem } from './use-cases/read-reviews-settings-system.use-case';
 import { ViewReviewsHistory } from './use-cases/view-reviews-history.use-case';
 import { reviewsDefaultOf } from './reviews-defaults';
+import { storeHoursDefaultOf } from './store-hours-defaults';
 import { AddReviewsBlockedWords } from './use-cases/add-reviews-blocked-words.use-case';
 import { RemoveReviewsBlockedWord } from './use-cases/remove-reviews-blocked-word.use-case';
 import { ViewReviewsBlockedWords } from './use-cases/view-reviews-blocked-words.use-case';
@@ -2922,8 +2924,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
   });
 
   describe('Order acceptance (seller accept flow, phase 2)', () => {
+    const config = markets.get(market.marketId).sellers!.storeHours;
+    const initial = () => storeHoursDefaultOf(config);
     const saveAcceptance = (input: Record<string, unknown>, context = adminCtx()) =>
-      new ChangeOrderAcceptanceSettings(gate, deps).execute(context, input);
+      new ChangeOrderAcceptanceSettings(gate, deps, initial).execute(context, input);
     const system = () => testCallContext(market, 'system', 'settings-sys-acpt');
     const facade = () =>
       new SettingsFacadeImplementation(
@@ -2937,7 +2941,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       );
 
     it('shows Manual and the launch times with version 0 before any change', async () => {
-      const view = await new ViewOrderAcceptanceSettings(gate, deps).execute(adminCtx(), {});
+      const view = await new ViewOrderAcceptanceSettings(gate, deps, initial).execute(
+        adminCtx(),
+        {},
+      );
       expect(
         view.ok && view.value.map(({ code, value, version }) => [code, value, version]),
       ).toEqual([
@@ -2951,6 +2958,14 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['order-acceptance-closes', '18:00', 0],
         ['order-ready-grace-hours', '24', 0],
         ['order-acceptance-reminder-minutes', '10', 0],
+        // The stores' own hours: off, and the limits at this Market's config values.
+        ['order-acceptance-store-hours', 'off', 0],
+        ['store-hours-pause-max-hours', String(config.pauseMaxMinutes / 60), 0],
+        ['store-hours-busy-steps', config.busyStepsMinutes.join(','), 0],
+        ['store-hours-closed-days-max', String(config.closedDaysMax), 0],
+        ['store-hours-pickup-days-ahead', String(config.pickupDaysAheadMax), 0],
+        ['store-hours-periods-per-day', String(config.periodsPerDayMax), 0],
+        ['store-hours-special-days', String(config.specialDaysMax), 0],
       ]);
     });
 
@@ -3093,14 +3108,170 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['a time past midnight', { code: 'order-acceptance-closes', value: '24:00' }],
       ['a setting of another page', { code: 'list-paging', value: 'prev-next' }],
       [
-        'the store hours switch, which no page sets before PR 1.7',
-        { code: 'order-acceptance-store-hours', value: 'on' },
+        'a store hours switch between on and off',
+        { code: 'order-acceptance-store-hours', value: 'auto' },
       ],
+      ['a longest pause of 0 hours', { code: 'store-hours-pause-max-hours', value: '0' }],
+      ['a longest pause above a week', { code: 'store-hours-pause-max-hours', value: '169' }],
+      ['busy steps out of order', { code: 'store-hours-busy-steps', value: '30,15' }],
+      ['a busy step named twice', { code: 'store-hours-busy-steps', value: '15,15' }],
+      ['a busy step below 5 minutes', { code: 'store-hours-busy-steps', value: '4,15' }],
+      ['a busy step above 4 hours', { code: 'store-hours-busy-steps', value: '15,241' }],
+      ['seven busy steps', { code: 'store-hours-busy-steps', value: '5,10,15,20,25,30,35' }],
+      ['no busy step', { code: 'store-hours-busy-steps', value: '' }],
+      ['busy steps with spaces', { code: 'store-hours-busy-steps', value: '15, 30' }],
+      ['a closing above 46 days', { code: 'store-hours-closed-days-max', value: '47' }],
+      ['pickup days below a week', { code: 'store-hours-pickup-days-ahead', value: '6' }],
+      ['pickup days above 30', { code: 'store-hours-pickup-days-ahead', value: '31' }],
+      ['13 periods a day', { code: 'store-hours-periods-per-day', value: '13' }],
+      ['101 special days', { code: 'store-hours-special-days', value: '101' }],
     ])('refuses %s and saves nothing', async (_name, change) => {
       const refused = await saveAcceptance({ changes: [{ ...change, expectedVersion: 0 }] });
       expect(!refused.ok && refused.error.code).toBe('validation.failed');
       expect(store.written).toHaveLength(0);
       expect(spentProofs).toEqual([]);
+    });
+
+    describe("the stores' own hours (ADR-0064 decision 10, seller panel upgrade PR 1.7)", () => {
+      const limitsReader = () =>
+        new SettingsFacadeImplementation(
+          new ReadAiDescriptionWriter(gate, deps),
+          new ReadCartMode(gate, deps),
+          new ReadMonthlyRevenueTarget(gate, deps),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          new ReadStoreHoursLimits(
+            gate,
+            deps,
+            ({ market: own }) => markets.get(own.marketId).sellers?.storeHours,
+          ),
+        );
+      const set = (code: string, value: string, expectedVersion = 0) => ({
+        code,
+        value,
+        expectedVersion,
+      });
+      const revert = (subjectRef: string, before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(0x5e7),
+          subjectRef,
+          before: { value: before },
+          after: { value: after },
+        });
+      const fromConfig = {
+        periodsPerDayMax: config.periodsPerDayMax,
+        specialDaysMax: config.specialDaysMax,
+        pauseMaxMinutes: config.pauseMaxMinutes,
+        busyStepsMinutes: config.busyStepsMinutes,
+        closedDaysMax: config.closedDaysMax,
+        pickupDaysAheadMax: config.pickupDaysAheadMax,
+      };
+
+      it("answers the Market's config values until an admin saves a limit, then that limit alone", async () => {
+        for (const context of [anonymous, sellerCtx(), adminCtx()]) {
+          expect(await limitsReader().storeHoursLimits(context)).toEqual(fromConfig);
+        }
+        // No job reads the limits, so there is no system twin.
+        expect(await limitsReader().storeHoursLimits(system())).toBeNull();
+        const saved = await saveAcceptance({
+          changes: [
+            set('store-hours-pause-max-hours', '12'),
+            set('store-hours-busy-steps', '5,20,240'),
+          ],
+        });
+        expect(saved.ok).toBe(true);
+        expect(await limitsReader().storeHoursLimits(sellerCtx())).toEqual({
+          ...fromConfig,
+          pauseMaxMinutes: 720,
+          busyStepsMinutes: [5, 20, 240],
+        });
+        // Audited as numbers, from the Market's own initial value.
+        expect(audit.entries.map(({ action, before, after }) => [action, before, after])).toEqual([
+          [
+            'settings.market-setting.number-changed',
+            { value: config.pauseMaxMinutes / 60 },
+            { value: 12, version: 1 },
+          ],
+          [
+            'settings.store-hours-busy-steps.changed',
+            { minutes: config.busyStepsMinutes },
+            { minutes: [5, 20, 240], version: 1 },
+          ],
+        ]);
+        expect(spentProofs).toEqual(['settings.order-acceptance.change']);
+      });
+
+      it('answers nothing, never a guess, when a limit is unreadable or not allowed', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        try {
+          store.failReads = true;
+          expect(await limitsReader().storeHoursLimits(sellerCtx())).toBeNull();
+          store.failReads = false;
+          store.rows.set(`${market.marketId}/store-hours-busy-steps`, {
+            code: 'store-hours-busy-steps',
+            value: '30,15',
+            version: 1,
+            updatedAt: T0,
+            updatedBy: ADMIN,
+          });
+          expect(await limitsReader().storeHoursLimits(sellerCtx())).toBeNull();
+        } finally {
+          warn.mockRestore();
+        }
+      });
+
+      it('refuses more special periods than an audit row holds, counting the value in force', async () => {
+        // Four periods a day in both Markets: 64 special days fit, 65 do not.
+        expect(config.periodsPerDayMax).toBe(4);
+        const days = await saveAcceptance({ changes: [set('store-hours-special-days', '65')] });
+        expect(!days.ok && days.error).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'store-hours-special-days', code: 'too-many-special-periods' }],
+        });
+        const periods = await saveAcceptance({
+          changes: [set('store-hours-periods-per-day', '5')],
+        });
+        expect(!periods.ok && periods.error).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'store-hours-periods-per-day', code: 'too-many-special-periods' }],
+        });
+        expect(spentProofs).toEqual([]);
+        expect(
+          (await saveAcceptance({ changes: [set('store-hours-special-days', '64')] })).ok,
+        ).toBe(true);
+      });
+
+      it('switches the hours on with a two-step code; a rejected review only ever switches them off', async () => {
+        const code = 'order-acceptance-store-hours';
+        expect((await saveAcceptance({ changes: [set(code, 'on')] })).ok).toBe(true);
+        expect(spentProofs).toEqual(['settings.order-acceptance.change']);
+        expect((await facade().orderAcceptance(anonymous))?.storeHoursEnabled).toBe(true);
+        expect(await revert(code, 'off', 'on')).toBe('reverted');
+        expect((await facade().orderAcceptance(anonymous))?.storeHoursEnabled).toBe(false);
+        expect(await revert(code, 'on', 'off')).toBe('not-permitted');
+      });
+
+      it('does not restore a limit that no longer fits beside the other', async () => {
+        await saveAcceptance({ changes: [set('store-hours-special-days', '20')] });
+        await saveAcceptance({ changes: [set('store-hours-periods-per-day', '12')] });
+        store.locked.length = 0;
+        expect(await revert('store-hours-special-days', '60', '20')).toBe('not-permitted');
+        // Checked under the lock of the page, so a save of the other one cannot slip in between.
+        expect(store.locked).toEqual([`${code}/order-acceptance`]);
+        expect(await revert('store-hours-periods-per-day', '4', '12')).toBe('reverted');
+        expect(await revert('store-hours-special-days', '60', '20')).toBe('reverted');
+      });
     });
 
     it('accepts every day of the week and the bounds themselves', async () => {
@@ -4142,6 +4313,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'language-turned-off',
       'page-schedule-alert',
       'push-delivery-failing',
+      'wallet-books-mismatch',
       'system-request-overdue',
     ];
 

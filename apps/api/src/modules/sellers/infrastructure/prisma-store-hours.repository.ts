@@ -8,11 +8,14 @@ import type {
 } from '../application/ports/store-hours.repository';
 import type { StoreHours } from '../domain/store-hours';
 import type { SpecialDay, WeeklyPeriod } from '../domain/store-schedule';
+import type { PastPause } from '../domain/store-pauses';
 import type { PauseReason, StoredClosedDays, StoredShortStatus } from '../domain/store-status';
 
 const MAX_IDS = 100;
 /** How often one read is tried when a save commits in the middle of it. */
 const READ_ATTEMPTS = 3;
+/** The longest pause any Market can allow (the setting's upper bound). */
+const LONGEST_PAUSE_HOURS = 7 * 24;
 
 /** A `date` column as Prisma reads and writes it: that date at midnight UTC. */
 const toColumn = (date: Temporal.PlainDate): Date => new Date(`${date.toString()}T00:00:00Z`);
@@ -149,6 +152,34 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
         },
       },
     });
+  }
+
+  async pausesSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    from: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly PastPause[]> {
+    const rows = await this.prisma.tx(market).sellersStoreStatusPeriod.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        kind: 'paused',
+        // A pause starts when it is made; this bound is the one the index can use.
+        createdAt: { gt: toDate(from.subtract({ hours: LONGEST_PAUSE_HOURS })) },
+        until: { gt: toDate(from) },
+        OR: [{ endedAt: null }, { endedAt: { gt: toDate(from) } }],
+      },
+      select: { startsAt: true, until: true, endedAt: true, reason: true },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    return rows.map(({ startsAt, until, endedAt, reason }) => ({
+      startsAt: toInstant(startsAt!),
+      until: toInstant(until!),
+      endedAt: endedAt === null ? null : toInstant(endedAt),
+      reason: reason as PauseReason,
+    }));
   }
 
   async claim(

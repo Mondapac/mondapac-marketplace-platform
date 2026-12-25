@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-my-coupons-paging",
+  "area": "storefront",
+  "title": "Pages for a customer's own coupons",
+  "desc": "GET promotions/coupons/mine answers the 200 newest coupons, used and ended ones too. A customer with more would not see the oldest, even one that is still ready. Page the list, or read the ready ones first.",
+  "src": "Marketing PR 1.2, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "When a customer can get more than about ten coupons a month",
+  "prio": "پایین",
+  "status": "موکول"
+}

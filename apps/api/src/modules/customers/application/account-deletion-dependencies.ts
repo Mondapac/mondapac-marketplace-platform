@@ -7,6 +7,7 @@ import type {
   EngagementPeer,
   IdentityPeer,
   OrderingPeer,
+  PromotionsPeer,
   ReviewsPeer,
   CatalogPeer,
   MembershipsPeer,
@@ -50,6 +51,7 @@ export interface AccountDeletionDependencies {
   /** Removes the account id from the account's diet reports (FE-20261220-diet-report-retention-erasure). */
   readonly catalog: CatalogPeer;
   readonly memberships: MembershipsPeer;
+  readonly promotions: PromotionsPeer;
   /**
    * Spends the admin step-up proof of an admin request or cancel once, inside the unit that saves it
    * (package 5c; identity implements it, the same consumer the setting change uses).

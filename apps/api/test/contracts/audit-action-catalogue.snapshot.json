@@ -4371,6 +4371,36 @@
     }
   },
   {
+    "action": "promotions.coupon.cancelled",
+    "targetType": "promotions.coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "customerAccountId": "id",
+      "promotionId": "id",
+      "uses": "integer"
+    }
+  },
+  {
+    "action": "promotions.coupon.granted",
+    "targetType": "promotions.coupon",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": null,
+    "after": {
+      "amount": "optional(money)",
+      "customerAccountId": "id",
+      "endsAt": "optional(instant)",
+      "maxUses": "integer",
+      "promotionId": "id",
+      "source": "enumOf(gift|apology|pack|points|invite)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "testMode": "boolean"
+    }
+  },
+  {
     "action": "promotions.first-order-settings.changed",
     "targetType": "promotions.first-order-settings",
     "targetId": "enumOf(first-order-settings)",
@@ -5059,7 +5089,7 @@
   {
     "action": "settings.market-setting.number-changed",
     "targetType": "settings.market-setting",
-    "targetId": "enumOf(ai-saver-percent|offer-review-probation-offers|offer-review-reference-sellers|offer-review-price-band|offer-review-sampling|offer-review-backlog-count|offer-review-backlog-hours|ai-in-house-shadow-chat|ai-in-house-shadow-extract|ai-in-house-shadow-write|ai-in-house-shadow-vision|ai-in-house-rollout-chat|ai-in-house-rollout-extract|ai-in-house-rollout-write|ai-in-house-rollout-vision|ai-in-house-rollback-errors|ai-in-house-rollback-guard|ai-in-house-rollback-sample|reviews-review-window-days|reviews-edit-window-days|reviews-title-max-length|reviews-body-max-length|reviews-repeated-char-run|reviews-repeated-word-share|reviews-daily-cap|reviews-reply-edit-window-days|reviews-reply-max-length|reviews-title-min-length|reviews-body-min-length|order-acceptance-fast-minutes|order-acceptance-business-minutes|order-acceptance-fast-target-minutes|order-acceptance-business-target-minutes|order-ready-grace-hours|order-acceptance-reminder-minutes|reviews-buyer-report-threshold|reviews-quick-tags-max|reviews-photos-max|agents-default-rate-bps|agents-max-rate-bps|agents-code-ttl-hours|agents-code-max-ttl-hours|agents-referral-backdate-days|agents-statement-close-day|agents-statement-min-amount|agents-negative-balance-alert-months|agents-payout-day|agents-conversation-writes-per-hour|storefront-listing-page-size|storefront-listing-auto-loads|storefront-listing-max-products|food-low-sugar-max-g|food-low-salt-max-mg|food-low-carb-max-g|food-free-from-coverage-percent|order-alerts-first-seconds|order-alerts-later-seconds|order-alerts-silence-minutes|admin-alerts-rings)",
+    "targetId": "enumOf(ai-saver-percent|offer-review-probation-offers|offer-review-reference-sellers|offer-review-price-band|offer-review-sampling|offer-review-backlog-count|offer-review-backlog-hours|ai-in-house-shadow-chat|ai-in-house-shadow-extract|ai-in-house-shadow-write|ai-in-house-shadow-vision|ai-in-house-rollout-chat|ai-in-house-rollout-extract|ai-in-house-rollout-write|ai-in-house-rollout-vision|ai-in-house-rollback-errors|ai-in-house-rollback-guard|ai-in-house-rollback-sample|reviews-review-window-days|reviews-edit-window-days|reviews-title-max-length|reviews-body-max-length|reviews-repeated-char-run|reviews-repeated-word-share|reviews-daily-cap|reviews-reply-edit-window-days|reviews-reply-max-length|reviews-title-min-length|reviews-body-min-length|order-acceptance-fast-minutes|order-acceptance-business-minutes|order-acceptance-fast-target-minutes|order-acceptance-business-target-minutes|order-ready-grace-hours|order-acceptance-reminder-minutes|store-hours-pause-max-hours|store-hours-closed-days-max|store-hours-pickup-days-ahead|store-hours-periods-per-day|store-hours-special-days|reviews-buyer-report-threshold|reviews-quick-tags-max|reviews-photos-max|agents-default-rate-bps|agents-max-rate-bps|agents-code-ttl-hours|agents-code-max-ttl-hours|agents-referral-backdate-days|agents-statement-close-day|agents-statement-min-amount|agents-negative-balance-alert-months|agents-payout-day|agents-conversation-writes-per-hour|storefront-listing-page-size|storefront-listing-auto-loads|storefront-listing-max-products|food-low-sugar-max-g|food-low-salt-max-mg|food-low-carb-max-g|food-free-from-coverage-percent|order-alerts-first-seconds|order-alerts-later-seconds|order-alerts-silence-minutes|admin-alerts-rings)",
     "actors": ["authenticated"],
     "before": {
       "value": "integer"
@@ -5118,6 +5148,19 @@
     },
     "after": {
       "minuteOfDay": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "settings.store-hours-busy-steps.changed",
+    "targetType": "settings.market-setting",
+    "targetId": "enumOf(store-hours-busy-steps)",
+    "actors": ["authenticated"],
+    "before": {
+      "minutes": "listOf(integer, max 6)"
+    },
+    "after": {
+      "minutes": "listOf(integer, max 6)",
       "version": "integer"
     }
   },
@@ -7312,10 +7355,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 20)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 20)",
       "version": "integer"
     }
   }

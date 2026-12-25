@@ -16,7 +16,7 @@ import type { UsageRecord } from './ports/promotion.repository';
 // gets `not-usable`, the same answer as a code that does not exist, so nobody can find out which
 // codes there are, whose they are or which group they belong to by trying them.
 
-const refuse = (reason: CodeRefusalReason): CodeRefusal => ({ reason, remaining: null });
+export const refuse = (reason: CodeRefusalReason): CodeRefusal => ({ reason, remaining: null });
 
 /** The answer to every code this buyer cannot use and may not learn about. */
 export const NOT_USABLE: CodeRefusal = Object.freeze(refuse('not-usable'));

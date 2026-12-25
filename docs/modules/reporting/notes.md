@@ -229,7 +229,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   300,000 rows in 13 months: at most 85 ms a statement, the losses from their partial index.
 - Deferred: a breakdown by area (FE-20261224-delivery-report-area-breakdown), an alert on the month's
   loss (FE-20261224-delivery-report-loss-alert), amounts without GST
-  (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
+  (FE-20261224-delivery-report-without-gst). Done since: the result in the net revenue figure
   (FE-20261224-delivery-report-net-revenue).
 
 ### Delivery cost report: the Deliveries list (PR 2.3)
@@ -401,7 +401,7 @@ not tell reporting that an order stopped waiting:
 ### Net revenue: the table, the rule and the writers (net revenue, PR 2.1)
 
 `reporting.order_net_revenue` holds one row per paid order with Mondapac's net revenue of it, and
-`reporting.platform_credits` the credit given outside an order. Nothing shows them yet: PR 3.1 brings
+`reporting.platform_credits` the credit given outside an order. PR 3.1 (below) reads
 the figure. The events, the nightly check and the backfills are in the next section.
 
 - **The rule** is `orderNetRevenueOf` (`domain/order-net-revenue.ts`), the only place that adds the
@@ -491,7 +491,7 @@ in `reporting.backfill_progress`: `referral-credits`, `admin-credits` and `net-r
 start only when `seller-orders`, `ledger` and `delivery-costs` have ended. A run after the end reads
 only the progress rows.
 
-- **For PR 3.1:** show no total until all three rows of the Market have `finished_at`.
+- No amount shows until all three rows of the Market have `finished_at` (next heading).
 - A refused order or credit is logged by id (`reporting.fact-write-failed`), counted in `failed_facts`
   and passed over; the rest of its batch is written. Fix the cause and delete the kind's progress row to
   read the history again. A fact that failed for a passing reason stops that kind before its cursor
@@ -502,6 +502,47 @@ subscribers and dead-letter it (`unknown-subscriber`). The backfill reads every 
 started and the nightly check the days after, so nothing has to be done by hand. After a rollback the
 rows stop moving; the nightly check of the next release repairs the last 7 days, the checkpoints and
 all that wait.
+
+### Net revenue: the figure (net revenue, PR 3.1)
+
+Two reads of the facade, both of the orders **paid** in a period and of the period before, a platform
+admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
+`docs/modules/dashboard/notes.md`). The rule is `domain/net-revenue-figure.ts`.
+
+| Read | Keys | Answers |
+|---|---|---|
+| `marketplaceNetRevenueBreakdown` | `commission-payouts.settlement.view`, `reporting.delivery-report.view` and `promotions.promotion.manage`, all three | the seven parts, the total, the take rate, the coverage with its reasons, the credits given without an order, the deliveries with an estimated cost |
+| `marketplaceCommission` | `commission-payouts.settlement.view` | the commission and of how many orders it is known; no other part, reason or name of a missing part |
+
+- They are two use cases, not one answer with fields taken out, so the gate itself keeps the rest from
+  a viewer without the three keys (the Viewer role, for one).
+- **Total** = commission + delivery result - discounts - cashback and credits - refunds - fees - lost
+  disputes, over the `counted` orders. The five costs are sent as positive amounts. Before GST on
+  Mondapac's own fees and costs. An order that does not count is left out whole, with its GMV.
+- `cashbackAndCredits` holds the orders' cashback and the credits **given** in the period without an
+  order, less what was taken back. The credits are also answered apart (`creditsWithoutOrder`), and
+  are a cost of a period with no orders too.
+- **Take rate** = total ÷ GMV without GST of the counted orders; null with no sales.
+- **No amount** (`withheld`), in this order of reasons:
+  1. `history-not-loaded`: `net-revenue` has not ended (all seven parts are in `missing`), or
+     `referral-credits` or `admin-credits` has not, or refused a credit (`cashbackAndCredits`). A
+     refused credit is in no count, so nothing else would show it; see the backfill above for the
+     repair. A refused order is `waiting` and shows in the coverage.
+  2. `ledger-not-ready`: the week of matching ledger (FE-066), as for the seller's net earnings.
+  3. `too-few-orders`: under 80% (`MIN_COVERAGE_BP`) of the period's orders, or of their GMV, counts.
+     The GMV is the larger of the orders' own and the sales facts', which know an order before it is
+     read here.
+- The coverage is answered in every state. The change against the period before needs both whole.
+- The commission read takes every order whose commission is known, also one that waits for a fee, so it
+  can differ a little from the breakdown's row. The panel never shows the two side by side.
+  It waits for all three histories too; showing it earlier is deferred
+  (FE-20261225-commission-without-credit-history).
+- `estimatedDeliveries` is every estimate of the period's days less those of the orders left out. Read
+  only when an amount shows, so at most a fifth of the orders' ids are fetched.
+- PR 3.2 draws it and removed the five-part figure of dashboards v2 (`finance.kpis.net`,
+  `marketplaceNetRevenue`), which only ever had the commission. For the deploy order see
+  `docs/modules/dashboard/notes.md`.
+- No highlight tile and no export carries net revenue. One that does takes the three keys.
 
 ## Event worker and nightly reconcile (PR 10b)
 
@@ -736,17 +777,8 @@ still answers.
   or a write that may pass stops before the cursor; a refused row is logged
   (`reporting.fact-write-failed`, `kind: ledger`), counted and passed over. Reset: delete the
   Market's `ledger` row as the migration role. There is no nightly ledger reconcile (FE-170).
-- Net revenue (`reporting.view-marketplace-net-revenue`, key `commission-payouts.settlement.view`,
-  platform admin acting as themselves): commission + delivery margin − platform-funded discounts −
-  platform-funded cashback − fleet fees, without GST. Only the commission has a source: commission
-  charged less what seller-borne refunds gave back (the base is goods without GST, so the commission
-  carries none). Delivery margin, platform-funded discounts and cashback are `not-available`
-  (`not-reported`: ordering and promotions hold them, no facade carries them; FE-167, FE-168), fleet
-  fees `not-recorded` (FE-169). `total` is `{status: 'complete', amount}` only when every component
-  is available; otherwise `{status: 'partial', missing}` with NO amount, so a partial sum can never
-  be shown as the total (Ali, PR 4 review). Each available component keeps its own amount, so the
-  screen shows the commission under its own label. A seller's own cashback is the seller's money
-  and never lowers it.
+- Net revenue: replaced by "Net revenue: the figure" above (net revenue, PR 3.2). The ledger still gives
+  the commission of a seller's net earnings.
 - Seller net earnings (`reporting.view-seller-net-earnings`, key `commission-payouts.earnings.view`,
   the session's seller only, allowed while not approved like its ledger): commission base of the
   range's goods − base of its seller-borne refunds − net commission − net seller cashback. A refund
@@ -778,8 +810,8 @@ still answers.
   partitioning below about 5M rows; above that, partition by `market_day` month.
 - The readiness reads filter by Market, tenant and currency (the known-unpaid lookup too) and
   dedupe the commission (seller order, day) pairs in memory, with no `DISTINCT` in the query.
-- Both reads take a range of Market days (at most 13 months, ending today at the latest) and are
-  on the KPI facade (`marketplaceNetRevenue`, `sellerNetEarnings`) for PR 6 and PR 8. No HTTP
+- The read takes a range of Market days (at most 13 months, ending today at the latest) and is
+  on the KPI facade (`sellerNetEarnings`) for PR 8. No HTTP
   endpoint yet.
 - Deferred from the PR 4 review: a shared `sessionSellerOf` in `platform/authz` (FE-171) and a
   boundaries rule that lets only `modules/reporting` import `COMMISSION_PAYOUTS_REPORTING_FACADE`
@@ -822,9 +854,9 @@ still answers.
 - Reads: admin, the existing grouped `daily_seller_sales` read by `(market_id, market_day)`; seller,
   `findMany` on `(market_id, seller_id, market_day)` with `tenant_id` and `currency`. At most 397
   days. No table, migration or index is added.
-- The net revenue and net earnings reads of PR 4 (`marketplaceNetRevenue`, `sellerNetEarnings`)
-  check their `range` by the same rules (`checkDayRangeFields` calls `parsePeriodQuery` and
-  `resolvePeriodRequest`), and their refusal now names the fields too; `MAX_RANGE_MONTHS` has one
+- The net earnings read of PR 4 (`sellerNetEarnings`)
+  checks its `range` by the same rules (`checkDayRangeFields` calls `parsePeriodQuery` and
+  `resolvePeriodRequest`), and its refusal names the fields too; `MAX_RANGE_MONTHS` has one
   definition, in `period.ts`.
 - Days are the Market's, not the seller's own zone (FE-179). Only the daily series is exported
   (FE-180).
@@ -836,22 +868,7 @@ Days are the Market's days (its IANA zone), the period is the existing `period` 
 `7d`, `30d`, `month`). Rates are basis points (1320 is 13.2%), rounded half up, null when the
 denominator is 0.
 
-- Net revenue and take rate (`FinanceAnswer.net`, use case `reporting.view-marketplace-finance-kpis`,
-  key `commission-payouts.settlement.view`): the PR 4 net revenue of the period's range and of the
-  previous range, read from `daily_ledger` in a second read-only unit (when it fails, `net` is null
-  and GMV still answers). Behind the same readiness as PR 4: until `readiness.ready` both figures
-  and both take rates are null. Take rate = net revenue ÷ GMV without GST of the same range (the
-  sales rollup's `goods_amount - goods_tax_amount`, gross of refunds, as GMV is defined). It is
-  `complete` only when net revenue's total is complete; while a component is missing it is
-  `partial`: computed from the available components only, with their sign (`basis`, today only
-  `commission`), and the `missing` ones named, so the screen labels it "commission only" and never
-  shows it as the take rate. `no-sales` with no GMV. A partial total still has no amount. Deltas:
-  `commission` (minimum base 100.00), `total` (`na` unless both periods are complete), and
-  `takeRateBp` in basis points of difference (`na` unless both rates have the same status and
-  basis).
-- Shown on the panel's Analytics > Finance page too (analytics section, PR 5): the parts one by one, "Not
-  recorded yet" for a part that is `not-available`, and the total only from `total.amount` when it is
-  `complete` (docs/modules/dashboard/notes.md, "Finance and Marketing pages").
+- Net revenue and take rate: no longer part of the finance answer; see "Net revenue: the figure".
 - Orders by status (`reporting.view-marketplace-order-status`, key `ordering.order.view`, platform
   admin acting as themselves, counts only): the seller orders with `paid_day` in the period
   (`seller_orders` only, Market currency), each in one bucket by where it stands now, by priority

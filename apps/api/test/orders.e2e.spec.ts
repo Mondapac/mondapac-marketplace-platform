@@ -121,10 +121,13 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 /** The Market's stored settings by code; one without a row has its default. Only the read. */
-class StoredSettings implements Pick<MarketSettingRepository, 'find'> {
+class StoredSettings implements Pick<MarketSettingRepository, 'find' | 'list'> {
   readonly rows = new Map<string, MarketSettingRecord>();
   find(_market: MarketContext, code: string) {
     return Promise.resolve(this.rows.get(code) ?? null);
+  }
+  list() {
+    return Promise.resolve([...this.rows.values()]);
   }
 }
 
