@@ -73,6 +73,7 @@
   ],
   "(shell)/account": ["profile", "security", "sessions", "settings.bar", "settings.leave"],
   "(shell)/content": [
+    "catalog.import",
     "confirm-remove",
     "content.blocked-words-warning",
     "content.footer",
@@ -498,7 +499,7 @@
   "(shell)/settings/ai-models": ["ai-models", "confirm-remove", "setting-history"],
   "(shell)/settings/assistant": ["settings.assistant"],
   "(shell)/settings/food-data": ["food-data-settings"],
-  "(shell)/settings/languages": ["languages"],
+  "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
   "(shell)/settings/promotions": [
     "customers.seller-picker",
@@ -625,7 +626,7 @@
   ],
   "(shell)/settings/order-acceptance": ["order-acceptance-settings"],
   "(shell)/settings/seller-assistant": ["settings.seller-assistant"],
-  "(shell)/content/translations/import": ["catalog.import"],
+  "(shell)/content/translations/import": [],
   "(shell)/catalog/business-activities": [
     "bulk-decide",
     "business-activities",

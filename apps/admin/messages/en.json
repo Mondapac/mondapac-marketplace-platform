@@ -24716,19 +24716,33 @@
   },
   "languages": {
     "title": "Languages",
-    "section": "Buyer languages",
+    "section": "Languages of this Market",
     "permission-view": "Languages: view",
     "unavailable": "The languages could not be loaded. Try again later.",
     "only-default": "Only English is published. Add a language to start translating.",
     "default": "Default",
-    "coverage-later": "Not available yet",
+    "direction": {
+      "ltr": "Left to right",
+      "rtl": "Right to left"
+    },
+    "surface": {
+      "label": "Where",
+      "site": "Website and emails",
+      "seller-panel": "Seller panel",
+      "admin-panel": "Admin panel"
+    },
+    "surfaces-failed": "The state of each language could not be loaded.",
+    "surfaces-unknown": "Not known",
+    "checks-left": "{count, plural, one {# check left} other {# checks left}}",
+    "ready": "Ready to publish",
+    "waiting-preview": "Waiting for preview",
+    "open": "Open",
+    "cell-context": ": {name}, {surface}",
+    "not-on-panels": "Not available in the panels yet",
     "col": {
       "language": "Language",
-      "direction": "Direction",
-      "status": "Status",
-      "coverage": "Coverage"
+      "direction": "Direction"
     },
-    "coverage-value": "{percent}% of {total, number} texts reviewed",
     "state": {
       "draft": "Draft",
       "published": "Published",
@@ -24737,7 +24751,7 @@
     "add": {
       "button": "Add language",
       "title": "Add a language",
-      "body": "The language is added as a Draft. Buyers cannot see it until it is published.",
+      "body": "The language is added as a Draft on the website and in both panels. Nobody can choose it until it is published there.",
       "language": "Language",
       "choose": "Choose a language",
       "search": "Search languages",
@@ -24785,7 +24799,7 @@
     "remove": {
       "item": "Remove draft",
       "title": "Remove {name}?",
-      "body": "The Draft is removed from this Market. Its history stays. You can add the language again later.",
+      "body": "The Draft is removed from this Market. Its history stays. You can add the language again later. A language that a panel shows, or has shown, cannot be removed.",
       "confirm": "Remove draft",
       "cancel": "Cancel",
       "done": "Draft removed."
@@ -24794,6 +24808,7 @@
       "invalid": "The request was refused. Reload the page and try again.",
       "conflict": "Someone changed this language. Reload to see the latest.",
       "state": "This is not possible in the language's current state. Reload the page.",
+      "remove-refused": "This language is, or was, published on the website or in a panel, so it cannot be removed.",
       "not-found": "This language is no longer in the Market. Reload the page.",
       "throttled": "Too many attempts. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",
@@ -24804,6 +24819,9 @@
       "gate-not-ready": "Some checks are not done yet. Reload the page to see which.",
       "native-reviewer": "You signed the native review of this language, so someone else must publish it.",
       "native-review-done": "The native review is already signed.",
+      "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
+      "scope-not-found": "This person has no limit any more. Reload the page.",
+      "scope-conflict": "Someone changed this just now. Close this window and check the list.",
       "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
       "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
       "file-type": "The file must be a PDF.",
@@ -24886,6 +24904,72 @@
       "confirm": "Add sign-off",
       "cancel": "Cancel",
       "done": "Sign-off added."
+    },
+    "panel": {
+      "no-preview-title": "Do not publish this yet",
+      "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "checks": {
+        "panel-texts": "All texts reviewed",
+        "sensitive-texts": "Sensitive texts approved by a second person",
+        "pages-seen": "Pages seen in this language"
+      },
+      "help": {
+        "panel-texts": "In Translations, set the filter Where to {panel}.",
+        "sensitive-texts": "Texts about money, certificates, seller declarations and deleting.",
+        "pages-seen": "Someone opened the main pages of the {panel} and they read and look right."
+      },
+      "seen-on": "Seen on {date}",
+      "take-back": "Take back",
+      "taken-back": "Taken back.",
+      "confirm-seen": "I saw the pages",
+      "seen-title": "{name} in the {panel}: pages seen?",
+      "seen-body": "Confirm that you opened the main pages of the {panel} in {name}, on a computer and on a phone, and that they read and look right.",
+      "seen-done": "Pages marked as seen.",
+      "publish-title": "Publish {name} in the {panel}?",
+      "publish-body": "Users of the {panel} can choose this language in their profile. A text without a reviewed translation shows in English. The website and the other panel do not change.",
+      "turn-off-title": "Turn off {name} in the {panel}?",
+      "turn-off-body": "Users of the {panel} who chose this language will see English. Their choice and the translations are kept. The pages must be seen again before the next publish. The website and the other panel do not change.",
+      "turn-off-reason-help": "Shown in the history. Up to 500 characters."
+    },
+    "translators": {
+      "title": "Translators",
+      "body": "Limit a person to some languages and places. A limit gives no permission: the person also needs a role that can edit translations. Without a limit, only people who manage languages can translate.",
+      "empty": "Nobody is limited yet.",
+      "unavailable": "The translators could not be loaded.",
+      "retry": "Try again",
+      "col": {
+        "person": "Person",
+        "languages": "Languages",
+        "places": "Where",
+        "actions": "Actions"
+      },
+      "unknown-person": "Account ending in {id}",
+      "disabled-person": "Account turned off",
+      "own": "You",
+      "actions-for": "Actions for {name}",
+      "add": "Add translator",
+      "change": "Change",
+      "remove": "Remove limit",
+      "people-unknown": "To add a translator, you must be able to see the admin accounts. If you can, reload the page.",
+      "no-languages": "Add a language first.",
+      "add-title": "Add a translator",
+      "change-title": "What {name} may translate",
+      "dialog-body": "The person sees and changes only the texts of these languages, in these places.",
+      "choose-person": "Choose a person",
+      "search-people": "Search by name or email",
+      "no-people": "Nobody matches.",
+      "nobody-left": "Every other active admin account already has a limit.",
+      "not-in-market": "{code} (no longer in this Market)",
+      "needs-all": "Choose a person, a language and a place.",
+      "needs-both": "Choose at least one language and one place.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Translator saved.",
+      "removed": "Limit removed.",
+      "remove-title": "Remove the limit of {name}?",
+      "remove-translator": "If this person only translates: they can no longer see or change any translation until you add them again.",
+      "remove-manager": "If this person manages languages: they are no longer limited and can translate every language, everywhere.",
+      "remove-kept": "Their saved translations stay. Their role does not change."
     }
   },
   "ai-gateway": {
@@ -30816,18 +30900,21 @@
       },
       "settings-languages": {
         "title": "Languages",
-        "about": "The languages buyers can choose for this Market. Only English is published until a language passes its checks.",
+        "about": "The languages of this Market, and where each one is published: on the website and in its emails, in the seller panel and in the admin panel. Only English is published until a language passes its checks there.",
         "good": [
-          "Adding a language creates a Draft that buyers cannot see.",
+          "Adding a language creates a Draft that nobody can choose yet.",
+          "Each place has its own checks, and is published and turned off on its own.",
+          "Under Translators you limit a person to some languages and places.",
           "Each change is kept in the history and the audit log."
         ],
         "related": []
       },
       "settings-languages-language": {
         "title": "Language",
-        "about": "The state of one buyer language, what is left before it can be published, and its history.",
+        "about": "The state of one language in each place, what is left before it can be published there, and its history.",
         "good": [
           "Publishing needs every check done and a fresh two-step code.",
+          "Turning a language off in one place leaves the others as they are.",
           "A Draft that was never published can be removed."
         ],
         "related": []
