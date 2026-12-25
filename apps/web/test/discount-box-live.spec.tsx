@@ -353,6 +353,15 @@ describe("the buyer's coupons in the cart", () => {
     ];
   });
 
+  it('names a free delivery made from points as one', async () => {
+    coupons = [coupon(BIG, { reward: { kind: 'free-delivery', bps: null, amount: null } })];
+    renderCart();
+    await main().findByRole('heading', { name: 'Your coupons' });
+    const [row] = list().getAllByRole('listitem');
+    expect(row!.querySelector('b')!.textContent).toBe('Free delivery from one store');
+    expect(row!.textContent).toContain('Saves A$2.50');
+  });
+
   it('lists what each saves in the order of the server, and why one cannot be used', async () => {
     renderCart();
     await main().findByRole('heading', { name: 'Your coupons' });

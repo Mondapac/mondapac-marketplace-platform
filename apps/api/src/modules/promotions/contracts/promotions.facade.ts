@@ -329,7 +329,9 @@ export interface CouponOffer {
   readonly code: string | null;
   readonly reward:
     | { readonly kind: 'percent'; readonly bps: number }
-    | { readonly kind: 'fixed'; readonly amount: Money };
+    | { readonly kind: 'fixed'; readonly amount: Money }
+    /** One delivery charge of the order. */
+    | { readonly kind: 'free-delivery' };
   /** The most it takes off; null for no cap. */
   readonly cap: Money | null;
   readonly endsAt: Temporal.Instant | null;

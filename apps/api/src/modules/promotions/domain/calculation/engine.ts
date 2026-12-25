@@ -36,6 +36,7 @@ import type {
 //   the engine compares "all combinable promotions together" with "each non-combinable one alone"
 //   and takes whichever gives the buyer most (ties: the stack, then the smaller id).
 // - The first-order discount does not stack with a platform code: the larger of the two applies.
+// - A coupon for one free delivery pays for one delivery charge of the order, where it saves most.
 // - One promotion pays for a delivery, and the choice is the one that leaves the buyer the least to
 //   pay after every offer's cap and budget (see choosePayers).
 // - All discounts together take at most `lineDiscountCapBps` of a line's price, never more than
@@ -698,6 +699,37 @@ function choosePayers(
   return chosen;
 }
 
+/**
+ * {@link choosePayers}, then the coupon for one free delivery on top of it: tried on each charge with
+ * the others decided anew without that charge, so an offer it replaces is free to pay elsewhere. It
+ * is used only where the buyer pays less than without it: on a tie the coupon is kept.
+ */
+function withOneCharge(...args: Parameters<typeof choosePayers>): ReturnType<typeof choosePayers> {
+  const [charges, promotions, amountOf, limits] = args;
+  const coupon = promotions.find((promotion) => promotion.oneCharge === true);
+  const others = promotions.filter((promotion) => promotion.oneCharge !== true);
+  const totalOf = (chosen: ReturnType<typeof choosePayers>): bigint =>
+    [...chosen].reduce(
+      (sum, [id, amounts]) =>
+        sum +
+        [...trim(amounts, limits.get(id) ?? null).values()].reduce((all, one) => all + one, 0n),
+      0n,
+    );
+  let best = choosePayers(charges, others, amountOf, limits);
+  if (coupon === undefined) return best;
+  let bestTotal = totalOf(best);
+  for (const charge of charges) {
+    const amount = amountOf(coupon, charge);
+    if (amount <= 0n) continue;
+    const rest = charges.filter((one) => one !== charge);
+    const chosen = choosePayers(rest, others, amountOf, limits);
+    chosen.set(coupon.id, new Map([[charge.id, amount]]));
+    const total = totalOf(chosen);
+    if (total > bestTotal) [best, bestTotal] = [chosen, total];
+  }
+  return best;
+}
+
 function applyShippingLayer(
   state: State,
   lines: readonly CartLine[],
@@ -740,12 +772,10 @@ function applyShippingLayer(
         : promotion.reward.amount;
     return min(wanted, charge.amount);
   };
-  const chosen = choosePayers(
-    charges,
-    promotions,
-    amountOf,
-    new Map(promotions.map((promotion) => [promotion.id, limitOf(promotion, state, true)])),
+  const limits = new Map(
+    promotions.map((promotion) => [promotion.id, limitOf(promotion, state, true)]),
   );
+  const chosen = withOneCharge(charges, promotions, amountOf, limits);
   for (const promotion of [...promotions].sort(byFundingThenId)) {
     const perCharge = chosen.get(promotion.id);
     if (perCharge === undefined) continue;
@@ -758,7 +788,8 @@ function applyShippingLayer(
  * Names why each discounted charge was discounted. One promotion pays for a charge, and a tie
  * between the free delivery amount and an offer is settled by the promotion id, so the payer alone
  * would name one of the two by chance. The kind that did not pay is named too when a promotion of
- * it, used alone and within its own limits, gives the charge at least the discount it got.
+ * it, used alone and within its own limits, gives the charge at least the discount it got. A coupon
+ * for one free delivery is named only where it paid: the others were not its to pay.
  */
 function recordShippingReasons(
   state: State,
@@ -768,7 +799,8 @@ function recordShippingReasons(
 ): void {
   const placed = state.placed.filter((item) => item.kind === 'shipping');
   if (placed.length === 0) return;
-  const alone = promotions.map((promotion) => ({
+  const shared = promotions.filter((promotion) => promotion.oneCharge !== true);
+  const alone = shared.map((promotion) => ({
     promotion,
     amounts: trim(
       new Map(charges.map((charge) => [charge.id, amountOf(promotion, charge)])),
@@ -791,6 +823,21 @@ function recordShippingReasons(
 }
 
 function runScenario(input: CalculationInput, promotions: readonly CalculationPromotion[]): State {
+  // The first-order discount does not stack with a platform code, also not with one for delivery: the
+  // larger of the two applies (a tie goes to the code), as on the platform's cart layer.
+  const isFirstOrder = (promotion: CalculationPromotion) => promotion.type === 'FIRST_ORDER';
+  const isDelivery = (promotion: CalculationPromotion) => promotion.oneCharge === true;
+  if (promotions.some(isFirstOrder) && promotions.some(isDelivery)) {
+    const withCode = runScenario(
+      input,
+      promotions.filter((promotion) => !isFirstOrder(promotion)),
+    );
+    const withFirstOrder = runScenario(
+      input,
+      promotions.filter((promotion) => !isDelivery(promotion)),
+    );
+    return buyerDiscount(withCode) >= buyerDiscount(withFirstOrder) ? withCode : withFirstOrder;
+  }
   const lines = [...input.lines].sort((a, b) => compareText(a.id, b.id));
   let state: State = {
     remaining: new Map(lines.map((line) => [line.id, lineGross(line)])),
@@ -920,6 +967,7 @@ export function validatePhase2(promotion: CalculationPromotion): string | null {
       return 'promotions.gift';
     }
   }
+  if (promotion.oneCharge === true && promotion.layer !== 'SHIPPING') return 'promotions.oneCharge';
   const unitLimit = promotion.unitLimit ?? null;
   if (unitLimit !== null && (!Number.isInteger(unitLimit) || unitLimit < 0)) {
     return 'promotions.unitLimit';
@@ -945,6 +993,10 @@ function validate(input: CalculationInput): CalculationError | null {
     if (charge.id === '' || charges.has(charge.id)) return bad('shipping.id');
     charges.add(charge.id);
     if (charge.amount < 0n) return bad('shipping.amount');
+  }
+  // One code per order, so never two of them.
+  if (input.promotions.filter((promotion) => promotion.oneCharge === true).length > 1) {
+    return bad('promotions.oneCharge');
   }
   const promotions = new Set<string>();
   for (const promotion of input.promotions) {

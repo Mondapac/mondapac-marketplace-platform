@@ -954,6 +954,36 @@ own. The panel pages came with 1.4.
 - **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
   is given twice. `down.sql` refuses while a coupon exists.
 
+## Coupons made from points (marketing PR 6.3 B, 2026-12-25)
+
+Migration `20261225186510_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
+there is no route, no permission and no AI tool. Nothing is made while promotions are off, while
+`gstRulingConfirmed` is false, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
+coupon takes off).
+
+- **What it is.** A personal coupon with source `POINTS`, for one use. Its amount and its **own minimum
+  spend** are on the coupon (`min_spend_minor`), and it ends the promised days after the buyer asked.
+- **One free delivery** (`free_delivery`) takes one whole delivery charge of one order off, the one where
+  the buyer saves most beside the offers that apply anyway, and nothing off the goods. Where every delivery
+  is free already it is not used. In the calculation it is a code of the SHIPPING layer (`oneCharge`), so
+  it still takes the one code of the order, and it does not stack with the first-order discount (the
+  larger applies). The platform pays it; like every free delivery it is outside the commission cap.
+  Buyers and admins read "Free delivery", never "100% off".
+- **The promotion behind them.** A coupon needs one, so the platform keeps one per Market, "Points
+  rewards" (`system_purpose = POINTS_REWARD`, made with the first coupon, no author and no budget: the
+  points and the limits of the loyalty program are the limit). An admin can pause and resume it and
+  change nothing else. **Pausing is the emergency stop:** no new coupon is made (the points go back), and
+  the ones buyers hold do not work until it is resumed. No person can give a coupon of it or make codes
+  for it.
+- **Once per redemption.** The redemption id is the coupon's key and is looked up first, so a repeat
+  answers the coupon it made, whatever changed since. A refusal is given only when nothing was made;
+  everything unclear is an error, and loyalty asks again.
+- **Erased buyers.** After the commit the account is looked up; an erased one keeps no open coupon.
+- **Deploy.** Migration, then API and workers together, then site and admin panel, all before
+  `loyalty.enabled`. An older API node gives such a coupon 1 minor unit off the goods and no minimum; an
+  older site leaves a free delivery out of the lists. `down.sql` refuses while such a coupon or the
+  promotion exists.
+
 ## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
 
 Migration `20261225163600_promotions_apologies`: two new tables and one unique index on

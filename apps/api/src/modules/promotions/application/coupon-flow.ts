@@ -7,8 +7,10 @@ import {
   couponEndsAt,
   couponReference,
   couponStateOf,
-  withCouponAmount,
+  shownReward,
+  withCouponTerms,
   type CouponRecord,
+  type CouponReward,
   type CouponSource,
   type CouponState,
 } from '../domain/coupon';
@@ -89,6 +91,10 @@ export interface CouponTerms {
   readonly amountMinor: bigint | null;
   /** The most one use takes off, however the promotion is edited later; null for no own cap. */
   readonly capMinor: bigint | null;
+  /** The coupon's own minimum spend; absent or null for the promotion's. */
+  readonly minSpendMinor?: bigint | null;
+  /** One free delivery, instead of an amount off the goods. */
+  readonly freeDelivery?: boolean;
   readonly endsAt: Temporal.Instant | null;
 }
 
@@ -141,7 +147,7 @@ export function couponWishOf(input: GrantCouponInput): Result<CouponWish, Promot
 
 /** The most the platform can lose on the coupon: every use at its full value, within the budget. */
 function exposureOf(promotion: PromotionRecord, terms: CouponTerms): bigint {
-  const { reward, capMinor } = withCouponAmount(promotion, terms);
+  const { reward, capMinor } = withCouponTerms(promotion, terms);
   const perUse = reward.kind === 'FIXED' ? reward.amount : capMinor;
   const whole = perUse === null ? promotion.budgetMinor : perUse * BigInt(terms.maxUses);
   const atStake =
@@ -154,10 +160,14 @@ function exposureOf(promotion: PromotionRecord, terms: CouponTerms): bigint {
 /** Why the promotion cannot give this coupon now, or null: the checks before anything is written. */
 export function couponRefusal(
   promotion: PromotionRecord,
-  terms: Pick<CouponTerms, 'amountMinor' | 'endsAt'>,
+  terms: Pick<CouponTerms, 'amountMinor' | 'endsAt'> & Partial<Pick<CouponTerms, 'source'>>,
   settings: PromotionsSettings,
   now: Temporal.Instant,
 ): PromotionsFailure | null {
+  // What the platform keeps for the coupons of points gives those, whose amount is their own, and only
+  // those: no person gives a coupon of it.
+  const isForPoints = promotion.systemPurpose === 'POINTS_REWARD';
+  if (isForPoints !== (terms.source === 'POINTS')) return { code: 'promotions.invalid-state' };
   // The coupon has its own customer, so a promotion for the members of a group has no place here.
   if (
     promotion.type !== 'BATCH_CODE' ||
@@ -177,7 +187,7 @@ export function couponRefusal(
   ) {
     return invalid('endsAt', 'after-promotion');
   }
-  if (terms.amountMinor !== null) {
+  if (terms.amountMinor !== null && !isForPoints) {
     if (promotion.reward.kind !== 'FIXED') return invalid('amountMinor', 'not-allowed');
     if (terms.amountMinor > promotion.reward.amount) return invalid('amountMinor', 'too-much');
   }
@@ -261,6 +271,8 @@ export async function grantCouponInUnit(
         maxUses: terms.maxUses,
         amount: auditMoney(terms.amountMinor, promotion.currency),
         cap: auditMoney(terms.capMinor, promotion.currency),
+        minSpend: auditMoney(terms.minSpendMinor ?? null, promotion.currency),
+        freeDelivery: terms.freeDelivery === true,
         endsAt: terms.endsAt,
         testMode: coupon.testMode,
         stepUpSessionId: proof?.sessionId ?? null,
@@ -278,6 +290,8 @@ const isSameWish = (coupon: CouponRecord, terms: CouponTerms): boolean =>
   coupon.maxUses === terms.maxUses &&
   coupon.amountMinor === terms.amountMinor &&
   coupon.capMinor === terms.capMinor &&
+  (coupon.minSpendMinor ?? null) === (terms.minSpendMinor ?? null) &&
+  (coupon.freeDelivery ?? false) === (terms.freeDelivery ?? false) &&
   (coupon.endsAt?.epochMilliseconds ?? null) === (terms.endsAt?.epochMilliseconds ?? null);
 
 /** Nobody gives a coupon to themselves; an account that cannot be compared is refused too. */
@@ -410,7 +424,7 @@ export interface MyCoupon {
   /** The text of an added public code; null for the others, whose text is not kept. */
   readonly code: string | null;
   readonly state: CouponState;
-  readonly reward: PromotionRecord['reward'];
+  readonly reward: CouponReward;
   readonly currency: string;
   readonly capMinor: bigint | null;
   readonly minSpendMinor: bigint | null;
@@ -503,7 +517,7 @@ export async function myCouponsOf(
       use: couponReference(coupon.id),
       code: null,
       state,
-      promotion: withCouponAmount(promotion, coupon),
+      promotion: withCouponTerms(promotion, coupon),
       isTest: coupon.testMode || promotion.testMode,
       endsAt: couponEndsAt(coupon, promotion),
       maxUses: coupon.maxUses,
@@ -550,7 +564,7 @@ export async function myCouponsOf(
         use: item.use,
         code: item.code,
         state,
-        reward: promotion.reward,
+        reward: shownReward(promotion),
         currency: promotion.currency,
         capMinor: promotion.capMinor,
         minSpendMinor: promotion.minSpendMinor,

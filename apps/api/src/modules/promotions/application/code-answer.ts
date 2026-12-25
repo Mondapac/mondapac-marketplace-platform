@@ -7,7 +7,7 @@ import type {
 } from '../contracts/promotions.facade';
 import { LAYERS } from '../domain/calculation/types';
 import type { DiscountType, PromotionRecord } from '../domain/promotion';
-import { layerOf } from '../domain/promotion';
+import { layerOfRecord } from '../domain/promotion';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { UsageRecord } from './ports/promotion.repository';
 
@@ -98,9 +98,7 @@ function eligibleGoods(
   record: PromotionRecord,
   priced: QuoteResult,
 ): bigint {
-  const layer = LAYERS.indexOf(
-    layerOf(record.type as DiscountType, record.ownerSellerId === null ? 'platform' : 'seller'),
-  );
+  const layer = LAYERS.indexOf(layerOfRecord({ ...record, type: record.type as DiscountType }));
   const covered = new Set(
     request.lines
       .filter(

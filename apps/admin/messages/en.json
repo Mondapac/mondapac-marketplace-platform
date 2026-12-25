@@ -36009,6 +36009,7 @@
       "open-seller": "Open seller",
       "pause": "Pause…",
       "resume": "Resume…",
+      "points-reward": "The platform made this for the coupons buyers get for points. Each coupon has its own amount, so nothing can be edited here. If you pause it, buyers can’t get new ones or use the ones they have until you resume it.",
       "referral-reward": "This is the reward for inviting a friend. Change it, or stop new invites, on the Buyer referral page.",
       "open-referral": "Open Buyer referral",
       "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
@@ -36060,6 +36061,7 @@
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
       "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "points-reward": "Coupons and free deliveries that buyers get for points.",
       "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
       "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
@@ -37545,6 +37547,7 @@
     "all-coupons": "Show all coupons",
     "no-end": "No end",
     "reward": "{value} off",
+    "reward-free-delivery": "Free delivery",
     "kind": {
       "CODE": "Public code",
       "CODES": "Set of codes",

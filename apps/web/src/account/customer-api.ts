@@ -1295,6 +1295,7 @@ function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
     const amount = moneyOf(value.amount);
     return amount ? { kind: 'fixed', amount } : null;
   }
+  if (value.kind === 'free-delivery') return { kind: 'free-delivery' };
   const { bps } = value;
   return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
     ? { kind: 'percent', percent: bps / 100 }

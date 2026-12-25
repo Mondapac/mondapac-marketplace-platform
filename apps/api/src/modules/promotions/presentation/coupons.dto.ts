@@ -9,7 +9,8 @@ import {
   COUPON_SOURCES,
   COUPON_STATES,
   couponEndsAt,
-  withCouponAmount,
+  shownReward,
+  withCouponTerms,
 } from '../domain/coupon';
 import { RewardBody } from './promotions.dto';
 
@@ -175,9 +176,11 @@ export class SaveCodeBody {
 
 const minor = (amount: bigint | null): string | null => (amount === null ? null : String(amount));
 export const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
-  reward.kind === 'PERCENT'
-    ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
-    : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
+  reward.kind === 'FREE_DELIVERY'
+    ? { kind: 'FREE_DELIVERY', bps: null, amountMinor: null }
+    : reward.kind === 'PERCENT'
+      ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
+      : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
 
 export const couponBody = ({ coupon, promotion, state }: CouponView): CouponBody => ({
   id: coupon.id,
@@ -187,7 +190,7 @@ export const couponBody = ({ coupon, promotion, state }: CouponView): CouponBody
   source: coupon.source,
   sourceRef: coupon.sourceRef,
   state,
-  reward: rewardBody(withCouponAmount(promotion, coupon).reward),
+  reward: rewardBody(shownReward(withCouponTerms(promotion, coupon))),
   currency: promotion.currency,
   maxUses: coupon.maxUses,
   uses: coupon.uses,

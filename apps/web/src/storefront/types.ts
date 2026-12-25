@@ -1151,7 +1151,9 @@ export interface CouponTerms {
   readonly code: string | null;
   readonly reward:
     | { readonly kind: 'percent'; readonly percent: number }
-    | { readonly kind: 'fixed'; readonly amount: Money };
+    | { readonly kind: 'fixed'; readonly amount: Money }
+    /** The delivery from one store of the order. */
+    | { readonly kind: 'free-delivery' };
   /** The most a percentage takes off; null for no limit. */
   readonly cap: Money | null;
   /** An ISO date-time, written as a day of `timeZone`; null for no end. */

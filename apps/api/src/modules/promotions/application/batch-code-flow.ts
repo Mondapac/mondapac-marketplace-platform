@@ -108,7 +108,11 @@ export async function generateBatchCodes(
     if (!lock.ok) return lock;
     const promotion = lock.value;
     if (promotion === null) return err({ code: 'promotions.not-found' });
-    if (promotion.type !== 'BATCH_CODE' || promotion.status === 'REJECTED') {
+    if (
+      promotion.type !== 'BATCH_CODE' ||
+      promotion.status === 'REJECTED' ||
+      promotion.systemPurpose != null
+    ) {
       return err({ code: 'promotions.invalid-state' });
     }
     const held = await deps.batchCodes.count(context.market, id);

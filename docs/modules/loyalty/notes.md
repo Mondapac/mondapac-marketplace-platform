@@ -122,9 +122,9 @@ unit that writes; naming the points asks for none.
 ## Points into rewards (PR 6.3)
 
 `loyalty` takes the points and gives them back; the reward is made by the module that owns it. Open only
-with both switches of "When points are given". **Only store credit can be made today.** The other kinds
-answer NOT_AVAILABLE and take no points until their module is bound: coupon and free delivery
-(promotions), a month of a plan (memberships).
+with both switches of "When points are given". Store credit (wallet), a coupon and a free delivery
+(promotions, "Coupons made from points" in its notes) can be made. A kind whose module is not bound, today
+a month of a plan (memberships), answers NOT_AVAILABLE and takes no points.
 
 1. **The request** (`POST loyalty/redemptions`, `application/redeem-flow.ts`). The buyer sends the reward,
    the version whose price was shown, and a `requestKey` per press. Under the lock of the account: the
