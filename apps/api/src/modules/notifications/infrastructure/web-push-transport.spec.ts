@@ -64,6 +64,23 @@ describe('WebPushTransport', () => {
     expect(logged).toEqual([]);
   });
 
+  it('keeps and replaces a campaign notification as it is told', async () => {
+    const message = {
+      v: 1,
+      kind: 'campaign',
+      title: 'Fresh dates',
+      body: 'From shops near you.',
+      path: '/go/fresh-dates',
+      language: 'en',
+    } as const;
+    const topic = '0'.repeat(32);
+    const delivery = { ttlSeconds: 600, topic, urgency: 'normal' } as const;
+    await expect(transport.send(browser.subscription, message, delivery)).resolves.toBe('sent');
+    const [{ headers, body }] = service.received as [(typeof service.received)[0]];
+    expect(headers).toMatchObject({ ttl: '600', urgency: 'normal', topic });
+    expect(browser.decrypt(body)).toEqual(message);
+  });
+
   it.each([
     [200, 'sent'],
     [202, 'sent'],

@@ -3378,6 +3378,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3397,6 +3398,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3413,6 +3415,7 @@
     "before": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3430,6 +3433,7 @@
     "before": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3440,6 +3444,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3481,6 +3486,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",

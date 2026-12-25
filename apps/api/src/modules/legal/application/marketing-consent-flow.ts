@@ -260,29 +260,31 @@ export async function setEmailPreferences(
 }
 
 /**
- * Whether a marketing email of this kind may be sent to this customer account now (system actor
- * only: the marketing sends are jobs). False when the account never agreed to the kind or withdrew.
- * The kinds a customer chose count whether or not the Market still offers the choice.
+ * Whether marketing of this kind may be sent to this customer account on this channel now (system
+ * actor only: the marketing sends are jobs). False when the account never agreed to the kind or
+ * withdrew. The channels never stand in for each other. The kinds a customer chose count whether
+ * or not the Market still offers the choice.
  */
-export async function marketingEmailConsentOf(
+export async function marketingConsentOf(
   deps: LegalDependencies,
   context: CallContext,
+  channel: MarketingChannel,
   input: { readonly accountId: Id<'Account'>; readonly kind: EmailKind },
 ): Promise<Result<{ readonly granted: boolean }, never>> {
   return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
     context.market,
     async () => {
-      const record = await deps.consents.find(context.market, input.accountId, EMAIL);
+      const record = await deps.consents.find(context.market, input.accountId, channel);
       return ok({ granted: kindsOf(record).includes(input.kind) });
     },
     { readOnly: true },
   );
 }
 
-/** The most accounts one page of {@link marketingEmailAudience} reads. */
+/** The most accounts one page of {@link marketingAudience} reads. */
 export const MAX_AUDIENCE_PAGE = 500;
 
-export interface MarketingEmailAudiencePage {
+export interface MarketingAudiencePage {
   /** The accounts of this page that agreed to the kind, by id; may be empty before the end. */
   readonly accountIds: readonly Id<'Account'>[];
   /** Where the next page starts; null at the end. */
@@ -290,23 +292,24 @@ export interface MarketingEmailAudiencePage {
 }
 
 /**
- * One page of the customer accounts that agree now to marketing email of a kind, by the same rule
- * as {@link marketingEmailConsentOf}. Ids only. The send still asks for each account again.
+ * One page of the customer accounts that agree now to marketing of a kind on a channel, by the same
+ * rule as {@link marketingConsentOf}. Ids only. The send still asks for each account again.
  */
-export async function marketingEmailAudience(
+export async function marketingAudience(
   deps: LegalDependencies,
   context: CallContext,
+  channel: MarketingChannel,
   input: {
     readonly kind: EmailKind;
     readonly after: Id<'Account'> | null;
     readonly limit: number;
   },
-): Promise<Result<MarketingEmailAudiencePage, never>> {
+): Promise<Result<MarketingAudiencePage, never>> {
   const limit = Math.min(Math.max(Math.trunc(input.limit), 1), MAX_AUDIENCE_PAGE);
-  return deps.unitOfWork.run<MarketingEmailAudiencePage, never>(
+  return deps.unitOfWork.run<MarketingAudiencePage, never>(
     context.market,
     async () => {
-      const rows = await deps.consents.grantedPage(context.market, EMAIL, input.after, limit);
+      const rows = await deps.consents.grantedPage(context.market, channel, input.after, limit);
       return ok({
         accountIds: rows
           .filter((row) => kindsOf(row).includes(input.kind))

@@ -2521,7 +2521,8 @@ const marketSchema = z
      * nothing, and drafts can still be written; `test` counts and mails only `testAccountIds`
      * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
      * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
-     * points, that gets nothing. `linkOrigin`: the buyer site the button opens, one of
+     * points, that gets nothing. `pushMode` (PR 5.5): the same for the phone notifications of
+     * campaigns, off when absent; they need `notifications.customerPush` too. `linkOrigin`: the buyer site the button opens, one of
      * `mailLayout.linkOrigins`.
      * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
      * link, code or terms are offered, and referrals that exist finish on their own terms.
@@ -2534,6 +2535,7 @@ const marketSchema = z
         campaignEmails: z
           .strictObject({
             mode: z.enum(['off', 'test', 'live']),
+            pushMode: z.enum(['off', 'test', 'live']).optional(),
             testAccountIds: z.array(z.uuid()).max(50).optional(),
             approvalAbove: z.number().int().min(1).max(1_000_000),
             holdOutBps: z.number().int().min(0).max(5000),

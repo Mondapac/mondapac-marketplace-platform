@@ -1,8 +1,8 @@
 # Notifications: marketing notifications on a customer's device (marketing plan PR 5.5)
 
 A customer can agree to get offers and news as notifications on a phone or computer. This page covers
-the consent and the devices. Sending and the buyer site's switch come in later PRs of 5.5: until then
-nothing is sent and no page offers it. Sellers' order notifications are a separate thing with their
+the consent, the devices and the sending. The buyer site's switch comes in a later PR of 5.5: until
+then no page offers it. Sellers' order notifications are a separate thing with their
 own table and rules: [web-push.md](web-push.md). Both use the same server keys and the same accepted
 push services.
 
@@ -50,6 +50,39 @@ another tab meanwhile), `notifications.push-device-not-found` (404), `notificati
 | Another customer signs in on the same browser and opens the site or turns it on | Deleted |
 | The site was not opened on it for 90 days | Never sent to, deleted by the daily job `notifications.purge-expired-push-devices` |
 | The account is erased | Its data key is destroyed, so the row is unreadable, and deleted within 90 days |
+
+## Sending
+
+`application/campaign-push-flow.ts` is the only place that sends one, for marketing's campaigns
+([campaign-emails.md](../marketing/campaign-emails.md)). For each customer, right before the send:
+
+1. the consent of the channel `push` for the kind (`legal`), asked first and once more just before the
+   send;
+2. the server key, the Market's switch and the quiet hours of marketing mail;
+3. the devices of the last 90 days whose session nobody ended (`identity.customerPushSessions`). A
+   device that was signed out, here or from elsewhere, is deleted. A session that only ran out
+   counts while identity keeps its record (30 days more), so a customer who never signs in again gets
+   nothing after that;
+4. one of the customer's **two marketing messages a week**, shared with marketing mail
+   ([marketing-mail-limits.md](marketing-mail-limits.md)). All devices together use one. It is given
+   back when no device can have got it.
+
+A push service keeps it for a device that is off for at most 12 hours, never into the quiet hours nor
+past the end of the campaign, and with urgency `normal`. Payload:
+`{ v: 1, kind: 'campaign', title, body, path: '/go/<slug>', language }`. An address the service says is
+over (404, 410) is deleted.
+
+| Of its devices | Outcome |
+|---|---|
+| One took it | `sent` |
+| None took it, one gave no clear answer | `unknown`, never repeated |
+| The service refused our request | `refused` |
+| None is left | `no-address` |
+
+The sample goes to the admin as an email, because an admin has no device of the buyer site. The
+delivery alert of the sellers' notifications does not count these.
+
+While legal or identity cannot answer, nothing is sent and the campaign waits.
 
 ## Privacy
 
