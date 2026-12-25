@@ -25,8 +25,8 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 
 | Field      | Meaning                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lock` | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable |
-| `slots` | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used |
+| `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable                                         |
+| `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
 | `optional` | Left out when its value is empty (tracking number)                                                                                                                 |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
@@ -53,6 +53,9 @@ mails without parts and for campaign emails.
   someone translates them: the refund note and "other sellers" of the five `part-*` mails, how to collect and the
   safety line of `order-ready-pickup`, the tracking number and link of `order-shipped`. Release step: after the first
   key sync, translate and approve these before a language goes live.
+- New keys without a carried translation (prefix `notifications.`): `part-cancelled-by-customer`, `part-expired`,
+  `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
+  `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`.
 - `scripts/ops-data/translations/draft-fa-ar.json` has the new keys. It has no text where the English changed since the
   draft, so eleven mails still need words: the refund note of the eight refund and cancellation mails, two parts of
   `order-ready-pickup`, and both review requests.
