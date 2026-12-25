@@ -1104,7 +1104,9 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   compare a friend's order with. A code nobody has on file is unknown to `apply`, so nothing else checks it. An order
   that was refunded later still counts. Before the first real program, `promotions.referral_codes` of a database where
   the program was tried can hold codes of buyers who never ordered; their friends' referrals wait for a person, as
-  before. The page says to order first and shows no link.
+  before. The page says to order first and shows no link; right after
+  that order it can still say so until `customers` has seen the payment. Deploy the site before the API: the older
+  site cannot read `code: null`.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
   sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
   so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being

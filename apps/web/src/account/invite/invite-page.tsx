@@ -201,9 +201,12 @@ export function InvitePage() {
             ) : invites.code === null ? (
               <>
                 <p className="ivp-text">{t('order-first')}</p>
-                <Link className="btn" href="/">
-                  {t('received.shop')}
-                </Link>
+                {/* The invite they came by, above, leads to the shop already. */}
+                {got?.invite?.expiresAt ? null : (
+                  <Link className="btn" href="/">
+                    {t('received.shop')}
+                  </Link>
+                )}
               </>
             ) : (
               <>

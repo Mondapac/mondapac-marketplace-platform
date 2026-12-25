@@ -490,6 +490,12 @@ describe('/account/invite', () => {
     expect(screen.queryByRole('heading', { name: 'Your invites' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
     cleanup();
+    // One who came by a friend's invite is led to the shop by that card, once.
+    answers[INVITE] = received('waiting');
+    await account(<InvitePage />);
+    expect(await screen.findByText(first)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Start shopping' })).toHaveLength(1);
+    cleanup();
     await account(<RewardsPage />);
     expect(await screen.findByText(first)).toBeTruthy();
     expect(screen.queryByText('Share your invite')).toBeNull();
