@@ -113,16 +113,22 @@ if "%OPS%"=="1" (
   set "LOCAL_SIGN_IN_ORIGIN_LIMIT=300"
   rem Refunds move money: switched on only when .env holds a test-mode Stripe key.
   findstr /r /b /c:"STRIPE_SECRET_KEY=[sr]k_test_" ".env" >nul 2>nul && set "LOCAL_REFUND_CREDIT=1"
+  if "%STRIPE_STAND_IN%"=="1" set "LOCAL_REFUND_CREDIT=1"
   rem Marks only a database that is already marked or holds no tables (not the demo's).
   node scripts\ops-data\ops.mjs check %PILOTFLAG% || goto :fail
   node scripts\ops-data\mark-database.mjs %PILOTFLAG% || goto :fail
 )
 node scripts\dev-panels-market.mjs "%MARKET%" || goto :fail
 rem Card payments (Stripe test mode only): says whether they can be tried and what is missing, and writes
-rem what the windows below need to .local\stripe.env (never the secret key). Without keys everything else runs.
+rem what the windows below need to .local\stripe.env (never the secret key;
+rem the stand-in of scripts\pilot-stand-in.bat has a fixed key that is worth nothing). Without keys everything else runs.
 set "STRIPE_ON=0"
 if "%OPS%"=="1" (
-  node scripts\stripe-test\local-setup.mjs || goto :fail
+  if "%STRIPE_STAND_IN%"=="1" (
+    node scripts\stripe-test\local-setup.mjs --stand-in || goto :fail
+  ) else (
+    node scripts\stripe-test\local-setup.mjs || goto :fail
+  )
   if exist ".local\stripe.env" set "STRIPE_ON=1"
 )
 if "%STRIPE_ON%"=="1" for /f "usebackq tokens=1,* delims==" %%A in (".local\stripe.env") do set "%%A=%%B"
@@ -142,6 +148,10 @@ rem 8 GB machine lets the heaps grow and is the likely cause of the paging under
 rem transaction timed out (Prisma P2028, BUG-019). dev-worker.mjs runs the built worker without it.
 set "BASE_NODE_OPTIONS=%NODE_OPTIONS%"
 set "NODE_OPTIONS=%NODE_OPTIONS% --max-old-space-size=6144"
+rem With the Stripe stand-in (scripts\pilot-stand-in.bat) the API, the worker and the events window send every
+rem Stripe call to the stand-in's window on this computer; none of them can reach Stripe.
+if "%STRIPE_STAND_IN%"=="1" start "MondaPac Stripe stand-in" /d "%CD%" cmd /k "node scripts\stripe-test\stand-in\server.mjs"
+if "%STRIPE_STAND_IN%"=="1" set "NODE_OPTIONS=%NODE_OPTIONS% --import=%STRIPE_STAND_IN_IMPORT%"
 rem With a loader ("ops", "pilot") the API runs without a watcher, from one build the worker shares: the
 rem worker's own build would make the watcher restart the API in the middle of the loader's work.
 if "%OPS%"=="1" (
@@ -153,9 +163,11 @@ if "%OPS%"=="1" (
   start "MondaPac worker" /d "%CD%" cmd /k "timeout /t 60 /nobreak && pnpm dev:worker"
 )
 set "NODE_OPTIONS=%BASE_NODE_OPTIONS%"
+if "%STRIPE_STAND_IN%"=="1" set "NODE_OPTIONS=%BASE_NODE_OPTIONS% --import=%STRIPE_STAND_IN_IMPORT%"
 rem Stripe cannot reach this computer, so this window brings its test events to the API: without it a paid
 rem order waits for ever.
 if "%STRIPE_ON%"=="1" start "MondaPac Stripe events" /d "%CD%" cmd /k "node scripts\stripe-test\forward-events.mjs"
+set "NODE_OPTIONS=%BASE_NODE_OPTIONS%"
 rem The sites below never get the webhook secrets; the loader's window, after them, reads them again.
 if "%STRIPE_ON%"=="1" set "STRIPE_WEBHOOK_SECRET="
 if "%STRIPE_ON%"=="1" set "STRIPE_CONNECT_WEBHOOK_SECRET="
@@ -208,7 +220,8 @@ echo   Admin panel  : http://admin.localhost:3002
 echo   Buyer site   : %STOREFRONT_ORIGIN%  (or http://localhost:3003 if that name does not open)
 echo   Mail (Mailpit): http://localhost:8025
 if "%SEED%"=="1" echo   Sample logins : .local\demo-credentials.txt  (written when the demo data window says Done)
-if "%STRIPE_ON%"=="1" echo   Card payments: on, Stripe test mode. Test cards: scripts\stripe-test\PAY-TEST.md
+if "%STRIPE_STAND_IN%"=="1" echo   Card payments: STAND-IN, not Stripe. Its payments: http://127.0.0.1:4010
+if "%STRIPE_ON%"=="1" if not "%STRIPE_STAND_IN%"=="1" echo   Card payments: on, Stripe test mode. Test cards: scripts\stripe-test\PAY-TEST.md
 if "%OPS%"=="1" if "%STRIPE_ON%"=="0" echo   Card payments: off. What is missing is said above; steps: scripts\stripe-test\PAY-TEST.md
 if "%PILOT%"=="1" echo   Sign-in      : scripts\ops-data\PILOT.md  (the password link is in Mailpit when the loader window says Done)
 if "%OPS%"=="1" if "%PILOT%"=="0" echo   Sample logins : scripts\ops-data\README.md  (the loader window says Done when the data is ready)
