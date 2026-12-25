@@ -46,7 +46,7 @@ export default async function ProfilePage() {
             {
               label: t('profile.two-step'),
               value:
-                session.sellerAccessState === 'approved' ? (
+                session.sellerAccessState !== 'rejected' ? (
                   <span className="flex flex-wrap items-center gap-3">
                     {status}
                     <a className="font-medium text-link underline" href="/account/security">

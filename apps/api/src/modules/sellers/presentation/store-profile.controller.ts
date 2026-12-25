@@ -189,7 +189,8 @@ const bodyOf = (view: StoreProfileView): StoreProfileBody => ({
  * The seller's own store profile over HTTP (sellers design 3.7, 6.2; slice 12 part 2): the About
  * text, the logo and the banner. Every save is public at once. Thin adapters: the `CallContext`
  * comes from `@Call()` and the seller session cookie; the controller authenticates only. Who may
- * do it is the gate's rule (`sellers.store-profile.view` / `.edit`, approved sellers only) and the
+ * do it is the gate's rule (`sellers.store-profile.view` / `.edit`, approved sellers; the page, its save, the
+ * logo and the own image also for a waiting seller, ADR-0071 decision 2) and the
  * ownership the use case derives from the actor: no route takes a seller id. Neither a request
  * body nor a text is ever logged.
  */
@@ -217,11 +218,15 @@ export class StoreProfileController {
     summary: "The seller's own store profile",
     description:
       'The About text of each Market locale, the logo and banner references, the version a text ' +
-      'save must name and the limits. Needs sellers.store-profile.view and an approved seller.',
+      'save must name and the limits. Needs sellers.store-profile.view and an approved ' +
+      'seller, or one that waits with an application it sent (ADR-0071; in development and test only).',
   })
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiServiceUnavailableResponse({
     type: SellersErrorBody,
@@ -255,7 +260,10 @@ export class StoreProfileController {
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiConflictResponse({ type: SellersErrorBody, description: 'conflict.stale (read and retry)' })
   @ApiPayloadTooLargeResponse({ type: SellersErrorBody, description: 'file.too-large' })
@@ -303,7 +311,10 @@ export class StoreProfileController {
   })
   @ApiOkResponse({ type: ClaimTermsBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'access.denied or access.seller-not-approved',
+  })
   @ApiServiceUnavailableResponse({
     type: SellersErrorBody,
     description: 'sellers.unavailable or access.unavailable',
@@ -334,7 +345,10 @@ export class StoreProfileController {
   @ApiOkResponse({ type: ChangeHistoryDto })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'access.denied or access.seller-not-approved',
+  })
   @ApiServiceUnavailableResponse({
     type: SellersErrorBody,
     description: 'sellers.unavailable or access.unavailable',
@@ -367,7 +381,10 @@ export class StoreProfileController {
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiConflictResponse({
     type: SellersErrorBody,
@@ -416,7 +433,10 @@ export class StoreProfileController {
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiPayloadTooLargeResponse({ type: SellersErrorBody, description: 'file.too-large' })
   @ApiUnprocessableEntityResponse({
@@ -455,7 +475,10 @@ export class StoreProfileController {
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiPayloadTooLargeResponse({ type: SellersErrorBody, description: 'file.too-large' })
   @ApiUnprocessableEntityResponse({
@@ -491,7 +514,10 @@ export class StoreProfileController {
   @ApiHeader(CSRF)
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({
@@ -514,7 +540,10 @@ export class StoreProfileController {
   @ApiHeader(CSRF)
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({
@@ -541,7 +570,10 @@ export class StoreProfileController {
   })
   @ApiOkResponse({ description: 'image/jpeg bytes' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiForbiddenResponse({
+    type: SellersErrorBody,
+    description: 'access.denied or access.seller-not-approved',
+  })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'image.not-found' })
   @ApiServiceUnavailableResponse({
     type: SellersErrorBody,

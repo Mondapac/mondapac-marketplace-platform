@@ -13,6 +13,13 @@ import { Client } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
+import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
+import {
+  MARKET_HOURS_SOURCE,
+  type MarketHours,
+} from '../../src/modules/sellers/application/ports/market-hours';
+import { SELLERS_FACADE, type SellersFacade } from '../../src/modules/sellers/contracts';
+import { weekOfBusinessHours } from '../../src/modules/sellers/domain/store-schedule';
 import { REVIEWER_NOTIFIER } from '../../src/modules/sellers/application/ports/reviewer-notifier';
 import {
   SERVICE_AREAS,
@@ -72,6 +79,13 @@ const T0 = '2026-10-08T00:00:00Z';
 /** One published claim term per Market, in its default locale: never valid in the other Market. */
 const CLAIM_TERM = { AU: 'ausealed', ZZ: 'zzsealed' } as const;
 
+/** Store hours are on, with an ordinary week (the Market's switch starts off). */
+const MARKET_HOURS: MarketHours = {
+  enabled: true,
+  week: weekOfBusinessHours({ days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' })!,
+  acceptanceMinutes: 480,
+};
+
 class CapturingTransport implements MailTransport {
   readonly sent: MailMessage[] = [];
 
@@ -117,11 +131,11 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     AU: {
       address: { line1: '1 George St', suburb: 'Brisbane', state: 'QLD', postcode: '4000' },
       // Distinct valid numbers whose last digit the register fake answers `active` for.
-      identifiers: validIdentifiers(abnScheme, 11, 8, ['3']),
+      identifiers: validIdentifiers(abnScheme, 11, 14, ['3']),
     },
     ZZ: {
       address: { street: '1 Main', district: 'Central', prefecture: 'ZB', postalCode: '1000001' },
-      identifiers: validIdentifiers(zzCorpNoScheme, 9, 8, ['3']),
+      identifiers: validIdentifiers(zzCorpNoScheme, 9, 14, ['3']),
     },
   }[code];
   let identifierNo = 0;
@@ -190,14 +204,17 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     }
   }
 
-  async function boot(): Promise<void> {
+  async function boot(drafting: 'on' | 'off' = 'off'): Promise<void> {
     logs = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
       jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
     );
     registerPolicy.set(code, { kind: 'none' });
     store = new MemoryObjectStore();
     ({ app } = await createTestApp({
-      env: { DATABASE_URL: storeProfileTestDatabaseUrl() },
+      env: {
+        DATABASE_URL: storeProfileTestDatabaseUrl(),
+        SELLER_DRAFTING_BEFORE_APPROVAL: drafting,
+      },
       panelOrigins: true,
       override: (builder) =>
         builder
@@ -207,6 +224,8 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
           .useValue(store)
           .overrideProvider(SERVICE_AREAS)
           .useValue(areas)
+          .overrideProvider(MARKET_HOURS_SOURCE)
+          .useValue({ read: () => Promise.resolve(MARKET_HOURS) })
           .overrideProvider(REVIEWER_NOTIFIER)
           .useValue(new FakeNotifier())
           .overrideProvider(REGISTER_LOOKUP_POLICY)
@@ -219,6 +238,9 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
             ),
           ),
     }));
+    // Every application of this file signs its sellers up from one address: each starts with the
+    // whole sign-up allowance, so one part cannot use up another's.
+    await owner.query('DELETE FROM identity.sign_in_throttles WHERE market_id = $1', [code]);
     relay = app.get<OutboxRelay>(OUTBOX_RELAY);
     dispatcher = app.get<EventDispatcher>(EVENT_DISPATCHER);
     await app
@@ -313,11 +335,13 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     };
   }
 
-  /** A seller whose file is complete, submitted and approved by a reviewer: a store that sells. */
-  async function approvedSeller(): Promise<{
+  /** A seller whose file is complete and was sent, waiting for the reviewer. */
+  async function waitingSeller(): Promise<{
     sellerId: Id<'Seller'>;
     headers: Record<string, string>;
     slug: string;
+    revisionId: string;
+    context: CallContext;
   }> {
     const { sellerId, headers } = await signUpSeller();
     await owner.query(
@@ -354,7 +378,23 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       'SELECT id FROM sellers.business_file_revisions WHERE market_id = $1 AND seller_id = $2',
       [code, sellerId],
     );
-    const revisionId = revisions[0]!.id;
+    return { sellerId, headers, slug, revisionId: revisions[0]!.id, context };
+  }
+
+  /** A seller whose file is complete, submitted and approved by a reviewer: a store that sells. */
+  async function approvedSeller() {
+    const seller = await waitingSeller();
+    await approve(seller);
+    return seller;
+  }
+
+  async function approve({
+    sellerId,
+    revisionId,
+  }: {
+    readonly sellerId: Id<'Seller'>;
+    readonly revisionId: string;
+  }): Promise<void> {
     // ADR-0040 decision 4: an approval needs the seller's main activity (a plain id, no foreign key).
     await owner.query(
       `INSERT INTO sellers.seller_business_activities
@@ -379,15 +419,161 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       expect(second).toMatchObject({ ok: true });
     }
     await settle();
-    return { sellerId, headers, slug };
   }
 
   const imageBody = async (width: number, height: number, background?: string) => ({
     data: (await png(width, height, background)).toString('base64'),
   });
 
+  // ADR-0071 decision 2: what a waiting seller may prepare, with the real gate and real identity.
+  describe('before the approval', () => {
+    const HOURS = {
+      expectedVersion: 0,
+      week: [{ startDay: 1, startMinute: 600, lengthMinutes: 480 }],
+      specialDays: [],
+    };
+    const PAGES = ['/sellers/store-profile', '/sellers/store-hours'];
+    const get = (route: string, headers: Record<string, string>) => http().get(route).set(headers);
+    const put = (route: string, headers: Record<string, string>, body: object) =>
+      http().put(route).set(headers).send(body);
+    const setState = async (sellerId: string, state: 'pending' | 'rejected' | 'suspended') => {
+      await owner.query(
+        `UPDATE identity.seller_access SET state = $3 WHERE market_id = $1 AND seller_id = $2`,
+        [code, sellerId, state],
+      );
+    };
+    const notApproved = (state: string) => ({
+      status: 403,
+      body: { code: 'access.seller-not-approved', details: { state } },
+    });
+
+    describe('with drafting on', () => {
+      beforeAll(() => boot('on'));
+      afterAll(shutdown);
+
+      it('saves hours, text and logo that nobody else sees, and the approval publishes them', async () => {
+        const seller = await waitingSeller();
+        const { sellerId, headers, slug, context } = seller;
+        const facade = app.get<SellersFacade>(SELLERS_FACADE);
+        expect(await facade.draftingEligibility(context)).toBe('drafting');
+
+        const empty = await get('/sellers/store-profile', headers);
+        expect(empty).toMatchObject({ status: 200, body: { version: 0, logo: null } });
+        const { defaultLocale } = empty.body as { defaultLocale: string };
+        const saved = await put('/sellers/store-profile', headers, {
+          expectedVersion: 0,
+          about: { [defaultLocale]: 'We bake bread.' },
+          logo: await imageBody(300, 300),
+        });
+        expect(saved).toMatchObject({ status: 200, body: { version: 1, banner: null } });
+        const { id: logoId } = (saved.body as { logo: { id: string } }).logo;
+        expect((await get(`/sellers/store-profile/images/${logoId}/small`, headers)).status).toBe(
+          200,
+        );
+        const hours = await put('/sellers/store-hours', headers, HOURS);
+        expect(hours).toMatchObject({ status: 200, body: { version: 1, week: HOURS.week } });
+
+        // Nothing is public, and nothing says that it may sell.
+        for (const route of [
+          `/sellers/stores/${slug}`,
+          `/sellers/stores/${slug}/images/${logoId}/small`,
+        ]) {
+          const waiting = await get(route, publicHeaders);
+          const unknown = await get(route.replace(slug, 'no-such-store'), publicHeaders);
+          expect(waiting.status).toBe(404);
+          expect(waiting.body).toEqual(unknown.body);
+        }
+        const list = await get('/sellers/stores', publicHeaders);
+        expect(JSON.stringify(list.body)).not.toContain(slug);
+        expect(await facade.sellingEligibility(context, [sellerId])).toEqual({
+          ok: true,
+          value: new Map([[sellerId, { eligible: false }]]),
+        });
+        expect(await facade.storeSchedulesOf(context, [sellerId])).toEqual({
+          ok: true,
+          value: new Map([[sellerId, { kind: 'no-approved-seller' }]]),
+        });
+
+        // The banner and every other page of the store stay closed.
+        const banner = await imageBody(1200, 300);
+        expect(await put('/sellers/store-profile/banner', headers, banner)).toMatchObject(
+          notApproved('pending'),
+        );
+        expect(
+          await put('/sellers/store-profile', headers, {
+            expectedVersion: 1,
+            about: {},
+            banner,
+          }),
+        ).toMatchObject(notApproved('pending'));
+        for (const route of ['/sellers/store-settings', '/sellers/store-profile/history']) {
+          expect(await get(route, headers)).toMatchObject(notApproved('pending'));
+        }
+        expect(
+          await put('/sellers/store-profile/about', headers, { expectedVersion: 1, about: {} }),
+        ).toMatchObject(notApproved('pending'));
+
+        await approve(seller);
+        expect(await facade.draftingEligibility(context)).toBe('approved');
+        const page = await get(`/sellers/stores/${slug}`, publicHeaders);
+        expect(page).toMatchObject({
+          status: 200,
+          body: { about: 'We bake bread.', logo: { id: logoId } },
+        });
+        expect(await get('/sellers/store-hours', headers)).toMatchObject({
+          status: 200,
+          body: { version: 1, week: HOURS.week },
+        });
+      });
+
+      it('stays open after a withdrawal, and is closed when never sent, rejected or suspended', async () => {
+        const unsent = await signUpSeller();
+        await setState(unsent.sellerId, 'pending');
+        for (const page of PAGES) {
+          expect(await get(page, unsent.headers)).toMatchObject(notApproved('pending'));
+        }
+
+        const { sellerId, headers, context } = await waitingSeller();
+        expect(await app.get(MyFileWithdraw).execute(context, {})).toMatchObject({ ok: true });
+        for (const page of PAGES) expect((await get(page, headers)).status).toBe(200);
+
+        await setState(sellerId, 'rejected');
+        const facade = app.get<SellersFacade>(SELLERS_FACADE);
+        expect(await facade.draftingEligibility(context)).toBe('closed');
+        for (const page of PAGES) {
+          expect(await get(page, headers)).toMatchObject(notApproved('rejected'));
+        }
+        expect(await put('/sellers/store-hours', headers, HOURS)).toMatchObject(
+          notApproved('rejected'),
+        );
+        // A suspension ends the seller's sessions, so nothing answers at all.
+        await setState(sellerId, 'suspended');
+        expect(await facade.draftingEligibility(context)).toBe('closed');
+        for (const page of PAGES) expect((await get(page, headers)).status).toBe(401);
+      });
+    });
+
+    describe('with drafting off, as in every deployed environment', () => {
+      beforeAll(() => boot());
+      afterAll(shutdown);
+
+      it('keeps both pages closed to a waiting seller', async () => {
+        const { headers, context } = await waitingSeller();
+        expect(await app.get<SellersFacade>(SELLERS_FACADE).draftingEligibility(context)).toBe(
+          'closed',
+        );
+        for (const page of PAGES) {
+          expect(await get(page, headers)).toMatchObject(notApproved('pending'));
+        }
+        expect(await put('/sellers/store-hours', headers, HOURS)).toMatchObject(
+          notApproved('pending'),
+        );
+      });
+    });
+  });
+
   describe('with the claim check bound (the real application)', () => {
-    beforeAll(boot);
+    beforeAll(() => boot());
     afterAll(shutdown);
 
     it('runs the whole flow: About, logo, own image, public page, replace, remove', async () => {

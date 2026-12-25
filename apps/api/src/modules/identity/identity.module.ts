@@ -1189,6 +1189,8 @@ function useCaseProvider<D, U>(
     useCaseProvider(StartSellerSecondFactorEnrolment, {
       unitOfWork: true,
       accounts: true,
+      sellerAccess: true,
+      grants: true,
       factors: true,
       challenges: true,
       throttles: true,
