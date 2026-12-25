@@ -1,0 +1,180 @@
+import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { keptPoints, type GivenAt, type OrderPoints } from './order-points';
+
+// The ledger of points (R19). Every change of an account is one entry; the account always equals its
+// last entry. The database holds the same rules with checks and triggers.
+
+export type EntryKind = 'PENDING' | 'FINAL' | 'REVERSAL' | 'SPEND' | 'EXPIRY' | 'CORRECTION';
+
+/** A buyer's points: `pending` can still be sent back with a refund, `available` is usable. */
+export interface PointsAccount {
+  readonly accountId: Id<'Account'>;
+  readonly pending: bigint;
+  readonly available: bigint;
+  /** The number of the last entry; 0 without one. */
+  readonly lastSeq: bigint;
+  /** The buyer was erased: nothing is written any more. */
+  readonly closedAt: Temporal.Instant | null;
+}
+
+/** Where an entry of a purchase comes from. */
+export interface PurchaseSource extends GivenAt {
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+}
+
+export interface PointEntry {
+  readonly accountId: Id<'Account'>;
+  readonly seq: bigint;
+  readonly kind: EntryKind;
+  readonly pendingDelta: bigint;
+  readonly availableDelta: bigint;
+  readonly pendingAfter: bigint;
+  readonly availableAfter: bigint;
+  /** Tells entries of one kind and source apart, so the same fact is never written twice. */
+  readonly sourceStep: bigint;
+  /** Null: the account itself. */
+  readonly purchase: PurchaseSource | null;
+}
+
+interface Change {
+  readonly kind: EntryKind;
+  readonly pending?: bigint;
+  readonly available?: bigint;
+  /** Of a purchase; an entry of the account itself takes its own `seq`. */
+  readonly step?: bigint;
+  readonly purchase?: PurchaseSource;
+}
+
+export interface Movement {
+  readonly account: PointsAccount;
+  readonly entries: readonly PointEntry[];
+}
+
+/** The next entry of an account. Throws when it would break the ledger: a fault, never an outcome. */
+function append({ account, entries }: Movement, change: Change): Movement {
+  if (account.closedAt !== null) throw new Error('loyalty: the points account is closed');
+  const { kind, pending = 0n, available = 0n, step, purchase } = change;
+  const seq = account.lastSeq + 1n;
+  const after = {
+    pending: account.pending + pending,
+    available: account.available + available,
+  };
+  if (after.pending < 0n) throw new Error('loyalty: more pending points taken than there are');
+  if (after.available < 0n && available < 0n && kind !== 'REVERSAL') {
+    throw new Error('loyalty: only a reversal takes points below zero');
+  }
+  return {
+    account: { ...account, ...after, lastSeq: seq },
+    entries: [
+      ...entries,
+      {
+        accountId: account.accountId,
+        seq,
+        kind,
+        pendingDelta: pending,
+        availableDelta: available,
+        pendingAfter: after.pending,
+        availableAfter: after.available,
+        sourceStep: step ?? seq,
+        purchase: purchase ?? null,
+      },
+    ],
+  };
+}
+
+const sourceOf = (part: OrderPoints): PurchaseSource => ({
+  orderId: part.orderId,
+  sellerOrderId: part.sellerOrderId,
+  programVersion: part.programVersion,
+  plan: part.plan,
+  rate: part.rate,
+});
+
+/** The points of an order's parts go in as pending. */
+export function giveOrderPoints(account: PointsAccount, parts: readonly OrderPoints[]): Movement {
+  return parts.reduce<Movement>(
+    (movement, part) =>
+      append(movement, {
+        kind: 'PENDING',
+        pending: part.given,
+        step: 0n,
+        purchase: sourceOf(part),
+      }),
+    { account, entries: [] },
+  );
+}
+
+/** What is known of a part now. */
+export interface PartFacts {
+  /** The goods given back by refunds that succeeded, in all. */
+  readonly refundedGoods: bigint;
+  /** The payment was lost in a dispute: the points go as with a full refund. */
+  readonly disputeLost: boolean;
+  /** `true`: delivered, its refund window is over and nothing is open. Else: when to look again. */
+  readonly final: true | { readonly checkAt: Temporal.Instant };
+}
+
+export interface Settlement extends Movement {
+  readonly part: OrderPoints;
+}
+
+/**
+ * Brings a part's points in line with what is known: takes back the refunded share, and makes the
+ * rest final when nothing can come back any more. Repeating it with the same or older facts changes
+ * nothing, and what was taken back never returns by itself.
+ */
+export function settleOrderPoints(
+  account: PointsAccount,
+  part: OrderPoints,
+  facts: PartFacts,
+  now: Temporal.Instant,
+): Settlement {
+  const unchanged = { account, part, entries: [] };
+  if (part.state === 'ENDED' || account.closedAt !== null) return unchanged;
+  const waiting = part.state === 'WAITING';
+  const kept = facts.disputeLost ? 0n : keptPoints(part.given, part.goods, facts.refundedGoods);
+  const due = part.given - kept;
+  const reversed = due > part.reversed ? due : part.reversed;
+  const taken = reversed - part.reversed;
+  const left = part.given - reversed;
+  const purchase = sourceOf(part);
+
+  let movement: Movement = { account, entries: [] };
+  if (taken > 0n) {
+    movement = append(movement, {
+      kind: 'REVERSAL',
+      ...(waiting ? { pending: -taken } : { available: -taken }),
+      step: reversed,
+      purchase,
+    });
+  }
+  if (!waiting) return { ...movement, part: { ...part, reversed } };
+  if (left === 0n) {
+    return {
+      ...movement,
+      part: { ...part, reversed, state: 'ENDED', checkAt: null, settledAt: now },
+    };
+  }
+  if (facts.final !== true) {
+    return { ...movement, part: { ...part, reversed, checkAt: facts.final.checkAt } };
+  }
+  return {
+    ...append(movement, { kind: 'FINAL', pending: -left, available: left, step: 0n, purchase }),
+    part: { ...part, reversed, state: 'FINAL', checkAt: null, settledAt: now },
+  };
+}
+
+/** The buyer was erased (R22): what is left ends and the account closes; a shortage stays. */
+export function closeAccount(account: PointsAccount, now: Temporal.Instant): Movement {
+  if (account.closedAt !== null) return { account, entries: [] };
+  const available = account.available > 0n ? account.available : 0n;
+  const ended =
+    account.pending + available === 0n
+      ? { account, entries: [] }
+      : append(
+          { account, entries: [] },
+          { kind: 'EXPIRY', pending: -account.pending, available: -available },
+        );
+  return { account: { ...ended.account, closedAt: now }, entries: ended.entries };
+}

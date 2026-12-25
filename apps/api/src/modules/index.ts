@@ -40,6 +40,7 @@ import { SettingsModule } from './settings';
 import { ListsModule } from './lists';
 import { MembershipsModule } from './memberships';
 import { AgentsModule } from './agents';
+import { LoyaltyModule } from './loyalty';
 import { MarketingModule } from './marketing';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
@@ -77,6 +78,7 @@ export const CORE_MODULES = [
   SettingsModule,
   ListsModule,
   MembershipsModule,
+  LoyaltyModule,
   AgentsModule,
   SecurityModule,
   SystemRequestsModule,
