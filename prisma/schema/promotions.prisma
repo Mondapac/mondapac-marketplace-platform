@@ -103,15 +103,17 @@ model PromotionsPromotion {
   @@schema("promotions")
 }
 
-/// What a promotion is aimed at: product ids, seller ids or delivery zone codes. No row of a kind
-/// means "any" of that kind. The targets of a promotion are replaced as a set when it is edited.
+/// What a promotion is aimed at: product, category, brand or showcase ids (one of these kinds per
+/// promotion, the use case's rule), seller ids or delivery zone codes. No row of a kind means "any"
+/// of that kind. A category stands for the ones below it; which products are in a group is read from
+/// the module that owns it. The targets of a promotion are replaced as a set when it is edited.
 model PromotionsTarget {
   marketId    String              @map("market_id") @db.VarChar(8)
   tenantId    String              @map("tenant_id")
   promotionId String              @map("promotion_id") @db.Uuid
-  /// PRODUCT, SELLER or ZONE (CHECK).
+  /// PRODUCT, CATEGORY, BRAND, COLLECTION, SELLER or ZONE (CHECK).
   kind        String
-  /// A product or seller id, or a zone code.
+  /// An id, or a zone code. Ids of other modules have no foreign key (ADR-0008).
   value       String
   promotion   PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 

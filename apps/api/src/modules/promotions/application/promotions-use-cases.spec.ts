@@ -1856,7 +1856,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(view.started).toBe(true);
       expect(view.sellerPaysBps).toBe(1000);
       expect(view.platformPaysBps).toBe(500);
-      expect(view.eligible).toEqual({ scope: 'ALL', count: null, productIds: [] });
+      expect(view.eligible).toEqual({ scope: 'ALL', count: null, productIds: [], groupIds: [] });
       expect(view).not.toHaveProperty('budgetMinor');
       expect(view).not.toHaveProperty('usage');
     });
@@ -1875,6 +1875,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         scope: 'LISTED',
         count: 2,
         productIds: [product(1), product(3)],
+        groupIds: [],
       });
       expect(result.value.find((view) => view.id === id2)!.optedIn).toBe(false);
       // The other seller did not join anything.
@@ -1909,6 +1910,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         scope: 'LISTED',
         count: null,
         productIds: [],
+        groupIds: [],
       });
     });
 

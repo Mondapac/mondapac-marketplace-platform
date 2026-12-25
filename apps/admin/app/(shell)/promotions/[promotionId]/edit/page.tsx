@@ -73,6 +73,8 @@ export default async function EditPromotionPage({
         options={options.body}
         gates={{
           products: permissionKeys.includes('catalog.product.view'),
+          brands: permissionKeys.includes('catalog.brand.read'),
+          collections: permissionKeys.includes('storefront.showcase.read'),
           sellers: permissionKeys.includes(SELLERS_VIEW),
           customers: permissionKeys.includes(CUSTOMERS_VIEW),
         }}

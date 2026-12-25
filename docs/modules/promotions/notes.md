@@ -769,6 +769,55 @@ a reward, a budget or a funding split.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
 
+## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
+
+- A promotion is for any product, or for one kind of goods: products, categories (50 at most),
+  brands (50) or collections (10). `sellerIds` stays a second condition on top. The kinds live in
+  `domain/goods-target.ts`; they are stored as rows of `promotion_targets` (`CATEGORY`, `BRAND`,
+  `COLLECTION`), and two kinds on one promotion answer `one-kind-only`.
+- A category covers everything under it. A merged category or brand keeps working: its products
+  are found under the one that took it. A product added later is covered by itself.
+- A collection is a published product showcase whose products are picked by hand (source `chosen`),
+  not archived. The published version counts, not a newer draft. The showcase's own dates and pause
+  do not: the promotion has its own. Publishing another list changes the promotion too.
+- Not allowed (`not-allowed`): any group on a bundle, free delivery, referral or cashback; a
+  collection on a seller's promotion or on a campaign that sellers join.
+- Facts are read through facades: `CatalogFacade.productGroups` and
+  `StorefrontFacade.handPickedProducts`, each with an anonymous and a `system` use case, because
+  checkout quotes under the buyer's context and jobs under the system's. They are read outside the
+  unit, and only when a live promotion names a group (`application/goods-facts.ts`).
+- Fail closed: a fact that cannot be read means the product is not covered, so the cart is priced
+  without that promotion. The redemption reads the facts again; a product that left the group
+  answers `promotions.quote-changed`.
+- Category and brand ids are not checked when a promotion is saved, like product ids: an unknown one
+  covers nothing. Collections are checked at create, edit and preview (`collectionIds.N`,
+  `not-hand-picked`), and `promotions.unavailable` when storefront cannot answer.
+- `POST promotions/admin/preview-quote` takes `insideProductIds`: the products of the test cart that
+  stand for the chosen group. The admin form sends one.
+- A change of the goods of a joint campaign asks its sellers to join again. A seller sees
+  `eligible.scope` `CATEGORIES` or `BRANDS` with `groupIds`; `count` is null then.
+  The seller's campaign page says so in words with the number of them, not their names:
+  `FE-20261224-seller-campaign-group-names`. `payout-preview` with a sell unit gives the discount
+  only when the campaign is for that unit's product.
+- The sellers page says nothing about an offer on a group ("has an offer" would need the products of
+  every store): `FE-20261224-store-offers-goods-groups`.
+- The audit log keeps the kind of goods (`goodsTarget`), never which ones.
+- The seller API takes `categoryIds` and `brandIds`; the seller form does not offer them yet. The
+  seller panel shows such a discount but does not edit or duplicate it: saved from that form it
+  would cover every product of the shop. The approval queue names the goods of one too.
+- **Deploy and roll back.** Older code ignores a target kind it does not know, so it reads a group
+  discount as a discount on every product. Create no group discount until every API and worker node
+  runs this version. Before going back to an older version, pause every promotion that names a
+  category, a brand or a collection.
+- Merging a category or a brand into another takes its discounts along: they then cover every
+  product of the one that took it, also when a seller pays. The merge window does not say so yet:
+  `FE-20261224-merge-window-promotion-warning`.
+- Who may edit a showcase can change what a collection discount covers, without
+  `promotions.promotion.manage`. The showcase does not show it yet:
+  `FE-20261224-showcase-used-by-promotions`.
+- One category replaced by another leaves no change in the audit log, because only the kind is kept:
+  `FE-20261224-promotion-goods-changed-audit`.
+
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
 - Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one

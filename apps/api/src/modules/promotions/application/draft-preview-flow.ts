@@ -11,6 +11,7 @@ import {
 } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
+import { collectionIssues, factsInside, readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -44,6 +45,11 @@ export async function quoteDraft(
     readonly customer: CustomerFacts | null;
     readonly promotion: unknown;
     readonly promotionId: unknown;
+    /**
+     * Products of the cart that stand for the goods of the draft's categories, brands or
+     * collections (the form tries a promotion without naming a real product).
+     */
+    readonly insideProductIds: readonly Id<'Product'>[];
   },
 ): Promise<Result<PreviewResult, PromotionsFailure>> {
   const accountId = adminAccountId(context);
@@ -78,6 +84,9 @@ export async function quoteDraft(
   const draft = withMarketDefaults(parsed.value, settings.rules);
   const issues = checkDraft(draft, { kind: 'platform' }, settings.rules);
   if (issues.length > 0) return err(refuse(issues));
+  const collections = await collectionIssues(deps, context, draft);
+  if (collections === null) return err({ code: 'promotions.unavailable' });
+  if (collections.length > 0) return err(refuse(collections));
 
   const now = deps.clock.now();
   const record: PromotionRecord = {
@@ -134,6 +143,16 @@ export async function quoteDraft(
   // A flash sale that is not saved has sold nothing.
   const sold = editedId === null ? new Map([...(counted ?? []), [record.id, 0] as const]) : counted;
 
+  const groups = new Map([
+    ...(await readGoodsFacts(
+      deps,
+      context,
+      request.lines.map((line) => line.productId),
+      records,
+    )),
+    ...factsInside(record, input.insideProductIds),
+  ]);
+
   const price = (orderCommission: bigint) =>
     priceCart(
       { ...request, code, orderCommission: money(orderCommission, settings.currency) },
@@ -141,6 +160,7 @@ export async function quoteDraft(
       loaded,
       sold,
       input.customer,
+      groups,
       code,
     );
   const commissionOf = (shares: ReadonlyMap<string, bigint>): bigint =>

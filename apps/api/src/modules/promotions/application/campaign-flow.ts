@@ -8,6 +8,7 @@ import { ownSaleSplit } from '../domain/seller-payout';
 import { wasPriceEligible } from '../domain/was-price';
 import { sellerCaller } from './caller';
 import type { FieldIssue, PromotionsFailure } from './failures';
+import { factsInside, readGoodsFacts } from './goods-facts';
 import type { OptInRecord } from './ports/opt-in.repository';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -49,13 +50,15 @@ export interface SellerCampaignView {
   readonly leftAt: Temporal.Instant | null;
   /**
    * Which of the seller's products the campaign covers: `ALL` (no product is excluded; `count` is
-   * null) or `LISTED` (the campaign names products; `count` is how many of them the seller sells,
-   * null when that could not be read). `productIds` are those the seller sells, at most 100.
+   * null), `LISTED` (the campaign names products; `count` is how many of them the seller sells, null
+   * when that could not be read, and `productIds` are those, at most 100), or `CATEGORIES` / `BRANDS`
+   * (the seller's products in the ones of `groupIds`, now and later; `count` is null).
    */
   readonly eligible: {
-    readonly scope: 'ALL' | 'LISTED';
+    readonly scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
     readonly count: number | null;
     readonly productIds: readonly Id<'Product'>[];
+    readonly groupIds: readonly string[];
   };
 }
 
@@ -89,14 +92,27 @@ function campaignView(
     optedIn,
     optedInAt: optedIn ? optIn.optedInAt : null,
     leftAt: optIn?.withdrawnAt ?? null,
-    eligible:
-      record.productIds.length === 0
-        ? { scope: 'ALL', count: null, productIds: [] }
-        : {
-            scope: 'LISTED',
-            count: sold?.length ?? null,
-            productIds: sold?.slice(0, MAX_ELIGIBLE_IDS) ?? [],
-          },
+    eligible: eligibleOf(record, sold),
+  };
+}
+
+function eligibleOf(
+  record: PromotionRecord,
+  sold: readonly Id<'Product'>[] | null,
+): SellerCampaignView['eligible'] {
+  const unlisted = { count: null, productIds: [] };
+  if (record.categoryIds.length > 0) {
+    return { scope: 'CATEGORIES', ...unlisted, groupIds: record.categoryIds };
+  }
+  if (record.brandIds.length > 0) {
+    return { scope: 'BRANDS', ...unlisted, groupIds: record.brandIds };
+  }
+  if (record.productIds.length === 0) return { scope: 'ALL', ...unlisted, groupIds: [] };
+  return {
+    scope: 'LISTED',
+    count: sold?.length ?? null,
+    productIds: sold?.slice(0, MAX_ELIGIBLE_IDS) ?? [],
+    groupIds: [],
   };
 }
 
@@ -257,17 +273,16 @@ export async function previewSellerPayout(
     askUnit && offerId !== null && offerId.ok && variantId !== null && variantId.ok
       ? { offerId: offerId.value, variantId: variantId.value }
       : null;
-  if (
-    unit !== null &&
-    !(await deps.sellerCatalogue.ownsSellUnit(
-      context,
-      seller.sellerId,
-      unit.offerId,
-      unit.variantId,
-    ))
-  ) {
-    return err({ code: 'promotions.not-found' });
-  }
+  const ownProduct =
+    unit === null
+      ? null
+      : await deps.sellerCatalogue.productOfSellUnit(
+          context,
+          seller.sellerId,
+          unit.offerId,
+          unit.variantId,
+        );
+  if (unit !== null && ownProduct === null) return err({ code: 'promotions.not-found' });
 
   // The line's own tax rate, read on the server (never from the request): the Offer's category
   // under the strategy in force, or the rate of a line in no category when no Offer was named.
@@ -312,6 +327,13 @@ export async function previewSellerPayout(
     // seller share limit and the commission limit are the ones a real order meets. A campaign
     // that would not apply (platform money before the tax ruling, a minimum spend the price does
     // not reach) gives no discount, as it would at checkout.
+    // The product asked about gets the discount only when the campaign is for it; with a price
+    // alone it is a stand-in for one the campaign is for.
+    const productId = ownProduct ?? record.productIds[0] ?? deps.ids.next<'Product'>();
+    const goods =
+      ownProduct === null
+        ? factsInside(record, [productId])
+        : await readGoodsFacts(deps, context, [productId], [record]);
     const promotions = promotionsForCart({
       records: [record],
       usage: new Map(),
@@ -321,6 +343,7 @@ export async function previewSellerPayout(
       thresholds: new Map(),
       zones: [],
       testMode: record.testMode,
+      goods,
     });
     const calculated = calculateDiscounts({
       currency: settings.currency,
@@ -328,7 +351,7 @@ export async function previewSellerPayout(
         {
           id: 'preview',
           sellerId: seller.sellerId,
-          productId: record.productIds[0] ?? deps.ids.next<'Product'>(),
+          productId,
           unitPrice: price.value,
           quantity: 1,
         },

@@ -69,6 +69,8 @@ const saved = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [id(7)],
+  categoryIds: [],
+  brandIds: [],
   buyQty: null,
   getQty: null,
   groupQty: null,

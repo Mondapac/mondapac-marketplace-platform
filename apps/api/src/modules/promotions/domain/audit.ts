@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, REWARD_KINDS } from './promotion';
 import { REJECTION_REASONS } from './review-rejection';
@@ -46,6 +47,8 @@ const terms = {
   platformSplitBps: auditField.optional(auditField.integer()),
   ownerSellerId: auditField.optional(auditField.id()),
   combinable: auditField.boolean(),
+  /** The kind of goods it names, null for any; never which ones. */
+  goodsTarget: auditField.optional(auditField.enumOf(codesOf(GOODS_TARGETS))),
   hasCode: auditField.boolean(),
   startsAt: auditField.instant(),
   endsAt: auditField.optional(auditField.instant()),

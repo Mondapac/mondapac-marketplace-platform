@@ -58,6 +58,13 @@ export function ruleSentence(terms: DiscountTerms, words: RuleWords): string {
   }
 }
 
+/** Which goods a discount is for. */
+function goodsOf(terms: DiscountTerms, t: RuleWords['t']): string {
+  if (terms.categoryIds.length > 0) return t('categories', { count: terms.categoryIds.length });
+  if (terms.brandIds.length > 0) return t('brands', { count: terms.brandIds.length });
+  return t('products', { count: terms.productIds.length });
+}
+
 export interface RuleRow {
   readonly key: string;
   readonly value: string;
@@ -69,9 +76,7 @@ export function ruleRows(terms: DiscountTerms, words: RuleWords): readonly RuleR
   const count = (value: number | null) =>
     value === null ? t('no-limit') : t('count', { count: value });
   return [
-    ...(terms.type === 'BUNDLE'
-      ? []
-      : [{ key: 'products', value: t('products', { count: terms.productIds.length }) }]),
+    ...(terms.type === 'BUNDLE' ? [] : [{ key: 'products', value: goodsOf(terms, t) }]),
     ...(terms.minSpendMinor === null
       ? []
       : [{ key: 'min-spend', value: money(terms.minSpendMinor) }]),

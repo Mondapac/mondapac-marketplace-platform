@@ -393,6 +393,17 @@ export interface ProductLinkFacts {
   readonly soldBySeller: boolean;
 }
 
+/** The groups one product is in ({@link CatalogFacade.productGroups}). */
+export interface ProductGroups {
+  /**
+   * The categories of its published revision and every category above them on the live tree, with
+   * the ones that were merged into any of those.
+   */
+  readonly categoryIds: readonly Id<'Category'>[];
+  /** Its brand first, then the ones merged into it; empty for none. */
+  readonly brandIds: readonly Id<'Brand'>[];
+}
+
 /** What a link to a product shows ({@link CatalogFacade.publishedProductCards}). */
 export interface PublishedProductCard {
   /** The published name in the asked locale, else the Market's default. Seller-entered text. */
@@ -731,6 +742,23 @@ export interface CatalogFacade {
     Result<
       ReadonlyMap<Id<'Product'>, ProductLinkFacts>,
       AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  >;
+
+  /**
+   * Which categories and which brand each requested product that is published is in, at most 200,
+   * refused whole above, for promotions aimed at a category or a brand (marketing plan PR 2.1). A
+   * category or brand that was merged away still finds the products of the one that took it. An
+   * unknown product, another Market's and one that is not published are absent. An `anonymous` /
+   * `system` pair: ids a buyer sees on the product page. In-process only.
+   */
+  productGroups(
+    context: CallContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Product'>, ProductGroups>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge | CatalogUnavailable
     >
   >;
 

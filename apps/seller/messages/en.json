@@ -8481,6 +8481,8 @@
       "code": "{discount} the products from your store with the code {code}.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
+      "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
         "products": "Products",
         "min-spend": "Minimum spend",
@@ -8527,6 +8529,7 @@
       },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
       "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
@@ -8763,6 +8766,8 @@
       "of-each": "{amount} on each unit",
       "label-products": "Your products",
       "products-all": "All your products",
+      "products-categories": "Your products in {count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "products-brands": "Your products of {count, plural, one {# chosen brand} other {# chosen brands}}",
       "products": "{count, plural, =0 {None of your products} one {# of your products} other {# of your products}}",
       "products-unknown": "Chosen products. The number could not be loaded.",
       "order-limit": "Most off one order",
