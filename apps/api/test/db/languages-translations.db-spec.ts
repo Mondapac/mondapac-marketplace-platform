@@ -31,6 +31,8 @@ import { ReadReviewedPageKeys } from '../../src/modules/languages/application/us
 import { PrismaRawReadPort } from '../../src/platform/persistence/raw-reads/prisma-raw-read-port';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { MAIL_KEY_MOVES } from '../../src/platform/mail/texts/body-carry-over';
+import { TYPED_MAILS } from '../../src/platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { createXlsxParser } from '../../src/platform/xlsx-import/xlsx-import-parser';
@@ -824,6 +826,71 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         [market.marketId],
       ),
     ).rejects.toMatchObject({ code: CHECK });
+  });
+
+  it('carries the texts of a mail body over to the parts it was cut into, in one unit', async () => {
+    const mail = 'notifications.order-shipped';
+    const { parts } = TYPED_MAILS[mail];
+    const move = MAIL_KEY_MOVES.find(({ from }) => from === `${mail}.body`)!;
+    const english =
+      'Shipped\n\nGood news: a seller has shipped part of your order.\n\nOrder reference: {reference}\nCarrier: {carrier}{tracking}\n\nView your order (you will be asked to sign in):\n{orderUrl}\n';
+    expect(fingerprintOf(english)).toBe(move.fingerprint);
+    const withMail = (release: number, texts: ReadonlyMap<string, string>) =>
+      buildManifest({
+        site: SITE,
+        identityMail: {},
+        notifications: texts,
+        panels: PANELS,
+        release,
+      });
+    const last = await sql.query<{ release: string }>(
+      `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    const release = Number(last.rows[0]!.release);
+    const before = deps;
+    manifest = withMail(release + 1, new Map([[`${mail}.body`, english]]));
+    ok(await sync(market));
+    const saved = ok(
+      await save({
+        language: 'fa',
+        key: `${mail}.body`,
+        text: 'ارسال شد\n\nخبر خوب: ارسال شد.\n\nمرجع سفارش: {reference}\nشرکت حمل: {carrier}{tracking}\n\nمشاهده (وارد شوید):\n{orderUrl}\n',
+        expectedVersion: 0,
+      }),
+    );
+    manifest = withMail(
+      release + 2,
+      new Map(parts.map((part) => [`${mail}.${part.id}`, part.text])),
+    );
+    deps = { ...deps, manifest: { current: () => manifest, moves: () => MAIL_KEY_MOVES } };
+    const results = await Promise.all([sync(market), sync(market)]);
+    deps = before;
+    expect(results.map((r) => ok(r).carried).sort()).toEqual([0, 6]);
+    const rows = await sql.query(
+      `SELECT t.key, t.text, t.status, t.author_account_id AS author, r.action, r.version
+         FROM languages.translations t
+         JOIN languages.translation_revisions r ON r.translation_id = t.id
+        WHERE t.market_id = $1 AND t.language = 'fa' AND t.key LIKE $2 ORDER BY t.key`,
+      [market.marketId, `${mail}.%`],
+    );
+    const row = (name: string, text: string) => ({
+      key: `${mail}.${name}`,
+      text,
+      status: saved.row.status,
+      author: writer,
+      action: 'save',
+      version: 1,
+    });
+    expect(rows.rows).toEqual([
+      expect.objectContaining({ key: `${mail}.body`, status: 'obsolete' }),
+      row('button', 'مشاهده'),
+      row('button-note', 'وارد شوید'),
+      row('carrier', 'شرکت حمل'),
+      row('heading', 'ارسال شد'),
+      row('opening', 'خبر خوب: ارسال شد.'),
+      row('reference', 'مرجع سفارش'),
+    ]);
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

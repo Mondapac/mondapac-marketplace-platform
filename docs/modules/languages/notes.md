@@ -694,3 +694,13 @@ there: the picker and the guest's cookie follow the published list. See
 - **Rollback:** the older image runs on the new column and rows. An image from before 0.7 does not take the note
   back: before the newer image runs again, `UPDATE languages.translation_release SET claims_release = NULL`. `down.sql` refuses once a text was taken back,
   because the history is never deleted.
+
+## Texts cut into several keys (email texts plan PR 0.1, 25 December 2026)
+
+- `TranslationManifestSource.moves()` names old keys whose text now stands under several keys. The key sync
+  takes those keys first, in one batch, and `application/key-moves-flow.ts` writes the cut translations with the status,
+  author, approver, AI mark and times of the old row, plus the history they earned (saved, then approved). The
+  report and the log line have `carried`.
+- Today the only moves are the 19 mail bodies: docs/modules/notifications/mail-texts.md.
+- `draft-fa-ar.json` has the part keys. Pieces whose English changed since the draft (the refund note, how to
+  collect a pickup order and its button) were left out: they were refused at every import already.

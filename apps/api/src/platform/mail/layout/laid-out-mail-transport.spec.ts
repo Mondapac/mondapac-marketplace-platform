@@ -38,6 +38,7 @@ const PART_REJECTED = [
 
 function message(text: string, extra: Partial<MailMessage> = {}): MailMessage {
   return {
+    mail: 'notifications.part-rejected',
     to: 'someone@example.test',
     from: { address: 'no-reply@mondapac.com.au', name: 'Mondapac' },
     subject: 'A seller could not take part of your order',

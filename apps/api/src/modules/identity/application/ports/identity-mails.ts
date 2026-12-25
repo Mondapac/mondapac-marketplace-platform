@@ -1,4 +1,5 @@
 import type { MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
+import type { RegisteredMailId } from '../../../../platform/mail/texts/mail-registry';
 
 /**
  * The mails of `identity` in slices 3 to 9 and R-3 (identity design 9; `ux.md` 5, E1 to E8, E11 to
@@ -218,6 +219,8 @@ export function identityMailFamily(mail: IdentityMail): IdentityMailFamily {
  * out by the email standard and escapes every value it puts in the HTML part.
  */
 export interface ComposedMail {
+  /** Which mail it is, in the registry of all mails. */
+  readonly mail: RegisteredMailId;
   readonly subject: string;
   readonly text: string;
   readonly family: IdentityMailFamily;

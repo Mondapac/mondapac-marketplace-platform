@@ -118,6 +118,7 @@ export class SendSeoIndexingChangedMail extends UseCase<
     const counts = await fanOut(
       deps.transport,
       recipients.map((to) => ({
+        mail: 'notifications.seo-indexing-changed',
         to,
         from,
         subject: composed.subject,

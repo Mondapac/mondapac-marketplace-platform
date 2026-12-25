@@ -103,6 +103,7 @@ export class SendIssuerRequestMail extends UseCase<
             ? issuerAddedMail({ typeCode: notice.typeCode })
             : issuerNotAcceptedMail({ typeCode: notice.typeCode, reasonLabel });
         await deps.transport.send({
+          mail: `certification.issuer-request.${input.outcome}`,
           to,
           from: deps.mailPolicy.mailSender(market),
           subject: composed.subject,

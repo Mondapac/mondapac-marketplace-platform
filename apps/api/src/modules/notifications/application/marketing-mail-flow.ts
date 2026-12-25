@@ -1,7 +1,10 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { MarketingTopic } from '../../../platform/mail/layout/email-tokens';
+import type { MailDocument } from '../../../platform/mail/layout/mail-document';
 import { MailSendError, type MailTransport } from '../../../platform/mail/mail-transport';
+import { withFooterLines } from '../../../platform/mail/texts/compose-mail';
+import type { MailId } from '../../../platform/mail/texts/mail-registry';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { EmailKind, LegalFacade } from '../../legal';
@@ -38,6 +41,7 @@ export interface MarketingDependencies extends MarketingLimitDependencies {
 
 /** One marketing mail to one customer: the subject and plain text of the mail itself. */
 export interface MarketingMailInput {
+  readonly mail: MailId;
   readonly accountId: Id<'Account'>;
   /** The kind of mail this is: it goes only to a customer who agreed to that kind. */
   readonly kind: EmailKind;
@@ -47,6 +51,8 @@ export interface MarketingMailInput {
   readonly language?: string | undefined;
   readonly subject: string;
   readonly text: string;
+  /** The mail as typed parts, when it has them; the footer is added to it as well. */
+  readonly document?: MailDocument | undefined;
   /** The pill of the mail's HTML part (`cart` when absent). */
   readonly topic?: MarketingTopic;
 }
@@ -101,16 +107,17 @@ export async function marketingContactEmail(
   return read.ok ? read.value : null;
 }
 
-/** The text of a marketing mail with its footer: who sends it, how to unsubscribe, whom to ask. */
-export function withMarketingFooter(
+interface MarketingFooterInput {
+  readonly unsubscribeUrl: string;
+  readonly contactEmail: string;
+  readonly translated: TranslatedTexts | undefined;
+}
+
+/** The footer of a marketing mail: who sends it, how to unsubscribe, whom to ask. */
+function marketingFooter(
   deps: Pick<MarketingDependencies, 'policy'>,
   { market }: CallContext,
-  text: string,
-  footer: {
-    readonly unsubscribeUrl: string;
-    readonly contactEmail: string;
-    readonly translated: TranslatedTexts | undefined;
-  },
+  footer: MarketingFooterInput,
 ): string {
   const { unsubscribeUrl, contactEmail, translated } = footer;
   const { text: lines } = renderTemplate(
@@ -119,7 +126,20 @@ export function withMarketingFooter(
     { senderName: deps.policy.mailSender(market).name, unsubscribeUrl, contactEmail },
     translated,
   );
-  return `${text.replace(/\s+$/, '')}\n${lines}\n`;
+  return lines;
+}
+
+const withFooter = (text: string, footer: string): string =>
+  `${text.replace(/\s+$/, '')}\n${footer}\n`;
+
+/** The text of a marketing mail with its footer. */
+export function withMarketingFooter(
+  deps: Pick<MarketingDependencies, 'policy'>,
+  context: CallContext,
+  text: string,
+  footer: MarketingFooterInput,
+): string {
+  return withFooter(text, marketingFooter(deps, context, footer));
 }
 
 /**
@@ -157,7 +177,7 @@ export async function sendMarketingMail(
   // Given but undefined is a mail in English: its footer is English too.
   const translated =
     'translated' in input ? input.translated : await buyerTexts(deps, context, input.accountId);
-  const text = withMarketingFooter(deps, context, input.text, {
+  const footer = marketingFooter(deps, context, {
     unsubscribeUrl: urls.page,
     contactEmail,
     translated,
@@ -171,8 +191,12 @@ export async function sendMarketingMail(
     await deps.transport.send({
       to: to.value,
       from: sender,
+      mail: input.mail,
       subject: input.subject,
-      text,
+      text: withFooter(input.text, footer),
+      ...(input.document === undefined
+        ? {}
+        : { document: withFooterLines(input.document, footer) }),
       family: 'marketing',
       marketId: context.market.marketId,
       listUnsubscribe: urls.oneClick,

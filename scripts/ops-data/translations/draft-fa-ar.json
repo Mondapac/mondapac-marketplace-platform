@@ -3809,50 +3809,125 @@
         "این یک پیام خودکار از Mondapac است. پاسخ‌ها خوانده نمی‌شوند."
       ],
       ["notifications.order-confirmation.subject", "4f58f71f46f3", "تأیید سفارش"],
+      ["notifications.order-confirmation.heading", "4f58f71f46f3", "تأیید سفارش"],
       [
-        "notifications.order-confirmation.body",
-        "1eeac9fc1748",
-        "تأیید سفارش\n\nسپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.\n\nمرجع سفارش: {reference}\n\nکالاها:\n{items}\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-confirmation.opening",
+        "02fbd4fb41b8",
+        "سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است."
+      ],
+      ["notifications.order-confirmation.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-confirmation.items", "fb8e7a1a3cb7", "کالاها"],
+      ["notifications.order-confirmation.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-confirmation.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-confirmation-accepted.subject", "4f58f71f46f3", "تأیید سفارش"],
+      ["notifications.order-confirmation-accepted.heading", "4f58f71f46f3", "تأیید سفارش"],
       [
-        "notifications.order-confirmation-accepted.body",
-        "63c8af857ad1",
-        "تأیید سفارش\n\nسپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است. فروشنده آن را پذیرفته و اکنون آماده‌سازی‌اش را آغاز می‌کند.\n\nمرجع سفارش: {reference}\n\nکالاها:\n{items}\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-confirmation-accepted.opening",
+        "58fbb351d879",
+        "سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است. فروشنده آن را پذیرفته و اکنون آماده‌سازی‌اش را آغاز می‌کند."
+      ],
+      ["notifications.order-confirmation-accepted.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-confirmation-accepted.items", "fb8e7a1a3cb7", "کالاها"],
+      ["notifications.order-confirmation-accepted.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-confirmation-accepted.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-confirmation-awaiting.subject", "4f58f71f46f3", "تأیید سفارش"],
+      ["notifications.order-confirmation-awaiting.heading", "4f58f71f46f3", "تأیید سفارش"],
       [
-        "notifications.order-confirmation-awaiting.body",
-        "30ac07a6eea2",
-        "تأیید سفارش\n\nسپاسگزاریم. پرداخت شما دریافت شد. اکنون هر فروشنده باید بخش خود از سفارش شما را بپذیرد و پس از پذیرش، به شما ایمیل می‌زنیم.\nاگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.\n\nمرجع سفارش: {reference}\n\nکالاها:\n{items}\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-confirmation-awaiting.opening",
+        "d4634a991eb6",
+        "سپاسگزاریم. پرداخت شما دریافت شد. اکنون هر فروشنده باید بخش خود از سفارش شما را بپذیرد و پس از پذیرش، به شما ایمیل می‌زنیم."
+      ],
+      [
+        "notifications.order-confirmation-awaiting.if-not-accepted",
+        "175f759c86b1",
+        "اگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید."
+      ],
+      ["notifications.order-confirmation-awaiting.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-confirmation-awaiting.items", "fb8e7a1a3cb7", "کالاها"],
+      ["notifications.order-confirmation-awaiting.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-confirmation-awaiting.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-accepted.subject", "97073a6fd784", "فروشنده سفارش شما را پذیرفت"],
+      ["notifications.order-accepted.heading", "97073a6fd784", "فروشنده سفارش شما را پذیرفت"],
       [
-        "notifications.order-accepted.body",
-        "76ca9925da6a",
-        "فروشنده سفارش شما را پذیرفت\n\nخبر خوب: یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است. وقتی آماده شد به شما ایمیل می‌زنیم.\n\nمرجع سفارش: {reference}\n\nتا زمانی که فروشنده آن را آماده اعلام نکرده، همچنان می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-accepted.opening",
+        "95e103f14493",
+        "خبر خوب: یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است. وقتی آماده شد به شما ایمیل می‌زنیم."
+      ],
+      ["notifications.order-accepted.reference", "04db5ae332e5", "مرجع سفارش"],
+      [
+        "notifications.order-accepted.cancel-until",
+        "d4a0cdf4875e",
+        "تا زمانی که فروشنده آن را آماده اعلام نکرده، همچنان می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید."
+      ],
+      ["notifications.order-accepted.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-accepted.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-ready.subject", "a00e90d9816c", "سفارش شما آماده است"],
+      ["notifications.order-ready.heading", "a00e90d9816c", "سفارش شما آماده است"],
       [
-        "notifications.order-ready.body",
-        "b842b1c9b5c6",
-        "سفارش شما آماده است\n\nخبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده است. این بخش آمادهٔ تحویل به شرکت ارسال برای رساندن به شماست. وقتی در راه بود، دوباره به شما ایمیل می‌زنیم.\n\nمرجع سفارش: {reference}\n\nاز این پس این بخش دیگر در سایت قابل لغو نیست. اگر به کمک نیاز دارید، از «دریافت کمک برای این سفارش» استفاده کنید.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-ready.opening",
+        "e4b2f67556d1",
+        "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده است. این بخش آمادهٔ تحویل به شرکت ارسال برای رساندن به شماست. وقتی در راه بود، دوباره به شما ایمیل می‌زنیم."
       ],
+      ["notifications.order-ready.reference", "04db5ae332e5", "مرجع سفارش"],
+      [
+        "notifications.order-ready.no-more-cancelling",
+        "3b465cdab01e",
+        "از این پس این بخش دیگر در سایت قابل لغو نیست. اگر به کمک نیاز دارید، از «دریافت کمک برای این سفارش» استفاده کنید."
+      ],
+      ["notifications.order-ready.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      ["notifications.order-ready.button-note", "30ded1e6605e", "از شما خواسته می‌شود وارد شوید"],
       ["notifications.order-shipped.subject", "d332dadf1646", "ارسال شد"],
+      ["notifications.order-shipped.heading", "d332dadf1646", "ارسال شد"],
       [
-        "notifications.order-shipped.body",
-        "ee9e98eeaa56",
-        "ارسال شد\n\nخبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.\n\nمرجع سفارش: {reference}\nشرکت حمل: {carrier}{tracking}\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-shipped.opening",
+        "cc2c02780b8e",
+        "خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است."
       ],
+      ["notifications.order-shipped.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-shipped.carrier", "271c535631ff", "شرکت حمل"],
+      ["notifications.order-shipped.tracking-number", "d56dcd96cae6", "شمارهٔ رهگیری"],
+      ["notifications.order-shipped.tracking-link", "a1a0aaf87ee4", "پیگیری مرسوله"],
+      ["notifications.order-shipped.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      ["notifications.order-shipped.button-note", "30ded1e6605e", "از شما خواسته می‌شود وارد شوید"],
       [
         "notifications.item-unavailable-refund.subject",
         "8982683f3c7d",
         "بخشی از سفارش شما موجود نیست"
       ],
       [
-        "notifications.item-unavailable-refund.body",
-        "e3b456fc3b3a",
-        "بخشی از سفارش شما موجود نیست\n\nمتأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.\n\nمرجع سفارش: {reference}\nکالاهای تأمین‌نشده: {units}\nمبلغ بازپرداخت‌شده: {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.item-unavailable-refund.heading",
+        "8982683f3c7d",
+        "بخشی از سفارش شما موجود نیست"
+      ],
+      [
+        "notifications.item-unavailable-refund.opening",
+        "5012baa5c9ca",
+        "متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم."
+      ],
+      ["notifications.item-unavailable-refund.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.item-unavailable-refund.units", "6ef700c1c854", "کالاهای تأمین‌نشده"],
+      ["notifications.item-unavailable-refund.refunded", "117f6a7cf037", "مبلغ بازپرداخت‌شده"],
+      ["notifications.item-unavailable-refund.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.item-unavailable-refund.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       [
         "notifications.order-ready-pickup.subject",
@@ -3860,15 +3935,40 @@
         "سفارش شما آمادهٔ تحویل حضوری است"
       ],
       [
-        "notifications.order-ready-pickup.body",
-        "73aadd7c73cb",
-        "سفارش شما آمادهٔ تحویل حضوری است\n\nخبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.\n\nمرجع سفارش: {reference}\n\nکد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید. این کد را با هیچ‌کس دیگری به اشتراک نگذارید.\n\nمشاهدهٔ سفارش و کد تحویل (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-ready-pickup.heading",
+        "a72293701363",
+        "سفارش شما آمادهٔ تحویل حضوری است"
+      ],
+      [
+        "notifications.order-ready-pickup.opening",
+        "669b563bb424",
+        "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست."
+      ],
+      ["notifications.order-ready-pickup.reference", "04db5ae332e5", "مرجع سفارش"],
+      [
+        "notifications.order-ready-pickup.safety",
+        "fc0ea9cb3b36",
+        "این کد را با هیچ‌کس دیگری به اشتراک نگذارید."
+      ],
+      [
+        "notifications.order-ready-pickup.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-refunded.subject", "80fad56194c5", "بازپرداخت شما"],
+      ["notifications.order-refunded.heading", "80fad56194c5", "بازپرداخت شما"],
       [
-        "notifications.order-refunded.body",
-        "09bdc253dbfd",
-        "بازپرداخت شما\n\nمبلغ بخشی از سفارش شما را بازپرداخت کردیم. دلیل: {reason}.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده: {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-refunded.opening",
+        "ed205b5e3cd7",
+        "مبلغ بخشی از سفارش شما را بازپرداخت کردیم. دلیل: {reason}."
+      ],
+      ["notifications.order-refunded.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-refunded.refunded", "117f6a7cf037", "مبلغ بازپرداخت‌شده"],
+      ["notifications.order-refunded.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-refunded.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       [
         "notifications.part-rejected.subject",
@@ -3876,27 +3976,79 @@
         "فروشنده نتوانست بخشی از سفارش شما را بپذیرد"
       ],
       [
-        "notifications.part-rejected.body",
-        "991b5e4be109",
-        "فروشنده نتوانست بخشی از سفارش شما را بپذیرد\n\nمتأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده (کامل): {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.part-rejected.heading",
+        "35a94458cfe6",
+        "فروشنده نتوانست بخشی از سفارش شما را بپذیرد"
       ],
+      [
+        "notifications.part-rejected.opening",
+        "021eea8211c0",
+        "متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد."
+      ],
+      ["notifications.part-rejected.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.part-rejected.refunded", "58333eb41035", "مبلغ بازپرداخت‌شده (کامل)"],
+      [
+        "notifications.part-rejected.other-sellers",
+        "d29acd44e7aa",
+        "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد."
+      ],
+      ["notifications.part-rejected.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      ["notifications.part-rejected.button-note", "30ded1e6605e", "از شما خواسته می‌شود وارد شوید"],
       ["notifications.part-expired.subject", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
+      ["notifications.part-expired.heading", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
       [
-        "notifications.part-expired.body",
-        "fb94d91b396b",
-        "بخشی از سفارش شما لغو شد\n\nمتأسفیم: یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده (کامل): {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.part-expired.opening",
+        "1167ad2477f8",
+        "متأسفیم: یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد."
       ],
-      ["notifications.part-not-ready.subject", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
+      ["notifications.part-expired.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.part-expired.refunded", "58333eb41035", "مبلغ بازپرداخت‌شده (کامل)"],
       [
-        "notifications.part-not-ready.body",
-        "df766e0c0fe4",
-        "بخشی از سفارش شما لغو شد\n\nمتأسفیم: یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده (کامل): {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.part-expired.other-sellers",
+        "d29acd44e7aa",
+        "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد."
+      ],
+      ["notifications.part-expired.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      ["notifications.part-expired.button-note", "30ded1e6605e", "از شما خواسته می‌شود وارد شوید"],
+      ["notifications.part-not-ready.subject", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
+      ["notifications.part-not-ready.heading", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
+      [
+        "notifications.part-not-ready.opening",
+        "bbc1868031e2",
+        "متأسفیم: یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد."
+      ],
+      ["notifications.part-not-ready.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.part-not-ready.refunded", "58333eb41035", "مبلغ بازپرداخت‌شده (کامل)"],
+      [
+        "notifications.part-not-ready.other-sellers",
+        "d29acd44e7aa",
+        "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد."
+      ],
+      ["notifications.part-not-ready.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.part-not-ready.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.part-not-collected.subject", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
+      ["notifications.part-not-collected.heading", "122f27928b6e", "بخشی از سفارش شما لغو شد"],
       [
-        "notifications.part-not-collected.body",
-        "1c6bd0037dbc",
-        "بخشی از سفارش شما لغو شد\n\nسفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده (کامل): {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.part-not-collected.opening",
+        "3a550845087f",
+        "سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد."
+      ],
+      ["notifications.part-not-collected.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.part-not-collected.refunded", "58333eb41035", "مبلغ بازپرداخت‌شده (کامل)"],
+      [
+        "notifications.part-not-collected.other-sellers",
+        "d29acd44e7aa",
+        "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد."
+      ],
+      ["notifications.part-not-collected.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.part-not-collected.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       [
         "notifications.part-cancelled-by-customer.subject",
@@ -3904,15 +4056,46 @@
         "بخشی از سفارش خود را لغو کردید"
       ],
       [
-        "notifications.part-cancelled-by-customer.body",
-        "2e24685dafa9",
-        "بخشی از سفارش خود را لغو کردید\n\nطبق درخواست شما، آن بخش از سفارشتان لغو شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده (کامل): {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.part-cancelled-by-customer.heading",
+        "12b1d46fd91f",
+        "بخشی از سفارش خود را لغو کردید"
+      ],
+      [
+        "notifications.part-cancelled-by-customer.opening",
+        "a161a782042a",
+        "طبق درخواست شما، آن بخش از سفارشتان لغو شد."
+      ],
+      ["notifications.part-cancelled-by-customer.reference", "04db5ae332e5", "مرجع سفارش"],
+      [
+        "notifications.part-cancelled-by-customer.refunded",
+        "58333eb41035",
+        "مبلغ بازپرداخت‌شده (کامل)"
+      ],
+      [
+        "notifications.part-cancelled-by-customer.other-sellers",
+        "d29acd44e7aa",
+        "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد."
+      ],
+      ["notifications.part-cancelled-by-customer.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.part-cancelled-by-customer.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["notifications.order-cancelled.subject", "d47a32997932", "سفارش شما لغو شد"],
+      ["notifications.order-cancelled.heading", "d47a32997932", "سفارش شما لغو شد"],
       [
-        "notifications.order-cancelled.body",
-        "bc6a1efd754a",
-        "سفارش شما لغو شد\n\nسفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.\n\nمرجع سفارش: {reference}\nمبلغ بازپرداخت‌شده: {amount}\n\nمبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\n{orderUrl}\n"
+        "notifications.order-cancelled.opening",
+        "01dd7905ad8b",
+        "سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد."
+      ],
+      ["notifications.order-cancelled.reference", "04db5ae332e5", "مرجع سفارش"],
+      ["notifications.order-cancelled.refunded", "117f6a7cf037", "مبلغ بازپرداخت‌شده"],
+      ["notifications.order-cancelled.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
+      [
+        "notifications.order-cancelled.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       [
         "notifications.marketing-footer.body",
@@ -3924,20 +4107,36 @@
         "2d9099509508",
         "چیزی در سبد خرید خود جا گذاشته‌اید"
       ],
+      ["notifications.cart-reminder-first.heading", "6eee46fd1ca5", "سبد خرید شما منتظر شماست"],
+      ["notifications.cart-reminder-first.count", "2dcb3f8660f7", "کالاهای سبد خرید"],
       [
-        "notifications.cart-reminder-first.body",
-        "2b60e399243f",
-        "سبد خرید شما منتظر شماست\n\nکالاهای سبد خرید: {lineCount}\nاین کالاها رزرو نشده‌اند و قیمت‌ها و موجودی ممکن است تغییر کنند.\n\nمشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):\n{cartUrl}\n"
+        "notifications.cart-reminder-first.count-note",
+        "f15fb4f109f7",
+        "این کالاها رزرو نشده‌اند و قیمت‌ها و موجودی ممکن است تغییر کنند."
+      ],
+      ["notifications.cart-reminder-first.button", "6f7ead0774bc", "مشاهدهٔ سبد خرید"],
+      [
+        "notifications.cart-reminder-first.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       [
         "notifications.cart-reminder-second.subject",
         "6ebad4a0a77e",
         "سبد خرید شما هنوز منتظر شماست"
       ],
+      ["notifications.cart-reminder-second.opening", "711fb0fb3040", "هنوز در حال فکر کردن هستید؟"],
+      ["notifications.cart-reminder-second.count", "2dcb3f8660f7", "کالاهای سبد خرید"],
       [
-        "notifications.cart-reminder-second.body",
-        "95dab6deccbc",
-        "هنوز در حال فکر کردن هستید؟\n\nکالاهای سبد خرید: {lineCount}\nاین آخرین یادآوری ما دربارهٔ این سبد خرید است.\n\nمشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):\n{cartUrl}\n"
+        "notifications.cart-reminder-second.count-note",
+        "c8cfa1f58b72",
+        "این آخرین یادآوری ما دربارهٔ این سبد خرید است."
+      ],
+      ["notifications.cart-reminder-second.button", "6f7ead0774bc", "مشاهدهٔ سبد خرید"],
+      [
+        "notifications.cart-reminder-second.button-note",
+        "30ded1e6605e",
+        "از شما خواسته می‌شود وارد شوید"
       ],
       ["account.you.no-name", "dbb5f6371b6a", "حساب شما"],
       ["account.you.deliver-to", "72f5dbda1bcb", "ارسال به"],
@@ -8173,116 +8372,263 @@
         "هذه رسالة آلية من Mondapac. لا تتم قراءة الردود."
       ],
       ["notifications.order-confirmation.subject", "4f58f71f46f3", "تأكيد الطلب"],
+      ["notifications.order-confirmation.heading", "4f58f71f46f3", "تأكيد الطلب"],
       [
-        "notifications.order-confirmation.body",
-        "1eeac9fc1748",
-        "تأكيد الطلب\n\nشكرًا لك. استلمنا دفعتك وتم تأكيد طلبك.\n\nمرجع الطلب: {reference}\n\nالمنتجات:\n{items}\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-confirmation.opening",
+        "02fbd4fb41b8",
+        "شكرًا لك. استلمنا دفعتك وتم تأكيد طلبك."
       ],
+      ["notifications.order-confirmation.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-confirmation.items", "fb8e7a1a3cb7", "المنتجات"],
+      ["notifications.order-confirmation.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-confirmation.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.order-confirmation-accepted.subject", "4f58f71f46f3", "تأكيد الطلب"],
+      ["notifications.order-confirmation-accepted.heading", "4f58f71f46f3", "تأكيد الطلب"],
       [
-        "notifications.order-confirmation-accepted.body",
-        "63c8af857ad1",
-        "تأكيد الطلب\n\nشكرًا لك. استلمنا دفعتك وتم تأكيد طلبك. قبله البائع وسيبدأ في تجهيزه الآن.\n\nمرجع الطلب: {reference}\n\nالمنتجات:\n{items}\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-confirmation-accepted.opening",
+        "58fbb351d879",
+        "شكرًا لك. استلمنا دفعتك وتم تأكيد طلبك. قبله البائع وسيبدأ في تجهيزه الآن."
+      ],
+      ["notifications.order-confirmation-accepted.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-confirmation-accepted.items", "fb8e7a1a3cb7", "المنتجات"],
+      ["notifications.order-confirmation-accepted.button", "8a6eb517ebdd", "عرض طلبك"],
+      [
+        "notifications.order-confirmation-accepted.button-note",
+        "30ded1e6605e",
+        "سيُطلب منك تسجيل الدخول"
       ],
       ["notifications.order-confirmation-awaiting.subject", "4f58f71f46f3", "تأكيد الطلب"],
+      ["notifications.order-confirmation-awaiting.heading", "4f58f71f46f3", "تأكيد الطلب"],
       [
-        "notifications.order-confirmation-awaiting.body",
-        "30ac07a6eea2",
-        "تأكيد الطلب\n\nشكرًا لك. استلمنا دفعتك. على كل بائع الآن قبول جزئه من طلبك، وسنراسلك عندما يفعل.\nإذا لم يستطع البائع القبول أو لم يقبل في الوقت المحدد، يُلغى ذلك الجزء ويُسترد لك المبلغ بالكامل. ويمكنك أيضًا إلغاء ذلك الجزء بنفسك من صفحة طلبك إلى أن يحدده البائع جاهزًا.\n\nمرجع الطلب: {reference}\n\nالمنتجات:\n{items}\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-confirmation-awaiting.opening",
+        "d4634a991eb6",
+        "شكرًا لك. استلمنا دفعتك. على كل بائع الآن قبول جزئه من طلبك، وسنراسلك عندما يفعل."
+      ],
+      [
+        "notifications.order-confirmation-awaiting.if-not-accepted",
+        "175f759c86b1",
+        "إذا لم يستطع البائع القبول أو لم يقبل في الوقت المحدد، يُلغى ذلك الجزء ويُسترد لك المبلغ بالكامل. ويمكنك أيضًا إلغاء ذلك الجزء بنفسك من صفحة طلبك إلى أن يحدده البائع جاهزًا."
+      ],
+      ["notifications.order-confirmation-awaiting.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-confirmation-awaiting.items", "fb8e7a1a3cb7", "المنتجات"],
+      ["notifications.order-confirmation-awaiting.button", "8a6eb517ebdd", "عرض طلبك"],
+      [
+        "notifications.order-confirmation-awaiting.button-note",
+        "30ded1e6605e",
+        "سيُطلب منك تسجيل الدخول"
       ],
       ["notifications.order-accepted.subject", "97073a6fd784", "قبل أحد البائعين طلبك"],
+      ["notifications.order-accepted.heading", "97073a6fd784", "قبل أحد البائعين طلبك"],
       [
-        "notifications.order-accepted.body",
-        "76ca9925da6a",
-        "قبل أحد البائعين طلبك\n\nأخبار سارة: قبل أحد البائعين جزءه من طلبك ويجهّزه الآن. سنراسلك عندما يصبح جاهزًا.\n\nمرجع الطلب: {reference}\n\nيمكنك إلغاء ذلك الجزء من صفحة طلبك إلى أن يحدده البائع جاهزًا.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-accepted.opening",
+        "95e103f14493",
+        "أخبار سارة: قبل أحد البائعين جزءه من طلبك ويجهّزه الآن. سنراسلك عندما يصبح جاهزًا."
       ],
+      ["notifications.order-accepted.reference", "04db5ae332e5", "مرجع الطلب"],
+      [
+        "notifications.order-accepted.cancel-until",
+        "d4a0cdf4875e",
+        "يمكنك إلغاء ذلك الجزء من صفحة طلبك إلى أن يحدده البائع جاهزًا."
+      ],
+      ["notifications.order-accepted.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-accepted.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.order-ready.subject", "a00e90d9816c", "طلبك جاهز"],
+      ["notifications.order-ready.heading", "a00e90d9816c", "طلبك جاهز"],
       [
-        "notifications.order-ready.body",
-        "b842b1c9b5c6",
-        "طلبك جاهز\n\nأخبار سارة: جهّز أحد البائعين جزءًا من طلبك. وهو جاهز ليستلمه شريك التوصيل لتوصيله إليك. سنراسلك مجددًا عندما يكون في الطريق.\n\nمرجع الطلب: {reference}\n\nمن الآن لم يعد بالإمكان إلغاء هذا الجزء من الموقع. إذا احتجت إلى مساعدة، فاستخدم «احصل على مساعدة بشأن هذا الطلب».\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-ready.opening",
+        "e4b2f67556d1",
+        "أخبار سارة: جهّز أحد البائعين جزءًا من طلبك. وهو جاهز ليستلمه شريك التوصيل لتوصيله إليك. سنراسلك مجددًا عندما يكون في الطريق."
       ],
+      ["notifications.order-ready.reference", "04db5ae332e5", "مرجع الطلب"],
+      [
+        "notifications.order-ready.no-more-cancelling",
+        "3b465cdab01e",
+        "من الآن لم يعد بالإمكان إلغاء هذا الجزء من الموقع. إذا احتجت إلى مساعدة، فاستخدم «احصل على مساعدة بشأن هذا الطلب»."
+      ],
+      ["notifications.order-ready.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-ready.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.order-shipped.subject", "d332dadf1646", "تم الشحن"],
+      ["notifications.order-shipped.heading", "d332dadf1646", "تم الشحن"],
       [
-        "notifications.order-shipped.body",
-        "ee9e98eeaa56",
-        "تم الشحن\n\nأخبار سارة: شحن أحد البائعين جزءًا من طلبك.\n\nمرجع الطلب: {reference}\nشركة الشحن: {carrier}{tracking}\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-shipped.opening",
+        "cc2c02780b8e",
+        "أخبار سارة: شحن أحد البائعين جزءًا من طلبك."
       ],
+      ["notifications.order-shipped.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-shipped.carrier", "271c535631ff", "شركة الشحن"],
+      ["notifications.order-shipped.tracking-number", "d56dcd96cae6", "رقم التتبع"],
+      ["notifications.order-shipped.tracking-link", "a1a0aaf87ee4", "تتبّع شحنتك"],
+      ["notifications.order-shipped.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-shipped.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.item-unavailable-refund.subject", "8982683f3c7d", "جزء من طلبك غير متوفر"],
+      ["notifications.item-unavailable-refund.heading", "8982683f3c7d", "جزء من طلبك غير متوفر"],
       [
-        "notifications.item-unavailable-refund.body",
-        "e3b456fc3b3a",
-        "جزء من طلبك غير متوفر\n\nعذرًا: لم يتمكن أحد البائعين من توفير جزء من طلبك، لذا رددنا لك مبلغه.\n\nمرجع الطلب: {reference}\nالمنتجات غير المتوفرة: {units}\nالمبلغ المسترد: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.item-unavailable-refund.opening",
+        "5012baa5c9ca",
+        "عذرًا: لم يتمكن أحد البائعين من توفير جزء من طلبك، لذا رددنا لك مبلغه."
+      ],
+      ["notifications.item-unavailable-refund.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.item-unavailable-refund.units", "6ef700c1c854", "المنتجات غير المتوفرة"],
+      ["notifications.item-unavailable-refund.refunded", "117f6a7cf037", "المبلغ المسترد"],
+      ["notifications.item-unavailable-refund.button", "8a6eb517ebdd", "عرض طلبك"],
+      [
+        "notifications.item-unavailable-refund.button-note",
+        "30ded1e6605e",
+        "سيُطلب منك تسجيل الدخول"
       ],
       ["notifications.order-ready-pickup.subject", "a72293701363", "طلبك جاهز للاستلام من المتجر"],
+      ["notifications.order-ready-pickup.heading", "a72293701363", "طلبك جاهز للاستلام من المتجر"],
       [
-        "notifications.order-ready-pickup.body",
-        "73aadd7c73cb",
-        "طلبك جاهز للاستلام من المتجر\n\nأخبار سارة: جهّز أحد البائعين جزءًا من طلبك وهو بانتظارك.\n\nمرجع الطلب: {reference}\n\nرمز الاستلام موجود في صفحة طلبك. سجّل الدخول وافتح الطلب وأظهر الرمز للبائع عند الاستلام. لا تشارك الرمز مع أي شخص آخر.\n\nعرض طلبك ورمز الاستلام (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-ready-pickup.opening",
+        "669b563bb424",
+        "أخبار سارة: جهّز أحد البائعين جزءًا من طلبك وهو بانتظارك."
       ],
+      ["notifications.order-ready-pickup.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-ready-pickup.safety", "fc0ea9cb3b36", "لا تشارك الرمز مع أي شخص آخر."],
+      ["notifications.order-ready-pickup.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.order-refunded.subject", "80fad56194c5", "استرداد المبلغ"],
+      ["notifications.order-refunded.heading", "80fad56194c5", "استرداد المبلغ"],
       [
-        "notifications.order-refunded.body",
-        "09bdc253dbfd",
-        "استرداد المبلغ\n\nرددنا لك مبلغ جزء من طلبك. السبب: {reason}.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-refunded.opening",
+        "ed205b5e3cd7",
+        "رددنا لك مبلغ جزء من طلبك. السبب: {reason}."
       ],
+      ["notifications.order-refunded.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-refunded.refunded", "117f6a7cf037", "المبلغ المسترد"],
+      ["notifications.order-refunded.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-refunded.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       [
         "notifications.part-rejected.subject",
         "35a94458cfe6",
         "لم يتمكن أحد البائعين من قبول جزء من طلبك"
       ],
       [
-        "notifications.part-rejected.body",
-        "991b5e4be109",
-        "لم يتمكن أحد البائعين من قبول جزء من طلبك\n\nعذرًا: لم يتمكن أحد البائعين من تلبية جزء من طلبك، لذا أُلغي ذلك الجزء.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد بالكامل: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام. إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.part-rejected.heading",
+        "35a94458cfe6",
+        "لم يتمكن أحد البائعين من قبول جزء من طلبك"
       ],
+      [
+        "notifications.part-rejected.opening",
+        "021eea8211c0",
+        "عذرًا: لم يتمكن أحد البائعين من تلبية جزء من طلبك، لذا أُلغي ذلك الجزء."
+      ],
+      ["notifications.part-rejected.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.part-rejected.refunded", "58333eb41035", "المبلغ المسترد بالكامل"],
+      [
+        "notifications.part-rejected.other-sellers",
+        "d29acd44e7aa",
+        "إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد."
+      ],
+      ["notifications.part-rejected.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.part-rejected.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.part-expired.subject", "122f27928b6e", "أُلغي جزء من طلبك"],
+      ["notifications.part-expired.heading", "122f27928b6e", "أُلغي جزء من طلبك"],
       [
-        "notifications.part-expired.body",
-        "fb94d91b396b",
-        "أُلغي جزء من طلبك\n\nعذرًا: لم يردّ أحد البائعين في الوقت المحدد، لذا أُلغي جزؤه من طلبك.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد بالكامل: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام. إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.part-expired.opening",
+        "1167ad2477f8",
+        "عذرًا: لم يردّ أحد البائعين في الوقت المحدد، لذا أُلغي جزؤه من طلبك."
       ],
+      ["notifications.part-expired.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.part-expired.refunded", "58333eb41035", "المبلغ المسترد بالكامل"],
+      [
+        "notifications.part-expired.other-sellers",
+        "d29acd44e7aa",
+        "إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد."
+      ],
+      ["notifications.part-expired.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.part-expired.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.part-not-ready.subject", "122f27928b6e", "أُلغي جزء من طلبك"],
+      ["notifications.part-not-ready.heading", "122f27928b6e", "أُلغي جزء من طلبك"],
       [
-        "notifications.part-not-ready.body",
-        "df766e0c0fe4",
-        "أُلغي جزء من طلبك\n\nعذرًا: لم يجهّز أحد البائعين جزءه من طلبك في الوقت المحدد، لذا أُلغي ذلك الجزء.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد بالكامل: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام. إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.part-not-ready.opening",
+        "bbc1868031e2",
+        "عذرًا: لم يجهّز أحد البائعين جزءه من طلبك في الوقت المحدد، لذا أُلغي ذلك الجزء."
       ],
+      ["notifications.part-not-ready.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.part-not-ready.refunded", "58333eb41035", "المبلغ المسترد بالكامل"],
+      [
+        "notifications.part-not-ready.other-sellers",
+        "d29acd44e7aa",
+        "إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد."
+      ],
+      ["notifications.part-not-ready.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.part-not-ready.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.part-not-collected.subject", "122f27928b6e", "أُلغي جزء من طلبك"],
+      ["notifications.part-not-collected.heading", "122f27928b6e", "أُلغي جزء من طلبك"],
       [
-        "notifications.part-not-collected.body",
-        "1c6bd0037dbc",
-        "أُلغي جزء من طلبك\n\nلم يتم استلام طلبك من المتجر في الوقت المحدد، لذا أُلغي ذلك الجزء.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد بالكامل: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام. إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.part-not-collected.opening",
+        "3a550845087f",
+        "لم يتم استلام طلبك من المتجر في الوقت المحدد، لذا أُلغي ذلك الجزء."
       ],
-      ["notifications.part-cancelled-by-customer.subject", "12b1d46fd91f", "ألغيت جزءًا من طلبك"],
+      ["notifications.part-not-collected.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.part-not-collected.refunded", "58333eb41035", "المبلغ المسترد بالكامل"],
       [
-        "notifications.part-cancelled-by-customer.body",
-        "2e24685dafa9",
-        "ألغيت جزءًا من طلبك\n\nبناءً على طلبك، أُلغي ذلك الجزء من طلبك.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد بالكامل: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام. إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.part-not-collected.other-sellers",
+        "d29acd44e7aa",
+        "إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد."
+      ],
+      ["notifications.part-not-collected.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.part-not-collected.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
+      ["notifications.part-cancelled-by-customer.subject", "12b1d46fd91f", "ألغيت جزءًا من طلبك"],
+      ["notifications.part-cancelled-by-customer.heading", "12b1d46fd91f", "ألغيت جزءًا من طلبك"],
+      [
+        "notifications.part-cancelled-by-customer.opening",
+        "a161a782042a",
+        "بناءً على طلبك، أُلغي ذلك الجزء من طلبك."
+      ],
+      ["notifications.part-cancelled-by-customer.reference", "04db5ae332e5", "مرجع الطلب"],
+      [
+        "notifications.part-cancelled-by-customer.refunded",
+        "58333eb41035",
+        "المبلغ المسترد بالكامل"
+      ],
+      [
+        "notifications.part-cancelled-by-customer.other-sellers",
+        "d29acd44e7aa",
+        "إذا كان طلبك يضم بائعين آخرين، فستستمر أجزاؤهم كالمعتاد."
+      ],
+      ["notifications.part-cancelled-by-customer.button", "8a6eb517ebdd", "عرض طلبك"],
+      [
+        "notifications.part-cancelled-by-customer.button-note",
+        "30ded1e6605e",
+        "سيُطلب منك تسجيل الدخول"
       ],
       ["notifications.order-cancelled.subject", "d47a32997932", "أُلغي طلبك"],
+      ["notifications.order-cancelled.heading", "d47a32997932", "أُلغي طلبك"],
       [
-        "notifications.order-cancelled.body",
-        "bc6a1efd754a",
-        "أُلغي طلبك\n\nأُلغي طلبك واستُرد مبلغه بالكامل.\n\nمرجع الطلب: {reference}\nالمبلغ المسترد: {amount}\n\nيُعاد المبلغ إلى البطاقة التي دفعت بها. قد يستغرق ظهوره لدى مصرفك بضعة أيام.\n\nعرض طلبك (سيُطلب منك تسجيل الدخول):\n{orderUrl}\n"
+        "notifications.order-cancelled.opening",
+        "01dd7905ad8b",
+        "أُلغي طلبك واستُرد مبلغه بالكامل."
       ],
+      ["notifications.order-cancelled.reference", "04db5ae332e5", "مرجع الطلب"],
+      ["notifications.order-cancelled.refunded", "117f6a7cf037", "المبلغ المسترد"],
+      ["notifications.order-cancelled.button", "8a6eb517ebdd", "عرض طلبك"],
+      ["notifications.order-cancelled.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       [
         "notifications.marketing-footer.body",
         "ba16fdcb7b34",
         "\n--\nتصلك هذه الرسالة لأنك وافقت على تلقي رسائل تسويقية من {senderName}.\nيمكنك إلغاء الاشتراك في أي وقت: {unsubscribeUrl}\nتواصل معنا: {contactEmail}"
       ],
       ["notifications.cart-reminder-first.subject", "2d9099509508", "تركت شيئًا في سلة التسوق"],
+      ["notifications.cart-reminder-first.heading", "6eee46fd1ca5", "سلتك بانتظارك"],
+      ["notifications.cart-reminder-first.count", "2dcb3f8660f7", "المنتجات في سلتك"],
       [
-        "notifications.cart-reminder-first.body",
-        "2b60e399243f",
-        "سلتك بانتظارك\n\nالمنتجات في سلتك: {lineCount}\nهي غير محجوزة، وقد تتغير الأسعار والمخزون.\n\nعرض سلتك (سيُطلب منك تسجيل الدخول):\n{cartUrl}\n"
+        "notifications.cart-reminder-first.count-note",
+        "f15fb4f109f7",
+        "هي غير محجوزة، وقد تتغير الأسعار والمخزون."
       ],
+      ["notifications.cart-reminder-first.button", "6f7ead0774bc", "عرض سلتك"],
+      ["notifications.cart-reminder-first.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["notifications.cart-reminder-second.subject", "6ebad4a0a77e", "سلتك لا تزال بانتظارك"],
+      ["notifications.cart-reminder-second.opening", "711fb0fb3040", "هل ما زلت تفكر في الأمر؟"],
+      ["notifications.cart-reminder-second.count", "2dcb3f8660f7", "المنتجات في سلتك"],
       [
-        "notifications.cart-reminder-second.body",
-        "95dab6deccbc",
-        "هل ما زلت تفكر في الأمر؟\n\nالمنتجات في سلتك: {lineCount}\nهذا تذكيرنا الأخير بشأن هذه السلة.\n\nعرض سلتك (سيُطلب منك تسجيل الدخول):\n{cartUrl}\n"
+        "notifications.cart-reminder-second.count-note",
+        "c8cfa1f58b72",
+        "هذا تذكيرنا الأخير بشأن هذه السلة."
       ],
+      ["notifications.cart-reminder-second.button", "6f7ead0774bc", "عرض سلتك"],
+      ["notifications.cart-reminder-second.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],
       ["account.you.no-name", "dbb5f6371b6a", "حسابك"],
       ["account.you.deliver-to", "72f5dbda1bcb", "التوصيل إلى"],
       ["account.you.add-address", "11861a9de84d", "أضف عنوان توصيل"],

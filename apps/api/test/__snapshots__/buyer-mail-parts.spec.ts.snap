@@ -1,0 +1,3485 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`cart-reminder-first in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your cart",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/cart",
+      },
+    ],
+    "blocks": [
+      {
+        "count": "3",
+        "kind": "count",
+        "label": "Items in your cart",
+        "note": "They are not reserved, and prices and stock may change.",
+      },
+    ],
+    "body": "Your cart is waiting
+
+Items in your cart: 3
+They are not reserved, and prices and stock may change.
+
+View your cart (you will be asked to sign in):
+https://www.mondapac.com.au/cart",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Your cart is waiting",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Your cart is waiting",
+    "smallPrint": [],
+  },
+  "htmlSha256": "dda5e4dc13482b28baaed816fba5d35d0a874699e0a10604d0c4b8f025c911de",
+  "subject": "You left something in your cart",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your cart is waiting
+
+Items in your cart: 3
+They are not reserved, and prices and stock may change.
+
+View your cart (you will be asked to sign in):
+https://www.mondapac.com.au/cart
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`cart-reminder-first in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سبد خرید",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/cart",
+      },
+    ],
+    "blocks": [
+      {
+        "count": "3",
+        "kind": "count",
+        "label": "کالاهای سبد خرید",
+        "note": "این کالاها رزرو نشده‌اند و قیمت‌ها و موجودی ممکن است تغییر کنند.",
+      },
+    ],
+    "body": "سبد خرید شما منتظر شماست
+
+کالاهای سبد خرید: 3
+این کالاها رزرو نشده‌اند و قیمت‌ها و موجودی ممکن است تغییر کنند.
+
+مشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/cart",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "سبد خرید شما منتظر شماست",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سبد خرید شما منتظر شماست",
+    "smallPrint": [],
+  },
+  "htmlSha256": "e2fc1e2d8e21655f50312c4f699578e6634ed5fa2a0b83122349e7e29ae4e5be",
+  "subject": "چیزی در سبد خرید خود جا گذاشته‌اید",
+  "text": "MONDAPAC
+--------------------------------------------
+
+سبد خرید شما منتظر شماست
+
+کالاهای سبد خرید: 3
+این کالاها رزرو نشده‌اند و قیمت‌ها و موجودی ممکن است تغییر کنند.
+
+مشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/cart
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`cart-reminder-second in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your cart",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/cart",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Still thinking it over?",
+      },
+      {
+        "count": "3",
+        "kind": "count",
+        "label": "Items in your cart",
+        "note": "This is our last reminder about this cart.",
+      },
+    ],
+    "body": "Still thinking it over?
+
+Items in your cart: 3
+This is our last reminder about this cart.
+
+View your cart (you will be asked to sign in):
+https://www.mondapac.com.au/cart",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Your cart is still waiting",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Still thinking it over?",
+    "smallPrint": [],
+  },
+  "htmlSha256": "25c9ce058760107caeaf054af547deeec29284836626d578050244875c4970ae",
+  "subject": "Your cart is still waiting",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Still thinking it over?
+
+Items in your cart: 3
+This is our last reminder about this cart.
+
+View your cart (you will be asked to sign in):
+https://www.mondapac.com.au/cart
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`cart-reminder-second in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سبد خرید",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/cart",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "هنوز در حال فکر کردن هستید؟",
+      },
+      {
+        "count": "3",
+        "kind": "count",
+        "label": "کالاهای سبد خرید",
+        "note": "این آخرین یادآوری ما دربارهٔ این سبد خرید است.",
+      },
+    ],
+    "body": "هنوز در حال فکر کردن هستید؟
+
+کالاهای سبد خرید: 3
+این آخرین یادآوری ما دربارهٔ این سبد خرید است.
+
+مشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/cart",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "سبد خرید شما هنوز منتظر شماست",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "هنوز در حال فکر کردن هستید؟",
+    "smallPrint": [],
+  },
+  "htmlSha256": "f17d945bf005e6462c38ac4d6c6627b111fd7ad237981d051408bb6301444ab9",
+  "subject": "سبد خرید شما هنوز منتظر شماست",
+  "text": "MONDAPAC
+--------------------------------------------
+
+هنوز در حال فکر کردن هستید؟
+
+کالاهای سبد خرید: 3
+این آخرین یادآوری ما دربارهٔ این سبد خرید است.
+
+مشاهدهٔ سبد خرید (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/cart
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`item-unavailable-refund in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Sorry: a seller could not supply part of your order, so we have refunded it.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "Items not supplied",
+            "value": "2",
+          },
+        ],
+      },
+      {
+        "amount": "$24.00",
+        "kind": "amount",
+        "label": "Refunded",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+    ],
+    "body": "Part of your order is unavailable
+
+Sorry: a seller could not supply part of your order, so we have refunded it.
+
+Order reference: MP-24F7-K9Q2
+Items not supplied: 2
+Refunded: $24.00
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "Part of your order is unavailable",
+    "marketingFooter": null,
+    "preheader": "A seller could not supply part of your order, so we have refunded it.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "012f7e4f10b8524e78b298df69b29bd51e2d277fb9fdfec5c41f54358251bdda",
+  "subject": "Part of your order is unavailable",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Part of your order is unavailable
+
+Sorry: a seller could not supply part of your order, so we have refunded it.
+
+Order reference: MP-24F7-K9Q2
+Items not supplied: 2
+Refunded: $24.00
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`item-unavailable-refund in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "کالاهای تأمین‌نشده",
+            "value": "2",
+          },
+        ],
+      },
+      {
+        "amount": "$24.00",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+    ],
+    "body": "بخشی از سفارش شما موجود نیست
+
+متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+کالاهای تأمین‌نشده: 2
+مبلغ بازپرداخت‌شده: $24.00
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بخشی از سفارش شما موجود نیست",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "5db927054eaed718a1ad129aaf21b44e22ecaced2dc8a49005ab5609d0fb7734",
+  "subject": "بخشی از سفارش شما موجود نیست",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بخشی از سفارش شما موجود نیست
+
+متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+کالاهای تأمین‌نشده: 2
+مبلغ بازپرداخت‌شده: $24.00
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-accepted in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has accepted its part of your order and is preparing it now. We will email you when it is ready.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "Until the seller marks it ready you can still cancel that part from your order page.",
+        "tone": "info",
+      },
+    ],
+    "body": "A seller accepted your order
+
+Good news: a seller has accepted its part of your order and is preparing it now. We will email you when it is ready.
+
+Order reference: MP-24F7-K9Q2
+
+Until the seller marks it ready you can still cancel that part from your order page.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "A seller accepted your order",
+    "marketingFooter": null,
+    "preheader": "A seller has accepted its part of your order and is preparing it now.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "cd916673c5db6d2e40991d8cbe966087b54ced1259517d9a66ace9d3faff59b0",
+  "subject": "A seller accepted your order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+A seller accepted your order
+
+Good news: a seller has accepted its part of your order and is preparing it now. We will email you when it is ready.
+
+Order reference: MP-24F7-K9Q2
+
+Until the seller marks it ready you can still cancel that part from your order page.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-accepted in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است. وقتی آماده شد به شما ایمیل می‌زنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "تا زمانی که فروشنده آن را آماده اعلام نکرده، همچنان می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "فروشنده سفارش شما را پذیرفت
+
+خبر خوب: یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است. وقتی آماده شد به شما ایمیل می‌زنیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+تا زمانی که فروشنده آن را آماده اعلام نکرده، همچنان می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "فروشنده سفارش شما را پذیرفت",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "0fdbf5fd521fe447ba5531395e45a07884dd1ec551ed7e16281cb541601cb078",
+  "subject": "فروشنده سفارش شما را پذیرفت",
+  "text": "MONDAPAC
+--------------------------------------------
+
+فروشنده سفارش شما را پذیرفت
+
+خبر خوب: یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است. وقتی آماده شد به شما ایمیل می‌زنیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+تا زمانی که فروشنده آن را آماده اعلام نکرده، همچنان می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-cancelled in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your order has been cancelled and refunded in full.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$24.00",
+        "kind": "amount",
+        "label": "Refunded",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+    ],
+    "body": "Your order was cancelled
+
+Your order has been cancelled and refunded in full.
+
+Order reference: MP-24F7-K9Q2
+Refunded: $24.00
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "cancelled",
+    "footerLine": null,
+    "heading": "Your order was cancelled",
+    "marketingFooter": null,
+    "preheader": "Your order has been cancelled and refunded in full.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "93487eeb605848d34611f9a4131e40e25f58e12c1f4722b59257a221e38cd6f8",
+  "subject": "Your order was cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your order was cancelled
+
+Your order has been cancelled and refunded in full.
+
+Order reference: MP-24F7-K9Q2
+Refunded: $24.00
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-cancelled in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$24.00",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+    ],
+    "body": "سفارش شما لغو شد
+
+سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده: $24.00
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "cancelled",
+    "footerLine": null,
+    "heading": "سفارش شما لغو شد",
+    "marketingFooter": null,
+    "preheader": "سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "0efe84565201e968458c3eca7423b68b078fdde6232f8ae48720cbd443d8fae2",
+  "subject": "سفارش شما لغو شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+سفارش شما لغو شد
+
+سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده: $24.00
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you. Your payment was received and your order is confirmed.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "Items",
+      },
+    ],
+    "body": "Order confirmation
+
+Thank you. Your payment was received and your order is confirmed.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Order confirmation",
+    "marketingFooter": null,
+    "preheader": "Thank you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "b2480f2de76d7a79512c26ab591fbe0688db6046ae1106f6f8be429d19d64ded",
+  "subject": "Order confirmation",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Order confirmation
+
+Thank you. Your payment was received and your order is confirmed.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "کالاها",
+      },
+    ],
+    "body": "تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "تأیید سفارش",
+    "marketingFooter": null,
+    "preheader": "سپاسگزاریم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "8e109bf3dfec3b85aa2c75d824d184a69c3227dbf17d0006dea8726290080107",
+  "subject": "تأیید سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation:no-lines in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you. Your payment was received and your order is confirmed.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [],
+        "kind": "items",
+        "label": "Items",
+      },
+    ],
+    "body": "Order confirmation
+
+Thank you. Your payment was received and your order is confirmed.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Order confirmation",
+    "marketingFooter": null,
+    "preheader": "Thank you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "36f3f91f99d0cca7bfdd3f15852bf73aed3f047659d9e67aa1c45efa1db7add5",
+  "subject": "Order confirmation",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Order confirmation
+
+Thank you. Your payment was received and your order is confirmed.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation:no-lines in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [],
+        "kind": "items",
+        "label": "کالاها",
+      },
+    ],
+    "body": "تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "تأیید سفارش",
+    "marketingFooter": null,
+    "preheader": "سپاسگزاریم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "da8b5fca027c1b1581e223460a06bff8b7092a1755268451b3ac5767457c7039",
+  "subject": "تأیید سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation-accepted in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you. Your payment was received and your order is confirmed. The seller has accepted it and will start preparing it now.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "Items",
+      },
+    ],
+    "body": "Order confirmation
+
+Thank you. Your payment was received and your order is confirmed. The seller has accepted it and will start preparing it now.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Order confirmation",
+    "marketingFooter": null,
+    "preheader": "Thank you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "ee403d9a4a85f99b2bea57a5244cd2cfccf6da83c77932b802cd528eba91ab76",
+  "subject": "Order confirmation",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Order confirmation
+
+Thank you. Your payment was received and your order is confirmed. The seller has accepted it and will start preparing it now.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation-accepted in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است. فروشنده آن را پذیرفته و اکنون آماده‌سازی‌اش را آغاز می‌کند.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "کالاها",
+      },
+    ],
+    "body": "تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است. فروشنده آن را پذیرفته و اکنون آماده‌سازی‌اش را آغاز می‌کند.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "تأیید سفارش",
+    "marketingFooter": null,
+    "preheader": "سپاسگزاریم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "b0c985bec06ae7a293b0abe330533c327a950cbb05f45cc9aa483b50a05844d1",
+  "subject": "تأیید سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد و سفارشتان تأیید شده است. فروشنده آن را پذیرفته و اکنون آماده‌سازی‌اش را آغاز می‌کند.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation-awaiting in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you. Your payment was received. Each seller now has to accept its part of your order, and we will email you when it does.",
+      },
+      {
+        "kind": "notice",
+        "text": "If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.",
+        "tone": "info",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "Items",
+      },
+    ],
+    "body": "Order confirmation
+
+Thank you. Your payment was received. Each seller now has to accept its part of your order, and we will email you when it does.
+If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Order confirmation",
+    "marketingFooter": null,
+    "preheader": "Thank you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "4c9d2abaecf0a1d50959b3e37a42c9d1c253aea10851838e18bdc21bed17a72b",
+  "subject": "Order confirmation",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Order confirmation
+
+Thank you. Your payment was received. Each seller now has to accept its part of your order, and we will email you when it does.
+If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.
+
+Order reference: MP-24F7-K9Q2
+
+Items:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-confirmation-awaiting in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاسگزاریم. پرداخت شما دریافت شد. اکنون هر فروشنده باید بخش خود از سفارش شما را بپذیرد و پس از پذیرش، به شما ایمیل می‌زنیم.",
+      },
+      {
+        "kind": "notice",
+        "text": "اگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.",
+        "tone": "info",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "items": [
+          {
+            "name": "Saffron threads, 4 g",
+            "quantity": "1",
+          },
+          {
+            "name": "Item",
+            "quantity": "12",
+          },
+          {
+            "name": "زعفران <b> & "x"",
+            "quantity": "2",
+          },
+        ],
+        "kind": "items",
+        "label": "کالاها",
+      },
+    ],
+    "body": "تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد. اکنون هر فروشنده باید بخش خود از سفارش شما را بپذیرد و پس از پذیرش، به شما ایمیل می‌زنیم.
+اگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "تأیید سفارش",
+    "marketingFooter": null,
+    "preheader": "سپاسگزاریم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "203be8be756400f2f45c29608691945140bce971720ad2e72fadfb7396331325",
+  "subject": "تأیید سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+تأیید سفارش
+
+سپاسگزاریم. پرداخت شما دریافت شد. اکنون هر فروشنده باید بخش خود از سفارش شما را بپذیرد و پس از پذیرش، به شما ایمیل می‌زنیم.
+اگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کالاها:
+- Saffron threads, 4 g x 1
+- Item x 12
+- زعفران <b> & "x" x 2
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-ready in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has prepared part of your order. It is ready for the delivery partner to collect for your delivery. We will email you again when it is on its way.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "From now on this part can no longer be cancelled on the site. If you need help, use "Get help with this order".",
+        "tone": "info",
+      },
+    ],
+    "body": "Your order is ready
+
+Good news: a seller has prepared part of your order. It is ready for the delivery partner to collect for your delivery. We will email you again when it is on its way.
+
+Order reference: MP-24F7-K9Q2
+
+From now on this part can no longer be cancelled on the site. If you need help, use "Get help with this order".
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Your order is ready",
+    "marketingFooter": null,
+    "preheader": "A seller has prepared part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "9ccf97d2bd24164faf29dd270dc8f3d6a6d138fc837cbf4054a36d3066e980e5",
+  "subject": "Your order is ready",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your order is ready
+
+Good news: a seller has prepared part of your order. It is ready for the delivery partner to collect for your delivery. We will email you again when it is on its way.
+
+Order reference: MP-24F7-K9Q2
+
+From now on this part can no longer be cancelled on the site. If you need help, use "Get help with this order".
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-ready in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده است. این بخش آمادهٔ تحویل به شرکت ارسال برای رساندن به شماست. وقتی در راه بود، دوباره به شما ایمیل می‌زنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "از این پس این بخش دیگر در سایت قابل لغو نیست. اگر به کمک نیاز دارید، از «دریافت کمک برای این سفارش» استفاده کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "سفارش شما آماده است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده است. این بخش آمادهٔ تحویل به شرکت ارسال برای رساندن به شماست. وقتی در راه بود، دوباره به شما ایمیل می‌زنیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+از این پس این بخش دیگر در سایت قابل لغو نیست. اگر به کمک نیاز دارید، از «دریافت کمک برای این سفارش» استفاده کنید.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "سفارش شما آماده است",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را آماده کرده است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "a6657fca2cb6ba791adc6f6b1e6f21f390a2a00c8abc75a23bfc6841dd6f6a39",
+  "subject": "سفارش شما آماده است",
+  "text": "MONDAPAC
+--------------------------------------------
+
+سفارش شما آماده است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده است. این بخش آمادهٔ تحویل به شرکت ارسال برای رساندن به شماست. وقتی در راه بود، دوباره به شما ایمیل می‌زنیم.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+از این پس این بخش دیگر در سایت قابل لغو نیست. اگر به کمک نیاز دارید، از «دریافت کمک برای این سفارش» استفاده کنید.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-ready-pickup in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order, pickup code and address",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has prepared part of your order and it is waiting for you.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it.",
+      },
+      {
+        "kind": "notice",
+        "text": "Do not share the code with anyone else.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your order is ready for pickup
+
+Good news: a seller has prepared part of your order and it is waiting for you.
+
+Order reference: MP-24F7-K9Q2
+
+Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.
+
+View your order, pickup code and address (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Your order is ready for pickup",
+    "marketingFooter": null,
+    "preheader": "A seller has prepared part of your order and it is waiting for you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "0d8795cd9eadcca8abbdf4879c274681a393073b17cf8a8e62fa51fc83724c80",
+  "subject": "Your order is ready for pickup",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your order is ready for pickup
+
+Good news: a seller has prepared part of your order and it is waiting for you.
+
+Order reference: MP-24F7-K9Q2
+
+Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.
+
+View your order, pickup code and address (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-ready-pickup in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش و کد تحویل",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید.",
+      },
+      {
+        "kind": "notice",
+        "text": "این کد را با هیچ‌کس دیگری به اشتراک نگذارید.",
+        "tone": "security",
+      },
+    ],
+    "body": "سفارش شما آمادهٔ تحویل حضوری است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید. این کد را با هیچ‌کس دیگری به اشتراک نگذارید.
+
+مشاهدهٔ سفارش و کد تحویل (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "سفارش شما آمادهٔ تحویل حضوری است",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "82ffcbc685e5b3eb0fc08aa3bd4c7ac30b397a9e9074b1afc682517c8d8bf6a0",
+  "subject": "سفارش شما آمادهٔ تحویل حضوری است",
+  "text": "MONDAPAC
+--------------------------------------------
+
+سفارش شما آمادهٔ تحویل حضوری است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید. این کد را با هیچ‌کس دیگری به اشتراک نگذارید.
+
+مشاهدهٔ سفارش و کد تحویل (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has shipped part of your order.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "Carrier",
+            "value": "Australia Post",
+          },
+        ],
+      },
+    ],
+    "body": "Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Shipped",
+    "marketingFooter": null,
+    "preheader": "A seller has shipped part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "0fb71590cc13cc8032a1cdfd244bf15659dece5a303ade2b67d52c5b4ea3461e",
+  "subject": "Shipped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "شرکت حمل",
+            "value": "Australia Post",
+          },
+        ],
+      },
+    ],
+    "body": "ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "ارسال شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "764db188a406db47f5d6f82f47d9cc4ada985e38b1f980e396733915fd0fb4f3",
+  "subject": "ارسال شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:link in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Track your delivery",
+        "url": "https://t.example/x",
+      },
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has shipped part of your order.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "Carrier",
+            "value": "Australia Post",
+          },
+        ],
+      },
+    ],
+    "body": "Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Track your delivery: https://t.example/x
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Shipped",
+    "marketingFooter": null,
+    "preheader": "A seller has shipped part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "1d4d981b84766eace04d48d49105d196130c877545da1f101c4e7b441e3c60fa",
+  "subject": "Shipped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Track your delivery: https://t.example/x
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:link in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "پیگیری مرسوله",
+        "url": "https://t.example/x",
+      },
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "شرکت حمل",
+            "value": "Australia Post",
+          },
+        ],
+      },
+    ],
+    "body": "ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+پیگیری مرسوله: https://t.example/x
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "ارسال شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "c88b170f46594e130de627d6de4c689c293362984485ceade641fdf6cc36c32f",
+  "subject": "ارسال شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+پیگیری مرسوله: https://t.example/x
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:number in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has shipped part of your order.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "Carrier",
+            "value": "Australia Post",
+          },
+          {
+            "label": "Tracking number",
+            "value": "AP1",
+          },
+        ],
+      },
+    ],
+    "body": "Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Tracking number: AP1
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Shipped",
+    "marketingFooter": null,
+    "preheader": "A seller has shipped part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "ef75ad3485d63369229cd7df55e25918c3d2933454b979a6ad9b9505bbe585d3",
+  "subject": "Shipped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Tracking number: AP1
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:number in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "شرکت حمل",
+            "value": "Australia Post",
+          },
+          {
+            "label": "شمارهٔ رهگیری",
+            "value": "AP1",
+          },
+        ],
+      },
+    ],
+    "body": "ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+شمارهٔ رهگیری: AP1
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "ارسال شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "6835c219ca6505d1f262468ead8c846f856e5e5cb1b7922898a797b53aa7114d",
+  "subject": "ارسال شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+شمارهٔ رهگیری: AP1
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:number-and-link in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Track your delivery",
+        "url": "https://t.example/x",
+      },
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has shipped part of your order.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "Carrier",
+            "value": "Australia Post",
+          },
+          {
+            "label": "Tracking number",
+            "value": "AP1",
+          },
+        ],
+      },
+    ],
+    "body": "Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Tracking number: AP1
+Track your delivery: https://t.example/x
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Shipped",
+    "marketingFooter": null,
+    "preheader": "A seller has shipped part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "41bd433758337ab9bba6b862a0560d29c4f2fbb64a421f339aa67748f1c13c39",
+  "subject": "Shipped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Shipped
+
+Good news: a seller has shipped part of your order.
+
+Order reference: MP-24F7-K9Q2
+Carrier: Australia Post
+Tracking number: AP1
+Track your delivery: https://t.example/x
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-shipped:number-and-link in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "پیگیری مرسوله",
+        "url": "https://t.example/x",
+      },
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+          {
+            "label": "شرکت حمل",
+            "value": "Australia Post",
+          },
+          {
+            "label": "شمارهٔ رهگیری",
+            "value": "AP1",
+          },
+        ],
+      },
+    ],
+    "body": "ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+شمارهٔ رهگیری: AP1
+پیگیری مرسوله: https://t.example/x
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "ارسال شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "971c691e9db76bca00a0868e11732bed7b36d627d1b50158e194d3d6cadbcd59",
+  "subject": "ارسال شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+ارسال شد
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را ارسال کرده است.
+
+مرجع سفارش: MP-24F7-K9Q2
+شرکت حمل: Australia Post
+شمارهٔ رهگیری: AP1
+پیگیری مرسوله: https://t.example/x
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:acceptance-expired in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Sorry: a seller did not answer in time, so its part of your order was cancelled.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded in full",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If your order has other sellers, their parts go on as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "Part of your order was cancelled
+
+Sorry: a seller did not answer in time, so its part of your order was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "Part of your order was cancelled",
+    "marketingFooter": null,
+    "preheader": "A seller did not answer in time, so its part of your order was cancelled.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "7510ab7a706a2260a926b4ba58240297ed01539376fc01b834b2bb4232bc3de2",
+  "subject": "Part of your order was cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Part of your order was cancelled
+
+Sorry: a seller did not answer in time, so its part of your order was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:acceptance-expired in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "متأسفیم: یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده (کامل)",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
+        "tone": "info",
+      },
+    ],
+    "body": "بخشی از سفارش شما لغو شد
+
+متأسفیم: یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بخشی از سفارش شما لغو شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "21b6419c16e71ff27f1778cff8c7635d7684d7a9c31d1c22a43ab16b83571a72",
+  "subject": "بخشی از سفارش شما لغو شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بخشی از سفارش شما لغو شد
+
+متأسفیم: یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:customer-cancelled in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "As you asked, that part of your order was cancelled.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded in full",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If your order has other sellers, their parts go on as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "You cancelled part of your order
+
+As you asked, that part of your order was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "You cancelled part of your order",
+    "marketingFooter": null,
+    "preheader": "As you asked, that part of your order was cancelled.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "8ad0ba402749fe53afb78dbab9865f9634bbce2a332d813269f0e499164939c2",
+  "subject": "You cancelled part of your order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You cancelled part of your order
+
+As you asked, that part of your order was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:customer-cancelled in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "طبق درخواست شما، آن بخش از سفارشتان لغو شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده (کامل)",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
+        "tone": "info",
+      },
+    ],
+    "body": "بخشی از سفارش خود را لغو کردید
+
+طبق درخواست شما، آن بخش از سفارشتان لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بخشی از سفارش خود را لغو کردید",
+    "marketingFooter": null,
+    "preheader": "طبق درخواست شما، آن بخش از سفارشتان لغو شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "6b87dac4b8dca7749f1f774fb73f385ab34d92e2b5e45697d5e371b28e610fd0",
+  "subject": "بخشی از سفارش خود را لغو کردید",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بخشی از سفارش خود را لغو کردید
+
+طبق درخواست شما، آن بخش از سفارشتان لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:damaged in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We have refunded part of your order. Reason: an item was damaged.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+    ],
+    "body": "Your refund
+
+We have refunded part of your order. Reason: an item was damaged.
+
+Order reference: MP-24F7-K9Q2
+Refunded: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "Your refund",
+    "marketingFooter": null,
+    "preheader": "We have refunded part of your order.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "593020e5d149d0685b6a264223aaa1cf77c3287279bded3ed5f69dc166cce58e",
+  "subject": "Your refund",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your refund
+
+We have refunded part of your order. Reason: an item was damaged.
+
+Order reference: MP-24F7-K9Q2
+Refunded: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:damaged in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "مبلغ بخشی از سفارش شما را بازپرداخت کردیم. دلیل: an item was damaged.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+    ],
+    "body": "بازپرداخت شما
+
+مبلغ بخشی از سفارش شما را بازپرداخت کردیم. دلیل: an item was damaged.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده: $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بازپرداخت شما",
+    "marketingFooter": null,
+    "preheader": "مبلغ بخشی از سفارش شما را بازپرداخت کردیم.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "42fe95caefa622763aa91287690a37be54ce2c31fe08c536c5ddb51700d6db0f",
+  "subject": "بازپرداخت شما",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بازپرداخت شما
+
+مبلغ بخشی از سفارش شما را بازپرداخت کردیم. دلیل: an item was damaged.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده: $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:not-collected in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your pickup order was not collected from the shop in time, so that part was cancelled.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded in full",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If your order has other sellers, their parts go on as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "Part of your order was cancelled
+
+Your pickup order was not collected from the shop in time, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "Part of your order was cancelled",
+    "marketingFooter": null,
+    "preheader": "Your pickup order was not collected from the shop in time, so that part was cancelled.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "39c406ef4d656cb89157a174c9db1b07476aa72bb0783c8ca79440494750678d",
+  "subject": "Part of your order was cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Part of your order was cancelled
+
+Your pickup order was not collected from the shop in time, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:not-collected in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده (کامل)",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
+        "tone": "info",
+      },
+    ],
+    "body": "بخشی از سفارش شما لغو شد
+
+سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بخشی از سفارش شما لغو شد",
+    "marketingFooter": null,
+    "preheader": "سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "ca69f32d02d69c0ef3cb5160d16ad2cd278e14ee2498f24fed6eecc8b4805557",
+  "subject": "بخشی از سفارش شما لغو شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بخشی از سفارش شما لغو شد
+
+سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:not-ready-in-time in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded in full",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If your order has other sellers, their parts go on as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "Part of your order was cancelled
+
+Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "Part of your order was cancelled",
+    "marketingFooter": null,
+    "preheader": "A seller did not get its part of your order ready in time, so that part was cancelled.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "9b669795052764a043dfd9f6da90f29f407246380f022e4f32f4f582c4ecb4cd",
+  "subject": "Part of your order was cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Part of your order was cancelled
+
+Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:not-ready-in-time in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "متأسفیم: یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده (کامل)",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
+        "tone": "info",
+      },
+    ],
+    "body": "بخشی از سفارش شما لغو شد
+
+متأسفیم: یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "بخشی از سفارش شما لغو شد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "d5fc14c552f48241a9279c896351528c60a1cb4451f70ed1c57aa27581a5b9b8",
+  "subject": "بخشی از سفارش شما لغو شد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+بخشی از سفارش شما لغو شد
+
+متأسفیم: یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:seller-rejected in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Sorry: a seller could not fill part of your order, so that part was cancelled.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "Refunded in full",
+        "notes": [
+          "The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "If your order has other sellers, their parts go on as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "A seller could not take part of your order
+
+Sorry: a seller could not fill part of your order, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "A seller could not take part of your order",
+    "marketingFooter": null,
+    "preheader": "A seller could not fill part of your order, so that part was cancelled.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "ec1cf2789994f50dc4c1e8c3c7af2e2b2b2a58d6aafd878d97116312664bd368",
+  "subject": "A seller could not take part of your order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+A seller could not take part of your order
+
+Sorry: a seller could not fill part of your order, so that part was cancelled.
+
+Order reference: MP-24F7-K9Q2
+Refunded in full: $1,234.56
+
+The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.
+
+View your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`refund:seller-rejected in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "amount": "$1,234.56",
+        "kind": "amount",
+        "label": "مبلغ بازپرداخت‌شده (کامل)",
+        "notes": [
+          "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
+        "tone": "info",
+      },
+    ],
+    "body": "فروشنده نتوانست بخشی از سفارش شما را بپذیرد
+
+متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "refund",
+    "footerLine": null,
+    "heading": "فروشنده نتوانست بخشی از سفارش شما را بپذیرد",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "71c30e8261da9d36244237d728bd84b0de3ff2de65ddb08d18015fc3e0293a5e",
+  "subject": "فروشنده نتوانست بخشی از سفارش شما را بپذیرد",
+  "text": "MONDAPAC
+--------------------------------------------
+
+فروشنده نتوانست بخشی از سفارش شما را بپذیرد
+
+متأسفیم: یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.
+
+مرجع سفارش: MP-24F7-K9Q2
+مبلغ بازپرداخت‌شده (کامل): $1,234.56
+
+مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد. اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.
+
+مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`review-request-first in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Review your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/reviews",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your order was delivered a couple of days ago. We hope everything arrived well.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Rate the seller and review what you bought. It takes a minute and helps other shoppers choose.",
+      },
+    ],
+    "body": "Tell us how it went
+
+Your order was delivered a couple of days ago. We hope everything arrived well.
+Rate the seller and review what you bought. It takes a minute and helps other shoppers choose.
+
+Review your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/reviews",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Tell us how it went",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Your order was delivered a couple of days ago.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "2ced02a432d766d2a1e264a87a76a1a2a86b4f5cbe5297c8da2fc083415282ae",
+  "subject": "How was your order?",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Tell us how it went
+
+Your order was delivered a couple of days ago. We hope everything arrived well.
+Rate the seller and review what you bought. It takes a minute and helps other shoppers choose.
+
+Review your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/reviews
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`review-request-first in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "ثبت نظر دربارهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/reviews",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سفارش شما چند روز پیش تحویل داده شد. امیدواریم همه‌چیز سالم رسیده باشد.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "به فروشنده امتیاز دهید و دربارهٔ خریدتان نظر بنویسید. یک دقیقه طول می‌کشد و به خریداران دیگر کمک می‌کند.",
+      },
+    ],
+    "body": "به ما بگویید چطور بود
+
+سفارش شما چند روز پیش تحویل داده شد. امیدواریم همه‌چیز سالم رسیده باشد.
+به فروشنده امتیاز دهید و دربارهٔ خریدتان نظر بنویسید. یک دقیقه طول می‌کشد و به خریداران دیگر کمک می‌کند.
+
+ثبت نظر دربارهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/reviews",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به ما بگویید چطور بود",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سفارش شما چند روز پیش تحویل داده شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "abe667b2a388d574f2d907e5b66b26d7cc760c8159f63158fcb30728353eee39",
+  "subject": "سفارش شما چطور بود؟",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به ما بگویید چطور بود
+
+سفارش شما چند روز پیش تحویل داده شد. امیدواریم همه‌چیز سالم رسیده باشد.
+به فروشنده امتیاز دهید و دربارهٔ خریدتان نظر بنویسید. یک دقیقه طول می‌کشد و به خریداران دیگر کمک می‌کند.
+
+ثبت نظر دربارهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/reviews
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`review-request-second in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Review your order",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/reviews",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your order was delivered last week. Your rating and review help other shoppers and the seller.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "This is our last reminder about this order.",
+      },
+    ],
+    "body": "Still time to review your order
+
+Your order was delivered last week. Your rating and review help other shoppers and the seller.
+This is our last reminder about this order.
+
+Review your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/reviews",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Still time to review your order",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Your order was delivered last week.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "9e641c401f2526479232cc2a0d4ef0c3c1d9a222c2d7301500952c0366430d55",
+  "subject": "A quick review of your order?",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Still time to review your order
+
+Your order was delivered last week. Your rating and review help other shoppers and the seller.
+This is our last reminder about this order.
+
+Review your order (you will be asked to sign in):
+https://www.mondapac.com.au/account/reviews
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`review-request-second in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "ثبت نظر دربارهٔ سفارش",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/reviews",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سفارش شما هفتهٔ گذشته تحویل داده شد. امتیاز و نظر شما به خریداران دیگر و فروشنده کمک می‌کند.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "این آخرین یادآوری ما دربارهٔ این سفارش است.",
+      },
+    ],
+    "body": "هنوز فرصت دارید نظر بدهید
+
+سفارش شما هفتهٔ گذشته تحویل داده شد. امتیاز و نظر شما به خریداران دیگر و فروشنده کمک می‌کند.
+این آخرین یادآوری ما دربارهٔ این سفارش است.
+
+ثبت نظر دربارهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/reviews",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "هنوز فرصت دارید نظر بدهید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سفارش شما هفتهٔ گذشته تحویل داده شد.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "a44e100e1ed9ed7b57fa91e20708081d7d04e69c7a16cd0ebafb9263a1991ba0",
+  "subject": "یک نظر کوتاه دربارهٔ سفارش شما؟",
+  "text": "MONDAPAC
+--------------------------------------------
+
+هنوز فرصت دارید نظر بدهید
+
+سفارش شما هفتهٔ گذشته تحویل داده شد. امتیاز و نظر شما به خریداران دیگر و فروشنده کمک می‌کند.
+این آخرین یادآوری ما دربارهٔ این سفارش است.
+
+ثبت نظر دربارهٔ سفارش (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/reviews
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;

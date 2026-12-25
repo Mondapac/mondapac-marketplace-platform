@@ -141,6 +141,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   });
 
   const mail = (accountId: Id<'Account'> = ALICE) => ({
+    mail: 'notifications.campaign-email' as const,
     kind: 'news' as const,
     accountId,
     subject: 'New this week',

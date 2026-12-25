@@ -165,7 +165,10 @@ export interface ManifestSources {
   readonly site: unknown;
   /** Flat identity mail texts (`config/locales/en/identity.json`), customer and shared ones kept. */
   readonly identityMail: Readonly<Record<string, string>>;
-  /** Buyer-facing order and cart mail templates: key `notifications.<id>.subject|body`. */
+  /**
+   * Buyer-facing mails of `notifications`: one key per typed part (`notifications.<id>.<part>`), and
+   * `notifications.<id>.subject|body` for a mail without parts.
+   */
   readonly notifications: ReadonlyMap<string, string>;
   /** Nested messages of each panel (`apps/admin|seller/messages/en.json`); they may hold lists. */
   readonly panels: Readonly<Record<Panel, unknown>>;

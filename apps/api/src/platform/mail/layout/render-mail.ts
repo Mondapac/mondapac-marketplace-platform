@@ -124,7 +124,7 @@ function blockHtml(block: MailBlock): string {
       return row(
         '12px 32px 4px',
         `<table role="presentation" width="100%" style="background:${C.subtle};border-radius:12px;"><tr><td style="padding:14px 18px 6px;">\n` +
-          `<p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:700;color:${C.muted};text-transform:uppercase;letter-spacing:1px;">Items</p>\n` +
+          `<p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:700;color:${C.muted};text-transform:uppercase;letter-spacing:1px;">${e(block.label ?? 'Items')}</p>\n` +
           `<table role="presentation" width="100%">${rows}</table></td></tr></table>`,
       );
     }

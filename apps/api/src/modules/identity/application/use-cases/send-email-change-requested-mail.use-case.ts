@@ -84,6 +84,7 @@ export class SendEmailChangeRequestedMail extends UseCase<
         changedAt: input.occurredAt,
       });
       await this.deps.transport.send({
+        mail: composed.mail,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
         subject: composed.subject,

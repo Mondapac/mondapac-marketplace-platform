@@ -7,7 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { buildManifest, type Manifest } from '@mondapac/translation-kit';
+import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -34,6 +34,7 @@ import { ReadReviewedPageKeys } from './use-cases/read-reviewed-page-keys.use-ca
 import { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { JUDGE_PAGE_TEXTS, TAKE_BACK_TEXTS } from './claim-rejudge-flow';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
+import type { KeyMove } from './ports/translation-manifest-source';
 import type { TranslationRecord } from './ports/translation.repository';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './use-cases/view-translation-coverage.use-case';
@@ -168,6 +169,28 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     ok(await sync());
   });
 
+  /** A text that went live before the claim words found the claim in it. */
+  const storeLive = (language: string, key: string, text: string, extra = {}) => {
+    const rows = store.rows.get(market.marketId) ?? new Map<string, TranslationRecord>();
+    store.rows.set(market.marketId, rows);
+    rows.set(`${language}\u0000${key}`, {
+      id: id<'Translation'>(0x500 + rows.size),
+      language,
+      key,
+      text,
+      status: 'reviewed',
+      englishFingerprint: manifest.keys.find((entry) => entry.key === key)?.fingerprint ?? '',
+      sensitive: false,
+      version: 1,
+      authorAccountId: ADMIN,
+      ai: null,
+      approvedByAccountId: null,
+      createdAt: T0,
+      updatedAt: T0,
+      ...extra,
+    });
+  };
+
   describe('key sync (the release step)', () => {
     it('adds every key of the manifest and records the release', async () => {
       expect((await store.keys(market)).map((k) => k.key)).toEqual([
@@ -226,28 +249,143 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     });
   });
 
-  describe('claim words of the stored texts (judged again after every key sync)', () => {
-    /** A text that went live before the claim words found the claim in it. */
-    const storeLive = (language: string, key: string, text: string, extra = {}) => {
-      const rows = store.rows.get(market.marketId) ?? new Map<string, TranslationRecord>();
-      store.rows.set(market.marketId, rows);
-      rows.set(`${language}\u0000${key}`, {
-        id: id<'Translation'>(0x500 + rows.size),
-        language,
-        key,
-        text,
-        status: 'reviewed',
-        englishFingerprint: manifest.keys.find((entry) => entry.key === key)?.fingerprint ?? '',
-        sensitive: false,
-        version: 1,
-        authorAccountId: ADMIN,
-        ai: null,
-        approvedByAccountId: null,
-        createdAt: T0,
-        updatedAt: T0,
-        ...extra,
-      });
+  describe('a text cut into several (carried over once, email texts plan PR 0.1)', () => {
+    const OLD = 'Shipped\n\nYour halal order is on its way.';
+    const move: KeyMove = {
+      from: 'mail.body',
+      fingerprint: fingerprintOf(OLD),
+      into: ['mail.heading', 'mail.opening', 'mail.note'],
+      split: (text) => {
+        const own = text.split('\n\n');
+        return own.length === 2
+          ? new Map([
+              ['mail.heading', own[0]!],
+              ['mail.opening', own[1]!],
+            ])
+          : null;
+      },
     };
+    const PARTS = { heading: 'Shipped', opening: 'Your halal order is on its way.', note: 'Bye' };
+    const cut = (release = 102) => {
+      manifest = manifestOf(release, { ...SITE, mail: PARTS });
+      deps = { ...deps, manifest: { current: () => manifest, moves: () => [move] } };
+    };
+    const BODY = 'ارسال شد\n\nسفارش حلال شما در راه است.';
+    const translate = (text = BODY) =>
+      save({ language: 'fa', key: 'mail.body', text, expectedVersion: 0 });
+    const piece = (name: string) => store.find(market, 'fa', `mail.${name}`);
+    const revisionsOf = (key: string) =>
+      store.revisions
+        .filter((revision) => revision.key === key)
+        .map(({ action, status, changedBy, ai }) => ({ action, status, changedBy, ai }));
+
+    beforeEach(async () => {
+      manifest = manifestOf(101, { ...SITE, mail: { body: OLD } });
+      ok(await sync());
+    });
+
+    it('keeps the status, the author and the approver of every piece', async () => {
+      ok(await translate());
+      ok(await approve({ language: 'fa', key: 'mail.body', expectedVersion: 1 }));
+      const old = (await store.find(market, 'fa', 'mail.body'))!;
+      clock.advance(Temporal.Duration.from({ hours: 5 }));
+      cut();
+      expect(ok(await sync())).toMatchObject({ outcome: 'synced', obsolete: 1, carried: 2 });
+      for (const [name, text] of [
+        ['heading', 'ارسال شد'],
+        ['opening', 'سفارش حلال شما در راه است.'],
+      ] as const) {
+        expect(await piece(name)).toMatchObject({
+          text,
+          status: 'reviewed',
+          version: 2,
+          authorAccountId: ADMIN,
+          approvedByAccountId: OTHER,
+          englishFingerprint: fingerprintOf(PARTS[name]),
+          updatedAt: old.updatedAt,
+        });
+        expect(revisionsOf(`mail.${name}`)).toEqual([
+          { action: 'save', status: 'needs-approval', changedBy: ADMIN, ai: null },
+          { action: 'approve', status: 'reviewed', changedBy: OTHER, ai: null },
+        ]);
+      }
+      expect(await piece('note')).toBeNull();
+      expect((await store.find(market, 'fa', 'mail.body'))?.status).toBe('obsolete');
+    });
+
+    it('keeps a text that waits waiting', async () => {
+      ok(await translate());
+      cut();
+      ok(await sync());
+      expect((await piece('opening'))?.status).toBe('needs-approval');
+      expect((await piece('heading'))?.status).toBe('needs-approval');
+    });
+
+    it("keeps an AI text an AI draft with the model's mark, also when a person approved it", async () => {
+      const ai = { model: 'm', run: 'r', doubts: [], note: null };
+      storeLive('fa', 'mail.body', BODY, { authorAccountId: null, ai, status: 'draft' });
+      storeLive('ar', 'mail.body', 'تم الشحن\n\nطلبك الحلال في الطريق.', {
+        authorAccountId: null,
+        ai,
+        approvedByAccountId: OTHER,
+      });
+      cut();
+      ok(await sync());
+      expect(await piece('opening')).toMatchObject({ status: 'draft', ai, authorAccountId: null });
+      expect(await store.find(market, 'ar', 'mail.opening')).toMatchObject({
+        status: 'reviewed',
+        ai,
+        authorAccountId: null,
+        approvedByAccountId: OTHER,
+      });
+      expect(revisionsOf('mail.opening')).toEqual([
+        { action: 'save', status: 'draft', changedBy: null, ai },
+        { action: 'save', status: 'draft', changedBy: null, ai },
+        { action: 'approve', status: 'reviewed', changedBy: OTHER, ai: null },
+      ]);
+    });
+
+    it('raises nothing: a live piece that would now need an approval stays Missing', async () => {
+      // Live without an approver, as a text saved before its words counted as a claim.
+      storeLive('fa', 'mail.body', BODY);
+      cut();
+      expect(ok(await sync())).toMatchObject({ carried: 1 });
+      expect(await piece('heading')).toMatchObject({ status: 'reviewed', version: 1 });
+      expect(await piece('opening')).toBeNull();
+    });
+
+    it('leaves every part Missing when the paragraphs are not one to one', async () => {
+      ok(await translate('ارسال شد. سفارش حلال شما در راه است.'));
+      cut();
+      expect(ok(await sync())).toMatchObject({ obsolete: 1, carried: 0 });
+      expect(await piece('heading')).toBeNull();
+      expect(await piece('opening')).toBeNull();
+    });
+
+    it('carries nothing from other English than the one that was cut', async () => {
+      ok(await translate());
+      manifest = manifestOf(102, { ...SITE, mail: { body: 'Sent\n\nYour halal order left.' } });
+      ok(await sync());
+      cut(103);
+      expect(ok(await sync())).toMatchObject({ carried: 0 });
+      expect(await piece('heading')).toBeNull();
+    });
+
+    it('does it once: a later release and a repeated run change nothing', async () => {
+      ok(await translate());
+      cut();
+      ok(await sync());
+      ok(
+        await save({ language: 'fa', key: 'mail.heading', text: 'فرستاده شد', expectedVersion: 1 }),
+      );
+      expect(ok(await sync())).toMatchObject({ outcome: 'up-to-date' });
+      cut(103);
+      expect(ok(await sync())).toMatchObject({ outcome: 'synced', carried: 0 });
+      expect((await piece('heading'))?.text).toBe('فرستاده شد');
+    });
+  });
+
+  describe('claim words of the stored texts (judged again after every key sync)', () => {
     const judgedRelease = async () => (await store.syncState(market)).claimsJudged;
 
     it('takes a claim back from buyers, with a history row and an audit row', async () => {
