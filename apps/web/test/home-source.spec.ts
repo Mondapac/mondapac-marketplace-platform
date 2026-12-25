@@ -596,20 +596,20 @@ describe('home source: sellers near you', () => {
         id: 'kedron-halal',
         name: 'Kedron halal butchers',
         initials: 'KH',
-        minimumOrder: 'A$40 minimum order',
+        minimumOrder: { amount: 4000, currency: 'AUD' },
       },
       {
         id: 'nz-bakery',
         name: 'Ponsonby Bakery',
         initials: 'PB',
-        minimumOrder: 'No minimum order',
+        minimumOrder: null,
       },
       // A minimum that cannot be told shows no line, never "No minimum order".
       { id: 'no-minimum-told', name: 'Inala Spice House', initials: 'IS' },
     ]);
   });
 
-  it('formats a minimum in its own currency', () => {
+  it('keeps a minimum in its own currency', () => {
     const [store] = storesOf({
       items: [
         {
@@ -619,7 +619,7 @@ describe('home source: sellers near you', () => {
         },
       ],
     });
-    expect(store?.minimumOrder).toBe('NZ$25 minimum order');
+    expect(store?.minimumOrder).toEqual({ amount: 2500, currency: 'NZD' });
   });
 
   it("carries a store's logo from this site's own address, and none when it is missing or odd", () => {

@@ -8,17 +8,23 @@ import {
   unguardCell,
   type FileRefusal,
 } from '@mondapac/platform-import';
-import { translatorNote } from '@mondapac/translation-kit';
+import { KEY_PATTERN, translatorNote } from '@mondapac/translation-kit';
 import { TranslationsExported, TranslationsImported } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguage } from '../domain/supported-languages';
 import {
+  hasNewClaim,
   judgeSave,
-  SITE_KINDS,
+  KEY_KINDS,
+  type KeyKind,
   type SaveProblem,
   type TranslationListStatus,
 } from '../domain/translation';
 import { adminAccountId, type FieldIssue } from './languages-flow';
-import type { TranslationKeyRecord, TranslationRecord } from './ports/translation.repository';
+import type {
+  TranslationFilePart,
+  TranslationKeyRecord,
+  TranslationRecord,
+} from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
 import {
   CATALOGUE_BATCH_WINDOW_MS,
@@ -27,8 +33,9 @@ import {
 } from './translations-flow';
 
 // The translator's XLSX file (ADR-0057 decision 9; language module design 6.1 and 9): the export
-// of one language and the import of the file the translator sends back. The file is a plain table:
-// one sheet named after the language, one row per active key, columns A to H below. The import
+// of one part of a language (where the text is shown, its area) and the import of the file the
+// translator sends back. The file is a plain table: one sheet named after the language, one row per
+// active key, columns A to H below, never more rows than the import reads (5,000). The import
 // reads only the language's sheet, with the shared hardened XLSX parser (zip limits, isolated
 // worker, no formula, no macro), and saves each row through the same checks as a save in the list.
 
@@ -45,6 +52,12 @@ const HEADER_STATUS = 'Status';
 
 /** Rows saved per unit of work: a long file is many short units, never one that holds locks for long. */
 export const IMPORT_UNIT_ROWS = 200;
+/** The rows of one file: what the import reads, so that a file made here can always come back. */
+export const FILE_MAX_ROWS = IMPORT_LIMITS.rows;
+/** Keys looked up in one statement. */
+const KEYS_PER_READ = 500;
+/** The keys of left-out texts that the Read me names; the count is always whole. */
+const READ_ME_KEYS = 20;
 /** The refused rows the answer lists; the count is always whole. */
 export const IMPORT_REPORT_ROWS = 200;
 /** The longest base64 text of a file at the size limit, plus its padding. */
@@ -57,6 +70,15 @@ export type TranslationFileFailure =
   | FileRefusal
   /** The language's sheet lacks a required column or repeats one (`columns` names them). */
   | { readonly code: 'translations.columns-invalid'; readonly columns: readonly string[] };
+
+/** Where a text is shown, in the words of the panel's "Where" filter. */
+const KIND_LABEL: Readonly<Record<KeyKind, string>> = {
+  site: 'Site',
+  email: 'Emails',
+  page: 'Pages',
+  admin: 'Admin panel',
+  seller: 'Seller panel',
+};
 
 const STATUS_LABEL: Readonly<Record<TranslationListStatus, string>> = {
   missing: 'Missing',
@@ -87,6 +109,69 @@ function languageOf(
 
 export interface ExportTranslationsInput {
   readonly language?: unknown;
+  /** Where the texts are shown; every kind when left out. */
+  readonly kind?: unknown;
+  /** One area; every area when left out. */
+  readonly area?: unknown;
+  /** Which file, from 1, when the choice holds more than {@link FILE_MAX_ROWS} texts. */
+  readonly part?: unknown;
+}
+
+export type ExportTranslationsFailure =
+  | TranslationsFailure
+  /** The choice does not fit in one file and no `part` was named. */
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total: number };
+
+interface FileChoice {
+  readonly kind: KeyKind | null;
+  readonly area: string | null;
+  readonly part: number | null;
+}
+
+function choiceOf(input: ExportTranslationsInput, fields: FieldIssue[]): FileChoice {
+  const kind = KEY_KINDS.find((each) => each === input?.kind) ?? null;
+  if (input?.kind !== undefined && kind === null) fields.push({ path: 'kind', code: 'value' });
+  const area = typeof input?.area === 'string' && input.area !== '' ? input.area : null;
+  if (input?.area !== undefined && (area === null || area.length > 200)) {
+    fields.push({ path: 'area', code: 'value' });
+  }
+  const part =
+    typeof input?.part === 'number' && Number.isInteger(input.part) && input.part >= 1
+      ? input.part
+      : null;
+  if (input?.part !== undefined && (part === null || part > 1000)) {
+    fields.push({ path: 'part', code: 'value' });
+  }
+  return { kind, area, part };
+}
+
+/** The parts a file can be asked for, and the most texts one file holds. */
+export interface TranslationFileParts {
+  readonly maxRows: number;
+  readonly parts: readonly TranslationFilePart[];
+}
+
+/**
+ * `languages.list-translation-file-parts`: how many active texts each kind and area holds, so the
+ * panel can offer the parts of a translator's file before it is made. Needs
+ * `languages.translation.edit`.
+ */
+export async function listTranslationFileParts(
+  deps: TranslationsDependencies,
+  context: CallContext,
+): Promise<Result<TranslationFileParts, TranslationsFailure>> {
+  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const read = await deps.unitOfWork.run<readonly TranslationFilePart[], TranslationsFailure>(
+    context.market,
+    async () => ok(await deps.translations.fileParts(context.market)),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const order = (part: TranslationFilePart) => KEY_KINDS.indexOf(part.kind);
+  const parts = [...read.value].sort(
+    (a, b) => order(a) - order(b) || ((a.area ?? '') < (b.area ?? '') ? -1 : 1),
+  );
+  return ok({ maxRows: FILE_MAX_ROWS, parts });
 }
 
 export interface TranslationFile {
@@ -102,54 +187,85 @@ function readMeLines(
   marketId: string,
   at: Temporal.Instant,
   release: number | null,
+  content: { readonly holds: string; readonly tooLong: readonly string[] },
 ): readonly string[] {
   return [
-    `Mondapac buyer site — text for translation (${language.englishName})`,
+    `Mondapac — text for translation (${language.englishName})`,
     `Market ${marketId} · exported ${dateOf(at)} (UTC)${release === null ? '' : ` · release ${release}`}`,
+    content.holds,
+    ...(content.tooLong.length === 0
+      ? []
+      : [
+          `Left out, because a cell cannot hold them (translate them in the panel): ${content.tooLong.length}. ${content.tooLong.slice(0, READ_ME_KEYS).join(', ')}${content.tooLong.length > READ_ME_KEYS ? ', …' : ''}`,
+        ]),
     `Write the translation in column F (${language.englishName}). Do not change the other columns. Leave a row empty if unsure: an empty row is skipped.`,
+    `A text that is already in column F and stays there counts as checked by you when the file comes back. Empty the cell if you did not check it.`,
     'Keep everything in {curly braces} exactly as it is. Keep <tag>…</tag> pairs around the matching words.',
     `Plural rows ({count, plural, …}): write every plural form your language needs (${language.pluralCategories.join(', ')}).`,
     'Use Latin digits 0–9. Brand and product names stay in English.',
     'Column G (fingerprint) lets the platform refuse a row if the English changed after this file was made.',
     'Column H shows the status of the text when the file was made. It is information only and is ignored when the file is imported.',
-    'A text with a claim word (a certification, an allergen or a dietary claim) and the legal pages need a second person to approve them after the import.',
+    'A text with a claim word (a certification, an allergen or a dietary claim) and the legal pages need a second person to approve them after the import. So do the panel texts about money, certificates, declarations and deleting.',
   ];
 }
 
+/** A text the import would refuse the whole file for: a cell holds at most this many characters. */
+const fitsCell = (text: string): boolean => guardCell(text).length <= IMPORT_LIMITS.cellChars;
+
 /**
- * `languages.export-translations`: the translator's file of one language: every active key with
- * its English, a note for the translator, the text written so far and the fingerprint of the
- * English. Every cell is text, and a text that a spreadsheet would run as a formula is written
- * with a leading quote that the import takes off (design 9). Needs `languages.translation.edit`.
+ * `languages.export-translations`: a translator's file of one language: the active keys of the
+ * chosen kind and area (all of them when none is named) with their English, a note for the
+ * translator, the text written so far and the fingerprint of the English. A file holds at most
+ * {@link FILE_MAX_ROWS} rows; a larger choice needs `part`. A text too long for a cell is left out
+ * and named in the Read me. Every cell is text, and a text that a spreadsheet would run as a
+ * formula is written with a leading quote that the import takes off (design 9). Needs
+ * `languages.translation.edit`.
  */
 export async function exportTranslations(
   deps: TranslationsDependencies,
   context: CallContext,
   input: ExportTranslationsInput,
-): Promise<Result<TranslationFile, TranslationsFailure>> {
+): Promise<Result<TranslationFile, ExportTranslationsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const language = languageOf(deps, context, input?.language, fields);
-  if (language === null) return err({ code: 'validation.failed', fields });
+  const choice = choiceOf(input, fields);
+  if (language === null || fields.length > 0) return err({ code: 'validation.failed', fields });
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
     {
       readonly rows: readonly (readonly string[])[];
+      readonly tooLong: readonly string[];
+      readonly files: number;
       readonly release: number | null;
     },
-    TranslationsFailure
+    ExportTranslationsFailure
   >(context.market, async () => {
     const added = await deps.languages.find(context.market, language.code);
     if (added === null) return err({ code: 'languages.not-found' });
-    const [keys, texts, recorded] = await Promise.all([
-      deps.translations.keys(context.market, SITE_KINDS),
-      deps.translations.ofLanguage(context.market, language.code, SITE_KINDS),
+    const offset = ((choice.part ?? 1) - 1) * FILE_MAX_ROWS;
+    const [found, recorded] = await Promise.all([
+      deps.translations.fileRows(context.market, {
+        language: language.code,
+        kind: choice.kind,
+        area: choice.area,
+        offset,
+        limit: FILE_MAX_ROWS,
+      }),
       deps.translations.recordedRelease(context.market),
     ]);
-    const byKey = new Map(texts.map((row) => [row.key, row]));
-    const active = keys.filter((key) => key.state === 'active').sort(byKeyName);
+    if (choice.part === null && found.total > FILE_MAX_ROWS) {
+      return err({ code: 'batch.too-large', max: FILE_MAX_ROWS, total: found.total });
+    }
+    if (found.total === 0 && choice.area !== null) {
+      return err({ code: 'validation.failed', fields: [{ path: 'area', code: 'value' }] });
+    }
+    const files = Math.max(1, Math.ceil(found.total / FILE_MAX_ROWS));
+    if (choice.part !== null && choice.part > files) {
+      return err({ code: 'validation.failed', fields: [{ path: 'part', code: 'value' }] });
+    }
     const rows: string[][] = [
       [
         HEADER_NUMBER,
@@ -162,47 +278,68 @@ export async function exportTranslations(
         HEADER_STATUS,
       ],
     ];
-    active.forEach((key, index) => {
-      const row = byKey.get(key.key);
+    const tooLong: string[] = [];
+    for (const { key, translation } of found.rows) {
+      const text =
+        translation === null || translation.status === 'obsolete' ? '' : translation.text;
+      if (!fitsCell(key.english) || !fitsCell(text)) {
+        tooLong.push(key.key);
+        continue;
+      }
       rows.push([
-        String(index + 1),
+        String(rows.length),
         key.kind,
         key.key,
         guardCell(key.english),
         guardCell(translatorNote(key.english)),
-        row === undefined || row.status === 'obsolete' ? '' : guardCell(row.text),
+        text === '' ? '' : guardCell(text),
         key.fingerprint,
-        STATUS_LABEL[row === undefined ? 'missing' : row.status],
+        STATUS_LABEL[translation?.status ?? 'missing'],
       ]);
-    });
+    }
     await deps.audit.record(
       context,
       TranslationsExported.entry(added.id, {
-        after: { language: language.code as never, rows: active.length },
+        after: {
+          language: language.code as never,
+          rows: rows.length - 1,
+          kind: choice.kind,
+          oneArea: choice.area !== null,
+          part: choice.part ?? 1,
+        },
       }),
     );
-    return ok({ rows, release: recorded?.release ?? null });
+    return ok({ rows, tooLong, files, release: recorded?.release ?? null });
   });
   if (!result.ok) {
     logOutcome(context, 'export', language.code, result.error.code);
     return result;
   }
+  const { rows, tooLong, files, release } = result.value;
+  const part = choice.part ?? 1;
+  const holds = [
+    `Where: ${choice.kind === null ? 'everywhere' : KIND_LABEL[choice.kind]}`,
+    `Area: ${choice.area ?? 'all'}`,
+    ...(files === 1 ? [] : [`File ${part} of ${files}`]),
+  ].join(' · ');
   const bytes = await deps.workbook.build({
     languageName: language.englishName,
     rightToLeft: language.direction === 'rtl',
-    rows: result.value.rows,
-    readMe: readMeLines(language, context.market.marketId, now, result.value.release),
+    rows,
+    readMe: readMeLines(language, context.market.marketId, now, release, { holds, tooLong }),
   });
   logOutcome(context, 'export', language.code, 'done');
-  return ok({
-    filename: `mondapac-translations-${language.code}-${context.market.marketId}-${dateOf(now)}.xlsx`,
-    bytes,
-    rows: result.value.rows.length - 1,
-  });
+  const name = [
+    'mondapac-translations',
+    language.code,
+    context.market.marketId,
+    ...(choice.kind === null ? [] : [choice.kind]),
+    ...(choice.area === null ? [] : [choice.area.replace(/[^A-Za-z0-9_-]/gu, '')]),
+    ...(files === 1 ? [] : [`${part}of${files}`]),
+    dateOf(now),
+  ];
+  return ok({ filename: `${name.join('-')}.xlsx`, bytes, rows: rows.length - 1 });
 }
-
-const byKeyName = (a: TranslationKeyRecord, b: TranslationKeyRecord): number =>
-  a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 
 // ---- import --------------------------------------------------------------------------------
 
@@ -247,12 +384,24 @@ export interface TranslationImportReport {
   readonly rowsRead: number;
   /** Texts saved as Reviewed: buyers see them. */
   readonly reviewed: number;
-  /** Texts saved as Needs approval (a claim word or a legal page): they wait for a second person. */
+  /** Texts saved as Needs approval (a claim word, a legal page or a sensitive panel text): they wait for a second person. */
   readonly needsApproval: number;
   /** Texts saved as Draft (the import was asked to). */
   readonly drafts: number;
   /** Rows whose text is the one already saved. */
   readonly unchanged: number;
+  /** Of the texts saved: the ones that take the place of another saved text. */
+  readonly replaced: number;
+  /**
+   * Of the texts saved: the ones already there as a Draft, or written for older English, that the
+   * file confirms as they are.
+   */
+  readonly confirmed: number;
+  /**
+   * Of the texts saved: panel texts with a claim word that the English does not have. A warning, as
+   * in the list (ADR-0068); such a text of the site is refused.
+   */
+  readonly newClaims: number;
   /** Rows with no translation written in them. */
   readonly empty: number;
   readonly refused: number;
@@ -300,7 +449,7 @@ interface Pending {
  * the English (the English changed after the file was made), a repeated key or a text the checks
  * refuse is refused and listed; a text equal to the one saved is left alone; every other row is
  * saved as a save in the list would be (Reviewed at once, or Needs approval when it has a claim
- * word or belongs to a legal page, or Draft with `asDraft`). With `dryRun` nothing is written.
+ * word, belongs to a legal page or is a sensitive panel text, or Draft with `asDraft`). With `dryRun` nothing is written.
  * Needs `languages.translation.edit`; refused in an acting-as session. The answer holds counts and
  * the first refused rows with key and reason: never a text.
  */
@@ -355,17 +504,15 @@ async function run(
   options: { readonly asDraft: boolean; readonly dryRun: boolean },
 ): Promise<Result<TranslationImportReport, TranslationFileFailure>> {
   const { market } = context;
-  // The language must be added to the Market, whatever the file holds. The keys are read in the
-  // same read-only unit: a repository is reached only inside a unit of work.
+  // The language must be added to the Market, whatever the file holds.
   const added = await deps.unitOfWork.run<
-    { readonly id: Id<'MarketLanguage'>; readonly keys: readonly TranslationKeyRecord[] },
+    { readonly id: Id<'MarketLanguage'> },
     TranslationsFailure
   >(
     market,
     async () => {
       const row = await deps.languages.find(market, language.code);
-      if (row === null) return err({ code: 'languages.not-found' });
-      return ok({ id: row.id, keys: await deps.translations.keys(market, SITE_KINDS) });
+      return row === null ? err({ code: 'languages.not-found' }) : ok({ id: row.id });
     },
     { readOnly: true },
   );
@@ -378,7 +525,28 @@ async function run(
   const columns = columnsOf(table.value.header, language);
   if (!columns.ok) return columns;
 
-  const keys = new Map(added.value.keys.map((key) => [key.key, key]));
+  // Only the keys the file names are read. A name that no key can have is not looked up.
+  const keyCell = columns.value.key;
+  const named = new Set(
+    table.value.rows
+      .map((row) => (row.cells[keyCell] ?? '').trim())
+      .filter((name) => KEY_PATTERN.test(name)),
+  );
+  const found = await deps.unitOfWork.run<readonly TranslationKeyRecord[], TranslationsFailure>(
+    market,
+    async () => {
+      const names = [...named];
+      const read: TranslationKeyRecord[] = [];
+      for (let from = 0; from < names.length; from += KEYS_PER_READ) {
+        const part = names.slice(from, from + KEYS_PER_READ);
+        read.push(...(await deps.translations.catalogueKeys(market, part)));
+      }
+      return ok(read);
+    },
+    { readOnly: true },
+  );
+  if (!found.ok) return found;
+  const keys = new Map(found.value.map((key) => [key.key, key]));
   const seen = new Set<string>();
   const refusedRows: ImportRefusedRow[] = [];
   const counts = {
@@ -386,6 +554,9 @@ async function run(
     needsApproval: 0,
     drafts: 0,
     unchanged: 0,
+    replaced: 0,
+    confirmed: 0,
+    newClaims: 0,
     empty: 0,
     refused: 0,
   };
@@ -404,7 +575,7 @@ async function run(
   const pending: Pending[] = [];
   for (const row of table.value.rows) {
     rowsRead += 1;
-    const key = (row.cells[columns.value.key] ?? '').trim();
+    const key = (row.cells[keyCell] ?? '').trim();
     const fingerprint = (row.cells[columns.value.fingerprint] ?? '').trim();
     const written = unguardCell(row.cells[columns.value.text] ?? '');
     if (written.trim() === '') {
@@ -441,18 +612,25 @@ async function run(
       async () => {
         const outcomes: ChunkOutcome[] = [];
         let changed = false;
+        // One read for the unit; a text saved after it moves its version, so its row is refused.
+        const texts = await deps.translations.findMany(
+          market,
+          language.code,
+          chunk.map((item) => item.key.key),
+        );
+        const saved = new Map(texts.map((row) => [row.key, row]));
         for (const item of chunk) {
-          const existing = await deps.translations.find(market, language.code, item.key.key);
+          const existing = saved.get(item.key.key) ?? null;
           if (isUnchanged(existing, item, options.asDraft)) {
             outcomes.push({ item, unchanged: true });
             continue;
           }
           if (options.dryRun) {
-            outcomes.push(dryRowOutcome(item, language, options.asDraft));
+            outcomes.push(dryRowOutcome(item, existing, language, options.asDraft));
             continue;
           }
           // A refused or stale row writes nothing, so the rows that passed stay.
-          const saved = await writeText(
+          const written = await writeText(
             deps,
             context,
             adminId,
@@ -467,11 +645,11 @@ async function run(
             },
             now,
           );
-          if (saved.ok) {
+          if (written.ok) {
             changed = true;
-            outcomes.push({ item, status: saved.value.row.status });
-          } else if (saved.error.code === 'translations.rejected') {
-            outcomes.push({ item, refusal: 'rejected', problems: saved.error.problems });
+            outcomes.push({ item, status: written.value.row.status, over: overOf(existing, item) });
+          } else if (written.error.code === 'translations.rejected') {
+            outcomes.push({ item, refusal: 'rejected', problems: written.error.problems });
           } else {
             outcomes.push({ item, refusal: 'conflict' });
           }
@@ -493,7 +671,13 @@ async function run(
           code: outcome.refusal,
           ...(outcome.problems === undefined ? {} : { problems: outcome.problems }),
         });
-      } else tally(outcome.status);
+      } else {
+        tally(outcome.status);
+        if (outcome.over !== null) counts[outcome.over] += 1;
+        const { key, text } = outcome.item;
+        const row = { language: language.code, kind: key.kind, english: key.english, text };
+        if (hasNewClaim(row)) counts.newClaims += 1;
+      }
     }
   }
 
@@ -544,10 +728,21 @@ type ChunkOutcome =
       readonly refusal: ImportRowRefusal;
       readonly problems?: readonly SaveProblem[];
     }
-  | { readonly item: Pending; readonly status: string };
+  | { readonly item: Pending; readonly status: string; readonly over: Over };
+
+/** What a saved row does to the text that was there: nothing there, another text, or the same one. */
+type Over = 'replaced' | 'confirmed' | null;
+
+const overOf = (existing: TranslationRecord | null, item: Pending): Over =>
+  existing === null ? null : existing.text === item.text ? 'confirmed' : 'replaced';
 
 /** What a save would do, without writing: the same checks, the status they would give. */
-function dryRowOutcome(item: Pending, language: SupportedLanguage, asDraft: boolean): ChunkOutcome {
+function dryRowOutcome(
+  item: Pending,
+  existing: TranslationRecord | null,
+  language: SupportedLanguage,
+  asDraft: boolean,
+): ChunkOutcome {
   const judged = judgeSave({
     language: language.code,
     key: item.key.key,
@@ -558,7 +753,7 @@ function dryRowOutcome(item: Pending, language: SupportedLanguage, asDraft: bool
     asDraft,
   });
   return judged.ok
-    ? { item, status: judged.value.status }
+    ? { item, status: judged.value.status, over: overOf(existing, item) }
     : { item, refusal: 'rejected', problems: judged.error };
 }
 

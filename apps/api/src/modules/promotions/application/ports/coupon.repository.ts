@@ -42,6 +42,20 @@ export interface CouponRepository {
     limit: number,
     after: Id<'Coupon'> | null,
   ): Promise<readonly CouponRecord[]>;
+  /**
+   * The customers with an open coupon, not one of a test, whose own end is from `from` until before
+   * `to` or that belongs to one of the promotions; by account id, after `after`.
+   */
+  ownersOfEnding(
+    market: MarketContext,
+    ending: {
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+      readonly promotionIds: readonly Id<'Promotion'>[];
+    },
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly Id<'Account'>[]>;
 }
 
 export const COUPON_REPOSITORY = Symbol('PROMOTIONS_COUPON_REPOSITORY');

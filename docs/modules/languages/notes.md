@@ -316,8 +316,7 @@ text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 p
 - Reworded: the claim check joins words split by spaces, so `یا سلامت` reads as "اسلام", `آن، با تیم` as
   "نباتی", and Arabic `…حل ال…` (`يحل الرمز`, `مراحل الدفع`) as "حلال"; those four draft texts were
   reworded. The false positives stay (FE-20261206-language-claim-join-false-positives).
-- Deferred: the Import and Export items of the Translations header menu in the admin (the API exists, the
-  panel has no button and the BFF does not relay the routes yet): FE-20261206-language-translations-file-menu.
+- The Download and Upload items of the Translations header menu came with translation plan 0.6 (below).
 - Showcase texts (showcases phase 2, 22 Dec 2026): page keys also take the prefix
   `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
 language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
@@ -352,6 +351,29 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
 
+## The buyer site in twelve languages (translation plan 3.1)
+
+- **Fonts** (`apps/web/src/i18n/fonts.ts`, end of `globals.css`): a script font stands first on its page
+  and is held to its own letters by `unicode-range`; Latin letters, digits and prices stay in the brand
+  fonts. It must not stand second: `next/font` puts an Arial stand-in behind each brand font, and Arial
+  has Arabic, Cyrillic and Greek letters, so on a computer with Arial the script font was never used
+  (Persian and Arabic had this fault too). Hindi, Russian and Greek use the panels' files; Chinese,
+  Japanese and Korean the device's own fonts, named per language. None is preloaded.
+- **Numbers and money** (`src/format/number.ts`, `money.ts`): 1,234,567.50 in every language, by
+  `@mondapac/ui/format`; `next.config.ts` brings the same rules to numbers inside translated texts. The
+  site keeps "A$". Do not use `Intl.NumberFormat` or `useFormatter()` for something a buyer reads.
+  Amounts in the emails and in the popup's own English terms use `numberLocale` of the shared kernel.
+  Dates in the identity emails and in the popup terms are always Gregorian with Latin digits.
+- **Line breaks** (end of `globals.css`): Chinese and Japanese break by their strict rules, Korean only
+  between words, and German, Greek and Russian words of ten letters or more are divided by the
+  browser's own rules. A German noun keeps its capital inside a sentence (`lowerInSentence`).
+  A letter-spacing reset for joined scripts leaves drawings (SVG) alone, and Hindi gets taller lines where a
+  card cuts its text.
+- `<html lang>` comes from the registry (`zh-Hans`); the API is still asked with the bare code.
+- **Card fields**: Stripe gets the page's language where it has it, English for Persian and Hindi, and
+  no longer follows the browser's language on an English page.
+- `catalogue-source.ts` keeps two versions of every registry language for each Market in memory.
+
 ## A guest's language (translation plan 3.2)
 
 A guest can choose a language only in the store header's picker, which an admin switches on in Settings >
@@ -365,7 +387,7 @@ there: the picker and the guest's cookie follow the published list. See
   keys with one language's translations, groups, filters, counts every view and returns one page.
   `languages.translation-rows` does the same per key for `GET languages/admin/translations` and
   `.../to-approve`. Coverage and the areas are Prisma `groupBy` reads. No list request loads a
-  whole language. The publish gate and the translator's file still do; plan 1.2 and 0.6 change those files.
+  whole language. The publish gate still does; plan 1.2 changes it.
 - **The rules exist twice on purpose.** `application/testing/translation-list-reference.ts` holds them in
   TypeScript for the in-memory store, and `test/db/languages-translation-list.db-suite.ts` compares the SQL
   with it on random rows of both Markets. Change both sides together.
@@ -376,10 +398,12 @@ there: the picker and the guest's cookie follow the published list. See
   that the code answers now, so a changed `areaOf` needs only the next sync to filter by it.
 - **A new kind of key** needs all of these: `KEY_KINDS` (`domain/translation.ts`; the API's enums follow
   it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
-  the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
+  the admin, the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, four routes: the
+  list, its counts, its export and the translator's file), and `KIND_LABEL` of
+  `application/translations-file-flow.ts` (the compiler asks for it).
   Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
   one stays private until it is added there; `SITE_KINDS` lists those that count as the site (publish
-  gate, coverage, translator file), and the publish gate (`evaluateGate`) checks only `site` and
+  gate, coverage), and the publish gate (`evaluateGate`) checks only `site` and
   `email` texts, so a new kind of the site needs its own check there or a language can be published
   without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
   `packages/translation-kit/src/manifest.ts`, and one that does not must be left out of `planKeySync`,
@@ -428,10 +452,10 @@ there: the picker and the guest's cookie follow the published list. See
   translations hold an item the English does not have, the whole list stays English. Pass only texts
   that may be shown.
 - **Private.** Panel texts are left out by kind of the public catalogue and the staff preview
-  (`CATALOGUE_KINDS`), and of the publish gate, the legal sign-off, the coverage and the translator file
+  (`CATALOGUE_KINDS`), and of the publish gate, the legal sign-off and the coverage
   (`SITE_KINDS`; `keys`, `ofLanguage` and `coverage` take the kinds, so a new caller has to choose). The
   Translations page shows every kind. Its "Site 87% done" is the site alone; the texts left count all
-  kinds. The file of a panel comes with 0.6: until then an import refuses a panel key as `unknown-key`.
+  kinds. The translator file is made for a panel like for any other place (0.6).
 - **Which panel texts need a second person** is a list, not the claim-word rule:
   `domain/panel-sensitive.ts`, with key prefixes for seller declarations, certificate decisions and
   money, and one rule for every text about deleting or removing, so new dialogs are covered by
@@ -454,6 +478,36 @@ there: the picker and the guest's cookie follow the published list. See
   the translator file. A revert commit is not the same: it is a newer release without panel keys, so its sync
   marks them obsolete, and their translations have to be checked again when they return. `down.sql` fails while
   a panel key exists, because no key is ever deleted.
+
+## The translator's file from the panel (translation plan 0.6)
+
+- **Where**: Content > Translations, menu "Translator file": Download (a dialog) and Upload
+  (`/content/translations/import?language=`). Both need `languages.translation.edit`. The list's own
+  Export is another file: it holds what the list shows and cannot be uploaded.
+- **One part at a time.** A file is made for one language and one place (`kind`), for all of its areas or
+  one. `GET languages/admin/translations/file-parts` counts the texts of each part, so the dialog can
+  show them. A part above 5,000 texts (`FILE_MAX_ROWS`, the row limit of every import) is made as
+  several files: `part=2` is the second one, in key order. Without `part` the API refuses it with
+  `batch.too-large` (413). The parts are cut at the time of each download: keys added or removed between
+  two downloads can move a text to the other file, which the counts of the upload then show.
+- **The API loads one part, never a language.** Export reads the part's rows; import looks up only the keys
+  the file names, 500 at a time.
+- **The import's safety is as before**: the fingerprint of the English, 10 MiB, 5,000 rows, no formulas, the
+  ICU and claim checks, and the version of each text. The panel always sends the file twice: a check
+  (`dryRun`) that writes nothing, then the same bytes after the person confirms. Refused rows are listed
+  with their reason (the first 200, also as CSV) and left out; the others can be saved.
+- **Two counts tell what an upload does to texts that are there**: `replaced` (another saved text gives way)
+  and `confirmed` (a Draft, or a text whose English changed, is saved as it stands in the file). An
+  untouched translation in the file therefore counts as checked by the translator; the Read me says so.
+- **A panel is a place too** (`admin`, `seller`), with its own areas. Its texts follow the rules of 0.2: the
+  second person comes from `panel-sensitive.ts`, and a new claim word is saved with a warning, counted as
+  `newClaims`.
+- **An upload is saved in units of rows**, so one that stops (a time-out, a restart) may have saved a part.
+  Uploading the same file again is safe: rows already saved count as no change. Measured on a real stack
+  (PostgreSQL 16, 4 cores): a file of 5,000 rows is made in 0.5 s, checked in 2.3 s and saved in 21 s. A load
+  balancer in front of the panel must wait longer than that (60 s is enough here).
+- **The relay**: the upload has the 14.5 MB cap of the other file uploads and its body is read only for
+  a request with an admin session cookie; the filters of the download are strict (a bad one refuses).
 
 ## Glossaries and draft tools (translation plan 2.1, first part)
 - How AI drafts are made and checked, outside the product: [drafts.md](drafts.md). Code: `draft-checks.ts`,

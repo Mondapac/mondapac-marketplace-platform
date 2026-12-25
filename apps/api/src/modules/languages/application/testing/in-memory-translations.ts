@@ -17,6 +17,8 @@ import type {
   KeySyncState,
   RecordedRelease,
   TranslationChange,
+  TranslationFilePart,
+  TranslationFileQuery,
   TranslationGroupQuery,
   TranslationKeyRecord,
   TranslationRecord,
@@ -308,6 +310,41 @@ export class InMemoryTranslations implements TranslationRepository {
       byLanguage.set(row.language, counts);
     }
     return { activeKeys: active.size, byLanguage };
+  }
+
+  async findMany(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<readonly TranslationRecord[]> {
+    return (await this.ofLanguage(market, language)).filter((row) => keys.includes(row.key));
+  }
+
+  async fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]> {
+    const parts = new Map<string, TranslationFilePart>();
+    for (const key of await this.keys(market)) {
+      if (key.state !== 'active') continue;
+      const { area } = this.withFacts(market, key);
+      const id = `${key.kind}\u0000${String(area)}`;
+      parts.set(id, { kind: key.kind, area, texts: (parts.get(id)?.texts ?? 0) + 1 });
+    }
+    return [...parts.values()];
+  }
+
+  async fileRows(market: MarketContext, query: TranslationFileQuery) {
+    const kept = (await this.keys(market)).filter(
+      (key) =>
+        key.state === 'active' &&
+        (query.kind === null || key.kind === query.kind) &&
+        (query.area === null || this.withFacts(market, key).area === query.area),
+    );
+    const rows = await Promise.all(
+      kept.slice(query.offset, query.offset + query.limit).map(async (key) => ({
+        key,
+        translation: await this.find(market, query.language, key.key),
+      })),
+    );
+    return { rows, total: kept.length };
   }
 
   ofLanguage(

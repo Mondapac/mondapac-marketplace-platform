@@ -2,7 +2,7 @@
 // Every body is read field by field: an answer that does not have the shape is "no answer", never
 // a half-shown review. Pure, for the server page, the browser calls and the tests.
 
-import { intlLocale } from '../i18n/locale.ts';
+import { formatNumber } from '../format/number.ts';
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -614,12 +614,9 @@ export function reviewTargetOf(query: { get(name: string): string | null }): Rev
   return { sellerOrderId, productId, stars: productId === null ? null : stars };
 }
 
-/** The average as the page writes it: one decimal, "4.6", in the language's own separator. */
+/** The average as the page writes it: one decimal, "4.6", the same in every language. */
 export const averageOf = (times100: number, locale = 'en'): string =>
-  new Intl.NumberFormat(intlLocale(locale), {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(times100 / 100);
+  formatNumber(times100 / 100, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** The share of one star row, in whole percent of all reviews. */
 export function shareOf(count: number, total: number): number {

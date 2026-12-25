@@ -4,6 +4,8 @@ import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   AUTHORISATION_CHECK,
   registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
@@ -17,6 +19,12 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { CART_REMINDER_FACADE, CartModule } from '../cart';
 import { CATALOG_FACADE, CATALOG_WORK_QUEUE_FACADE, CatalogModule } from '../catalog';
+import {
+  CUSTOMER_GROUP_AUDIENCE_FACADE,
+  CUSTOMERS_READ_FACADE,
+  CustomersModule,
+} from '../customers';
+import { PROMOTIONS_MESSAGES_FACADE, PromotionsModule } from '../promotions';
 import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import type { Clock } from '@mondapac/shared-kernel';
@@ -43,6 +51,14 @@ import {
 } from './application/ports/marketing-mail-slot.repository';
 import { PurgeMarketingMailSlots } from './application/use-cases/purge-marketing-mail-slots.use-case';
 import { purgeMarketingMailSlotsJob } from './presentation/jobs/purge-marketing-mail-slots.job';
+import { AUTOMATIC_MAIL_REPOSITORY } from './application/ports/automatic-mail.repository';
+import type { AutomaticMailDependencies } from './application/automatic-mail-flow';
+import { SendAutomaticMails } from './application/use-cases/send-automatic-mails.use-case';
+import type { AutomaticMailAdminDependencies } from './application/automatic-mail-switch-flow';
+import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
+import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
+import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
+import { sendAutomaticMailsJob } from './presentation/jobs/send-automatic-mails.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
 import type { CampaignPushDependencies } from './application/campaign-push-flow';
@@ -124,7 +140,7 @@ import { SupportContactFacadeImplementation } from './presentation/support-conta
 import { ViewSupportContactHistory } from './application/use-cases/view-support-contact-history.use-case';
 import { ViewSupportContact } from './application/use-cases/view-support-contact.use-case';
 import { ViewUnsubscribeLink } from './application/use-cases/view-unsubscribe-link.use-case';
-import { NOTIFICATIONS_PERMISSIONS } from './contracts';
+import { NOTIFICATIONS_PERMISSIONS, NOTIFICATIONS_STEP_UP_ACTIONS } from './contracts';
 import { NOTIFICATIONS_AUDIT_ACTIONS } from './domain/audit';
 import { notificationsProviders } from './infrastructure/notifications-providers';
 import { AdminNoticesController } from './presentation/admin-notices.controller';
@@ -280,6 +296,54 @@ const cartReminderProvider: FactoryProvider<SendCartReminders> = {
       ) as unknown as CartReminderDependencies,
     ),
 };
+
+const AUTOMATIC_MAIL_PORTS: readonly [keyof AutomaticMailDependencies, InjectionToken][] = [
+  ...MARKETING_PORTS,
+  ['customers', CUSTOMERS_READ_FACADE],
+  ['audience', CUSTOMER_GROUP_AUDIENCE_FACADE],
+  ['promotions', PROMOTIONS_MESSAGES_FACADE],
+  ['mails', AUTOMATIC_MAIL_REPOSITORY],
+];
+
+/** The automatic emails (marketing plan PR 5.4): the marketing ports plus who they are due for. */
+const automaticMailProvider: FactoryProvider<SendAutomaticMails> = {
+  provide: SendAutomaticMails,
+  inject: [USE_CASE_GATE, ...AUTOMATIC_MAIL_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendAutomaticMails(
+      gate,
+      Object.fromEntries(
+        AUTOMATIC_MAIL_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as AutomaticMailDependencies,
+    ),
+};
+
+const AUTOMATIC_MAIL_ADMIN_PORTS: readonly [
+  keyof AutomaticMailAdminDependencies,
+  InjectionToken,
+][] = [
+  ...PORTS,
+  ['mails', AUTOMATIC_MAIL_REPOSITORY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['sender', MAIL_SENDER_IDENTITY],
+];
+
+/** The admin page of the automatic emails: the switches, the counts and the audit. */
+function automaticMailAdminProvider<U>(
+  type: new (gate: UseCaseGate, deps: AutomaticMailAdminDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...AUTOMATIC_MAIL_ADMIN_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          AUTOMATIC_MAIL_ADMIN_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AutomaticMailAdminDependencies,
+      ),
+  };
+}
 
 const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, InjectionToken][] = [
   ...MARKETING_PORTS,
@@ -527,6 +591,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * unsubscribe link; since marketing PR 5.3 also quiet hours, an identified sender and two mails a
  * week) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
+ * Marketing PR 5.4: the welcome, coupon-ending and win-back emails (`notifications.automatic-mails`).
  * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
  * deadline, per device and only while the member may see orders; the admins are alerted when a push
  * service refuses our key or does not answer.
@@ -540,11 +605,14 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     LegalModule,
     MarketingModule,
     CartModule,
+    CustomersModule,
+    PromotionsModule,
     SellersModule,
     SettingsModule,
     ReviewsModule,
   ],
   controllers: [
+    AdminAutomaticMailsController,
     AdminNoticesController,
     AdminSupportContactController,
     CustomerNoticesController,
@@ -562,6 +630,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     changeTrailProvider(),
     registerAuditActions('notifications', NOTIFICATIONS_AUDIT_ACTIONS),
     registerPermissions('notifications', NOTIFICATIONS_PERMISSIONS),
+    registerStepUpActions('notifications', NOTIFICATIONS_STEP_UP_ACTIONS),
     ...notificationsProviders,
     ...[
       SetSupportContact,
@@ -641,6 +710,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       },
     },
     cartReminderProvider,
+    automaticMailProvider,
+    automaticMailAdminProvider(ViewAutomaticMails),
+    automaticMailAdminProvider(SwitchAutomaticMail),
     {
       provide: PurgeMarketingMailSlots,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKETING_MAIL_SLOT_REPOSITORY, CLOCK],
@@ -791,6 +863,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         PurgeExpiredPushDevices,
         RaisePushDeliveryAlert,
         PurgeMarketingMailSlots,
+        SendAutomaticMails,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -801,6 +874,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         purgePush: PurgeExpiredPushDevices,
         pushDeliveryAlert: RaisePushDeliveryAlert,
         purgeMarketingSlots: PurgeMarketingMailSlots,
+        automaticMails: SendAutomaticMails,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -810,6 +884,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         purgeExpiredPushDevicesJob(purgePush),
         raisePushDeliveryAlertJob(pushDeliveryAlert),
         purgeMarketingMailSlotsJob(purgeMarketingSlots),
+        sendAutomaticMailsJob(automaticMails),
       ],
     ),
     {

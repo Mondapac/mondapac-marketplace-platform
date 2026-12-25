@@ -795,6 +795,9 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       );
       expect(mailAmount(money(7n, 'AUD'), 'en-AU')).toContain('0.07');
       expect(mailAmount(money(1500n, 'JPY'), 'en-AU')).toMatch(/1,500$/);
+      // The same marks whatever language a Market opens with.
+      expect(mailAmount(money(123456750n, 'AUD'), 'de-AU')).toBe('$1,234,567.50');
+      expect(mailAmount(money(123456750n, 'EUR'), 'de-DE')).toBe('€1,234,567.50');
     });
 
     it('is for the system actor only', async () => {

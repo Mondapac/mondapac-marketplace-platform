@@ -33,6 +33,9 @@ short sign (`$`, not `A$`).
   language's own. After an upgrade of next-intl, `apps/admin/src/i18n/panel-messages.spec.ts` tells
   whether this still holds.
 
+The buyer site follows the same rules through `apps/web/src/format`; it keeps the sign `A$`
+(docs/modules/languages/notes.md, "The buyer site in twelve languages").
+
 ## Direction
 
 - The page's `dir` decides; components never ask for the language. Layout uses logical classes only

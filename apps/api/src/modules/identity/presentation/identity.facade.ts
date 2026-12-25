@@ -10,6 +10,7 @@ import type { OrderAlertSessions } from '../application/use-cases/order-alert-se
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
+import type { CustomerAccountErased } from '../application/use-cases/customer-account-erased.use-case';
 import type { CustomerAccountOf } from '../application/use-cases/customer-account-of.use-case';
 import type { AdminRequestCustomerEmailChange } from '../application/use-cases/admin-request-customer-email-change.use-case';
 import type { AdminCancelCustomerEmailChange } from '../application/use-cases/admin-cancel-customer-email-change.use-case';
@@ -20,6 +21,7 @@ import type { CustomerAccountSummaries } from '../application/use-cases/customer
 import type { CustomerShortNames } from '../application/use-cases/customer-short-names.use-case';
 import type { ReviewerShortNames } from '../application/use-cases/reviewer-short-names.use-case';
 import type { CustomerAccountIsOwn } from '../application/use-cases/customer-account-is-own.use-case';
+import type { CustomerAccountReturned } from '../application/use-cases/customer-account-returned.use-case';
 import type { OwnAccountReturned } from '../application/use-cases/own-account-returned.use-case';
 import type { CustomerOwnSellers } from '../application/use-cases/customer-own-sellers.use-case';
 import type { OwnAccountTiedToSeller } from '../application/use-cases/own-account-tied-to-seller.use-case';
@@ -87,6 +89,7 @@ export interface IdentityFacadeUseCases {
   readonly requireStepUp: RequireStepUp;
   readonly checkCreditSpend: CheckCreditSpend;
   readonly customerAccountOf: CustomerAccountOf;
+  readonly customerAccountErased: CustomerAccountErased;
   readonly customerAccountSummaries: CustomerAccountSummaries;
   readonly searchCustomerAccounts: SearchCustomerAccounts;
   readonly customerShortNames: CustomerShortNames;
@@ -103,6 +106,7 @@ export interface IdentityFacadeUseCases {
   readonly ownAccountTiedToSeller: OwnAccountTiedToSeller;
   readonly customerOwnSellers: CustomerOwnSellers;
   readonly ownAccountReturned: OwnAccountReturned;
+  readonly customerAccountReturned: CustomerAccountReturned;
   readonly customerAccountsTiedToStaff: CustomerAccountsTiedToStaff;
   readonly eraseCustomerAccount: EraseCustomerAccount;
   readonly adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange;
@@ -227,6 +231,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountId: Id<'Account'>,
   ): Promise<Result<CustomerAccountRef | null, CustomerAccountOfFailure>> {
     return this.useCases.customerAccountOf.execute(context, { accountId });
+  }
+
+  customerAccountErased(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, CustomerAccountOfFailure>> {
+    return this.useCases.customerAccountErased.execute(context, { accountId });
   }
 
   requestCustomerEmailChangeForAdmin(
@@ -384,6 +395,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   ownAccountReturned(context: CallContext) {
     return this.useCases.ownAccountReturned.execute(context, {});
+  }
+
+  customerAccountReturned(context: CallContext, accountId: Id<'Account'>) {
+    return this.useCases.customerAccountReturned.execute(context, { accountId });
   }
 
   customerAccountsTiedToStaff(context: CallContext) {

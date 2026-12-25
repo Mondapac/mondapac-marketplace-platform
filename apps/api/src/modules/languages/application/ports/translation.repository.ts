@@ -116,6 +116,29 @@ export interface TranslationRowQuery {
   readonly limit: number;
 }
 
+/** The active keys of one kind and area: what one translator file can be asked for. */
+export interface TranslationFilePart {
+  readonly kind: KeyKind;
+  /** Null for the keys whose area is not worked out yet. */
+  readonly area: string | null;
+  readonly texts: number;
+}
+
+/** The rows of one translator file: active keys in key order, from `offset`. */
+export interface TranslationFileQuery {
+  readonly language: string;
+  readonly kind: KeyKind | null;
+  readonly area: string | null;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+/** One active key with the language's translation of it, if there is one. */
+export interface TranslationFileRow {
+  readonly key: TranslationKeyRecord;
+  readonly translation: { readonly text: string; readonly status: TranslationStatus } | null;
+}
+
 /**
  * The translation store of one Market (`languages.translation_keys`, `translation_release`,
  * `translations`, `translation_revisions`, `catalogue_versions`), always scoped by the Market.
@@ -180,6 +203,19 @@ export interface TranslationRepository {
   ): Promise<readonly string[]>;
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null>;
   find(market: MarketContext, language: string, key: string): Promise<TranslationRecord | null>;
+  /** The language's translations of these keys, in one read. */
+  findMany(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<readonly TranslationRecord[]>;
+  /** The active keys counted per kind and area. */
+  fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]>;
+  /** The rows of one translator file, and how many active keys its kind and area hold. */
+  fileRows(
+    market: MarketContext,
+    query: TranslationFileQuery,
+  ): Promise<{ readonly rows: readonly TranslationFileRow[]; readonly total: number }>;
   /**
    * One page of the Translations list with the count of every view over the rows the filters keep,
    * in one statement. Needs a read-only unit, like the four reads below.

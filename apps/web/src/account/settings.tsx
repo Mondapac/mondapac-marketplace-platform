@@ -28,7 +28,7 @@ import {
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
-import { languageTag } from '../i18n/locale.ts';
+import { htmlLang, languageTag } from '../i18n/locale.ts';
 import { PhoneNotificationsCard, usePhoneNotifications } from '../push/phone-notifications.tsx';
 import { SettingToggle } from './setting-toggle.tsx';
 import { languageLabel, siteLanguage } from '../i18n/supported-languages.ts';
@@ -215,7 +215,7 @@ function LanguageCard({
               }}
             >
               {languages.map((code) => (
-                <option key={code} value={code} lang={code}>
+                <option key={code} value={code} lang={htmlLang(code)}>
                   {languageLabel(code)}
                 </option>
               ))}
@@ -267,7 +267,7 @@ function WithdrawnNotice({
       <span>
         {t('language-withdrawn', { language: entry?.englishName ?? code })}
         {entry?.withdrawn ? (
-          <span className="ac-block" lang={code} dir={entry.direction}>
+          <span className="ac-block" lang={htmlLang(code)} dir={entry.direction}>
             {entry.withdrawn}
           </span>
         ) : null}

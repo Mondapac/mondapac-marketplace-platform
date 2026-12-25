@@ -19,10 +19,14 @@ export default async function BusinessActivityPage() {
     getTranslations(),
   ]);
   if (choices.kind === 'signed-out' || mine.kind === 'signed-out') redirect('/session-ended');
+  // No file yet when this was read (right after the email is confirmed): nothing chosen. Whether
+  // the page can open at all is `SetupStepPage`'s own read of the file.
+  const chosen = mine.kind === 'ok' ? mine.body : null;
+  const noFileYet = mine.kind === 'not-found' && mine.code === 'file.not-found';
   return (
     <SetupStepPage step="activity">
       {({ file, session }) =>
-        choices.kind !== 'ok' || mine.kind !== 'ok' ? (
+        choices.kind !== 'ok' || (chosen === null && !noFileYet) ? (
           <LoadError message={t('sellers.activity.load-error')} retryLabel={t('load.retry')} />
         ) : (
           <ActivityForm
@@ -31,9 +35,11 @@ export default async function BusinessActivityPage() {
             choices={choices.body.items}
             locale={locale}
             defaultLocale={choices.body.defaultLocale}
-            initialMain={mine.body.requested?.mainActivityId ?? mine.body.assigned.mainActivityId}
+            initialMain={
+              chosen?.requested?.mainActivityId ?? chosen?.assigned.mainActivityId ?? null
+            }
             initialExtras={
-              mine.body.requested?.extraActivityIds ?? mine.body.assigned.extraActivityIds
+              chosen?.requested?.extraActivityIds ?? chosen?.assigned.extraActivityIds ?? []
             }
           />
         )

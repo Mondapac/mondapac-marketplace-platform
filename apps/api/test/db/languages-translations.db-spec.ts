@@ -13,6 +13,8 @@ import { SITE_KINDS } from '../../src/modules/languages/domain/translation';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
+import { ExportTranslations } from '../../src/modules/languages/application/use-cases/export-translations.use-case';
+import { ListTranslationFileParts } from '../../src/modules/languages/application/use-cases/list-translation-file-parts.use-case';
 import { ImportTranslations } from '../../src/modules/languages/application/use-cases/import-translations.use-case';
 import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
 import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
@@ -497,6 +499,40 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       },
     });
     expect(await text()).toEqual({ status: 'reviewed', text: 'جستجوی محصولات' });
+  });
+
+  it('makes the file of one area from the store, for this Market only, and takes it back', async () => {
+    const parts = await new ListTranslationFileParts(gate, deps).execute(as(market, writer), {});
+    if (!parts.ok) throw new Error(parts.error.code);
+    const header = parts.value.parts.find((part) => part.kind === 'site' && part.area === 'header');
+    const active = await sql.query<{ key: string }>(
+      `SELECT key FROM languages.translation_keys
+        WHERE market_id = $1 AND kind = 'site' AND area = 'header' AND state = 'active'`,
+      [market.marketId],
+    );
+    expect(header?.texts).toBe(active.rows.length);
+    const file = await new ExportTranslations(gate, deps).execute(as(market, writer), {
+      language: 'fa',
+      kind: 'site',
+      area: 'header',
+    });
+    if (!file.ok) throw new Error(file.error.code);
+    expect(file.value.rows).toBe(active.rows.length);
+    const report = await new ImportTranslations(gate, deps).execute(as(market, writer), {
+      language: 'fa',
+      data: Buffer.from(file.value.bytes).toString('base64'),
+      dryRun: true,
+    });
+    // The texts written by the tests above are in the file and are left alone.
+    expect(report).toMatchObject({
+      ok: true,
+      value: {
+        rowsRead: active.rows.length,
+        unchanged: active.rows.length,
+        reviewed: 0,
+        refused: 0,
+      },
+    });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

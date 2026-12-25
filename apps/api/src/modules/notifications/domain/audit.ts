@@ -1,8 +1,9 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { AUTOMATIC_MAILS } from './automatic-mail';
 
-// The audited action of notifications (support contact), registered at boot with
+// The audited actions of notifications, registered at boot with
 // `registerAuditActions('notifications', NOTIFICATIONS_AUDIT_ACTIONS)`. An audit field cannot hold
-// an email address (no free text), so the row names the versions; the addresses before and after
+// an email address (no free text), so the row of the support contact names the versions; the addresses before and after
 // are in the insert-only `notifications.support_contacts` history, which is part of the audit
 // evidence: it must never be granted UPDATE or DELETE.
 
@@ -19,4 +20,19 @@ export const SupportContactChanged = defineAuditAction({
   after: { version: auditField.integer() },
 });
 
-export const NOTIFICATIONS_AUDIT_ACTIONS = [SupportContactChanged] as const;
+/** An admin switched an automatic email to customers on (with a two-step code) or off. */
+export const AutomaticMailSwitched = defineAuditAction({
+  action: 'notifications.automatic-mail.switched',
+  targetType: 'notifications.automatic-mail',
+  targetId: auditField.enumOf(AUTOMATIC_MAILS),
+  actors: ['authenticated'],
+  before: { isOn: auditField.boolean(), version: auditField.integer() },
+  after: {
+    isOn: auditField.boolean(),
+    version: auditField.integer(),
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
+  },
+});
+
+export const NOTIFICATIONS_AUDIT_ACTIONS = [AutomaticMailSwitched, SupportContactChanged] as const;

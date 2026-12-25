@@ -12,8 +12,10 @@ export class FakeStepUp implements StepUpProofConsumer {
   proofs = Number.POSITIVE_INFINITY;
   enrolled = true;
   readonly spent: string[] = [];
+  /** The subject of each proof spent, for the actions that bind one. */
+  readonly subjects: (string | undefined)[] = [];
 
-  consume(_context: CallContext, actionKey: string) {
+  consume(_context: CallContext, actionKey: string, subject?: string) {
     if (!this.enrolled) {
       return Promise.resolve(err({ code: 'second-factor.enrolment-required', actionKey } as const));
     }
@@ -22,6 +24,7 @@ export class FakeStepUp implements StepUpProofConsumer {
     }
     this.proofs -= 1;
     this.spent.push(actionKey);
+    this.subjects.push(subject);
     return Promise.resolve(
       ok({
         sessionId: '0198a000-0000-7000-8000-0000000000ab' as Id<'Session'>,

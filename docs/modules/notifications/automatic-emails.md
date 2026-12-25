@@ -1,0 +1,69 @@
+# Notifications: automatic emails to customers (marketing plan PR 5.4)
+
+Three marketing mails that go out by themselves. john approved their texts on 25 Dec 2026.
+
+| Message         | Who and when                                                                                                                                                                                          | Once for       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `welcome`       | 1 to 72 hours after a customer first agrees to marketing email, before their first order. Names the first-order discount when an order of this customer would get it, by the rule of the Rewards page | the customer   |
+| `coupon-ending` | a coupon or added code in the account can be used and ends in 12 to 72 hours. One mail for all of them, with the first end                                                                            | the first end  |
+| `win-back`      | 60 to 67 days after the last paid order. No discount in it for now                                                                                                                                    | the last order |
+
+All three need the customer's consent to `offers` and leave through `sendMarketingMail`: consent asked
+again at the send, two marketing mails a week, quiet hours, an identified sender, the unsubscribe link
+(marketing-mail-limits.md). What cannot be told (orders not known, a discount that cannot be read) is no
+mail, or a mail without the promise.
+
+## Two switches, both off
+
+- Market config `notifications.automaticMails`: `mode` (`off` for AU, `test` only for `testAccountIds`,
+  `live`), the two pages the mails link to and `holdOutBps`. Without the section there is no mail.
+- A switch for each message, in `notifications.automatic_mail_switches`; no row is off. The admin page
+  comes in a later part.
+
+## The job
+
+`notifications.automatic-mails`, every 15 minutes (`SendAutomaticMails`; one customer:
+`application/automatic-mail-flow.ts`).
+
+1. Pages the customers a message may be due for, from legal, promotions or customers, and drops those
+   whose kept rows block it.
+2. For each: consent, the moment, the hold of all marketing mail, the hold-out.
+3. Takes the row in one serializable unit: at most one mail of a message in three days, whatever the
+   occasion, also with two runs at once.
+4. Looks at the switch and the moment again, then sends. A moment that is gone leaves no row.
+
+| State                      | Meaning                                                                                                       | Tried again            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `sent`                     | the transport took it                                                                                         | no                     |
+| `held-out`                 | in the 5 percent left out of this message, to compare with later; each message leaves out others; `live` only | no                     |
+| `weekly-limit`             | the customer's week was full                                                                                  | a day later, while due |
+| `no-consent`, `no-address` | changed between the check and the send                                                                        | no                     |
+| `failed`                   | the provider refused it                                                                                       | no                     |
+| `taken`                    | the send gave no answer: it may have left                                                                     | no                     |
+
+A send that surely did not leave (provider down or not set up) and a hold of all marketing mail delete
+the row: the moment stays due. The run ends at the first hold, send without an answer or failed read,
+and after five refusals in a row. Each message has 80 seconds a run; the next run goes on after the
+customer where it stopped (kept in memory).
+
+## Data
+
+`notifications.automatic_mails`: key `(market_id, message, account_id, occasion)`, `state`, `taken_at`. Ids,
+codes and instants only: no address, no text. The job deletes rows after 30 days, in every mode.
+Migration `20261225182100_notifications_automatic_mails`. The log holds counts and codes only.
+
+## Known limits
+
+- A second coupon that ends in the three days after a mail may get none.
+- A customer who asked for their account to be deleted gets no win-back, but may get the other two until
+  the deletion runs: `FE-20261225-marketing-mail-pending-deletion`.
+- A closed account's rows leave by retention, not at once: `FE-20261225-automatic-mail-erasure`.
+
+## Before it goes live
+
+- This version on every API and worker node; then `mode: test` with staff accounts, all three mails.
+- The points in docs/modules/legal/notes.md ("Before the first real send") and Business details.
+- No email to a customer who asked for deletion (`FE-20261225-marketing-mail-pending-deletion`).
+- Decide how the held-out customers are compared: rows are deleted after 30 days
+  (`FE-20261225-automatic-mail-hold-out-report`).
+- Rollback: `mode: off`, the code, then the migration.

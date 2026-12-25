@@ -161,6 +161,12 @@
     "reviewRequests": {
       "mode": "test",
       "reviewsPage": "https://storefront.zz.test/account/reviews"
+    },
+    "automaticMails": {
+      "mode": "test",
+      "shopPage": "https://storefront.zz.test/",
+      "rewardsPage": "https://storefront.zz.test/account/rewards",
+      "holdOutBps": 1000
     }
   },
   "customers": {
