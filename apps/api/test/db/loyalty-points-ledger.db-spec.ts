@@ -10,6 +10,7 @@ import {
   type OrderGift,
 } from '../../src/modules/loyalty/application/points-ledger';
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
+import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -221,6 +222,44 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       ['FINAL', '-106/106', '0'],
       ['REVERSAL', '0/-106', '160'],
     ]);
+  });
+
+  it('walks the parts to look at by their time, and tells what is final or not decided', async () => {
+    const at = T0.subtract({ hours: 48 });
+    const orders = [gift(one()), gift(one()), gift(one()), gift(one())];
+    for (const order of orders)
+      await giveForOrder({ ...deps, clock: new FixedClock(at) }, market, order);
+    const parts = orders.map((order) => order.parts[0]!.sellerOrderId);
+    await settlePart(deps, market, parts[2]!, facts({ final: true }));
+    // Not to be looked at before `LATER`.
+    await settlePart(deps, market, parts[3]!, facts());
+
+    const read = async <T>(work: () => Promise<T>, target = market) => {
+      const answer = await db.unitOfWork.run(target, async () => ok(await work()));
+      if (!answer.ok) throw new Error('failed');
+      return answer.value;
+    };
+    const due = async (target = market) => {
+      const found: string[] = [];
+      let after: DuePart | null = null;
+      for (;;) {
+        const last: DuePart | null = after;
+        const [part]: readonly DuePart[] = await read(
+          () => deps.points.dueParts(target, at, last, 1),
+          target,
+        );
+        if (part === undefined) return found;
+        found.push(part.sellerOrderId);
+        after = part;
+      }
+    };
+    expect(await due()).toEqual([parts[0], parts[1]].sort());
+    expect(await due(other)).not.toContain(parts[0]);
+    expect(await read(() => deps.points.finalAmong(market, parts))).toEqual([parts[2]]);
+    const unknown = next<'Order'>();
+    const asked = [...orders.map((order) => order.orderId), unknown];
+    expect(await read(() => deps.points.undecidedAmong(market, asked))).toEqual([unknown]);
+    expect(await read(() => deps.points.undecidedAmong(other, asked), other)).toEqual(asked);
   });
 
   it('ends the points of an erased buyer, once, and writes nothing after it', async () => {

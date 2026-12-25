@@ -70,6 +70,8 @@ export {
   type SellerCashback,
   type SellerCashbackReturn,
   type SellerOrderPayoutAnchor,
+  type SellerOrderRelease,
+  type SellerOrderReleaseFailure,
   type SellerOrderDelivered,
 } from './commission-payouts.facade';
 export {

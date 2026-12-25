@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-checks-before-spending",
+  "area": "users",
+  "title": "Checks before points can be spent",
+  "desc": "Before points buy a reward: refuse while a payment dispute of the buyer is open, for an account opened again after an erasure (identity.ownAccountReturned) and for accounts that share a card, as the friend reward does.",
+  "src": "marketing PR 6.1 (reviews of the spec)",
+  "date": "2026-12-25",
+  "trig": "in PR 6.3, before spending points",
+  "prio": "بالا",
+  "status": "موکول"
+}

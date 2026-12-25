@@ -7,10 +7,11 @@ import {
 import { Temporal } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import type { AccountRepository } from '../../src/modules/identity/application/ports/account.repository';
+import { CustomerOwnSellers } from '../../src/modules/identity/application/use-cases/customer-own-sellers.use-case';
 import { OwnAccountTiedToSeller } from '../../src/modules/identity/application/use-cases/own-account-tied-to-seller.use-case';
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
-import { openGate } from '../support/system-only-denial';
+import { expectSystemOnly, openGate } from '../support/system-only-denial';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -120,6 +121,35 @@ describe.each(TEST_MARKETS)('own account tied to a seller in market %s (database
     // The same address in the other Market is another person.
     const abroad = as(other, await account(other, 'customer', activeAt));
     expect(await tied(abroad, theirs)).toEqual(answers(false, false));
+  });
+
+  it('names the own shops of a customer to the system, a former one too (marketing PR 6.1)', async () => {
+    const shops = [await shop(market), await shop(market), await shop(market)];
+    const email = address('both');
+    const member = await account(market, 'seller', email);
+    await join(market, member, shops[0]!, 'active');
+    await join(market, member, shops[1]!, 'removed');
+    const buyer = await account(market, 'customer', email);
+    const own = new CustomerOwnSellers(openGate(), {
+      unitOfWork: db.unitOfWork,
+      accounts: new PrismaAccountRepository(db.service, {} as never),
+    });
+    const ask = async (accountId: Id<'Account'>, sellerIds: readonly Id<'Seller'>[], on = market) =>
+      own.execute(testCallContext(on, 'system'), { accountId, sellerIds });
+    const answer = await ask(buyer, shops);
+    expect(answer.ok && [...answer.value].sort()).toEqual([shops[0], shops[1]].sort());
+    for (const [accountId, on] of [
+      [ids.next<'Account'>(), market],
+      [buyer, other],
+    ] as const) {
+      expect(await ask(accountId, shops, on)).toEqual({ ok: true, value: [] });
+    }
+    expect(await ask('nope' as Id<'Account'>, shops)).toMatchObject({
+      error: { code: 'validation.failed' },
+    });
+    await expectSystemOnly(code, (context) =>
+      own.execute(context, { accountId: buyer, sellerIds: shops }),
+    );
   });
 
   it('refuses a seller, the system and an acting-as session, and is unavailable on a failed read', async () => {

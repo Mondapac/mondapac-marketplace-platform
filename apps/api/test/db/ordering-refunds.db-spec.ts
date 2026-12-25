@@ -3960,6 +3960,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           recordSellerCashback: () => Promise.reject(new Error('not used')),
           sellerOrderPayoutAnchor: () => Promise.reject(new Error('not used')),
           recordSellerCashbackReturn: () => Promise.reject(new Error('not used')),
+          sellerOrderRelease: () => Promise.reject(new Error('not used')),
+          sellerOrdersLostToDisputes: () => Promise.reject(new Error('not used')),
         },
       };
     });

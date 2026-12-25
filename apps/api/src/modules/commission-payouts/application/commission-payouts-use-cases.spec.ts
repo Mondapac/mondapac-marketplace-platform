@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import type { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { expectSystemOnly } from '../../../../test/support/system-only-denial';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -47,6 +48,7 @@ import { OwnCommissionOn } from './use-cases/own-commission-on.use-case';
 import { RecordRefund } from './use-cases/record-refund.use-case';
 import { RecordSellerCashbackReturn } from './use-cases/record-seller-cashback-return.use-case';
 import { RecordSellerCashback } from './use-cases/record-seller-cashback.use-case';
+import { SellerOrderReleaseQuery } from './use-cases/seller-order-release.use-case';
 import { SellerOrderPayoutAnchorQuery } from './use-cases/seller-order-payout-anchor.use-case';
 import { RecordSellerOrderPaid } from './use-cases/record-seller-order-paid.use-case';
 import { SetCommissionRate } from './use-cases/set-commission-rate.use-case';
@@ -1648,6 +1650,33 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect((await read())?.lost).toBe(true);
       await debit('dispute-reinstate', 2, 500n);
       expect((await read())?.lost).toBe(false);
+    });
+
+    it('tells the points program the same, and a normal answer before the delivery (marketing PR 6.1)', async () => {
+      const releaseOf = (context: CallContext = system) =>
+        new SellerOrderReleaseQuery(gate, deps).execute(context, SELLER_ORDER);
+      const waiting = { eligibleAt: null, onHold: false, disputeLost: false };
+      expect(await releaseOf()).toEqual(ok(waiting));
+      await record();
+      expect(await releaseOf()).toEqual(ok(waiting));
+      // A lost chargeback is told although nothing was delivered.
+      const sale = ledger.rows.find((r) => r.kind === 'sale')!;
+      await deps.ledger.append(market, [
+        {
+          ...sale,
+          id: id<'LedgerEntry'>(0x951),
+          kind: 'dispute-debit',
+          orderLineId: null,
+          sourceId: id<'Dispute'>(0x960),
+        },
+      ]);
+      expect(await releaseOf()).toEqual(ok({ ...waiting, disputeLost: true }));
+      await deps.anchors.insertIfAbsent(market, anchor());
+      expect(await releaseOf()).toMatchObject({
+        ok: true,
+        value: { eligibleAt: T0.add({ hours: 24 * 14 }), disputeLost: true },
+      });
+      await expectSystemOnly(code, releaseOf);
     });
 
     it('is not anchored without the ledger rows, without an anchor, or with another seller', async () => {

@@ -63,7 +63,7 @@ export interface EvaluatedMember extends MemberSnapshot {
 
 /** The programs of an audience with their plans, inside a unit. */
 export async function programsOf(
-  deps: EvaluationDependencies,
+  deps: Pick<EvaluationDependencies, 'planBuilder'>,
   market: MarketContext,
   audience: ProgramRecord['audience'],
 ): Promise<readonly ProgramPlans[]> {

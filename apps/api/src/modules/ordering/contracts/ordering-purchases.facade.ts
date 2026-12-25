@@ -1,0 +1,79 @@
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../platform/authz';
+
+/** The largest page of {@link OrderingPurchasesFacade.purchaseIds} and `refundedSellerOrderIds`. */
+export const MAX_PURCHASE_IDS = 500;
+
+/** One seller's part of a paid order, in minor units as the buyer paid it. */
+export interface PurchasePart {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  /**
+   * The goods after every discount, tax included, without delivery. Null when a line's tax was
+   * never recorded: nothing is guessed.
+   */
+  readonly goods: bigint | null;
+  /** Goods and delivery. */
+  readonly total: bigint;
+  /** How much of `total` was paid with store credit. */
+  readonly credit: bigint;
+  /** What refunds that succeeded gave back of the goods, tax included. */
+  readonly refundedGoods: bigint;
+  /** A refund is on its way and may still succeed. */
+  readonly refundPending: boolean;
+}
+
+/** A paid order as the points of a purchase need it (marketing PR 6.1): ids and amounts only. */
+export interface Purchase {
+  readonly orderId: Id<'Order'>;
+  readonly accountId: Id<'Account'>;
+  readonly currency: string;
+  readonly placedAt: Temporal.Instant;
+  readonly parts: readonly PurchasePart[];
+}
+
+export type PurchaseFailure =
+  | AccessDenied
+  | { readonly code: 'validation.failed' }
+  | { readonly code: 'ordering.order-not-found' }
+  /** The order is not paid (yet). */
+  | { readonly code: 'ordering.facts-unavailable' };
+
+export interface PurchaseIdsRequest {
+  readonly from: Temporal.Instant;
+  readonly to: Temporal.Instant;
+  /** The `next` of the page before; null for the first. */
+  readonly after: string | null;
+  /** 1 to {@link MAX_PURCHASE_IDS}. */
+  readonly limit: number;
+}
+
+export interface PurchaseIds<K extends string> {
+  readonly ids: readonly Id<K>[];
+  readonly next: string | null;
+}
+
+export type PurchaseIdsFailure = AccessDenied | { readonly code: 'validation.failed' };
+
+/** What the points program reads of paid orders. Every method is rule `system`; not over HTTP. */
+export interface OrderingPurchasesFacade {
+  purchase(
+    context: CallContext,
+    request: { readonly orderId: string },
+  ): Promise<Result<Purchase, PurchaseFailure>>;
+  /** The paid orders placed in `[from, to)`, by id. */
+  purchaseIds(
+    context: CallContext,
+    request: PurchaseIdsRequest,
+  ): Promise<Result<PurchaseIds<'Order'>, PurchaseIdsFailure>>;
+  /**
+   * The seller orders of the refunds that succeeded and were asked for in `[from, to)`, by refund;
+   * one with several refunds may come several times.
+   */
+  refundedSellerOrderIds(
+    context: CallContext,
+    request: PurchaseIdsRequest,
+  ): Promise<Result<PurchaseIds<'SellerOrder'>, PurchaseIdsFailure>>;
+}
+
+export const ORDERING_PURCHASES_FACADE = Symbol('ORDERING_PURCHASES_FACADE');

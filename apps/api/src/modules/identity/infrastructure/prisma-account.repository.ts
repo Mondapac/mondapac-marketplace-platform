@@ -302,6 +302,33 @@ export class PrismaAccountRepository implements AccountRepository {
     return member !== null;
   }
 
+  async sellersSharingAddressWithCustomer(
+    market: MarketContext,
+    customerId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<readonly Id<'Seller'>[]> {
+    const tx = this.prisma.tx(market);
+    const customer = await tx.identityAccount.findFirst({
+      where: { marketId: market.marketId, population: 'customer', id: customerId },
+      select: { emailNormalized: true },
+    });
+    if (customer === null) return [];
+    const members = await tx.identitySellerMembership.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        account: {
+          marketId: market.marketId,
+          population: 'seller',
+          emailNormalized: customer.emailNormalized,
+        },
+      },
+      select: { sellerId: true },
+      distinct: ['sellerId'],
+    });
+    return members.map((member) => member.sellerId as Id<'Seller'>);
+  }
+
   async customerSharesAddressWithAdmin(
     market: MarketContext,
     customerId: Id<'Account'>,

@@ -23,6 +23,11 @@ import {
   CAPTURED_PAYMENTS_READER,
   type CapturedPaymentsReader,
 } from '../application/ports/captured-payments.reader';
+import {
+  PURCHASE_IDS_READER,
+  type PurchaseIdsReader,
+} from '../application/ports/purchase-ids.reader';
+import { PrismaPurchaseIdsReader } from './prisma-purchase-ids.reader';
 import { PrismaCapturedPaymentsReader } from './prisma-captured-payments.reader';
 import { PrismaReportingChangesReader } from './prisma-reporting-changes.reader';
 import { Logger, type FactoryProvider } from '@nestjs/common';
@@ -250,6 +255,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CapturedPaymentsReader =>
       new PrismaCapturedPaymentsReader(prisma),
+  },
+  {
+    provide: PURCHASE_IDS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PurchaseIdsReader => new PrismaPurchaseIdsReader(prisma),
   },
   {
     provide: REPORTING_CHANGES_READER,

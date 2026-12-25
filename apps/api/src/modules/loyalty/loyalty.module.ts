@@ -43,6 +43,6 @@ import { PrismaPointsRepository } from './infrastructure/prisma-points.repositor
       }),
     },
   ],
-  exports: [LOYALTY_PRIVACY_FACADE],
+  exports: [LOYALTY_PRIVACY_FACADE, POINTS_REPOSITORY],
 })
 export class LoyaltyModule {}

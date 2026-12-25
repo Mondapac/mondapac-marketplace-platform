@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-closed-accounts-retention",
+  "area": "users",
+  "title": "How long the points rows of erased accounts are kept",
+  "desc": "The rows of a closed points account stay with ids only. A lawyer confirms the period, then a job deletes the rows after it.",
+  "src": "marketing PR 6.1 (reviews of the spec)",
+  "date": "2026-12-25",
+  "trig": "before the points program is launched (R22)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

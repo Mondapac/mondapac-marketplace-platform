@@ -179,6 +179,7 @@
       "monthlyBudgetMinor": 100000
     }
   },
+  "loyalty": { "enabled": false },
   "marketing": {
     "budgetStepUpMinor": 200000,
     "occasions": [

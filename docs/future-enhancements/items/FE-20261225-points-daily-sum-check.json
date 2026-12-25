@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-daily-sum-check",
+  "area": "users",
+  "title": "Daily check of the points ledger and alerts",
+  "desc": "A daily job that compares every points account with the sum of its entries and every part with its own, and alerts on parts waiting for more than 60 days, orders without a decision and accounts below zero.",
+  "src": "marketing PR 6.1 (reviews of the spec)",
+  "date": "2026-12-25",
+  "trig": "not later than PR 6.3 (spending); the admin view with PR 6.6",
+  "prio": "بالا",
+  "status": "موکول"
+}

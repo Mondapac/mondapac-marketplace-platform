@@ -245,8 +245,20 @@ import {
   ORDERING_RANKING_FACADE,
   ORDERING_WORK_QUEUE_FACADE,
   ORDERING_COURIER_INVOICE_FACADE,
+  ORDERING_PURCHASES_FACADE,
   ORDERING_REPORTING_FACADE,
+  type OrderingPurchasesFacade,
 } from './contracts';
+import {
+  PURCHASE_IDS_READER,
+  type PurchaseIdsReader,
+} from './application/ports/purchase-ids.reader';
+import { PurchaseQuery } from './application/use-cases/purchase.use-case';
+import {
+  PurchaseIdsQuery,
+  RefundedSellerOrderIdsQuery,
+  type PurchaseIdsDependencies,
+} from './application/use-cases/purchase-ids.use-case';
 import { CountLateDeliveries } from './application/use-cases/count-late-deliveries.use-case';
 import { CountPendingRefunds } from './application/use-cases/count-pending-refunds.use-case';
 import { CountFailedPayments } from './application/use-cases/count-failed-payments.use-case';
@@ -764,6 +776,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CompareOrderContact,
       ComparablePaymentsQuery,
       DeliveredSellerOrderFactsQuery,
+      PurchaseQuery,
       DeliveredPaidGoodsQuery,
       OwnOrderStatuses,
       SellerOrderReportFactsQuery,
@@ -1461,6 +1474,29 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           overCap,
         ),
     },
+    // Marketing PR 6.1: what the points of a purchase read.
+    ...[PurchaseIdsQuery, RefundedSellerOrderIdsQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, PURCHASE_IDS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: PurchaseIdsDependencies['unitOfWork'],
+        purchases: PurchaseIdsReader,
+      ) => new type(gate, { unitOfWork, purchases }),
+    })),
+    {
+      provide: ORDERING_PURCHASES_FACADE,
+      inject: [PurchaseQuery, PurchaseIdsQuery, RefundedSellerOrderIdsQuery],
+      useFactory: (
+        purchase: PurchaseQuery,
+        ids: PurchaseIdsQuery,
+        refunded: RefundedSellerOrderIdsQuery,
+      ): OrderingPurchasesFacade => ({
+        purchase: (context, request) => purchase.execute(context, request),
+        purchaseIds: (context, request) => ids.execute(context, request),
+        refundedSellerOrderIds: (context, request) => refunded.execute(context, request),
+      }),
+    },
     // Net revenue PR 1.3: the captured payments whose Stripe fee payments reads.
     {
       provide: CapturedPaymentsQuery,
@@ -1669,6 +1705,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_RANKING_FACADE,
     ORDERING_WORK_QUEUE_FACADE,
     ORDERING_COURIER_INVOICE_FACADE,
+    ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
   ],
 })

@@ -70,6 +70,8 @@ export type ContactEmailTarget =
 /** Which members of a seller's team count: the active ones, or those of any state (removed too). */
 export type TeamMembersAsked = 'active' | 'ever';
 
+export type CustomerOwnSellersFailure = AccessDenied | { readonly code: 'validation.failed' };
+
 /** An active customer account of the context's Market ({@link IdentityFacade.customerAccountOf}). */
 export interface CustomerAccountRef {
   readonly accountId: Id<'Account'>;
@@ -374,6 +376,16 @@ export interface IdentityFacade {
     sellerId: Id<'Seller'>,
     members?: TeamMembersAsked,
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * Of these shops, the ones whose team this customer's sign-in address belongs to, now or before:
+   * {@link ownAccountTiedToSeller} with `ever`, for work without a session (rule `system`).
+   */
+  customerOwnSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<readonly Id<'Seller'>[], CustomerOwnSellersFailure>>;
 
   /**
    * Whether the signed-in customer's address is that of an account erased within the Market's

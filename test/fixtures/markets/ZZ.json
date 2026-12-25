@@ -93,6 +93,7 @@
     "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 },
     "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 }
   },
+  "loyalty": { "enabled": true },
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },

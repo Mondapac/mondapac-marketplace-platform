@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-refund-after-expiry",
+  "area": "users",
+  "title": "A refund after the points expired takes them twice",
+  "desc": "Points that expired are gone; a later refund of the same order takes its share again. Expiry must know which purchase its points came from, or a refund must count what expired.",
+  "src": "marketing PR 6.1 (reviews of the spec)",
+  "date": "2026-12-25",
+  "trig": "in PR 6.7 (expiry)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

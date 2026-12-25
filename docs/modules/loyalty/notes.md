@@ -36,6 +36,42 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 - After refunds a part keeps `floor(given x unrefunded goods / goods)`: small refunds together never
   take more than one big one, and a full refund ends at exactly zero.
 
+## When points are given (PR 6.1, part 2)
+
+Two switches in Market config, both needed: `loyalty.enabled` (AU false) and
+`promotions.gstRulingConfirmed`, the one tax answer for every reward the platform pays. The adviser's
+answer must cover points too. No code flips either.
+
+1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
+   ordering, the rates in force when it was placed, and the plan the buyer was on then
+   (`memberships.buyerPlanAt`), and puts the points in as pending. Whatever it decides is remembered in
+   `order_decisions`, so an order paid while the program is off never earns later. When an answer is
+   missing (a plan that waits for its review, a module that is down) nothing is decided and it is tried
+   again.
+2. **Taken back.** `ordering.refund-succeeded.v1` and
+   `commission-payouts.seller-order-dispute-decided.v1` run `loyalty.settle-order-points`: a refund takes
+   its share, a payment lost in a dispute all of the part. Both also after the points became usable.
+3. **Final.** `loyalty.settle-due-points` (every 15 minutes) makes points usable when the payout of the
+   seller order is due (delivered and the refund window over, AU 7 or 14 days), no payout hold covers it and no
+   refund is on its way. Until then it looks again when the window ends, or once a day.
+4. **Lost events.** `loyalty.sweep-points` (every 6 hours) looks 14 days back for paid orders without a
+   decision and for final points refunded or lost since.
+
+What to know:
+
+- **One's own shop earns nothing.** A part bought in a shop whose team the buyer's sign-in address
+  belongs to, now or before, is left out, also of the amount that picks the range. A person with a
+  second address is not found. Staff of the platform earn like any buyer.
+- Paid goods that are not known (a line without recorded tax) give nothing for the whole order, with a
+  warning in the log. An order in another currency than the rates gives nothing.
+- A dispute decision takes the whole part, whoever bears the loss, and it does not come back when the
+  bank reverses the loss later: an admin corrects it (PR 6.6).
+- A hold on a whole seller also holds the points of its buyers back.
+- Points of a refund that is still pending stay pending.
+- `LoyaltyModule` is a leaf (customers imports it). What needs ordering, commission-payouts, identity and
+  memberships is in `LoyaltyOrderEventsModule`.
+- Logs carry ids and outcomes only.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -44,5 +80,7 @@ a late order event writes nothing. The rows stay with ids only. A shortage stays
 
 ## Deploy
 
-Migration first, then API and worker together. Rolling back the code is safe; `down.sql` loses every
+Migration first, then API and worker together. The purchase events reach loyalty from the first start:
+with the program off each paid order leaves one PROGRAM_OFF decision. Turn `loyalty.enabled` on only when
+every API and worker node runs this version and rates are published (PR 6.2). Rolling back the code is safe; `down.sql` loses every
 point, so never use it after points were given.
