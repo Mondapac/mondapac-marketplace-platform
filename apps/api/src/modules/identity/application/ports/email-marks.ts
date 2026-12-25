@@ -9,6 +9,9 @@ export interface EmailMark {
   readonly hmac: Uint8Array;
 }
 
+/** Every key version there can be (`IDENTITY_EMAIL_MARK_HMAC_KEY_K1` to `K3`). */
+export const EMAIL_MARK_KEY_VERSIONS: readonly number[] = [1, 2, 3];
+
 /** The key ring the marks are made with. */
 export interface EmailMarkKeys {
   /** The versions a key is set for. */
@@ -27,10 +30,14 @@ export interface EmailMarkRepository {
   keep(market: MarketContext, accountId: Id<'Account'>, mark: EmailMark): Promise<void>;
   /** The marks of the former addresses of a living account. */
   ofAccount(market: MarketContext, accountId: Id<'Account'>): Promise<readonly EmailMark[]>;
-  /** Cuts the account's marks from the account, in the unit that erases it. */
+  /**
+   * Cuts the account's marks from the account, in the unit that erases it. A mark of another key
+   * version than `versions` can never be recognised again, so it is deleted.
+   */
   cutFrom(
     market: MarketContext,
     accountId: Id<'Account'>,
+    versions: readonly number[],
     expiresAt: Temporal.Instant,
   ): Promise<void>;
   /** Whether an erased account had one of these, not expired at `now`. */
@@ -39,8 +46,12 @@ export interface EmailMarkRepository {
     marks: readonly EmailMark[],
     now: Temporal.Instant,
   ): Promise<boolean>;
-  /** The key versions of the erased accounts' marks that have not expired. */
-  erasedKeyVersions(market: MarketContext, now: Temporal.Instant): Promise<readonly number[]>;
+  /** Whether an erased account's mark, not expired at `now`, was made with one of these keys. */
+  anyErasedUnder(
+    market: MarketContext,
+    versions: readonly number[],
+    now: Temporal.Instant,
+  ): Promise<boolean>;
   purgeExpired(market: MarketContext, now: Temporal.Instant): Promise<number>;
 }
 

@@ -16,7 +16,9 @@ import { testDatabaseUrl } from './test-database';
 // within the Market only, the retention and the purge.
 
 const NOW = Temporal.Instant.from('2026-12-25T10:00:00Z');
-const DAYS = 30;
+const DAYS = 90;
+/** 90 days after NOW is 25 March 2027: the start of that month. */
+const END = Temporal.Instant.from('2027-03-01T00:00:00Z');
 
 describe('identity.email_marks (database)', () => {
   let sql: Client;
@@ -129,7 +131,7 @@ describe('identity.email_marks (database)', () => {
       const living = await customer();
       await keepFormer(living.id, `${randomUUID()}@example.com`);
       const same = await customer(gone.email.normalized);
-      const end = NOW.add({ hours: 24 * DAYS });
+      const end = END;
       expect(await returned(same, end.subtract({ hours: 1 }))).toBe(true);
       expect(await returned(same, end)).toBe(false);
 
@@ -170,7 +172,11 @@ describe('identity.email_marks (database)', () => {
         );
       expect(await violated(insert(id, null))).toBeNull();
       expect(await violated(insert(null, null))).toBe('email_marks_erased_check');
-      expect(await violated(insert(id, '2027-01-01'))).toBe('email_marks_erased_check');
+      expect(await violated(insert(id, '2027-01-01T00:00:00Z'))).toBe('email_marks_erased_check');
+      expect(await violated(insert(null, '2027-01-02T00:00:00Z'))).toBe(
+        'email_marks_expires_at_check',
+      );
+      expect(await violated(insert(null, '2027-01-01T00:00:00Z'))).toBeNull();
       expect(await violated(insert(id, null, 20))).toBe('email_marks_email_hmac_check');
       expect(
         await violated(

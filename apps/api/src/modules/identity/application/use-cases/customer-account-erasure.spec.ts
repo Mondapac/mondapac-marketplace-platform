@@ -334,7 +334,10 @@ describe.each(TEST_MARKETS)(
         expect(fakes.emailMarkRows[0]!.accountId).toBeNull();
         expect(JSON.stringify(fakes.emailMarkRows)).not.toContain(CUSTOMER);
 
-        const end = START.add({ hours: 24 * 730 });
+        // 730 days after 26 October 2026 is in October 2028: the month's start, so no instant of the
+        // erasure is kept.
+        const end = Temporal.Instant.from('2028-10-01T00:00:00Z');
+        expect(fakes.emailMarkRows[0]!.expiresAt).toEqual(end);
         expect(await returned(customer(RETURNED), end)).toEqual(no);
         expect(await fakes.emailMarks.purgeExpired(market, end.subtract({ hours: 1 }))).toBe(0);
         expect(await fakes.emailMarks.purgeExpired(market, end)).toBe(1);
@@ -372,6 +375,17 @@ describe.each(TEST_MARKETS)(
         expect(await returned(customer(RETURNED), START, rotated)).toEqual(yes);
         const dropped = fakes.emailMarksWith({ 2: K2 }, 2);
         expect(await returned(customer(RETURNED), START, dropped)).toEqual(unknown);
+        expect(await returned(customer(RETURNED), START, fakes.emailMarksWith({}, null))).toEqual(
+          unknown,
+        );
+      });
+
+      it('deletes a former address’s mark whose key is gone, so nobody else loses a reward', async () => {
+        await fakes.emailMarks.keepFormer(market, CUSTOMER, 'before@example.com');
+        const next = fakes.emailMarksWith({ 2: 'email-mark-next-key-0123456789abcdef' }, 2);
+        await erase(CUSTOMER, next);
+        expect(fakes.emailMarkRows.map((row) => row.mark.keyVersion)).toEqual([2]);
+        expect(await returned(customer(OTHER_CUSTOMER), START, next)).toEqual(no);
       });
 
       it('answers a customer about themselves only', async () => {

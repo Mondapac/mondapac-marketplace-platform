@@ -800,13 +800,11 @@ model IdentityEmailMark {
   keyVersion Int              @map("key_version") @db.SmallInt
   /// HMAC-SHA-256 of the normalised address (32 bytes).
   emailHmac  Bytes            @map("email_hmac")
-  /// Set exactly when the account is erased; the hourly purge deletes the row after it.
+  /// Set exactly when the account is erased, to the start of a month (UTC), so that it does not tell
+  /// which erasure it was; the hourly purge deletes the row after it.
   expiresAt  DateTime?        @map("expires_at") @db.Timestamptz(6)
   account    IdentityAccount? @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
-  /// The former addresses of an account, and the cascade.
-  @@index([marketId, accountId])
-  @@index([marketId, emailHmac])
   @@map("email_marks")
   @@schema("identity")
 }

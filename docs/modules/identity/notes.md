@@ -329,20 +329,30 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   no second friend reward. Nothing else may be decided with it: sign-up, sign-in and orders never ask.
 - **What stays.** `identity.email_marks`: an HMAC-SHA-256 of the normalised address under its own key
   ring (`IDENTITY_EMAIL_MARK_HMAC_KEY_K1` to `K3`, `.env.example`), with the purpose and the Market in
-  the input, the key version and the expiry. No account id, no address, a random row id.
+  the input, the key version and the expiry. No account id, no address, a random row id. It is
+  pseudonymous, not anonymous: who holds the key can test an address against it.
 - **When.** In the unit that erases the account, for its address and the former ones (a confirmed
   email change keeps the old address as a mark on the living account; the cut turns it into a one-way
-  row). An address nobody confirmed leaves none. Accounts purged unverified leave none.
-- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan, a
-  lawyer confirms it and the privacy notice names it before the first real erasure). The hourly
-  `identity.purge-expired` deletes the rest.
+  row). An address nobody confirmed leaves none, so nobody can mark somebody else. Accounts purged
+  unverified leave none.
+- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
+  back to the start of that month: the exact instant would lead to the erased account through its
+  audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
+  lawyer confirms the period and the privacy notice names the mark.
 - **Who asks.** `IDENTITY_FACADE.ownAccountReturned(context)`: the session's own account, yes or no.
-  `access.unavailable` when a kept mark was made with a key that is no longer set: no reward then.
-  The customer is never told that an earlier account existed.
-- **Without a key** an erasure goes on and leaves no mark (`identity.email-marks.no-key` in the log).
-  Set the key in production before a first-order discount or a friend program is switched on. Rotation:
-  add the next version; drop the old key only after the last of its marks has expired.
+  `access.unavailable` when no key is set, or a kept mark was made with a key that is no longer set: no
+  reward then. The customer is never told that an earlier account existed. A later loyalty module asks
+  the same method, in a customer session.
+- **The key** is a release condition: API and worker need the same ring before the first real erasure.
+  Without one an erasure goes on and leaves no mark, for good, and nobody gets a first-order discount
+  or a friend reward (`identity.email-marks.not-configured` at start). A development stack that shows
+  the first-order discount sets the example key.
+- **Rotation.** Add the next version and make it the current one. Drop the old key once no row with an
+  expiry has its version; marks of living accounts' former addresses under it are then lost, and are
+  deleted when such an account is erased.
 - **Not covered.** A new address (or `name+1@`) is a new person here; the card, phone and address
   comparisons of the friend referral catch part of that. An older mark of a former address and a newer
-  one under another key are not matched with each other.
-- Migration `20261225173100_identity_email_marks`; its `down` loses the marks for good.
+  one under another key are not matched with each other. Shops' own discounts for their new customers,
+  coupons, cashback and public offers do not ask.
+- Migration `20261225173100_identity_email_marks`; its `down` loses the marks for good. A version
+  before this one does not purge the table: after a long rollback delete the expired rows by hand.

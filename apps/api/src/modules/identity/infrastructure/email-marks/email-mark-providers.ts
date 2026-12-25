@@ -1,4 +1,4 @@
-import type { Provider } from '@nestjs/common';
+import { Logger, type Provider } from '@nestjs/common';
 import type { AppConfig } from '../../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../../platform/config/config.module';
 import { PrismaService } from '../../../../platform/persistence/prisma.service';
@@ -16,11 +16,16 @@ export const emailMarkProviders: Provider[] = [
   {
     provide: EMAIL_MARKS,
     inject: [APP_CONFIG, PrismaService, IDENTITY_MARKET_POLICY],
-    useFactory: (config: AppConfig, prisma: PrismaService, policy: IdentityMarketPolicy) =>
-      new EmailMarks(
+    useFactory: (config: AppConfig, prisma: PrismaService, policy: IdentityMarketPolicy) => {
+      if (config.emailMarkHmac.currentVersion === null) {
+        // Erased customers leave no mark, and nobody gets a first-order or friend reward.
+        new Logger('EmailMarks').warn({ msg: 'identity.email-marks.not-configured' });
+      }
+      return new EmailMarks(
         new HmacEmailMarkKeys(config.emailMarkHmac.keys, config.emailMarkHmac.currentVersion),
         new PrismaEmailMarkRepository(prisma),
         policy,
-      ),
+      );
+    },
   },
 ];

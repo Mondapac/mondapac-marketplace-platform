@@ -1,7 +1,11 @@
 import { Logger } from '@nestjs/common';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { AccountState } from '../../domain/account';
-import type { EmailMarkKeys, EmailMarkRepository } from '../ports/email-marks';
+import {
+  EMAIL_MARK_KEY_VERSIONS,
+  type EmailMarkKeys,
+  type EmailMarkRepository,
+} from '../ports/email-marks';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 
 const logger = new Logger('EmailMarks');
@@ -45,23 +49,40 @@ export class EmailMarks {
     } else {
       await this.marks.keep(market, account.id, mark);
     }
-    const expiresAt = now.add({ hours: 24 * this.policy.erasedEmailMarkDays(market) });
-    await this.marks.cutFrom(market, account.id, expiresAt);
+    await this.marks.cutFrom(market, account.id, this.keys.versions, this.expiryOf(market, now));
   }
 
-  /** Null when it cannot be told: a mark was made with a key that is no longer set. */
+  /**
+   * The start of the month in which the retention ends, so within it. The exact instant would tell
+   * which erasure, and so which account, the row came from (the erasure is audited).
+   */
+  private expiryOf(market: MarketContext, now: Temporal.Instant): Temporal.Instant {
+    return now
+      .add({ hours: 24 * this.policy.erasedEmailMarkDays(market) })
+      .toZonedDateTimeISO('UTC')
+      .with({ day: 1 })
+      .startOfDay()
+      .toInstant();
+  }
+
+  /** Null when it cannot be told: no key is set, or a mark was made with one that is not. */
   async isReturned(
     market: MarketContext,
     account: AccountState,
     now: Temporal.Instant,
   ): Promise<boolean | null> {
+    if (this.keys.versions.length === 0) return null;
     const own = [
       ...this.keys.all(market, account.email.normalized),
       ...(await this.marks.ofAccount(market, account.id)),
     ];
-    if (own.length > 0 && (await this.marks.anyErased(market, own, now))) return true;
-    const used = await this.marks.erasedKeyVersions(market, now);
-    return used.every((version) => this.keys.versions.includes(version)) ? false : null;
+    if (await this.marks.anyErased(market, own, now)) return true;
+    const missing = EMAIL_MARK_KEY_VERSIONS.filter(
+      (version) => !this.keys.versions.includes(version),
+    );
+    return missing.length > 0 && (await this.marks.anyErasedUnder(market, missing, now))
+      ? null
+      : false;
   }
 
   purgeExpired(market: MarketContext, now: Temporal.Instant): Promise<number> {

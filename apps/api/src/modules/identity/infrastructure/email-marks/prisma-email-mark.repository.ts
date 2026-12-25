@@ -38,8 +38,12 @@ export class PrismaEmailMarkRepository implements EmailMarkRepository {
   async cutFrom(
     market: MarketContext,
     accountId: Id<'Account'>,
+    versions: readonly number[],
     expiresAt: Temporal.Instant,
   ): Promise<void> {
+    await this.prisma.tx(market).identityEmailMark.deleteMany({
+      where: { marketId: market.marketId, accountId, keyVersion: { notIn: [...versions] } },
+    });
     await this.prisma.tx(market).identityEmailMark.updateMany({
       where: { marketId: market.marketId, accountId },
       data: { accountId: null, expiresAt: toDate(expiresAt) },
@@ -65,15 +69,20 @@ export class PrismaEmailMarkRepository implements EmailMarkRepository {
     return row !== null;
   }
 
-  async erasedKeyVersions(
+  async anyErasedUnder(
     market: MarketContext,
+    versions: readonly number[],
     now: Temporal.Instant,
-  ): Promise<readonly number[]> {
-    const rows = await this.prisma.tx(market).identityEmailMark.groupBy({
-      by: ['keyVersion'],
-      where: { marketId: market.marketId, expiresAt: { gt: toDate(now) } },
+  ): Promise<boolean> {
+    const row = await this.prisma.tx(market).identityEmailMark.findFirst({
+      where: {
+        marketId: market.marketId,
+        keyVersion: { in: [...versions] },
+        expiresAt: { gt: toDate(now) },
+      },
+      select: { id: true },
     });
-    return rows.map((row) => row.keyVersion);
+    return row !== null;
   }
 
   async purgeExpired(market: MarketContext, now: Temporal.Instant): Promise<number> {

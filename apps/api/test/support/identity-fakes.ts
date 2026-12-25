@@ -1315,16 +1315,22 @@ export class IdentityFakes {
       },
       ofAccount: (market, accountId) =>
         Promise.resolve(of(market, accountId).map((row) => row.mark)),
-      cutFrom: (market, accountId, expiresAt) => {
-        for (const row of of(market, accountId)) Object.assign(row, { accountId: null, expiresAt });
+      cutFrom: (market, accountId, versions, expiresAt) => {
+        for (const row of of(market, accountId)) {
+          if (versions.includes(row.mark.keyVersion)) {
+            Object.assign(row, { accountId: null, expiresAt });
+          } else {
+            this.emailMarkRows.splice(this.emailMarkRows.indexOf(row), 1);
+          }
+        }
         return Promise.resolve();
       },
       anyErased: (market, marks, now) =>
         Promise.resolve(
           erased(market, now).some((row) => marks.some((mark) => same(mark, row.mark))),
         ),
-      erasedKeyVersions: (market, now) =>
-        Promise.resolve([...new Set(erased(market, now).map((row) => row.mark.keyVersion))]),
+      anyErasedUnder: (market, versions, now) =>
+        Promise.resolve(erased(market, now).some((row) => versions.includes(row.mark.keyVersion))),
       purgeExpired: (market, now) => {
         const kept = this.emailMarkRows.filter(
           (row) =>

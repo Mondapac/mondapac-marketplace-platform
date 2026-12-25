@@ -491,9 +491,10 @@ const identitySchema = z
     signInRecordRetentionDays: z.number().int().min(1).max(3650),
     /**
      * How long the one-way mark of an erased customer's address is kept, so that the same person
-     * gets no second welcome or friend reward (marketing 3.2, R22).
+     * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
+     * month in which these days end, so a short one would keep nothing.
      */
-    erasedEmailMarkDays: z.number().int().min(1).max(1830),
+    erasedEmailMarkDays: z.number().int().min(62).max(1830),
     /**
      * One-time links (identity design 6.6, 9; slices 3 and 4). `lifetimeMinutes` per purpose,
      * from the issue (HF15: verification 24 hours; SEL-05 and ACC-04: a reset link exactly 60

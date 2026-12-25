@@ -17,12 +17,6 @@ CREATE TABLE "identity"."email_marks" (
     CONSTRAINT "email_marks_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE INDEX "email_marks_market_id_account_id_idx" ON "identity"."email_marks"("market_id", "account_id");
-
--- CreateIndex
-CREATE INDEX "email_marks_market_id_email_hmac_idx" ON "identity"."email_marks"("market_id", "email_hmac");
-
 -- AddForeignKey
 ALTER TABLE "identity"."email_marks" ADD CONSTRAINT "email_marks_market_id_account_id_fkey" FOREIGN KEY ("market_id", "account_id") REFERENCES "identity"."accounts"("market_id", "id") ON DELETE CASCADE ON UPDATE RESTRICT;
 
@@ -30,12 +24,20 @@ ALTER TABLE "identity"."email_marks" ADD CONSTRAINT "email_marks_market_id_accou
 ALTER TABLE "identity"."email_marks"
   ADD CONSTRAINT "email_marks_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "email_marks_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
-  ADD CONSTRAINT "email_marks_key_version_check" CHECK ("key_version" BETWEEN 1 AND 999),
+  ADD CONSTRAINT "email_marks_key_version_check" CHECK ("key_version" BETWEEN 1 AND 3),
   ADD CONSTRAINT "email_marks_email_hmac_check" CHECK (octet_length("email_hmac") = 32),
-  ADD CONSTRAINT "email_marks_erased_check" CHECK (("account_id" IS NULL) = ("expires_at" IS NOT NULL));
+  ADD CONSTRAINT "email_marks_erased_check" CHECK (("account_id" IS NULL) = ("expires_at" IS NOT NULL)),
+  -- The exact instant would lead back to the erased account through its audit row.
+  ADD CONSTRAINT "email_marks_expires_at_check" CHECK ("expires_at" = date_trunc('month', "expires_at", 'UTC'));
 
--- The hourly purge and the key versions still in use: erased accounts' rows only.
-CREATE INDEX "email_marks_expires_idx" ON "identity"."email_marks" ("market_id", "expires_at", "key_version")
+-- Living accounts' rows: the read of an account's former addresses, and the cascade.
+CREATE INDEX "email_marks_account_idx" ON "identity"."email_marks" ("market_id", "account_id")
+  WHERE "account_id" IS NOT NULL;
+-- Erased accounts' rows: the recognition of an address; then the hourly purge and the question
+-- whether a mark was made with a key that is not set.
+CREATE INDEX "email_marks_hmac_idx" ON "identity"."email_marks" ("market_id", "email_hmac")
+  WHERE "expires_at" IS NOT NULL;
+CREATE INDEX "email_marks_expires_idx" ON "identity"."email_marks" ("market_id", "key_version", "expires_at")
   WHERE "expires_at" IS NOT NULL;
 
 -- Grants: the only change a row ever sees is the cut from its account.
