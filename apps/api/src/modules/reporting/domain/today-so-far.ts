@@ -1,4 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
+import type { Temporal } from '@mondapac/shared-kernel';
 import { MIN_COUNT_BASE, MIN_MONEY_BASE } from './admin-kpi';
 import { marketDayOf, type MarketDay } from './facts';
 import { delta, type Delta } from './period';

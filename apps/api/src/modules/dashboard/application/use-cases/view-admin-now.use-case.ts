@@ -62,7 +62,7 @@ interface Part<T> {
   readonly day: string | null;
   readonly key: PermissionKey;
   readonly cache: WorkQueueCache<T>;
-  read(signal: AbortSignal): Promise<Result<T, KpiFailure>>;
+  readonly read: (signal: AbortSignal) => Promise<Result<T, KpiFailure>>;
 }
 
 /**
