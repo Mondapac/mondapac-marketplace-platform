@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { cultureDecisionPath, type SellerCulture } from './cultures-types.ts';
 
 const REASON_MAX = 300;
@@ -48,6 +48,7 @@ export function CulturesCard({
 }) {
   const t = useTranslations('sellers.cultures');
   const locale = useLocale();
+  const instant = useInstant();
   const router = useRouter();
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -121,10 +122,10 @@ export function CulturesCard({
                     ) : null}
                   </div>
                   <p className="m-0 text-sm text-fg-muted">
-                    {t('requested-at', { when: formatInstant(culture.requestedAt, locale) })}
+                    {t('requested-at', { when: instant(culture.requestedAt) })}
                     {culture.decidedAt === null
                       ? ''
-                      : ` · ${t('decided-at', { when: formatInstant(culture.decidedAt, locale) })}`}
+                      : ` · ${t('decided-at', { when: instant(culture.decidedAt) })}`}
                   </p>
                   {culture.requiredCertificationType === null ? null : (
                     <p className="m-0 text-sm">

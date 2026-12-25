@@ -7,6 +7,7 @@ import type {
   CampaignRepository,
   CampaignRow,
   CampaignWindow,
+  PlannedHolder,
   PlannedTime,
   WatchedCampaign,
 } from '../application/ports/campaign.repository';
@@ -329,6 +330,37 @@ export class PrismaCampaignRepository implements CampaignRepository {
       times.set(key, [...(times.get(key) ?? []), time]);
     }
     return times;
+  }
+
+  async plannedHoldersOf(
+    market: MarketContext,
+    kind: ContentKind,
+    ids: readonly ContentRef['id'][],
+  ): Promise<ReadonlyMap<string, readonly PlannedHolder[]>> {
+    const rows = await this.prisma.tx(market).marketingCampaignContent.findMany({
+      where: {
+        marketId: market.marketId,
+        kind,
+        contentId: { in: [...ids] },
+        campaign: { status: 'PLANNED' },
+      },
+      select: {
+        contentId: true,
+        campaign: { select: { id: true, name: true, startsAt: true, endsAt: true } },
+      },
+      orderBy: [{ campaign: { startsAt: 'asc' } }, { campaignId: 'asc' }],
+    });
+    const holders = new Map<string, PlannedHolder[]>();
+    for (const { contentId, campaign } of rows) {
+      const holder = {
+        id: campaign.id as Id<'Campaign'>,
+        name: campaign.name,
+        startsAt: fromDate(campaign.startsAt),
+        endsAt: fromDate(campaign.endsAt),
+      };
+      holders.set(contentId, [...(holders.get(contentId) ?? []), holder]);
+    }
+    return holders;
   }
 
   async changeContent(

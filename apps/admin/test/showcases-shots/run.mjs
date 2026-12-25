@@ -322,6 +322,17 @@ const all = [
       await p.getByLabel('Place on the page').waitFor();
     },
   ],
+  // Marketing 4.2: the showcases are in a campaign that sets when they show.
+  [
+    'campaign-list',
+    '?campaign=SCHEDULED#list',
+    (p) => p.getByText('Hidden by campaign').first().waitFor({ state: 'attached' }),
+  ],
+  [
+    'campaign-editor',
+    '?campaign=ENDED#editor-live',
+    (p) => p.getByRole('link', { name: /^Open campaign/u }).waitFor(),
+  ],
   [
     'add-to-page-full',
     '#add-to-page-full',

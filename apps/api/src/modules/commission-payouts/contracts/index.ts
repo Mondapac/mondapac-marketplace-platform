@@ -4,6 +4,25 @@
 export { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 // The one rule for a line's commission base and the seller's share (pure, no I/O).
 export { lineCommission, lineTaxBps, type LineCommission } from '../domain/commission';
+// The one rule for what a commission reward takes off a shop's lines (pure, no I/O).
+export {
+  applyRewards,
+  rewardByLine,
+  type RewardCloseReason,
+  type RewardLine,
+  type RewardPart,
+  type UsableReward,
+} from '../domain/commission-reward';
+export {
+  COMMISSION_PAYOUTS_REWARDS_FACADE,
+  type CommissionPayoutsRewardsFacade,
+  type CommissionRewardGrant,
+  type CommissionRewardSource,
+  type CommissionRewardsFailure,
+  type CommissionRewardsRequest,
+  type HeldCommissionRewards,
+  type RewardedSellerOrder,
+} from './commission-payouts-rewards.facade';
 export {
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
   COMMISSION_PAYOUTS_DISPUTE_VIEW,

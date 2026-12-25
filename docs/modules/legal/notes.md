@@ -114,6 +114,15 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 - Tried on 25 Dec 2026 in a browser on the real API (switch on): choose, reload, unsubscribe by link,
   bad link, turn all off.
 
+### Notifications on a phone or computer (marketing PR 5.5)
+
+- A second channel, `push`, with its own record and history. It covers `offers` and `news`, has the
+  words `phone-1`, and is given and taken back only through `ownPushConsent` and `setOwnPushConsent`
+  of `LegalFacade` (rule `own-resources`), which notifications calls from the switch of a device. A
+  CHECK keeps the words of one channel off the other (migration `20261225178054`).
+- The admin customer page names it only for a customer who ever chose; `email` is always named.
+- Devices, routes and the switch: docs/modules/notifications/customer-push.md.
+
 ### Before the first real send (marketing PR 5.3)
 
 - Built: at most two marketing mails a week and none from 20:00 to 09:00 in the Market's zone

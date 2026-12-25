@@ -732,6 +732,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
     },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
+    // moves with the movements, which are insert-only; a source closes and a hold settles once.
+    'commission_payouts.commission_reward_sources': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['close_reason', 'closed_at', 'version'],
+    },
+    'commission_payouts.commission_rewards': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancelled_at', 'taken_minor'],
+    },
+    'commission_payouts.commission_reward_holds': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['settled_at', 'status', 'version'],
+    },
+    'commission_payouts.commission_reward_entries': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
     // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
@@ -2268,6 +2286,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // 200 per seller); a read is insert-only and leaves with its notice by the cascade.
     'notifications.in_app_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'notifications.in_app_notice_reads': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 5.5: a customer's phone or computer with marketing notifications on; renewed
+    // when the site opens on it, deleted when turned off and by retention (90 days).
+    'notifications.customer_push_devices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['device', 'renewed_at', 'session_id', 'subscription_cipher'],
+    },
     // Web Push (panel sound phase 2): a member's phone; renewed when the panel opens on it, stamped
     // after a send, deleted at sign-out, on loss of access, when gone and by retention (30 days).
     'notifications.push_devices': {

@@ -19,7 +19,7 @@ import {
   type ChangesListContext,
   type RevisionHistorySource,
 } from './changes-list.tsx';
-import { formatInstant } from '../format.ts';
+import { useInstant } from '../panel-zone.tsx';
 import type {
   ChangeListAnswer,
   RevisionAuthor,
@@ -153,6 +153,7 @@ function TimelineView({
   const t = useTranslations(source.ns);
   const { base } = source;
   const locale = useLocale();
+  const instant = useInstant();
   const authorText = useAuthorText(source.ns);
   const countText = useCountText(source.ns);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -222,7 +223,7 @@ function TimelineView({
         no: item.no,
         title: t('revision', { number: item.no }),
         summary: countText(item),
-        meta: `${authorText(item.by)} · ${formatInstant(item.at, locale)}`,
+        meta: `${authorText(item.by)} · ${instant(item.at)}`,
         bulk: item.bulk,
         created: item.created,
         counts: item.summary,

@@ -4089,8 +4089,7 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        },
-        "utc": "{time} UTC"
+        }
       },
       "conditions": {
         "who": "Who can apply",
@@ -4434,6 +4433,32 @@
         "image-alt": "Image description",
         "picture-description": "What the picture says"
       }
+    },
+    "campaign-dates": {
+      "hidden": "Hidden by campaign",
+      "line": {
+        "SCHEDULED": "“{name}” runs from {from} to {to}.",
+        "RUNNING": "“{name}” is running until {to}.",
+        "ENDED": "“{name}” ended on {to}."
+      },
+      "row": {
+        "SCHEDULED": "“{name}” starts {day}",
+        "ENDED": "“{name}” ended {day}"
+      },
+      "title": {
+        "SCHEDULED": "Hidden until its campaign starts",
+        "RUNNING": "A campaign sets when this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} shows",
+        "ENDED": "Hidden because its {count, plural, one {campaign has} other {campaigns have}} ended"
+      },
+      "body": {
+        "SCHEDULED": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
+        "RUNNING": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
+        "ENDED": "Buyers do not see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}}, whatever its own dates are. To show it again, add it to a campaign that runs, or take the content out of every ended campaign it is in."
+      },
+      "open": "Open campaign",
+      "open-named": "Open campaign “{name}”",
+      "failed": "We could not check if a campaign sets when buyers see this. Reload the page to try again.",
+      "failed-short": "Campaign dates not checked"
     },
     "slides": {
       "title": "Slides",
@@ -5069,6 +5094,7 @@
       },
       "rows": {
         "count": "{total, plural, one {# slide} other {# slides}}, {live} live now",
+        "count-only": "{total, plural, one {# slide} other {# slides}}",
         "empty": "No slides yet. Add the first one.",
         "full": "A slider holds up to {max} slides.",
         "add": "Add slide",
@@ -6011,7 +6037,7 @@
         "blocked-words": "A text of this showcase holds a word that is not allowed. The draft is saved, but fix it before publishing.",
         "read-only": "Your role can view showcases but not change them.",
         "archived": "This showcase is archived and cannot be changed.",
-        "draft-note": "Buyers keep seeing the live version until this draft is published.",
+        "draft-note": "The live version stays as it is until this draft is published.",
         "section": {
           "content": "Content",
           "products": "Products",
@@ -6917,7 +6943,7 @@
         "draft-open": "Draft v{version} · not sent for approval",
         "not-live": "Not live yet",
         "pending-title": "Waiting for approval",
-        "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "pending-body": "A second platform admin must approve this draft. The live version stays as it is until then, and saving a change withdraws the request.",
         "no-translation-title": "Not fully translated",
         "no-translation-body": "Buyers who read the site in another language see the untranslated parts in English. Add them under Translations in the Content section.",
         "form": "Popup",
@@ -10291,6 +10317,7 @@
           "order-line": "Order line",
           "rate": "Commission rate",
           "base": "Amount before GST",
+          "reward": "Taken off by a reward",
           "source": "Refund or dispute",
           "entry": "Row ID",
           "actions": "Actions"
@@ -12491,6 +12518,12 @@
       "provider-failed": "Payment provider failed",
       "discount-changed": "A discount no longer applied",
       "admin-cancelled": "An admin cancelled it and refunded the customer",
+      "customer-cancelled": "The customer cancelled it",
+      "seller-rejected": "The seller couldn’t fill it",
+      "acceptance-expired": "The seller didn’t answer in time",
+      "not-ready-in-time": "It wasn’t ready in time",
+      "not-collected": "It wasn’t collected in time",
+      "cancelled-in-parts": "Its parts were cancelled for different reasons",
       "unknown": "Other"
     },
     "col": {
@@ -14367,11 +14400,13 @@
         "all": "All",
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin actions"
       },
       "category": {
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin action",
         "other": "Other"
       },
@@ -14383,11 +14418,20 @@
         "account-enabled": "Account enabled",
         "order-paid": "Paid for an order",
         "refund-succeeded": "Got a refund",
+        "review-published": "A review was published",
+        "review-held": "A review waits for a check",
+        "review-hidden": "A review was hidden",
+        "review-restored": "A review was shown again",
+        "consent-changed": "Changed their marketing choices",
         "page-opened": "Opened the {tab}",
         "note-added": "Added a note",
         "group-added": "Added to a group",
         "group-removed": "Removed from a group",
         "renamed-by-admin": "Renamed the customer",
+        "address-revealed": "Showed a full address",
+        "sign-in-address-revealed": "Showed the IP address of a sign-in",
+        "signed-out-by-admin": "Signed the customer out",
+        "password-reset-sent": "Sent a password reset email",
         "other": "Other activity"
       },
       "tab": {
@@ -35479,6 +35523,7 @@
         "USE_BY": "Use by",
         "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
+        "gift": "Gift",
         "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -37790,7 +37835,8 @@
       },
       "hidden": "You need permission to choose: {kinds}. They stay as they are.",
       "slides-failed": "The slides could not be read.",
-      "save": "Save site content"
+      "save": "Save site content",
+      "hidden-now": "Buyers do not see it now. None of its campaigns is running."
     },
     "report": {
       "title": "Results",

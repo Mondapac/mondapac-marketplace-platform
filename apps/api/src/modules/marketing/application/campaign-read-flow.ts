@@ -5,6 +5,7 @@ import type { Occasion } from '../domain/occasion';
 import { offerIssues, type OfferIssue } from '../domain/readiness';
 import type { ContentRef } from '../domain/content';
 import { contentPartOf, type CampaignContentPart } from './campaign-content-flow';
+import type { ContentTimes } from './content-times-flow';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
 import type { OffersUnread, CampaignOfferView } from './ports/campaign-offers';
@@ -54,6 +55,7 @@ export async function viewCampaign(
       readonly campaign: CampaignRecord;
       readonly links: readonly CampaignLink[];
       readonly content: readonly ContentRef[];
+      readonly times: ContentTimes;
     },
     MarketingFailure
   >(
@@ -61,23 +63,26 @@ export async function viewCampaign(
     async () => {
       const campaign = await deps.campaigns.find(context.market, id.value);
       if (campaign === null) return err({ code: 'marketing.not-found' });
+      const refs = await deps.campaigns.contentOf(context.market, id.value);
+      const dated = refs.length > 0 && open.value.settings.campaignDisplay;
       return ok({
         campaign,
         links: await deps.campaigns.linksOf(context.market, id.value),
-        content: await deps.campaigns.contentOf(context.market, id.value),
+        content: refs,
+        times: dated ? await deps.campaigns.plannedTimesOf(context.market, refs) : new Map(),
       });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { campaign, links, content } = read.value;
+  const { campaign, links, content, times } = read.value;
   const { occasions } = open.value.settings;
   return ok({
     campaign,
     state: campaignStateOf(campaign, deps.clock.now()),
     occasion: occasions.find((one) => one.key === campaign.occasion?.key) ?? null,
     parts: await partsOf(deps, context, campaign, links),
-    content: await contentPartOf(deps, context, campaign, content),
+    content: await contentPartOf(deps, context, campaign, content, times),
   });
 }
 
