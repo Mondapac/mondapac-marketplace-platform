@@ -13,7 +13,10 @@ import type { CreditConfirmationCodes } from '../ports/credit-confirmation-secre
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { ThrottleKeys } from '../ports/session-secrets';
-import type { SignInRecordRepository } from '../ports/sign-in-record.repository';
+import type {
+  CreditConfirmationOutcome,
+  SignInRecordRepository,
+} from '../ports/sign-in-record.repository';
 import type { StepUpRepository } from '../ports/step-up.repository';
 import type { ThrottleRepository } from '../ports/throttle.repository';
 import { isActingAsSession } from '../sellers/access-decision-reads';
@@ -115,7 +118,10 @@ export class VerifyCreditConfirmation extends UseCase<
     try {
       const run = await this.deps.unitOfWork.run<Answer, never>(market, async () => {
         const now = this.deps.clock.now();
-        const settle = async (outcome: string, result: Answer): Promise<Result<Answer, never>> => {
+        const settle = async (
+          outcome: CreditConfirmationOutcome,
+          result: Answer,
+        ): Promise<Result<Answer, never>> => {
           await recordEmailCodeAttempt(
             this.deps,
             context,

@@ -78,6 +78,7 @@ import {
   type SessionRepository,
 } from '../../src/modules/identity/application/ports/session.repository';
 import {
+  CREDIT_CONFIRMATION_OUTCOMES,
   customerSignInResultOf,
   SIGN_IN_RECORD_REPOSITORY,
   type CustomerSignInQuery,
@@ -1796,6 +1797,7 @@ export class IdentityFakes {
         record.marketId === marketId &&
         record.accountId === query.accountId &&
         record.population === 'customer' &&
+        !(CREDIT_CONFIRMATION_OUTCOMES as readonly string[]).includes(record.outcome) &&
         Temporal.Instant.compare(record.occurredAt, query.from) >= 0 &&
         (query.to === null || Temporal.Instant.compare(record.occurredAt, query.to) < 0) &&
         (query.results === null || query.results.includes(customerSignInResultOf(record.outcome))),
