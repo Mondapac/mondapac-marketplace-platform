@@ -189,6 +189,30 @@ describe('Translations list', () => {
     ).toBe(true);
   });
 
+  it('filters by where the text is shown, in the list and in the tab counts', async () => {
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    await screen.findAllByText('Pay {amount}');
+    click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'kind' } });
+    const value = within(panel).getByLabelText('Value');
+    expect(
+      within(value)
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+        .slice(1),
+    ).toEqual(['Site', 'Emails', 'Pages']);
+    fireEvent.change(value, { target: { value: 'email' } });
+    click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => {
+      const paths = call.mock.calls.map((args) => String(args[1]));
+      expect(paths.some((p) => p.includes('translation-list?') && p.includes('kind=email'))).toBe(
+        true,
+      );
+      expect(paths.some((p) => p.includes('/counts?') && p.includes('kind=email'))).toBe(true);
+    });
+  });
+
   it('keeps the translation field in the language direction', async () => {
     mount([TRANSLATION_EDIT_PERMISSION]);
     const cells = await screen.findAllByRole('button', { name: /Edit translation of “Pay/ });

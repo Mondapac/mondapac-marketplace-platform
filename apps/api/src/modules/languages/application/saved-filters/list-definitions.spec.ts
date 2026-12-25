@@ -52,6 +52,16 @@ describe('the languages saved-filter list', () => {
     if (full.ok) expect(LIST.parsePayload(full.value)).toEqual(full);
   });
 
+  it('keeps where the text is shown, and refuses a place the list does not know', () => {
+    expect(LIST.parsePayload({ ...BASE, filters: { kind: 'email' } })).toEqual({
+      ok: true,
+      value: { ...BASE, filters: { kind: 'email' } },
+    });
+    expect(fieldsOf(LIST.parsePayload({ ...BASE, filters: { kind: 'sms' } }))).toEqual([
+      { path: 'payload.filters.kind', code: 'value' },
+    ]);
+  });
+
   it('refuses a language, an unknown view, a bad value and an unknown key', () => {
     expect(fieldsOf(LIST.parsePayload({ ...BASE, filters: { language: 'fa' } }))).toEqual([
       { path: 'payload.filters.language', code: 'unknown' },
