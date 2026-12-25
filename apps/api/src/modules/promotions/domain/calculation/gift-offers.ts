@@ -278,12 +278,14 @@ function isFreeAfter(
     const earned = earnedOf(more, promotion, sellerId, now.value, calculate);
     return earned !== null && earned !== 'not-free';
   }
-  // The gift is in the cart already: it is free when the cart costs no more than without its units.
+  // The gift is in the cart already: it is free when the cart costs no more than without
+  // its free units and without this offer, which would else give the next unit in the cart.
   const free = new Map(gift.lines.map(({ lineId, units }) => [lineId, units]));
   const lines = more.lines.flatMap((line) => {
     const quantity = line.quantity - (free.get(line.id) ?? 0);
     return quantity > 0 ? [{ ...line, quantity }] : [];
   });
-  const without = calculate({ ...more, lines });
+  const promotions = more.promotions.filter(({ id }) => id !== promotion.id);
+  const without = calculate({ ...more, lines, promotions });
   return without.ok && isNoDearer(now.value, without.value);
 }
