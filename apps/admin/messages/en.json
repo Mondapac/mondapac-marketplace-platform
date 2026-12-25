@@ -284,6 +284,92 @@
       "failed": "Higher courier costs to check could not be loaded.",
       "view": "View deliveries",
       "loading": "Checking for higher courier costs..."
+    },
+    "marketing": {
+      "not-enough": "Not enough data yet",
+      "preparing": "Still being counted",
+      "unavailable": "Couldn't load",
+      "new-buyers": {
+        "title": "New buyers",
+        "action": "View customers",
+        "definition": "Buyers whose first order was paid in the period. A checkout with several sellers counts once. The bar counts seller orders, so its numbers are higher. Bought again: of an earlier group of new buyers, those who paid for a second order within 30 days of the first. The group ends 30 days before the last full day of the period, so everyone in it had the full time.",
+        "definition-cost": "Cost per new buyer: the cost of the first-order discount divided by the new buyers. Advertising outside Mondapac is not in it.",
+        "unit": "{count, plural, one {new buyer} other {new buyers}}",
+        "too-few": "Shown once {minimum} or more buyers placed a first order.",
+        "orders": {
+          "title": "Seller orders paid",
+          "repeat": "Repeat orders",
+          "first": "First orders",
+          "other": "Other",
+          "none": "No orders were paid in this period.",
+          "too-few": "Shown once each kind has {minimum} or more orders.",
+          "unknown": "{count, plural, one {# older order is} other {# older orders are}} not in the bar: it was not recorded whether the buyer was new.",
+          "unknown-few": "Fewer than {minimum} older orders are not in the bar: it was not recorded whether the buyer was new.",
+          "table": "View as table",
+          "chart": "View as chart",
+          "col": {
+            "kind": "Orders by",
+            "orders": "Seller orders",
+            "share": "Share"
+          }
+        },
+        "again": {
+          "label": "Bought again in {days} days",
+          "group": "New buyers of {from} - {to}"
+        },
+        "cost": {
+          "label": "Cost per new buyer",
+          "of": "First-order discount"
+        },
+        "first-order": {
+          "label": "Came with a first-order discount",
+          "of": "{orders, number} of {buyers, number} new buyers"
+        }
+      },
+      "running": {
+        "title": "Running discounts and campaigns",
+        "action": "View all",
+        "definition": "Discounts a buyer can get now, with what they did in the period. Sales are the goods in the orders that used the discount, with GST, not extra sales. A shop’s own discount counts only the orders of that shop. An order with two discounts is in both rows, so the rows do not add up. Budget used is as of now. Near limit starts at 80% of the budget.",
+        "scope": "{total, number} running now, by sales",
+        "scope-some": "{shown, number} of {total, number} running now, by sales",
+        "empty": "No discount is running now.",
+        "col": {
+          "name": "Name",
+          "payer": "Paid by",
+          "orders": "Orders",
+          "sales": "Sales",
+          "cost": "Discount cost",
+          "budget": "Budget used",
+          "ends": "Ends"
+        },
+        "setting": {
+          "label": "Market setting",
+          "first-order": "First-order discount"
+        },
+        "payer": {
+          "SELLER": "Seller",
+          "PLATFORM": "Mondapac",
+          "CO_FUNDED": "Shared"
+        },
+        "pays": {
+          "SELLER": "Seller pays",
+          "PLATFORM": "Mondapac pays",
+          "CO_FUNDED": "Shared cost"
+        },
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "cost": "Cost {amount}",
+        "ends": "Ends {day}",
+        "no-end": "No end date",
+        "sales-unknown": "Not known",
+        "sales-incomplete": "Some older orders are not in the sales",
+        "budget": {
+          "none": "No limit",
+          "of": "of {amount}",
+          "of-month": "of {amount} this month",
+          "warning": "Near limit",
+          "used-up": "Used up"
+        }
+      }
     }
   },
   "home": {
@@ -366,7 +452,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by refunded or cancelled orders are shown apart. Net revenue subtracts the platform-funded part without GST, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue subtracts the platform-funded part without GST, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -680,12 +766,17 @@
         },
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
-        "released": "{count, plural, one {# order} other {# orders}} refunded or cancelled gave back {amount} (not in the total).",
-        "released-held": "Discounts given back by refunded or cancelled orders: fewer than 5 orders, not shown.",
+        "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",
+        "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders used a discount; {orders} so far.",
-        "held": "Held back"
+        "not-enough-hint": "Shown once {minimum} or more orders used a discount.",
+        "held": "Held back",
+        "action": "View discounts",
+        "of-gmv": "{share} of GMV",
+        "returned": "{count, plural, one {# refunded order} other {# refunded orders}} gave back {amount} (not in the total).",
+        "returned-held": "Discounts given back by refunds: fewer than 5 orders, not shown.",
+        "refunds-not-counted": "Older orders are still being read, so discounts given back by refunds are still in the total."
       },
       "retry": "Try again"
     },
@@ -811,6 +902,10 @@
       "certification": {
         "seller-certificates": "Seller certificates to review",
         "product-certificates": "Product certificates to review"
+      },
+      "promotions": {
+        "budgets-near-limit": "Discounts that used 80% or more of their budget",
+        "reviews": "Seller discounts to review"
       }
     },
     "page": {
@@ -28045,11 +28140,14 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period, and who paid for them: Mondapac or the sellers.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, and which discounts running now sell the most.",
         "good": [
           "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
-          "Discounts given back by refunded or cancelled orders are shown on their own line and are not in the total.",
-          "A kind of discount with fewer than 5 uses shows no amount.",
+          "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
+          "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
+          "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
+          "Near limit means a discount used 80% or more of its budget.",
+          "A figure from fewer than 5 orders or buyers is not shown.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [
@@ -34274,6 +34372,24 @@
       "choose": "Choose a promotion…",
       "search": "Search promotions by name or code",
       "no-results": "No promotions found."
+    },
+    "popup": {
+      "add": "Add popups…",
+      "choose": "Choose a popup…",
+      "search": "Search popups by name",
+      "no-results": "No popups found."
+    },
+    "slide": {
+      "add": "Add slides…",
+      "choose": "Choose a slide…",
+      "search": "Search slides by words or slider",
+      "no-results": "No slides found."
+    },
+    "showcase": {
+      "add": "Add showcases…",
+      "choose": "Choose a showcase…",
+      "search": "Search showcases by name",
+      "no-results": "No showcases found."
     }
   },
   "mega-menu-settings": {
@@ -34969,8 +35085,7 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "empty": "Fill in the discount to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
@@ -35289,7 +35404,8 @@
       "unschedule": "“{name}” is a draft again.",
       "end": "“{name}” has ended.",
       "delete": "“{name}” is deleted.",
-      "promotions": "The promotions of “{name}” are saved."
+      "promotions": "The promotions of “{name}” are saved.",
+      "content": "The site content of “{name}” is saved."
     },
     "list": {
       "no-access": "You do not have access to campaigns.",
@@ -35485,7 +35601,7 @@
         "body": "The campaign starts and ends by itself at its times. Its promotions follow their own dates.",
         "code": "A large budget asks for a fresh sign-in code.",
         "no-limit": "This campaign has no total limit, so a fresh sign-in code is needed.",
-        "not-ready": "{count, plural, one {# promotion is not ready.} other {# promotions are not ready.}} You can schedule now and fix this before the start.",
+        "not-ready": "{count, plural, one {# item in this campaign is not ready.} other {# items in this campaign are not ready.}} You can schedule now and fix this before the start.",
         "action": "Schedule campaign"
       },
       "unschedule": {
@@ -35500,7 +35616,7 @@
       },
       "delete": {
         "title": "Delete “{name}”?",
-        "body": "This cannot be undone. Its promotions stay and can join another campaign.",
+        "body": "This cannot be undone. Its promotions stay and can join another campaign. Its pages, popups, slides and showcases stay too.",
         "action": "Delete draft"
       },
       "promotions": {
@@ -35519,7 +35635,10 @@
         "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
         "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
         "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
-        "generic": "Something went wrong. Nothing was changed. Try again."
+        "generic": "Something went wrong. Nothing was changed. Try again.",
+        "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
+        "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
+        "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
       }
     },
     "form": {
@@ -35586,7 +35705,8 @@
         "too-long-time": "A campaign can run for at most 366 days.",
         "in-past": "Choose an end that is still to come.",
         "locked": "The campaign has started, so its start cannot change.",
-        "value": "Check this value."
+        "value": "Check this value.",
+        "zones-gone": "One of these areas is not in this market any more. Take it out."
       },
       "problem": {
         "network": "The connection failed. Look at the Campaigns list before you try again.",
@@ -35598,7 +35718,10 @@
         "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
         "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
         "generic": "Something went wrong. Nothing was changed. Try again.",
-        "fields": "Check the marked fields. Nothing was saved."
+        "fields": "Check the marked fields. Nothing was saved.",
+        "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
+        "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
+        "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
       }
     },
     "calendar": {
@@ -35636,6 +35759,59 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "content": {
+      "title": "Pages, popups, slides and showcases",
+      "help": "What buyers see on the site for this campaign. Each keeps its own dates and approval. Adding one here does not publish it.",
+      "help-local": "Only popups can be limited to delivery areas. Pages, slides and showcases show in every area.",
+      "not-ready": "{count, plural, one {# item is not ready.} other {# items are not ready.}} The table says why. This does not stop the campaign.",
+      "choose": "Choose site content…",
+      "none": "No site content yet",
+      "none-help": "Create the page, popup, slide or showcase under Content first, then add it here.",
+      "col": {
+        "item": "Item"
+      },
+      "kind": {
+        "PAGE": "Landing page",
+        "POPUP": "Popup",
+        "SLIDE": "Slide",
+        "SHOWCASE": "Showcase"
+      },
+      "slide-line": "Slide in {slider}",
+      "slide-place": "{slider} · slide {position, number}",
+      "slide-no-words": "Slide without words",
+      "unknown": "Not found",
+      "unread": {
+        "denied": "You need permission to see this",
+        "unavailable": "Can’t be read right now"
+      },
+      "always": "No dates of its own",
+      "until": "Until {to}",
+      "issue": {
+        "missing": "It can’t be found any more.",
+        "not-published": "It is not published yet.",
+        "waiting-approval": "It waits for approval.",
+        "paused": "It is paused.",
+        "ended": "It has ended.",
+        "archived": "It is archived.",
+        "outside-dates": "Its dates do not cover the whole campaign.",
+        "not-on-page": "No published page shows it.",
+        "outside-zones": "It also shows outside the delivery areas of this campaign."
+      },
+      "dialog-title": "Site content of “{name}”",
+      "dialog-help": "The same item can be in more than one campaign.",
+      "total": "{count} of {max} items",
+      "chosen": "{count, number} chosen",
+      "refused": "{names} {count, plural, one {was archived or can’t be found. Take it out} other {were archived or can’t be found. Take them out}} and save again.",
+      "pick": {
+        "PAGE": "Landing pages",
+        "POPUP": "Popups",
+        "SLIDE": "Slides",
+        "SHOWCASE": "Showcases"
+      },
+      "hidden": "You need permission to choose: {kinds}. They stay as they are.",
+      "slides-failed": "The slides could not be read.",
+      "save": "Save site content"
     }
   }
 }

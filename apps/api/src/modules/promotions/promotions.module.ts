@@ -102,6 +102,8 @@ import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
+import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
@@ -144,6 +146,13 @@ import { RedeemDiscounts } from './application/use-cases/redeem-discounts.use-ca
 import { QuoteOwnDiscounts } from './application/use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './application/use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './application/use-cases/list-stale-redemptions.use-case';
+import type { DiscountUseDependencies } from './application/discount-use-flow';
+import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
+import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
+import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
+import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
+import { DiscountUsesOfOrdersQuery } from './application/use-cases/discount-uses-of-orders.use-case';
+import { ListRunningDiscounts } from './application/use-cases/list-running-discounts.use-case';
 import { SumDiscountCost } from './application/use-cases/sum-discount-cost.use-case';
 import { SettleRedemptions } from './application/use-cases/settle-redemptions.use-case';
 import { ConfirmRedemptions } from './application/use-cases/confirm-redemptions.use-case';
@@ -287,6 +296,29 @@ function listUseCaseProvider<U>(
   };
 }
 
+/** Marketing plan PR 0.8: the shared ports, the reader of the uses and the store names. */
+function discountUseProvider<U>(
+  type: new (gate: UseCaseGate, deps: DiscountUseDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, DISCOUNT_USE_READER, SELLER_NAMES, ...PORTS.map(([, token]) => token)],
+    useFactory: (
+      gate: UseCaseGate,
+      discountUses: DiscountUseDependencies['discountUses'],
+      sellerNames: DiscountUseDependencies['sellerNames'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        discountUses,
+        sellerNames,
+      }),
+  };
+}
+
 /**
  * Promotions (package T1): the discount domain and the pure calculation, the admin and seller
  * use cases, the review queue and the per-Market switch (off by default), in the `promotions`
@@ -405,6 +437,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListAdvertisableOffers,
       ListPublicOffers,
       ListStoreOffers,
+      ListSalePrices,
+      ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
@@ -440,6 +474,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListStoreOffers,
         DescribeSiteOffers,
         ListAdvertisableOffers,
+        ListSalePrices,
+        ViewAutomaticDiscount,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -455,6 +491,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         storeOffers: ListStoreOffers,
         siteOffers: DescribeSiteOffers,
         advertisable: ListAdvertisableOffers,
+        salePrices: ListSalePrices,
+        automaticDiscount: ViewAutomaticDiscount,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -470,6 +508,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           storeOffers,
           siteOffers,
           advertisable,
+          salePrices,
+          automaticDiscount,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.
@@ -510,8 +550,14 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: CreditReportReader) =>
         new type(gate, { unitOfWork, reader }),
     })),
+    // Marketing plan PR 0.8: the discount uses, the running discounts and the work-queue counts.
+    discountUseProvider(DiscountedOrdersQuery),
+    discountUseProvider(DiscountUsesOfOrdersQuery),
+    discountUseProvider(ListRunningDiscounts),
+    discountUseProvider(CountReviewsToDecide),
+    discountUseProvider(CountBudgetsNearLimit),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
-    // the credits of Net revenue.
+    // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the two counts.
     {
       provide: PROMOTIONS_REPORTING_FACADE,
       inject: [
@@ -519,18 +565,29 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         CashbackOfOrdersQuery,
         ReferralCreditsQuery,
         ReferralCreditsGivenQuery,
+        DiscountedOrdersQuery,
+        DiscountUsesOfOrdersQuery,
+        ListRunningDiscounts,
+        CountReviewsToDecide,
+        CountBudgetsNearLimit,
       ],
       useFactory: (
         sumDiscountCost: SumDiscountCost,
         cashback: CashbackOfOrdersQuery,
         referrals: ReferralCreditsQuery,
         referralsGiven: ReferralCreditsGivenQuery,
+        discountedOrders: DiscountedOrdersQuery,
+        usesOfOrders: DiscountUsesOfOrdersQuery,
+        running: ListRunningDiscounts,
+        reviews: CountReviewsToDecide,
+        budgets: CountBudgetsNearLimit,
       ) =>
         new PromotionsReportingFacadeImplementation(
           sumDiscountCost,
           cashback,
           referrals,
           referralsGiven,
+          { discountedOrders, usesOfOrders, running, reviews, budgets },
         ),
     },
   ],

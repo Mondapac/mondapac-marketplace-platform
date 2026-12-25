@@ -20,6 +20,7 @@ import {
   type ShelfFailure,
 } from '../application/use-cases/list-bestsellers.use-case';
 import { ListSpecials } from '../application/use-cases/list-specials.use-case';
+import { cardSaleBody } from './card-sale-body';
 import { BestsellersPageBody, SpecialsPageBody } from './search.dto';
 import { fail, shelfRequestOf } from './shelf-request';
 
@@ -93,6 +94,7 @@ export class ShelfController {
         primaryImage: item.primaryImage,
         price: item.price === null ? null : money(item.price.from),
         priceFrom: item.price?.varies === true,
+        sale: cardSaleBody(item.sale),
         cartVariantId: item.cartVariantId,
         ...cardFactsOf(item),
       })),
@@ -145,6 +147,7 @@ export class ShelfController {
         variantId: item.variantId,
         price: money(item.price),
         regularPrice: item.regularPrice === null ? null : money(item.regularPrice),
+        sale: cardSaleBody(item.sale),
         taxInclusive: item.taxInclusive,
         specialEndsAt: item.specialEndsAt.toString(),
         ...cardFactsOf(item),

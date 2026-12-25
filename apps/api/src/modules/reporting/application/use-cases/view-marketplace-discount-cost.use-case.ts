@@ -1,26 +1,19 @@
-import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result, Temporal } from '@mondapac/shared-kernel';
-import {
-  isPlatformAdminActor,
-  UseCase,
-  type AccessDeclaration,
-  type UseCaseGate,
-} from '../../../../platform/authz';
+import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
-import { discountCostOf, type DiscountCost } from '../../domain/discount-cost';
+import { discountCostOf, type DiscountCost, type DiscountTotals } from '../../domain/discount-cost';
 import { windowOf, type ResolvedPeriod } from '../../domain/period';
-import { resolveKpiPeriod, type KpiFailure, type KpiInput } from '../admin-kpi-flow';
+import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
+import { marketingSection, readRows, type MarketingDependencies } from '../marketing-flow';
+import type { AdminKpiReader } from '../ports/admin-kpi-reader';
 import type { DiscountSources } from '../ports/discount-sources';
-import type { MarketZone } from '../ports/market-zone';
 
-const logger = new Logger('ViewMarketplaceDiscountCost');
-
-export interface DiscountCostDependencies {
+export interface DiscountCostDependencies extends Omit<MarketingDependencies, 'sources'> {
+  /** promotions' own totals, while the older uses are still being read. */
   readonly sources: DiscountSources;
-  readonly zone: MarketZone;
-  readonly clock: Clock;
+  readonly sales: Pick<AdminKpiReader, 'dailyTotals'>;
 }
 
 export interface DiscountCostAnswer {
@@ -33,10 +26,12 @@ export interface DiscountCostAnswer {
 /**
  * `reporting.view-marketplace-discount-cost` (dashboards v2, phase 2): what the discounts of the
  * orders paid in the period's Market days cost, who funded them (Mondapac or the sellers), by kind,
- * against the period before, read from promotions (`promotions.sum-discount-cost`) for the
- * period and the period before, side by side. Keys `commission-payouts.settlement.view` and
+ * against the period before and against the period's GMV, less what cancelled orders and the
+ * sellers' refunds gave back (marketing plan PR 0.8; `reporting.discount_uses`). Until that table
+ * holds the older uses the totals come from promotions (`promotions.sum-discount-cost`), which does
+ * not know refunds: the answer then says so. Keys `commission-payouts.settlement.view` and
  * `promotions.promotion.manage` (a promotions Viewer sees no spend), a platform admin acting as
- * themselves; promotions checks the same keys again. `not-enough-data` below five discounted orders. Nothing is stored in reporting.
+ * themselves. `not-enough-data` below five discounted orders.
  */
 export class ViewMarketplaceDiscountCost extends UseCase<KpiInput, DiscountCostAnswer, KpiFailure> {
   static override readonly access: AccessDeclaration = {
@@ -54,42 +49,42 @@ export class ViewMarketplaceDiscountCost extends UseCase<KpiInput, DiscountCostA
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
     input: KpiInput,
   ): Promise<Result<DiscountCostAnswer, KpiFailure>> {
-    if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
     const { market } = context;
-    const now = this.deps.clock.now();
-    const resolved = resolveKpiPeriod(this.deps, context, input.period, now);
-    if (!resolved.ok) return resolved;
-    const period = resolved.value;
-    const zone = this.deps.zone.zoneOf(market);
-    const currency = this.deps.zone.currencyOf(market);
-    try {
+    return marketingSection('discount-cost', this.deps, context, input, async (scope) => {
+      const { period, currency, zone } = scope;
+      const [recorded, sales] = await Promise.all([
+        readRows(this.deps, context, async (reader) =>
+          (await reader.historyRead(market))
+            ? Promise.all([
+                reader.discountTotals(market, currency, period.current),
+                reader.discountTotals(market, currency, period.previous),
+              ])
+            : null,
+        ),
+        readRows({ ...this.deps, reader: this.deps.sales }, context, (reader) =>
+          reader.dailyTotals(market, currency, period.current),
+        ),
+      ]);
+      const gmv = sales.days.reduce((sum, day) => sum + day.goodsAmount, 0n);
+      const answer = (current: DiscountTotals, previous: DiscountTotals) =>
+        ok({
+          period,
+          generatedAt: scope.generatedAt,
+          currency,
+          cost: discountCostOf(current, previous, gmv),
+        });
+      if (recorded !== null) return answer(...recorded);
       const [current, previous] = await Promise.all([
         this.deps.sources.totalsOf(context, currency, windowOf(period.current, zone)),
         this.deps.sources.totalsOf(context, currency, windowOf(period.previous, zone)),
       ]);
       if (!current.ok) return err(current.error);
       if (!previous.ok) return err(previous.error);
-      return ok({
-        period,
-        generatedAt: now,
-        currency,
-        cost: discountCostOf(current.value, previous.value),
-      });
-    } catch (error) {
-      logger.warn({
-        msg: 'reporting.discount-cost.read-failed',
-        thrown:
-          error instanceof Error && /^[A-Za-z0-9_]{1,64}$/.test(error.constructor.name)
-            ? error.constructor.name
-            : 'unknown',
-        marketId: market.marketId,
-        correlationId: context.correlationId,
-      });
-      return err({ code: 'access.unavailable' });
-    }
+      return answer(current.value, previous.value);
+    });
   }
 }

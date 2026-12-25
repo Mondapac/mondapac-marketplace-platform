@@ -531,6 +531,7 @@ describe.each(TEST_MARKETS)('seller accounts in market %s (database integration)
     expect(await rowsOf(email)).toBeUndefined();
     const { rows: left } = await sql.query(
       `SELECT 1 FROM identity.seller_access WHERE market_id = $1 AND seller_id = $2
+        UNION ALL SELECT 1 FROM identity.seller_team_access WHERE market_id = $1 AND seller_id = $2
         UNION ALL SELECT 1 FROM identity.role_assignments WHERE market_id = $1 AND account_id = $3`,
       [code, sellerId, account.id],
     );

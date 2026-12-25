@@ -420,6 +420,42 @@ describe('home source: checks on each answer', () => {
     expect(many?.unit).toBeUndefined();
   });
 
+  it('shows the sale of an item in place of its price, and keeps the price for the cart', () => {
+    const slugs = new Map([[MEAT, 'meat']]);
+    const aud = (amount: string) => ({ amount, currency: 'AUD' });
+    const sale = { from: aud('1990'), varies: false, was: aud('2490'), endsAt: null };
+    const onSale = cardOf({ ...SPECIAL, sale }, slugs);
+    expect(onSale).toMatchObject({
+      price: { amount: 1990, currency: 'AUD' },
+      wasPrice: { amount: 2490, currency: 'AUD' },
+      onSpecial: true,
+      cartPrice: { amount: 2290, currency: 'AUD' },
+    });
+
+    // A search item: the earlier price only as the API allows it, "From" as the sale says.
+    const searched = searchCardOf(
+      {
+        ...BESTSELLER,
+        price: { from: aud('2290'), varies: true },
+        sale: { ...sale, varies: true, was: null },
+      },
+      slugs,
+      null,
+    );
+    expect(searched).toMatchObject({
+      price: { amount: 1990, currency: 'AUD' },
+      priceFrom: true,
+      onSpecial: true,
+    });
+    expect(searched).not.toHaveProperty('wasPrice');
+
+    // Not a lower price in the same currency, or not money: the card shows its price.
+    for (const from of [aud('2290'), { amount: '10', currency: 'JPY' }, { amount: '1.5' }, null]) {
+      const card = cardOf({ ...SPECIAL, sale: { ...sale, from } }, slugs);
+      expect(card).toEqual(cardOf(SPECIAL, slugs));
+    }
+  });
+
   it('keeps the seller of the Offer the card shows, so its link opens that Offer', () => {
     const seller = '0199AAAA-0000-7000-8000-00000000000A';
     const slugs = new Map([[MEAT, 'meat']]);

@@ -204,8 +204,8 @@ model ReportingInbox {
 model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
-  /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits" and
-  /// "admin-credits" are backfills with a window end of their own.
+  /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits",
+  /// "admin-credits" and "discount-uses" are backfills with a window end of their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -566,5 +566,54 @@ model ReportingDailyAbandonedCarts {
 
   @@id([marketId, marketDay])
   @@map("daily_abandoned_carts")
+  @@schema("reporting")
+}
+
+/// What one discount took off one seller order (marketing plan PR 0.8): a discount of an order over
+/// three sellers has three rows. Written from promotions' record of the use and ordering's refunds by
+/// a job of its own, and read again while either can change. Ids and money only: no customer, no code.
+model ReportingDiscountUse {
+  marketId              String   @map("market_id") @db.VarChar(8)
+  tenantId              String   @map("tenant_id")
+  /// promotions' key of the discount: a promotion id, `first-order` or `free-shipping:<zone>`.
+  discountKey           String   @map("discount_key")
+  /// The seller order, or the order while the seller orders the discount fell on are not known (CHECK).
+  partId                String   @map("part_id") @db.Uuid
+  orderId               String   @map("order_id") @db.Uuid
+  /// Null, with the seller, on a use older than promotions' record of its sellers: never guessed.
+  sellerOrderId         String?  @map("seller_order_id") @db.Uuid
+  sellerId              String?  @map("seller_id") @db.Uuid
+  /// promotion | first-order | free-shipping (CHECK).
+  kind                  String   @db.VarChar(16)
+  currency              String   @db.Char(3)
+  /// When the order was paid, and its Market day: a cancelled or refunded discount leaves this day.
+  confirmedAt           DateTime @map("confirmed_at") @db.Timestamptz(6)
+  confirmedDay          DateTime @map("confirmed_day") @db.Date
+  /// The discount is on the delivery price: a refund of goods does not give it back.
+  onDelivery            Boolean  @map("on_delivery")
+  /// 1 on one row of the order, and on one row of the order's use of this discount, 0 on the others:
+  /// their sums count orders and uses without reading the rows.
+  orderMark             Int      @map("order_mark") @db.SmallInt
+  useMark               Int      @map("use_mark") @db.SmallInt
+  amount                BigInt
+  sellerShare           BigInt   @map("seller_share")
+  platformShare         BigInt   @map("platform_share")
+  /// Goods of the seller order as GMV counts them; null when the seller order is not known.
+  salesAmount           BigInt?  @map("sales_amount")
+  /// The order was cancelled after its payment: the whole discount was given back.
+  released              Boolean
+  /// The parts of the shares given back with refunds the seller bears.
+  returnedSellerShare   BigInt   @map("returned_seller_share")
+  returnedPlatformShare BigInt   @map("returned_platform_share")
+  readAt                DateTime @map("read_at") @db.Timestamptz(6)
+  recordedAt            DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  /// Led by the discount, then the seller order: one row per discount and seller order.
+  @@id([marketId, discountKey, partId])
+  /// The discounts of a period.
+  @@index([marketId, confirmedDay])
+  /// The rows of one order, written and read again together.
+  @@index([marketId, orderId])
+  @@map("discount_uses")
   @@schema("reporting")
 }

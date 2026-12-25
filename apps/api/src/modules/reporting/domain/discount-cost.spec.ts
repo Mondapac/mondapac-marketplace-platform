@@ -1,4 +1,16 @@
-import { discountCostOf, sharesBp, type DiscountTotals } from './discount-cost';
+import {
+  discountCostOf as costOf,
+  sharesBp,
+  type DiscountCost,
+  type DiscountTotals,
+} from './discount-cost';
+
+/** With a GMV of 100,000 unless the test is about it. */
+const discountCostOf = (
+  current: DiscountTotals,
+  previous: DiscountTotals,
+  gmv = 100_000n,
+): DiscountCost => costOf(current, previous, gmv);
 
 const totals = (
   orders: number,
@@ -46,6 +58,7 @@ const totals = (
       platformShare: released.amount,
       sellerShare: 0n,
     },
+    returned: { orders: 0, amount: 0n },
   };
 };
 
@@ -75,6 +88,7 @@ describe('discountCostOf', () => {
       platformShare: 4_000n,
       sellerShare: 6_000n,
       platformShareBp: 4000,
+      gmvShareBp: 1000,
       change: { value: 0, direction: 'flat', state: 'ok' },
       previousAmount: 10_000n,
       byKind: [
@@ -83,6 +97,8 @@ describe('discountCostOf', () => {
         { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
       ],
       released: { orders: 5, amount: 500n },
+      returned: { orders: 0, amount: 0n },
+      refundsCounted: true,
     });
   });
 
@@ -104,6 +120,25 @@ describe('discountCostOf', () => {
       { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, shareBp: 0 },
     ]);
     expect(out.released).toBeNull();
+  });
+
+  it('has no share of GMV without sales', () => {
+    const out = discountCostOf(totals(6, { firstOrder: 5_000n }), totals(0, {}), 0n);
+    expect(out.status === 'available' && out.gmvShareBp).toBeNull();
+  });
+
+  it('tells what refunds gave back apart, holds it back at 1 to 4 orders, says when not counted', () => {
+    const now = totals(6, { firstOrder: 5_000n });
+    const of = (returned: DiscountTotals['returned']) => {
+      const out = discountCostOf({ ...now, returned }, now);
+      if (out.status !== 'available') throw new Error('expected available');
+      return { returned: out.returned, refundsCounted: out.refundsCounted, amount: out.amount };
+    };
+    const seven = { orders: 7, amount: 900n };
+    expect(of(seven)).toEqual({ returned: seven, refundsCounted: true, amount: 5_000n });
+    expect(of({ orders: 4, amount: 900n })).toMatchObject({ returned: null, refundsCounted: true });
+    expect(of(null)).toEqual({ returned: null, refundsCounted: false, amount: 5_000n });
+    expect(() => of({ orders: 1, amount: -1n })).toThrow(RangeError);
   });
 
   it('reads the change as ok at exactly 100.00 before and n/a at 0 before', () => {

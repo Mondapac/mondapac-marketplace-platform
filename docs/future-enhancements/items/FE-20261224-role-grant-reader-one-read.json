@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-role-grant-reader-one-read",
+  "area": "seller",
+  "title": "Seller permission check: fewer reads per request",
+  "desc": "For a seller member whose ready-made role has additions, PrismaRoleGrantReader reads the additions and the store's team access revision one after the other, up to three more reads in each request. Join them into one read.",
+  "src": "docs/design/domain/identity.md 5.6 (database review of seller panel upgrade 0.3)",
+  "date": "2026-12-24",
+  "trig": "Permission checks show up in the slow request list, or the grant reader is changed for another reason",
+  "prio": "پایین",
+  "status": "موکول"
+}

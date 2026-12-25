@@ -70,6 +70,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions.sum-discount-cost in market
       null as never,
       null as never,
       null as never,
+      // So do the reads of Analytics > Marketing (discount-use-flow.spec.ts, promotions-discount-uses.db-spec.ts).
+      null as never,
     );
 
   let n = 0;

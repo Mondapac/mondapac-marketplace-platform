@@ -25,6 +25,7 @@ import type {
   FinanceAnswer,
   KpiFailure,
   MonthlyTargetAnswer,
+  NewBuyersAnswer,
   OperationsAnswer,
   OrderStatusAnswer,
   MarketplaceReviewsAnswer,
@@ -33,6 +34,7 @@ import type {
   PeriodRefused,
   PeriodRequest,
   ReportingKpiFacade,
+  RunningDiscountsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
   AbandonedCartsAnswer,
@@ -208,6 +210,13 @@ export interface AdminKpisAnswer {
    */
   readonly discountCost: KpiSection<DiscountCostAnswer> | null;
   /**
+   * The new buyers of the period and how many of an earlier group bought again; null without both
+   * keys of {@link discountCost}, for it tells what the first-order discount cost.
+   */
+  readonly newBuyers: KpiSection<NewBuyersAnswer> | null;
+  /** The discounts running now, by their sales of the period; null without the same two keys. */
+  readonly runningDiscounts: KpiSection<RunningDiscountsAnswer> | null;
+  /**
    * What the period's courier deliveries brought in and cost (the delivery cost report's totals);
    * null without `reporting.delivery-report.view`, which the Viewer role does not hold.
    */
@@ -321,6 +330,8 @@ export class ViewAdminKpis extends UseCase<
       reviews,
       zeroResultSearches,
       discountCost,
+      newBuyers,
+      runningDiscounts,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
@@ -338,6 +349,8 @@ export class ViewAdminKpis extends UseCase<
       ask('reviews', () => reporting.marketplaceReviews(context)),
       ask('zero-result-searches', () => reporting.marketplaceZeroResultSearches(context, input)),
       ask('discount-cost', () => reporting.marketplaceDiscountCost(context, input)),
+      ask('new-buyers', () => reporting.marketplaceNewBuyers(context, input)),
+      ask('running-discounts', () => reporting.marketplaceRunningDiscounts(context, input)),
       ask('abandoned-carts', () => reporting.marketplaceAbandonedCarts(context, input)),
       ask('delivery-costs', () => reporting.marketplaceDeliveryCosts(context, input)),
       may('delivery-costs') && held.has(ORDERING_ORDER_VIEW.key)
@@ -359,6 +372,8 @@ export class ViewAdminKpis extends UseCase<
       reviews,
       zeroResultSearches,
       discountCost,
+      newBuyers,
+      runningDiscounts,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,

@@ -34,6 +34,8 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'shopping-funnel': [ORDERING_ORDER_VIEW.key],
   'zero-result-searches': [CATALOG_PRODUCT_VIEW.key],
   'discount-cost': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'new-buyers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'running-discounts': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
   'abandoned-carts': [ORDERING_ORDER_VIEW.key],
   reviews: [REVIEWS_SETTINGS_VIEW.key],

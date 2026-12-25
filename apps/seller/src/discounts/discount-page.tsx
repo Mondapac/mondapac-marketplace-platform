@@ -188,7 +188,6 @@ export function DiscountPage({
               })),
             ]}
           />
-          <p className="text-sm text-fg-muted">{t('form.summary.cart-only')}</p>
         </Card>
         <div className="flex flex-col gap-4">
           <Card title={td('usage')}>

@@ -228,6 +228,9 @@ import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
+import { ViewPickupAddresses } from './application/use-cases/view-pickup-addresses.use-case';
+import type { PickupAddressDependencies } from './application/pickup-address-flow';
+import { PICKUP_ADDRESSES } from './application/ports/pickup-addresses';
 import { ViewOrderDocument } from './application/use-cases/view-order-document.use-case';
 import {
   ORDERING_FACADE,
@@ -276,6 +279,12 @@ import {
   type DeliveryReportReader,
 } from './application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from './application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from './application/ports/order-discounts.reader';
+import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
+import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
 import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
@@ -1060,6 +1069,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new type(gate, { unitOfWork, payments }),
     })),
     {
+      provide: ViewPickupAddresses,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_REPOSITORY, PICKUP_ADDRESSES],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: PickupAddressDependencies['unitOfWork'],
+        orders: PickupAddressDependencies['orders'],
+        pickupAddresses: PickupAddressDependencies['pickupAddresses'],
+      ) => new ViewPickupAddresses(gate, { unitOfWork, orders, pickupAddresses }),
+    },
+    {
       provide: AdminCustomerRefundsList,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REFUND_REPOSITORY],
       useFactory: (
@@ -1455,6 +1474,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: NetRevenueReader,
       ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
     },
+    // Marketing plan PR 0.8: the goods discounts of an order, and the buyers who came back.
+    ...[OrderDiscountFactsQuery, CountRepeatBuyers].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_DISCOUNTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        discounts: OrderDiscountsReader,
+      ) => new type(gate, { unitOfWork, discounts }),
+    })),
     ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
@@ -1479,6 +1508,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveriesMatchingQuery,
         DeliveriesOverCostCapQuery,
         OrderNetRevenueFactsQuery,
+        OrderDiscountFactsQuery,
+        CountRepeatBuyers,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1492,6 +1523,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         matches: DeliveriesMatchingQuery,
         overCap: DeliveriesOverCostCapQuery,
         netRevenue: OrderNetRevenueFactsQuery,
+        discounts: OrderDiscountFactsQuery,
+        repeatBuyers: CountRepeatBuyers,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1505,6 +1538,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           matches,
           overCap,
           netRevenue,
+          discounts,
+          repeatBuyers,
         ),
     },
     {

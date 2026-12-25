@@ -127,6 +127,8 @@ function setUp(
       ...common,
       roles: fakes.roleRepository,
       sellerAccess: fakes.sellerAccessRepository,
+      teamAccess: fakes.teamAccessRepository,
+      seed: new CheckedInRoleSeed(),
       memberships: fakes.membershipRepository,
       targets: policy,
       ids,

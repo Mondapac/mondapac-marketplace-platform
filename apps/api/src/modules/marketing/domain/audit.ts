@@ -7,6 +7,7 @@ import {
   MAX_CAMPAIGN_PROMOTIONS,
   type CampaignRecord,
 } from './campaign';
+import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 
 // The audited actions of marketing, registered at boot with
 // `registerAuditActions('marketing', MARKETING_AUDIT_ACTIONS)`. Ids, codes, instants and money
@@ -108,6 +109,23 @@ export const CampaignPromotionsChanged = defineAuditAction({
   after: { promotionIds },
 });
 
+/** Pages, popups, showcases and slides (by the slide's own id); each id is of one of them. */
+const contentIds = auditField.listOf(auditField.id(), MAX_CAMPAIGN_CONTENT);
+
+/** The site content of a campaign was replaced as a set. The content itself did not change. */
+export const CampaignContentChanged = defineAuditAction({
+  action: 'marketing.campaign.content-changed',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { contentIds },
+  after: { contentIds },
+});
+
+export const auditContentOf = (refs: readonly ContentRef[]) => ({
+  contentIds: refs.map((ref) => ref.slideId ?? ref.id),
+});
+
 /**
  * An admin confirmed (or corrected) the dates of an occasion in one year. The occasion is Market
  * config, so its key is not a closed code here: the target is the row's id. The instants are the
@@ -137,6 +155,7 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignEnded,
   CampaignDeleted,
   CampaignPromotionsChanged,
+  CampaignContentChanged,
   OccasionDatesConfirmed,
 ] as const;
 

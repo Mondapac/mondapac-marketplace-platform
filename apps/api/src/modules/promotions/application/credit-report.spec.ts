@@ -71,6 +71,7 @@ describe.each(TEST_MARKETS)('the credit reads of reporting (promotions) in marke
       new CashbackOfOrdersQuery(gate, deps),
       new ReferralCreditsQuery(gate, deps),
       new ReferralCreditsGivenQuery(gate, deps),
+      null as never,
     );
 
   const person = (population: 'admin' | 'seller' | 'customer') =>
