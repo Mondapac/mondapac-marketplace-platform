@@ -5,7 +5,6 @@
 export const LANGUAGES_VIEW_PERMISSION = 'languages.language.view';
 export const LANGUAGES_MANAGE_PERMISSION = 'languages.language.manage';
 export const LANGUAGES_PATH = 'languages/admin/languages';
-export const COVERAGE_PATH = 'languages/admin/translations/coverage';
 /** Start a staff preview of a Draft or Published language on the buyer site (phase 8). */
 export const PREVIEW_PATH = 'languages/admin/preview';
 
@@ -144,16 +143,108 @@ export const MAX_SIGN_OFF_FILE_BYTES = 5 * 1024 * 1024;
 export const translationsHref = (code: string) =>
   `/content/translations?language=${encodeURIComponent(code)}`;
 
-/** How much of a language's site text and emails is Reviewed (the translation store, phase 5). */
-export interface LanguageCoverage {
-  readonly language: string;
-  /** Active keys. */
-  readonly total: number;
-  readonly counts: Readonly<Record<string, number>>;
-  /** Whole percent of the active keys that are Reviewed. */
-  readonly percent: number;
+// ---- the three surfaces (ADR-0068 decision 4) ---------------------------------------------------
+
+/** Where a language is published, each on its own: the site with its emails, and the two panels. */
+export const LANGUAGE_SURFACES = ['site', 'seller-panel', 'admin-panel'] as const;
+export type LanguageSurface = (typeof LANGUAGE_SURFACES)[number];
+export const PANEL_SURFACES = ['seller-panel', 'admin-panel'] as const;
+export type PanelSurface = (typeof PANEL_SURFACES)[number];
+
+/** Both panels start in English, whatever the Market's default is: it has no panel state. */
+export const PANEL_DEFAULT_LANGUAGE = 'en';
+
+/**
+ * Whether staff can open a panel in a language that is not published there yet. Until they can,
+ * nobody can say they saw its pages, so the page keeps "pages seen" and Publish of that panel off
+ * (FE-20261225-panel-language-draft-preview). The PR that builds the preview of a panel turns its
+ * value to true.
+ */
+export const PANEL_PREVIEW_READY: Readonly<Record<PanelSurface, boolean>> = {
+  'seller-panel': false,
+  'admin-panel': false,
+};
+
+export interface SurfaceState {
+  readonly surface: LanguageSurface;
+  readonly state: LanguageState;
+  readonly version: number;
+  readonly everPublished: boolean;
+  readonly updatedAt: string | null;
+  readonly ready: boolean;
+  readonly checksLeft: number;
 }
 
-export interface TranslationCoverage {
-  readonly languages: readonly LanguageCoverage[];
+/** `GET languages/admin/language-surfaces`: every added language on the three surfaces. */
+export interface LanguageSurfaces {
+  readonly defaults: { readonly site: string; readonly panels: string };
+  readonly languages: readonly {
+    readonly code: string;
+    readonly surfaces: readonly SurfaceState[];
+  }[];
+}
+
+export const LANGUAGE_SURFACES_PATH = 'languages/admin/language-surfaces';
+
+/** Whether a language can be published on the panels: an added one that is not English. */
+export const hasPanels = (language: MarketLanguage): boolean =>
+  !language.isDefault && language.code !== PANEL_DEFAULT_LANGUAGE;
+
+/** The page of one language, open on a surface; the site is the page without a parameter. */
+export const surfaceHref = (code: string, surface: LanguageSurface): string =>
+  surface === 'site' ? languageHref(code) : `${languageHref(code)}?surface=${surface}`;
+
+export const panelPath = (code: string, surface: PanelSurface) =>
+  `${languagePath(code)}/panels/${surface}`;
+export const panelGatePath = (code: string, surface: PanelSurface) =>
+  `${panelPath(code, surface)}/gate`;
+export const historyPath = (code: string, surface: LanguageSurface) =>
+  `${languagePath(code)}/history?surface=${surface}`;
+
+export const PANEL_GATE_CHECKS = ['panel-texts', 'sensitive-texts', 'pages-seen'] as const;
+export type PanelGateCheck = (typeof PANEL_GATE_CHECKS)[number];
+
+/** `GET .../panels/:surface/gate`: the state of a language on one panel and its three checks. */
+export interface PanelLanguageGate {
+  readonly language: string;
+  readonly surface: PanelSurface;
+  readonly state: LanguageState;
+  /** 0 until the first change. */
+  readonly version: number;
+  readonly everPublished: boolean;
+  readonly pagesSeen: { readonly at: string; readonly byAccountId: string } | null;
+  readonly ready: boolean;
+  readonly checksLeft: number;
+  readonly checks: readonly {
+    readonly id: PanelGateCheck;
+    readonly done: boolean;
+    readonly progress: { readonly done: number; readonly total: number } | null;
+  }[];
+}
+
+// ---- translators ----------------------------------------------------------------------------------
+
+export const TRANSLATOR_SCOPES_PATH = 'languages/admin/translator-scopes';
+export const translatorScopePath = (accountId: string) => `${TRANSLATOR_SCOPES_PATH}/${accountId}`;
+
+/** What an account may translate. It gives no permission; it only limits. */
+export interface TranslatorScope {
+  readonly accountId: string;
+  readonly languages: readonly string[];
+  readonly surfaces: readonly LanguageSurface[];
+  readonly version: number;
+}
+
+export interface TranslatorScopes {
+  readonly scopes: readonly TranslatorScope[];
+}
+
+/** An admin account as the Translators card names it. */
+export interface TranslatorPerson {
+  readonly accountId: string;
+  /** The display name, or the email when there is none. */
+  readonly name: string;
+  readonly email: string;
+  readonly role: string;
+  readonly active: boolean;
 }

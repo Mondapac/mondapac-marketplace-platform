@@ -56,7 +56,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 ## Admin pages (language module build phase 4)
 
 - Settings › Languages (`/settings/languages`, General group): the Market's languages in a plain table
-  (name, direction, state, coverage columns), History (merged per-language history) and Add language
+  (name, direction and one column per surface since plan 1.7, see "The Languages page" below), History (merged per-language history) and Add language
   (searchable list of the registry languages not yet added). Needs `languages.language.view`; Add and
   Remove need `languages.language.manage`.
 - `/settings/languages/[language]`: state, the six-check publish checklist, history, and Remove draft
@@ -91,7 +91,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   share one new version.
 - Admin routes: `GET languages/admin/translations` (status, area, search, mine, sort, page, pageSize ≤ 200,
   with counts), `.../coverage`, `.../to-approve`, `POST .../save`, `POST .../approve`. Settings › Languages
-  shows one Coverage column from `.../coverage` (relayed read-only).
+  showed one Coverage column from `.../coverage` until plan 1.7; no page reads that route now.
 
 ## Translations super list (language module build phase 7)
 
@@ -404,7 +404,7 @@ there: the picker and the guest's cookie follow the published list. See
 - **Admin routes**: `GET languages/admin/language-surfaces` (every language on the three surfaces with its state,
   version and checks left), and under `languages/admin/languages/:language/panels/:surface`: `gate`,
   `pages-seen`, `publish`, `turn-off`. `GET .../languages/:language/history` takes `?surface=` (the site by
-  default). They are not in the relay of the admin panel yet: plan 1.7 adds them.
+  default). The admin panel relays them since plan 1.7.
 - **What a panel reads**: `languages/admin/panel-texts/:language` and `languages/seller/panel-texts/:language`, with
   `/version` beside it. The panel comes from the session, never from the request; a seller who is not approved
   reads too. `Cache-Control: private, no-cache`, an ETag of language, version and
@@ -432,8 +432,8 @@ there: the picker and the guest's cookie follow the published list. See
   review ask it in the use case (`TRANSLATOR_ACCESS`), so the panel is not the control. A key outside the scope
   answers like a key that does not exist. The staff preview of the site stays open to
   `languages.language.view`, but a scoped account starts one only for its languages and with the site in its scope;
-  a preview that already runs ends within its hour. The account id is not looked up: 1.7 picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
-  own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page comes with 1.7.
+  a preview that already runs ends within its hour. The API does not look the account id up: the page picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
+  own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
 - **The site gate counts in the database** (`coverage`) and reads only the texts of the legal pages, no longer a
   whole language.
 - **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
@@ -632,3 +632,22 @@ there: the picker and the guest's cookie follow the published list. See
   shows it to a buyer and cannot approve it, and a save over it fails on `translations_author_check` (nothing is
   lost or made live). After the first AI import there is no way back but forward: drafts and their history cannot
   be deleted, and `down.sql` always refuses.
+
+## The Languages page with three columns (translation plan 1.7)
+
+- **Settings › Languages** has a column each for Website and emails, Seller panel and Admin panel. A cell shows the
+  state and "N checks left", both from `GET languages/admin/language-surfaces`, and links to the page of that
+  language and surface. The old percentages ("Coverage") are gone from the page and from the relay. When the
+  surfaces cannot be read, the page says so and the list still works.
+- **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
+  other value opens the site's tab. English has no panel tabs, because it is always published there.
+- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
+  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
+  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
+  would still publish. Turn off always works.
+- **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
+  `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
+  what follows for a translator (no access) and for a person who manages languages (no limit).
+- **History** in the list page asks "Where", because each surface has its own history.
+- **Speed**, measured on 25 Dec 2026 on a local stack: 37,528 active texts, 12 languages, every text translated
+  (450,336 rows). `language-surfaces` took about 0.55 s, the whole page about 0.7 s, a panel tab about 0.3 s.

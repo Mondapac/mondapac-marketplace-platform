@@ -52,6 +52,22 @@ export interface HeldCommissionRewards {
   readonly heldMinor: bigint;
 }
 
+/** A reward as the shop that has it is told. */
+export interface OwnCommissionReward {
+  /** The source that gave it ({@link CommissionRewardSource.id}). */
+  readonly sourceId: Id;
+  readonly kind: 'RATE' | 'AMOUNT';
+  /** `RATE` only. */
+  readonly rateBps: number | null;
+  /** The most it takes off in all; null: no limit. */
+  readonly capMinor: bigint | null;
+  /** Taken off the commission so far, with what orders being paid hold. */
+  readonly usedMinor: bigint;
+  readonly currency: string;
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
+}
+
 export type CommissionRewardsFailure =
   | AccessDenied
   | { readonly code: 'validation.failed' }
@@ -83,6 +99,16 @@ export interface CommissionPayoutsRewardsFacade {
     request: { readonly source: CommissionRewardSource; readonly reason: RewardCloseReason },
   ): Promise<Result<'closed', CommissionRewardsFailure>>;
 
+  /**
+   * The signed-in seller only, as itself: the rewards its own shop has from these sources (at most
+   * {@link MAX_OWN_REWARD_SOURCES}), without the cancelled ones. A source that rewarded another shop
+   * answers nothing of it.
+   */
+  ownCommissionRewards(
+    context: CallContext,
+    query: { readonly kind: RewardSourceKind; readonly sourceIds: readonly Id[] },
+  ): Promise<Result<readonly OwnCommissionReward[], CommissionRewardsFailure>>;
+
   /** The signed-in customer at checkout only, once their order is stored; safe to repeat. */
   holdCommissionRewards(
     context: CallContext,
@@ -106,6 +132,8 @@ export interface CommissionPayoutsRewardsFacade {
     request: { readonly orderId: Id<'Order'>; readonly outcome: 'cancelled' | 'confirmed' },
   ): Promise<Result<'released' | 'nothing', CommissionRewardsFailure>>;
 }
+
+export const MAX_OWN_REWARD_SOURCES = 200;
 
 /** Nest token of the {@link CommissionPayoutsRewardsFacade}, exported by the module. */
 export const COMMISSION_PAYOUTS_REWARDS_FACADE = Symbol('COMMISSION_PAYOUTS_REWARDS_FACADE');

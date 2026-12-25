@@ -6,6 +6,9 @@
 **Amends:** ADR-0007 decision 9 (Market tax configuration is checked-in code), only for the choice
 of strategy and its rates; the tax design `docs/design/domain/tax.md` 2.3 and 3.1 row "Tax
 configuration as effective-dated code".
+**Amended by:** ADR-0073 (2026-12-25; decision 2: a strategy becomes a dated version with a delivery rate; decision 3:
+a built-in rate per category; decision 4: no edit or delete once scheduled; decision 6: the seller's
+registration is read)
 **Relates to:** ADR-0001 decision 1 and ADR-0002 decision 3 (`TaxStrategy` extension point),
 ADR-0026 decision 6 (dated configuration is a V2 record of its owning module, not a Market
 setting), `docs/modules/tax/brief.md` (Q1: the tax agent's written confirmation).

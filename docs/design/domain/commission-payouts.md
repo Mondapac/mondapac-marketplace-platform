@@ -512,7 +512,7 @@ None. `commission-payouts` publishes no AI tool, imports nothing of `platform/ai
 |---|---|---|
 | 1 | Rate series and records (Market + seller lookup), seed, `CommissionRateSource`, `commission-rate.edit`, audit | yes |
 | 2 | Journal, `order-paid`, assessments (`AWAITING_TAX`), `provider-fee` | yes |
-| 3 | Commission tax, `invoice-posted`, items (**agent-gated**) | yes |
+| 3 | Commission tax, `invoice-posted`, items (**agent-gated**; the readers of the two tax kinds may come first, ADR-0073 decision 11) | yes |
 | 4 | PayoutTerms, resolver, bounds, `payout-terms.edit`, pull-forward | yes |
 | 5 | Anchoring, holds, payout run AUTO/MANUAL, instruction, reconciliation, fence | yes |
 | 6 | Refunds, disputes, receivable cap and recovery (**refunds agent-gated**) | yes |
