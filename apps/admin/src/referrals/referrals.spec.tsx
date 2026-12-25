@@ -215,7 +215,7 @@ describe('the reward', () => {
     page();
     fireEvent.click(screen.getByRole('switch', { name: /^Test mode/ }));
     fireEvent.click(button('Publish changes'));
-    expect(dialog().getByText(/will get real rewards too/)).toBeTruthy();
+    expect(dialog().getByText(/stay a test\. They will not get a reward/)).toBeTruthy();
   });
 
   it('opens no dialog while a field is wrong, and goes to that field', async () => {

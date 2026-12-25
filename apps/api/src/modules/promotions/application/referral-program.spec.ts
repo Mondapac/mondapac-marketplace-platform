@@ -351,7 +351,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         ok: false,
         error: { code: 'promotions.tax-ruling-pending' },
       });
-      // Off too: friends of a test would be paid once the newest version is real.
+      // Off too: turned on again it would pay by these terms.
       expect(await tryPublish({ ...credit, enabled: false })).toEqual({
         ok: false,
         error: { code: 'promotions.tax-ruling-pending' },
@@ -606,6 +606,19 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         error: { code: 'promotions.referral-not-eligible' },
       });
       expect(p3.accountSources.rows.has(FRIEND_3)).toBe(false);
+    });
+
+    it('finishes an invite that stopped after the source was claimed, also when full since', async () => {
+      await publish({ maxRewardedPerReferrer: 1 });
+      await joined(FRIEND);
+      const insert = jest.spyOn(p3.referrals, 'insert').mockRejectedValueOnce(new Error('down'));
+      await expect(join(FRIEND_2)).rejects.toThrow('down');
+      insert.mockRestore();
+      expect(p3.accountSources.rows.has(FRIEND_2)).toBe(true);
+      expect(referralOf(FRIEND_2)).toBeUndefined();
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect((await joined(FRIEND_2)).status).toBe('PENDING');
+      expect(await deliver(FRIEND_2)).toBe('rejected');
     });
 
     it('counts only codes nobody has, and stops the guesser before a look', async () => {

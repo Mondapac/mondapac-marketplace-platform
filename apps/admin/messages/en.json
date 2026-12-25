@@ -36159,7 +36159,7 @@
         "publish": "Publish",
         "code": "You will be asked for a two-step code.",
         "test": "In test mode rewards are recorded but not paid.",
-        "leaves-test": "Friends who joined in test mode and still wait for their first order will get real rewards too.",
+        "leaves-test": "Friends who joined in test mode stay a test. They will not get a reward.",
         "title-turn-on": "Turn on new invites?",
         "with-changes": "This also publishes your unsaved changes."
       },
