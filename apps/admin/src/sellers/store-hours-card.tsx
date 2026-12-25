@@ -38,7 +38,10 @@ function useHoursWords() {
     locale,
     weekday: (iso: number) => format({ weekday: 'long' }).format(MONDAY + (iso - 1) * DAY_MS),
     periods: (all: readonly OpenPeriod[]) =>
-      all.length === 0 ? t('closed') : all.map(period).join(', '),
+      // A line breaks between two periods, never inside one.
+      all.length === 0
+        ? t('closed')
+        : all.map((one) => period(one).replace(/\s/gu, '\u00a0')).join(', '),
     date: (date: string) => format({ weekday: 'short', ...day }).format(at(date)),
     range: (first: string, last: string) => format(day).formatRange(at(first), at(last)),
     /** "17 h 20 min": time on the clock, not days, so that totals compare at a glance. */

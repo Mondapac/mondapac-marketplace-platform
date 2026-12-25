@@ -3265,7 +3265,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       it('does not restore a limit that no longer fits beside the other', async () => {
         await saveAcceptance({ changes: [set('store-hours-special-days', '20')] });
         await saveAcceptance({ changes: [set('store-hours-periods-per-day', '12')] });
+        store.locked.length = 0;
         expect(await revert('store-hours-special-days', '60', '20')).toBe('not-permitted');
+        // Checked under the lock of the page, so a save of the other one cannot slip in between.
+        expect(store.locked).toEqual([`${code}/order-acceptance`]);
         expect(await revert('store-hours-periods-per-day', '4', '12')).toBe('reverted');
         expect(await revert('store-hours-special-days', '60', '20')).toBe('reverted');
       });

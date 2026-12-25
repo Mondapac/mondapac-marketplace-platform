@@ -110,7 +110,7 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   closing, and `pauses` of the last 30 days. A seller without an approved file is `file.not-found`.
 - **Pauses** (`domain/store-pauses.ts`): the 30 days end now and count only time that has passed. `minutes` is
   clock time; `openMinutes` is the part inside opening hours, by today's week, because old weeks are not
-  kept. Busy time is not a pause. `more` says that the read stopped at its row limit and the totals are a minimum.
+  kept; a closing for days takes nothing off it. Busy time is not a pause. `more` says that the read stopped at its row limit and the totals are a minimum.
 - **Panel.** The "Opening hours" card on Selling & delivery (`apps/admin/src/sellers/store-hours-card.tsx`), read
   only, on the store's clock, and shown with the switch off too, with a note. No card without an approved file.
 

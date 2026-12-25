@@ -27,8 +27,8 @@ export interface PauseTotals extends PauseTotal {
   readonly from: Temporal.Instant;
   readonly to: Temporal.Instant;
   /**
-   * The part inside opening hours, by the hours the store has now: earlier hours are not kept, and
-   * closings are left out of the count.
+   * The part inside opening hours, by the hours the store has now: earlier hours are not kept. A
+   * closing for days takes nothing off: the hours count as if the store had not closed.
    */
   readonly openMinutes: number;
   /** The reasons given, longest first. */

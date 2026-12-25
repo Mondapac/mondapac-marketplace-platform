@@ -105,6 +105,37 @@ describe('pauseTotals', () => {
     expect(total).toMatchObject({ minutes: 600, openMinutes: 0 });
   });
 
+  it('counts a pause that replaced another once each, with no minute twice', () => {
+    const start = local('2027-04-10', '10:00');
+    const replaced = start.add({ minutes: 25 });
+    const total = pauseTotals(
+      [
+        pause(replaced, replaced.add({ hours: 1 }), { reason: 'equipment' }),
+        pause(start, start.add({ hours: 2 }), { endedAt: replaced }),
+      ],
+      schedule,
+      NOW,
+    );
+    expect(total).toMatchObject({ count: 2, minutes: 85, openMinutes: 85 });
+  });
+
+  it('keeps the open part of a pause that a closing for days overlaps', () => {
+    const total = pauseTotals(
+      [pause(local('2027-04-10', '10:00'), local('2027-04-10', '18:00'))],
+      {
+        ...schedule,
+        closedDays: {
+          firstDate: Temporal.PlainDate.from('2027-04-10'),
+          lastDate: Temporal.PlainDate.from('2027-04-12'),
+          startsAt: local('2027-04-10', '12:00'),
+          message: null,
+        },
+      },
+      NOW,
+    );
+    expect(total).toMatchObject({ count: 1, minutes: 480, openMinutes: 420 });
+  });
+
   it('counts a special day by its own hours', () => {
     const date = Temporal.PlainDate.from('2027-04-10');
     const total = pauseTotals(

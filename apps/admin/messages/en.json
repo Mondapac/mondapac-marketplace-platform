@@ -31262,7 +31262,7 @@
       "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready.",
       "before": "Turn it on only when all of this is done:",
       "servers": "Every API and worker server runs a version that counts order deadlines in store hours.",
-      "open-items": "The open items for store hours in the settings notes are closed.",
+      "open-items": "The technical team has confirmed that no open work on store hours is left.",
       "tried": "It has been tried on a test system with the real API.",
       "confirm": "Turn on and save",
       "cancel": "Cancel"

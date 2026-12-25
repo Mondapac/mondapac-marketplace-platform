@@ -33,9 +33,12 @@ const view = (hours: SellerStoreHours | null) =>
       <StoreHoursCard hours={hours} />
     </NextIntlClientProvider>,
   );
-/** The text of a row's value: the term's own list row. */
+/** The text of a row's value: the term's own list row. Its no-break spaces read as spaces. */
 const valueOf = (label: string) =>
-  screen.getByText(label, { selector: 'dt' }).parentElement?.querySelector('dd')?.textContent;
+  screen
+    .getByText(label, { selector: 'dt' })
+    .parentElement?.querySelector('dd')
+    ?.textContent.replaceAll('\u00a0', ' ');
 
 afterEach(cleanup);
 

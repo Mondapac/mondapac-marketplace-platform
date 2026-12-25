@@ -881,6 +881,8 @@ async function passesSpecialPeriods(
         ? STORE_HOURS_PERIODS_PER_DAY_CODE
         : null;
   if (other === null) return false;
+  // The page's own saves take the same lock, so neither side checks against a value that is changing.
+  await deps.settings.lockPage(context.market, 'order-acceptance');
   const row = await deps.settings.find(context.market, other);
   return row !== null && tooManySpecialPeriods(Number(restore), Number(row.value));
 }
