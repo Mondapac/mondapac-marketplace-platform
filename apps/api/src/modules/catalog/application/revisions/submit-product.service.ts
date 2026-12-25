@@ -419,7 +419,14 @@ export class SubmitProduct {
           };
           await revisions.add(market, revision);
           await products.save(market, product);
-          if (author.kind === 'seller') await this.#queueUnchecked(market, product.state.id, now);
+          if (author.kind === 'seller') {
+            await this.#queueUnchecked(
+              market,
+              product.state.id,
+              frozen.value.content.imageIds,
+              now,
+            );
+          }
           const publishedAtOnce = submitted.value.published;
           if (publishedAtOnce) {
             // The brand entity follows the published `brand` text (it stays readable meanwhile).
@@ -482,15 +489,16 @@ export class SubmitProduct {
     }
   }
 
-  /** One ordinary upload job for every photo of the product that never had one; none while off. */
+  /** One ordinary upload job for every photo of the revision that never had one; none while off. */
   async #queueUnchecked(
     market: MarketContext,
     productId: Id<'Product'>,
+    imageIds: readonly string[],
     createdAt: Temporal.Instant,
   ): Promise<void> {
     const { photoStudio, ids } = this.deps;
-    if (photoStudio === undefined) return;
-    const photos = await photoStudio.photosWithoutJob(market, productId);
+    if (photoStudio === undefined || imageIds.length === 0) return;
+    const photos = await photoStudio.photosWithoutJob(market, productId, imageIds);
     if (photos.length === 0) return;
     const settings = await photoStudio.currentSettings(market);
     if (settings?.enabled !== true) return;

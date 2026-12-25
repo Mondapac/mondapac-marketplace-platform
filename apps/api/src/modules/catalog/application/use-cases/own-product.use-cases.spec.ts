@@ -18,6 +18,7 @@ import { simpleProductType } from '../../domain/product-types/simple';
 import type { StoredRevision } from '../../domain/stored-revision';
 import { FreezeRevision } from '../revisions/freeze-revision.service';
 import { SubmitProduct } from '../revisions/submit-product.service';
+import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import { Product } from '../../domain/product';
@@ -372,6 +373,10 @@ describe.each(FIXTURES)(
         policy,
         handlerFor: (typeCode) => (typeCode === 'simple' ? simpleProductType : undefined),
         revisions: revisionRepo,
+        images: {
+          cleanIdsOf: (_m: MarketContext, _p: Id<'Product'>, imageIds: readonly string[]) =>
+            Promise.resolve(new Set(imageIds)),
+        } as unknown as ProductImageRepository,
         topics: {
           briefsOf: (_m, topicIds) =>
             Promise.resolve((options.topics ?? []).filter((brief) => topicIds.includes(brief.id))),
@@ -396,7 +401,8 @@ describe.each(FIXTURES)(
           ? {}
           : {
               photoStudio: {
-                photosWithoutJob: () => Promise.resolve([UNCHECKED_PHOTO]),
+                photosWithoutJob: (_m, _p, imageIds) =>
+                  Promise.resolve([UNCHECKED_PHOTO].filter((id) => imageIds.includes(id))),
                 currentSettings: () =>
                   Promise.resolve({
                     ...DEFAULT_STUDIO_SETTINGS,
@@ -633,7 +639,7 @@ describe.each(FIXTURES)(
       async (studio, jobs) => {
         const r = rig(undefined, { studio });
         const product = newProduct();
-        r.seed(product);
+        r.seed(product, draft({ imageIds: [UNCHECKED_PHOTO] }));
         expect(
           await r.useCase.execute(contextOf('seller'), request(product.state.id)),
         ).toMatchObject({ ok: true });

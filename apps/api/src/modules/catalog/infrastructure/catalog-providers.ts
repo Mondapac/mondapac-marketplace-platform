@@ -55,6 +55,7 @@ import {
 import {
   WORKING_COPY_REPOSITORY,
   type WorkingCopyRepository,
+  type WorkingCopyRemover,
 } from '../application/ports/working-copy.repository';
 import { CLAIM_TEXT_MATCHER, type ClaimTextMatcher } from '../application/ports/claim-text-matcher';
 import { cultureMembersProvider } from './sellers-culture-members';
@@ -213,6 +214,7 @@ import {
   PHOTO_STUDIO_REPOSITORY,
   STUDIO_PRIORITY,
   type PhotoStudioRepository,
+  type UncheckedPhotoQueue,
 } from '../application/ports/photo-studio.repository';
 import { CUTOUT_ENGINE, type CutoutEngine } from '../../../platform/images/cutout-engine';
 import {
@@ -326,6 +328,7 @@ import { PrismaOfferSellUnitRepository } from './prisma-offer-sell-unit.reposito
 import {
   OFFER_SELL_UNIT_REPOSITORY,
   type OfferSellUnitRepository,
+  type OfferSkuReleaser,
 } from '../application/ports/offer-sell-unit.repository';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import type { IdGenerator } from '@mondapac/shared-kernel';
@@ -1148,8 +1151,10 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: OFFER_SELL_UNIT_REPOSITORY,
     inject: [PrismaService, ID_GENERATOR],
-    useFactory: (prisma: PrismaService, ids: IdGenerator): OfferSellUnitRepository =>
-      new PrismaOfferSellUnitRepository(prisma, ids),
+    useFactory: (
+      prisma: PrismaService,
+      ids: IdGenerator,
+    ): OfferSellUnitRepository & OfferSkuReleaser => new PrismaOfferSellUnitRepository(prisma, ids),
   },
   {
     provide: OFFER_LISTINGS_READER,
@@ -1497,7 +1502,7 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: WORKING_COPY_REPOSITORY,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): WorkingCopyRepository =>
+    useFactory: (prisma: PrismaService): WorkingCopyRepository & WorkingCopyRemover =>
       new PrismaWorkingCopyRepository(prisma),
   },
   {
@@ -1515,7 +1520,7 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: PHOTO_STUDIO_REPOSITORY,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): PhotoStudioRepository =>
+    useFactory: (prisma: PrismaService): PhotoStudioRepository & UncheckedPhotoQueue =>
       new PrismaPhotoStudioRepository(prisma),
   },
   {

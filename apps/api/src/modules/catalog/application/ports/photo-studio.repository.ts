@@ -117,10 +117,11 @@ export interface UncheckedPhotoQueue extends Pick<
   PhotoStudioRepository,
   'currentSettings' | 'enqueue'
 > {
-  /** The clean photos of the product that have a private master and no studio job of any kind. */
+  /** Of these photos of the product, the clean ones with a private master and no studio job of any kind. */
   photosWithoutJob(
     market: MarketContext,
     productId: Id<'Product'>,
+    imageIds: readonly string[],
   ): Promise<readonly Id<'ProductImage'>[]>;
 }
 

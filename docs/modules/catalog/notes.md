@@ -1447,9 +1447,9 @@ FE-20261222-related-products-picked-follow-match.
   it read before it writes the draft, so a save that lost to a delete is `conflict.stale` and brings nothing back.
 - **Photos.** A drafting seller's photo keeps its private master but gets no studio job. That job also finds the
   quality flags and the copied-photo hint, so a seller's submit queues the ordinary upload job for every photo
-  of the product that has a master and never had a job (`UncheckedPhotoQueue`), in the submit unit.
-- **The panel's signal.** `GET catalog/seller/products/options` answers `beforeApproval: {products,
-maxProducts}` while the seller may draft, else null. `/products`, `/products/new` and `/products/:id` open for
+  of the revision that has a master and never had a job (`UncheckedPhotoQueue`), in the submit unit.
+- **The panel's signal.** `GET catalog/seller/products/options` answers `beforeApproval`
+  (`products`, `maxProducts`) while the seller may draft, else null. `/products`, `/products/new` and `/products/:id` open for
   a waiting seller only then. Nothing links to them yet: that is the waiting page (PR 3.2).
 - **Nothing is public.** A draft has no revision, so the site, search, feeds and the review queue, which
   read published or pending revisions, never see it. One admin number does: the impact of retiring an

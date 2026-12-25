@@ -351,11 +351,12 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     // The submit asks for exactly these: a photo with a job of its own is not checked again.
     const checked = await uploaded(product.state.id);
     expect(await jobsOf(checked.imageId)).toHaveLength(1);
-    const unchecked = () => inUnit(() => studio.photosWithoutJob(market, product.state.id));
-    expect(await unchecked()).toEqual([view.imageId]);
-    expect(await inUnit(() => studio.photosWithoutJob(market, uuid7() as Id<'Product'>))).toEqual(
-      [],
-    );
+    const both = [view.imageId, checked.imageId];
+    const unchecked = (imageIds: readonly string[], productId = product.state.id) =>
+      inUnit(() => studio.photosWithoutJob(market, productId, imageIds));
+    expect(await unchecked(both)).toEqual([view.imageId]);
+    expect(await unchecked([checked.imageId])).toEqual([]);
+    expect(await unchecked(both, uuid7() as Id<'Product'>)).toEqual([]);
   });
 
   it('stores a private metadata-free master and queues one job in the unit of the photo', async () => {

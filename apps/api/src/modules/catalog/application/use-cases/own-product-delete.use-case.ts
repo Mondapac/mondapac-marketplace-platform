@@ -49,8 +49,9 @@ export interface OwnProductDeleteDependencies {
  * deletes a product of its own that was never submitted. In one unit the product is discarded (its
  * variants retire, one event each), its draft content is deleted, its Offer is deleted, which frees
  * its SKU and the variant SKUs and ends any price of it, and the photos leave; their files go after
- * the unit, as for one photo. The product's row stays with its code. A product that was ever submitted is `product.not-a-draft`: it leaves the shop by a
- * pause or by the platform's withdrawal.
+ * the unit, as for one photo. The product's row stays with its code. A product that was ever
+ * submitted is `product.not-a-draft`: it leaves the shop by a pause or by the platform's
+ * withdrawal.
  *
  * Rule: key `catalog.own-product.edit`, the seller population and a seller that is approved or drafts
  * before approval. Another seller's product, a PLATFORM product, a deleted one and an unknown id are

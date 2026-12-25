@@ -181,11 +181,13 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository, Unche
   async photosWithoutJob(
     market: MarketContext,
     productId: Id<'Product'>,
+    imageIds: readonly string[],
   ): Promise<readonly Id<'ProductImage'>[]> {
     const rows = await this.prisma.tx(market).catalogProductImage.findMany({
       where: {
         marketId: market.marketId,
         productId,
+        id: { in: [...imageIds] },
         state: 'clean',
         masters: { some: {} },
         studioJobs: { none: {} },
