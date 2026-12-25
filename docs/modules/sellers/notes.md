@@ -98,8 +98,10 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   (`src/server/store-hours-switch.ts`, kept for a minute per Market), so menu, hub, search and page are
   gone together; the API still answers. "Close for days" on the page is `store-hours/closing`: it saves at
   once, apart from the page's save bar, and Close works only for the orders of the last preview.
-- **Not built here.** A change history for the page (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
-  (FE-20261224-store-hours-default-roles).
+- **Not built here.** A change history for the page (FE-20261224-store-hours-history).
+- **Default roles (team access revision 2, `docs/design/domain/identity.md` 5.6).** Store Manager gets the
+  three keys, Order Fulfilment the view and the status. In an existing store they wait until its owner
+  confirms "Update team access".
 
 ## Status of the store: busy, paused, closed for days (ADR-0064; seller panel upgrade PR 1.1b, 2026-12-24)
 

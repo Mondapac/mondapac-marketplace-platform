@@ -867,9 +867,16 @@
             }
           },
           "sellers": {
+            "store-hours": {
+              "view": "See the opening hours page (when available for your store)",
+              "manage": "Change opening hours and special days (when available for your store)"
+            },
             "store-profile": {
               "view": "See the store profile",
               "edit": "Change the store profile"
+            },
+            "store-status": {
+              "manage": "Set the store to busy, pause it, or close it for days with a message to buyers (when available for your store)"
             }
           },
           "reporting": {
