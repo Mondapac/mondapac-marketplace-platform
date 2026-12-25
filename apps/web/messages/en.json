@@ -616,6 +616,17 @@
       "email-order-body": "Confirmation, delivery and problems with your orders. Always on.",
       "email-offers": "Offers and news",
       "email-marketing-body": "Offers, cart reminders and invitations to review what you bought. You can stop at any time.",
+      "email-kinds": {
+        "offers": "Offers and coupons",
+        "offers-body": "Discounts, special days and coupons that are about to end.",
+        "news": "News",
+        "news-body": "New stores, new products and food ideas.",
+        "cart-reminders": "Cart reminders",
+        "cart-reminders-body": "A reminder when you leave something in your cart.",
+        "review-requests": "Review invitations",
+        "review-requests-body": "An invitation to review what you bought.",
+        "none": "Turn off all marketing emails"
+      },
       "email-only": "We send email only. Text messages are not used.",
       "emails-load-failed": "We could not load your email choices. Reload the page to try again.",
       "privacy": "Privacy and data",
@@ -1386,6 +1397,20 @@
     "short-analytics-campaigns": "We use cookies to run the shop and, if you agree, to suggest products, measure visits and count the sales of campaign links. <settings>Cookie settings</settings>",
     "short-analytics": "We use cookies to run the shop and, if you agree, to suggest products and measure visits. <settings>Cookie settings</settings>",
     "error": "We could not save your choice. Try again."
+  },
+  "unsubscribe": {
+    "title": "Stop marketing emails",
+    "body": "Press the button and we will stop sending you offers, news, cart reminders and review invitations. We will still email you about your orders and your account.",
+    "submit": "Unsubscribe",
+    "pending": "Unsubscribing…",
+    "done-title": "You are unsubscribed",
+    "done-body": "You will not get marketing emails from Mondapac any more. We will still email you about your orders and your account.",
+    "settings-hint": "You can choose which emails you get at any time in your account settings.",
+    "settings": "Go to settings",
+    "invalid-title": "This link does not work",
+    "invalid-body": "Open the unsubscribe link in the email again. You can also sign in and turn off marketing emails in your account settings.",
+    "failed": "We could not unsubscribe you. Try again in a moment.",
+    "unread": "We could not check your link. You can still press the button."
   },
   "cookies": {
     "title": "Cookie settings",
@@ -3102,6 +3127,13 @@
     "cost": "{amount} a month",
     "cost-parts": "{fee} fee and {rate} commission",
     "calculator-note": "Commission is on the item price without GST."
+  },
+  "pack-date": {
+    "USE_BY": "Use by {date}",
+    "BEST_BEFORE": "Best before {date}",
+    "some-USE_BY": "{units} of {total}: use by {date}",
+    "some-BEST_BEFORE": "{units} of {total}: best before {date}",
+    "limited": "Limited number at this price"
   },
   "store-hours": {
     "open": "Open now",

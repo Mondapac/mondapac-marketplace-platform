@@ -52,6 +52,20 @@ export class InMemorySellerCustomers implements SellerCustomerRepository {
     };
   }
 
+  lastOrdersOfAccount(market: MarketContext, accountId: Id<'Account'>) {
+    return Promise.resolve(
+      new Map(
+        this.rows.flatMap((row) =>
+          row.marketId === market.marketId &&
+          row.accountId === accountId &&
+          row.lastOrderAt !== null
+            ? [[row.sellerId, row.lastOrderAt] as const]
+            : [],
+        ),
+      ),
+    );
+  }
+
   codesOfAccount(market: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(
       new Map(

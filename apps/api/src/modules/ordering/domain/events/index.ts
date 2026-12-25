@@ -2,6 +2,9 @@ import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition, Id, PendingEvent, Temporal } from '@mondapac/shared-kernel';
 import { REFUND_LIMIT_ALERTS } from '../refund-limits';
 
+/** Where an order's store credit can wait for a person. */
+export const ORDER_CREDIT_STEPS = ['refund'] as const;
+
 /**
  * An order became paid (Phase 6 package 1, owner decision Q10): the money is captured and the
  * order is confirmed, once per order, in the unit that confirms it. Ids only: no email, name,
@@ -38,6 +41,32 @@ export function orderCancelledEvent(
   occurredAt: Temporal.Instant,
 ): PendingEvent {
   return OrderCancelled.record({
+    aggregateId: order.id,
+    aggregateVersion: order.version,
+    occurredAt,
+    payload: { orderId: order.id },
+  });
+}
+
+/**
+ * Store credit covers a whole order and is held for it (marketing 3.1c): there is no card, so no
+ * payment event of Stripe will confirm the order. Once per order, in the unit that marks it
+ * authorised. The order id only. Ordering's own subscriber confirms it.
+ */
+export const OrderCoveredByCredit = defineEvent({
+  type: 'ordering.order-covered-by-credit.v1',
+  aggregateType: 'order',
+  payload: {
+    orderId: eventField.id(),
+  },
+});
+
+/** The {@link OrderCoveredByCredit} of an order just saved authorised (`version` is the saved one). */
+export function orderCoveredByCreditEvent(
+  order: { readonly id: Id<'Order'>; readonly version: number },
+  occurredAt: Temporal.Instant,
+): PendingEvent {
+  return OrderCoveredByCredit.record({
     aggregateId: order.id,
     aggregateVersion: order.version,
     occurredAt,
@@ -228,10 +257,40 @@ export const SELLER_ORDER_EVENT_VERSION = {
   acceptanceDueSoon: 6,
 } as const;
 
+/**
+ * The store credit of an order could not be settled by the worker on its own (marketing 3.1b).
+ * `refund`: the wallet refused the credit part of a refund, for example because the buyer's wallet
+ * is closed; the refund waits and is tried once a day. Once per refund; the aggregate is the alert
+ * itself. The order id and the step only: no customer, amount or refusal code. Notifications makes
+ * it an admin notice.
+ */
+export const OrderCreditStuck = defineEvent({
+  type: 'ordering.order-credit-stuck.v1',
+  aggregateType: 'order-credit-alert',
+  payload: {
+    orderId: eventField.id(),
+    step: eventField.enumOf(ORDER_CREDIT_STEPS),
+  },
+});
+
+/**
+ * The payment of an order with store credit is still not finished after ten tries of the worker
+ * (marketing 3.1b): the card holds the money, but the credit or the card could not be taken. Once per
+ * order; the worker goes on. The order id only. Notifications makes it an admin notice.
+ */
+export const OrderPaymentStuck = defineEvent({
+  type: 'ordering.order-payment-stuck.v1',
+  aggregateType: 'order-credit-alert',
+  payload: {
+    orderId: eventField.id(),
+  },
+});
+
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
 export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
   OrderCancelled,
+  OrderCoveredByCredit,
   OrderShipped,
   SellerOrderAccepted,
   SellerOrderAcceptanceDueSoon,
@@ -240,5 +299,7 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   SellerOrderDelivered,
   RefundSucceeded,
   SellerRefundLimitReached,
+  OrderCreditStuck,
+  OrderPaymentStuck,
   LedgerMarked,
 ];

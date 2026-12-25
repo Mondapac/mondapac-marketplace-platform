@@ -154,6 +154,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
       currency,
       hours: null,
       giftProductId: null,
+      packDate: null,
       priorApproved: true,
       pausedBy: null,
       createdByAccountId: ADMIN,

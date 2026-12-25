@@ -203,6 +203,19 @@ export interface AccountSellerTotals {
   readonly currency: string;
 }
 
+/** One confirmed order as the audience facts read it: ids and an instant. */
+export interface RecentPurchase {
+  readonly confirmedAt: Temporal.Instant;
+  readonly offerIds: readonly Id<'Offer'>[];
+  readonly deliveryQuoteIds: readonly string[];
+}
+
+export interface CreditToFinish {
+  readonly orderId: Id<'Order'>;
+  /** The worker's tries so far. */
+  readonly attempts: number;
+}
+
 export interface OrderRepository {
   /**
    * One row per seller the account has a confirmed order with: how many seller orders, the first
@@ -212,6 +225,17 @@ export interface OrderRepository {
     market: MarketContext,
     accountId: Id<'Account'>,
   ): Promise<readonly AccountSellerTotals[]>;
+
+  /**
+   * The account's confirmed orders since an instant, newest first, at most `limit`, each with the
+   * offers of its lines and the delivery quotes of its seller orders.
+   */
+  recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly RecentPurchase[]>;
 
   /** The totals of one account's confirmed orders and succeeded refunds, read in one unit. */
   totalsOf(market: MarketContext, accountId: Id<'Account'>): Promise<AccountOrderTotals>;
@@ -277,6 +301,30 @@ export interface OrderRepository {
     before: Temporal.Instant,
     limit: number,
   ): Promise<readonly Id<'Order'>[]>;
+
+  /** When the worker finishes the payment of an order with store credit, if nobody did before. */
+  scheduleCreditFinish(
+    market: MarketContext,
+    orderId: Id<'Order'>,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
+  /** The orders with credit whose card holds the money and whose time to finish came, oldest first. */
+  findCreditToFinish(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly CreditToFinish[]>;
+
+  /**
+   * Takes one try of such an order and sets the time of the next one. False when another run took it
+   * or the order is no longer waiting. The order's version does not change.
+   */
+  claimCreditFinish(
+    market: MarketContext,
+    waiting: CreditToFinish,
+    next: Temporal.Instant,
+  ): Promise<boolean>;
 
   /**
    * What is still open for the account, for a decision that must not strand a customer (account

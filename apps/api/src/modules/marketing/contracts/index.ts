@@ -22,3 +22,8 @@ export {
   type MarketingReportFacade,
 } from './marketing-report.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';
+export {
+  MARKETING_SOURCES_FACADE,
+  type MarketingSourcesFacade,
+  type SellerSourceFailure,
+} from './marketing-sources.facade';

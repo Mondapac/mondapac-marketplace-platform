@@ -6,6 +6,7 @@ import type {
   CartCoupon,
   DiscountCodeAnswer,
   CartGift,
+  LinePackDate,
   DiscountLine,
   FreeDelivery,
   MethodOption,
@@ -18,6 +19,7 @@ import type {
   SellerDeliveryOptions,
   SellerFreeDelivery,
 } from '../storefront/types.ts';
+import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
 
@@ -397,24 +399,60 @@ export function giveMarketingConsent(): Promise<ApiResult<true>> {
   );
 }
 
-const marketingOf = (json: Record<string, unknown>): boolean | undefined =>
-  typeof json.marketing === 'boolean' ? json.marketing : undefined;
+/** The kinds of marketing email a buyer chooses between (the API's `EMAIL_KINDS`), in page order. */
+export const EMAIL_KINDS = ['offers', 'news', 'cart-reminders', 'review-requests'] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
 
-/** `GET customers/me/email-preferences`: whether the customer agreed to marketing email. */
-export function readMarketingConsent(): Promise<ApiResult<boolean>> {
-  return call('GET', 'customers/me/email-preferences', undefined, marketingOf);
+/** The version of the words beside the switches per kind, sent as part of the proof of consent. */
+export const EMAIL_KINDS_WORDING = 'kinds-1';
+
+export interface EmailChoices {
+  /** Whether the customer agreed to any marketing email. */
+  readonly marketing: boolean;
+  /** The choice per kind; null where the Market offers one choice for all. */
+  readonly kinds: Readonly<Record<EmailKind, boolean>> | null;
+}
+
+function emailChoicesOf(json: Record<string, unknown>): EmailChoices | undefined {
+  const { marketing, kinds } = json;
+  if (typeof marketing !== 'boolean') return undefined;
+  if (kinds === undefined || kinds === null) return { marketing, kinds: null };
+  if (typeof kinds !== 'object') return undefined;
+  const held = kinds as Readonly<Record<string, unknown>>;
+  // A kind the API does not name is off: a switch never shows a consent the API does not hold.
+  return {
+    marketing,
+    kinds: Object.fromEntries(EMAIL_KINDS.map((kind) => [kind, held[kind] === true])) as Record<
+      EmailKind,
+      boolean
+    >,
+  };
+}
+
+/** `GET customers/me/email-preferences`: the marketing email the customer agreed to. */
+export function readEmailChoices(): Promise<ApiResult<EmailChoices>> {
+  return call('GET', 'customers/me/email-preferences', undefined, emailChoicesOf);
 }
 
 /**
  * `PUT customers/me/email-preferences`: gives or withdraws the consent in Settings (source
- * `account`). The answer is what the API holds after the save.
+ * `account`), for all marketing email or for one kind only (the others stay as the API holds
+ * them). The answer is what the API holds after the save.
  */
-export function saveMarketingConsent(marketing: boolean): Promise<ApiResult<boolean>> {
+export function saveEmailChoice(
+  change: { readonly marketing: boolean } | { readonly kind: EmailKind; readonly on: boolean },
+): Promise<ApiResult<EmailChoices>> {
   return call(
     'PUT',
     'customers/me/email-preferences',
-    { marketing, source: 'account' },
-    marketingOf,
+    'marketing' in change
+      ? { marketing: change.marketing, source: 'account' }
+      : {
+          kinds: { [change.kind]: change.on },
+          wording: EMAIL_KINDS_WORDING,
+          source: 'account',
+        },
+    emailChoicesOf,
   );
 }
 
@@ -1008,6 +1046,8 @@ export interface CheckoutSummary {
   readonly discountLines: readonly DiscountLine[];
   /** The gifts of the stores in the cart, at most one each. */
   readonly gifts: readonly CartGift[];
+  /** The lines with units of a near-expiry sale, with the date on their pack. */
+  readonly packDates: readonly LinePackDate[];
   /** What became of the code that was sent; null without one. */
   readonly code: DiscountCodeAnswer | null;
   /** Discount codes can work in this Market now: the code box shows only then. */
@@ -1207,6 +1247,7 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     discount,
     discountLines: discountLinesOf(json.discounts, discount),
     gifts: giftsOf(json.gifts, currency),
+    packDates: linePackDatesOf(json.lines),
     code: codeAnswerOf(json.code),
     codesOn: json.discountCodes === true,
     coupons: couponsOf(json.coupons),

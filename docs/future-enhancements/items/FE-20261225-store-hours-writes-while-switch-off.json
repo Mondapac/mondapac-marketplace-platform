@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-store-hours-writes-while-switch-off",
+  "area": "seller",
+  "title": "Store hours and status: writes while the Market's switch is off",
+  "desc": "While order-acceptance-store-hours is off the panel hides the pages, but PUT sellers/store-hours and POST sellers/store-status/* still save, and Store Manager and Order Fulfilment now hold the keys. A row still current when the switch goes on takes effect. Refuse the writes while the switch is off, or review the stored rows before turning it on.",
+  "src": "PR feat/default-roles-store-hours (Hassan)",
+  "date": "2026-12-25",
+  "trig": "Before the store hours switch is turned on",
+  "prio": "بالا",
+  "status": "موکول"
+}

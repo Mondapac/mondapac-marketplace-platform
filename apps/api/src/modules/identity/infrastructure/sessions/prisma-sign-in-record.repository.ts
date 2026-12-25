@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../../platform/persistence/prisma.service';
 import {
   CREDENTIAL_CHANGE_OUTCOMES,
+  CREDIT_CONFIRMATION_OUTCOMES,
   SIGN_IN_SUCCESS_OUTCOMES,
   type CustomerSignInQuery,
   type CustomerSignInResult,
@@ -32,12 +33,13 @@ function outcomeOf(result: CustomerSignInResult): object {
   }
 }
 
-/** The where clause of one customer's records: own account, customer population, the range. */
+/** The where clause of one customer's sign-ins: own account, customer population, the range. */
 function customerWhere(market: MarketContext, query: CustomerSignInQuery): object {
   return {
     marketId: market.marketId,
     accountId: query.accountId,
     population: 'customer',
+    outcome: { notIn: [...CREDIT_CONFIRMATION_OUTCOMES] },
     occurredAt: {
       gte: toDate(query.from),
       ...(query.to === null ? {} : { lt: toDate(query.to) }),

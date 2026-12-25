@@ -36,11 +36,24 @@ describe('StepUpActionRegistry', () => {
     ],
     [
       'an unknown audience',
-      () => [{ ...action('pricing.price.change', true, true), audience: 'customer' as never }],
+      () => [{ ...action('pricing.price.change', true, true), audience: 'guest' as never }],
+    ],
+    [
+      'a customer action that is not locked',
+      () => [{ ...action('pricing.price.change', true, false), audience: 'customer' as const }],
     ],
   ])('refuses %s at boot', (_name, actions) => {
     const registry = new StepUpActionRegistry();
     expect(() => registry.register('pricing', actions())).toThrow(StepUpRegistryError);
+  });
+
+  it('accepts a locked customer action (marketing 3.1e)', () => {
+    const registry = new StepUpActionRegistry();
+    registry.register('wallet', [
+      { ...action('wallet.credit.spend', true, true), audience: 'customer' },
+    ]);
+
+    expect(registry.get('wallet.credit.spend')?.audience).toBe('customer');
   });
 
   it('refuses a malformed module name', () => {

@@ -5,8 +5,8 @@ import type { CustomerManagementDependencies } from '../customer-management-depe
 import { createGroup, type CustomerGroupView, type GroupFailure } from '../customer-groups-flow';
 
 /**
- * `customers.admin-customer-group-create`: makes a manual group (name one per Market, whatever its
- * case; at most 500 groups). Audited. Rule: `customers.customers.view` and `customers.groups.manage`.
+ * `customers.admin-customer-group-create`: makes a group, manual or with a rule (name one per
+ * Market, whatever its case; at most 500 groups, 50 of them with a rule). Audited. Rule: `customers.customers.view` and `customers.groups.manage`.
  */
 export class AdminCustomerGroupCreate extends UseCase<unknown, CustomerGroupView, GroupFailure> {
   static override readonly access: AccessDeclaration = {

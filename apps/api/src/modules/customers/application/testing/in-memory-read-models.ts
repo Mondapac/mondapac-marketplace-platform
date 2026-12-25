@@ -1,11 +1,18 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { CustomerReadModelRepository } from '../ports/customer-read-models.repository';
-import type { CustomerDirectoryEntry, CustomerStatsEntry } from '../../domain/customer-read-models';
+import type {
+  CustomerDirectoryEntry,
+  CustomerOrderFacts,
+  CustomerStatsEntry,
+} from '../../domain/customer-read-models';
 
 /** {@link CustomerReadModelRepository} in memory, keyed by Market and account. */
 export class InMemoryReadModels implements CustomerReadModelRepository {
   readonly directory = new Map<string, CustomerDirectoryEntry>();
   readonly stats = new Map<string, CustomerStatsEntry>();
+  /** The facts last recorded, as given (the additive marks are the database test's). */
+  droppedBefore: Temporal.Instant | null = null;
+  readonly facts = new Map<string, CustomerOrderFacts & { keepSince: Temporal.Instant }>();
 
   private key(market: MarketContext, accountId: string): string {
     return `${market.marketId}:${accountId}`;
@@ -26,6 +33,16 @@ export class InMemoryReadModels implements CustomerReadModelRepository {
 
   upsertStats(market: MarketContext, entry: CustomerStatsEntry) {
     this.stats.set(this.key(market, entry.accountId), entry);
+    return Promise.resolve();
+  }
+
+  recordOrderFacts(market: MarketContext, facts: CustomerOrderFacts, keepSince: Temporal.Instant) {
+    this.facts.set(this.key(market, facts.accountId), { ...facts, keepSince });
+    return Promise.resolve();
+  }
+
+  dropOrderFactsBefore(_market: MarketContext, before: Temporal.Instant) {
+    this.droppedBefore = before;
     return Promise.resolve();
   }
 
@@ -63,6 +80,7 @@ export class InMemoryReadModels implements CustomerReadModelRepository {
   removeAllOf(market: MarketContext, accountId: Id<'Account'>) {
     this.directory.delete(this.key(market, accountId));
     this.stats.delete(this.key(market, accountId));
+    this.facts.delete(this.key(market, accountId));
     return Promise.resolve();
   }
 }

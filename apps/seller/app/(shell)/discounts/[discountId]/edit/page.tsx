@@ -7,6 +7,7 @@ import {
   OFFERS_VIEW,
   discountHref,
   isForGroups,
+  typeOfTerms,
 } from '../../../../../src/discounts/types.ts';
 import { catalogGate } from '../../../../../src/server/catalog-page.ts';
 import { discountsPage } from '../../../../../src/server/discounts-page.tsx';
@@ -27,10 +28,10 @@ export default async function EditDiscountPage({
   const gate = await catalogGate(DISCOUNTS_MANAGE);
   return discountsPage(
     gate,
-    ({ session, options, discount, marketId }) => {
+    ({ session, zone: ownZone, options, discount, marketId }) => {
       if (discount === null) return null;
       const forGroups = isForGroups(discount);
-      if (forGroups || !canEdit({ type: discount.type, status: discount.displayStatus })) {
+      if (forGroups || !canEdit({ type: typeOfTerms(discount), status: discount.displayStatus })) {
         return (
           <EmptyState
             size="page"
@@ -41,7 +42,7 @@ export default async function EditDiscountPage({
           />
         );
       }
-      const zone = zoneOf(options, session.timezone, discount);
+      const zone = zoneOf(options, ownZone, discount);
       return (
         <DiscountFormPage
           // After a reload of the page's data the form starts from what is stored now.

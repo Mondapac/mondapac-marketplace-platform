@@ -2,6 +2,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { MarketingEmailConsentOf } from '../application/use-cases/marketing-email-consent-of.use-case';
 import type { WithdrawMarketingEmailByLink } from '../application/use-cases/withdraw-marketing-email-by-link.use-case';
 import type { LegalFacade } from '../contracts/legal.facade';
+import type { EmailKind } from '../domain/marketing-consent';
 
 /** The use cases behind the facade, one per method. */
 export interface LegalFacadeUseCases {
@@ -16,8 +17,8 @@ export interface LegalFacadeUseCases {
 export class LegalFacadeImplementation implements LegalFacade {
   constructor(private readonly useCases: LegalFacadeUseCases) {}
 
-  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>) {
-    return this.useCases.marketingEmailConsentOf.execute(context, { accountId });
+  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>, kind: EmailKind) {
+    return this.useCases.marketingEmailConsentOf.execute(context, { accountId, kind });
   }
 
   withdrawMarketingEmailByLink(context: CallContext, accountId: Id<'Account'>) {

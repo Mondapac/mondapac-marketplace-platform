@@ -3756,6 +3756,26 @@
         "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است. هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
       ],
       [
+        "identity.mail.credit-confirmation-code.customer.subject",
+        "5b32e1988986",
+        "کد تأیید Mondapac شما"
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.heading",
+        "6176eec272e8",
+        "تأیید کنید که خودتان هستید"
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.body",
+        "bf80418a3859",
+        "برای پرداخت با اعتبار فروشگاه، این کد را در صفحه‌ای از Mondapac که آن را درخواست کردید وارد کنید:"
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.details",
+        "46af15c2958d",
+        "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است. هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
+      ],
+      [
         "identity.mail.common.contact-support",
         "f2a1ec1dfd08",
         "اگر این کار را شما انجام نداده‌اید، فوراً با پشتیبانی Mondapac تماس بگیرید."
@@ -4108,6 +4128,15 @@
         "ddc8cf8f2529",
         "وقتی یک سطح تمام می‌شود، خریدهای {count, plural, one {# روز} other {# روز}} گذشته را دوباره می‌بینیم و سطح شما می‌ماند، بالا می‌رود یا پایین می‌آید."
       ],
+      ["pack-date.USE_BY", "a24684530fc5", "مصرف تا {date}"],
+      ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "بهترین کیفیت تا {date}"],
+      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} عدد از {total}: مصرف تا {date}"],
+      [
+        "pack-date.some-BEST_BEFORE",
+        "faca2910e580",
+        "{units} عدد از {total}: بهترین کیفیت تا {date}"
+      ],
+      ["pack-date.limited", "f51922bb5975", "تعداد محدود با این قیمت"],
       ["account.nav.rewards", "59afe47d9d37", "مزایای من"],
       ["account.titles.rewards", "59afe47d9d37", "مزایای من"],
       ["account.you.buttons.rewards", "59afe47d9d37", "مزایای من"],
@@ -7725,6 +7754,22 @@
         "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}. لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
       ],
       [
+        "identity.mail.credit-confirmation-code.customer.subject",
+        "5b32e1988986",
+        "رمز التأكيد من Mondapac"
+      ],
+      ["identity.mail.credit-confirmation-code.customer.heading", "6176eec272e8", "أكّد أنك أنت"],
+      [
+        "identity.mail.credit-confirmation-code.customer.body",
+        "bf80418a3859",
+        "للدفع برصيد متجرك، أدخل هذا الرمز في صفحة Mondapac التي طلبته منها:"
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.details",
+        "46af15c2958d",
+        "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}. لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
+      ],
+      [
         "identity.mail.common.contact-support",
         "f2a1ec1dfd08",
         "إذا لم تكن أنت، فتواصل مع دعم Mondapac فورًا."
@@ -8041,6 +8086,15 @@
         "ddc8cf8f2529",
         "عند انتهاء المستوى نراجع آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
       ],
+      ["pack-date.USE_BY", "a24684530fc5", "يُستهلك قبل نهاية {date}"],
+      ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "يُفضّل استهلاكه قبل {date}"],
+      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} من {total}: تُستهلك قبل نهاية {date}"],
+      [
+        "pack-date.some-BEST_BEFORE",
+        "faca2910e580",
+        "{units} من {total}: يُفضّل استهلاكها قبل {date}"
+      ],
+      ["pack-date.limited", "f51922bb5975", "كمية محدودة بهذا السعر"],
       ["account.nav.rewards", "59afe47d9d37", "مكافآتي"],
       ["account.titles.rewards", "59afe47d9d37", "مكافآتي"],
       ["account.you.buttons.rewards", "59afe47d9d37", "مكافآتي"],

@@ -2,6 +2,7 @@ import { parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  cardPartOf,
   parseRefundRequest,
   parseUnavailableRequest,
   planRefund,
@@ -35,6 +36,8 @@ const inclusive: RefundTarget = {
   shippingTaxInclusive: true,
   total: 3850n,
   refunded: 0n,
+  credit: 0n,
+  refundedCredit: 0n,
   refundCount: 0,
   pending: false,
   lines: [
@@ -295,6 +298,10 @@ describe('planRefund and priceRefund', () => {
       'ordering.refund-not-allowed',
     );
     expect(code({ ...inclusive, paymentIntentId: null })).toBe('ordering.refund-not-allowed');
+    // No card to give back to: only credit for all of it makes that right.
+    const byCredit = (credit: bigint) => code({ ...inclusive, paymentIntentId: null, credit });
+    expect(byCredit(inclusive.total - 1n)).toBe('ordering.refund-not-allowed');
+    expect(byCredit(inclusive.total)).toBe('ok');
     expect(code({ ...inclusive, pending: true })).toBe('ordering.refund-in-progress');
     expect(code(inclusive, [{ orderLineId: LINE_B, quantity: 1 }])).toBe('ordering.refund-exceeds');
     expect(
@@ -444,4 +451,48 @@ describe('a seller marks units unavailable (decision 6)', () => {
     expect(unavailableRequest({ ...inclusive, fulfilment: 'shipped' }, lines)).toEqual(conflict);
     expect(unavailableRequest({ ...inclusive, fulfilment: 'delivered' }, lines)).toEqual(conflict);
   });
+});
+
+describe('the card and store credit parts of a refund (marketing 3.1b)', () => {
+  // 38.50 paid with 20.00 store credit and 18.50 by card.
+  const paid = { total: 3850n, credit: 2000n, refunded: 0n, refundedCredit: 0n };
+
+  it('gives the card its part first, and only the rest as credit', () => {
+    expect(cardPartOf(paid, 1000n)).toBe(1000n);
+    expect(cardPartOf(paid, 1850n)).toBe(1850n);
+    expect(cardPartOf(paid, 1851n)).toBe(1850n);
+    expect(cardPartOf(paid, 3850n)).toBe(1850n);
+  });
+
+  it('goes on from what earlier refunds gave the card', () => {
+    expect(cardPartOf({ ...paid, refunded: 1000n }, 1000n)).toBe(850n);
+    expect(cardPartOf({ ...paid, refunded: 2000n, refundedCredit: 150n }, 500n)).toBe(0n);
+  });
+
+  it('sends an order without credit whole to the card, and one of credit only never', () => {
+    expect(cardPartOf({ ...paid, credit: 0n }, 3850n)).toBe(3850n);
+    expect(cardPartOf({ ...paid, credit: 3850n }, 100n)).toBe(0n);
+  });
+
+  it.each([1n, 7n, 333n, 1850n, 1999n])(
+    'never gives either more than it paid, in steps of %s cents, and all of both at the end',
+    (step) => {
+      let state = paid;
+      let card = 0n;
+      while (state.refunded < state.total) {
+        const left = state.total - state.refunded;
+        const gross = left < step ? left : step;
+        const part = cardPartOf(state, gross);
+        // No credit goes back while the card is still owed.
+        if (part < gross) expect(card + part).toBe(1850n);
+        card += part;
+        state = {
+          ...state,
+          refunded: state.refunded + gross,
+          refundedCredit: state.refundedCredit + gross - part,
+        };
+      }
+      expect([card, state.refundedCredit]).toEqual([1850n, 2000n]);
+    },
+  );
 });

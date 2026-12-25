@@ -460,6 +460,13 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
       }
     });
 
+    it('says it too when more units of the gift are in the cart than are free', () => {
+      const lines = [line('rice', 'rice', 3000n), line('dates', 'dates', 1000n, 2)];
+      expect(offers({ lines, promotions: [gift({ productIds: ['rice'] })] })).toEqual([
+        { ...told, selectedGoods: true, state: 'spend-more', remaining: 2000n },
+      ]);
+    });
+
     it('reads the goods still to add after the sale they are in', () => {
       const sale = promo({
         id: 'sale',

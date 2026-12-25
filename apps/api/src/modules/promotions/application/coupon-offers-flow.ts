@@ -207,6 +207,7 @@ export async function couponOffers(
     deps,
     context,
     request,
+    settings.rules,
     [...recordsInPlay(cart, null), ...entries.map((entry) => entry.promotion)],
     now,
   );

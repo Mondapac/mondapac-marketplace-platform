@@ -2,6 +2,7 @@ import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-ke
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { PromotionType, Reward } from './calculation/types';
 import { goodsKindsOf, GOODS_FIELDS, hasGoodsTarget, type GoodsTargets } from './goods-target';
+import { endOfPackDate, PACK_DATE_KINDS, packDayOf, type PackDate } from './pack-date';
 import {
   isAlways,
   minuteOf,
@@ -35,14 +36,30 @@ export const isCreditType = (type: string): type is CreditType =>
 /**
  * The segments of a customer-group discount. SELLER_EXCLUSIVE (customers phase 4a) is a seller's
  * own discount for the customers who joined through its invite link: seller-funded, on its items.
+ * So are SELLER_NEW (their first order from this shop, not from the platform) and SELLER_RETURNING
+ * (no order from this shop for some days), marketing plan PR 2.4.
  */
 export const SEGMENT_KINDS = [
   'RETURNING_CUSTOMER',
   'DELIVERY_ZONE',
   'MANUAL_GROUP',
   'SELLER_EXCLUSIVE',
+  'SELLER_NEW',
+  'SELLER_RETURNING',
 ] as const;
 export type SegmentKind = (typeof SEGMENT_KINDS)[number];
+/** The segments of a customer-group discount only a seller makes, about its own customers. */
+export const SELLER_SEGMENTS: readonly (SegmentKind | null)[] = [
+  'SELLER_EXCLUSIVE',
+  'SELLER_NEW',
+  'SELLER_RETURNING',
+];
+/** The seller segments that read what the customer bought from the shop. */
+export const isShopHistorySegment = (kind: SegmentKind | null): boolean =>
+  kind === 'SELLER_NEW' || kind === 'SELLER_RETURNING';
+/** The segments that name a number of days since the last order. */
+const hasDays = (kind: SegmentKind | null): boolean =>
+  kind === 'RETURNING_CUSTOMER' || kind === 'SELLER_RETURNING';
 
 /** The types a person creates; the first-order discount comes from the Market's settings. */
 export const CREATABLE_TYPES = [
@@ -93,6 +110,13 @@ export interface PromotionRules {
   readonly gstRulingConfirmed: boolean;
   /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
   readonly giftWithPurchase?: boolean;
+  /**
+   * Market config `promotions.shopCustomerGroups`: a seller's discounts for its new and its returning
+   * customers may be made and are given. Absent: they are not.
+   */
+  readonly shopCustomerGroups?: boolean;
+  /** Market config `promotions.nearExpirySale`: sales with a pack date may be made and are given. */
+  readonly nearExpirySale?: boolean;
   /**
    * Phase 3 (Market config `promotions.customerGroup`): the days a customer-group promotion uses
    * when its admin gives none. Absent or null: the admin must say.
@@ -185,13 +209,21 @@ export interface PromotionDraft extends GoodsTargets {
   readonly flashUnitLimit: number | null;
   /** FLASH_SALE: the IANA zone of the owning party, in which the window was written. */
   readonly flashTimeZone: string | null;
+  /**
+   * FLASH_SALE of a seller: the use-by or best-before date of the units it sells, for a near-expiry
+   * sale; null for any other sale. It never changes: buyers were told it.
+   */
+  readonly packDate: PackDate | null;
   // Phase 3 parameters, set for their type only (checkDraft).
   /**
    * CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. A platform's CART_CODE or BATCH_CODE:
    * MANUAL_GROUP for a code that only the members of the group may use, else null.
    */
   readonly segmentKind: SegmentKind | null;
-  /** CUSTOMER_GROUP / RETURNING_CUSTOMER: whole days since the customer's last order. */
+  /**
+   * CUSTOMER_GROUP: whole days since the customer's last order, from anybody (RETURNING_CUSTOMER) or
+   * from the seller itself (SELLER_RETURNING).
+   */
   readonly segmentMinDays: number | null;
   /**
    * MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
@@ -290,7 +322,7 @@ export const ADMIN_ONLY_TYPES: readonly CreatableType[] = [
   'REFERRAL',
   'CASHBACK',
 ];
-/** Every type a seller may own (CUSTOMER_GROUP, CASHBACK: only for its own exclusive customers). */
+/** Every type a seller may own (CUSTOMER_GROUP: only for its own customers, CASHBACK: only for its exclusive ones). */
 export const SELLER_TYPES: readonly CreatableType[] = [
   ...SELLER_ONLY_TYPES,
   'CART_DISCOUNT',
@@ -343,7 +375,7 @@ export function layerOf(
     case 'TIERED_CART':
     case 'BATCH_CODE':
       return 'PLATFORM_CART';
-    // A seller's customer-group discount (its exclusive customers) is on its own items only.
+    // A seller's customer-group discount (its own customers) is on its own items only.
     case 'CUSTOMER_GROUP':
       return kind === 'seller' ? 'SELLER_CART' : 'PLATFORM_CART';
     case 'STORE_FOLLOWER':
@@ -579,6 +611,25 @@ function parseHours(raw: unknown, issues: FieldIssue[]): HoursRule | null {
   return issues.length === before ? hours : null;
 }
 
+/** `{ kind, date }`: what the pack of a near-expiry sale says. */
+function parsePackDate(raw: unknown, issues: FieldIssue[]): PackDate | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) {
+    issues.push({ path: 'flash.packDate', code: 'type' });
+    return null;
+  }
+  const kind = isIn(PACK_DATE_KINDS, raw.kind) ? raw.kind : null;
+  const date = packDayOf(raw.date);
+  if (kind === null) issues.push({ path: 'flash.packDate.kind', code: 'value' });
+  if (date === null) {
+    issues.push({
+      path: 'flash.packDate.date',
+      code: raw.date === undefined || raw.date === '' ? 'required' : 'value',
+    });
+  }
+  return kind === null || date === null ? null : { kind, date };
+}
+
 /**
  * A flash sale's wall-clock time in the owning party's zone, as an instant. A time that does not
  * exist or happens twice in that zone (a clock change) is refused, never guessed.
@@ -648,6 +699,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
   // wall-clock times in that zone (stored as the instants they are) or as instants.
   let flashUnitLimit: number | null = null;
   let flashTimeZone: string | null = null;
+  let packDate: PackDate | null = null;
   let flashStart: Temporal.Instant | null = null;
   let flashEnd: Temporal.Instant | null = null;
   const rawFlash = raw.flash;
@@ -666,6 +718,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
           code: rawFlash.timeZone === undefined ? 'required' : 'value',
         });
       }
+      packDate = parsePackDate(rawFlash.packDate, issues);
       const hasLocal = rawFlash.startsLocal !== undefined || rawFlash.endsLocal !== undefined;
       if (hasLocal && flashTimeZone !== null) {
         flashStart = localInstant(rawFlash.startsLocal, flashTimeZone);
@@ -855,6 +908,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     giftProductId,
     flashUnitLimit,
     flashTimeZone,
+    packDate,
     segmentKind,
     segmentMinDays,
     segmentGroupId,
@@ -894,19 +948,51 @@ export function approvalRewardOf(
 }
 
 /**
- * Fills what the Market's config supplies when the admin leaves it out: the days of a returning-
- * customer segment. Called before {@link checkDraft}, at create and at edit.
+ * Fills what is left out: the days of a returning-customer segment, from the Market's config, and
+ * the one use a first order from a shop can have. Called before {@link checkDraft}, at create and at
+ * edit.
  */
 export function withMarketDefaults(draft: PromotionDraft, rules: PromotionRules): PromotionDraft {
   if (
     draft.type === 'CUSTOMER_GROUP' &&
-    draft.segmentKind === 'RETURNING_CUSTOMER' &&
+    draft.segmentKind === 'SELLER_NEW' &&
+    draft.maxUsesPerCustomer === null
+  ) {
+    return { ...draft, maxUsesPerCustomer: 1 };
+  }
+  if (
+    draft.type === 'CUSTOMER_GROUP' &&
+    hasDays(draft.segmentKind) &&
     draft.segmentMinDays === null &&
     rules.customerGroupReturningDays != null
   ) {
     return { ...draft, segmentMinDays: rules.customerGroupReturningDays };
   }
   return draft;
+}
+
+/**
+ * A near-expiry sale (marketing plan PR 2.4): a seller's, on listed products (whoever lists them has
+ * the packs in hand, and a category would take in ones that are fresh), and over by the end of the
+ * date on the pack.
+ */
+function checkPackDate(
+  draft: PromotionDraft,
+  packDate: PackDate,
+  bad: (path: string, code: string) => unknown,
+  rules: PromotionRules,
+): void {
+  if (rules.nearExpirySale !== true) bad('flash.packDate', 'unavailable');
+  if (draft.funding !== 'SELLER') bad('flash.packDate', 'not-allowed');
+  if (draft.categoryIds.length > 0) bad('categoryIds', 'not-allowed');
+  if (draft.brandIds.length > 0) bad('brandIds', 'not-allowed');
+  if (
+    draft.endsAt !== null &&
+    draft.flashTimeZone !== null &&
+    Temporal.Instant.compare(draft.endsAt, endOfPackDate(packDate, draft.flashTimeZone)) > 0
+  ) {
+    bad('endsAt', 'after-pack-date');
+  }
 }
 
 /** The fields each type needs, allows and forbids; the numbers of the type are checked with them. */
@@ -935,6 +1021,7 @@ function checkTypeFields(
   only(draft.bundleItems.length > 0, 'BUNDLE', 'bundleItems');
   only(draft.flashUnitLimit !== null, 'FLASH_SALE', 'flash');
   only(draft.flashTimeZone !== null, 'FLASH_SALE', 'flash');
+  only(draft.packDate !== null, 'FLASH_SALE', 'flash');
   only(
     draft.maxRepeatsPerOrder !== null,
     ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'],
@@ -1009,6 +1096,7 @@ function checkTypeFields(
       if (draft.flashTimeZone === null) bad('flash.timeZone', 'required');
       // A real end, so a countdown is never faked.
       if (draft.endsAt === null) bad('endsAt', 'required');
+      if (draft.packDate !== null) checkPackDate(draft, draft.packDate, bad, rules);
       break;
     case 'CUSTOMER_GROUP':
       if (draft.segmentKind === null) bad('segment.kind', 'required');
@@ -1028,9 +1116,21 @@ function checkTypeFields(
         if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
       }
-      if (draft.segmentKind === 'SELLER_EXCLUSIVE') {
-        if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
+      if (SELLER_SEGMENTS.includes(draft.segmentKind)) {
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
+      }
+      if (isShopHistorySegment(draft.segmentKind) && rules.shopCustomerGroups !== true) {
+        bad('segment.kind', 'unavailable');
+      }
+      if (draft.segmentKind === 'SELLER_RETURNING' && draft.segmentMinDays === null) {
+        bad('segment.minDaysSinceLastOrder', 'required');
+      }
+      // Nobody has two first orders: the use holds the second of two placed at the same time.
+      if (draft.segmentKind === 'SELLER_NEW' && draft.maxUsesPerCustomer !== 1) {
+        bad('maxUsesPerCustomer', 'value');
+      }
+      if (draft.segmentKind === 'SELLER_EXCLUSIVE' || draft.segmentKind === 'SELLER_NEW') {
+        if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
       }
       break;
     case 'CART_CODE':
@@ -1166,14 +1266,16 @@ export function checkDraft(
   }
 
   // Who may make which type, and with whose money.
-  // A seller's customer-group discount and its cashback are for its own exclusive customers
-  // (customers phases 4a and 4c), and only a seller has exclusive customers.
+  // A seller's customer-group discount is for its own customers (exclusive, new or returning) and its
+  // cashback for its exclusive ones (customers phases 4a and 4c); only a seller has such customers.
   const exclusiveSegment =
     (draft.type === 'CUSTOMER_GROUP' || draft.type === 'CASHBACK') &&
     draft.segmentKind === 'SELLER_EXCLUSIVE';
   if (seller) {
     if (draft.type === 'CUSTOMER_GROUP') {
-      if (draft.segmentKind !== null && !exclusiveSegment) bad('segment.kind', 'not-allowed');
+      if (draft.segmentKind !== null && !SELLER_SEGMENTS.includes(draft.segmentKind)) {
+        bad('segment.kind', 'not-allowed');
+      }
     } else if (draft.type === 'CASHBACK') {
       if (!exclusiveSegment) bad('segment.kind', 'required');
     } else if (ADMIN_ONLY_TYPES.includes(draft.type)) {
@@ -1188,7 +1290,12 @@ export function checkDraft(
     if (draft.sellerIds.length > 0) bad('sellerIds', 'not-allowed');
   } else {
     if (SELLER_ONLY_TYPES.includes(draft.type)) bad('type', 'not-allowed');
-    if (exclusiveSegment) bad('segment.kind', 'not-allowed');
+    if (
+      exclusiveSegment ||
+      (draft.type === 'CUSTOMER_GROUP' && isShopHistorySegment(draft.segmentKind))
+    ) {
+      bad('segment.kind', 'not-allowed');
+    }
     if (draft.type === 'CO_FUNDED_CAMPAIGN') {
       if (draft.funding !== 'CO_FUNDED') bad('funding', 'value');
     } else if (draft.funding !== 'PLATFORM') {

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
-import type { BuyerDiscountKind, CouponOffer, GiftOffer } from '../../promotions';
+import type { BuyerDiscountKind, CouponOffer, GiftOffer, PackDate } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
@@ -13,6 +13,7 @@ import {
   type StartCheckoutFailure,
   type StartCheckoutInput,
 } from './checkout-flow';
+import type { CheckoutCredit } from './checkout-credit-flow';
 import { lineKeyOf } from './checkout-pricing';
 
 const logger = new Logger('OrderingCheckoutSummary');
@@ -40,6 +41,11 @@ export interface SummaryLine {
   readonly offerId: Id<'Offer'>;
   readonly variantId: Id<'Variant'>;
   readonly discount: Money;
+  /**
+   * The units of the line a near-expiry sale sells, with the use-by or best-before date on their
+   * pack: shown before the buyer pays. Null for a line of ordinary stock only.
+   */
+  readonly packDate: (PackDate & { readonly units: number }) | null;
 }
 
 /**
@@ -105,6 +111,8 @@ export interface CheckoutSummary {
   readonly code: CodeAnswer | null;
   /** Whether codes can work in this Market now (promotions are on): the page's code box. */
   readonly discountCodes: boolean;
+  /** What the buyer could pay with store credit; null while credit cannot be used (or for a cart). */
+  readonly credit: CheckoutCredit | null;
   /**
    * The customer's own coupons against this order, the biggest saving first; each is used by sending
    * its `use` as the code. Null when they could not be read: the page then shows none.
@@ -130,7 +138,7 @@ export interface SummaryGift extends Omit<GiftOffer, 'remaining' | 'maxUnitPrice
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
 export function summaryOf(
-  { plan, prices, code }: PricedCheckout,
+  { plan, prices, code, credit }: PricedCheckout,
   progress: FreeDeliveryProgress = NO_PROGRESS,
   coupons: readonly CouponOffer[] | null = [],
 ): CheckoutSummary {
@@ -139,6 +147,10 @@ export function summaryOf(
   const lines = plan.sellers.flatMap((seller) => seller.lines);
   const lineDiscount = (line: (typeof lines)[number]) =>
     (prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount;
+  const packDateOf = (line: (typeof lines)[number]) => {
+    const found = prices.discounts.packDates.get(lineKeyOf(line));
+    return found === undefined ? null : { ...found.packDate, units: found.units };
+  };
   const sum = (values: Iterable<bigint>) => [...values].reduce((total, v) => total + v, 0n);
   return {
     items: amount(sum(plan.sellers.map((seller) => seller.subtotal))),
@@ -153,6 +165,7 @@ export function summaryOf(
       offerId: line.offerId,
       variantId: line.variantId,
       discount: amount(lineDiscount(line)),
+      packDate: packDateOf(line),
     })),
     freeDelivery: progress.freeDelivery,
     sellerFreeDelivery: progress.sellerFreeDelivery,
@@ -168,6 +181,7 @@ export function summaryOf(
     })),
     code,
     discountCodes: prices.discounts.codesOn,
+    credit,
     coupons,
   };
 }
@@ -276,6 +290,7 @@ export async function summariseCheckout(
     keepsRefusedCode: true,
     giftHints: true,
     goodsOnly,
+    credit: 'show',
     precheck(_total, seen) {
       priced = seen;
       return Promise.resolve(PRICED_ONLY);

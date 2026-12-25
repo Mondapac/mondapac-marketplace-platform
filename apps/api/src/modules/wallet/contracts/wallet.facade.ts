@@ -95,6 +95,18 @@ export interface PlaceHoldRequest {
   readonly idempotencyKey: string;
 }
 
+/** As {@link PlaceHoldRequest}, for the calling customer's own wallet. */
+export type HoldOwnCreditRequest = Omit<PlaceHoldRequest, 'customerAccountId'>;
+
+/** As {@link SettleHoldRequest}, for the calling customer's own wallet. */
+export type SettleOwnHoldRequest = Omit<SettleHoldRequest, 'customerAccountId'>;
+
+/** What a customer could hold for an order now, and what their unfinished orders hold already. */
+export interface SpendableCredit {
+  readonly spendable: Money;
+  readonly held: Money;
+}
+
 export interface HoldResult {
   readonly holdId: Id<'WalletHold'>;
   readonly journalId: Id<'WalletJournal'>;
@@ -161,6 +173,30 @@ export interface WalletFacade {
     context: CallContext,
     request: PlaceHoldRequest,
   ): Promise<Result<HoldResult, WalletFailure>>;
+
+  /**
+   * Sets the calling customer's own credit aside for the order they are placing (rule
+   * `own-resources`, customers only; the account is the session's). Refused in an acting-as session.
+   */
+  holdOwnCredit(
+    context: CallContext,
+    request: HoldOwnCreditRequest,
+  ): Promise<Result<HoldResult, WalletFailure>>;
+
+  /**
+   * Gives the calling customer back what their own unpaid order holds; for checkout, once it
+   * cancelled the order itself. Rule and refusals as {@link holdOwnCredit}.
+   */
+  releaseOwnCredit(
+    context: CallContext,
+    request: SettleOwnHoldRequest,
+  ): Promise<Result<HoldResult, WalletFailure>>;
+
+  /**
+   * What the calling customer could hold for an order now; null when no hold is possible (the wallet
+   * of the Market or of the customer is not active). Rule and refusals as {@link holdOwnCredit}.
+   */
+  ownSpendableCredit(context: CallContext): Promise<Result<SpendableCredit | null, WalletFailure>>;
 
   captureHold(
     context: CallContext,

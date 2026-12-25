@@ -22,7 +22,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
-import { formatInstant } from '../../catalog/format.ts';
+import { formatDay, formatInstant } from '../../catalog/format.ts';
 import { formatMinor, inputOf } from '../../price/money.ts';
 import { instantOfZoned } from '../../price/zone-time.ts';
 import { numberFormat } from '../../shared/intl.ts';
@@ -35,6 +35,7 @@ import {
   discountPath,
   editDiscountHref,
   type DiscountDetail,
+  PACK_DATE_KINDS,
   type FormOptions,
 } from '../types.ts';
 import {
@@ -43,10 +44,12 @@ import {
   MAX_PRODUCTS,
   approvalOf,
   choosesKind,
+  endOfPackDay,
   hasHours,
   hasMinSpend,
   hasRepeats,
   isBundleQuantity,
+  isFlash,
   isGift,
   needsProducts,
   previewTerms,
@@ -64,7 +67,7 @@ import { SampleSaleCard } from './sample-sale.tsx';
 /** A gift is not named outside its own field. */
 const noNames = () => {};
 
-type SaveProblem = DiscountProblem | 'fields' | 'code-taken';
+type SaveProblem = DiscountProblem | 'fields' | 'code-taken' | 'switched-off';
 
 /**
  * Create, edit and duplicate a discount on one page (marketing plan PR 0.6): cards for what it
@@ -113,6 +116,7 @@ export function DiscountFormPage({
   const { currency } = options;
   const editing = saved !== null;
   const gift = isGift(type);
+  const nearExpiry = type === 'NEAR_EXPIRY_SALE';
   const spent = saved?.spentMinor ?? '0';
   const problems = problemsOf(form, options, zone, spent);
   // Mondapac's pause outlasts an edit, so there is no approval to wait for.
@@ -230,8 +234,18 @@ export function DiscountFormPage({
       return;
     }
     if (failure.code === 'validation.failed') {
-      const { problems: found, unplaced } = problemsFromApi(failure.details?.fields ?? [], kind);
-      setProblem(unplaced || Object.keys(found).length === 0 ? 'generic' : 'fields');
+      const {
+        problems: found,
+        unplaced,
+        switchedOff,
+      } = problemsFromApi(failure.details?.fields ?? [], kind);
+      setProblem(
+        switchedOff
+          ? 'switched-off'
+          : unplaced || Object.keys(found).length === 0
+            ? 'generic'
+            : 'fields',
+      );
       showProblems(found);
       return;
     }
@@ -244,6 +258,7 @@ export function DiscountFormPage({
     money,
     percent,
     hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
   };
   const when = (local: string) => {
     const instant = instantOfZoned(local, zone);
@@ -469,10 +484,80 @@ export function DiscountFormPage({
               </p>
             ) : null}
             {type === 'BUNDLE' ? null : productField('productIds')}
+            {type === 'NEW_CUSTOMERS' ? (
+              <p className="text-sm text-fg-muted">{tf('new-customers')}</p>
+            ) : null}
+            {type === 'RETURNING_CUSTOMERS' ? (
+              <TextField
+                label={tf('min-days.label')}
+                help={tf('min-days.help')}
+                {...whole('minDays')}
+              />
+            ) : null}
             {type === 'STORE_FOLLOWER' ? (
               <p className="text-sm text-fg-muted">{tf('followers')}</p>
             ) : null}
           </Card>
+
+          {nearExpiry ? (
+            <Card title={tf('pack-date.title')}>
+              <p className="text-sm text-fg-muted">
+                {tf(editing ? 'pack-date.locked' : 'pack-date.body')}
+              </p>
+              {editing ? (
+                <DataList
+                  missing=""
+                  rows={[
+                    {
+                      label: tr(`label.${form.packKind}`),
+                      value: formatDay(form.packDate, locale),
+                    },
+                  ]}
+                />
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <span aria-hidden="true" className="text-sm font-medium">
+                      {tf('pack-date.kind')}
+                    </span>
+                    <SegmentedControl
+                      label={tf('pack-date.kind')}
+                      value={form.packKind}
+                      options={PACK_DATE_KINDS.map((value) => ({
+                        value,
+                        label: tr(`label.${value}`),
+                      }))}
+                      onChange={(next) =>
+                        change({ packKind: next === 'BEST_BEFORE' ? next : 'USE_BY' }, 'packKind')
+                      }
+                    />
+                    {errorOf('packKind') === undefined ? null : (
+                      <p role="alert" className="text-sm text-critical-fg">
+                        {errorOf('packKind')}
+                      </p>
+                    )}
+                  </div>
+                  <TextField
+                    type="date"
+                    label={tf('pack-date.date')}
+                    help={tf('pack-date.date-help')}
+                    {...text('packDate')}
+                    onChange={(event) => {
+                      const packDate = event.target.value;
+                      // The sale ends with the day on the pack until the seller types another end.
+                      const follows =
+                        form.endsAt === '' || form.endsAt === endOfPackDay(form.packDate);
+                      change(
+                        { packDate, ...(follows ? { endsAt: endOfPackDay(packDate) } : {}) },
+                        'packDate',
+                        'endsAt',
+                      );
+                    }}
+                  />
+                </>
+              )}
+            </Card>
+          ) : null}
 
           <Card title={tf('limits')}>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -483,10 +568,10 @@ export function DiscountFormPage({
                   {...amount('minSpend')}
                 />
               ) : null}
-              {type === 'FLASH_SALE' ? (
+              {isFlash(type) ? (
                 <TextField
                   label={tf('unit-limit.label')}
-                  help={tf('unit-limit.help')}
+                  help={tf(nearExpiry ? 'unit-limit.help-pack' : 'unit-limit.help')}
                   {...whole('unitLimit')}
                 />
               ) : null}
@@ -519,11 +604,13 @@ export function DiscountFormPage({
                 {...amount('budget')}
               />
               <TextField label={tf('total-uses')} {...optional} {...whole('totalUses')} />
-              <TextField
-                label={tf('uses-per-customer')}
-                {...optional}
-                {...whole('usesPerCustomer')}
-              />
+              {type === 'NEW_CUSTOMERS' ? null : (
+                <TextField
+                  label={tf('uses-per-customer')}
+                  {...optional}
+                  {...whole('usesPerCustomer')}
+                />
+              )}
             </div>
             <SwitchRow
               label={tf('combine.label')}
@@ -544,8 +631,8 @@ export function DiscountFormPage({
               <TextField
                 type="datetime-local"
                 label={t('detail.ends')}
-                help={tf(type === 'FLASH_SALE' ? 'ends-required' : 'ends-help')}
-                {...(type === 'FLASH_SALE' ? {} : optional)}
+                help={tf(nearExpiry ? 'ends-pack' : isFlash(type) ? 'ends-required' : 'ends-help')}
+                {...(isFlash(type) ? {} : optional)}
                 {...text('endsAt')}
               />
             </div>

@@ -232,3 +232,37 @@ model MarketingOutbox {
   @@map("outbox")
   @@schema("marketing")
 }
+
+/// Who brought a buyer account (marketing plan PR 3.2; ADR-0065): one row per account, written
+/// before its first order. The first valid claim stays; there is no second one.
+model MarketingAccountSource {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  accountId String   @map("account_id") @db.Uuid
+  /// FRIEND or SELLER (CHECK).
+  kind      String
+  /// The referring buyer account (FRIEND) or the shop whose invite was used (SELLER).
+  sourceId  String   @map("source_id") @db.Uuid
+  claimedAt DateTime @map("claimed_at") @db.Timestamptz(6)
+
+  @@id([marketId, accountId])
+  @@map("account_sources")
+  @@schema("marketing")
+}
+
+/// Who brought a shop: one row per shop, first claim stays. PR 3.5 writes the first ones; an agent
+/// as a source needs its own change of the kind CHECK.
+model MarketingSellerSource {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  sellerId  String   @map("seller_id") @db.Uuid
+  /// SELLER (CHECK).
+  kind      String
+  /// The referring shop.
+  sourceId  String   @map("source_id") @db.Uuid
+  claimedAt DateTime @map("claimed_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerId])
+  @@map("seller_sources")
+  @@schema("marketing")
+}

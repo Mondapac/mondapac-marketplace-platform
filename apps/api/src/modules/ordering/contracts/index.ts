@@ -25,6 +25,8 @@ export {
   SellerOrderCancelled,
   SellerOrderDelivered,
   SellerOrderReady,
+  OrderCreditStuck,
+  OrderPaymentStuck,
   SellerRefundLimitReached,
 } from '../domain/events';
 export { SELLER_UNAVAILABLE_REASON, type RefundReason } from '../domain/refund';
@@ -38,6 +40,7 @@ export {
   MAX_DELIVERED_SELLER_ORDERS,
   MAX_SELLER_CUSTOMER_ORDERS,
   ORDERING_FACADE,
+  type CustomerAudienceFacts,
   type CustomerSellerStats,
   type SellerCustomerOrder,
   type SellerCustomerOrders,

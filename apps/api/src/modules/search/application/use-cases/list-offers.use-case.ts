@@ -181,7 +181,13 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
         sale:
           unit.sale === null
             ? null
-            : { from: unit.sale.price, varies: false, was: before, endsAt: unit.sale.endsAt },
+            : {
+                from: unit.sale.price,
+                varies: false,
+                was: before,
+                endsAt: unit.sale.endsAt,
+                packDate: unit.sale.packDate,
+              },
         specialEndsAt: unit.special?.endsAt ?? null,
       };
     });

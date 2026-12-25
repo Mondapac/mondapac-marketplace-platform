@@ -8,6 +8,7 @@ import { Crumbs } from '../catalog/results.tsx';
 import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { sellerHref } from '../storefront/links.ts';
 import type { FreeDelivery } from '../storefront/types.ts';
@@ -268,6 +269,7 @@ function SellerGroup({
               {line.item.lowStock === undefined ? null : (
                 <span className="low">{t('only-left', { count: line.item.lowStock })}</span>
               )}
+              <CartLinePackDate view={view} line={line} />
               {notice && line.item.addedAt ? (
                 <span className="pn">{t('line-price-updated')}</span>
               ) : null}

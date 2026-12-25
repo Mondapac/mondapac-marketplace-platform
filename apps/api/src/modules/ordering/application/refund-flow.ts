@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import {
+  cardPartDone,
   parseRefundRequest,
   parseUnavailableRequest,
   planRefund,
@@ -24,7 +25,7 @@ import {
   type CancelPart,
   type CancelRefusal,
 } from '../domain/cancel';
-import { RefundSucceeded, SellerRefundLimitReached } from '../domain/events';
+import { SellerRefundLimitReached } from '../domain/events';
 import {
   REFUND_LIMIT_WINDOW,
   checkRefundLimit,
@@ -35,6 +36,7 @@ import {
 import { isActingAsSession } from './acting-as';
 import type { OrderingDependencies } from './checkout-flow';
 import type { GatewayFailure, RefundAnswer } from './ports/checkout-gateway';
+import { finishRefund, settleCredit, type Settled } from './refund-credit-flow';
 
 // Refunds of a paid seller order (tax step 3; ADR-0007 decision 11), asked for by an admin
 // (`ordering.order.refund`), or by the seller for units it marks unavailable before the order is
@@ -353,6 +355,7 @@ async function executeRefund(
         after: {
           sellerOrderId: priced.sellerOrderId,
           amount: money(priced.gross, priced.currency),
+          credit: priced.credit === 0n ? null : money(priced.credit, priced.currency),
           tax: priced.tax === 0n ? null : money(priced.tax, priced.currency),
           reason: priced.reason,
           lossBearer: priced.lossBearer,
@@ -373,7 +376,7 @@ async function executeRefund(
     return reserved;
   }
 
-  const settled = await settle(deps, context, priced, target.paymentIntentId!);
+  const settled = await settle(deps, context, priced, target.paymentIntentId);
   if (settled.state === 'failed') return err({ code: 'ordering.refund-rejected' });
   return ok(refundView(settled.refund, settled.creditNoteId));
 }
@@ -422,30 +425,30 @@ async function alertRefundLimit(
   }
 }
 
-interface Settled {
-  readonly state: RefundState;
-  readonly refund: Refund;
-  readonly creditNoteId: Id<'CreditNote'> | null;
-}
-
 /**
- * One Stripe call for a pending refund, then its outcome in a unit of its own. A refund Stripe
+ * One Stripe call for a pending refund (its card part), then its outcome in a unit of its own. A refund Stripe
  * already made is read back by its id; one it never answered is asked for again with its stored
  * key. Only Stripe's `succeeded` writes the credit note (Hassan M1); `failed` (or a refusal)
  * lowers the refunded sum; anything else keeps it pending (attempt counted, Stripe's id kept).
- * Settling twice is harmless: only a pending refund changes.
+ * Settling twice is harmless: only a pending refund changes. A refund with a store credit part
+ * stays pending here also when Stripe succeeded: the worker gives the credit back (settleCredit);
+ * one of credit only never reaches Stripe.
  */
 export async function settle(
   deps: OrderingDependencies,
   context: CallContext,
   refund: Refund,
-  paymentIntentId: string,
+  /** Null only for an order without a card payment, whose refunds have no card part. */
+  paymentIntentId: string | null,
 ): Promise<Settled> {
+  if (cardPartDone(refund) || paymentIntentId === null) {
+    return { state: 'pending', refund, creditNoteId: null };
+  }
   const answer: Result<RefundAnswer, GatewayFailure> =
     refund.stripeRefundId === null
       ? await deps.gateway.refund({
           paymentIntentId,
-          amount: refund.gross,
+          amount: refund.gross - refund.credit,
           orderId: refund.orderId,
           refundId: refund.id,
           marketId: context.market.marketId,
@@ -455,49 +458,20 @@ export async function settle(
   const at = deps.clock.now();
   const stripeRefundId = answer.ok ? answer.value.refundId : refund.stripeRefundId;
   if (answer.ok && answer.value.status === 'succeeded') {
-    const creditNoteId = deps.ids.next<'CreditNote'>();
-    const done = await deps.unitOfWork.run<boolean, never>(context.market, async () => {
-      const marked = await deps.refunds.markSucceeded(
-        context.market,
-        refund,
-        answer.value.refundId,
-        {
-          id: creditNoteId,
-          issuedAt: at,
-        },
-      );
-      if (marked) {
-        await deps.audit.record(
-          context,
-          RefundSettled.entry(refund.id, { after: { outcome: 'succeeded', creditNoteId } }),
-        );
-        await deps.outbox.append(context, [
-          RefundSucceeded.record({
-            aggregateId: refund.id,
-            aggregateVersion: 1,
-            occurredAt: at,
-            payload: {
-              orderId: refund.orderId,
-              sellerOrderId: refund.sellerOrderId,
-              refundId: refund.id,
-            },
-          }),
-        ]);
-      }
-      return ok(marked);
-    });
-    return done.ok && done.value
-      ? {
-          state: 'succeeded',
-          refund: {
-            ...refund,
-            state: 'succeeded',
-            stripeRefundId: answer.value.refundId,
-            settledAt: at,
-          },
-          creditNoteId,
-        }
-      : { state: 'pending', refund, creditNoteId: null };
+    if (refund.credit === 0n) return finishRefund(deps, context, refund, answer.value.refundId, at);
+    // The card has its part: noted before the wallet is asked, so nothing can fail it any more and
+    // a later run goes on with the credit only.
+    const noted = await deps.unitOfWork.run<boolean, never>(context.market, async () =>
+      ok(await deps.refunds.markCardSettled(context.market, refund, answer.value.refundId, at)),
+    );
+    return {
+      state: 'pending',
+      refund:
+        noted.ok && noted.value
+          ? { ...refund, stripeRefundId: answer.value.refundId, cardSettledAt: at }
+          : refund,
+      creditNoteId: null,
+    };
   }
   // A refusal is final only on the first call of a refund Stripe never answered: after an
   // unknown answer Stripe may have made it, so a later refusal (a rotated key) keeps it pending
@@ -563,8 +537,8 @@ export const REFUND_STUCK_ATTEMPTS = 10;
  * id, and retries one Stripe never answered with its stored key while Stripe still remembers the
  * key (asked for between 23 hours and a minute ago). An older unanswered one is never retried: it
  * stays pending for a person to check in the Stripe dashboard (an admin resolve use case is a
- * follow-up, Hassan L1), and is reported once when its attempts reach the threshold. Off: does
- * nothing.
+ * follow-up, Hassan L1), and is reported once when its attempts reach the threshold. Then the store
+ * credit part of a refund whose card part is done, at any age. Off: does nothing.
  */
 export async function settleRefunds(
   deps: OrderingDependencies,
@@ -582,7 +556,7 @@ export async function settleRefunds(
       ok(
         await deps.refunds.findPending(
           context.market,
-          { after: now.subtract(RETRY_WINDOW), before: now.subtract(SETTLE_AFTER) },
+          { after: now.subtract(RETRY_WINDOW), before: now.subtract(SETTLE_AFTER), now },
           SETTLE_BATCH,
         ),
       ),
@@ -592,8 +566,11 @@ export async function settleRefunds(
   let succeeded = 0;
   let failed = 0;
   const stuck: { refundId: string; attempts: number }[] = [];
-  for (const { refund, paymentIntentId } of pending.value) {
-    const settled = await settle(deps, context, refund, paymentIntentId);
+  for (const { refund, paymentIntentId, accountId } of pending.value) {
+    let settled = await settle(deps, context, refund, paymentIntentId);
+    if (settled.state === 'pending' && cardPartDone(settled.refund)) {
+      settled = await settleCredit(deps, context, settled.refund, accountId);
+    }
     if (settled.state === 'succeeded') succeeded += 1;
     if (settled.state === 'failed') failed += 1;
     if (settled.state === 'pending' && settled.refund.attempts === REFUND_STUCK_ATTEMPTS) {
@@ -772,6 +749,7 @@ export async function adminCancelOrder(
           after: {
             sellerOrderId: refund.sellerOrderId,
             amount: money(refund.gross, refund.currency),
+            credit: refund.credit === 0n ? null : money(refund.credit, refund.currency),
             tax: refund.tax === 0n ? null : money(refund.tax, refund.currency),
             reason: refund.reason,
             lossBearer: refund.lossBearer,
@@ -787,7 +765,7 @@ export async function adminCancelOrder(
 
   const refunds: RefundView[] = [];
   for (const { refund, target } of priced) {
-    const settled = await settle(deps, context, refund, target.paymentIntentId!);
+    const settled = await settle(deps, context, refund, target.paymentIntentId);
     refunds.push(refundView(settled.refund, settled.creditNoteId));
   }
   return ok({ orderId, refunds });

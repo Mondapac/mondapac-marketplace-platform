@@ -1,4 +1,4 @@
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 import type { BlogEvent } from './blog-model.ts';
 
 // An event post's time on the site and in a calendar file. The time is shown in the organiser's
@@ -7,7 +7,7 @@ import type { BlogEvent } from './blog-model.ts';
 
 /** "Sat 7 Mar 2027, 6:00 – 11:00 pm AEST": the start and the end in the event's zone. */
 export function eventWhen(event: BlogEvent, locale: string): string {
-  const format = new Intl.DateTimeFormat(intlLocale(locale), {
+  const format = new Intl.DateTimeFormat(dateLocale(locale), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

@@ -1,4 +1,10 @@
-import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import {
+  Inject,
+  Module,
+  type FactoryProvider,
+  type InjectionToken,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -16,6 +22,7 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
@@ -30,10 +37,14 @@ import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { DELIVERY_ZONES } from './application/ports/delivery-zones';
 import { MARKETING_POLICY } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
+import { EARLIER_SOURCES } from './application/ports/earlier-sources';
+import { SOURCE_REPOSITORY } from './application/ports/source.repository';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
 import { AddCampaignPartner } from './application/use-cases/add-campaign-partner.use-case';
 import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
+import { ClaimOwnAccountSource } from './application/use-cases/claim-own-account-source.use-case';
+import { ClaimOwnSellerSource } from './application/use-cases/claim-own-seller-source.use-case';
 import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
 import { CreateCampaignLink } from './application/use-cases/create-campaign-link.use-case';
@@ -49,6 +60,10 @@ import { RecordOrderSource } from './application/use-cases/record-order-source.u
 import { RemoveCampaignLink } from './application/use-cases/remove-campaign-link.use-case';
 import { RemoveCampaignPartner } from './application/use-cases/remove-campaign-partner.use-case';
 import { RenameCampaignPartner } from './application/use-cases/rename-campaign-partner.use-case';
+import { MoveAccountSources } from './application/use-cases/move-account-sources.use-case';
+import { ReadAccountSource } from './application/use-cases/read-account-source.use-case';
+import { ReadOwnAccountSource } from './application/use-cases/read-own-account-source.use-case';
+import { ReadSellerSource } from './application/use-cases/read-seller-source.use-case';
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
 import { SetCampaignContent } from './application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
@@ -63,6 +78,11 @@ import { ViewContentTimes } from './application/use-cases/view-content-times.use
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
 import { MARKETING_REPORT_FACADE } from './contracts/marketing-report.facade';
+import type { SourceDependencies } from './application/source-flow';
+import {
+  MARKETING_SOURCES_FACADE,
+  type MarketingSourcesFacade,
+} from './contracts/marketing-sources.facade';
 import { MARKETING_PERMISSIONS } from './contracts/permissions';
 import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
@@ -77,6 +97,7 @@ import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budg
 import { MarketingOrderSourceFacadeImplementation } from './presentation/marketing-order-source.facade';
 import { MarketingReportFacadeImplementation } from './presentation/marketing-report.facade';
 import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
+import { moveAccountSourcesJob } from './presentation/jobs/move-account-sources.job';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: CampaignLinkDependencies) => U;
 
@@ -114,6 +135,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The source use cases: their own, smaller dependency set. */
+function sourceUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SourceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, SOURCE_REPOSITORY, EARLIER_SOURCES, CLOCK],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: SourceDependencies['unitOfWork'],
+      sources: SourceDependencies['sources'],
+      earlier: SourceDependencies['earlier'],
+      clock: SourceDependencies['clock'],
+    ) => new type(gate, { unitOfWork, sources, earlier, clock }),
+  };
+}
+
 /**
  * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
@@ -124,9 +162,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * planned campaign that holds them runs.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
  * Reporting asks it which orders and promotions are a campaign's, for the report (PR 4.4).
+ *
+ * It also owns who brought each buyer account and each shop (PR 3.2; ADR-0065). `customers` and
+ * `promotions`, which it imports, claim a source through the registry it joins at start.
  */
 @Module({
-  imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
+  imports: [CustomersModule, IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
@@ -228,7 +269,44 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerJobsFrom('marketing', [CheckCampaignBudgets], (check: CheckCampaignBudgets) => [
       checkCampaignBudgetsJob(check),
     ]),
+    sourceUseCaseProvider(ClaimOwnAccountSource),
+    sourceUseCaseProvider(ReadOwnAccountSource),
+    sourceUseCaseProvider(ReadAccountSource),
+    sourceUseCaseProvider(ClaimOwnSellerSource),
+    sourceUseCaseProvider(ReadSellerSource),
+    sourceUseCaseProvider(MoveAccountSources),
+    registerJobsFrom('marketing', [MoveAccountSources], (move: MoveAccountSources) => [
+      moveAccountSourcesJob(move),
+    ]),
+    {
+      provide: MARKETING_SOURCES_FACADE,
+      inject: [ClaimOwnSellerSource, ReadSellerSource],
+      useFactory: (
+        claim: ClaimOwnSellerSource,
+        read: ReadSellerSource,
+      ): MarketingSourcesFacade => ({
+        claimOwnSellerSource: (context, referringSellerId) =>
+          claim.execute(context, { referringSellerId }),
+        sellerSourceOf: (context, sellerId) => read.execute(context, { sellerId }),
+      }),
+    },
   ],
-  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_REPORT_FACADE],
+  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_REPORT_FACADE, MARKETING_SOURCES_FACADE],
 })
-export class MarketingModule {}
+export class MarketingModule implements OnModuleInit {
+  constructor(
+    @Inject(ACCOUNT_SOURCE_REGISTRY) private readonly accountSources: AccountSourceRegistry,
+    private readonly claim: ClaimOwnAccountSource,
+    private readonly own: ReadOwnAccountSource,
+    private readonly read: ReadAccountSource,
+  ) {}
+
+  /** `customers` and `promotions` claim through the registry, so neither imports marketing. */
+  onModuleInit(): void {
+    this.accountSources.register({
+      ownSource: (context) => this.own.execute(context, {}),
+      claimOwn: (context, source) => this.claim.execute(context, source),
+      sourceOf: (context, accountId) => this.read.execute(context, { accountId }),
+    });
+  }
+}

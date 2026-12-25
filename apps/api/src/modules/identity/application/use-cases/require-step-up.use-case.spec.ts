@@ -40,6 +40,7 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
       audience: 'admin',
       subjectBound: true,
     },
+    { key: 'wallet.credit.spend', defaultRequired: true, locked: true, audience: 'customer' },
   ]);
 
   let rules: Map<string, boolean>;
@@ -172,6 +173,16 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
       'step-up-unit-0002',
     );
     expect((await run(admin, 'payments.payout-account.change')).ok).toBe(true);
+  });
+
+  it('never opens a customer action: only its own check may (marketing 3.1e)', async () => {
+    proofs.set('wallet.credit.spend', NOW);
+
+    expect(await run(seller(), 'wallet.credit.spend')).toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    expect(proofSessions).toEqual([]);
   });
 
   describe('an admin action (issue #491)', () => {

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SETUP_ROOT } from '../setup/steps.ts';
+import { readSellerZone } from './seller-zone.ts';
 import { SellerShell } from './seller-shell.tsx';
 import { requireSession, type SellerSession } from './session.ts';
 
@@ -25,7 +26,8 @@ export async function marketingPage({
   readonly titleKey: string;
   readonly noAccessKey: string;
   readonly viewKeys: readonly string[];
-  readonly render: (session: SellerSession) => ReactNode;
+  /** `zone` is the zone of the page's times: the member's own, else the store's (ADR-0005). */
+  readonly render: (session: SellerSession, zone: string | null) => ReactNode;
 }): Promise<ReactNode> {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -36,12 +38,14 @@ export async function marketingPage({
   // Marketing is for an approved seller; the others finish their file first.
   if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
   const title = t(titleKey);
+  const mayView = viewKeys.some((key) => session.permissionKeys.includes(key));
+  const zone = session.timezone ?? (mayView ? await readSellerZone() : null);
   return (
     <SellerShell session={session} activeId={activeId} title={title}>
-      {viewKeys.some((key) => session.permissionKeys.includes(key)) ? (
+      {mayView ? (
         <>
           <PageHeader title={title} className="mb-4" />
-          {render(session)}
+          {render(session, zone)}
         </>
       ) : (
         <NoAccess

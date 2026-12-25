@@ -57,6 +57,14 @@ export type IdentityMail =
       readonly requestedAt: Temporal.Instant;
     }
   | {
+      /** The code that confirms a buyer before store credit is spent (marketing 3.1e). */
+      readonly template: 'credit-confirmation-code';
+      readonly population: 'customer';
+      readonly code: string;
+      readonly lifetimeMinutes: number;
+      readonly requestedAt: Temporal.Instant;
+    }
+  | {
       readonly template: 'existing-account';
       readonly population: Population;
       /** The sign-in page. */
@@ -191,6 +199,7 @@ export type IdentityMail =
 export type IdentityMailFamily = 'account' | 'security';
 
 const CUSTOMER_SECURITY_MAILS: ReadonlySet<IdentityMail['template']> = new Set([
+  'credit-confirmation-code',
   'sign-in-code',
   'reset-password',
   'password-changed',

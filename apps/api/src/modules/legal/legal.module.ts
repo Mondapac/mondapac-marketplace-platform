@@ -7,6 +7,7 @@ import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import type { LegalDependencies } from './application/legal-dependencies';
+import { CONSENT_POLICY } from './application/ports/consent-policy';
 import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-consent.repository';
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
@@ -28,6 +29,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: LegalDependencies) => U;
 const PORTS: readonly [keyof LegalDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['consents', MARKETING_CONSENT_REPOSITORY],
+  ['policy', CONSENT_POLICY],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
   ['outbox', OUTBOX_WRITER],

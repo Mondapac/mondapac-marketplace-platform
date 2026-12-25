@@ -299,7 +299,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/admin/saved-filters',
     // The saved views of the admin Sales lists (lists; query: `listKey`, see QUERY_SHAPES).
     'lists/admin/saved-filters',
-    // The manual customer groups (customers, phase 2a), at most 500 per Market.
+    // The customer groups (customers, phase 2a), at most 500 per Market.
     'customers/admin/groups',
     // The buyer account deletion setting, read again after a conflict, and the Account deletion
     // requests super list (customers; query: `view`, `status`, the filters, `sort`, `direction`,
@@ -924,8 +924,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/admin/seller-attributions/export',
     // Save the current view of a Sales list as a tab (lists): a closed body, for me or everyone.
     'lists/admin/saved-filters',
-    // Make a manual customer group (customers, phase 2a).
+    // Make a customer group (customers, phase 2a), and how many customers meet some conditions
+    // before they are saved (marketing plan PR 5.2).
     'customers/admin/groups',
+    'customers/admin/groups/preview',
   ]),
 };
 
@@ -935,7 +937,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
-    // Single-use codes of a promotion, answered once as a CSV file; platform money above the Market
+    // The unique codes of a promotion, answered once as a CSV file; platform money above the Market
     // limit asks a fresh two-step code (promotions, marketing plan PR 0.4).
     'promotions/admin/promotions/:id/batch-codes',
     // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
@@ -1689,7 +1691,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/admin/customers/:id/refunds',
     'promotions/admin/customers/:id/credits',
     // The page of one promotion and its tabs (promotions, marketing plan PR 0.3): the sellers of a
-    // shared campaign, the single-use codes as counts, the wallet credits and who changed what.
+    // shared campaign, the unique codes as counts, the wallet credits and who changed what.
     'promotions/admin/promotions/:id',
     'promotions/admin/promotions/:id/sellers',
     // The page of one campaign (marketing plan PR 4.1).
@@ -2129,6 +2131,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'ordering/admin/saved-filters': ['listKey'],
   'customers/admin/saved-filters': ['listKey'],
+  // The Groups page asks how many customers meet the conditions of each live group.
+  'customers/admin/groups': ['counts'],
   'lists/admin/saved-filters': ['listKey'],
   'notifications/admin/notices': ['show', 'before'],
   'storefront/admin/slides': ['state', 'position'],
@@ -4615,6 +4619,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'catalog/admin/saved-filters': { listKey: /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){1,3}$/ },
   'ordering/admin/saved-filters': { listKey: /^admin\.ordering\.orders$/ },
   'customers/admin/saved-filters': { listKey: /^admin\.customers\.[a-z][a-z0-9-]*$/ },
+  'customers/admin/groups': { counts: /^live$/ },
   'ordering/admin/orders': { accountId: UUID },
   'wallet/admin/customers/:id/history': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
   'promotions/admin/customers/:id/credits': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },

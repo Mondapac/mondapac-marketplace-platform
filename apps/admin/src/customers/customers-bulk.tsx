@@ -126,7 +126,8 @@ export function CustomersBulk({
   const [members, setMembers] = useState<MembersAction | null>(null);
   const count = selection.allMatching ? selection.total : selection.ids.length;
   const canExport = permissionKeys.includes(EXPORT_PERMISSION);
-  const canManage = permissionKeys.includes(GROUPS_MANAGE);
+  // The members of a group with conditions follow from their orders: none are added or removed.
+  const canManage = permissionKeys.includes(GROUPS_MANAGE) && group?.kind !== 'rule';
 
   if (!canExport && !canManage) return null;
 

@@ -65,6 +65,7 @@ const group = (over: Partial<CustomerGroup> = {}): CustomerGroup => ({
   name: 'Ramadan regulars',
   description: 'Bought during Ramadan',
   kind: 'manual',
+  rule: null,
   archived: false,
   archivedAt: null,
   memberCount: 12,
@@ -354,7 +355,7 @@ describe('the Customer groups page', () => {
   it('lists live groups, shows archived ones in their own view, and makes a new group', async () => {
     routeList();
     call.mockImplementation((method, path) => {
-      if (path === 'customers/admin/groups' && method === 'GET') {
+      if (path === 'customers/admin/groups?counts=live' && method === 'GET') {
         return Promise.resolve(ok({ items: groups }) as ApiResult<never>);
       }
       if (path === 'customers/admin/groups' && method === 'POST') {
@@ -388,7 +389,7 @@ describe('the Customer groups page', () => {
 
   it('says a taken name on the field, and archives with the version read', async () => {
     call.mockImplementation((method, path) => {
-      if (path === 'customers/admin/groups' && method === 'GET') {
+      if (path === 'customers/admin/groups?counts=live' && method === 'GET') {
         return Promise.resolve(ok({ items: groups }) as ApiResult<never>);
       }
       if (path === 'customers/admin/groups' && method === 'POST') {
@@ -653,7 +654,7 @@ describe('the customer page, phase 2a', () => {
   it('says when the customer is in no group', async () => {
     routePage();
     render(wrap(<CustomerPage {...pageProps} permissionKeys={[VIEW]} />));
-    expect(await screen.findByText('Not in any group.')).toBeTruthy();
+    expect(await screen.findByText(/^Not in any group made by hand/)).toBeTruthy();
   });
 
   it('shows notes as plain text with the author, and adds one', async () => {

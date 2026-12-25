@@ -36,3 +36,21 @@ export function emailSearchKey(email: string): string {
 export function isEmptyStats(stats: CustomerStatsEntry): boolean {
   return stats.orderCount === 0 && stats.refundCount === 0;
 }
+
+/**
+ * What a customer's orders of the last year say beside the totals, for the rule-based groups
+ * (marketing plan PR 5.2). No amount, no address.
+ */
+export interface CustomerOrderFacts {
+  readonly accountId: Id<'Account'>;
+  /** When the newest orders were paid, newest first, at most 20. */
+  readonly orderedAt: readonly Temporal.Instant[];
+  readonly marks: readonly CustomerOrderMark[];
+}
+
+/** A ServiceArea delivered to (its code) or a category bought from (its id), with the newest order. */
+export interface CustomerOrderMark {
+  readonly kind: 'area' | 'category';
+  readonly key: string;
+  readonly lastOrderedAt: Temporal.Instant;
+}

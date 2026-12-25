@@ -34,6 +34,7 @@ import { ListOffers } from './use-cases/list-offers.use-case';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-20T00:00:00Z');
 const ENDS = T0.add({ hours: 48 });
+const PACK = { kind: 'USE_BY', date: '2026-12-31' } as const;
 
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
@@ -340,7 +341,7 @@ describe.each([
         goodsKnown: true,
       },
     ];
-    sales.set(unit(2), money(700n), ENDS);
+    sales.set(unit(2), money(700n), ENDS, PACK);
 
     const { items, total, hasMore } = await page();
 
@@ -357,7 +358,13 @@ describe.each([
         productId: product(2),
         price: money(1000n),
         regularPrice: null,
-        sale: { from: money(700n), varies: false, was: money(1000n), endsAt: ENDS },
+        sale: {
+          from: money(700n),
+          varies: false,
+          was: money(1000n),
+          endsAt: ENDS,
+          packDate: PACK,
+        },
         specialEndsAt: null,
       }),
     ]);

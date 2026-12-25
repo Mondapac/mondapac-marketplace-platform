@@ -74,6 +74,7 @@ import { RecordRefundLedger } from '../../src/modules/ordering/application/use-c
 import { DeliveredPaidGoodsQuery } from '../../src/modules/ordering/application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from '../../src/modules/ordering/application/use-cases/delivered-seller-order-facts.use-case';
 import type { DeliveredPaidGoodsCursor } from '../../src/modules/ordering/domain/paid-goods';
+import { CustomerAudienceFactsQuery } from '../../src/modules/ordering/application/use-cases/customer-audience-facts.use-case';
 import { CustomerSellerStatsQuery } from '../../src/modules/ordering/application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from '../../src/modules/ordering/application/use-cases/seller-customer-orders.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -96,6 +97,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
+  FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAdminNoteCipher,
   FakeCart,
@@ -124,7 +126,7 @@ import {
 } from '../../src/modules/ordering/domain/admin-shipment-list';
 import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader';
 
-import { orderingRefundsTestDatabaseUrl } from './test-database';
+import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
@@ -283,6 +285,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new PrismaRefundRepository(db.service),
       ),
       gateway,
+      wallet: new FakeOrderWallet(),
       policy: new RefundsOn(
         markets,
         new FixedServiceAreaReader(testAreas),
@@ -1060,6 +1063,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             sellerId: o.sellerId,
             currency,
             gross: 1n,
+            credit: 0n,
             tax: 0n,
             shipping: null,
             reason: 'other',
@@ -1069,6 +1073,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             state: 'pending',
             stripeIdempotencyKey: `refund-${ids.next()}`,
             stripeRefundId: null,
+            cardSettledAt: null,
             attempts: 0,
             requestedAt: T0,
             settledAt: null,
@@ -2294,7 +2299,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(gateway.refunds).toHaveLength(0);
         });
 
-        it('leaves out of the queue an order the core could never refund, so it cannot starve the batch', async () => {
+        it('never queues an order the core could not refund: the database keeps the PaymentIntent of a card', async () => {
           const o = await waiting();
           const queued = async () => {
             const due = await db.unitOfWork.run(
@@ -2306,15 +2311,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return due.ok && due.value.some((r) => r.sellerOrderId === o.sellerOrderId);
           };
           expect(await queued()).toBe(true);
-          await sql.query(
-            'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
-            [market.marketId, o.orderId],
-          );
+          // Such an order would be refused for ever and starve the batch.
+          await expect(
+            sql.query(
+              'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
+              [market.marketId, o.orderId],
+            ),
+          ).rejects.toMatchObject({ constraint: 'orders_captured_source_check' });
+          expect(await queued()).toBe(true);
+          expect((await expire(o)).ok).toBe(true);
           expect(await queued()).toBe(false);
-          expect(await expire(o)).toEqual({
-            ok: false,
-            error: { code: 'ordering.refund-not-allowed' },
-          });
         });
 
         it('lets the acceptance win when the seller accepts between the read and the write', async () => {
@@ -4979,6 +4985,53 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ]);
     });
 
+    it('tells when and what a customer ordered in the last year, once per offer (PR 5.2)', async () => {
+      const account = ids.next<'Account'>();
+      const seller = ids.next<'Seller'>();
+      const first = await paidOrder(seller, true, account);
+      const second = await paidOrder(seller, true, account);
+      // An unpaid order and another customer's do not count.
+      await paidOrder(seller, false, account);
+      await paidOrder(seller, true);
+      const offersOf = async (orderId: string) =>
+        (
+          await sql.query<{ offer_id: string }>(
+            'SELECT offer_id FROM ordering.order_lines WHERE order_id = $1',
+            [orderId],
+          )
+        ).rows.map((line) => line.offer_id);
+      const read = await new CustomerAudienceFactsQuery(gate, deps).execute(system, {
+        accountId: account,
+      });
+      if (!read.ok) throw new Error(read.error.code);
+      expect(read.value.orderedAt).toHaveLength(2);
+      expect(read.value.offers.map((offer) => offer.offerId).sort()).toEqual(
+        [
+          ...new Set([...(await offersOf(first.orderId)), ...(await offersOf(second.orderId))]),
+        ].sort(),
+      );
+      const none = { ok: true, value: { orderedAt: [], offers: [], deliveryQuotes: [] } };
+      // More than a year later the same orders say nothing any more.
+      const later = { ...deps, clock: new FixedClock(T0.add({ hours: 366 * 24 })) };
+      expect(
+        await new CustomerAudienceFactsQuery(gate, later).execute(system, { accountId: account }),
+      ).toEqual(none);
+      const elsewhere = marketOf(TEST_MARKETS.find((other) => other !== code)!);
+      expect(
+        await new CustomerAudienceFactsQuery(gate, deps).execute(
+          testCallContext(elsewhere, 'system'),
+          { accountId: account },
+        ),
+      ).toEqual(none);
+      expect(
+        (
+          await new CustomerAudienceFactsQuery(gate, deps).execute(sellerMember(seller), {
+            accountId: account,
+          })
+        ).ok,
+      ).toBe(false);
+    });
+
     it('answers nothing for another Market, and refuses a bad account id', async () => {
       const account = ids.next<'Account'>();
       await paidOrder(ids.next<'Seller'>(), true, account);
@@ -5047,6 +5100,425 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         ok: false,
         error: { code: 'access.denied' },
       });
+    });
+  });
+
+  describe('an order paid partly with store credit (marketing 3.1b)', () => {
+    let owner: Client;
+    let wallet: FakeOrderWallet;
+    let written: PendingEvent[];
+    beforeAll(async () => {
+      const url = new URL(migrationDatabaseUrl());
+      url.pathname = new URL(orderingRefundsTestDatabaseUrl()).pathname;
+      owner = new Client({ connectionString: url.toString() });
+      await owner.connect();
+    });
+    afterAll(() => owner.end());
+    beforeEach(() => {
+      wallet = new FakeOrderWallet();
+      written = [];
+      deps = {
+        ...deps,
+        wallet,
+        outbox: {
+          append: (_context, events) => {
+            written.push(...events);
+            return Promise.resolve();
+          },
+        },
+      };
+    });
+
+    /** Checkout cannot write credit yet: the owner role sets it on a paid order. */
+    const withCredit = async (credit: bigint) => {
+      const accountId = ids.next<'Account'>();
+      const o = await paidOrder(ids.next<'Seller'>(), true, accountId);
+      await setCredit(o, credit, credit);
+      // The events of its payment are not what these tests look at.
+      written = [];
+      return { ...o, accountId };
+    };
+    const setCredit = async (
+      o: { orderId: string; sellerOrderId: string },
+      onOrder: bigint,
+      onPart: bigint,
+    ) => {
+      await owner.query('UPDATE ordering.orders SET credit_amount = $2 WHERE id = $1', [
+        o.orderId,
+        onOrder,
+      ]);
+      await owner.query('UPDATE ordering.seller_orders SET credit_amount = $2 WHERE id = $1', [
+        o.sellerOrderId,
+        onPart,
+      ]);
+    };
+    const creditOf = async (sellerOrderId: string) => {
+      const part = await sql.query<{ refunded_amount: string; refunded_credit_amount: string }>(
+        `SELECT refunded_amount, refunded_credit_amount FROM ordering.seller_orders
+          WHERE market_id = $1 AND id = $2`,
+        [market.marketId, sellerOrderId],
+      );
+      const refunds = await sql.query<{
+        state: string;
+        gross_amount: string;
+        credit_amount: string;
+        card_settled_at: Date | null;
+        stripe_refund_id: string | null;
+        attempts: number;
+      }>(
+        `SELECT state, gross_amount, credit_amount, card_settled_at, stripe_refund_id, attempts
+           FROM ordering.refunds WHERE market_id = $1 AND seller_order_id = $2
+          ORDER BY credit_amount, id`,
+        [market.marketId, sellerOrderId],
+      );
+      return { ...part.rows[0]!, refunds: refunds.rows };
+    };
+    const everything = (o: Awaited<ReturnType<typeof withCredit>>, use = deps) =>
+      refund(o, 3, (shipping + (inclusive ? 0n : shippingTax)).toString(), use);
+    const worker = (after: Temporal.DurationLike) => ({
+      ...deps,
+      clock: new FixedClock(T0.add(after)),
+    });
+    const settleAt = async (after: Temporal.DurationLike) => {
+      const run = await new SettleRefunds(gate, worker(after)).execute(system, {});
+      if (!run.ok) throw new Error('settle');
+      return run.value;
+    };
+    const eventsOf = (o: { orderId: string }) =>
+      written.filter((e) => (e.payload as { orderId?: string }).orderId === o.orderId);
+    /** What Stripe was asked to refund of this order (other tests leave pending refunds behind). */
+    const byCard = (o: { orderId: string }) =>
+      gateway.refunds.filter((r) => r.orderId === o.orderId);
+    const mine = (o: { orderId: string }) =>
+      wallet.returns.filter((r) => r.request.orderId === o.orderId);
+
+    it('gives the card its part at once and the worker the credit, then one credit note for all', async () => {
+      const o = await withCredit(1000n);
+      const asked = await everything(o);
+
+      expect(asked).toMatchObject({ ok: true, value: { state: 'pending', creditNoteId: null } });
+      expect(byCard(o).map((r) => r.amount)).toEqual([total - 1000n]);
+      // The request never touches the wallet: only the system actor may.
+      expect(wallet.returns).toEqual([]);
+      expect(await creditOf(o.sellerOrderId)).toMatchObject({
+        refunded_amount: total.toString(),
+        refunded_credit_amount: '1000',
+        refunds: [
+          { state: 'pending', credit_amount: '1000', card_settled_at: expect.any(Date) as Date },
+        ],
+      });
+      expect(eventsOf(o)).toEqual([]);
+
+      expect((await settleAt({ minutes: 2 })).succeeded).toBeGreaterThanOrEqual(1);
+      expect(byCard(o)).toHaveLength(1);
+      if (!asked.ok) throw new Error('refund');
+      expect(mine(o)).toEqual([
+        {
+          actor: 'system',
+          request: {
+            customerAccountId: o.accountId,
+            orderId: o.orderId,
+            amount: money(1000n, currency),
+            reasonCode: 'order-refund',
+            idempotencyKey: `ordering:${asked.value.refundId}:credit-return`,
+          },
+        },
+      ]);
+      const rows = await rowsOf(o.sellerOrderId);
+      expect(rows.refunds.map((r) => r.state)).toEqual(['succeeded']);
+      expect(rows.notes.map((n) => n.gross_amount)).toEqual([total.toString()]);
+      expect(await inFull(o.sellerOrderId)).toBe(true);
+      expect(eventsOf(o).map((e) => e.type)).toEqual(['ordering.refund-succeeded.v1']);
+      // Settled: a later run asks neither Stripe nor the wallet.
+      await settleAt({ hours: 1 });
+      expect(mine(o)).toHaveLength(1);
+    });
+
+    it('sends a part refund to the card first and settles it at once; the next one is credit only', async () => {
+      // The card paid exactly one unit (with its tax, where it is on top).
+      const o = await withCredit(0n);
+      const first = await refund(o, 1);
+      if (!first.ok) throw new Error('refund');
+      const card = first.value.amount.amount;
+      const p = await withCredit(total - card);
+
+      expect(await refund(p, 1)).toMatchObject({ ok: true, value: { state: 'succeeded' } });
+      expect(wallet.returns).toEqual([]);
+
+      expect(await refund(p, 1)).toMatchObject({ ok: true, value: { state: 'pending' } });
+      // At any age: there is no Stripe key that could be forgotten.
+      await settleAt({ hours: 72 });
+      expect(byCard(p)).toHaveLength(1);
+      expect(mine(p)).toHaveLength(1);
+      const after = await creditOf(p.sellerOrderId);
+      expect(after.refunds.map((r) => [r.state, r.stripe_refund_id !== null])).toEqual([
+        ['succeeded', true],
+        ['succeeded', false],
+      ]);
+      expect(after.refunds[1]!.credit_amount).toBe(after.refunds[1]!.gross_amount);
+      expect(after.refunded_credit_amount).toBe(after.refunds[1]!.gross_amount);
+    });
+
+    it('refunds an order credit paid in full without Stripe: a part, then the rest', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(await refund(o, 1)).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 2 });
+      expect(
+        await refund(o, 2, (shipping + (inclusive ? 0n : shippingTax)).toString()),
+      ).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 4 });
+
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).reduce((sum, r) => sum + r.request.amount.amount, 0n)).toBe(total);
+      expect(await creditOf(o.sellerOrderId)).toMatchObject({
+        refunded_amount: total.toString(),
+        refunded_credit_amount: total.toString(),
+        refunds: [{ state: 'succeeded' }, { state: 'succeeded' }],
+      });
+      expect(await inFull(o.sellerOrderId)).toBe(true);
+    });
+
+    it('lets an admin cancel an order credit paid in full', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(
+        await new AdminCancelOrder(gate, deps).execute(admin, {
+          orderId: o.orderId,
+          reason: 'other',
+        }),
+      ).toMatchObject({ ok: true, value: { refunds: [{ state: 'pending' }] } });
+      await settleAt({ minutes: 2 });
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).map((r) => r.request.amount.amount)).toEqual([total]);
+    });
+
+    it('moves no credit when Stripe refuses the card part, and frees both sums', async () => {
+      const o = await withCredit(1000n);
+      gateway.refundAnswers = 'failed';
+      expect(await everything(o)).toEqual({
+        ok: false,
+        error: { code: 'ordering.refund-rejected' },
+      });
+      expect(await creditOf(o.sellerOrderId)).toMatchObject({
+        refunded_amount: '0',
+        refunded_credit_amount: '0',
+        refunds: [{ state: 'failed', card_settled_at: null }],
+      });
+      await settleAt({ minutes: 5 });
+      expect(mine(o)).toEqual([]);
+    });
+
+    it('stays pending while the wallet does not answer, and goes on with the credit only, same key', async () => {
+      const o = await withCredit(1000n);
+      await everything(o);
+      wallet.down = true;
+      await settleAt({ minutes: 2 });
+      expect((await creditOf(o.sellerOrderId)).refunds).toMatchObject([
+        { state: 'pending', attempts: 1 },
+      ]);
+      wallet.down = false;
+      wallet.refuses = { code: 'wallet.unavailable' };
+      // Out of the queue until its time, so it never keeps a card refund waiting.
+      await settleAt({ minutes: 3 });
+      expect(mine(o)).toHaveLength(1);
+      await settleAt({ minutes: 8 });
+      wallet.refuses = null;
+      // More than a day later: the card part is not asked for again, and cannot fail any more.
+      gateway.refundFails = { code: 'payment.provider-rejected' };
+      await settleAt({ hours: 30 });
+      gateway.refundFails = null;
+      expect(byCard(o)).toHaveLength(1);
+      expect(new Set(mine(o).map((r) => r.request.idempotencyKey)).size).toBe(1);
+      expect(mine(o)).toHaveLength(3);
+      expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
+      expect(eventsOf(o).map((e) => e.type)).toEqual(['ordering.refund-succeeded.v1']);
+    });
+
+    it('waits longer and longer for a wallet that does not answer, and tells the admins once', async () => {
+      const o = await withCredit(1000n);
+      await everything(o);
+      wallet.down = true;
+      const asked: number[] = [];
+      for (let minute = 2; minute <= 300; minute += 1) {
+        const before = mine(o).length;
+        await settleAt({ minutes: minute });
+        if (mine(o).length > before) asked.push(minute);
+        if (minute === 119) expect(eventsOf(o)).toEqual([]);
+      }
+      expect(asked).toEqual([2, 7, 14, 28, 56, 112, 172, 232, 292]);
+      expect(eventsOf(o).map((e) => [e.type, e.payload])).toEqual([
+        ['ordering.order-credit-stuck.v1', { orderId: o.orderId, step: 'refund' }],
+      ]);
+      expect(byCard(o)).toHaveLength(1);
+      wallet.down = false;
+      await settleAt({ hours: 7 });
+      expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
+    });
+
+    it('settles a card refund behind a full batch of refunds that wait for the wallet', async () => {
+      for (let n = 0; n < 20; n += 1) await everything(await withCredit(1000n));
+      const card = await paidOrder();
+      gateway.refundFails = { code: 'payment.provider-unavailable' };
+      await refund(card, 1);
+      gateway.refundFails = null;
+      wallet.down = true;
+      for (const minutes of [2, 3, 4]) await settleAt({ minutes });
+      expect(wallet.returns.length).toBeGreaterThanOrEqual(20);
+      expect((await rowsOf(card.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
+      wallet.down = false;
+      for (const minutes of [10, 11]) await settleAt({ minutes });
+    });
+
+    it('asks a closed wallet once a day, tells the admins once, and never pays the card instead', async () => {
+      const o = await withCredit(1000n);
+      await everything(o);
+      wallet.refuses = { code: 'wallet.account-not-active' };
+      await settleAt({ minutes: 2 });
+      await settleAt({ minutes: 3 });
+      await settleAt({ hours: 23 });
+      expect(mine(o)).toHaveLength(1);
+      await settleAt({ hours: 25 });
+      expect(mine(o)).toHaveLength(2);
+      expect(eventsOf(o)).toHaveLength(1);
+      expect(eventsOf(o)[0]).toMatchObject({
+        type: 'ordering.order-credit-stuck.v1',
+        payload: { orderId: o.orderId, step: 'refund' },
+      });
+      expect(byCard(o)).toHaveLength(1);
+      expect(await refund(o, 1)).toMatchObject({
+        ok: false,
+        error: { code: 'ordering.refund-in-progress' },
+      });
+      // Opened again by a person: the next daily try finishes it.
+      wallet.refuses = null;
+      await settleAt({ hours: 50 });
+      expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
+    });
+
+    it('splits a cancelled order the same way', async () => {
+      const o = await withCredit(1000n);
+      const cancelled = await new AdminCancelOrder(gate, deps).execute(admin, {
+        orderId: o.orderId,
+        reason: 'other',
+      });
+      expect(cancelled).toMatchObject({ ok: true, value: { refunds: [{ state: 'pending' }] } });
+      await settleAt({ minutes: 2 });
+      expect(byCard(o).map((r) => r.amount)).toEqual([total - 1000n]);
+      expect(mine(o).map((r) => r.request.amount.amount)).toEqual([1000n]);
+    });
+
+    it('is closed in the database: the sums, the parts and what a refund with credit may become', async () => {
+      const o = await withCredit(1000n);
+      await everything(o);
+      const scope = [market.marketId, o.sellerOrderId];
+      const refused = (statement: string, reason: RegExp, client = sql) =>
+        expect(client.query(statement, scope)).rejects.toThrow(reason);
+      const parts = 'UPDATE ordering.seller_orders SET';
+      const row = 'UPDATE ordering.refunds SET';
+      const where = 'WHERE market_id = $1 AND id = $2';
+      const ofPart = 'WHERE market_id = $1 AND seller_order_id = $2';
+
+      // The app role never changes what was frozen.
+      await refused(`${parts} credit_amount = 0 ${where}`, /permission denied/);
+      await refused(`${row} credit_amount = 0 ${ofPart}`, /permission denied/);
+      await expect(sql.query('UPDATE ordering.orders SET credit_amount = 0')).rejects.toThrow(
+        /permission denied/,
+      );
+      // More credit back than the credit paid; more card back than the card paid; a sum of its own.
+      await refused(
+        `${parts} refunded_credit_amount = 1001 ${where}`,
+        /seller_orders_credit_amount_check/,
+      );
+      await refused(
+        `${parts} refunded_credit_amount = 999 ${where}`,
+        /seller_orders_credit_amount_check/,
+      );
+      await refused(
+        `${parts} refunded_amount = refunded_amount - 1, refunded_credit_amount = 999,
+           refunded_in_full = false ${where}`,
+        /differs from its refunds/,
+      );
+      // The card part is settled: once, for good, and the refund cannot fail any more.
+      await refused(`${row} card_settled_at = now() ${ofPart}`, /settled once/);
+      await refused(
+        `${row} state = 'failed', settled_at = now() ${ofPart}`,
+        /refunds_credit_check/,
+      );
+      // A refund without credit has no card step of its own.
+      const plain = await paidOrder();
+      gateway.refundAnswers = 'pending';
+      await refund(plain, 1);
+      await expect(
+        sql.query(`${row} card_settled_at = now() ${ofPart}`, [
+          market.marketId,
+          plain.sellerOrderId,
+        ]),
+      ).rejects.toThrow(/refunds_credit_check/);
+      // Credit above the total.
+      const q = await paidOrder();
+      await expect(setCredit(q, total + 1n, total + 1n)).rejects.toThrow(
+        /orders_credit_amount_check/,
+      );
+    });
+
+    it('never succeeds in the database before the card part is settled', async () => {
+      const o = await withCredit(1000n);
+      gateway.refundAnswers = 'pending';
+      await everything(o);
+      await expect(
+        sql.query(
+          `UPDATE ordering.refunds SET state = 'succeeded', settled_at = now()
+            WHERE market_id = $1 AND seller_order_id = $2`,
+          [market.marketId, o.sellerOrderId],
+        ),
+      ).rejects.toThrow(/refunds_credit_check/);
+    });
+
+    it('refuses an order whose credit is not the credit of its parts', async () => {
+      const o = await paidOrder();
+      const copy = (table: string, changes: Record<string, string>) =>
+        `INSERT INTO ordering.${table}
+           SELECT (jsonb_populate_record(t, '${JSON.stringify(changes)}'::jsonb)).*
+             FROM ordering.${table} t WHERE t.id = $1`;
+      const place = async (onOrder: string, onPart: string) => {
+        const orderId = ids.next();
+        await owner.query('BEGIN');
+        try {
+          await owner.query(
+            copy('orders', {
+              id: orderId,
+              reference: testReference(),
+              stripe_idempotency_key: `checkout-${orderId}`,
+              stripe_payment_intent_id: `pi_${orderId.replaceAll('-', '')}`,
+              credit_amount: onOrder,
+            }),
+            [o.orderId],
+          );
+          await owner.query(
+            copy('seller_orders', { id: ids.next(), order_id: orderId, credit_amount: onPart }),
+            [o.sellerOrderId],
+          );
+          await owner.query('COMMIT');
+        } catch (error) {
+          await owner.query('ROLLBACK');
+          throw error;
+        }
+      };
+      await expect(place('500', '500')).resolves.toBeUndefined();
+      for (const [onOrder, onPart] of [
+        ['500', '499'],
+        ['500', '0'],
+        ['0', '500'],
+      ] as const) {
+        await expect(place(onOrder, onPart)).rejects.toThrow(/differs from its seller orders/);
+      }
     });
   });
 });

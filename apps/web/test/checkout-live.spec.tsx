@@ -498,6 +498,30 @@ describe('live checkout', () => {
     });
   });
 
+  it("opens the phone's folded summary when a line has a use-by date to see before Pay", async () => {
+    stubStripe({});
+    const fold = () => screen.getByRole('button', { name: /Order summary/ });
+    answers['POST orders/summary'] = {
+      status: 200,
+      body: {
+        ...summaryOf('3240', '250').body,
+        lines: [
+          {
+            offerId: OFFER,
+            variantId: VARIANT,
+            packDate: { kind: 'USE_BY', date: '2026-12-31', units: 1 },
+          },
+        ],
+      },
+    };
+    renderCard();
+    await readyToPay();
+    await waitFor(() => expect(fold().getAttribute('aria-expanded')).toBe('true'));
+    expect(screen.getAllByText(/use by Dec 31, 2026/iu).length).toBeGreaterThan(0);
+    fireEvent.click(fold());
+    expect(fold().getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('asks the server again after "total changed", so the next Pay goes through (BUG-054)', async () => {
     stubStripe({});
     // The summary could not be read at first: the page shows the cart's own total.
@@ -568,6 +592,70 @@ describe('live checkout', () => {
         code: 'SPRING10',
         expectedTotal: aud('3240'),
       });
+    });
+
+    it('takes the code off the total before a delivery is chosen, and after it', async () => {
+      stubStripe({});
+      keepCode();
+      const [seller] = quotes.sellers;
+      const [instant] = seller!.methods;
+      const scheduled = {
+        ...instant!,
+        method: 'scheduled',
+        price: { ...instant!.price, quoteId: '018f3a5e-0000-7000-8000-0000000000e2' },
+      };
+      answers['POST orders/delivery-quotes'] = {
+        status: 200,
+        body: { sellers: [{ ...seller, methods: [instant, scheduled] }] },
+      };
+      // The goods alone, as the cart asks for them.
+      answers['POST orders/summary'] = {
+        ...applied,
+        body: { ...applied.body, delivery: aud('0'), tax: aud('205'), total: aud('2250') },
+      };
+      renderCard();
+      expect((await screen.findAllByText('Discount (SPRING10)')).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Total before delivery').length).toBeGreaterThan(0);
+      expect(payButtons()[0]!.textContent).toContain('A$22.50');
+      expect(payButtons()[0]!.getAttribute('aria-disabled')).toBe('true');
+      expect(posted('orders/summary').map(({ body }) => body)).not.toContainEqual(
+        expect.objectContaining({ addressId: ADDRESS }),
+      );
+
+      // Chosen: the delivery is added to it until the server's own figure is here.
+      answers['POST orders/summary'] = { status: 503, body: {} };
+      fireEvent.click((await screen.findAllByRole('radio', { name: /instant|express/i }))[0]!);
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
+      await waitFor(() =>
+        expect(posted('orders/summary').at(-1)!.body).toMatchObject({
+          addressId: ADDRESS,
+          code: 'SPRING10',
+        }),
+      );
+      expect(payButtons()[0]!.textContent).toContain('A$32.40');
+    });
+
+    it('takes the code off the total when the price of an order picked before cannot be read', async () => {
+      stubStripe({});
+      window.sessionStorage.setItem(
+        'sf-checkout-draft',
+        JSON.stringify({
+          v: 1,
+          discount: { code: 'SPRING10', percentOff: 0 },
+          deliveryWish: { [SELLER]: { method: 'instant' } },
+        }),
+      );
+      const goods = { ...applied.body, delivery: aud('0'), tax: aud('205'), total: aud('2250') };
+      Object.defineProperty(answers, 'POST orders/summary', {
+        get: () =>
+          (posted('orders/summary').at(-1)!.body as { addressId?: string }).addressId === undefined
+            ? { status: 200, body: goods }
+            : { status: 503, body: {} },
+      });
+      renderCard();
+      await readyToPay();
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
+      expect(screen.getAllByText('Discount (SPRING10)').length).toBeGreaterThan(0);
     });
 
     it("lists the buyer's coupons, pays with the one chosen and never shows its reference", async () => {

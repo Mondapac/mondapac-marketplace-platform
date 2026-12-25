@@ -6,7 +6,7 @@ import {
   localClock,
   localDay,
 } from '../checkout/schedule.ts';
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 
 // When a store is open, as the API says it (`GET sellers/store-openings`), and the words a buyer
 // reads. Every time is on the store's clock (ADR-0005). The rules of the hours live in the API: the
@@ -178,7 +178,7 @@ export function whenOf(iso: string, zone: string, now: string, locale: string): 
   const near = day > today && day <= addDays(today, WEEKDAY_REACH);
   return {
     time,
-    day: new Intl.DateTimeFormat(intlLocale(locale), {
+    day: new Intl.DateTimeFormat(dateLocale(locale), {
       timeZone: 'UTC',
       ...(near ? { weekday: 'short' } : { day: 'numeric', month: 'short' }),
     }).format(new Date(`${day}T00:00:00Z`)),
@@ -249,7 +249,7 @@ export function weekRows(
   readonly name: string;
   readonly periods: readonly OpenPeriod[];
 }[] {
-  const name = new Intl.DateTimeFormat(intlLocale(locale), { timeZone: 'UTC', weekday: 'long' });
+  const name = new Intl.DateTimeFormat(dateLocale(locale), { timeZone: 'UTC', weekday: 'long' });
   // 1 January 2024 is a Monday.
   return [1, 2, 3, 4, 5, 6, 7].map((day) => ({
     day,

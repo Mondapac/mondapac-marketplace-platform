@@ -140,6 +140,7 @@
     "customerOrderPage": "https://storefront.zz.test/account/orders",
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
+    "emailKinds": { "enabled": true },
     "cartReminders": {
       "mode": "test",
       "cartPage": "https://storefront.zz.test/cart"
@@ -287,6 +288,12 @@
         "blockMinutes": 2880
       },
       "hourlyCap": 200
+    },
+    "creditConfirmation": {
+      "enabled": true,
+      "lifetimeMinutes": 720,
+      "freshMinutes": 5,
+      "lockHours": 72
     },
     "secondFactorThrottles": {
       "account": {
