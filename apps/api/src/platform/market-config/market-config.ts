@@ -2430,10 +2430,16 @@ const marketSchema = z
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `categories` and `suggestedText` only fill
      * in a new campaign, for the admin to change; a text here never makes a certification claim.
+     * `campaignDisplay`: a popup, slide or showcase of a planned campaign shows to buyers only while
+     * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
+     * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
+     * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
      */
     marketing: z
       .strictObject({
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+        campaignDisplay: z.boolean().optional(),
+        campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
         occasions: z
           .array(
             z.strictObject({

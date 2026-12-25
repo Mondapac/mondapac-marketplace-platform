@@ -28,6 +28,7 @@ import type { SiteMenuStore } from './ports/site-menu.store';
 import type { SiteTargets } from './ports/site-targets';
 import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
+import type { CampaignDisplay } from './ports/campaign-display';
 import type { PopupOffers } from './ports/popup-offers';
 import type { SiteOfferSource } from './ports/site-offers';
 import type { PopupStatsSource } from './ports/popup-stats';
@@ -73,6 +74,8 @@ export interface StorefrontDependencies {
   readonly offers: PopupOffers;
   /** The offers buyer-site slides follow (slider PR 1.5). */
   readonly siteOffers: SiteOfferSource;
+  /** When campaigns show their popups, slides and showcases; absent: they decide nothing. */
+  readonly campaignDisplay?: CampaignDisplay;
   /** The words next to an offer, written from the offer itself. */
   readonly terms: PopupTerms;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */

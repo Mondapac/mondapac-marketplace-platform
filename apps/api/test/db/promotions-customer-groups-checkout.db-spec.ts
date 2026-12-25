@@ -92,6 +92,7 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
@@ -352,6 +353,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),
         make(RedeemDiscounts),

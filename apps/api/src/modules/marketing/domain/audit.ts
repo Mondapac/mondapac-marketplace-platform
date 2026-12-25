@@ -14,6 +14,8 @@ import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 // only: a campaign's name is free text and has no field here.
 
 export const CAMPAIGN_TARGET = 'marketing.campaign';
+export const CAMPAIGN_LINK_TARGET = 'marketing.campaign-link';
+export const CAMPAIGN_PARTNER_TARGET = 'marketing.campaign-partner';
 export const OCCASION_DATES_TARGET = 'marketing.occasion-dates';
 
 /** `NEW_BUYERS` as an audit enum code: `new-buyers` (audit enums are lower-case). */
@@ -97,6 +99,55 @@ export const CampaignDeleted = defineAuditAction({
   before: terms,
 });
 
+export const CampaignLinkCreated = defineAuditAction({
+  action: 'marketing.campaign-link.created',
+  targetType: CAMPAIGN_LINK_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { campaignId: auditField.id(), active: auditField.boolean() },
+});
+
+export const CampaignLinkChanged = defineAuditAction({
+  action: 'marketing.campaign-link.changed',
+  targetType: CAMPAIGN_LINK_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { active: auditField.boolean() },
+  after: { active: auditField.boolean(), pageChanged: auditField.boolean() },
+});
+
+export const CampaignLinkRemoved = defineAuditAction({
+  action: 'marketing.campaign-link.removed',
+  targetType: CAMPAIGN_LINK_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { campaignId: auditField.id(), active: auditField.boolean() },
+});
+
+/** Whose code a promotion is; the partner's name may be a person's, so it has no field. */
+export const CampaignPartnerAdded = defineAuditAction({
+  action: 'marketing.campaign-partner.added',
+  targetType: CAMPAIGN_PARTNER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { campaignId: auditField.id(), promotionId: auditField.id() },
+});
+
+export const CampaignPartnerRenamed = defineAuditAction({
+  action: 'marketing.campaign-partner.renamed',
+  targetType: CAMPAIGN_PARTNER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+});
+
+export const CampaignPartnerRemoved = defineAuditAction({
+  action: 'marketing.campaign-partner.removed',
+  targetType: CAMPAIGN_PARTNER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { campaignId: auditField.id(), promotionId: auditField.id() },
+});
+
 const promotionIds = auditField.listOf(auditField.id(), MAX_CAMPAIGN_PROMOTIONS);
 
 /** The promotions of a campaign were replaced as a set. */
@@ -157,6 +208,12 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignPromotionsChanged,
   CampaignContentChanged,
   OccasionDatesConfirmed,
+  CampaignLinkCreated,
+  CampaignLinkChanged,
+  CampaignLinkRemoved,
+  CampaignPartnerAdded,
+  CampaignPartnerRenamed,
+  CampaignPartnerRemoved,
 ] as const;
 
 const budgetOf = (campaign: CampaignRecord): Money | null =>

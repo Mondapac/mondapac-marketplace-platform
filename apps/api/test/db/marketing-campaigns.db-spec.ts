@@ -31,6 +31,8 @@ import { SetCampaignContent } from '../../src/modules/marketing/application/use-
 import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from '../../src/modules/marketing/application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaign } from '../../src/modules/marketing/application/use-cases/view-campaign.use-case';
+import { ViewContentTimesSystem } from '../../src/modules/marketing/application/use-cases/view-content-times-system.use-case';
+import { ViewContentTimes } from '../../src/modules/marketing/application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from '../../src/modules/marketing/application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
@@ -43,6 +45,7 @@ import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
+import { StorefrontCampaignTimes } from '../../src/modules/marketing/presentation/storefront-campaign-times';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet-writer';
@@ -633,7 +636,11 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     expect(codeOf(await setContent(campaign, [refOf(page)]))).toBe('access.denied');
     content.refuse.set('PAGE', 'unavailable');
     expect(codeOf(await setContent(campaign, [refOf(page)]))).toBe('marketing.content-unavailable');
-    expect(await contentOf(campaign)).toEqual({ items: [], notReady: 0 });
+    expect(await contentOf(campaign)).toEqual({
+      items: [],
+      notReady: 0,
+      byCampaignDates: false,
+    });
   });
 
   it('hides only the kinds the caller may not read, and changes nothing after the end', async () => {
@@ -649,10 +656,71 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     ]);
     try {
       clock.set(Temporal.Instant.from('2027-03-10T14:00:00Z'));
-      expect(codeOf(await setContent(linked.value, []))).toBe('marketing.invalid-state');
+      // An ended campaign takes nothing new, but gives its content back.
+      const more = [page, popup, piece('PAGE')].map(refOf);
+      expect(codeOf(await setContent(linked.value, more))).toBe('marketing.invalid-state');
+      expect(codeOf(await setContent(linked.value, []))).toBe('ok');
+      expect((await contentOf(linked.value)).items).toEqual([]);
     } finally {
       clock.set(NOW);
     }
+  });
+
+  it('answers the times of the planned campaigns of a piece, and only where they decide', async () => {
+    const [popup, slide, page] = [piece('POPUP'), piece('SLIDE'), piece('PAGE')];
+    const twin = { ...slide, id: ids.next<'CampaignContent'>() };
+    const first = await planned();
+    const later = { startsAt: '2027-04-01T14:00:00Z', endsAt: '2027-04-08T14:00:00Z' };
+    const second = await planned(later);
+    for (const [campaign, pieces] of [
+      [first, [popup, slide]],
+      [second, [popup]],
+      // A draft decides nothing.
+      [await created(), [popup, page]],
+    ] as const) {
+      expect(codeOf(await setContent(campaign, pieces.map(refOf)))).toBe('ok');
+    }
+    const asked = { refs: [popup, slide, twin, page] };
+    const buyer = testCallContext(market, 'anonymous', 'marketing-db-buyer');
+    const times = async (context: CallContext = buyer) => {
+      const read = await make(ViewContentTimes).execute(context, asked);
+      if (!read.ok) return codeOf(read);
+      return Object.fromEntries(
+        [...read.value].map(([key, list]) => [key, list.map(({ start }) => String(start)).sort()]),
+      );
+    };
+    expect(await times()).toEqual({});
+    const policy = new ConfigMarketingPolicy(markets);
+    deps = {
+      ...deps,
+      policy: {
+        settings: (of) => {
+          const settings = policy.settings(of);
+          return settings === null ? null : { ...settings, campaignDisplay: true };
+        },
+      },
+    };
+    expect(await times()).toEqual({
+      [contentKey(popup)]: [String(first.startsAt), String(second.startsAt)],
+      [contentKey(slide)]: [String(first.startsAt)],
+    });
+    expect((await contentOf(first)).byCampaignDates).toBe(true);
+    // What storefront asks, for a buyer and for the system actor.
+    const source = new StorefrontCampaignTimes(
+      make(ViewContentTimes),
+      make(ViewContentTimesSystem),
+    );
+    for (const context of [buyer, testCallContext(market, 'system', 'marketing-db-system')]) {
+      const answer = await source.timesOf(context, asked.refs);
+      expect([...answer.keys()].sort()).toEqual([popup, slide].map(contentKey).sort());
+    }
+    // Another Market never sees them.
+    expect(
+      await times(
+        testCallContext(marketOf(otherMarketOf(code)), 'anonymous', 'marketing-db-other'),
+      ),
+    ).toEqual({});
+    expect(codeOf(await make(ViewContentTimesSystem).execute(buyer, asked))).toBe('access.denied');
   });
 
   it('refuses the rows of site content the domain never makes, and any change of a link', async () => {

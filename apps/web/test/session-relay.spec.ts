@@ -682,6 +682,34 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
     }
   });
 
+  it('tells Pay the campaign link only of a buyer who agreed, from our own cookies', async () => {
+    const LINK = 'eid-bread.1766570400';
+    const headerOf = async (cookie: string, target = 'orders/pay', gpc = false) => {
+      const { calls, fetchImpl } = api({
+        'POST orders/pay': () => Response.json({}),
+        'POST orders/summary': () => Response.json({}),
+      });
+      const asked = browser(MARKETS[0], 'POST', target, { body: payBody });
+      const headers = new Headers(asked.headers);
+      headers.set('cookie', cookie);
+      headers.set('campaign-link', 'forged-link.1766570400');
+      if (gpc) headers.set('sec-gpc', '1');
+      const request = new Request(asked.url, { method: 'POST', headers, body: payBody });
+      await relaySession(CONFIG, request, target.split('/'), fetchImpl, silent);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.headers.get('cookie')).toBeNull();
+      return calls[0]?.headers.get('campaign-link');
+    };
+    const agreed = `sf-consent=v2.p0.a0.c1; sf-campaign=${LINK}`;
+    expect(await headerOf(agreed)).toBe(LINK);
+    for (const consent of ['v2.p1.a1', 'v2.p1.a1.c0', 'v1.p1'])
+      expect(await headerOf(`sf-consent=${consent}; sf-campaign=${LINK}`)).toBeNull();
+    expect(await headerOf('sf-consent=v2.p0.a0.c1; sf-campaign=x')).toBeNull();
+    expect(await headerOf('sf-consent=v2.p0.a0.c1')).toBeNull();
+    expect(await headerOf(agreed, 'orders/summary')).toBeNull();
+    expect(await headerOf(agreed, 'orders/pay', true)).toBeNull();
+  });
+
   it('answers 504 when the API answered Pay but the body was lost on the way', async () => {
     const broken = new ReadableStream({
       start(controller) {

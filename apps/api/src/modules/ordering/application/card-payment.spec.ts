@@ -34,6 +34,7 @@ import {
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -97,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   let inventory: FakeInventory;
   let attempts: FakeAttemptLimits;
   let promotions: FakePromotions;
+  let orderSources: FakeOrderSources;
   let cart: FakeCart;
   let deps: OrderingDependencies;
   // 2 x 10.00 + 3 x 2.50 + 0.99 + A's 5.00 delivery (B delivers free).
@@ -109,6 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     inventory = new FakeInventory();
     attempts = new FakeAttemptLimits();
     promotions = new FakePromotions();
+    orderSources = new FakeOrderSources();
     cart = new FakeCart();
     const shipping = new FakeShipping();
     const customers = new FakeCustomers();
@@ -152,6 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources,
       promotions,
       outbox: { append: () => Promise.resolve() },
       ids: new SequenceIdGenerator(clock),
@@ -317,6 +321,23 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     const paid = await pay({ expectedTotal: { amount: TOTAL.toString(), currency } });
 
     expect(paid.ok).toBe(true);
+  });
+
+  it('tells marketing where a placed order came from, and nothing of a Pay that failed', async () => {
+    promotions.lineDiscount = () => ({ sellerShare: 50n, platformShare: 0n });
+    expect((await pay({ expectedTotal: { amount: '1', currency } })).ok).toBe(false);
+    expect(orderSources.told).toEqual([]);
+
+    const paid = await pay({ campaignLink: 'eid-bread.1766570400' });
+
+    if (!paid.ok) throw new Error(paid.error.code);
+    expect(orderSources.told).toEqual([
+      {
+        orderId: paid.value.orderId,
+        promotionIds: [expect.any(String) as string],
+        campaignLink: 'eid-bread.1766570400',
+      },
+    ]);
   });
 
   it('refuses a total that moved before reserving or calling Stripe, and says the new total', async () => {

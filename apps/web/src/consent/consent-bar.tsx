@@ -3,11 +3,20 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { forgetPendingLink, pendingLink, takePendingLink } from '../campaign-link/campaign-link.ts';
 import { isPagePreviewPath } from '../page-preview/frame-origins.ts';
 import { isPopupPreviewPath } from '../popup/preview-path.ts';
-import type { Consent } from './consent.ts';
+import { mustAsk, type Consent } from './consent.ts';
 import { saveConsent } from './save-consent.ts';
+
+/** What Accept agrees to depends on the Market; each text says all of it. */
+const TEXTS = {
+  'false-false': { long: 'body', short: 'short' },
+  'true-false': { long: 'body-analytics', short: 'short-analytics' },
+  'false-true': { long: 'body-campaigns', short: 'short-campaigns' },
+  'true-true': { long: 'body-analytics-campaigns', short: 'short-analytics-campaigns' },
+} as const;
 
 /**
  * The first-visit cookie bar: Accept, Reject and Settings with equal weight. A labelled region
@@ -17,15 +26,19 @@ import { saveConsent } from './save-consent.ts';
  * optional runs there). On a phone (under
  * 700px) the CSS shows the compact form instead: a two-line summary with Cookie settings as an
  * inline link, and Accept and Reject side by side; the long text and the Settings button are
- * the tablet and desktop form.
+ * the tablet and desktop form. A buyer who chose before their Market counted campaign links is asked
+ * once more. It also takes the link a buyer came by out of the address, on every page.
  */
 export function ConsentBar({
   initial,
   analyticsAvailable = false,
+  campaignsAvailable = false,
 }: {
   readonly initial: Consent | null;
   /** The Market has a measurement ID: Accept also turns analytics on, and the text says so. */
   readonly analyticsAvailable?: boolean;
+  /** The Market counts the sales of campaign links: Accept agrees to it, and the text says so. */
+  readonly campaignsAvailable?: boolean;
 }) {
   const t = useTranslations('consent');
   const pathname = usePathname();
@@ -33,7 +46,13 @@ export function ConsentBar({
   const [decided, setDecided] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
-  if (decided || initial !== null || pathname === '/cookies' || isPagePreviewPath(pathname)) {
+  useEffect(takePendingLink, [pathname]);
+  if (
+    decided ||
+    !mustAsk(initial, campaignsAvailable) ||
+    pathname === '/cookies' ||
+    isPagePreviewPath(pathname)
+  ) {
     return null;
   }
   // The popup preview, like the page preview (popup upgrade PR 2.3).
@@ -43,7 +62,8 @@ export function ConsentBar({
     setFailed(false);
     startTransition(async () => {
       try {
-        await saveConsent(on, on);
+        await saveConsent(on, on, on, pendingLink());
+        forgetPendingLink();
         setDecided(true);
       } catch {
         setFailed(true);
@@ -51,13 +71,14 @@ export function ConsentBar({
     });
   };
 
+  const text = TEXTS[`${analyticsAvailable}-${campaignsAvailable}`];
   return (
     <section className="consent" aria-labelledby="consent-title">
       <div className="consent-text">
         <h2 id="consent-title">{t('title')}</h2>
-        <p className="consent-long">{t(analyticsAvailable ? 'body-analytics' : 'body')}</p>
+        <p className="consent-long">{t(text.long)}</p>
         <p className="consent-short">
-          {t.rich(analyticsAvailable ? 'short-analytics' : 'short', {
+          {t.rich(text.short, {
             settings: (chunks) => <Link href="/cookies">{chunks}</Link>,
           })}
         </p>

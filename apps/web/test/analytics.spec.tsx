@@ -118,6 +118,14 @@ describe('reported page path', () => {
     expect(reportedPath('/browse', '')).toBe('/browse');
   });
 
+  it('never reports the campaign link of a buyer who has not chosen yet', () => {
+    expect(reportedPath('/browse', 'cl=eid-bread')).toBe('/browse');
+    expect(reportedPath('/browse', '?sort=price&cl=eid-bread')).toBe('/browse?sort=price');
+    expect(reportedReferrer('https://shop.test/browse?cl=eid-bread', 'https://shop.test')).toBe(
+      'https://shop.test/browse',
+    );
+  });
+
   it.each(['/search', '/cart', '/account', '/account/orders/1', '/checkout', '/checkout/payment'])(
     'drops it on %s',
     (path) => {
