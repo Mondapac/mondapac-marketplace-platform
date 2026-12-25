@@ -21,7 +21,11 @@ import { CART_CHECKOUT_FACADE, CartModule } from '../cart';
 import { CatalogModule } from '../catalog';
 import { ListsModule, registerLists } from '../lists';
 import { ORDERING_LISTS } from './application/saved-views/list-definitions';
-import { COMMISSION_PAYOUTS_FACADE, CommissionPayoutsModule } from '../commission-payouts';
+import {
+  COMMISSION_PAYOUTS_FACADE,
+  COMMISSION_PAYOUTS_REWARDS_FACADE,
+  CommissionPayoutsModule,
+} from '../commission-payouts';
 import { CUSTOMERS_CHECKOUT_FACADE, CustomersModule } from '../customers';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
@@ -399,6 +403,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['inventory', INVENTORY_ORDERING_PORT],
   ['shipping', SHIPPING_FACADE],
   ['commission', COMMISSION_PAYOUTS_FACADE],
+  ['commissionRewards', COMMISSION_PAYOUTS_REWARDS_FACADE],
   ['tax', TAX_FACADE],
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['products', ORDER_PRODUCTS],

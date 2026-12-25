@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-referral-redraw-clock-test",
+  "area": "admin",
+  "title": "تست ساخت دوبارهٔ لینک معرفی با ساعت عقب‌تر",
+  "desc": "برای ساخت دوبارهٔ لینک معرفی فروشنده وقتی ساعت یک سرور عقب‌تر از سرور دیگر است تست وجود ندارد (seller-referral-flow.ts).",
+  "src": "PR 3.5 marketing (Hassan, Mojtaba)",
+  "date": "2026-12-25",
+  "trig": "در تغییر بعدی همین فایل",
+  "prio": "پایین",
+  "status": "موکول"
+}

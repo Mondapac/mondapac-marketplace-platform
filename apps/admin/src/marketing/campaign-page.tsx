@@ -30,6 +30,7 @@ import {
   CampaignPromotionsDialog,
   type CampaignStep,
 } from './campaign-dialogs.tsx';
+import { CampaignEmailsSection } from './campaign-emails.tsx';
 import { CampaignLinksSection } from './campaign-links.tsx';
 import { CampaignReportCard } from './campaign-report.tsx';
 import { useCampaignReport } from './use-campaign-report.ts';
@@ -60,8 +61,8 @@ export interface CampaignPageGates {
 /**
  * One campaign (marketing plan section 6, PR 4.1): its parts with what is not ready yet and why,
  * its budget, goal and time. Its site content is a card of its own (PR 4.2) and its links and
- * partner codes a section of their own (PR 4.3); what it brought and cost comes first once it has started
- * (PR 4.4); the messages of a campaign join with phase 5.
+ * partner codes a section of their own (PR 4.3), and so are its emails (PR 5.3); what it brought and
+ * cost comes first once it has started (PR 4.4).
  */
 export function CampaignPage({
   initial,
@@ -273,6 +274,13 @@ export function CampaignPage({
         csrfToken={csrfToken}
         siteOrigin={siteOrigin}
         report={typeof report.report === 'string' ? null : report.report}
+      />
+
+      <CampaignEmailsSection
+        campaign={campaign}
+        manage={gates.manage}
+        csrfToken={csrfToken}
+        zone={zone}
       />
 
       <CampaignContentCard
