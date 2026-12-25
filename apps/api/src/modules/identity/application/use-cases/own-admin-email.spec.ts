@@ -40,7 +40,7 @@ describe.each(TEST_MARKETS)('identity.own-admin-email in market %s', (code) => {
     signedUpAt: NOW,
     createdAt: NOW,
     version: 1,
-    credential: null,
+    credential: undefined as never,
   });
   const ask = (population: 'admin' | 'seller' | 'customer' = 'admin') =>
     query.execute(

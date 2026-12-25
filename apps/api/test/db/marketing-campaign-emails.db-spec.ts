@@ -415,7 +415,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
 
   it('mails each customer once, keeps what became of them, and deletes the rows after 90 days', async () => {
     const { campaign, email } = await dueEmail();
-    const [a, b, c, d, e] = audience as [string, string, string, string, string];
+    const [a, b, c, d, e] = audience as unknown as [string, string, string, string, string];
     const answers: Record<string, CampaignMailOutcome> = {
       [b]: 'weekly-limit',
       [c]: 'no-consent',
@@ -454,7 +454,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
 
   it('gives a customer back whose mail surely did not leave, and never repeats one that may have', async () => {
     const { email } = await dueEmail();
-    const [a, b, c] = audience as [string, string, string];
+    const [a, b, c] = audience as unknown as [string, string, string];
     outcome = (accountId) => (accountId === b ? 'not-sent' : 'sent');
     unwrap(await job());
     expect(await states(email)).toEqual({ [a]: 'SENT' });
@@ -506,7 +506,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   it('stops at once when an admin says so, also while it is being sent', async () => {
     const { email } = await dueEmail();
     let calls = 0;
-    outcome = async () => {
+    outcome = async (): Promise<CampaignMailOutcome> => {
       calls += 1;
       if (calls === 2) unwrap(await make(StopCampaignEmail).execute(second, { emailId: email.id }));
       return 'sent';
