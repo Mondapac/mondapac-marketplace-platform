@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { TeamAccessRepository } from '../ports/team-access.repository';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -289,11 +290,13 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
       readonly review: RecordingReview;
       readonly proposer: RecordingReview;
       readonly stepUpConsumer: FakeStepUp;
+      readonly teamAccess: TeamAccessRepository;
     } = {
       stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,
+      teamAccess: fakes.teamAccessRepository,
       assignments: fakes.assignmentRepository,
       grants: fakes.grantReader,
       effectiveKeys,

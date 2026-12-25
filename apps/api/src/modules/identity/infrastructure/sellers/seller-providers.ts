@@ -1,4 +1,8 @@
 import type { FactoryProvider } from '@nestjs/common';
+import {
+  TEAM_ACCESS_REPOSITORY,
+  type TeamAccessRepository,
+} from '../../application/ports/team-access.repository';
 import { PrismaService } from '../../../../platform/persistence/prisma.service';
 import {
   SUBJECT_KEY_SERVICE,
@@ -37,6 +41,7 @@ import { PrismaSellerTeamReader } from './prisma-seller-team.reader';
 import {
   PrismaRoleAssignmentRepository,
   PrismaRoleRepository,
+  PrismaTeamAccessRepository,
   PrismaSellerMembershipRepository,
 } from './prisma-seller-team.repository';
 
@@ -81,6 +86,13 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: ROLE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): RoleRepository => new PrismaRoleRepository(prisma),
+  },
+  {
+    // Seller panel upgrade 0.3: the team access revision each store has reached.
+    provide: TEAM_ACCESS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TeamAccessRepository =>
+      new PrismaTeamAccessRepository(prisma),
   },
   {
     provide: ROLE_ASSIGNMENT_REPOSITORY,

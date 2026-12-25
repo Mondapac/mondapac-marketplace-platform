@@ -24,6 +24,8 @@ export const ROLE_EDITOR_STATUS: Readonly<Record<string, number>> = Object.freez
   'role.in-use': 409,
   'role.name-taken': 409,
   'role.limit': 409,
+  // "Update team access": the list grew since the owner read it.
+  'team-access.changed': 409,
   'system-requests.already-pending': 409,
   // The platform editor's fresh admin two-step code (issue #491).
   'second-factor.required': 403,
@@ -120,8 +122,15 @@ export function roleBody(
   };
 }
 
-/** The body of delete: JSON `{expectedVersion}` only (the panel relay forwards no query on DELETE). */
-export function roleVersionBody(request: Request, body: unknown): number | HttpException {
+/**
+ * The body of delete: JSON `{expectedVersion}` only (the panel relay forwards no query on DELETE).
+ * The confirmation of "Update team access" sends its one number the same way, as `revision`.
+ */
+export function roleVersionBody(
+  request: Request,
+  body: unknown,
+  field: 'expectedVersion' | 'revision' = 'expectedVersion',
+): number | HttpException {
   // No body at all is a missing version (400), not an unsupported media type.
   const sent = request.headers['content-type'] !== undefined;
   if (sent && request.is('application/json') !== 'application/json') {
@@ -133,13 +142,13 @@ export function roleVersionBody(request: Request, body: unknown): number | HttpE
   }
   const record = parsed as Record<string, unknown>;
   const fields: { path: string; code: string }[] = Object.keys(record)
-    .filter((key) => key !== 'expectedVersion')
+    .filter((key) => key !== field)
     .sort()
     .slice(0, MAX_ECHOED)
     .map((key) => ({ path: key.slice(0, 32), code: 'unknown-field' }));
-  const value = Object.hasOwn(record, 'expectedVersion') ? record.expectedVersion : undefined;
-  if (value === undefined) fields.push({ path: 'expectedVersion', code: 'required' });
-  else if (!isVersion(value)) fields.push({ path: 'expectedVersion', code: 'type' });
+  const value = Object.hasOwn(record, field) ? record[field] : undefined;
+  if (value === undefined) fields.push({ path: field, code: 'required' });
+  else if (!isVersion(value)) fields.push({ path: field, code: 'type' });
   if (fields.length > 0) return roleRefusal({ code: 'validation.failed', fields });
   return value as number;
 }

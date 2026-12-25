@@ -119,6 +119,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'identity.roles': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'identity.role_permissions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller panel upgrade 0.3 (R15): keys that wait for a store's confirmation, added or removed by
+    // the seed; and the revisions a store reached, append-only by privilege.
+    'identity.role_access_additions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'identity.seller_team_access': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'identity.role_assignments': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],

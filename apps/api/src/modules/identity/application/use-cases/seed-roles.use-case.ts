@@ -10,8 +10,8 @@ import {
   type SealedPermissionCatalogue,
   type UseCaseGate,
 } from '../../../../platform/authz';
-import { RoleSeeded, RoleSeedApplied } from '../../domain/audit';
-import { Role } from '../../domain/role';
+import { RoleAdditionsSeeded, RoleSeeded, RoleSeedApplied } from '../../domain/audit';
+import { Role, type RoleAddition } from '../../domain/role';
 import type { RoleSeed, SeededRole } from '../ports/role-seed';
 import type { RoleRepository } from '../ports/seller-team.repository';
 import { checkRoleSeedKeys, RoleSeedKeyError } from '../roles/role-seed-keys';
@@ -70,6 +70,9 @@ type Outcome =
  * - **stored at the same version**: nothing, and nothing is written;
  * - **stored at a newer version** (an older build running): never downgraded; a warning;
  * - **stored under the same code with another kind**: never changed; an error log.
+ *
+ * A default seller role's `additions` (keys a store gets from a team access revision on, R15) are
+ * stored apart from its keys and audited in their own row, `identity.role.additions-seeded`.
  *
  * A refused audit row throws, so the role's change rolls back with it (PA W5). A role whose
  * unit fails for any reason but a concurrent run is logged as an error and skipped; the run goes
@@ -201,6 +204,7 @@ export class SeedRoles extends UseCase<Record<string, never>, SeedRolesOutput, S
         const upgrade = stored.applySeed({
           seedVersion: seeded.seedVersion,
           permissionKeys: seeded.permissionKeys,
+          additions: seeded.additions ?? [],
         });
         await this.deps.roles.applySeed(market, upgrade);
         // In the unit of the change; a refusal throws, so the upgrade rolls back with it.
@@ -215,6 +219,7 @@ export class SeedRoles extends UseCase<Record<string, never>, SeedRolesOutput, S
             },
           }),
         );
+        await this.recordAdditions(context, upgrade.role, upgrade.offered, upgrade.withdrawnKeys);
         return ok<Outcome>({ kind: 'upgraded', role: upgrade.role, from: upgrade.fromSeedVersion });
       });
       return done.ok ? done.value : { kind: 'unchanged' };
@@ -248,7 +253,11 @@ export class SeedRoles extends UseCase<Record<string, never>, SeedRolesOutput, S
     const role =
       seeded.kind === 'system'
         ? Role.seedSystem(common)
-        : Role.seedDefault({ ...common, permissionKeys: seeded.permissionKeys });
+        : Role.seedDefault({
+            ...common,
+            permissionKeys: seeded.permissionKeys,
+            additions: seeded.additions ?? [],
+          });
     if (!(await this.deps.roles.addSeeded(market, role))) return { kind: 'unchanged' };
     // In the unit of the change; a refusal throws, so the role is not created either.
     await this.deps.audit.record(
@@ -257,6 +266,27 @@ export class SeedRoles extends UseCase<Record<string, never>, SeedRolesOutput, S
         after: { scope: role.state.scope, kind: role.state.kind, seedVersion: seeded.seedVersion },
       }),
     );
+    await this.recordAdditions(context, role, role.additions, []);
     return { kind: 'created', role };
+  }
+
+  /** In the unit of the change, as every audit row of the seed; nothing when nothing changed. */
+  private async recordAdditions(
+    context: CallContext,
+    role: Role,
+    offered: readonly RoleAddition[],
+    withdrawnKeys: readonly string[],
+  ): Promise<void> {
+    if (offered.length === 0 && withdrawnKeys.length === 0) return;
+    await this.deps.audit.record(
+      context,
+      RoleAdditionsSeeded.entry(role.state.id, {
+        after: {
+          seedVersion: role.state.seedVersion!,
+          offeredKeys: offered.map((addition) => addition.key),
+          withdrawnKeys: [...withdrawnKeys],
+        },
+      }),
+    );
   }
 }
