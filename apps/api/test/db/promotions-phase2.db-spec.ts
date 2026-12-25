@@ -16,6 +16,7 @@ import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastruct
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -120,6 +121,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       ...phase3Fakes(),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
+      referralTerms: new PrismaReferralTermsRepository(db.service),
       stepUp,
       audit: { record: () => Promise.resolve() },
       ids,

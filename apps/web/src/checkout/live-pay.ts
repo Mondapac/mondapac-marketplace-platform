@@ -1,4 +1,5 @@
 import {
+  isInstant,
   PAYMENT_OUTCOME_UNKNOWN,
   type ApiResult,
   type CardPaymentStarted,
@@ -11,14 +12,15 @@ import type { Money, PayAnswer, PayRequest, SellerDeliveryOptions } from '../sto
 // the session cookie go with it). Pay calls `POST orders/pay` with Stripe's confirmation token (a
 // card, or Apple Pay or Google Pay); it is the only way to pay.
 // The server prices the order again and never takes a price from here: the delivery quote ids and
-// the total the buyer saw are only compared with its own. Nothing of the card reaches this site.
+// the total and the store credit the buyer saw are only compared with its own. Nothing of the card reaches this site.
 
 /** What live Pay needs; injected so the mapping is tested without a browser or an API. */
 export interface LivePayDeps {
   readonly payByCard: (
     order: OrderRequestBody,
-    confirmationToken: string,
+    confirmationToken: string | null,
     expectedTotal: Money,
+    credit: Money | null,
   ) => Promise<ApiResult<CardPaymentStarted>>;
   /** The bank's check (3D Secure) in Stripe's own frame; `ok` once the card holds the money. */
   readonly handleNextAction: (clientSecret: string) => Promise<'ok' | 'declined' | 'failed'>;
@@ -103,8 +105,11 @@ export async function payLive(
 ): Promise<PayAnswer> {
   const order = orderBody(request, notes);
   if (order === null) return { kind: 'failed' };
-  if (request.confirmationToken === null) return { kind: 'failed' };
-  const paid = await deps.payByCard(order, request.confirmationToken, request.total);
+  const credit = request.credit ?? null;
+  // Only an order the credit pays in full goes without a card.
+  if (request.confirmationToken === null && credit?.amount !== request.total.amount)
+    return { kind: 'failed' };
+  const paid = await deps.payByCard(order, request.confirmationToken, request.total, credit);
   if (paid.kind !== 'ok') return refused(paid, request, order.addressId, deps);
   const { orderId } = paid.value;
   const placed = async (): Promise<PayAnswer> => {
@@ -164,6 +169,19 @@ async function refused(
       const now = apiMoney(result.details.total);
       return now === null ? { kind: 'failed' } : { kind: 'total-changed', was: request.total, now };
     }
+    case 'ordering.credit-changed': {
+      const now = isRecord(result.details.credit) ? apiMoney(result.details.credit.usable) : null;
+      return { kind: 'credit-changed', now: now !== null && now.amount > 0 ? now : null };
+    }
+    case 'ordering.credit-locked': {
+      const { until } = result.details;
+      return {
+        kind: 'credit-locked',
+        until: typeof until === 'string' && isInstant(until) ? until : null,
+      };
+    }
+    case 'ordering.credit-confirmation-required':
+      return { kind: 'confirm-credit' };
     case 'ordering.stock-insufficient':
       return stockChanged(result.details, request, deps);
     // What Pay again cannot fix: the page says where to look.

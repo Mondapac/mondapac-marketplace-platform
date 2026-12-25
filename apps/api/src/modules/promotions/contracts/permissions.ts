@@ -61,12 +61,39 @@ export const PROMOTIONS_SETTINGS_MANAGE = definePermission('promotions', {
   protected: true,
 });
 
+/**
+ * See the buyer referral reward, its versions and the referrals; whose they are needs
+ * `customers.customers.view` as well. Protected.
+ */
+export const PROMOTIONS_REFERRAL_VIEW = definePermission('promotions', {
+  key: 'promotions.referral.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Release or refuse a referral that waits for a person. Protected: a release spends platform money. */
+export const PROMOTIONS_REFERRAL_DECIDE = definePermission('promotions', {
+  key: 'promotions.referral.decide',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Publish the buyer referral reward, with a fresh two-step code. Protected: it spends platform money. */
+export const PROMOTIONS_REFERRAL_PROGRAM_PUBLISH = definePermission('promotions', {
+  key: 'promotions.referral-program.publish',
+  scope: 'platform',
+  protected: true,
+});
+
 export const PROMOTIONS_PERMISSIONS = declarePermissions('promotions', [
   PROMOTIONS_APOLOGY_COUPON_APPROVE,
   PROMOTIONS_APOLOGY_COUPON_GIVE,
   PROMOTIONS_OWN_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,
+  PROMOTIONS_REFERRAL_PROGRAM_PUBLISH,
+  PROMOTIONS_REFERRAL_DECIDE,
+  PROMOTIONS_REFERRAL_VIEW,
   PROMOTIONS_SETTINGS_MANAGE,
   PROMOTIONS_SETTINGS_VIEW,
 ]);

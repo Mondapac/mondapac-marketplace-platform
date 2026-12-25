@@ -352,6 +352,25 @@ const visibleText = (html: string): string =>
     .replace(/<[^>]+>/gu, ' ')
     .replace(/\s+/gu, ' ');
 
+describe('marketing mail', () => {
+  it('is sent from one place only, which asks the consent and keeps the limits (marketing PR 5.3)', () => {
+    const root = join(__dirname, '..', 'src', 'modules');
+    const senders = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+      .filter((file) => /family:\s*'marketing'/u.test(readFileSync(join(root, file), 'utf8')));
+    expect(senders.map((file) => file.replaceAll('\\', '/'))).toEqual([
+      'notifications/application/marketing-mail-flow.ts',
+    ]);
+  });
+
+  it('never leaves without its one-click unsubscribe', async () => {
+    const sample = SAMPLES.find((candidate) => candidate.family === 'marketing')!;
+    await expect(layOut({ ...sample, listUnsubscribe: undefined })).rejects.toMatchObject({
+      code: 'mail.transport-unconfigured',
+    });
+  });
+});
+
 describe('Mondapac email standard v1.0 over every platform mail', () => {
   it('covers every family and the platform mails (about 75)', () => {
     expect(SAMPLES.length).toBeGreaterThanOrEqual(70);

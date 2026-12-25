@@ -67,6 +67,9 @@ export type ContactEmailTarget =
   | { readonly kind: 'customer'; readonly accountId: Id<'Account'> }
   | { readonly kind: 'seller-owner'; readonly sellerId: Id<'Seller'> };
 
+/** Which members of a seller's team count: the active ones, or those of any state (removed too). */
+export type TeamMembersAsked = 'active' | 'ever';
+
 /** An active customer account of the context's Market ({@link IdentityFacade.customerAccountOf}). */
 export interface CustomerAccountRef {
   readonly accountId: Id<'Account'>;
@@ -359,7 +362,9 @@ export interface IdentityFacade {
 
   /**
    * Whether the signed-in customer's own sign-in address is also the address of an active member of
-   * `sellerId`'s team (reviews: nobody reviews their own shop). The account is the session's.
+   * `sellerId`'s team (reviews: nobody reviews their own shop). With `members: 'ever'` a member of any
+   * state counts, a removed one too (checkout: no promo credit in one's own shop). It compares the
+   * address only, so a person with a second address is not found. The account is the session's.
    * Rule `own-resources`; a customer session only (an acting-as or other caller is `access.denied`).
    * A boolean only. A failed read is `access.unavailable`: the caller fails closed. Not exposed
    * over HTTP.
@@ -367,6 +372,7 @@ export interface IdentityFacade {
   ownAccountTiedToSeller(
     context: CallContext,
     sellerId: Id<'Seller'>,
+    members?: TeamMembersAsked,
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**

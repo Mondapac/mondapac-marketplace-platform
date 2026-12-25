@@ -109,6 +109,28 @@ model NotificationsCartReminder {
   @@schema("notifications")
 }
 
+/// The last two marketing mails of one customer, all kinds together (marketing plan PR 5.3): the
+/// limit of two a week. Taken before the send, given back when the mail surely did not leave.
+/// Instants only: no address, no content. Deleted 30 days after the last one. The CHECKs and the
+/// grants are hand-written in the migration.
+model NotificationsMarketingMailSlots {
+  marketId   String    @map("market_id") @db.VarChar(8)
+  /// The customer's account (a plain id, no foreign key).
+  accountId  String    @map("account_id") @db.Uuid
+  tenantId   String    @map("tenant_id")
+  /// Null while only one mail is kept; never after `latestAt` (CHECK).
+  previousAt DateTime? @map("previous_at") @db.Timestamptz(6)
+  latestAt   DateTime  @map("latest_at") @db.Timestamptz(6)
+  /// Raised by every change; a change names the version it read.
+  version    Int
+
+  @@id([marketId, accountId])
+  /// The retention purge.
+  @@index([marketId, latestAt])
+  @@map("marketing_mail_slots")
+  @@schema("notifications")
+}
+
 /// One delivered seller order whose buyer may get the "How was your order?" email (reviews v2
 /// phase 5): written when ordering reports the delivery, while the Market's review request mail is
 /// on. The job sends stage 1 about 2 days after `deliveredAt` and stage 2 about 7 days after; each

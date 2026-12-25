@@ -257,11 +257,18 @@ function PlacedConfirmation({
           </PageTitle>
           <p>
             {!confirmed
-              ? t(state === 'slow' ? 'confirming-slow' : 'confirming-body', {
-                  has,
-                  reference: shownReference,
-                  total,
-                })
+              ? t(
+                  state === 'slow'
+                    ? 'confirming-slow'
+                    : order.credit?.card.amount === 0
+                      ? 'confirming-body-credit'
+                      : 'confirming-body',
+                  {
+                    has,
+                    reference: shownReference,
+                    total,
+                  },
+                )
               : order.discountCode && codeDiscount.amount > 0
                 ? t(isCouponReference(order.discountCode) ? 'placed-coupon' : 'placed-discount', {
                     has,
@@ -318,7 +325,11 @@ function PlacedConfirmation({
         ))}
         <div className="cs">
           <h2>{confirmed ? t('paid-summary') : t('order-summary')}</h2>
-          <SummaryTotals view={order.view} discountCode={order.discountCode} />
+          <SummaryTotals
+            view={order.view}
+            discountCode={order.discountCode}
+            credit={order.credit}
+          />
         </div>
         {order.view.groups.every((g) => g.delivery?.method === 'pickup') ? null : (
           <div className="dord">

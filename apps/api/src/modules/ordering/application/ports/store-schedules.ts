@@ -14,6 +14,12 @@ export interface StoreSchedules {
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<ReadonlyMap<Id<'Seller'>, StoreHoursAnswer> | null>;
+
+  /** Which of these stores {@link hoursOf} cannot answer for now: all of them when the read fails. */
+  unreadableOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>>;
 }
 
 export const STORE_SCHEDULES = Symbol('ORDERING_STORE_SCHEDULES');

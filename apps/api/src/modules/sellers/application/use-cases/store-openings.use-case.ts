@@ -1,7 +1,7 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal, type CallContext, type Id, type Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { storeOpeningAt, type StoreOpening } from '../../domain/store-opening';
+import type { LaterOrderMethodsReader } from '../ports/later-order-methods';
 import { guarded } from '../store-settings/order-alerts';
 import {
   storeSchedulesFor,
@@ -18,8 +18,25 @@ export interface StoreOpenings {
   readonly enabled: boolean;
   readonly asOf: Temporal.Instant;
   /** The stores whose hours are known, in the order asked; any other id is simply absent. */
-  readonly stores: readonly (StoreOpening & { readonly sellerId: Id<'Seller'> })[];
+  readonly stores: readonly PublicStoreOpening[];
 }
+
+export interface PublicStoreOpening extends StoreOpening {
+  readonly sellerId: Id<'Seller'>;
+  /**
+   * A paused store or one closed for days: whether a buyer can still order for after it opens
+   * again, by Pickup or a Scheduled delivery. Null: any other store, or not known now.
+   */
+  readonly takesOrdersForLater: boolean | null;
+}
+
+export interface StoreOpeningsDependencies extends StoreSchedulesDependencies {
+  readonly laterMethods: LaterOrderMethodsReader;
+}
+
+/** Took itself off for now: the only stores a page says "order for later" of. */
+const awaits = ({ openNow, status }: StoreOpening): boolean =>
+  !openNow && (status === 'paused' || status === 'closed');
 
 /**
  * When stores are open, for the buyer site (seller panel upgrade 1.6): the store page, the cart,
@@ -37,7 +54,7 @@ export class StoreOpeningsRead extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: StoreSchedulesDependencies,
+    private readonly deps: StoreOpeningsDependencies,
   ) {
     super(gate);
   }
@@ -60,16 +77,43 @@ export class StoreOpeningsRead extends UseCase<
         if (!market.enabled) return ok({ enabled: false, asOf, stores: [] });
         const schedules = await storeSchedulesFor(this.deps, context, input);
         if (!schedules.ok) return schedules;
-        return ok({
-          enabled: true,
-          asOf,
-          stores: [...schedules.value].flatMap(([sellerId, answer]) =>
-            answer.kind === 'schedule'
-              ? [{ sellerId, ...storeOpeningAt(answer.schedule, asOf) }]
-              : [],
-          ),
-        });
+        const stores = [...schedules.value].flatMap(([sellerId, answer]) =>
+          answer.kind === 'schedule'
+            ? [{ sellerId, ...storeOpeningAt(answer.schedule, asOf) }]
+            : [],
+        );
+        return ok({ enabled: true, asOf, stores: await this.withLater(context, asOf, stores) });
       },
     );
+  }
+
+  /** Asks for the delivery methods only when a store in the answer is paused or closed for days. */
+  private async withLater(
+    context: CallContext,
+    asOf: Temporal.Instant,
+    stores: readonly Omit<PublicStoreOpening, 'takesOrdersForLater'>[],
+  ): Promise<readonly PublicStoreOpening[]> {
+    const waiting = stores.filter(awaits).map(({ sellerId }) => sellerId);
+    const methods =
+      waiting.length === 0
+        ? null
+        : await guarded(context, 'sellers.store-openings.later-failed', async () =>
+            ok(await this.deps.laterMethods.of(context, waiting)),
+          );
+    return stores.map((store) => {
+      const offered = methods?.ok ? methods.value?.get(store.sellerId) : undefined;
+      if (!awaits(store) || offered === undefined) return { ...store, takesOrdersForLater: null };
+      const { opensAt, zone } = store;
+      const days = offered.scheduledDaysAhead;
+      const dayOf = (at: Temporal.Instant) => at.toZonedDateTimeISO(zone).toPlainDate();
+      return {
+        ...store,
+        takesOrdersForLater:
+          opensAt !== null &&
+          (offered.pickup ||
+            (days !== null &&
+              Temporal.PlainDate.compare(dayOf(opensAt), dayOf(asOf).add({ days })) <= 0)),
+      };
+    });
   }
 }

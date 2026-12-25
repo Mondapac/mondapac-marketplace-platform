@@ -23,6 +23,7 @@ import {
   removeOne,
   type Cart,
   type CartView,
+  type CreditSplit,
 } from '../cart/cart.ts';
 import {
   EMPTY_LIVE_CART,
@@ -73,6 +74,8 @@ export interface PlacedOrder {
   readonly discountCode: string | null;
   /** The buyer's note to each seller, by seller id. */
   readonly notes: Readonly<Record<string, string>>;
+  /** What store credit paid and what the card pays; null without store credit. */
+  readonly credit: CreditSplit | null;
 }
 
 const NO_DEPARTMENTS: Departments = {};

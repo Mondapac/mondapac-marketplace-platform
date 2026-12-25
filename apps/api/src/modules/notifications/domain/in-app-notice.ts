@@ -315,6 +315,15 @@ export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 
 /**
+ * The automatic cancels of unanswered orders stand still because sellers cannot answer: a store's
+ * opening hours, or the Market's order acceptance rules, cannot be read. At most one a day per store
+ * and one per Market for the rules. The seller id and the cause only.
+ */
+export const ADMIN_CANCELS_HELD = 'admin.cancels-held';
+/** ordering's causes; in-app-notice-use-cases.spec checks they match ordering's event. */
+export const CANCELS_HELD_CAUSE_CODES = ['store-hours', 'acceptance-rules'] as const;
+
+/**
  * The store credit of an order waits for a person (marketing 3.1b): the credit part of a refund
  * was refused or not answered for long, or a payment with credit could not be finished.
  */
@@ -492,6 +501,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
+  | typeof ADMIN_CANCELS_HELD
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
@@ -515,6 +525,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_CANCELS_HELD,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
@@ -670,6 +681,7 @@ const PARAM_SHAPES: Readonly<
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
+  [ADMIN_CANCELS_HELD]: { ids: ['sellerId'], enums: { cause: CANCELS_HELD_CAUSE_CODES } },
   [ADMIN_ORDER_CREDIT_STUCK]: { ids: ['orderId'], enums: { step: ORDER_CREDIT_STEP_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],

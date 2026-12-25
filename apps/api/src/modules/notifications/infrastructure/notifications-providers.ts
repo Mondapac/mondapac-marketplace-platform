@@ -21,6 +21,10 @@ import {
   type ReviewRequestRepository,
 } from '../application/ports/review-request.repository';
 import {
+  MARKETING_MAIL_SLOT_REPOSITORY,
+  type MarketingMailSlotRepository,
+} from '../application/ports/marketing-mail-slot.repository';
+import {
   IN_APP_NOTICE_REPOSITORY,
   type InAppNoticeRepository,
 } from '../application/ports/in-app-notice.repository';
@@ -59,6 +63,7 @@ import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
 import { PrismaInAppNoticeRepository } from './prisma-in-app-notice.repository';
+import { PrismaMarketingMailSlotRepository } from './prisma-marketing-mail-slot.repository';
 import { PrismaReviewRequestRepository } from './prisma-review-request.repository';
 import { PrismaOfferQueueBacklogRepository } from './prisma-offer-queue-backlog.repository';
 import { PrismaSupportContactRepository } from './prisma-support-contact.repository';
@@ -82,6 +87,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CartReminderRepository =>
       new PrismaCartReminderRepository(prisma),
+  },
+  {
+    provide: MARKETING_MAIL_SLOT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketingMailSlotRepository =>
+      new PrismaMarketingMailSlotRepository(prisma),
   },
   {
     provide: REVIEW_REQUEST_REPOSITORY,

@@ -71,6 +71,7 @@ import { SetCampaignContent } from './application/use-cases/set-campaign-content
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
+import { ViewCampaignForReport } from './application/use-cases/view-campaign-for-report.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -102,6 +103,7 @@ import { checkSellerReferralsJob } from './presentation/jobs/check-seller-referr
 import { SellerReferralCodeController } from './presentation/seller-referral-code.controller';
 import { SellerReferralsController } from './presentation/seller-referrals.controller';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
+import { MARKETING_REPORT_FACADE } from './contracts/marketing-report.facade';
 import type { SourceDependencies } from './application/source-flow';
 import {
   MARKETING_SOURCES_FACADE,
@@ -119,6 +121,7 @@ import { AdminMarketingCalendarController } from './presentation/admin-marketing
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 import { MarketingOrderSourceFacadeImplementation } from './presentation/marketing-order-source.facade';
+import { MarketingReportFacadeImplementation } from './presentation/marketing-report.facade';
 import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
 import { moveAccountSourcesJob } from './presentation/jobs/move-account-sources.job';
 
@@ -216,6 +219,7 @@ function sourceUseCaseProvider<U>(
  * Market switches it on, storefront shows those popups, slides and showcases to buyers only while a
  * planned campaign that holds them runs.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
+ * Reporting asks it which orders and promotions are a campaign's, for the report (PR 4.4).
  *
  * It also owns who brought each buyer account and each shop (PR 3.2; ADR-0065). `customers` and
  * `promotions`, which it imports, claim a source through the registry it joins at start. A shop
@@ -266,6 +270,7 @@ function sourceUseCaseProvider<U>(
       DeleteCampaign,
       SetCampaignPromotions,
       ViewCampaignLinks,
+      ViewCampaignForReport,
       CreateCampaignLink,
       EditCampaignLink,
       RemoveCampaignLink,
@@ -292,6 +297,11 @@ function sourceUseCaseProvider<U>(
       inject: [RecordOrderSource],
       useFactory: (record: RecordOrderSource) =>
         new MarketingOrderSourceFacadeImplementation(record),
+    },
+    {
+      provide: MARKETING_REPORT_FACADE,
+      inject: [ViewCampaignForReport],
+      useFactory: (view: ViewCampaignForReport) => new MarketingReportFacadeImplementation(view),
     },
     {
       provide: CheckCampaignBudgets,
@@ -365,7 +375,12 @@ function sourceUseCaseProvider<U>(
     },
   ],
   // REFERRAL_BANK_ACCOUNTS is for the binding module of the same folder only.
-  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_SOURCES_FACADE, REFERRAL_BANK_ACCOUNTS],
+  exports: [
+    MARKETING_ORDER_SOURCE_FACADE,
+    MARKETING_REPORT_FACADE,
+    MARKETING_SOURCES_FACADE,
+    REFERRAL_BANK_ACCOUNTS,
+  ],
 })
 export class MarketingModule implements OnModuleInit {
   constructor(

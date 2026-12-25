@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Temporal, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -90,24 +91,40 @@ const storedOf = (row: HoursRow): StoredStoreHours => ({
 
 /** {@link StoreHoursRepository} on `sellers.store_hours` and the three tables under it. */
 export class PrismaStoreHoursRepository implements StoreHoursRepository {
+  readonly #logger = new Logger('StoreHoursRepository');
+
   constructor(private readonly prisma: PrismaService) {}
 
   async findMany(
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
     from: Temporal.PlainDate,
-  ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours>> {
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours | 'unreadable'>> {
     if (sellerIds.length > MAX_IDS) throw new RangeError('storeHours.findMany: at most 100 ids');
     // One read is several statements, so a save that commits between them can show a special day of
-    // the old hours without its periods. That day must never pass for a closed one: read again.
-    for (let attempt = 1; attempt <= READ_ATTEMPTS; attempt += 1) {
-      const rows = await this.readRows(market, sellerIds, from);
-      const torn = rows.some((row) =>
-        row.specialDays.some((day) => day.closed !== (day.periods.length === 0)),
-      );
-      if (!torn) return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, storedOf(row)]));
+    // the old hours without its periods. That day must never pass for a closed one: read those
+    // stores again. One that still does not agree is damaged, and says so for itself alone.
+    const found = new Map<Id<'Seller'>, StoredStoreHours | 'unreadable'>();
+    let asked = sellerIds;
+    for (let attempt = 1; attempt <= READ_ATTEMPTS && asked.length > 0; attempt += 1) {
+      const torn: Id<'Seller'>[] = [];
+      for (const row of await this.readRows(market, asked, from)) {
+        const sellerId = row.sellerId as Id<'Seller'>;
+        const agrees = row.specialDays.every((day) => day.closed === (day.periods.length === 0));
+        if (agrees) found.set(sellerId, storedOf(row));
+        else torn.push(sellerId);
+      }
+      asked = torn;
     }
-    throw new Error('storeHours.findMany: the special days and their periods do not agree');
+    for (const sellerId of asked) {
+      found.set(sellerId, 'unreadable');
+      this.#logger.error({
+        msg: 'sellers.store-hours.damaged',
+        marketId: market.marketId,
+        sellerId,
+      });
+    }
+    return found;
   }
 
   private readRows(

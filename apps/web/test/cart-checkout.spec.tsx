@@ -427,6 +427,7 @@ describe('checkout', () => {
     expect(payOrder).toHaveBeenCalledWith({
       method: 'card',
       confirmationToken: null,
+      credit: null,
       address: { kind: 'saved', id: 'home' },
       lines: { brisket: 1, sourdough: 1 },
       delivery: {
