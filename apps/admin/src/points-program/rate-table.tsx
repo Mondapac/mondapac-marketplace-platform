@@ -52,6 +52,46 @@ export function RateTable({
     body.current?.querySelector<HTMLElement>('tr:last-child input')?.focus();
     setAdded(false);
   }, [added]);
+  /** A range was removed: the button that adds one takes the focus, once it can. */
+  const [removed, setRemoved] = useState(false);
+  useEffect(() => {
+    if (!removed) return;
+    adder.current?.focus();
+    setRemoved(false);
+  }, [removed]);
+  /** For what runs later than the render that asked for it. */
+  const latest = useRef({ ranges, onChange });
+  useEffect(() => {
+    latest.current = { ranges, onChange };
+  });
+  const pressed = useRef(false);
+  /** Never between the press and the release of a click: the row under the pointer would move away. */
+  const sortRows = () => {
+    const sort = () => {
+      const { ranges: now, onChange: put } = latest.current;
+      const sorted = inOrder(now, currency);
+      if (sorted !== now) put(sorted, 'rates');
+    };
+    if (pressed.current) {
+      window.addEventListener('pointerup', () => setTimeout(sort, 0), { once: true });
+    } else sort();
+  };
+  useEffect(() => {
+    const press = () => {
+      pressed.current = true;
+    };
+    const release = () => {
+      pressed.current = false;
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    };
+  }, []);
   // Two clubs can have a plan of the same name.
   const twice = (plan: PlanColumn) => plans.some((one) => one !== plan && one.name === plan.name);
   const columns = [
@@ -111,9 +151,7 @@ export function RateTable({
                   className={CARD_TABLE.row}
                   // Only once the row is left: its fields never move while someone types in it.
                   onBlur={(event) => {
-                    if (event.currentTarget.contains(event.relatedTarget)) return;
-                    const sorted = inOrder(ranges, currency);
-                    if (sorted !== ranges) onChange(sorted, 'rates');
+                    if (!event.currentTarget.contains(event.relatedTarget)) sortRows();
                   }}
                 >
                   <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
@@ -207,11 +245,12 @@ export function RateTable({
                             confirmLabel: t('remove-yes'),
                             cancelLabel: t('remove-no'),
                             onConfirm: () => {
+                              // The rows may have been put in order since the question was asked.
                               onChange(
-                                ranges.filter((one) => one !== range),
+                                latest.current.ranges.filter(({ key }) => key !== range.key),
                                 'rates',
                               );
-                              adder.current?.focus();
+                              setRemoved(true);
                             },
                           })
                         }

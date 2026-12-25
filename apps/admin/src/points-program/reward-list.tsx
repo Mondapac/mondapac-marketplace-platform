@@ -2,7 +2,7 @@
 
 import { Button, Card, CARD_TABLE, EmptyState, IconButton, Switch, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   leastPoints,
   MAX_REWARDS,
@@ -34,6 +34,13 @@ export function RewardList({
   const textOf = useProblemText(program);
   const confirm = useConfirm();
   const adder = useRef<HTMLButtonElement>(null);
+  /** The list grew or shrank: its button takes the focus, also when it moved to or from the empty state. */
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (!changed) return;
+    adder.current?.focus();
+    setChanged(false);
+  }, [changed]);
   /** Taking it off is a loss only when buyers have it now. */
   const isOffered = ({ id }: Reward) =>
     id !== null && program.current?.rewards.some((one) => one.id === id && one.on) === true;
@@ -153,7 +160,7 @@ export function RewardList({
                             cancelLabel: t('remove-no'),
                             onConfirm: () => {
                               onChange(items.filter((one) => one !== item));
-                              adder.current?.focus();
+                              setChanged(true);
                             },
                           })
                         }
@@ -181,8 +188,10 @@ export function RewardList({
           onClose={() => setEditing(null)}
           onDone={(reward) => {
             const item = items[edited];
-            if (item === undefined) onChange([...items, { key: nextKey(items), reward }]);
-            else put(item, reward);
+            if (item === undefined) {
+              onChange([...items, { key: nextKey(items), reward }]);
+              setChanged(true);
+            } else put(item, reward);
             setEditing(null);
           }}
         />

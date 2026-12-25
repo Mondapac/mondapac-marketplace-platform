@@ -286,8 +286,14 @@ function ProgramEditor({
 
   // After a review that failed, the first wrong field takes the focus.
   useEffect(() => {
-    if (attempts > 0)
-      body.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-wrong]')?.focus();
+    if (attempts === 0) return;
+    // After the closing dialog has given the focus back, which waits for the same kind of task.
+    const timer = setTimeout(
+      () =>
+        body.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-wrong]')?.focus(),
+      0,
+    );
+    return () => clearTimeout(timer);
   }, [attempts]);
 
   const api = { ...found, ...refused };
@@ -423,7 +429,20 @@ function ProgramEditor({
               stale={state.kind === 'loading'}
               words={words}
               errorOf={errorOf}
-              onChange={(ranges, ...paths) => change({ ranges }, 'rates', ...paths)}
+              onChange={(ranges, ...paths) => {
+                change({ ranges }, 'rates', ...paths);
+                // A later range can get the key of one that was removed, but not its marks.
+                const keys = ranges.map(({ key }) => `range ${key}.`);
+                setTouched(
+                  (now) =>
+                    new Set(
+                      [...now].filter(
+                        (place) =>
+                          !place.startsWith('range ') || keys.some((key) => place.startsWith(key)),
+                      ),
+                    ),
+                );
+              }}
               onTouched={touch}
             />
             <div className="grid items-start gap-4 lg:grid-cols-2">

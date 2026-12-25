@@ -152,6 +152,34 @@ describe('the points program', () => {
     await waitFor(() => expect(amounts().map(({ value }) => value)).toEqual(['80', '150']));
   });
 
+  it('keeps the rows in place until a click has ended', async () => {
+    page();
+    press('Add an amount range');
+    type('Orders from (AUD)', '150');
+    press('Add an amount range');
+    const amounts = () => screen.getAllByLabelText<HTMLInputElement>('Orders from (AUD)');
+    fireEvent.change(amounts()[1]!, { target: { value: '80' } });
+    fireEvent.pointerDown(document.body);
+    fireEvent.blur(amounts()[1]!);
+    expect(amounts().map(({ value }) => value)).toEqual(['150', '80']);
+    fireEvent.pointerUp(document.body);
+    await waitFor(() => expect(amounts().map(({ value }) => value)).toEqual(['80', '150']));
+  });
+
+  it('gives a new range none of the marks of a removed one', async () => {
+    page();
+    press('Add an amount range');
+    press('Review and publish');
+    press('Remove New range');
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove range' }));
+    await waitFor(() => expect(screen.queryByLabelText('Orders from (AUD)')).toBeNull());
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add an amount range' }),
+    );
+    press('Add an amount range');
+    expect(screen.queryByText('Enter an amount like 25.00.')).toBeNull();
+  });
+
   it('marks no new range for the mistakes of another', () => {
     page();
     press('Add an amount range');
@@ -166,6 +194,21 @@ describe('the points program', () => {
     type('Gold, Any amount', '3');
     expect(screen.getByRole('button', { name: 'Review and publish' })).toBeTruthy();
     type('Gold, Any amount', '');
+    expect(screen.queryByRole('button', { name: 'Review and publish' })).toBeNull();
+  });
+
+  it('has nothing to save after a rate was cleared and typed again', () => {
+    const silver = { id: GOLD.replace(/1$/, '3'), name: 'Silver', programName: 'Club' };
+    page({
+      plans: [...PROGRAM.plans, { ...silver, published: true }],
+      current: {
+        ...VERSION,
+        rates: [{ ...VERSION.rates[0]!, plans: { [GOLD]: 200, [silver.id]: 150 } }],
+      },
+    });
+    type('Gold, Any amount', '');
+    expect(screen.getByRole('button', { name: 'Review and publish' })).toBeTruthy();
+    type('Gold, Any amount', '2');
     expect(screen.queryByRole('button', { name: 'Review and publish' })).toBeNull();
   });
 

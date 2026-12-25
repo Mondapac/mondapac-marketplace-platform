@@ -191,7 +191,16 @@ export const withoutProblems = (problems: Problems, part: string): Problems =>
   );
 
 export const isSameForm = (left: PointsForm, right: PointsForm): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+  JSON.stringify(inPlanOrder(left)) === JSON.stringify(inPlanOrder(right));
+
+/** A rate that was cleared and typed again is at the end of its row's plans. */
+const inPlanOrder = (form: PointsForm): PointsForm => ({
+  ...form,
+  ranges: form.ranges.map((range) => ({
+    ...range,
+    plans: Object.fromEntries(Object.entries(range.plans).toSorted(([a], [b]) => (a < b ? -1 : 1))),
+  })),
+});
 
 /** One reward as its dialog holds it. */
 export interface RewardForm {
