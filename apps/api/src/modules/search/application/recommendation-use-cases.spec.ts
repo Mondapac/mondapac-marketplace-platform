@@ -25,6 +25,7 @@ import { ListRecentlyViewedGuest } from './use-cases/list-recently-viewed-guest.
 import { ListRecentlyViewed } from './use-cases/list-recently-viewed.use-case';
 import { itemOf, RANKED_DEPTH } from './use-cases/list-bestsellers.use-case';
 import { StubCardFacts } from './testing/stub-card-facts';
+import { NO_WAS_PRICE, StubSalePrices } from './testing/stub-sale-prices';
 
 // "For you" and "recently viewed" in memory on both Market fixtures (personalization 1d-1): the
 // views come from engagement's facade (empty under Global Privacy Control, with the switch off or
@@ -176,6 +177,8 @@ describe.each([['AU'], ['ZZ']] as const)('personal shelves in market %s', (code)
     images = new StubImages();
     deps = {
       cards: new StubCardFacts(),
+      sales: new StubSalePrices(),
+      wasPrice: NO_WAS_PRICE,
       unitOfWork: new FakeUnitOfWork(),
       reader: { search: () => Promise.resolve([]) },
       shelves,

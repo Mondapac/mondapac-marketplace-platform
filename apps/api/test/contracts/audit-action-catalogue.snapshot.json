@@ -4259,6 +4259,8 @@
     "after": {
       "batchId": "id",
       "count": "integer",
+      "maxUses": "integer",
+      "maxUsesPerAccount": "integer",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)"
     }
@@ -4811,6 +4813,17 @@
     "after": {
       "on": "boolean",
       "stepUpVerifiedAt": "optional(instant)"
+    }
+  },
+  {
+    "action": "sellers.pickup-address.read-by-buyer",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "sellerOrderId": "id"
     }
   },
   {

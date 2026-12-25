@@ -817,6 +817,23 @@
         "46aafca5144a",
         "نتوانستیم کد جدید بگیریم. کمی بعد دوباره تلاش کنید."
       ],
+      ["account.order.pickup-address.title", "66596d67299a", "تحویل حضوری از {seller}"],
+      [
+        "account.order.pickup-address.wait",
+        "9d008fc2e957",
+        "پیش از رفتن، منتظر ایمیل «آماده‌ی تحویل» بمانید."
+      ],
+      ["account.order.pickup-address.directions", "46bfe9d07893", "مسیریابی"],
+      [
+        "account.order.pickup-address.directions-new-tab",
+        "75bd900e3088",
+        "(Google Maps را در زبانه‌ی تازه باز می‌کند)"
+      ],
+      [
+        "account.order.pickup-address.unavailable",
+        "152973bfefcb",
+        "الان نمی‌توانیم نشانی تحویل حضوری را نشان دهیم. کمی بعد صفحه را دوباره بارگیری کنید."
+      ],
       ["account.order.unnamed-item", "857964d1c058", "این کالا دیگر عرضه نمی‌شود"],
       ["account.order.unnamed-seller", "01498fa31d5a", "فروشنده"],
       [
@@ -4814,6 +4831,23 @@
         "account.order.pickup.renew-failed",
         "46aafca5144a",
         "تعذّر الحصول على رمز جديد. حاول مرة أخرى بعد قليل."
+      ],
+      ["account.order.pickup-address.title", "66596d67299a", "الاستلام من {seller}"],
+      [
+        "account.order.pickup-address.wait",
+        "9d008fc2e957",
+        "انتظر رسالة «جاهز للاستلام» قبل أن تذهب."
+      ],
+      ["account.order.pickup-address.directions", "46bfe9d07893", "الاتجاهات"],
+      [
+        "account.order.pickup-address.directions-new-tab",
+        "75bd900e3088",
+        "(يفتح خرائط Google في علامة تبويب جديدة)"
+      ],
+      [
+        "account.order.pickup-address.unavailable",
+        "152973bfefcb",
+        "لا يمكننا عرض عنوان الاستلام الآن. أعد تحميل الصفحة بعد قليل."
       ],
       ["account.order.unnamed-item", "857964d1c058", "لم يعد هذا المنتج معروضًا"],
       ["account.order.unnamed-seller", "01498fa31d5a", "البائع"],

@@ -811,9 +811,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(calls).toEqual([
         { name: 'generate-codes', input: { promotionId: PROMOTION, count: 2 } },
       ]);
+      await call('admin', 'post', URL, admin(), { count: 2, maxUses: 5, maxUsesPerAccount: 2 });
+      expect(calls[1]).toEqual({
+        name: 'generate-codes',
+        input: { promotionId: PROMOTION, count: 2, maxUses: 5, maxUsesPerAccount: 2 },
+      });
     });
 
-    it('needs an admin session with CSRF, a JSON body of count only, and passes the use case’s refusals on', async () => {
+    it('needs an admin session with CSRF, a JSON body of the count and the limits only, and passes the use case’s refusals on', async () => {
       await boot();
       const session = admin();
       expect(
@@ -857,16 +862,19 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
 
     it('reads the counts of a promotion’s codes, never a code', async () => {
       await boot();
-      next = ok({ promotionId: PROMOTION, total: 10, used: 2, maxPerPromotion: 1000 });
-      const response = await call('admin', 'get', URL, admin());
-      expect(response.status).toBe(200);
-      expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.body).toEqual({
+      const summary = {
         promotionId: PROMOTION,
         total: 10,
         used: 2,
+        uses: 7,
+        maxUses: 50,
         maxPerPromotion: 1000,
-      });
+      };
+      next = ok(summary);
+      const response = await call('admin', 'get', URL, admin());
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual(summary);
       expect(calls).toEqual([{ name: 'code-summary', input: { promotionId: PROMOTION } }]);
     });
   });

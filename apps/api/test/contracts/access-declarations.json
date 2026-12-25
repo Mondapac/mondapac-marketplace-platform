@@ -1052,6 +1052,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "ordering.view-pickup-addresses",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "ordering.waiting-order-counts", "rule": "system" },
   { "name": "payments.abandon-transfer", "rule": "system" },
   { "name": "payments.apply-stripe-events", "rule": "system" },
@@ -1105,6 +1110,7 @@
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
+  { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
   { "name": "promotions.list-store-offers", "rule": "anonymous" },
   { "name": "promotions.qualify-referral-on-delivery", "rule": "system" },
@@ -1125,6 +1131,7 @@
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
+  { "name": "promotions.view-automatic-discount", "rule": "anonymous" },
   { "name": "promotions.view-free-shipping-threshold", "rule": "anonymous" },
   {
     "name": "promotions.view-my-referral",
@@ -1273,6 +1280,11 @@
   { "name": "sellers.backfill-seller-files", "rule": "system" },
   { "name": "sellers.blog-access", "rule": "anonymous" },
   { "name": "sellers.blog-access-system", "rule": "system" },
+  {
+    "name": "sellers.buyer-pickup-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "sellers.carrier-pickup", "rule": "system" },
   { "name": "sellers.close-decision", "rule": "system" },
   { "name": "sellers.create-seller-file", "rule": "system" },

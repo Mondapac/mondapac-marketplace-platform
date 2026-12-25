@@ -46,6 +46,7 @@ import {
   SyncOfferDocuments,
 } from './use-cases/sync-offer-documents.use-case';
 import { StubCardFacts } from './testing/stub-card-facts';
+import { NO_WAS_PRICE, StubSalePrices } from './testing/stub-sale-prices';
 
 // The three search use cases in memory on both Market fixtures (AU: english, en; ZZ: simple,
 // ja): the index follows catalog, a rebuild repairs it, a query is checked against catalog and
@@ -517,6 +518,7 @@ describe.each([
   let zeroResults: MemoryZeroResultLog;
   let deps: SearchDependencies;
   let cards: StubCardFacts;
+  let sales: StubSalePrices;
   // The cultures catalog's facade answers per Offer (multi-culture package 3a); `down` fails it.
   const cultureSource = {
     codes: new Map<Id<'Offer'>, readonly string[]>(),
@@ -580,8 +582,11 @@ describe.each([
     dietSource.down = false;
     dietSource.asked = [];
     cards = new StubCardFacts();
+    sales = new StubSalePrices();
     deps = {
       cards,
+      sales,
+      wasPrice: NO_WAS_PRICE,
       unitOfWork: new FakeUnitOfWork(),
       documents,
       storeDocuments: storeRows,
@@ -1456,6 +1461,7 @@ describe.each([
               variantId: null,
               cartVariantId: null,
               price: null,
+              sale: null,
               sellerName: null,
               badges: [],
               onlyLeft: null,
@@ -1472,6 +1478,7 @@ describe.each([
               variantId: null,
               cartVariantId: null,
               price: null,
+              sale: null,
               sellerName: null,
               badges: [],
               onlyLeft: null,
@@ -2073,6 +2080,23 @@ describe.each([
           price: money(3500n),
         },
       ]);
+    });
+
+    it('shows the sale of the matching units, and keeps the price filter on the price', async () => {
+      await indexRice();
+      sales.set({ offerId: offer(1), variantId: V3 }, money(300n));
+      reader.hits = [hit(1)];
+      const all = await search({ category: CATEGORY });
+      expect(all.ok && all.value.items[0]).toMatchObject({
+        price: { from: money(500n), varies: true },
+        sale: { from: money(300n), varies: true, was: null, endsAt: null },
+      });
+      expect(sales.asked).toMatchObject([
+        { actor: 'anonymous', units: [{ variantId: V1 }, { variantId: V3 }] },
+      ]);
+      expect(JSON.stringify(Object.keys((all.ok && all.value.items[0]) || {}))).not.toContain(
+        'pricedUnits',
+      );
     });
 
     it('a unit stock or price did not answer is out of stock and unpriced', async () => {

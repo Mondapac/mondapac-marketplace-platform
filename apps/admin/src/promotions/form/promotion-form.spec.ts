@@ -188,6 +188,21 @@ describe('the body', () => {
     }
   });
 
+  it.each(['CART_CODE', 'BATCH_CODE'] as const)(
+    'keeps a %s for one customer group with that group, edited or copied',
+    (type) => {
+      const segment = {
+        kind: 'MANUAL_GROUP',
+        minDaysSinceLastOrder: null,
+        groupId: id(9),
+      } as const;
+      const promotion = saved({ type, segment });
+      const kept = { segment: { kind: 'MANUAL_GROUP', groupId: id(9) } };
+      expect(requestOf(formOf(promotion, AU), AU, promotion)).toMatchObject(kept);
+      expect(requestOf(duplicateOf(promotion, AU, NOW, 'Copy'), AU, null)).toMatchObject(kept);
+    },
+  );
+
   it('gives a saved promotion back unchanged when nothing was edited', () => {
     const promotion = saved({ specialCampaign: true });
     const body = requestOf(formOf(promotion, AU), AU, promotion);

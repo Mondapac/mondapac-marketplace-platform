@@ -1,4 +1,6 @@
 import type { CardFactSource } from './card-facts';
+import type { SalePrices } from './ports/sale-prices';
+import type { WasPriceCheck } from './ports/was-price-check';
 import type { OfferCultureSource } from './ports/offer-cultures';
 import type { OfferDietSource } from './ports/offer-diet-facts';
 import type { FoodFilterSource } from './ports/food-filters';
@@ -67,4 +69,8 @@ export interface SearchDependencies {
   readonly zeroResults: ZeroResultLog;
   /** The seller name, seals and low stock a result card shows (product page sources). */
   readonly cards: CardFactSource;
+  /** The sale prices of the units a result is priced from (promotions; marketing plan PR 2.5). */
+  readonly sales: SalePrices;
+  /** Whether the price before a sale may be struck through (promotions). */
+  readonly wasPrice: WasPriceCheck;
 }

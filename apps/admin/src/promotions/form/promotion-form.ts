@@ -420,7 +420,8 @@ export function requestOf(
     ...goodsOf(form),
     sellerIds: form.sellerIds,
     ...(hasZones(form) ? { zones: form.zones } : {}),
-    ...(type === 'CUSTOMER_GROUP' ? { segment } : {}),
+    // A code for the members of one group is made outside this form: an edit or a copy keeps it theirs.
+    ...(type === 'CUSTOMER_GROUP' || (isCode(type) && form.groupId !== '') ? { segment } : {}),
     ...(type === 'FLASH_SALE'
       ? {
           flash: { unitLimit: count(form.unitLimit), timeZone: zone },

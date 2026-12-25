@@ -16,6 +16,7 @@ import type {
   CustomerFacts,
 } from '../domain/calculation/types';
 import {
+  CODE_TYPES,
   isCreditType,
   layerOf,
   normaliseCode,
@@ -54,7 +55,7 @@ const MAX_SHIPPING = 50;
 export interface PromotionExtras {
   /** The units a limited promotion (flash sale) may still discount; absent for no limit. */
   readonly unitLimit?: number;
-  /** The entered single-use code this promotion answers to, and whether it was redeemed already. */
+  /** The entered generated code this promotion answers to, and whether no use of it is left. */
   readonly code?: string;
   readonly codeUsed?: boolean;
   /** Which categories, brands and collections the products of the cart are in. */
@@ -67,11 +68,15 @@ export const isDiscount = (record: PromotionRecord): record is DiscountRecord =>
   !isCreditType(record.type);
 
 /**
- * Who a customer-group or store-follower promotion is for. A row without the terms its type needs
- * has no audience here and is left out of the quote by the caller.
+ * Who a customer-group or store-follower promotion, or a code for one group, is for. A row without
+ * the terms it needs has no audience here and is left out of the quote by the caller.
  */
 export function audienceOf(record: PromotionRecord): Audience | null {
   if (record.type === 'STORE_FOLLOWER') return { kind: 'STORE_FOLLOWER' };
+  if (CODE_TYPES.includes(record.type)) {
+    const groupId = manualGroupOf(record);
+    return groupId === null ? null : { kind: 'MANUAL_GROUP', groupId };
+  }
   if (record.type !== 'CUSTOMER_GROUP') return null;
   if (record.segmentKind === 'RETURNING_CUSTOMER' && record.segmentMinDays !== null) {
     return { kind: 'RETURNING_CUSTOMER', minDaysSinceLastOrder: record.segmentMinDays };
@@ -88,6 +93,19 @@ export function audienceOf(record: PromotionRecord): Audience | null {
   }
   return null;
 }
+
+/** The manual group a customer-group discount or a code is for; null when it is for no such group. */
+const manualGroupOf = (record: PromotionRecord): string | null =>
+  (record.type === 'CUSTOMER_GROUP' || CODE_TYPES.includes(record.type)) &&
+  record.segmentKind === 'MANUAL_GROUP'
+    ? record.segmentGroupId
+    : null;
+
+/** Whether the promotion is for some customers only, so that it is for nobody without an audience. */
+const needsAudience = (record: PromotionRecord): boolean =>
+  record.type === 'CUSTOMER_GROUP' ||
+  record.type === 'STORE_FOLLOWER' ||
+  (CODE_TYPES.includes(record.type) && record.segmentKind !== null);
 
 /** The plain input of a promotion for the pure calculation (a stored promotion with its facts). */
 export function calculationPromotionOf(
@@ -117,7 +135,7 @@ export function calculationPromotionOf(
     platformShareBps: platformShareBps(record.funding, record.platformSplitBps),
     sellerId: record.ownerSellerId,
     combinable: record.combinable,
-    // A single-use code is the one the customer entered, found among the generated codes.
+    // A generated code is the one the customer entered, found among the generated codes.
     code: extra.code ?? record.code,
     codeUsed: extra.codeUsed ?? false,
     specialCampaign: record.specialCampaign,
@@ -199,7 +217,7 @@ export function promotionsForCart(args: {
   readonly testMode: boolean;
   /** Units a flash sale may still sell, per promotion; a flash sale not in the map is left out. */
   readonly flashRemaining?: ReadonlyMap<Id<'Promotion'>, number>;
-  /** The generated single-use code the customer entered, if it exists. */
+  /** The generated code the customer entered, if it exists; used: no use is left for them. */
   readonly batch?: {
     readonly promotionId: Id<'Promotion'>;
     readonly code: string;
@@ -232,14 +250,11 @@ export function promotionsForCart(args: {
     if (record.type === 'BUY_X_GET_Y' && (record.buyQty === null || record.getQty === null))
       continue;
     if (record.type === 'MULTI_BUY' && record.groupQty === null) continue;
-    if (
-      (record.type === 'CUSTOMER_GROUP' || record.type === 'STORE_FOLLOWER') &&
-      audienceOf(record) === null
-    ) {
+    if (needsAudience(record) && audienceOf(record) === null) {
       continue;
     }
-    // One code per order: when the entered text is a generated single-use code, a public code
-    // with the same text is not a candidate, so the single-use code is the one that counts.
+    // One code per order: when the entered text is a generated code, a public code with the same
+    // text is not a candidate, so the generated code is the one that counts.
     if (
       record.type !== 'BATCH_CODE' &&
       record.code !== null &&
@@ -403,15 +418,7 @@ async function customerFactsOf(
     (record) => record.type === 'CUSTOMER_GROUP' && record.segmentKind === 'SELLER_EXCLUSIVE',
   );
   const groupIds = [
-    ...new Set(
-      records.flatMap((record) =>
-        record.type === 'CUSTOMER_GROUP' &&
-        record.segmentKind === 'MANUAL_GROUP' &&
-        record.segmentGroupId !== null
-          ? [record.segmentGroupId]
-          : [],
-      ),
-    ),
+    ...new Set(records.map(manualGroupOf).filter((groupId) => groupId !== null)),
   ].sort();
   if (!needsHistory && !needsFollows && !needsExclusive && groupIds.length === 0) return null;
   let daysSinceLastOrder: number | null = null;
@@ -484,6 +491,8 @@ export interface LoadedCart {
   readonly thresholds: readonly { readonly zoneCode: string; readonly thresholdMinor: bigint }[];
   readonly freeShipping: FreeShippingTerms;
   readonly found: BatchCodeRecord | null;
+  /** The uses of the entered generated code this customer holds; 0 without a customer or a code. */
+  readonly foundAccountUses: number;
   /** See {@link promotionsForCart}: undefined ignores per-customer limits, null is no customer. */
   readonly customerUses: ReadonlyMap<Id<'Promotion'>, number> | null | undefined;
   readonly firstOrderSpent: bigint;
@@ -491,7 +500,7 @@ export interface LoadedCart {
 
 /**
  * Reads, inside the caller's unit, what the quote of this cart needs: the live promotions that may
- * apply, their usage, the opt-ins, the settings-based offers, the entered single-use code, the
+ * apply, their usage, the opt-ins, the settings-based offers, the entered generated code, the
  * customer's own uses (package T2) and the first-order money held this month.
  */
 export async function loadCart(
@@ -522,12 +531,14 @@ export async function loadCart(
     settings,
     [...new Set(request.lines.map((line) => line.sellerId))].sort(),
   );
-  // The entered code may be a generated single-use code: found by its hash, never by the text.
-  const found =
-    code === null || !deps.codeCrypto.available
-      ? null
-      : await deps.batchCodes.find(context.market, deps.codeCrypto.hash(code));
+  // The entered code may be a generated one: found by its hash, never by the text.
+  const hash = code === null || !deps.codeCrypto.available ? null : deps.codeCrypto.hash(code);
+  const found = hash === null ? null : await deps.batchCodes.find(context.market, hash);
   const accountId = request.customerAccountId ?? null;
+  const foundAccountUses =
+    hash === null || found === null || accountId === null || !perCustomer
+      ? 0
+      : await deps.batchCodes.accountUses(context.market, hash, accountId);
   const limited = records
     .filter((record) => record.maxUsesPerCustomer !== null)
     .map((record) => record.id);
@@ -551,6 +562,7 @@ export async function loadCart(
     thresholds,
     freeShipping,
     found,
+    foundAccountUses,
     customerUses,
     firstOrderSpent,
   };
@@ -601,7 +613,9 @@ export function priceCart(
         : {
             promotionId: loaded.found.promotionId,
             code,
-            used: loaded.found.usedAt !== null,
+            used:
+              loaded.found.uses >= loaded.found.maxUses ||
+              loaded.foundAccountUses >= loaded.found.maxUsesPerAccount,
           },
   });
   const result = calculateDiscounts(
@@ -642,6 +656,20 @@ export function checkQuoteShape(
     deps.policy.settings(context.market)?.currency ?? request.orderCommission.currency;
   return { currency, issues: checkShape(request, currency) };
 }
+
+/**
+ * The live promotions whose customer facts matter for this cart: a code nobody entered is not in
+ * play, so its group is never asked about.
+ */
+export const recordsInPlay = (
+  loaded: Pick<LoadedCart, 'records' | 'found'>,
+  code: string | null,
+): readonly PromotionRecord[] =>
+  loaded.records.filter(
+    (record) =>
+      !CODE_TYPES.includes(record.type) ||
+      (code !== null && (record.code === code || record.id === loaded.found?.promotionId)),
+  );
 
 /** The customer's facts for the audience promotions (another module's reads, outside any unit). */
 export const readCustomerFacts = customerFactsOf;
@@ -696,7 +724,8 @@ export async function quote(
           flash.map((record) => record.id),
         );
   const customer =
-    simulated ?? (await customerFactsOf(deps, context, request, loaded.value.records, now));
+    simulated ??
+    (await customerFactsOf(deps, context, request, recordsInPlay(loaded.value, code), now));
   const goods = await readGoodsFacts(
     deps,
     context,
@@ -766,7 +795,7 @@ async function refusalOf(
   now: Temporal.Instant,
   again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
 ): Promise<Result<CodeRefusal, PromotionsFailure>> {
-  // A generated single-use code never gets a reason: it may be somebody else's.
+  // A generated code never gets a reason: it may be somebody else's.
   if (cart.found !== null) return ok(NOT_USABLE);
   const read = await deps.unitOfWork.run(
     context.market,
@@ -815,8 +844,7 @@ function isForCustomer(
   customer: CustomerFacts | null,
 ): boolean {
   const audience = audienceOf(record);
-  if (audience === null)
-    return record.type !== 'CUSTOMER_GROUP' && record.type !== 'STORE_FOLLOWER';
+  if (audience === null) return !needsAudience(record);
   return audienceAllows(
     { audience, sellerId: record.ownerSellerId },
     {

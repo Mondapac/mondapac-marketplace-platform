@@ -5,6 +5,7 @@ import {
   isOrderId,
   orderTabCountsOf,
   shipToLine,
+  withPickupAddresses,
 } from '../src/account/live-orders.ts';
 import { orderTotals } from '../src/account/account-state.tsx';
 
@@ -198,6 +199,39 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     expect(cancelled('admin')?.status).toBe('cancelled');
     expect(cancelled('something-new')).toMatchObject({ status: 'cancelled' });
     expect(cancelled('something-new')).not.toHaveProperty('cancelKind');
+  });
+
+  it('puts the shop address on a part still to collect, and only there', () => {
+    const base = orderBody(currency);
+    const lines = ['12 Sample Street', 'Sunnybank QLD 4109'];
+    const addressOf = (extra: object, answer: unknown) => {
+      const order = accountOrderOf(
+        { ...base, sellerOrders: [base.sellerOrders[0]!, { ...base.sellerOrders[1]!, ...extra }] },
+        LABELS,
+      )!;
+      return withPickupAddresses(order, answer).parts.map((p) => p.pickupAddress);
+    };
+    const answer = (entry: unknown) => ({
+      pickupAddresses: [{ sellerId: SELLER, lines: ['1 Never Shown Street'] }, entry],
+    });
+    const good = answer({ sellerId: SELLER_B.toUpperCase(), lines });
+    expect(addressOf({}, good)).toEqual([undefined, lines]);
+    // Collected, cancelled or not a pickup: never, whatever the API says.
+    for (const over of [
+      { fulfilment: 'delivered', deliveredAt: '2026-10-22T02:00:00.000Z' },
+      { cancelledAt: '2026-10-21T02:00:00.000Z' },
+      { deliveryMethod: 'instant' },
+    ]) {
+      expect(addressOf(over, good)).toEqual([undefined, undefined]);
+    }
+    // A failed read, or lines the page cannot show, says so; no entry (refunded) shows nothing.
+    expect(addressOf({}, null)).toEqual([undefined, null]);
+    expect(addressOf({}, answer({ sellerId: SELLER_B, lines: null }))).toEqual([undefined, null]);
+    expect(addressOf({}, answer({ sellerId: SELLER_B, lines: ['x', 7] }))).toEqual([
+      undefined,
+      null,
+    ]);
+    expect(addressOf({}, { pickupAddresses: [] })).toEqual([undefined, undefined]);
   });
 
   it("puts the buyer's own pickup code on its ready pickup part only (BUG-050)", () => {
