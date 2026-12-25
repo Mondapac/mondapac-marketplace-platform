@@ -79,6 +79,8 @@ export interface DetailPrice {
   readonly price: Money;
   readonly taxInclusive: boolean;
   readonly special: { readonly endsAt: Temporal.Instant } | null;
+  /** The regular price beside a special; null without one. A reference price only (was-price rule). */
+  readonly regularPrice: Money | null;
 }
 
 /** The public stock state: never the exact count. `onlyLeft` is set for `low`. */

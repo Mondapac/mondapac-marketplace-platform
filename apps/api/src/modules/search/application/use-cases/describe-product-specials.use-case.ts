@@ -183,7 +183,12 @@ export class DescribeProductSpecials extends UseCase<
     try {
       const allowed = await this.deps.wasPrice.eligible(
         context,
-        { offerId: unit.hit.offerId, variantId: unit.variantId },
+        {
+          offerId: unit.hit.offerId,
+          variantId: unit.variantId,
+          sellerId: unit.hit.sellerId,
+          productId: unit.hit.productId,
+        },
         regularPrice,
       );
       return allowed ? regularPrice : null;

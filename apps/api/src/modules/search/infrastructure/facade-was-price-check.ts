@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
+import type { CallContext, Money } from '@mondapac/shared-kernel';
 import type { PromotionsFacade } from '../../promotions';
-import type { WasPriceCheck } from '../application/ports/was-price-check';
+import type { WasPriceCheck, WasPriceUnit } from '../application/ports/was-price-check';
 
 /**
  * {@link WasPriceCheck} over `promotions`' `wasPriceEligible`, called with the request's context
@@ -15,11 +15,7 @@ export class FacadeWasPriceCheck implements WasPriceCheck {
 
   constructor(private readonly promotions: PromotionsFacade) {}
 
-  async eligible(
-    context: CallContext,
-    unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
-    regularPrice: Money,
-  ): Promise<boolean> {
+  async eligible(context: CallContext, unit: WasPriceUnit, regularPrice: Money): Promise<boolean> {
     try {
       const answer = await this.promotions.wasPriceEligible(context, unit, regularPrice);
       if (answer.ok) return answer.value.eligible === true;

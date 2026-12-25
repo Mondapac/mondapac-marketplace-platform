@@ -34964,8 +34964,7 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "empty": "Fill in the discount to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
