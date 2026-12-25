@@ -47,13 +47,27 @@ export interface PendingTeamAccess {
 /**
  * What waits for the owner of a store at revision `reached`, or null. A waiting key this build does
  * not declare (an older build beside a newer seed) cannot be shown, so nothing is offered until the
- * builds agree: the owner never confirms a key that was not on the list.
+ * builds agree: the owner never confirms a key that was not on the list. For the same reason nothing
+ * is offered or accepted until every default role is stored at the build's `seedVersion`: each role is
+ * seeded in a transaction of its own, a step names a revision and not its keys, and the keys of a
+ * role seeded after the confirmation would reach its members unread.
  */
 export function pendingTeamAccess(
   roles: readonly Role[],
   reached: number,
   permissions: Pick<SealedPermissionCatalogue, 'get'>,
+  seed: RoleSeed,
 ): PendingTeamAccess | null {
+  const stored = new Map(roles.map(({ state }) => [state.seedCode, state.seedVersion]));
+  const seeded = seed
+    .roles()
+    .every(
+      (role) =>
+        role.scope !== 'seller' ||
+        role.kind !== 'default' ||
+        stored.get(role.seedCode) === role.seedVersion,
+    );
+  if (!seeded) return null;
   const waiting = roles.flatMap((role) => {
     const additions = role.additions.filter((addition) => addition.revision > reached);
     return additions.length === 0 ? [] : [{ role, additions }];

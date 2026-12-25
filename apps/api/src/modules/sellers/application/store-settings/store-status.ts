@@ -19,16 +19,13 @@ import {
 import type { StoreState } from '../../domain/store-schedule';
 import type { SellerActor } from '../draft/draft-support';
 import type { MarketHours } from '../ports/market-hours';
-import {
-  NO_STORE_HOURS,
-  type StoredStoreHours,
-  type StoreHoursRepository,
-} from '../ports/store-hours.repository';
+import type { StoredStoreHours, StoreHoursRepository } from '../ports/store-hours.repository';
 import type { StoreOpenOrder, StoreOpenOrders } from '../ports/store-open-orders';
 import {
   approvedZoneOf,
   localDateAt,
   scheduleOf,
+  storedHoursOf,
   type StoreHoursFailure,
   type StoreHoursReadDependencies,
 } from './store-hours';
@@ -83,12 +80,8 @@ export async function readStoreNow(
   const zone = await approvedZoneOf(deps.revisions, context.market, sellerId);
   if (zone === null) return null;
   const today = localDateAt(now, zone);
-  const found = await deps.storeHours.findMany(
-    context.market,
-    [sellerId],
-    today.subtract({ days: 1 }),
-  );
-  const stored = found.get(sellerId) ?? NO_STORE_HOURS;
+  const yesterday = today.subtract({ days: 1 });
+  const stored = await storedHoursOf(deps.storeHours, context.market, sellerId, yesterday);
   return {
     now,
     today,

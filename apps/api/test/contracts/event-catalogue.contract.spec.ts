@@ -194,6 +194,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-assistant-spend-cap-notice',
       // Marketing PR 4.1: a campaign near or at its budget.
       'notifications.admin-campaign-budget-notice',
+      // Unanswered orders are not cancelled while their sellers cannot answer.
+      'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',

@@ -8,6 +8,7 @@ export const openingOf = (sellerId: string, over: object = {}) => ({
   opensAt: null,
   changesAt: '2027-01-05T09:00:00Z',
   extraMinutes: null,
+  takesOrdersForLater: null as boolean | null,
   week: [1, 2, 3, 4, 5, 6, 7].map((startDay) => ({
     startDay,
     startMinute: 600,

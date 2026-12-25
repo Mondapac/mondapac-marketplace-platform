@@ -29,6 +29,7 @@ const hours = (over: Partial<StoreHours> = {}): StoreHours => ({
   opensAt: null,
   changesAt: brisbane('2027-01-05T19:00'),
   extraMinutes: null,
+  takesOrdersForLater: true,
   week: [{ startDay: 1, startMinute: 600, lengthMinutes: 540 }],
   specialDays: [],
   closedDays: null,
@@ -94,6 +95,11 @@ describe('how a store stands now', () => {
       page(<StoreStatus hours={closedNow('2027-02-08T10:00', { status: 'closed' })} ahead />),
     );
     expect(lines()).toHaveLength(1);
+    for (const takesOrdersForLater of [false, null]) {
+      const over = { status: 'paused', takesOrdersForLater } as const;
+      rerender(page(<StoreStatus hours={closedNow('2027-01-05T16:00', over)} ahead />));
+      expect(lines()).toHaveLength(1);
+    }
     rerender(page(<StoreStatus hours={closedNow('2027-01-05T16:00')} ahead />));
     expect(lines()).toHaveLength(1);
     rerender(page(<StoreStatus hours={undefined} ahead message />));
