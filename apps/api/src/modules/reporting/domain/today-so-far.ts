@@ -14,6 +14,8 @@ export interface DaySoFar {
 }
 
 export interface TodayWindow {
+  /** The Market's IANA zone: the clock of both days and of `until`. */
+  readonly timezone: string;
   /** When the figures were read: what "so far" means. */
   readonly until: Temporal.Instant;
   readonly today: DaySoFar;
@@ -34,6 +36,7 @@ export function todayWindowOf(now: Temporal.Instant, zone: string): TodayWindow 
     .toZonedDateTime(zone, { disambiguation: 'compatible' })
     .toInstant();
   return {
+    timezone: zone,
     until: now,
     today: { day: marketDayOf(now, zone), before: null },
     lastWeek: { day: local.toPlainDate().subtract({ days: 7 }).toString() as MarketDay, before },
@@ -44,8 +47,13 @@ export function todayWindowOf(now: Temporal.Instant, zone: string): TodayWindow 
 export interface TodayFigure<T extends bigint | number> {
   readonly value: T;
   readonly previous: T;
-  /** `na`: too early (or too little last week) to say a percentage. */
+  /** `na` when no percentage is given, for {@link naReason}. */
   readonly change: Delta;
+  /**
+   * `too-few-orders`: under 5 paid seller orders on a side (early in the day, or a quiet one);
+   * `small-base`: enough orders, but last week's figure itself is too small. Null with a percentage.
+   */
+  readonly naReason: 'too-few-orders' | 'small-base' | null;
 }
 
 const NA: Delta = { value: 0, direction: 'flat', state: 'na' };
@@ -60,8 +68,11 @@ function figure<T extends bigint | number>(
   orders: { readonly now: number; readonly before: number },
   minBase: T,
 ): TodayFigure<T> {
-  const enough = Math.min(orders.now, orders.before) >= MIN_COUNT_BASE;
-  return { value, previous, change: enough ? delta(value, previous, minBase) : NA };
+  if (Math.min(orders.now, orders.before) < MIN_COUNT_BASE) {
+    return { value, previous, change: NA, naReason: 'too-few-orders' };
+  }
+  const change = delta(value, previous, minBase);
+  return { value, previous, change, naReason: change.state === 'na' ? 'small-base' : null };
 }
 
 /** The paid seller orders of a {@link DaySoFar} and their goods with tax, before refunds (GMV). */

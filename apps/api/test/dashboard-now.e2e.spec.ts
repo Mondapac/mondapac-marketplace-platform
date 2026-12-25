@@ -92,6 +92,7 @@ describe.each(TEST_MARKETS)('the admin "now" parts over HTTP in market %s', (cod
   it('answers the parts, no-store, and refuses with the status of the code', async () => {
     const cookie = signedIn();
     const window = {
+      timezone: 'Australia/Brisbane',
       until: START,
       today: { day: '2026-11-22', before: null },
       lastWeek: { day: '2026-11-15', before: START.subtract({ hours: 168 }) },
@@ -100,14 +101,18 @@ describe.each(TEST_MARKETS)('the admin "now" parts over HTTP in market %s', (cod
       generatedAt: START,
       todaySales: {
         status: 'ok',
-        value: { window, currency: 'AUD', sales: { value: 12_345n, previous: 0n, change: NA } },
+        value: {
+          window,
+          currency: 'AUD',
+          sales: { value: 12_345n, previous: 0n, change: NA, naReason: 'too-few-orders' },
+        },
       },
       todayOrders: {
         status: 'ok',
         value: {
           window,
-          orders: { value: 3, previous: 2, change: NA },
-          firstTimeBuyers: { value: 1, previous: 0, change: NA },
+          orders: { value: 3, previous: 2, change: NA, naReason: 'too-few-orders' },
+          firstTimeBuyers: { value: 1, previous: 0, change: NA, naReason: 'too-few-orders' },
         },
       },
       ordersInProgress: {
@@ -125,6 +130,7 @@ describe.each(TEST_MARKETS)('the admin "now" parts over HTTP in market %s', (cod
       },
     });
     const windowBody = {
+      timezone: 'Australia/Brisbane',
       day: '2026-11-22',
       until: START.toString(),
       comparedDay: '2026-11-15',
@@ -142,13 +148,14 @@ describe.each(TEST_MARKETS)('the admin "now" parts over HTTP in market %s', (cod
           value: { amountMinor: '12345', currency: 'AUD' },
           previous: { amountMinor: '0', currency: 'AUD' },
           change: NA,
+          naReason: 'too-few-orders',
         },
       },
       todayOrders: {
         status: 'ok',
         window: windowBody,
-        orders: { value: 3, previous: 2, change: NA },
-        firstTimeBuyers: { value: 1, previous: 0, change: NA },
+        orders: { value: 3, previous: 2, change: NA, naReason: 'too-few-orders' },
+        firstTimeBuyers: { value: 1, previous: 0, change: NA, naReason: 'too-few-orders' },
       },
       ordersInProgress: {
         status: 'ok',

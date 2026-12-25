@@ -20,7 +20,7 @@ import type {
   TodayOrdersAnswer,
   TodaySalesAnswer,
 } from '../../../reporting';
-import { sectionWithSignal, type KpiSection } from '../kpi-section';
+import { section, type KpiSection } from '../kpi-section';
 import type { DashboardViewer, ViewerPermissions } from '../ports/viewer-permissions';
 import { WorkQueueCache } from '../work-queue-cache';
 
@@ -133,8 +133,8 @@ export class ViewAdminNow extends UseCase<Record<string, never>, AdminNowAnswer,
 
   /**
    * One part behind its key: the answer kept for 60 seconds under the viewer's whole permission set
-   * (as the work queue keeps its counts), or one read shared by whoever asks while it runs. Only an
-   * answer in time is kept.
+   * (as the work queue keeps its counts), or one read shared by whoever asks while it runs. A
+   * failure is not kept.
    */
   private async part<T>(
     context: CallContext,
@@ -154,10 +154,14 @@ export class ViewAdminNow extends UseCase<Record<string, never>, AdminNowAnswer,
     };
     const kept = cache.get(cacheKey, now);
     if (kept !== undefined) return { status: 'ok', value: kept.count };
-    return cache.shared(cacheKey, async () => {
-      const answer = await sectionWithSignal(`now.${name}`, this.deps.timeoutMs, read);
-      if (answer?.status === 'ok') cache.set(cacheKey, answer.value, now);
-      return answer;
-    });
+    // The time limit is each caller's own wait, around the shared read: while a slow read runs on,
+    // later loads wait for it instead of sending the same queries again.
+    return section(`now.${name}`, this.deps.timeoutMs, () =>
+      cache.shared(cacheKey, async () => {
+        const answer = await read(AbortSignal.timeout(this.deps.timeoutMs));
+        if (answer.ok) cache.set(cacheKey, answer.value, now);
+        return answer;
+      }),
+    );
   }
 }

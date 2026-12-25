@@ -551,6 +551,23 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
     ]) {
       await record(market, fact);
     }
+    // A refund changes neither figure: both are before refunds.
+    await within(market, () =>
+      recorder.recordRefund(
+        market,
+        {
+          refundId: idOf<'Refund'>(),
+          orderId: checkout.orderId,
+          sellerOrderId: checkout.sellerOrderId,
+          sellerId: checkout.sellerId,
+          currency,
+          total: { amount: 1_100n, tax: 100n },
+          shipping: { amount: 0n, tax: 0n },
+          refundedAt: at(`2027-${M}-10T02:00:00Z`),
+        },
+        [{ categoryId: UNKNOWN_CATEGORY, goods: { amount: 1_100n, tax: 100n }, units: 1 }],
+      ),
+    );
     await record(
       other,
       order(idOf<'Seller'>(), `2027-${M}-10T01:00:00Z`, 60_000n, {}, CURRENCIES[other.marketId]),

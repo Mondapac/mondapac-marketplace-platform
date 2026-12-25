@@ -1390,8 +1390,9 @@ rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaT
 
 - **Compared with** the same weekday last week up to the same time on the clock, not 168 hours ago: when the clocks
   changed in between, it is 167 or 169. A time that last week skipped is read an hour later; of a time it had twice, the first counts.
+  So in the hour after a skipped one, last week's figure can step back once.
 - **Sales** are goods with tax before refunds: the GMV card for `today`. The KPI period `today` keeps its own comparison,
   with the whole of yesterday.
 - **Orders** are seller orders paid. **First-time buyers** are distinct orders known to be the buyer's first; an unknown one is
   not counted.
-- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse. The values are always given.
+- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse; `naReason` says which. The values are always given.

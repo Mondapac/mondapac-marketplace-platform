@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -106,6 +106,7 @@ describe.each(TEST_MARKETS)('today so far in market %s', (code) => {
 
   it('reads the Market day and the same weekday last week up to the same local time', async () => {
     const window = {
+      timezone: zone.zoneOf(market),
       until: NOW,
       today: { day: DAY, before: null },
       lastWeek: { day: WEEK_AGO, before: BEFORE },
@@ -118,6 +119,7 @@ describe.each(TEST_MARKETS)('today so far in market %s', (code) => {
           value: 30_000n,
           previous: 20_000n,
           change: { value: 5000, direction: 'up', state: 'ok' },
+          naReason: null,
         },
       }),
     );
@@ -128,11 +130,13 @@ describe.each(TEST_MARKETS)('today so far in market %s', (code) => {
           value: 6,
           previous: 5,
           change: { value: 2000, direction: 'up', state: 'ok' },
+          naReason: null,
         },
         firstTimeBuyers: {
           value: 2,
           previous: 3,
           change: { value: 0, direction: 'flat', state: 'na' },
+          naReason: 'small-base',
         },
       }),
     );
@@ -143,9 +147,16 @@ describe.each(TEST_MARKETS)('today so far in market %s', (code) => {
     expect(asked).toEqual([...both, ...both]);
   });
 
-  it('refuses a seller before any read', async () => {
+  it('refuses a seller, and an admin acting as one, before any read', async () => {
+    const own = actor('admin');
+    const actingAs = Object.assign(
+      Object.create(Object.getPrototypeOf(own) as object) as object,
+      own,
+      { actor: { ...own.actor, actingAs: { sellerId: id(0xb3) } } },
+    ) as CallContext;
     for (const read of [sales, orders]) {
       expect(await read.execute(actor('seller'), {})).toEqual(err({ code: 'access.denied' }));
+      expect((await read.execute(actingAs, {})).ok).toBe(false);
     }
     expect(asked).toEqual([]);
   });

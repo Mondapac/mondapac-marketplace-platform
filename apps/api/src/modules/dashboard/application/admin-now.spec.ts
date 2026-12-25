@@ -168,26 +168,58 @@ describe.each(TEST_MARKETS)('the admin "now" parts in market %s', (code) => {
     expect(asked).toEqual([]);
   });
 
-  it('says error for a part that is refused by its store, throws or is late; the rest stand', async () => {
+  it('refuses an admin acting as a seller, before any owner', async () => {
+    const own = caller();
+    const actingAs = Object.assign(
+      Object.create(Object.getPrototypeOf(own) as object) as object,
+      own,
+      { actor: { ...own.actor, actingAs: { sellerId: id(0xb3) } } },
+    ) as CallContext;
+    expect((await build().execute(actingAs, {})).ok).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it('says error for a part that fails or throws, the rest stand, and asks it again', async () => {
     const now = build();
     sales = () => Promise.resolve(err({ code: 'access.unavailable' }));
-    stages = () => new Promise(() => undefined);
-    expect(await now.execute(caller(), {})).toMatchObject({
+    stages = () => Promise.reject(new Error('down'));
+    const failed = {
       value: {
         todaySales: { status: 'error' },
         todayOrders: { status: 'ok' },
         ordersInProgress: { status: 'error' },
       },
-    });
-    expect(signals[0]!.aborted).toBe(true);
-    // A failure is not kept: the next load asks again, and only for what failed.
+    };
+    expect(await now.execute(caller(), {})).toMatchObject(failed);
     asked = [];
-    sales = () => Promise.reject(new Error('down'));
-    stages = () => Promise.resolve(ok(STAGES));
-    expect(await now.execute(caller(), {})).toMatchObject({
-      value: { todaySales: { status: 'error' }, ordersInProgress: { status: 'ok' } },
-    });
+    expect(await now.execute(caller(), {})).toMatchObject(failed);
     expect(asked.sort()).toEqual(['sales', 'stages']);
+  });
+
+  it('says error for a late part, and later loads join the read that still runs', async () => {
+    const now = build();
+    let finish: () => void = () => undefined;
+    sales = () => new Promise((resolve) => (finish = () => resolve(ok(SALES))));
+    stages = () => new Promise(() => undefined);
+    const late = {
+      value: {
+        todaySales: { status: 'error' },
+        todayOrders: { status: 'ok' },
+        ordersInProgress: { status: 'error' },
+      },
+    };
+    expect(await now.execute(caller(), {})).toMatchObject(late);
+    // The time limit may ring a moment apart from the owner's signal.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(signals[0]!.aborted).toBe(true);
+    expect(await now.execute(caller(), {})).toMatchObject(late);
+    expect(asked.sort()).toEqual(['orders', 'sales', 'stages']);
+    // Once it ends its answer is kept, for whoever loads next.
+    finish();
+    expect(await now.execute(caller(), {})).toMatchObject({
+      value: { todaySales: { status: 'ok', value: SALES } },
+    });
+    expect(asked).toHaveLength(3);
   });
 
   it('leaves out a part its owner denies', async () => {

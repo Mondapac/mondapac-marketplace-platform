@@ -1,5 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
   testCallContext,
@@ -218,6 +218,13 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
     expect(await inProgress.execute(actor('seller'), query())).toEqual(
       err({ code: 'access.denied' }),
     );
+    const own = actor('admin');
+    const actingAs = Object.assign(
+      Object.create(Object.getPrototypeOf(own) as object) as object,
+      own,
+      { actor: { ...own.actor, actingAs: { sellerId: id(0xb3) } } },
+    ) as CallContext;
+    expect((await inProgress.execute(actingAs, query())).ok).toBe(false);
     expect(reads).toHaveLength(1);
   });
 

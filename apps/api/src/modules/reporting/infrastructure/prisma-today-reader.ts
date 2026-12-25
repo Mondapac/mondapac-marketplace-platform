@@ -31,11 +31,13 @@ export class PrismaTodayReader implements TodayReader {
   async ordersOf(market: MarketContext, currency: string, part: DaySoFar): Promise<OrdersSoFar> {
     const where = paidIn(market, currency, part);
     const orders = this.prisma.tx(market).reportingSellerOrder;
-    const [sellerOrders, firsts] = await Promise.all([
-      orders.count({ where }),
-      // A checkout with several sellers has several rows: one per order, as New buyers counts them.
-      orders.groupBy({ by: ['orderId'], where: { ...where, buyerFirstOrder: true } }),
-    ]);
+    // One after the other: a dashboard load already asks a lot of the connection pool at once.
+    const sellerOrders = await orders.count({ where });
+    // A checkout with several sellers has several rows: one per order, as New buyers counts them.
+    const firsts = await orders.groupBy({
+      by: ['orderId'],
+      where: { ...where, buyerFirstOrder: true },
+    });
     return { sellerOrders, firstTimeBuyers: firsts.length };
   }
 }

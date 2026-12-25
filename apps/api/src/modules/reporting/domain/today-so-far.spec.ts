@@ -1,4 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { marketDayOf } from './facts';
 import { todayOrdersOf, todaySalesOf, todayWindowOf } from './today-so-far';
 
 // "Today so far" (dashboard v3, PR 2): today up to now against the same weekday last week up to the
@@ -7,7 +8,8 @@ import { todayOrdersOf, todaySalesOf, todayWindowOf } from './today-so-far';
 
 const at = (text: string) => Temporal.Instant.from(text);
 const windowOf = (now: string, zone: string) => {
-  const { until, today, lastWeek } = todayWindowOf(at(now), zone);
+  const { timezone, until, today, lastWeek } = todayWindowOf(at(now), zone);
+  expect(timezone).toBe(zone);
   expect(until.toString()).toBe(at(now).toString());
   expect(today.before).toBeNull();
   return { today: today.day, day: lastWeek.day, before: lastWeek.before.toString() };
@@ -84,6 +86,17 @@ describe('todayWindowOf', () => {
     });
   });
 
+  // Santiago changes its clocks at midnight: 5 September 2026 ends at 01:00 on the 6th, and 4 April
+  // has 23:00 to 24:00 twice. The cut must stay on the day it is compared with (`paid_day`).
+  it.each([
+    ['2026-09-13T03:30:00Z', '2026-09-06', '2026-09-06T04:30:00Z'],
+    ['2026-04-12T03:30:00Z', '2026-04-04', '2026-04-05T02:30:00Z'],
+  ])('keeps the cut on its day when the clocks change at midnight (%s)', (now, day, before) => {
+    const { lastWeek } = todayWindowOf(at(now), 'America/Santiago');
+    expect([lastWeek.day, lastWeek.before.toString()]).toEqual([day, before]);
+    expect(marketDayOf(lastWeek.before, 'America/Santiago')).toBe(day);
+  });
+
   it('compares both of today’s two 02:30 with last week’s only one', () => {
     const lastWeek = { today: '2026-04-05', day: '2026-03-29', before: '2026-03-28T15:30:00Z' };
     expect(windowOf('2026-04-04T15:30:00Z', 'Australia/Sydney')).toEqual(lastWeek);
@@ -105,28 +118,40 @@ describe('the change', () => {
       value: 15_000n,
       previous: 10_000n,
       change: { value: 5000, direction: 'up', state: 'ok' },
+      naReason: null,
     });
     expect(todaySalesOf(sales(4, 15_000n), sales(5, 10_000n))).toEqual({
       value: 15_000n,
       previous: 10_000n,
       change: NA,
+      naReason: 'too-few-orders',
     });
     expect(todaySalesOf(sales(5, 15_000n), sales(4, 10_000n)).change).toEqual(NA);
-    expect(todaySalesOf(sales(5, 15_000n), sales(5, 9_999n)).change).toEqual(NA);
+    expect(todaySalesOf(sales(5, 15_000n), sales(5, 9_999n))).toMatchObject({
+      change: NA,
+      naReason: 'small-base',
+    });
     expect(todaySalesOf(sales(0, 0n), sales(0, 0n))).toEqual({
       value: 0n,
       previous: 0n,
       change: NA,
+      naReason: 'too-few-orders',
     });
   });
 
   it('of the orders and of the first-time buyers, each on its own base too', () => {
     expect(todayOrdersOf(orders(6, 6), orders(8, 5))).toEqual({
-      orders: { value: 6, previous: 8, change: { value: -2500, direction: 'down', state: 'ok' } },
+      orders: {
+        value: 6,
+        previous: 8,
+        change: { value: -2500, direction: 'down', state: 'ok' },
+        naReason: null,
+      },
       firstTimeBuyers: {
         value: 6,
         previous: 5,
         change: { value: 2000, direction: 'up', state: 'ok' },
+        naReason: null,
       },
     });
     // Enough orders, too few first-time buyers last week.
@@ -134,9 +159,11 @@ describe('the change', () => {
       value: 6,
       previous: 4,
       change: NA,
+      naReason: 'small-base',
     });
     // Too few orders today: neither has a percentage.
     const early = todayOrdersOf(orders(4, 4), orders(80, 40));
     expect([early.orders.change, early.firstTimeBuyers.change]).toEqual([NA, NA]);
+    expect(early.firstTimeBuyers.naReason).toBe('too-few-orders');
   });
 });

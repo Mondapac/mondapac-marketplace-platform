@@ -9,7 +9,18 @@ import { DeltaBody, money, MoneyBody } from './kpi-values.dto';
 
 const STATUS = { enum: ['ok', 'error'] };
 
+const NA_REASON = {
+  type: String,
+  enum: ['too-few-orders', 'small-base'],
+  nullable: true,
+  description:
+    'Why `change` is `na`: under 5 paid seller orders on a side, or a last week too small to compare ' +
+    'with. Null with a percentage.',
+};
+
 export class TodayWindowBody {
+  @ApiProperty({ description: "The Market's IANA zone: show `until` on this clock." })
+  timezone!: string;
   @ApiProperty({ description: "The Market's day, YYYY-MM-DD." }) day!: string;
   @ApiProperty({ description: 'When it was read: what "so far" means.' }) until!: string;
   @ApiProperty({ description: 'The same weekday last week, YYYY-MM-DD.' }) comparedDay!: string;
@@ -20,13 +31,15 @@ export class TodayWindowBody {
 export class TodayMoneyBody {
   @ApiProperty({ type: MoneyBody }) value!: MoneyBody;
   @ApiProperty({ type: MoneyBody }) previous!: MoneyBody;
-  @ApiProperty({ type: DeltaBody, description: '`na`: too early to compare.' }) change!: DeltaBody;
+  @ApiProperty({ type: DeltaBody }) change!: DeltaBody;
+  @ApiProperty(NA_REASON) naReason!: TodayFigure<number>['naReason'];
 }
 
 export class TodayCountBody {
   @ApiProperty() value!: number;
   @ApiProperty() previous!: number;
-  @ApiProperty({ type: DeltaBody, description: '`na`: too early to compare.' }) change!: DeltaBody;
+  @ApiProperty({ type: DeltaBody }) change!: DeltaBody;
+  @ApiProperty(NA_REASON) naReason!: TodayFigure<number>['naReason'];
 }
 
 export class TodaySalesBody {
@@ -84,16 +97,18 @@ export class AdminNowBody {
 }
 
 const windowBody = (window: TodayWindow): TodayWindowBody => ({
+  timezone: window.timezone,
   day: window.today.day,
   until: window.until.toString(),
   comparedDay: window.lastWeek.day,
   comparedUntil: window.lastWeek.before.toString(),
 });
 
-const countBody = ({ value, previous, change }: TodayFigure<number>): TodayCountBody => ({
+const countBody = ({ value, previous, change, naReason }: TodayFigure<number>): TodayCountBody => ({
   value,
   previous,
   change: { ...change },
+  naReason,
 });
 
 /** The body of one part: null without its key, only the status when it failed. */
@@ -116,6 +131,7 @@ export function adminNowBody(answer: AdminNowAnswer): AdminNowBody {
         value: money(sales.value, currency),
         previous: money(sales.previous, currency),
         change: { ...sales.change },
+        naReason: sales.naReason,
       },
     })),
     todayOrders: partBody(answer.todayOrders, ({ window, orders, firstTimeBuyers }) => ({

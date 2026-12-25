@@ -235,7 +235,7 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
    * The orders on each in-progress chip, read from their parts: one row per order, never a count over
    * `orders`, whose plan scans the whole table once the parts are misestimated. The partial indexes
    * `seller_orders_market_id_open_to_ship_idx` and `seller_orders_market_id_shipped_idx` hold only
-   * the parts that are open or on their way. One stage after another, so the card takes one
+   * the parts that are open or on their way (`pickup-waiting` has the pickup deadline job's). One stage after another, so the card takes one
    * connection, and nothing is read once the caller gave up.
    */
   async ordersInProgress(market: MarketContext, signal: AbortSignal): Promise<OrdersInProgress> {
