@@ -40,7 +40,7 @@ export function RevisionCard({
         onClick={onToggle}
         className="flex w-full items-start gap-3 rounded-md p-4 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
-        <span aria-hidden="true" className="mt-0.5 text-fg-muted">
+        <span aria-hidden="true" className="mt-0.5 inline-block text-fg-muted rtl:-scale-x-100">
           {open ? '▾' : '▸'}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">

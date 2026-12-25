@@ -99,6 +99,7 @@
     "campaignLinks": { "enabled": true },
     "campaignEmails": {
       "mode": "live",
+      "pushMode": "live",
       "approvalAbove": 40,
       "holdOutBps": 1000,
       "linkOrigin": "https://storefront.zz.test"

@@ -76,7 +76,7 @@ export function NavBadgePill({
       data-nav-badge=""
       className={`ms-auto inline-flex shrink-0 items-center justify-center rounded-full font-medium min-w-6 px-2 py-0.5 text-xs ${compact ? 'md:min-w-5 md:px-1.5 md:py-px md:text-[11px] md:leading-4' : ''} tabular-nums group-data-[rail=true]/rail:hidden ${TONE[tone]}`}
     >
-      {badgeText(count)}
+      <bdi>{badgeText(count)}</bdi>
     </span>
   );
 }

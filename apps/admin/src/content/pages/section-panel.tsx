@@ -76,7 +76,7 @@ export function SectionPanel({
     return (
       <IconButton
         icon={by === -1 ? 'chevron-left' : 'chevron-right'}
-        className="max-sm:size-11 rtl:-scale-x-100"
+        className="max-sm:size-11"
         label={
           next === undefined
             ? label

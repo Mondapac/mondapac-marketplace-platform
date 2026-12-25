@@ -17,6 +17,7 @@ import {
   placeOf,
   TRANSLATIONS_PATH,
   TRANSLATIONS_SAVED_KEY,
+  TRANSLATION_KINDS,
   TRANSLATION_VIEWS,
   type TranslationLanguage,
   type TranslationRow,
@@ -69,8 +70,8 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
 
 /**
  * The translations of one language as a super list (design 6.3): a view per task with its count,
- * search, the area, status, claim-word and placeholder filters, sort, column picker, saved personal
- * and shared filters, row selection with the bulk Approve, export (CSV and XLSX), page numbers or
+ * search, the area, Where, status, claim-word and placeholder filters, sort, column picker, saved
+ * personal and shared filters, row selection with the bulk Approve, export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone cards. The
  * translation is edited in its own cell; the page owns the dialogs.
  */
@@ -278,6 +279,11 @@ export function TranslationsList({
         options: areas.map((value) => ({ value, label: placeOf(value).area })),
       },
       {
+        id: 'kind',
+        label: tl('filter.name.kind'),
+        options: TRANSLATION_KINDS.map((value) => ({ value, label: tl(`filter.kind.${value}`) })),
+      },
+      {
         id: 'status',
         label: tl('filter.name.status'),
         options: (['missing', 'draft', 'reviewed', 'needs-approval', 'changed'] as const).map(
@@ -302,7 +308,7 @@ export function TranslationsList({
   const loadCounts = useCallback(
     async (filters: Readonly<Record<string, string>>) => {
       const params = new URLSearchParams({ language: language.code });
-      for (const key of ['area', 'status', 'claim', 'placeholders']) {
+      for (const key of ['area', 'kind', 'status', 'claim', 'placeholders']) {
         const value = filters[key];
         if (value !== undefined) params.set(key, value);
       }

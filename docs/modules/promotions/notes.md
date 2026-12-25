@@ -268,7 +268,7 @@ handled without reading anything.
   `FRIENDS_SAME_CARD`), and so does a friend who was left out or a comparison that did not happen
   (`FRIENDS_NOT_COMPARED`): doubts a person may overrule, because it can be a family. Too little to tell between
   friends is no doubt. A friend paid earlier stays paid. Migration
-  `20261225178070_promotions_referral_friends_compared`. Not noticed: a chain, where each friend invites the next, and a
+  `20261225178130_promotions_referral_friends_compared`. Not noticed: a chain, where each friend invites the next, and a
   friend refused before an order was kept (FE-20261225-referral-chains-of-accounts); and two friends of a replayed
   delivery, more than a return period late, that are decided at the same moment.
 - How a held referral is decided: "The buyer referral reward and its review" below.
@@ -327,7 +327,8 @@ place) and the promotions module.
 - **Switch-on order:** wallet on, then the fact ports published (`CustomerOrderHistory`, `StoreFollows`,
   `DeliveredOrderFacts`), then promotions. Otherwise the delivery handlers retry and the
   deliveries dead-letter (alert after the last attempt).
-- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET).
+- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET), once the
+  customer has a paid order.
 - `wholeDaysBetween` counts elapsed UTC 24-hour blocks, not calendar days or the customer's local days.
 - Cashback `maxUsesPerCustomer` counts seller orders (one credit per delivered seller order), not orders.
 - For REFERRAL, `maxUsesPerCustomer` is the per-referrer cap of rewarded referrals, and it is per program.
@@ -1138,9 +1139,7 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: john decides about referrers who never ordered
-(FE-20261225-referral-inviter-without-orders). For PR 3.4: do not offer a program in test mode
-(`testMode` of `GET promotions/referral/me`) to buyers.
+**For PR 3.4**: do not offer a program in test mode (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
 
@@ -1157,6 +1156,14 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
 - **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
   `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
   (`gstRulingConfirmed`); the site then shows nothing.
+- **Only buyers who ordered may invite** (john, 25 Dec 2026). `referral/me` answers `code: null` and stores no code
+  until the customer's own first order is paid (`customers.ownLastOrderAt`), because there would be nothing to
+  compare a friend's order with. A code nobody has on file is unknown to `apply`, so nothing else checks it. An order
+  that was refunded later still counts. Before the first real program, `promotions.referral_codes` of a database where
+  the program was tried can hold codes of buyers who never ordered; their friends' referrals wait for a person, as
+  before. The page says to order first and shows no link; right after
+  that order it can still say so until `customers` has seen the payment. Deploy the site before the API: the older
+  site cannot read `code: null`.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
   sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
   so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being

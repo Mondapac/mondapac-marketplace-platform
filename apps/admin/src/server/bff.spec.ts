@@ -4978,15 +4978,15 @@ describe('relay of the wallet and step-up routes', () => {
   it('passes the Translations super list, its counts, languages and export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
-      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50&x=1',
+      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50&x=1',
       readHeaders,
     );
     expect(list.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50',
+      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50',
     );
     const dropped = await run(
       'GET',
-      'languages/admin/translation-list?language=Persian&view=open&claim=no&sort=key&pageSize=500',
+      'languages/admin/translation-list?language=Persian&view=open&kind=sms&claim=no&sort=key&pageSize=500',
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(
@@ -4994,22 +4994,22 @@ describe('relay of the wallet and step-up routes', () => {
     );
     const counts = await run(
       'GET',
-      'languages/admin/translation-list/counts?language=fa&area=home&view=all',
+      'languages/admin/translation-list/counts?language=fa&area=home&kind=email&view=all',
       readHeaders,
     );
     expect(counts.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/languages/admin/translation-list/counts?language=fa&area=home',
+      'http://api.test/languages/admin/translation-list/counts?language=fa&area=home&kind=email',
     );
     expect(
       (await run('GET', 'languages/admin/translation-list/languages', readHeaders)).response.status,
     ).toBe(200);
     const file = await run(
       'GET',
-      'languages/admin/translation-list/export?language=fa&format=xlsx&columns=key,updated&ids=header.cart,home.search&view=all&page=2',
+      'languages/admin/translation-list/export?language=fa&format=xlsx&columns=key,updated&ids=header.cart,home.search&view=all&kind=page&page=2',
       readHeaders,
     );
     expect(file.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/languages/admin/translation-list/export?language=fa&format=xlsx&columns=key%2Cupdated&ids=header.cart%2Chome.search&view=all',
+      'http://api.test/languages/admin/translation-list/export?language=fa&format=xlsx&columns=key%2Cupdated&ids=header.cart%2Chome.search&view=all&kind=page',
     );
     const wide = await run(
       'GET',
@@ -5017,6 +5017,13 @@ describe('relay of the wallet and step-up routes', () => {
       readHeaders,
     );
     expect(wide.response.status).toBe(400);
+    // An unknown place refuses the file: dropping it would export every place.
+    const place = await run(
+      'GET',
+      'languages/admin/translation-list/export?language=fa&kind=sms',
+      readHeaders,
+    );
+    expect(place.response.status).toBe(400);
     expect(wide.upstream).not.toHaveBeenCalled();
     expect((await run('POST', 'languages/admin/translation-list')).response.status).toBe(404);
   });

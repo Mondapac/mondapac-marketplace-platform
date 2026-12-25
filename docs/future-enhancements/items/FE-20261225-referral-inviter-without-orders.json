@@ -2,10 +2,10 @@
   "id": "FE-20261225-referral-inviter-without-orders",
   "area": "infra",
   "title": "Invites of a buyer who has never ordered",
-  "desc": "A referral whose referrer has no paid order always waits for an admin: there is no address, phone or card of the referrer to compare with. Seen in the second browser try. Missing: a decision whether only buyers who have ordered may invite, whether such invites stay for a person, or whether they may be paid without one.",
+  "desc": "A referral whose referrer has no paid order always waits for an admin: there is no address, phone or card of the referrer to compare with. Seen in the second browser try. Missing: a decision whether only buyers who have ordered may invite, whether such invites stay for a person, or whether they may be paid without one. john decided on 25 Dec 2026: only after the inviter's own first order. Done: the invite code is made after the first paid order.",
   "src": "Second browser try of the marketing plan, 25 Dec 2026",
   "date": "2026-12-25",
   "trig": "before a refer-a-friend program pays real rewards in any Market",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

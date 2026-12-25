@@ -46,10 +46,10 @@ describe('ActivityTable', () => {
 });
 
 describe('formatCount', () => {
-  it('adds a plus only when more exist and groups by the locale', () => {
+  it('adds a plus only when more exist and groups the same in every language', () => {
     expect(formatCount(25, true, 'en-AU')).toBe('25+');
     expect(formatCount(7, false, 'en-AU')).toBe('7');
     expect(formatCount(1200, false, 'en-AU')).toBe('1,200');
-    expect(formatCount(1200, false, 'de-DE')).toBe('1.200');
+    expect(formatCount(1200, false, 'de-DE')).toBe('1,200');
   });
 });

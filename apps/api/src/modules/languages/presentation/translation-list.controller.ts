@@ -22,7 +22,7 @@ import { CountTranslationGroups } from '../application/use-cases/count-translati
 import { ExportTranslationGroups } from '../application/use-cases/export-translation-groups.use-case';
 import { ListTranslatableLanguages } from '../application/use-cases/list-translatable-languages.use-case';
 import { ListTranslationGroups } from '../application/use-cases/list-translation-groups.use-case';
-import { TRANSLATION_LIST_STATUSES } from '../domain/translation';
+import { KEY_KINDS, TRANSLATION_LIST_STATUSES } from '../domain/translation';
 import {
   TRANSLATION_EXPORT_COLUMNS,
   TRANSLATION_SORTS,
@@ -65,7 +65,7 @@ export class AdminTranslationListController {
       'Needs languages.translation.edit. `language` is required (an added language, not the default). Keys with the same English text and the same ' +
       'translation are one row (`uses` counts them; `keys` holds each key with its version). ' +
       'Views (`view`: to-translate, the default, needs-approval, english-changed, all, ' +
-      'my-edits) with counts; filters `area`, `status`, `claim=yes`, `placeholders=yes`; `q` ' +
+      'my-edits) with counts; filters `area`, `kind`, `status`, `claim=yes`, `placeholders=yes`; `q` ' +
       'searches keys, English and translation; sort area (default), uses, updated or english; ' +
       'page numbers (`paging=pages`) or Previous and Next.',
   })
@@ -73,6 +73,12 @@ export class AdminTranslationListController {
   @ApiQuery({ name: 'view', required: false, enum: TRANSLATION_VIEWS })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'area', required: false })
+  @ApiQuery({
+    name: 'kind',
+    required: false,
+    enum: KEY_KINDS,
+    description: 'Where the text is shown: the buyer site, an email or a storefront page.',
+  })
   @ApiQuery({ name: 'status', required: false, enum: TRANSLATION_LIST_STATUSES })
   @ApiQuery({ name: 'claim', required: false, enum: ['yes'] })
   @ApiQuery({ name: 'placeholders', required: false, enum: ['yes'] })
@@ -148,7 +154,7 @@ export class AdminTranslationListController {
   @ApiOperation({
     summary: 'The counts of the list views for the filters on show (admin)',
     description:
-      'Needs languages.translation.edit. Query: `q`, `area`, `status`, `claim`, `placeholders` ' +
+      'Needs languages.translation.edit. Query: `q`, `area`, `kind`, `status`, `claim`, `placeholders` ' +
       '(the view, sort and page do not change the counts).',
   })
   @ApiQuery({ name: 'language', required: true, example: 'fa' })

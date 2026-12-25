@@ -254,7 +254,8 @@ read-only and Market-bound:
 - Statements live only in `raw-reads/statements.ts` (CODEOWNERS: sign-off of Ali, Hassan and
   Mojtaba, plus Mojtaba's plan review). The pure checker (`statement-check.ts`) allows one
   `SELECT` over the owner's own tables with `<alias>.market_id = $1` per relation, `unnest`
-  over bound parameters, INNER and LEFT joins only, and refuses locking, `INTO`, recursive or
+  over bound parameters, four aggregates in one exact shape each (`count(*)`, `min`, `max` and an
+  ordered `array_agg` of a column), INNER and LEFT joins only, and refuses locking, `INTO`, recursive or
   data-modifying CTEs, RIGHT and FULL joins, column alias lists, other functions, operators
   and casts.
 - The same checker runs at start-up (`createRawReadPort`), in `pnpm boundaries` (which also

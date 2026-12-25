@@ -14,6 +14,10 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'review.second-admin-required': 'second-admin',
   'proposal.not-found': 'proposal-gone',
   'issuer.not-found': 'gone',
+  'issuer.derecognised': 'derecognised',
+  'issuer.contact-exists': 'contact-exists',
+  'issuer.contact-limit': 'contact-limit',
+  'issuer.contact-not-found': 'contact-gone',
   'type.not-found': 'type-gone',
   'conflict.stale': 'stale',
   'conflict.retry': 'retry',
@@ -39,6 +43,9 @@ export function issuerProblemOf(failure: ApiFailure): IssuerProblem {
       key === 'stale' ||
       key === 'gone' ||
       key === 'transition' ||
+      key === 'derecognised' ||
+      key === 'contact-limit' ||
+      key === 'contact-gone' ||
       key === 'count-changed' ||
       key === 'proposal-pending' ||
       key === 'proposal-closed' ||

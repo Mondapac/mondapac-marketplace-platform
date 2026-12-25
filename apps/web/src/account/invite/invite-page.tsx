@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../../icons/icon.tsx';
 import { clearInvite } from '../../invite/invite-cookie.ts';
@@ -197,17 +198,29 @@ export function InvitePage() {
             </h2>
             {isFull ? (
               <p className="ivp-text">{t('full', { count: invites.maxRewarded })}</p>
+            ) : invites.code === null ? (
+              <>
+                <p className="ivp-text">{t('order-first')}</p>
+                {/* The invite they came by, above, leads to the shop already. */}
+                {got?.invite?.expiresAt ? null : (
+                  <Link className="btn" href="/">
+                    {t('received.shop')}
+                  </Link>
+                )}
+              </>
             ) : (
               <>
                 <p className="ivp-text">{t('lead')}</p>
-                <InviteShare invites={invites} />
+                <InviteShare code={invites.code} friend={invites.friend} />
               </>
             )}
           </section>
-          <section className="ac-card" aria-labelledby="ivp-counts">
-            <h2 id="ivp-counts">{t('yours')}</h2>
-            <InviteCounts invites={invites} />
-          </section>
+          {invites.code === null ? null : (
+            <section className="ac-card" aria-labelledby="ivp-counts">
+              <h2 id="ivp-counts">{t('yours')}</h2>
+              <InviteCounts invites={invites} />
+            </section>
+          )}
           <Terms invites={invites} />
         </>
       )}
