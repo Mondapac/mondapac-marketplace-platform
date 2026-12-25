@@ -13,7 +13,15 @@ import { callApi } from '../api/client.ts';
 import { languageProblemOf } from './errors.ts';
 import { LanguagePanel } from './language-panel.tsx';
 import { LanguagesPanel } from './languages-panel.tsx';
-import type { LanguageGate, MarketLanguage, MarketLanguages } from './types.ts';
+import {
+  LANGUAGE_SURFACES,
+  type LanguageGate,
+  type LanguageSurface,
+  type LanguageSurfaces,
+  type MarketLanguage,
+  type MarketLanguages,
+  type SurfaceState,
+} from './types.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
@@ -101,6 +109,28 @@ const data = (languages: readonly MarketLanguage[] = [english]): MarketLanguages
   ],
 });
 
+const surfacesOf = (
+  code: string,
+  over: Partial<Record<LanguageSurface, Partial<SurfaceState>>> = {},
+): LanguageSurfaces => ({
+  defaults: { site: 'en', panels: 'en' },
+  languages: [
+    {
+      code,
+      surfaces: LANGUAGE_SURFACES.map((surface) => ({
+        surface,
+        state: 'draft',
+        version: 0,
+        everPublished: false,
+        updatedAt: null,
+        ready: false,
+        checksLeft: 3,
+        ...over[surface],
+      })),
+    },
+  ],
+});
+
 vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => {
   call.mockReset();
@@ -132,25 +162,63 @@ describe('LanguagesPanel', () => {
     );
   });
 
-  it('shows one Coverage column, with dashes while the coverage is unknown', () => {
-    const coverage = {
-      languages: [{ language: 'fa', total: 1797, counts: { reviewed: 359 }, percent: 20 }],
-    };
-    const { unmount } = render(
+  it('shows the state of each language on the site and both panels, each opening that place', () => {
+    render(
       wrap(
         <LanguagesPanel
           initial={data([english, persian])}
-          initialCoverage={coverage}
+          initialSurfaces={surfacesOf('fa', {
+            'seller-panel': { state: 'published' },
+            // Green, but nobody can preview a panel yet.
+            'admin-panel': { state: 'draft', ready: true, checksLeft: 0 },
+          })}
           csrfToken="csrf"
           canManage
         />,
       ),
     );
-    expect(screen.getAllByRole('columnheader', { name: 'Coverage' })).toHaveLength(1);
-    expect(screen.getByText('20% of 1,797 texts reviewed')).toBeTruthy();
-    unmount();
+    for (const name of ['Website and emails', 'Seller panel', 'Admin panel']) {
+      expect(screen.getByRole('columnheader', { name })).toBeTruthy();
+    }
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(link('3 checks left: Persian, Website and emails')).toBe('/settings/languages/fa');
+    expect(link('Open: Persian, Seller panel')).toBe('/settings/languages/fa?surface=seller-panel');
+    expect(link('Waiting for preview: Persian, Admin panel')).toBe(
+      '/settings/languages/fa?surface=admin-panel',
+    );
+    expect(screen.getByText('Right to left')).toBeTruthy();
+    // English is the default of all three places.
+    const row = screen.getByRole('link', { name: 'English' }).closest('tr')!;
+    expect(within(row).getAllByText('Default')).toHaveLength(3);
+  });
+
+  it('says the states could not be loaded, and reads them again on Try again', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: surfacesOf('fa') });
     render(wrap(<LanguagesPanel initial={data([english, persian])} csrfToken="csrf" canManage />));
-    expect(screen.getAllByLabelText('Not available yet').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not known')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Not known')).toBeNull());
+    expect(call).toHaveBeenCalledWith('GET', 'languages/admin/language-surfaces');
+  });
+
+  it('gives the panels no state for a default language that is not English', () => {
+    render(
+      wrap(
+        <LanguagesPanel
+          initial={data([
+            { ...persian, isDefault: true, state: 'published' },
+            { ...english, isDefault: false },
+          ])}
+          initialSurfaces={surfacesOf('en')}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    const fa = screen.getByRole('link', { name: 'Persian' }).closest('tr')!;
+    expect(within(fa).getAllByText('Not available in the panels yet')).toHaveLength(2);
+    const en = screen.getByRole('link', { name: 'English' }).closest('tr')!;
+    expect(within(en).getAllByText('Default')).toHaveLength(2);
   });
 
   it('hides Add language from a viewer', () => {
@@ -160,7 +228,6 @@ describe('LanguagesPanel', () => {
       ),
     );
     expect(screen.queryByRole('button', { name: 'Add language' })).toBeNull();
-    expect(screen.getByText('Draft')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Persian' }).getAttribute('href')).toBe(
       '/settings/languages/fa',
     );
@@ -168,6 +235,7 @@ describe('LanguagesPanel', () => {
 
   it('adds a language as a Draft and shows it in the table', async () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: persian } });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: surfacesOf('fa') });
     render(wrap(<LanguagesPanel initial={data()} csrfToken="csrf" canManage />));
     fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
     const dialog = screen.getByRole('dialog');
@@ -183,12 +251,14 @@ describe('LanguagesPanel', () => {
       ),
     );
     expect(await screen.findByRole('link', { name: 'Persian' })).toBeTruthy();
+    // Its state in the three places comes from the API.
+    expect(await screen.findAllByRole('link', { name: /^3 checks left/ })).toHaveLength(3);
   });
 
   it('shows the refusal in the dialog and reads the list again', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'languages.conflict' } });
     call.mockResolvedValueOnce({ ok: true, status: 200, body: data([english, persian]) });
-    call.mockResolvedValueOnce({ ok: true, status: 200, body: { languages: [] } });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: surfacesOf('fa') });
     render(wrap(<LanguagesPanel initial={data()} csrfToken="csrf" canManage />));
     fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
     const dialog = screen.getByRole('dialog');
@@ -200,7 +270,7 @@ describe('LanguagesPanel', () => {
     ).toBeTruthy();
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages'));
     await waitFor(() =>
-      expect(call).toHaveBeenLastCalledWith('GET', 'languages/admin/translations/coverage'),
+      expect(call).toHaveBeenLastCalledWith('GET', 'languages/admin/language-surfaces'),
     );
   });
 
@@ -225,13 +295,24 @@ describe('LanguagesPanel', () => {
     render(wrap(<LanguagesPanel initial={data([english, persian])} csrfToken="csrf" canManage />));
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
     expect(await screen.findByText('Persian: Added as Draft')).toBeTruthy();
-    expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/history');
+    expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/history?surface=site');
     // The time on the UTC clock, as the server renders it too (no hydration mismatch), kept on
     // one line, how long ago on hover.
     const time = document.querySelector('time[datetime="2026-12-06T01:00:00Z"]');
     expect(time?.textContent).toBe('6 Dec 2026, 1:00 am UTC');
     expect(time?.className).toContain('whitespace-nowrap');
     expect(time?.getAttribute('title')).toBeTruthy();
+
+    // The other places have a history of their own.
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { entries: [] } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), {
+      target: { value: 'seller-panel' },
+    });
+    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(call).toHaveBeenLastCalledWith(
+      'GET',
+      'languages/admin/languages/fa/history?surface=seller-panel',
+    );
   });
 });
 
@@ -553,6 +634,22 @@ describe('LanguagePanel', () => {
     expect(screen.queryByRole('button', { name: 'Preview on site' })).toBeNull();
   });
 
+  it('links the three places of a language, and none for English', () => {
+    const { unmount } = render(
+      wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage />),
+    );
+    const places = within(screen.getByRole('navigation', { name: 'Where' })).getAllByRole('link');
+    expect(places.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Website and emails', '/settings/languages/fa'],
+      ['Seller panel', '/settings/languages/fa?surface=seller-panel'],
+      ['Admin panel', '/settings/languages/fa?surface=admin-panel'],
+    ]);
+    expect(places[0]?.getAttribute('aria-current')).toBe('page');
+    unmount();
+    render(wrap(<LanguagePanel initial={english} history={[]} csrfToken="csrf" canManage />));
+    expect(screen.queryByRole('navigation', { name: 'Where' })).toBeNull();
+  });
+
   it('shows English as the fixed default, with no checks and no actions', () => {
     render(wrap(<LanguagePanel initial={english} history={[]} csrfToken="csrf" canManage />));
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
@@ -577,6 +674,24 @@ describe('LanguagePanel', () => {
       ),
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith('/settings/languages'));
+  });
+
+  it('says why a Draft that a panel has published cannot be removed', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.state-invalid' },
+    });
+    render(wrap(<LanguagePanel initial={persian} history={[]} csrfToken="csrf" canManage />));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove draft' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove draft' }),
+    );
+    expect(
+      await within(screen.getByRole('dialog')).findByText(
+        /is, or was, published on the website or in a panel/,
+      ),
+    ).toBeTruthy();
   });
 
   it('offers no remove to a viewer or for a language that was published once', () => {

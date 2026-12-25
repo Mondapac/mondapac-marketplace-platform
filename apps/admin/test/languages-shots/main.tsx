@@ -5,7 +5,15 @@ import messages from '../../messages/en.json';
 import './shots.css';
 import { LanguagePanel } from '../../src/languages/language-panel.tsx';
 import { LanguagesPanel } from '../../src/languages/languages-panel.tsx';
-import type { LanguageGate, MarketLanguage } from '../../src/languages/types.ts';
+import { PanelLanguagePanel } from '../../src/languages/panel-language-panel.tsx';
+import {
+  LANGUAGE_SURFACES,
+  type LanguageGate,
+  type LanguageSurfaces,
+  type MarketLanguage,
+  type PanelLanguageGate,
+  type SurfaceState,
+} from '../../src/languages/types.ts';
 
 const english: MarketLanguage = {
   code: 'en',
@@ -81,6 +89,81 @@ const readyGate: LanguageGate = {
   checksLeft: 0,
   checks: gate.checks.map((check) => ({ ...check, done: true })),
 };
+const place = (over: Partial<SurfaceState>): Partial<SurfaceState> => over;
+const row = (code: string, over: readonly Partial<SurfaceState>[]) => ({
+  code,
+  surfaces: LANGUAGE_SURFACES.map((surface, index) => ({
+    surface,
+    state: 'draft' as const,
+    version: 1,
+    everPublished: false,
+    updatedAt: null,
+    ready: false,
+    checksLeft: 3,
+    ...over[index],
+  })),
+});
+const surfaces: LanguageSurfaces = {
+  defaults: { site: 'en', panels: 'en' },
+  languages: [
+    row('fa', [
+      place({ checksLeft: 4 }),
+      place({ state: 'published', ready: true, checksLeft: 0 }),
+      place({ ready: true, checksLeft: 0 }),
+    ]),
+    row('ar', [place({ state: 'turned-off', checksLeft: 1 }), place({}), place({ checksLeft: 2 })]),
+  ],
+};
+const ME = '01990000-0000-7000-8000-0000000000a1';
+const SARA = '01990000-0000-7000-8000-0000000000a2';
+const OMID = '01990000-0000-7000-8000-0000000000a3';
+const person = (accountId: string, name: string, email: string, role: string) => ({
+  accountId,
+  name,
+  email,
+  role,
+  active: true,
+});
+const translators = {
+  scopes: {
+    scopes: [
+      { accountId: SARA, languages: ['fa'], surfaces: ['site'] as const, version: 1 },
+      { accountId: ME, languages: ['fa', 'ar'], surfaces: LANGUAGE_SURFACES, version: 2 },
+    ],
+  },
+  people: [
+    person(ME, 'Ada Admin', 'ada@example.test', 'Platform Administrator'),
+    person(SARA, 'سارا احمدی', 'sara.ahmadi.translations@example.test', 'Translator'),
+    person(OMID, 'omid@example.test', 'omid@example.test', 'Translator'),
+  ],
+  ownAccountId: ME,
+};
+const panelGate: PanelLanguageGate = {
+  language: 'fa',
+  surface: 'seller-panel',
+  state: 'draft',
+  version: 1,
+  everPublished: false,
+  pagesSeen: null,
+  ready: false,
+  checksLeft: 2,
+  checks: [
+    { id: 'panel-texts', done: false, progress: { done: 11_000, total: 12_345 } },
+    { id: 'sensitive-texts', done: true, progress: { done: 420, total: 420 } },
+    { id: 'pages-seen', done: false, progress: null },
+  ],
+};
+const seenGate: PanelLanguageGate = {
+  ...panelGate,
+  ready: true,
+  checksLeft: 0,
+  pagesSeen: { at: '2026-12-25T01:00:00Z', byAccountId: ME },
+  checks: panelGate.checks.map((check) => ({
+    ...check,
+    done: true,
+    progress: check.progress && { done: check.progress.total, total: check.progress.total },
+  })),
+};
 const q = new URLSearchParams(location.search);
 const state = q.get('state') ?? 'list';
 const buyers = q.get('buyers');
@@ -132,6 +215,16 @@ createRoot(document.getElementById('root')!).render(
           csrfToken="tok"
           canManage
         />
+      ) : state === 'panel' || state === 'panel-ready' ? (
+        <PanelLanguagePanel
+          language={persian}
+          surface="seller-panel"
+          initialGate={state === 'panel' ? panelGate : seenGate}
+          history={[]}
+          csrfToken="tok"
+          canManage
+          previewReady={state === 'panel-ready'}
+        />
       ) : state === 'ready' ? (
         <LanguagePanel
           initial={persian}
@@ -147,6 +240,8 @@ createRoot(document.getElementById('root')!).render(
             languages: state === 'empty' ? [english] : [english, persian, arabic],
             addable,
           }}
+          initialSurfaces={state === 'no-states' ? null : surfaces}
+          translators={state === 'empty' ? null : translators}
           csrfToken="tok"
           canManage
         />
