@@ -3,15 +3,18 @@
 // machine instead, so none can reach Stripe. The application's own code knows nothing of it.
 import { STAND_IN_ORIGIN, STAND_IN_SECRET_KEY } from './names.mjs';
 
-const STRIPE = 'https://api.stripe.com/';
+const STRIPE_HOST = /(^|\.)stripe\.com$/;
 const realFetch = globalThis.fetch;
 
 globalThis.fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
-  if (!url.startsWith(STRIPE)) return realFetch(input, init);
+  const { hostname, pathname, search } = new URL(url);
+  if (!STRIPE_HOST.test(hostname)) return realFetch(input, init);
+  if (hostname !== 'api.stripe.com')
+    throw new Error(`The Stripe stand-in is on and does not know ${hostname}`);
   const request = new Request(input, init);
   // A real key stays on this side: the stand-in would refuse it, and nothing may even see it.
   if (request.headers.get('authorization') !== `Bearer ${STAND_IN_SECRET_KEY}`)
     throw new Error('The Stripe stand-in is on, but STRIPE_SECRET_KEY is another key');
-  return realFetch(new Request(`${STAND_IN_ORIGIN}/${url.slice(STRIPE.length)}`, request));
+  return realFetch(new Request(`${STAND_IN_ORIGIN}${pathname}${search}`, request));
 };

@@ -126,12 +126,14 @@ describe('the local stand-in for Stripe', () => {
       await ask(STAND_IN_SECRET_KEY);
       const real = await ask('sk_test_51another00').catch((error) => error.message);
       await fetch('http://localhost:3000/health');
-      say([asked, real.includes('another00'), /another key/.test(real)]);
+      const files = await fetch('https://files.stripe.com/v1/files').catch((error) => error.message);
+      say([asked, real.includes('another00'), /another key/.test(real), files]);
     `);
     expect(answers).toEqual([
       ['http://127.0.0.1:4010/v1/balance?a=b', 'http://localhost:3000/health'],
       false,
       true,
+      'The Stripe stand-in is on and does not know files.stripe.com',
     ]);
   });
 
@@ -140,6 +142,9 @@ describe('the local stand-in for Stripe', () => {
     const names = read('scripts/stripe-test/stand-in/names.mjs');
     const key = /'(pk_test_\w+)'/.exec(names)?.[1];
     const port = /STAND_IN_PORT = (\d+)/.exec(names)?.[1];
+    const secret = /'(sk_test_\w+)'/.exec(names)?.[1];
+    // Without it the Market file refuses refunds and the pilot does not start when .env has no key.
+    expect(read('scripts/dev-local.bat')).toContain(`set "STRIPE_SECRET_KEY=${secret}"`);
     const site = read('apps/web/src/checkout/stripe-stand-in.ts');
     expect(site).toContain(`'${key}'`);
     expect(site).toContain(`'http://127.0.0.1:${port}'`);

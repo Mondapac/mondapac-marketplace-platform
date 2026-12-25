@@ -113,7 +113,9 @@ if "%OPS%"=="1" (
   set "LOCAL_SIGN_IN_ORIGIN_LIMIT=300"
   rem Refunds move money: switched on only when .env holds a test-mode Stripe key.
   findstr /r /b /c:"STRIPE_SECRET_KEY=[sr]k_test_" ".env" >nul 2>nul && set "LOCAL_REFUND_CREDIT=1"
+  rem The stand-in's fixed key (scripts\stripe-test\stand-in\names.mjs), which wins over a key in .env from here on.
   if "%STRIPE_STAND_IN%"=="1" set "LOCAL_REFUND_CREDIT=1"
+  if "%STRIPE_STAND_IN%"=="1" set "STRIPE_SECRET_KEY=sk_test_LOCALSTANDIN0000"
   rem Marks only a database that is already marked or holds no tables (not the demo's).
   node scripts\ops-data\ops.mjs check %PILOTFLAG% || goto :fail
   node scripts\ops-data\mark-database.mjs %PILOTFLAG% || goto :fail

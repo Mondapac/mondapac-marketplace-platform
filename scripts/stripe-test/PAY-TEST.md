@@ -95,4 +95,5 @@ computer: the API, the worker and the events window send every Stripe call to th
 The orders and a payout account made this way stay in this computer's data, and Stripe does not know
 them: with real test keys later, those orders cannot be refunded and that seller's payout account cannot
 be opened. Build the pilot's data again (`scripts\pilot-local.bat build`) before trying real keys on the
-same seller. `scripts\pilot-local.bat` starts without the stand-in again.
+same seller. It is the same the other way round: the stand-in does not know a payment or a payout account
+made at Stripe. `scripts\pilot-local.bat` starts without the stand-in again.

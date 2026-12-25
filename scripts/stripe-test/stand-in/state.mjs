@@ -203,8 +203,9 @@ function createAccount(state, body) {
     settings: { payouts: { schedule: { interval: 'daily' } } },
     external_accounts: { object: 'list', data: [], has_more: false },
   };
+  // No event yet: they reach the API together later, and the first bank account must arrive first, as in
+  // Stripe's own form, or the platform takes it for a changed one and holds the payouts.
   state.accounts[id] = account;
-  record(state, 'account.updated', account, id);
   return fine({ id, object: 'v2.core.account' });
 }
 
