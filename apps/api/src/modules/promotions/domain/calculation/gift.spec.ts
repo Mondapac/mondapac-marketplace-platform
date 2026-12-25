@@ -450,6 +450,16 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
       expect(offers({ lines: small, promotions: [gift(), rice] })).toEqual([]);
     });
 
+    it('says the same with the gift in the cart when the whole cart has a discount too', () => {
+      const small = [line('rice', 'rice', 3000n)];
+      const promotions = [gift(), promo({ id: 'ten' })];
+      for (const lines of [small, [...small, DATES]]) {
+        expect(offers({ lines, promotions })).toEqual([
+          { ...told, state: 'spend-more', remaining: 2000n },
+        ]);
+      }
+    });
+
     it('reads the goods still to add after the sale they are in', () => {
       const sale = promo({
         id: 'sale',
@@ -464,6 +474,12 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
           { state: 'spend-more', remaining: 2200n },
         ]);
       }
+      // The discount of the added goods is rounded down: never one unit short of the minimum.
+      const forty = { ...sale, reward: { kind: 'PERCENT', bps: 4000 } as const };
+      const odd = [line('rice', 'rice', 6663n)];
+      expect(offers({ lines: odd, promotions: [forty, gift()] })).toMatchObject([
+        { state: 'spend-more', remaining: 1002n },
+      ]);
     });
 
     it('finds the gift of a store however many gifts other stores have', () => {

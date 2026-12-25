@@ -241,8 +241,8 @@ function nearOf(
 
 /**
  * Whether the gift is free once the buyer has added what is missing: the cart is calculated with
- * goods of that worth in it, under every limit. The commission stays that of the cart as it is, the
- * careful side: a bigger order earns more of it.
+ * goods of that worth in it, under every limit. The commission is that of the cart as it is, because
+ * what the added goods will earn is not known: a limit that follows it can still move a little.
  */
 function isFreeAfter(
   input: CalculationInput,
@@ -263,11 +263,13 @@ function isFreeAfter(
     ...input,
     lines: [...input.lines, { id: MORE_LINE, sellerId, productId, unitPrice, quantity: 1 }],
   });
-  // A sale on the goods that are added makes them count for less than their price.
+  // A sale on the goods that are added makes them count for less than their price. One less for the
+  // rounding of that discount, so the goods never end one minor unit short of the minimum.
   const counted =
     (nearOf(withMore(remaining), promotion, sellerId, calculate)?.spend ?? 0n) - spend;
   if (counted <= 0n) return false;
-  const price = counted >= remaining ? remaining : (remaining * remaining + counted - 1n) / counted;
+  const rate = counted > 1n ? counted - 1n : 1n;
+  const price = counted >= remaining ? remaining : (remaining * remaining + rate - 1n) / rate;
   const more = withMore(price);
   const now = calculate(more);
   if (!now.ok) return false;
@@ -276,14 +278,12 @@ function isFreeAfter(
     const earned = earnedOf(more, promotion, sellerId, now.value, calculate);
     return earned !== null && earned !== 'not-free';
   }
-  // The gift is in the cart already: it is free when its whole price comes off what is paid.
-  const promotions = more.promotions.filter(({ id }) => id !== promotion.id);
-  const without = calculate({ ...more, promotions });
-  return (
-    without.ok &&
-    isNoDearer(now.value, {
-      ...without.value,
-      totals: { ...without.value.totals, payable: without.value.totals.payable - gift.amount },
-    })
-  );
+  // The gift is in the cart already: it is free when the cart costs no more than without its units.
+  const free = new Map(gift.lines.map(({ lineId, units }) => [lineId, units]));
+  const lines = more.lines.flatMap((line) => {
+    const quantity = line.quantity - (free.get(line.id) ?? 0);
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+  const without = calculate({ ...more, lines });
+  return without.ok && isNoDearer(now.value, without.value);
 }
