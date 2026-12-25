@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
 import { OnlyApproverNote } from './only-approver-note.tsx';
 import { SelfApproveDialog } from './self-approve-dialog.tsx';
-import { API_TYPES, type TypeContent, type TypeProposal } from './types.ts';
+import { API_TYPES, typeIssuersPath, type TypeContent, type TypeProposal } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
 
 type Answer = 'approve' | 'reject' | 'withdraw';
@@ -29,7 +29,8 @@ export function TypeCreationCard({
   name,
   accountId,
   canEdit,
-  hasActiveIssuer,
+  noActiveIssuer,
+  canViewIssuers,
   onlyApprover,
   canOpenRule,
   csrfToken,
@@ -41,8 +42,10 @@ export function TypeCreationCard({
   readonly name: string;
   readonly accountId: string;
   readonly canEdit: boolean;
-  /** Whether an issuer of this type is active; null when the read failed. */
-  readonly hasActiveIssuer: boolean | null;
+  /** The type needs an issuer from the registry and none of its issuers is active. */
+  readonly noActiveIssuer: boolean;
+  /** The admin may open the issuers page. */
+  readonly canViewIssuers: boolean;
   /** No other admin may approve certificate types. */
   readonly onlyApprover: boolean;
   /** The admin may open Settings, Approval rules. */
@@ -50,6 +53,7 @@ export function TypeCreationCard({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('certificates.types.creation');
+  const td = useTranslations('certificates.types.dialog');
   const tr = useTranslations();
   const locale = useLocale();
   const call = useTypeCall(csrfToken);
@@ -123,12 +127,14 @@ export function TypeCreationCard({
         )}
       </p>
       <ImpactLine state={impact} context="view" />
-      {content.requiresIssuerRegistry === true && hasActiveIssuer === false ? (
+      {noActiveIssuer ? (
         <Banner tone="attention">
           {t('no-issuer')}{' '}
-          <a className="font-medium underline" href="/certificates/issuers">
-            {t('add-issuer')}
-          </a>
+          {canViewIssuers ? (
+            <a className="font-medium underline" href={typeIssuersPath(typeId)}>
+              {t('add-issuer')}
+            </a>
+          ) : null}
         </Banner>
       ) : null}
       {stuck ? <OnlyApproverNote canOpenRule={canOpenRule} /> : null}
@@ -186,6 +192,7 @@ export function TypeCreationCard({
           proposal={proposal}
           name={name}
           words={{ terms: [...new Set(Object.values(termsByLocale).flat())], impact }}
+          noActiveIssuer={noActiveIssuer}
           csrfToken={csrfToken}
           onClose={() => setActivating(false)}
         />
@@ -232,6 +239,9 @@ export function TypeCreationCard({
               )}
             </div>
             <p>{t(`confirm.${asking}.body`)}</p>
+            {asking === 'approve' && noActiveIssuer ? (
+              <Banner tone="attention">{td('no-issuer')}</Banner>
+            ) : null}
           </div>
         </Dialog>
       )}
