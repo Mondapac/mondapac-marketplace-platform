@@ -20,7 +20,7 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import { localToInstant } from '../content/slides/zone-time.ts';
 import { searchOf } from '../customers/list-types.ts';
-import type { AdminOrderRow } from '../orders/types.ts';
+import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { shortDateInZone, shortInstantInZone } from '../shared/format.ts';
 import { MoneyField } from '../wallet/money-field.tsx';
 import {
@@ -572,7 +572,7 @@ function OrderField({
   const locale = useLocale();
   const labels = useSelectLabels();
   const ask = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const query = new URLSearchParams({
         accountId,
         paymentState: 'captured',
@@ -581,10 +581,12 @@ function OrderField({
         pageSize: String(CHOICES),
         paging: 'prev-next',
       });
-      return callApi<{ readonly items: readonly AdminOrderRow[] }>(
+      const result = await callApi<Pick<AdminOrderPage, 'orders'>>(
         'GET',
         `ordering/admin/orders?${query.toString()}`,
       );
+      // The orders list names its rows `orders`, not `items`.
+      return result.ok ? { ...result, body: { items: result.body.orders } } : result;
     },
     [accountId],
   );

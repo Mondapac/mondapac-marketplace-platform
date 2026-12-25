@@ -2298,13 +2298,34 @@
     "actors": ["authenticated"],
     "before": {
       "archived": "boolean",
+      "areaCount": "optional(integer)",
+      "areaDays": "optional(integer)",
+      "categoryDays": "optional(integer)",
+      "categoryIds": "listOf(id, max 20)",
+      "lastOrderOlderThanDays": "optional(integer)",
+      "lastOrderWithinDays": "optional(integer)",
+      "ordersMax": "optional(integer)",
+      "ordersMin": "optional(integer)",
+      "recentOrdersDays": "optional(integer)",
+      "recentOrdersMin": "optional(integer)",
       "version": "integer"
     },
     "after": {
       "archived": "boolean",
+      "areaCount": "optional(integer)",
+      "areaDays": "optional(integer)",
+      "categoryDays": "optional(integer)",
+      "categoryIds": "listOf(id, max 20)",
       "describedChanged": "boolean",
+      "lastOrderOlderThanDays": "optional(integer)",
+      "lastOrderWithinDays": "optional(integer)",
       "liveSegmentUse": "enumOf(not-checked|none|some|unknown)",
+      "ordersMax": "optional(integer)",
+      "ordersMin": "optional(integer)",
+      "recentOrdersDays": "optional(integer)",
+      "recentOrdersMin": "optional(integer)",
       "renamed": "boolean",
+      "ruleChanged": "boolean",
       "version": "integer"
     }
   },
@@ -2315,7 +2336,17 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "kind": "enumOf(manual)",
+      "areaCount": "optional(integer)",
+      "areaDays": "optional(integer)",
+      "categoryDays": "optional(integer)",
+      "categoryIds": "listOf(id, max 20)",
+      "kind": "enumOf(manual|rule)",
+      "lastOrderOlderThanDays": "optional(integer)",
+      "lastOrderWithinDays": "optional(integer)",
+      "ordersMax": "optional(integer)",
+      "ordersMin": "optional(integer)",
+      "recentOrdersDays": "optional(integer)",
+      "recentOrdersMin": "optional(integer)",
       "version": "integer"
     }
   },
@@ -2387,6 +2418,7 @@
     "before": null,
     "after": {
       "format": "enumOf(csv|xlsx)",
+      "groupId": "optional(id)",
       "rowCount": "integer",
       "selection": "enumOf(ids|filter)",
       "stepUpSessionId": "id",

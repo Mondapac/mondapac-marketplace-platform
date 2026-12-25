@@ -705,6 +705,43 @@ export class PrismaOrderRepository implements OrderRepository {
       }));
   }
 
+  async recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ) {
+    // The account's orders (index market, account, created_at), then the children by order.
+    const rows = await this.prisma.tx(market).orderingOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        status: 'confirmed',
+        confirmedAt: { gte: new Date(since.epochMilliseconds) },
+      },
+      orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: {
+        confirmedAt: true,
+        lines: { select: { offerId: true } },
+        sellerOrders: { select: { deliveryQuoteId: true } },
+      },
+    });
+    return rows.flatMap((row) =>
+      row.confirmedAt === null
+        ? []
+        : [
+            {
+              confirmedAt: Temporal.Instant.fromEpochMilliseconds(row.confirmedAt.getTime()),
+              offerIds: row.lines.map((line) => line.offerId as Id<'Offer'>),
+              deliveryQuoteIds: row.sellerOrders.flatMap(({ deliveryQuoteId }) =>
+                deliveryQuoteId === null ? [] : [deliveryQuoteId],
+              ),
+            },
+          ],
+    );
+  }
+
   async totalsOf(market: MarketContext, accountId: Id<'Account'>) {
     const tx = this.prisma.tx(market);
     const confirmed = { marketId: market.marketId, accountId, status: 'confirmed' } as const;

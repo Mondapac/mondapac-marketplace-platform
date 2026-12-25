@@ -37,3 +37,14 @@ export {
   CUSTOMERS_GROUPS_MANAGE,
   CUSTOMERS_PERMISSIONS,
 } from './permissions';
+export {
+  ACCOUNT_SOURCE_REGISTRY,
+  AccountSourceRegistry,
+  CUSTOMERS_INVITED_FACADE,
+  SOURCE_PAGE_LIMIT,
+  type AccountSource,
+  type AccountSourceFailure,
+  type AccountSources,
+  type CustomersInvitedFacade,
+  type InvitedCustomer,
+} from './account-sources';

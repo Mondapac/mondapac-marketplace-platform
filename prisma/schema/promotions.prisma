@@ -557,7 +557,7 @@ model PromotionsReferral {
   refereeAccountId        String              @map("referee_account_id") @db.Uuid
   /// PENDING, QUALIFIED, REJECTED or EXPIRED (CHECK).
   status                  String
-  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED or BUDGET_EXHAUSTED (CHECK); null otherwise.
+  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED or OTHER_SOURCE (CHECK); null otherwise.
   rejectReason            String?             @map("reject_reason")
   createdAt               DateTime            @map("created_at") @db.Timestamptz(6)
   expiresAt               DateTime            @map("expires_at") @db.Timestamptz(6)

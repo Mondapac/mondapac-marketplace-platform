@@ -59,6 +59,50 @@ export interface OrderStatsPeer {
   ): Promise<Result<{ readonly accountId: Id<'Account'>; readonly amount: Money }, Failure>>;
 }
 
+/** What the rule-based groups' facts ask of `ordering` (marketing plan PR 5.2). */
+export interface OrderFactsPeerValue {
+  readonly orderedAt: readonly Temporal.Instant[];
+  readonly offers: readonly {
+    readonly offerId: Id<'Offer'>;
+    readonly orderedAt: Temporal.Instant;
+  }[];
+  readonly deliveryQuotes: readonly {
+    readonly quoteId: string;
+    readonly orderedAt: Temporal.Instant;
+  }[];
+}
+
+export interface OrderFactsPeer {
+  /** Rule `system`: when, what and where to the account ordered in the last year. */
+  customerAudienceFacts(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<OrderFactsPeerValue, Failure>>;
+}
+
+/** What the rule-based groups' facts ask of `catalog`, at most 200 ids a call. */
+export interface PurchasedGoodsPeer {
+  offerSellUnits(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Offer'>, { readonly productId: Id<'Product'> }>, Failure>>;
+  /** The categories of each published product, with every category above them. */
+  productGroups(
+    context: CallContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<
+    Result<ReadonlyMap<Id<'Product'>, { readonly categoryIds: readonly Id<'Category'>[] }>, Failure>
+  >;
+}
+
+/** What the rule-based groups' facts ask of `shipping`: ServiceArea codes, never a postcode. */
+export interface DeliveryAreasPeer {
+  deliveryServiceAreas(
+    context: CallContext,
+    request: { readonly quoteIds: readonly string[] },
+  ): Promise<Result<ReadonlyMap<string, string>, Failure>>;
+}
+
 export interface SellerOrderTotalsPeerValue {
   readonly sellerId: Id<'Seller'>;
   readonly orderCount: number;
@@ -114,15 +158,17 @@ export interface StoreFollowsPeer {
   >;
 }
 
-/** What the B1 read models (directory and stats) ask of the other modules. */
+/** What the customer's own read models (directory, stats, order facts) ask of the other modules. */
 export interface ReadModelPeers {
   readonly identity: IdentityDirectoryPeer;
-  readonly ordering: OrderStatsPeer;
+  readonly ordering: OrderStatsPeer & OrderFactsPeer;
+  readonly catalog: PurchasedGoodsPeer;
+  readonly shipping: DeliveryAreasPeer;
 }
 
 /** Every peer, as `CustomersReadModelsModule` binds them. */
 export interface CustomerReadModelPeers extends ReadModelPeers {
-  readonly ordering: OrderStatsPeer & SellerOrdersPeer;
+  readonly ordering: OrderStatsPeer & OrderFactsPeer & SellerOrdersPeer;
   readonly engagement: StoreFollowsPeer;
 }
 

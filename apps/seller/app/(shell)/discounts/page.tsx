@@ -21,7 +21,7 @@ export default async function DiscountsPage() {
     gate.kind === 'ok'
       ? await serverGet<{ readonly listPaging: string }>('settings/seller/list-paging')
       : null;
-  return discountsPage(gate, ({ session, marketId }) => (
+  return discountsPage(gate, ({ session, zone, marketId }) => (
     <>
       <PageHeader title={t('title')} className="mb-4" actions={<NewDiscount />} />
       <DiscountsView
@@ -29,7 +29,7 @@ export default async function DiscountsPage() {
         paging={mode?.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
         accountId={session.accountId}
         marketId={marketId}
-        timeZone={session.timezone}
+        timeZone={zone}
       />
     </>
   ));

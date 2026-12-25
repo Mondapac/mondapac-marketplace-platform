@@ -685,6 +685,32 @@ async function qualifyInUnit(
 }
 
 /**
+ * Whether the referrer is the one source of the buyer. An account whose older row marketing has not
+ * copied yet has no source: its referral stands, unless a shop's invite came before the code.
+ */
+async function broughtByReferrer(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  referral: ReferralRecord,
+): Promise<'yes' | 'no' | 'unknown'> {
+  const { refereeAccountId, referrerAccountId, createdAt } = referral;
+  const source = await deps.accountSources.sourceOf(context, refereeAccountId);
+  if (!source.ok) return 'unknown';
+  if (source.value !== null) {
+    return source.value.kind === 'FRIEND' && source.value.accountId === referrerAccountId
+      ? 'yes'
+      : 'no';
+  }
+  const seller = await deps.exclusiveCustomers.exclusiveSellerOf(
+    context,
+    refereeAccountId,
+    createdAt,
+  );
+  if (!seller.known) return 'unknown';
+  return seller.value === null ? 'yes' : 'no';
+}
+
+/**
  * `qualify-referral-on-delivery`, for `ordering.seller-order-delivered.v1`: when the delivered
  * seller order is a pending-referral customer's qualifying order, checks the abuse signals and
  * the promotion's limits and credits both the referrer and the new customer. Once per referral.
@@ -792,10 +818,23 @@ export async function qualifyReferralOnDelivery(
     if (!marked.ok) return tryAgain();
     return ok({ outcome: marked.value.handled ? 'expired' : 'already-handled' });
   }
+  const rejectReferral = async (reason: ReferralRejectReason) => {
+    const marked = await deps.unitOfWork.runOnce(market, input.delivery, async () => {
+      await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now);
+      return ok(undefined);
+    });
+    if (!marked.ok) return tryAgain();
+    return ok({ outcome: marked.value.handled ? 'rejected' : 'already-handled' } as const);
+  };
   // The qualifying order is one placed after the code was applied, by the new customer.
   if (order.placedAt.epochMilliseconds < referral.createdAt.epochMilliseconds) {
     return handled(deps, context, input.delivery, 'nothing');
   }
+
+  // One buyer, one source (ADR-0065): nothing is paid to a referrer who did not bring the buyer.
+  const broughtBy = await broughtByReferrer(deps, context, referral);
+  if (broughtBy === 'unknown') return tryAgain();
+  if (broughtBy === 'no') return rejectReferral('OTHER_SOURCE');
 
   // The abuse check: only a clear answer lets the reward through; an unknown one waits for the
   // customer's next qualifying order (the referral stays pending until it expires).
@@ -814,14 +853,7 @@ export async function qualifyReferralOnDelivery(
     return handled(deps, context, input.delivery, 'pending');
   }
   if (verdict === 'same-household' || verdict === 'same-payment') {
-    const reason: ReferralRejectReason =
-      verdict === 'same-household' ? 'SAME_HOUSEHOLD' : 'SAME_PAYMENT';
-    const marked = await deps.unitOfWork.runOnce(market, input.delivery, async () => {
-      await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now);
-      return ok(undefined);
-    });
-    if (!marked.ok) return tryAgain();
-    return ok({ outcome: marked.value.handled ? 'rejected' : 'already-handled' });
+    return rejectReferral(verdict === 'same-household' ? 'SAME_HOUSEHOLD' : 'SAME_PAYMENT');
   }
 
   const decided = await deps.unitOfWork.run(market, () =>

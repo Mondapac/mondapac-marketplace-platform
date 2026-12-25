@@ -122,6 +122,7 @@ import { CourierInvoiceDeliveriesQuery } from './application/use-cases/courier-i
 import { CourierInvoicesChangedQuery } from './application/use-cases/courier-invoices-changed.use-case';
 import { CourierInvoicesForReportQuery } from './application/use-cases/courier-invoices-for-report.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
+import { DeliveryServiceAreasQuery } from './application/use-cases/delivery-service-areas.use-case';
 import { DeliveriesChangedQuery } from './application/use-cases/deliveries-changed.use-case';
 import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
@@ -386,6 +387,7 @@ function invoiceUseCaseProvider<U>(
       ChargeDelivery,
       RecordFleetFee,
       DeliveryRegionsQuery,
+      DeliveryServiceAreasQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
     invoiceUseCaseProvider(AddCourierInvoice),
@@ -476,6 +478,7 @@ function invoiceUseCaseProvider<U>(
         CourierInvoicesForReportQuery,
         CourierInvoiceDeliveriesQuery,
         CourierInvoicesChangedQuery,
+        DeliveryServiceAreasQuery,
       ],
       useFactory: (
         regions: DeliveryRegionsQuery,
@@ -484,6 +487,7 @@ function invoiceUseCaseProvider<U>(
         invoices: CourierInvoicesForReportQuery,
         invoiceDeliveries: CourierInvoiceDeliveriesQuery,
         invoiceChanges: CourierInvoicesChangedQuery,
+        serviceAreas: DeliveryServiceAreasQuery,
       ) =>
         new ShippingReportingFacadeImplementation(
           regions,
@@ -492,6 +496,7 @@ function invoiceUseCaseProvider<U>(
           invoices,
           invoiceDeliveries,
           invoiceChanges,
+          serviceAreas,
         ),
     },
   ],
