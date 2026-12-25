@@ -117,6 +117,7 @@ const PENDING_GIFT: PendingGift = {
   customerAccountId: CUSTOMER,
   valueMinor: '6000',
   maxUses: 3,
+  endsAt: '2027-01-24T00:00:00Z',
   currency: 'AUD',
   note: 'Prize of the spring draw',
   requestedAt: '2026-12-24T00:00:00Z',
@@ -503,10 +504,10 @@ describe('giving a coupon', () => {
     type(amount, '20.01');
     expect(await screen.findByText(/^Above the limit for one order/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^What went wrong/), { target: { value: 'OTHER' } });
-    await submit('Give apology coupon');
+    await submit('Send for approval');
     expect(await screen.findByText('Say what went wrong.')).toBeTruthy();
     type(/^Note/, ' Box was open ');
-    await submit('Give apology coupon');
+    await submit('Send for approval');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(commands()).toEqual([
       [
@@ -539,18 +540,18 @@ describe('giving a coupon', () => {
     await pick(/^Promotion/, /Sorry/);
     // The whole amount of the promotion, for one order.
     expect(await screen.findByText(/^Above your limit for this month/)).toBeTruthy();
-    expect(screen.getByText(/^It can cost up to \$30\.00\./)).toBeTruthy();
+    expect(screen.getByText(/^This coupon can cost up to \$30\.00\./)).toBeTruthy();
     type(/^A smaller amount/, '20');
     expect(await screen.findByText(/^The customer gets the coupon at once/)).toBeTruthy();
     // Every order counts.
     type(/^Number of orders/, '3');
     expect(await screen.findByText(/^Above the monthly limit for one customer/)).toBeTruthy();
-    expect(screen.getByText(/^It can cost up to \$60\.00\./)).toBeTruthy();
-    await submit('Give coupon');
+    expect(screen.getByText(/^This coupon can cost up to \$60\.00\./)).toBeTruthy();
+    await submit('Send for approval');
     expect(await screen.findByText(/^Say what it is for\./)).toBeTruthy();
     expect(commands()).toHaveLength(0);
     type(/^Note/, ' Prize ');
-    await submit('Give coupon');
+    await submit('Send for approval');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(commands()[0]?.[2]).toMatchObject({ amountMinor: '2000', maxUses: 3, note: 'Prize' });
   });
@@ -563,6 +564,13 @@ describe('giving a coupon', () => {
     await pick(/^Promotion/, /Sorry/);
     await submit('Give coupon');
     expect(await screen.findByText(/^Say what it is for\./)).toBeTruthy();
+    expect(screen.getByText(/^Above a limit, counting what was given earlier/)).toBeTruthy();
+    // The note does not take it back; another amount is another question.
+    type(/^Note/, 'Prize');
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeTruthy();
+    type(/^A smaller amount/, '5');
+    expect(await screen.findByText(/^The customer gets the coupon at once/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give coupon' })).toBeTruthy();
   });
 
   it.each([
@@ -676,19 +684,21 @@ describe('gifts that wait for a second admin', () => {
     ).toBeTruthy();
     expect(reads('pending')).toEqual(['promotions/admin/gift-coupons/pending']);
     expect(screen.getAllByText('Prize of the spring draw')).toHaveLength(2);
-    expect(screen.getAllByText('3 orders')).toHaveLength(2);
+    expect(screen.getAllByText('in all, for 3 orders')).toHaveLength(2);
     expect(screen.getAllByText('Monthly limit for one customer')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Customer' }).getAttribute('href')).toBe(
-      `/customers/${CUSTOMER}`,
-    );
+    expect(
+      screen.getByRole('link', { name: /^Customer of \$60\.00 from/ }).getAttribute('href'),
+    ).toBe(`/customers/${CUSTOMER}`);
     expect(screen.getByText('One customer')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Decline $60.00 from Welcome back, asked by Maryam' }),
     );
     const dialog = await screen.findByRole('dialog', {
-      name: 'Decline a gift coupon of up to $60.00?',
+      name: 'Decline a gift coupon of up to $60.00 in all?',
     });
     expect(dialog.textContent).toContain('From the promotion Welcome back, for 3 orders');
+    expect(dialog.textContent).toContain('Limit passed: Monthly limit for one customer');
+    expect(dialog.textContent).toMatch(/The coupon ends .*24/);
     fireEvent.change(within(dialog).getByLabelText('Why are you declining?'), {
       target: { value: 'WRONG_CUSTOMER' },
     });
@@ -703,6 +713,14 @@ describe('gifts that wait for a second admin', () => {
         ],
       ]),
     );
+  });
+
+  it('offers no approval to an admin who may not see whose gift it is', async () => {
+    reply.pendingGifts = [{ ...PENDING_GIFT, customerAccountId: null }];
+    page({ approves: ['gift'], customers: false });
+    expect(await screen.findByText(/^To approve a gift you need permission/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Decline/ })).toBeTruthy();
   });
 });
 

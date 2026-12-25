@@ -166,7 +166,7 @@ const auditOf = (
 });
 
 /** An apology is the platform's money: only the platform's own promotion pays it. */
-const isPlatformPaid = (promotion: PromotionRecord): boolean =>
+export const isPlatformPaid = (promotion: PromotionRecord): boolean =>
   promotion.funding === 'PLATFORM' && promotion.ownerSellerId === null;
 
 /** What one admin gave in the month, apologies and gifts together. Inside the caller's unit. */

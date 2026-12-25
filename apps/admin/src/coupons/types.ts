@@ -179,6 +179,8 @@ export interface PendingGift extends Waiting {
   /** The most it can cost: every use at its full value. */
   readonly valueMinor: string;
   readonly maxUses: number;
+  /** Its own end; null for the end of the promotion. */
+  readonly endsAt: string | null;
 }
 export type PendingCoupon = PendingGift | PendingApology;
 

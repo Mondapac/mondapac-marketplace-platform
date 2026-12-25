@@ -17,7 +17,13 @@ import {
   type GiftCouponRecord,
   type GiftLimits,
 } from '../domain/gift-coupon';
-import { customerRefusal, optionsOf, usedByAdminInMonth, type CouponOptions } from './apology-flow';
+import {
+  customerRefusal,
+  isPlatformPaid,
+  optionsOf,
+  usedByAdminInMonth,
+  type CouponOptions,
+} from './apology-flow';
 import { adminAccountId } from './caller';
 import {
   couponRefusal,
@@ -170,8 +176,9 @@ export async function giveGiftCoupon(
     }
     const promotion = await deps.promotions.find(market, wish.promotionId);
     if (promotion === null) return err({ code: 'promotions.not-found' });
-    // The limits are in the Market's currency. They hold whoever pays, the platform or a seller.
-    if (promotion.currency !== settings.currency) {
+    // Only the platform's own money: an admin never gives a seller's away. The limits are in the
+    // Market's currency.
+    if (!isPlatformPaid(promotion) || promotion.currency !== settings.currency) {
       return err({ code: 'promotions.invalid-state' });
     }
     // Checked for one that will wait too: nobody is asked to approve what cannot be given.
@@ -249,15 +256,18 @@ async function decidable(
 /**
  * A second admin approves a waiting gift: the coupon is given in the same unit, worth what was asked
  * for, with the promotion, the tax ruling and the customer checked again. Always needs a fresh
- * two-step code.
+ * two-step code, and an admin who may see customers: a gift names no order, so without the customer
+ * nobody can tell that several go to one account.
  */
 export async function approveGiftCoupon(
-  deps: PromotionsDependencies,
+  deps: CouponListDependencies,
   context: CallContext,
   input: { readonly giftId?: unknown },
 ): Promise<Result<GiftCouponView, PromotionsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
+  const held = await heldKeys(context, { customers: deps.customerDataProbe });
+  if (!held.has('customers')) return err({ code: 'access.denied' });
   const open = await openSettings(deps, context);
   if (!open.ok) return open;
   const { settings } = open.value;
@@ -283,6 +293,7 @@ export async function approveGiftCoupon(
     const waiting = found.value;
     const promotion = await deps.promotions.find(market, waiting.promotionId);
     if (promotion === null) return err({ code: 'promotions.not-found' });
+    if (!isPlatformPaid(promotion)) return err({ code: 'promotions.invalid-state' });
     // Before the code is asked for: an approval that cannot work needs none. What was asked for no
     // longer fits the promotion, or its end has passed: the approver has no field to correct.
     const problem = couponRefusal(promotion, waiting, settings, deps.clock.now());
@@ -444,7 +455,12 @@ export async function viewCouponOptions(
     async () => {
       const month = localMonthOf(deps.clock.now(), settings.timeZone);
       return ok({
-        ...(await optionsOf(deps, context, settings, (one) => perUseOf(one) !== null)),
+        ...(await optionsOf(
+          deps,
+          context,
+          settings,
+          (one) => isPlatformPaid(one) && perUseOf(one) !== null,
+        )),
         limits,
         usedInMonthMinor: await usedByAdminInMonth(deps, context.market, adminId, month),
       });

@@ -3,12 +3,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { PROMOTIONS_GIFT_COUPON_APPROVE } from '../../contracts/permissions';
 import { approveGiftCoupon, type GiftCouponView } from '../gift-coupon-flow';
 import type { PromotionsFailure } from '../failures';
-import type { PromotionsDependencies } from '../promotions-dependencies';
+import type { CouponListDependencies } from '../promotions-dependencies';
 
 type Input = { readonly giftId?: unknown };
 type Output = GiftCouponView;
 
-/** `promotions.approve-gift-coupon`: a second admin gives a gift coupon above a limit, with a fresh two-step code. */
+/** `promotions.approve-gift-coupon`: a second admin gives a gift coupon above a limit, with a fresh two-step code. It also takes the permission to see customers. */
 export class ApproveGiftCoupon extends UseCase<Input, Output, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.approve-gift-coupon',
@@ -17,7 +17,7 @@ export class ApproveGiftCoupon extends UseCase<Input, Output, PromotionsFailure>
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: PromotionsDependencies,
+    private readonly deps: CouponListDependencies,
   ) {
     super(gate);
   }

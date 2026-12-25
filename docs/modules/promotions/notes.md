@@ -998,7 +998,7 @@ customer's Overview, code in `apps/admin/src/coupons`.
 ## Limits of a gift coupon (2026-12-25)
 
 John asked for a limit on the gift coupon an admin gives, like the one of the apology coupon. Migration
-`20261225179000_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
+`20261225177200_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
 `promotion_coupon_grants`, and customer rows in `promotion_apology_locks`.
 
 - **Limits.** Market config `promotions.giftCoupons.perCustomerMonthlyMinor` (AU A$20): what one customer
@@ -1007,24 +1007,28 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
   and apologies in one sum. A Market without them gives no gift (`promotions.unavailable`).
 - **What a gift counts as** is the most it can cost: every use at its full value. A percentage counts at
   its cap, or at the whole budget of its promotion when it has no cap. A promotion that bounds neither
-  cannot give a gift. It counts whoever pays, the platform or a seller. Given, waiting and approved gifts
+  cannot give a gift. Only a promotion that the platform pays for gives one (a set of codes is always
+  one today): an admin never gives a seller's money away. Given, waiting and approved gifts
   count; a declined one and one cancelled before its first use do not.
 - **The value is fixed when it is asked for.** The coupon always carries its own amount or its own cap
   (`cap_minor`, applied by `withCouponAmount`), so an edit of the promotion after the gift, or between the
   request and the approval, never raises it. A lower cap on the promotion still holds.
 - **Above a limit** the answer is `PENDING` with no coupon, and a note is required. Another admin with
   `promotions.gift-coupon.approve` (protected, in no default role) approves it behind a fresh two-step
-  code, or declines it with a reason. With one admin account nothing above a limit can be approved.
+  code, and only with `customers.customers.view` (a gift names no order, so the customer is what there
+  is to check), or declines it with a reason. With one admin account nothing above a limit can be approved.
 - **Locks**, always in this order: the admin's month, the customer's month, then the promotion.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
   null), `GET promotions/admin/gift-coupons/pending`, `POST promotions/admin/gift-coupons/:id/approve`
   and `/decline`. `GET promotions/admin/coupon-options` adds the limits.
-- **What the limits do not cover.** The same admin can still make many codes at once, or a code for a
-  hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
+- **What the limits do not cover.** The same admin can still make many codes at once, or a public code, or
+  a code for a hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
 - **Account deletion** closes the gifts that wait and blanks the notes, as for apologies.
 - **Deploy and rollback.** The migration, then all API and worker nodes, then the panel at once (the old
   panel cannot say that a gift waits). An API node of the version before gives gifts without limits and
-  ignores `cap_minor`, so do not run both for long. Roll the panel back first. `down.sql` refuses while
+  ignores `cap_minor`; a retry that reaches it can give a second coupon, and an apology there does not
+  count the gifts of the month. So give no coupon from the panel until every API node is replaced. Gifts
+  given earlier in the month of the deploy are not counted. Roll the panel back first. `down.sql` refuses while
   there is a gift.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)

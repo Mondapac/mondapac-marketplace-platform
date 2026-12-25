@@ -113,6 +113,7 @@ const PENDING_GIFTS: readonly PendingGift[] = [
     customerAccountId: id(700),
     valueMinor: '3000',
     maxUses: 3,
+    endsAt: '2026-11-15T13:59:00Z',
     currency: 'AUD',
     note: 'Winner of the spring draw on Instagram.',
     requestedAt: '2026-10-28T03:00:00Z',

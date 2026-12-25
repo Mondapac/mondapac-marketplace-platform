@@ -36726,7 +36726,8 @@
       "optional": "Optional",
       "action": {
         "gift": "Give coupon",
-        "apology": "Give apology coupon"
+        "apology": "Give apology coupon",
+        "approval": "Send for approval"
       },
       "loading": "Loading the promotions",
       "load-failed": "The promotions could not be loaded.",
@@ -36777,7 +36778,9 @@
         "ORDER": "Above the limit for one order: a second admin has to approve it first.",
         "CUSTOMER": "Above the monthly limit for one customer: a second admin has to approve it first. Say in the note what it is for.",
         "MONTH": "Above your limit for this month: a second admin has to approve it first.",
-        "limits-gift": "It can cost up to {worth}. Without approval, one customer can get up to {customer} a month and you can give up to {month} a month, gifts and apologies together. You have given {used} this month."
+        "limits-gift": "This coupon can cost up to {worth}. Without approval: {customer} a month for one customer, and {month} a month from you, gifts and apologies together. You have given {used} this month.",
+        "MONTH-gift": "Above your limit for this month: a second admin has to approve it first. Say in the note what it is for.",
+        "earlier-gift": "Above a limit, counting what was given earlier this month: a second admin has to approve it first. Say in the note what it is for."
       },
       "reason": {
         "label": "What went wrong?",
@@ -36854,7 +36857,7 @@
       "order": "Order {id}",
       "customer": "Customer",
       "one-customer": "One customer",
-      "uses": "{count, plural, one {# order} other {# orders}}",
+      "uses": "{count, plural, one {in all, for # order} other {in all, for # orders}}",
       "you": "You",
       "another-admin": "Another admin",
       "own": "Another admin decides",
@@ -36897,17 +36900,21 @@
         "approve-for": "Approve {amount} from {promotion}, asked by {admin}",
         "decline-for": "Decline {amount} from {promotion}, asked by {admin}",
         "approve-dialog": {
-          "title": "Approve a gift coupon of up to {amount}?",
+          "title": "Approve a gift coupon of up to {amount} in all?",
           "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets the coupon at once. You will be asked for a two-step code.",
           "action": "Approve"
         },
         "decline-dialog": {
-          "title": "Decline a gift coupon of up to {amount}?",
+          "title": "Decline a gift coupon of up to {amount} in all?",
           "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets no coupon and is not told.",
           "reason": "Why are you declining?",
           "action": "Decline"
         }
-      }
+      },
+      "customer-of": "Customer of {row}",
+      "limit-passed": "Limit passed: {limit}",
+      "ends": "The coupon ends {when}.",
+      "needs-customers": "To approve a gift you need permission to see customers."
     },
     "card": {
       "title": "Coupons",

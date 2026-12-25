@@ -1009,6 +1009,32 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
   });
 
   describe('against a cart', () => {
+    /** A coupon made below the use case of the admin, who gives only the platform's money. */
+    const grantedFrom = async (
+      promotionId: Id<'Promotion'>,
+      issueKey: string,
+      { amountMinor, endsAt }: Partial<GrantCouponInput> = {},
+    ): Promise<CouponRecord> => {
+      const granted = await grantCouponInUnit(
+        deps,
+        system,
+        settings,
+        {
+          promotionId,
+          customerAccountId: OWNER,
+          source: 'GIFT',
+          sourceRef: null,
+          issueKey,
+          maxUses: 1,
+          amountMinor: typeof amountMinor === 'string' ? BigInt(amountMinor) : null,
+          capMinor: null,
+          endsAt: typeof endsAt === 'string' ? Temporal.Instant.from(endsAt) : null,
+        },
+        null,
+      );
+      if (!granted.ok) throw new Error(JSON.stringify(granted.error));
+      return granted.value.coupon;
+    };
     /** A seller's coupon promotion, whose money needs no tax ruling, and one coupon of it. */
     const sellerCoupon = async (
       n: number,
@@ -1027,7 +1053,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
         ...extra,
       };
       await promotions.insert(market, record);
-      const coupon = await given({ promotionId: record.id, issueKey: `offer-${n}000`, ...input });
+      const coupon = await grantedFrom(record.id, `offer-${n}000`, input);
       return { use: couponReference(coupon.id), coupon, record };
     };
     const real = (extra: Partial<QuoteRequest> = {}) =>
@@ -1125,7 +1151,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('says so when the customer has used the promotion as often as each may', async () => {
       const first = await sellerCoupon(1, { maxUsesPerCustomer: 1 });
-      const second = await given({ promotionId: first.record.id, issueKey: 'offer-1001' });
+      const second = await grantedFrom(first.record.id, 'offer-1001');
       const request = real({ code: first.use });
       await redeem(deps, system, {
         orderId: id<'Order'>(0x71),
@@ -1143,7 +1169,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('prices two coupons of one promotion each with its own amount', async () => {
       const { record } = await sellerCoupon(1, {}, { amountMinor: '300' });
-      await given({ promotionId: record.id, issueKey: 'offer-1001', amountMinor: '450' });
+      await grantedFrom(record.id, 'offer-1001', { amountMinor: '450' });
       expect((await offered()).map((offer) => offer.outcome)).toEqual([
         { usable: true, saving: money(450n, currency) },
         { usable: true, saving: money(300n, currency) },
@@ -1153,11 +1179,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
     it('answers at most 50, those that end first', async () => {
       const { record } = await sellerCoupon(1);
       for (let n = 1; n <= MAX_COUPON_OFFERS; n += 1) {
-        await given({
-          promotionId: record.id,
-          issueKey: `offer-many-${n}`,
-          endsAt: T0.add(DAY).toString(),
-        });
+        await grantedFrom(record.id, `offer-many-${n}`, { endsAt: T0.add(DAY).toString() });
       }
       const offers = await offered();
       expect(offers).toHaveLength(MAX_COUPON_OFFERS);

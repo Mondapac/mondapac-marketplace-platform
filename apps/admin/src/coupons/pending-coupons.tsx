@@ -82,8 +82,8 @@ export function PendingCoupons({
 
   const { items, total } = read.body;
   const money = (one: PendingCoupon) => formatMinor(worthOf(one), one.currency, locale);
-  const link = (href: string, text: string) => (
-    <a className="font-medium text-link underline" href={href}>
+  const link = (href: string, text: string, label?: string) => (
+    <a className="font-medium text-link underline" href={href} aria-label={label}>
       {text}
     </a>
   );
@@ -96,7 +96,11 @@ export function PendingCoupons({
   });
   const customerLink = (one: PendingCoupon) =>
     canOpenCustomers && one.customerAccountId !== null
-      ? link(`/customers/${encodeURIComponent(one.customerAccountId)}`, t('customer'))
+      ? link(
+          `/customers/${encodeURIComponent(one.customerAccountId)}`,
+          t('customer'),
+          t('customer-of', { row: tk('row-name', namesOf(one)) }),
+        )
       : null;
   const columns: SuperColumn<PendingCoupon>[] = [
     {
@@ -174,13 +178,18 @@ export function PendingCoupons({
           <span className="text-sm text-fg-muted">{t('own')}</span>
         ) : (
           <span className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              aria-label={tk('approve-for', namesOf(one))}
-              onClick={() => setChosen({ command: 'approve', coupon: one })}
-            >
-              {t('approve')}
-            </Button>
+            {kind === 'gift' && !canOpenCustomers ? (
+              // The API refuses it too: a gift names no order, so its customer is what there is to check.
+              <span className="text-sm text-fg-muted">{t('needs-customers')}</span>
+            ) : (
+              <Button
+                variant="secondary"
+                aria-label={tk('approve-for', namesOf(one))}
+                onClick={() => setChosen({ command: 'approve', coupon: one })}
+              >
+                {t('approve')}
+              </Button>
+            )}
             <Button
               variant="secondary"
               aria-label={tk('decline-for', namesOf(one))}
@@ -222,6 +231,7 @@ export function PendingCoupons({
           kind={kind}
           coupon={chosen.coupon}
           amount={money(chosen.coupon)}
+          zone={zone}
           csrfToken={csrfToken}
           onClose={close}
           onDone={() => done(chosen.command)}
@@ -240,6 +250,7 @@ function DecideDialog({
   kind,
   coupon,
   amount,
+  zone,
   csrfToken,
   onClose,
   onDone,
@@ -248,12 +259,14 @@ function DecideDialog({
   readonly kind: GiveKind;
   readonly coupon: PendingCoupon;
   readonly amount: string;
+  readonly zone: string;
   readonly csrfToken: string;
   readonly onClose: (stale: boolean) => void;
   readonly onDone: () => void;
 }) {
   const t = useTranslations('coupons');
   const td = useTranslations(`coupons.pending.${kind}.${command}-dialog`);
+  const locale = useLocale();
   const { run, pending } = useCouponCommand(csrfToken);
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
@@ -305,6 +318,14 @@ function DecideDialog({
               : { promotion: coupon.promotionName ?? '', uses: coupon.maxUses }),
           })}
         </p>
+        {coupon.overLimit === null ? null : (
+          <p>{t('pending.limit-passed', { limit: t(`pending.limit.${coupon.overLimit}`) })}</p>
+        )}
+        {'endsAt' in coupon && coupon.endsAt !== null ? (
+          <p>
+            {t('pending.ends', { when: shortInstantInZone(coupon.endsAt, locale, zone, true) })}
+          </p>
+        ) : null}
         {coupon.note === null ? null : (
           <p className="break-words">{t('pending.note', { note: coupon.note })}</p>
         )}

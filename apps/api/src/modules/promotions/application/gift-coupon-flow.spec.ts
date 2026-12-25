@@ -106,6 +106,7 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
     setting.row = { status: 'active' } as MemoryPromotionsSetting['row'];
     stepUp = new FakeStepUp(() => clock.now());
     audited = [];
+    seesCustomers = true;
     phase3 = phase3Fakes();
     coupons = phase3.coupons;
     deps = {
@@ -313,8 +314,9 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
       expect((await given(wish)).gift).toMatchObject({ status: 'GIVEN', valueMinor: value });
     });
 
-    it('needs a promotion in the currency of the Market that bounds one use', async () => {
+    it('needs a promotion of the platform, in the currency of the Market, that bounds one use', async () => {
       for (const extra of [
+        { ownerSellerId: id<'Seller'>(0x5e1), funding: 'SELLER' },
         { currency: 'XTS' },
         { reward: { kind: 'PERCENT', bps: 1000 } },
       ] as Partial<PromotionRecord>[]) {
@@ -325,12 +327,6 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
         });
       }
       expect(phase3.gifts.rows.size).toBe(0);
-    });
-
-    it('counts a coupon that a seller pays for as well', async () => {
-      await stored({ ownerSellerId: id<'Seller'>(0x5e1), funding: 'SELLER' });
-      expect((await given()).gift.status).toBe('GIVEN');
-      expect((await given({ ...over, issueKey: 'gift-0002' })).gift.status).toBe('PENDING');
     });
 
     it('does not grow when the promotion is edited after the coupon was given', async () => {
@@ -497,6 +493,19 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
       expect(await approve(gift.id)).toMatchObject({ error: { code: 'promotions.unavailable' } });
       expect(stepUp.spent).toHaveLength(0);
       expect(coupons.rows.size).toBe(0);
+    });
+
+    it('is approved only by an admin who may see whose it is, and declined without that', async () => {
+      const gift = await waiting();
+      seesCustomers = false;
+      expect(await approve(gift.id)).toEqual({ ok: false, error: { code: 'access.denied' } });
+      expect(stepUp.spent).toHaveLength(0);
+      expect(coupons.rows.size).toBe(0);
+      const declined = await declineGiftCoupon(deps, second, {
+        giftId: gift.id,
+        reason: 'DUPLICATE',
+      });
+      expect(declined).toMatchObject({ value: { gift: { status: 'DECLINED' } } });
     });
 
     it('is declined by a different admin with a reason', async () => {

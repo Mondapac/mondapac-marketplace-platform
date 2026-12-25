@@ -104,6 +104,7 @@ export function GiveCouponDialog({
   const command = useCouponCommand(csrfToken);
   const { pending } = command;
   const [canSubmit, setCanSubmit] = useState(false);
+  const [needsApproval, setNeedsApproval] = useState(false);
 
   return (
     <Dialog
@@ -117,7 +118,7 @@ export function GiveCouponDialog({
             {t('cancel')}
           </Button>
           <Button type="submit" form="give-coupon" loading={pending} disabled={!canSubmit}>
-            {t(`action.${kind}`)}
+            {t(`action.${needsApproval ? 'approval' : kind}`)}
           </Button>
         </>
       }
@@ -146,6 +147,7 @@ export function GiveCouponDialog({
           onCustomer={setCustomer}
           command={command}
           onReady={setCanSubmit}
+          onNeedsApproval={setNeedsApproval}
           onDone={onDone}
         />
       </div>
@@ -161,6 +163,7 @@ function GiveForm({
   onCustomer,
   command,
   onReady,
+  onNeedsApproval,
   onDone,
 }: {
   readonly kind: GiveKind;
@@ -171,6 +174,8 @@ function GiveForm({
   readonly command: ReturnType<typeof useCouponCommand>;
   /** There is something to send: the options are read and hold a promotion. */
   readonly onReady: (ready: boolean) => void;
+  /** It goes to a second admin first: the button says so. */
+  readonly onNeedsApproval: (needed: boolean) => void;
   readonly onDone: () => void;
 }) {
   const t = useTranslations('coupons.give');
@@ -195,6 +200,8 @@ function GiveForm({
   const [problem, setProblem] = useState<CouponProblem | null>(null);
   /** Counts the refusals: each one moves the focus to what it says, and typing does not. */
   const [refusals, setRefusals] = useState(0);
+  /** The API said that this gift is above a limit: it counts earlier ones that the form cannot see. */
+  const [serverOver, setServerOver] = useState(false);
   const key = useRef<{ readonly value: string; readonly signature: string } | null>(null);
   const alert = useRef<HTMLDivElement>(null);
   const options = read.state === 'ready' ? read.body : null;
@@ -221,6 +228,7 @@ function GiveForm({
   const typed = parseAmount(amount, currency);
   const change = (field: Field, set: () => void) => {
     set();
+    if (field !== 'note' && field !== 'ends') setServerOver(false);
     setErrors((now) => {
       const next = { ...now };
       delete next[field];
@@ -249,7 +257,7 @@ function GiveForm({
         : isMore(sumMinor(options.usedInMonthMinor, worth), options.monthlyMinor)
           ? 'MONTH'
           : 'none';
-  const needsApproval = over !== null && over !== 'none';
+  const needsApproval = serverOver || (over !== null && over !== 'none');
   const needsNote = isGift ? needsApproval : reason === 'OTHER';
   const noteError = (code: 'required' | 'value') =>
     t(`error.note.${isGift && code === 'required' ? 'required-gift' : code}`);
@@ -309,6 +317,7 @@ function GiveForm({
     for (const { path, code } of failure.details?.fields ?? []) {
       const field = FIELD_OF[path];
       if (field === undefined) continue;
+      if (kind === 'gift' && field === 'note' && code === 'required') setServerOver(true);
       next[field] =
         field === 'uses'
           ? t('error.uses.value', { max: COUPON_USES_MAX })
@@ -369,25 +378,33 @@ function GiveForm({
     );
   }
   /** What happens when it is sent, under the last field it depends on. */
+  const verdictKey = !isGift
+    ? over
+    : over === 'none'
+      ? serverOver
+        ? 'earlier-gift'
+        : 'none-gift'
+      : over === 'MONTH'
+        ? 'MONTH-gift'
+        : over;
   const verdict =
-    over === null ? null : (
-      <Banner tone={needsApproval ? 'attention' : 'info'}>
-        {isGift ? (
-          <>
-            <p>{t(`over.${over === 'none' ? 'none-gift' : over}`)}</p>
-            <p>
-              {t('over.limits-gift', {
+    verdictKey === null ? null : (
+      <Verdict
+        needsApproval={needsApproval}
+        onNeedsApproval={onNeedsApproval}
+        figures={
+          isGift
+            ? t('over.limits-gift', {
                 worth: money(worth ?? '0'),
                 customer: money(each),
                 month: money(options.monthlyMinor),
                 used: money(options.usedInMonthMinor),
-              })}
-            </p>
-          </>
-        ) : (
-          t(`over.${over}`)
-        )}
-      </Banner>
+              })
+            : null
+        }
+      >
+        {t(`over.${verdictKey}`)}
+      </Verdict>
     );
   return (
     <form
@@ -673,5 +690,30 @@ function OrderField({
       value={value}
       onChange={onChange}
     />
+  );
+}
+
+/** Whether it is given at once or waits for a second admin; the button of the dialog says it too. */
+function Verdict({
+  needsApproval,
+  onNeedsApproval,
+  figures,
+  children,
+}: {
+  readonly needsApproval: boolean;
+  readonly onNeedsApproval: (needed: boolean) => void;
+  readonly figures: string | null;
+  readonly children: string;
+}) {
+  useEffect(() => {
+    onNeedsApproval(needsApproval);
+    return () => onNeedsApproval(false);
+  }, [needsApproval, onNeedsApproval]);
+  return (
+    <div className="flex flex-col gap-2">
+      <Banner tone={needsApproval ? 'attention' : 'info'}>{children}</Banner>
+      {/* Outside the banner, which is read aloud: the figures change with every key. */}
+      {figures === null ? null : <p className="text-sm text-fg-muted">{figures}</p>}
+    </div>
   );
 }

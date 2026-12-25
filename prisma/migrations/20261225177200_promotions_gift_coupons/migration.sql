@@ -13,6 +13,11 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- In the order in which giving a coupon takes them, so that the two never wait for each other.
+LOCK TABLE "promotions"."promotion_apology_locks" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotions" IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotion_coupon_grants" IN ACCESS EXCLUSIVE MODE;
+
 -- AlterTable
 ALTER TABLE "promotions"."promotion_coupon_grants" ADD COLUMN     "cap_minor" BIGINT;
 

@@ -1,6 +1,12 @@
--- Reverses 20261225179000_promotions_gift_coupons. It drops an empty table and an empty column only.
+-- Reverses 20261225177200_promotions_gift_coupons. It drops an empty table and an empty column only.
+-- By hand: psql --single-transaction, as LOCK TABLE needs a transaction.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
+
+-- Before the check, so that no gift is stored between the check and the change.
+LOCK TABLE "promotions"."promotion_apology_locks" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotions" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotion_coupon_grants", "promotions"."promotion_gift_coupons" IN ACCESS EXCLUSIVE MODE;
 
 -- Refuses while there is a gift: without its row the limits would start from zero again, and without
 -- cap_minor a percentage coupon could take off more than it was approved for. Only a gift makes a row
