@@ -250,6 +250,9 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'wallet.admin-credit.approved.after.amount',
   'wallet.admin-credit.issued.after.amount',
   'wallet.admin-credit.requested.after.amount',
+  // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
+  'wallet.order-credit.returned.after.amount',
+  'wallet.order-credit.returned.after.expired',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */
@@ -369,6 +372,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.invitation.reissued',
       'identity.invitation.reverted',
       'identity.invitation.revoked',
+      'identity.role.additions-seeded',
       'identity.role.created',
       'identity.role.creation-reverted',
       'identity.role.deleted',
@@ -394,6 +398,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.seller-second-factor-reset.confirmed',
       'identity.seller-second-factor-reset.requested',
       'identity.seller-step-up-policy.changed',
+      'identity.team-access.confirmed',
     ]);
   });
 

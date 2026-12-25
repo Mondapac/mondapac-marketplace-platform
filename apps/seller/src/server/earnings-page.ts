@@ -12,7 +12,7 @@ import { EARNINGS_VIEW_PERMISSION, type Ledger } from '../earnings/types.ts';
 import { firstPageQuery } from '../earnings/list/payouts-query.ts';
 import { PAYOUT_VIEW_PERMISSION } from '../payout/types.ts';
 import { SETUP_ROOT } from '../setup/steps.ts';
-import { loadOwnDisputes } from './own-disputes.ts';
+import { disputeSupportEmail, loadOwnDisputes } from './own-disputes.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 
@@ -22,6 +22,8 @@ export type EarningsPage =
       readonly session: SellerSession;
       readonly ledger: Ledger;
       readonly disputes: readonly OwnDispute[];
+      /** Where a disputed order's "Contact us" writes to; empty when none is open. */
+      readonly supportEmail: string;
       readonly payouts: PayoutsInitial;
     }
   | { readonly kind: 'no-access'; readonly session: SellerSession }
@@ -58,5 +60,12 @@ export async function loadEarningsPage(): Promise<EarningsPage> {
     paging,
     canOpenAccount: session.permissionKeys.includes(PAYOUT_VIEW_PERMISSION),
   };
-  return { kind: 'ok', session, ledger: ledger.body, disputes, payouts };
+  return {
+    kind: 'ok',
+    session,
+    ledger: ledger.body,
+    disputes,
+    supportEmail: await disputeSupportEmail(disputes),
+    payouts,
+  };
 }

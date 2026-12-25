@@ -5,6 +5,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { TypeProposedAudit } from '../../domain/audit';
 import { changeReasonIn, newTypeCodeIn } from '../../domain/registry';
+import { collectingRequirementsAdded, requirementsOf } from '../../domain/type-requirement';
 import {
   VERIFICATION_MODES,
   validateTypeRevision,
@@ -18,6 +19,7 @@ import {
   type RegistryDependencies,
   type ValidationFailure,
 } from '../registry/registry.shared';
+import { checkAddedActivities } from '../registry/eligible-activities';
 import { typeRevisionContentIn } from '../registry/type-content';
 
 /** The create use case also knows the Market's seed codes, which a new type never takes. */
@@ -100,7 +102,7 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
     if (!reason.ok) return invalid('reason', reason.code);
     const mode = verificationModeOf(input.content);
     if (mode === null) return invalid('content.verificationMode', 'format');
-    const parsed = typeRevisionContentIn(input.content, mode);
+    const parsed = typeRevisionContentIn(input.content, mode, null);
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
     const checked = validateTypeRevision(
       parsed.value,
@@ -111,6 +113,8 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
     );
     if (!checked.ok) return err({ code: 'type.revision-invalid', issues: checked.error });
     const content = checked.value;
+    const activities = await checkAddedActivities(deps, context, content, null);
+    if (!activities.ok) return activities;
 
     const now = deps.clock.now();
     const typeId = deps.ids.next<'CertificationType'>();
@@ -154,6 +158,7 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
               proposalId,
               revisionId,
               revisionNo: 1,
+              ...collectingRequirementsAdded([], requirementsOf(content)),
               reasonGiven: reasonCiphertext !== null,
             },
           }),

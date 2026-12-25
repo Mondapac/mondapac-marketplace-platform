@@ -1561,6 +1561,19 @@ describe('loadMarketConfigs', () => {
     const SELLERS = {
       approvalRequired: true,
       minimumOrderMax: 100000,
+      storeHours: {
+        periodsPerDayMax: 4,
+        specialDaysMax: 60,
+        daysAheadMax: 400,
+        pauseMaxMinutes: 4320,
+        busyStepsMinutes: [15, 30, 45],
+        closedDaysMax: 30,
+        pickupDaysAheadMax: 7,
+      },
+      specialDayCalendar: {
+        holidays: [{ date: '2027-01-01', name: "New Year's Day", zones: ['Pacific/Auckland'] }],
+        occasions: ['Ramadan'],
+      },
       address: {
         fields: [
           { key: 'line1', labelKey: 'k.line1', required: true, maxLength: 120 },
@@ -1933,6 +1946,59 @@ describe('loadMarketConfigs', () => {
         'no minimum-order maximum: a Market never defaults it',
         (c: typeof SELLERS) => void delete (c as { minimumOrderMax?: number }).minimumOrderMax,
         /minimumOrderMax/,
+      ],
+      [
+        'no store hours limits: a Market never defaults them',
+        (c: typeof SELLERS) => void delete (c as { storeHours?: object }).storeHours,
+        /storeHours/,
+      ],
+      [
+        'a closing limit too close to the schedule walk',
+        (c: typeof SELLERS) => void (c.storeHours.closedDaysMax = 47),
+        /closedDaysMax/,
+      ],
+      [
+        'pickup orders a store may take too far ahead',
+        (c: typeof SELLERS) => void (c.storeHours.pickupDaysAheadMax = 31),
+        /pickupDaysAheadMax/,
+      ],
+      [
+        'pickup orders a store may not take a week ahead',
+        (c: typeof SELLERS) => void (c.storeHours.pickupDaysAheadMax = 6),
+        /pickupDaysAheadMax/,
+      ],
+      [
+        'busy steps that do not rise',
+        (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
+        /ascending/,
+      ],
+      [
+        'no special day calendar',
+        (c: typeof SELLERS) =>
+          void delete (c as { specialDayCalendar?: object }).specialDayCalendar,
+        /specialDayCalendar/,
+      ],
+      [
+        'a holiday that is no date',
+        (c: typeof SELLERS) => void (c.specialDayCalendar.holidays[0]!.date = '2027-02-30'),
+        /holidays/,
+      ],
+      [
+        'a holiday in a zone of another country',
+        (c: typeof SELLERS) =>
+          void (c.specialDayCalendar.holidays[0]!.zones = ['Australia/Brisbane']),
+        /Australia\/Brisbane does not belong/,
+      ],
+      [
+        'two holidays of one zone on one date',
+        (c: typeof SELLERS) =>
+          void c.specialDayCalendar.holidays.push({ ...c.specialDayCalendar.holidays[0]! }),
+        /two holidays/,
+      ],
+      [
+        'more special periods than an audit row holds',
+        (c: typeof SELLERS) => void (c.storeHours.specialDaysMax = 65),
+        /256/,
       ],
       [
         'a zero minimum-order maximum',

@@ -1,4 +1,6 @@
-import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { StepUpProofConsumer } from '../../src/platform/authz';
 import type {
   ChangeReasonRead,
   ExpertReferenceHolder,
@@ -15,12 +17,14 @@ import type {
   StoredIssuer,
   StoredProposal,
   StoredType,
+  StoredTypeApprovalRule,
   StoredTypeRevision,
   TypeListRow,
 } from '../../src/modules/certification/application/ports/registry.repository';
 import type { ExpertApproval } from '../../src/modules/certification/domain/issuer';
 import {
   isLiveTypeStatus,
+  SINGLE_ADMIN_SUBJECTS,
   type ProposalSubject,
   type TypeStatus,
 } from '../../src/modules/certification/domain/registry';
@@ -34,7 +38,12 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 interface State {
   types: Map<string, Mutable<StoredType> & { marketId: string }>;
   revisions: Map<string, StoredTypeRevision & { marketId: string }>;
-  proposals: Map<string, Mutable<StoredProposal> & { marketId: string }>;
+  proposals: Map<
+    string,
+    Mutable<StoredProposal> & { marketId: string; decisionReasonCiphertext?: string }
+  >;
+  /** The type approval rule by Market; none is the default (a second admin is needed). */
+  rules: Map<string, StoredTypeApprovalRule>;
   issuers: Map<string, Mutable<StoredIssuer> & { marketId: string; nameKey: string }>;
   /** Approved certificates by issuer id: the seller of each. */
   approved: Map<string, Id<'Seller'>[]>;
@@ -45,6 +54,7 @@ const copyState = (s: State): State => ({
   types: new Map([...s.types].map(([k, v]) => [k, { ...v }])),
   revisions: new Map(s.revisions),
   proposals: new Map([...s.proposals].map(([k, v]) => [k, { ...v }])),
+  rules: new Map(s.rules),
   issuers: new Map([...s.issuers].map(([k, v]) => [k, { ...v }])),
   approved: new Map([...s.approved].map(([k, v]) => [k, [...v]])),
   platformSubjects: new Map(s.platformSubjects),
@@ -61,6 +71,7 @@ export class MemoryRegistry implements CertificationRegistryRepository {
     types: new Map(),
     revisions: new Map(),
     proposals: new Map(),
+    rules: new Map(),
     issuers: new Map(),
     approved: new Map(),
     platformSubjects: new Map(),
@@ -150,6 +161,7 @@ export class MemoryRegistry implements CertificationRegistryRepository {
         return {
           type: this.strip(t),
           publishedRevisionNo: revision.revisionNo,
+          requiresIssuerRegistry: revision.content.requiresIssuerRegistry,
           names: Object.fromEntries(
             Object.entries(revision.content.locales).map(([l, c]) => [l, c.name]),
           ),
@@ -326,15 +338,57 @@ export class MemoryRegistry implements CertificationRegistryRepository {
     if (row === null || row.state !== 'pending' || row.version !== write.expectedVersion) {
       throw new StaleAggregateError('RelaxationProposal', write.id);
     }
-    // The table's CHECK: the decider is never the proposer.
-    if (write.decidedByAccountId === row.proposerAccountId) {
-      throw new Error('relaxation_proposals_decider_not_proposer');
+    // The table's CHECKs: the decider is the proposer exactly in a single-admin decision, which is
+    // only an approval of a new type or a type's reactivation.
+    const own = write.decidedByAccountId === row.proposerAccountId;
+    if (own !== (write.singleAdmin !== undefined)) {
+      throw new Error('relaxation_proposals_second_admin_check');
+    }
+    if (own && (write.state !== 'approved' || !SINGLE_ADMIN_SUBJECTS.includes(row.subject))) {
+      throw new Error('relaxation_proposals_single_admin_check');
+    }
+    if (write.singleAdmin !== undefined) {
+      row.decisionReasonCiphertext = write.singleAdmin.reasonCiphertext;
     }
     row.state = write.state;
     row.decidedByAccountId = write.decidedByAccountId;
     row.decidedAt = write.decidedAt;
     row.version += 1;
     return Promise.resolve();
+  }
+
+  typeApprovalRule(market: MarketContext): Promise<StoredTypeApprovalRule | null> {
+    return Promise.resolve(this.state.rules.get(market.marketId) ?? null);
+  }
+
+  setTypeApprovalRule(
+    market: MarketContext,
+    write: Parameters<CertificationRegistryRepository['setTypeApprovalRule']>[1],
+  ): Promise<void> {
+    if ((this.state.rules.get(market.marketId)?.version ?? 0) !== write.expectedVersion) {
+      throw new StaleAggregateError('type-approval-rule', market.marketId);
+    }
+    this.state.rules.set(market.marketId, {
+      secondAdminRequired: write.secondAdminRequired,
+      version: write.expectedVersion + 1,
+      updatedAt: write.updatedAt,
+      updatedByAccountId: write.updatedByAccountId,
+    });
+    return Promise.resolve();
+  }
+
+  activeIssuerCounts(
+    market: MarketContext,
+    typeIds: readonly Id<'CertificationType'>[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const issuer of this.state.issuers.values()) {
+      if (issuer.marketId !== market.marketId || issuer.state !== 'active') continue;
+      if (typeIds.includes(issuer.typeId)) {
+        counts.set(issuer.typeId, (counts.get(issuer.typeId) ?? 0) + 1);
+      }
+    }
+    return Promise.resolve(counts);
   }
 
   listIssuers(
@@ -448,6 +502,42 @@ export class MemoryRegistry implements CertificationRegistryRepository {
   }
 }
 
+/** The Market's rule "New certificate types need a second admin", switched off. */
+export const RULE_OFF = {
+  secondAdminRequired: false,
+  version: 1,
+  updatedAt: Temporal.Instant.from('2026-11-01T00:00:00Z'),
+  updatedByAccountId: '0198a000-0000-7000-8000-0000000000ac',
+} as const;
+
+/**
+ * identity's admin step-up with subjects: `give` is the code the panel presents for one action and
+ * subject; `consume` spends it only for exactly that pair, and answers `second-factor.required`
+ * for anything else.
+ */
+export class SubjectStepUp implements StepUpProofConsumer {
+  readonly #proofs: { actionKey: string; subject: string | undefined }[] = [];
+  /** Codes that were spent, by action and subject. */
+  readonly spent: { actionKey: string; subject: string | undefined }[] = [];
+  static readonly SESSION = '0198a000-0000-7000-8000-0000000000ab' as Id<'Session'>;
+  static readonly VERIFIED_AT = Temporal.Instant.from('2026-11-01T00:00:00Z');
+
+  give(actionKey: string, subject?: string): void {
+    this.#proofs.push({ actionKey, subject });
+  }
+
+  consume(_context: CallContext, actionKey: string, subject?: string) {
+    const at = this.#proofs.findIndex((p) => p.actionKey === actionKey && p.subject === subject);
+    if (at < 0) {
+      return Promise.resolve(err({ code: 'second-factor.required', actionKey } as const));
+    }
+    this.spent.push(...this.#proofs.splice(at, 1));
+    return Promise.resolve(
+      ok({ sessionId: SubjectStepUp.SESSION, verifiedAt: SubjectStepUp.VERIFIED_AT }),
+    );
+  }
+}
+
 /**
  * A reversible stand-in for the registry cipher: each value is tagged with its Market, holder and
  * text, so a test sees where it was sealed and a value moved elsewhere does not open. A reason
@@ -478,6 +568,10 @@ export class FakeRegistryCipher implements RegistryCipher {
   sealChangeReason(market: MarketContext, holderId: Id, text: string): Promise<string> {
     this.reasonKeys.push(holderId);
     return Promise.resolve(`r:${market.marketId}:${holderId}:${text}`);
+  }
+
+  sealDecisionReason(market: MarketContext, proposalId: Id, text: string): Promise<string> {
+    return Promise.resolve(`d:${market.marketId}:${proposalId}:${text}`);
   }
 
   openChangeReason(market: MarketContext, holderId: Id, sealed: string): Promise<ChangeReasonRead> {

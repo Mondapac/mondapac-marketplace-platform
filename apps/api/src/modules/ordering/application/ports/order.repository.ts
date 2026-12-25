@@ -1,3 +1,4 @@
+import type { OpenSellerOrder } from '../../domain/open-between';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   Fulfilment,
@@ -430,6 +431,16 @@ export interface OrderRepository {
   ): Promise<readonly DeliveredPaidGoods[]>;
 
   /**
+   * The paid seller orders of one seller that are still to ship: not cancelled, not refunded in
+   * full. Oldest payment first, at most `limit`. References and times only.
+   */
+  openOrdersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly OpenSellerOrder[]>;
+
+  /**
    * The seller health feed: when the seller's orders were paid in `[from, to)` and which were
    * marked ready in it, in one read. Orders cancelled before payment are never read; counters and
    * instants only. Fails past `limit` rows rather than answer with a cut-off count.
@@ -606,7 +617,7 @@ export interface OrderRepository {
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`, and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
+   * `now`, or their stored ready deadline (ADR-0064) at or before `now`; and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
    * has them, never a seller order paid before; owner decision of 30 Nov 2026). Oldest acceptance
    * first, at most `limit`; a non-scheduled order is looked for among the
    * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
@@ -624,7 +635,8 @@ export interface OrderRepository {
 
   /**
    * Ready pickup seller orders whose buyer has not collected them (seller accept flow, phase 2, part
-   * B2): pickup, accepted, ready at or before `now - graceHours`, still `to-ship` and not cancelled,
+   * B2): pickup, accepted, ready at or before `now - graceHours` (or with a stored collect deadline,
+   * ADR-0064, at or before `now`), still `to-ship` and not cancelled,
    * paid and refundable (confirmed, captured, with its PaymentIntent), with no refund still waiting
    * for Stripe (it would be refused, and starve the batch), and only where the automatic cancels
    * apply (`auto_cancel_applies`: never a seller order paid before them). Oldest ready mark first, at

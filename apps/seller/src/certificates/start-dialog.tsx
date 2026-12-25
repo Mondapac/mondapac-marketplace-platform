@@ -9,6 +9,8 @@ import { callApi } from '../api/client.ts';
 import { certificateProblemOf } from './errors.ts';
 import {
   certificatePath,
+  certificateSuggestIssuerPath,
+  lacksIssuer,
   typeName,
   type CertificateSummary,
   type CertificateTypeOption,
@@ -17,7 +19,9 @@ import {
 /**
  * "Add a certificate" (design section 6, CS2): one choice and Start, which creates the draft on
  * the server and opens its form. A type that already has an open certificate cannot be chosen;
- * the dialog links to that certificate instead.
+ * the dialog links to that certificate instead. A type that needs an issuer and has none is not a
+ * choice either: the dialog says so before anything is filled in, and "Suggest an issuer" starts
+ * the draft and opens its issuer request (the request shows on that draft).
  */
 export function StartCertificateDialog({
   open,
@@ -36,37 +40,48 @@ export function StartCertificateDialog({
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
-  const free = types.filter((type) => !blocking.has(type.code));
-  const [choice, setChoice] = useState<string>(free[0]?.code ?? '');
-  const [pending, setPending] = useState(false);
+  const addable = types.filter((type) => !blocking.has(type.code));
+  const free = addable.filter((type) => !lacksIssuer(type));
+  const waiting = addable.filter(lacksIssuer);
+  const [picked, setChoice] = useState<string>(free[0]?.code ?? '');
+  // A refresh behind the dialog can take the picked type away (its last issuer was closed).
+  const choice = free.some((type) => type.code === picked) ? picked : (free[0]?.code ?? '');
+  /** The type whose draft is being created; null when idle. */
+  const [starting, setStarting] = useState<string | null>(null);
+  const pending = starting !== null;
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
   const nameOf = (type: CertificateTypeOption) => typeName(type.names, type.code, locale);
 
-  async function start() {
-    if (busy.current || choice === '') return;
+  async function start(code: string, suggestIssuer = false) {
+    if (busy.current || code === '') return;
     busy.current = true;
-    setPending(true);
+    setStarting(code);
     setProblem(null);
     const result = await callApi<CertificateSummary>(
       'POST',
       'certification/seller/certificates',
-      { typeCode: choice },
+      { typeCode: code },
       csrfToken,
     );
     if (result.ok) {
-      router.push(certificatePath(result.body.certificateId));
+      const { certificateId } = result.body;
+      router.push(
+        suggestIssuer
+          ? certificateSuggestIssuerPath(certificateId)
+          : certificatePath(certificateId),
+      );
       return;
     }
     busy.current = false;
-    setPending(false);
+    setStarting(null);
     if (result.failure.status === 401) {
       window.location.assign('/session-ended');
       return;
     }
-    const chosen = types.find((type) => type.code === choice);
+    const chosen = types.find((type) => type.code === code);
     const found = certificateProblemOf(result.failure);
-    setProblem(t(found.key, { type: chosen === undefined ? choice : nameOf(chosen) }));
+    setProblem(t(found.key, { type: chosen === undefined ? code : nameOf(chosen) }));
     // Another tab started one, or the type was closed: the list behind shows the latest state.
     if (found.then !== undefined || result.failure.code === 'certificate.exists') router.refresh();
   }
@@ -81,13 +96,15 @@ export function StartCertificateDialog({
           <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('certification.action.cancel')}
           </Button>
-          <Button
-            onClick={() => void start()}
-            loading={pending}
-            disabled={choice === '' || free.length === 0}
-          >
-            {t('certification.add.start')}
-          </Button>
+          {free.length === 0 ? null : (
+            <Button
+              onClick={() => void start(choice)}
+              loading={starting === choice}
+              disabled={pending}
+            >
+              {t('certification.add.start')}
+            </Button>
+          )}
         </>
       }
     >
@@ -97,9 +114,9 @@ export function StartCertificateDialog({
             <Banner tone="critical">{problem}</Banner>
           </div>
         )}
-        {free.length === 0 ? (
+        {addable.length === 0 ? (
           <p className="text-sm text-fg-muted">{t('certification.add.all-open')}</p>
-        ) : (
+        ) : free.length === 0 ? null : (
           <RadioGroup
             legend={t('certification.add.choose.help')}
             name="certificate-type"
@@ -112,6 +129,32 @@ export function StartCertificateDialog({
               help: needsLine(t, type),
             }))}
           />
+        )}
+        {waiting.length === 0 ? null : (
+          <Banner tone="info" title={t('certification.add.no-issuer.title')}>
+            <p>{t('certification.add.no-issuer.body', { count: waiting.length })}</p>
+            <ul className="mt-2 flex flex-col gap-2">
+              {waiting.map((type) => (
+                <li
+                  key={type.code}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+                >
+                  <span className="min-w-0 font-medium wrap-anywhere">{nameOf(type)}</span>
+                  <Button
+                    variant="secondary"
+                    aria-label={t('certification.add.no-issuer.suggest-for', {
+                      type: nameOf(type),
+                    })}
+                    onClick={() => void start(type.code, true)}
+                    loading={starting === type.code}
+                    disabled={pending}
+                  >
+                    {t('certification.add.no-issuer.suggest')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Banner>
         )}
         {[...blocking.entries()].map(([code, certificate]) => {
           const type = types.find((item) => item.code === code);

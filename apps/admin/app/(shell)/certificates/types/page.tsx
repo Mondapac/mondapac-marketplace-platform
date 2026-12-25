@@ -13,6 +13,7 @@ import {
   TYPE_VIEW_PERMISSION,
   type TypeList,
 } from '../../../../src/certificates/type-registry/types.ts';
+import { ISSUER_VIEW_PERMISSION } from '../../../../src/certificates/issuers/types.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -65,7 +66,7 @@ export default async function TypesPage({
     <div className="flex flex-col gap-4">
       <CertificatesTabs active="types" permissionKeys={keys} />
       <TypesToolbar canEdit={keys.includes(TYPE_EDIT_PERMISSION)} closed={closed} />
-      <TypesTable rows={result.body.items} />
+      <TypesTable rows={result.body.items} canViewIssuers={keys.includes(ISSUER_VIEW_PERMISSION)} />
     </div>,
   );
 }

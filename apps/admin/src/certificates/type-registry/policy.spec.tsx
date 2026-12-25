@@ -467,6 +467,7 @@ describe('claim policy entry points and errors', () => {
     },
     pendingRevision: null,
     pendingReactivation: null,
+    activeIssuers: 1,
   });
 
   it('links to the policy for someone who may view it and nobody else', () => {

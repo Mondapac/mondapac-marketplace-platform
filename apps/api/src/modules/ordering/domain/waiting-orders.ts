@@ -47,18 +47,19 @@ export const needsBusinessHours = (groups: readonly WaitingOrdersOfMethod[]): bo
 
 /**
  * Puts the groups together at `now`. `sellerZone` is read only when {@link needsBusinessHours};
- * business hours are the seller's (ADR-0005: the owning party's zone). `outsideHours`: the platform
- * lets every order repeat at any hour (Settings, Order alerts), and the zone is not needed.
+ * business hours are the seller's (ADR-0005: the owning party's zone). `repeatAll`: every order
+ * repeats whatever the Market's hours say, and the zone is not needed: the platform lets orders
+ * repeat at any hour (Settings, Order alerts), or the store itself is open now (ADR-0064).
  */
 export function waitingOrdersOf(
   groups: readonly WaitingOrdersOfMethod[],
   rules: Pick<AcceptanceRules, 'enabled' | 'businessHours' | 'reminderMinutes'>,
   now: Temporal.Instant,
   sellerZone: string | null,
-  outsideHours = false,
+  repeatAll = false,
 ): WaitingOrders {
   const open =
-    outsideHours ||
+    repeatAll ||
     (sellerZone !== null && isWithinBusinessHours(now, rules.businessHours, sellerZone));
   const repeating = groups.filter((group) => open || acceptanceClockOf(group.method) === 'clock');
   const count = (some: readonly WaitingOrdersOfMethod[]) =>

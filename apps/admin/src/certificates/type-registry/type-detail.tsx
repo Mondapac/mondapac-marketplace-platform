@@ -1,9 +1,18 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
+import { languageName } from '../../business-activities/activity-form.ts';
+import { ConditionsView } from './conditions-view.tsx';
 import { TypeActions, TypeProposalCard } from './type-actions.tsx';
 import { TypeCreationCard } from './type-creation.tsx';
-import { STATUS_TONE, type TypeContent, type TypeDetail } from './types.ts';
+import {
+  READINESS_TONE,
+  readinessOf,
+  typeIssuersPath,
+  type ActivityOption,
+  type TypeContent,
+  type TypeDetail,
+} from './types.ts';
 
 const DONE_NOTICES: ReadonlySet<string> = new Set([
   'deactivated',
@@ -18,6 +27,7 @@ const DONE_NOTICES: ReadonlySet<string> = new Set([
   'type-approved',
   'type-rejected',
   'type-withdrawn',
+  'activated',
 ]);
 
 function Row({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
@@ -38,7 +48,10 @@ export function TypeDetailView({
   csrfToken,
   done = null,
   accountId = '',
-  hasActiveIssuer = null,
+  activities = null,
+  canViewIssuers = false,
+  onlyApprover = false,
+  canOpenRule = false,
 }: {
   readonly type: TypeDetail;
   readonly name: string;
@@ -50,8 +63,14 @@ export function TypeDetailView({
   readonly done?: string | null;
   /** The signed-in admin, to tell the proposer of a new type from another admin. */
   readonly accountId?: string;
-  /** For a proposed type that needs an issuer: whether one is active; null when unknown. */
-  readonly hasActiveIssuer?: boolean | null;
+  /** The business activities by name; null when they could not be read. */
+  readonly activities?: readonly ActivityOption[] | null;
+  /** The admin may open the issuers page, so the page links to the issuers of this type. */
+  readonly canViewIssuers?: boolean;
+  /** No other admin may approve certificate types; false when that is not known. */
+  readonly onlyApprover?: boolean;
+  /** The admin may open Settings, Approval rules. */
+  readonly canOpenRule?: boolean;
 }) {
   const t = useTranslations('certificates.types.detail');
   const tb = useTranslations('certificates.types.basis');
@@ -62,6 +81,24 @@ export function TypeDetailView({
   const yesNo = (value: boolean | undefined) =>
     value === undefined ? t('none') : t(value ? 'yes' : 'no');
   const locales = Object.entries(content.locales ?? {});
+  const readiness = readinessOf(type);
+  const issuersLink = canViewIssuers ? (
+    <a className="font-medium text-link underline" href={typeIssuersPath(type.typeId)}>
+      {t('open-issuers')}
+    </a>
+  ) : null;
+  // Just sent, and this admin may activate it alone: the notice must not promise a second admin.
+  const ownToActivate =
+    (type.pendingCreation?.selfApproval ?? type.pendingReactivation?.selfApproval ?? null) !== null;
+  const notice =
+    done !== null &&
+    ownToActivate &&
+    (done === 'proposed' || done === 'proposal-changed' || done === 'reactivation-asked')
+      ? 'sent-self'
+      : readiness === 'active-no-issuer' && (done === 'activated' || done === 'type-approved')
+        ? // Not usable yet: the banner below says why.
+          `${done}-no-issuer`
+        : done;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,7 +106,7 @@ export function TypeDetailView({
           <h2 className="text-xl font-semibold wrap-anywhere">{name}</h2>
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-fg-muted">{type.code}</span>
-            <Badge tone={STATUS_TONE[type.status]}>{t(`status.${type.status}`)}</Badge>
+            <Badge tone={READINESS_TONE[readiness]}>{t(`status.${readiness}`)}</Badge>
             <span>{t('revision', { n: type.published.revisionNo })}</span>
           </p>
         </div>
@@ -104,8 +141,13 @@ export function TypeDetailView({
       </div>
       {done !== null && DONE_NOTICES.has(done) ? (
         <div role="status">
-          <Banner tone="success">{t(`done.${done}`)}</Banner>
+          <Banner tone="success">{t(`done.${notice}`)}</Banner>
         </div>
+      ) : null}
+      {readiness === 'active-no-issuer' ? (
+        <Banner tone="attention">
+          {t('no-issuer-note')} {issuersLink}
+        </Banner>
       ) : null}
       {type.status === 'inactive' ? <Banner tone="info">{t('inactive-note')}</Banner> : null}
       {type.status === 'rejected' || type.status === 'withdrawn' ? (
@@ -120,9 +162,14 @@ export function TypeDetailView({
             proposal={type.pendingCreation}
             content={content}
             code={type.code}
+            name={name}
             accountId={accountId}
             canEdit={canEdit}
-            hasActiveIssuer={hasActiveIssuer}
+            hasActiveIssuer={
+              type.activeIssuers === null || !canViewIssuers ? null : type.activeIssuers > 0
+            }
+            onlyApprover={onlyApprover}
+            canOpenRule={canOpenRule}
             csrfToken={csrfToken}
           />
         )
@@ -132,6 +179,8 @@ export function TypeDetailView({
           typeId={type.typeId}
           kind="revision"
           proposal={type.pendingRevision}
+          content={content}
+          activities={activities}
           csrfToken={csrfToken}
         />
       ) : (
@@ -142,6 +191,9 @@ export function TypeDetailView({
           typeId={type.typeId}
           kind="reactivation"
           proposal={type.pendingReactivation}
+          name={name}
+          onlyApprover={onlyApprover}
+          canOpenRule={canOpenRule}
           csrfToken={csrfToken}
         />
       ) : (
@@ -159,6 +211,14 @@ export function TypeDetailView({
               : content.verificationMode}
         </Row>
         <Row label={t('needs-issuer')}>{yesNo(content.requiresIssuerRegistry)}</Row>
+        {type.activeIssuers === null ? null : (
+          <Row label={t('active-issuers')}>
+            <span className="inline-flex flex-wrap items-center gap-x-3">
+              <span>{type.activeIssuers}</span>
+              {readiness === 'active-no-issuer' ? null : issuersLink}
+            </span>
+          </Row>
+        )}
         <Row label={t('needs-document')}>{yesNo(content.requiresDocument)}</Row>
         <Row label={t('needs-expiry')}>{yesNo(content.requiresExpiry)}</Row>
         <Row label={t('default-basis')}>
@@ -184,6 +244,19 @@ export function TypeDetailView({
           </Row>
         ) : null}
       </dl>
+      <ConditionsView
+        content={content}
+        activities={activities}
+        previewOf={
+          type.status === 'proposed'
+            ? 'proposed'
+            : type.status === 'inactive'
+              ? 'inactive'
+              : type.pendingRevision === null
+                ? 'published'
+                : 'published-waiting'
+        }
+      />
       {locales.map(([code, text]) => (
         <section
           key={code}
@@ -192,7 +265,7 @@ export function TypeDetailView({
           className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
         >
           <h3 id={`type-locale-${code}`} className="text-base font-semibold" lang={locale}>
-            {t('locale', { locale: code })}
+            {t('locale', { locale: languageName(code) })}
           </h3>
           <dl className="flex flex-col gap-2">
             <Row label={t('locale-name')}>{text.name ?? t('none')}</Row>

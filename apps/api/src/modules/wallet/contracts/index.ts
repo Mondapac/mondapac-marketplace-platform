@@ -20,6 +20,8 @@ export {
   type GrantCreditResult,
   type HoldResult,
   type PlaceHoldRequest,
+  type ReturnCreditRequest,
+  type ReturnCreditResult,
   type SettleHoldRequest,
   type WalletBalance,
   type WalletBalanceView,

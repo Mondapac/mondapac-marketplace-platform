@@ -117,6 +117,7 @@ describe('admin certificate review over HTTP (integration)', () => {
         approvedBoundaryAt: null,
         approvedZone: null,
         approvedIssuerState: null,
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: null,
         submissionCount: 1,
@@ -131,6 +132,7 @@ describe('admin certificate review over HTTP (integration)', () => {
           expiryDate: null,
           selfDeclared: null,
           selfDeclarationNoteCiphertext: null,
+          typeRevisionId: null,
         },
       },
       {
@@ -142,6 +144,9 @@ describe('admin certificate review over HTTP (integration)', () => {
         requiresIssuerRegistry: true,
         requiresDocument: true,
         requiresExpiry: true,
+        requirements: [],
+        typeChecks: [],
+        answers: [],
         issuer: {
           id: ISSUER,
           typeId: TYPE,
@@ -171,6 +176,7 @@ describe('admin certificate review over HTTP (integration)', () => {
             cleanSha256: Buffer.alloc(32),
             submitted: true,
             purpose: 'seller-certificate',
+            requirementKey: null,
           },
         ],
         checks: [],
@@ -385,6 +391,7 @@ describe('admin certificate review over HTTP (integration)', () => {
 
     it('walks the checks, the scope and the confirmation to an approval by the approver', async () => {
       reviews = makeReviews(code);
+      reviews.submission.typeChecks = [{ key: 'premises', text: 'Names the premises' }];
       await boot();
       await seeded(code);
       const h = headers(code, sessionOf(code, APPROVER, 2));
@@ -405,6 +412,16 @@ describe('admin certificate review over HTTP (integration)', () => {
       for (const checkCode of required()) {
         await post('checks', { submissionId: SUBMISSION, checkCode, result: 'done' }).expect(201);
       }
+      const extra = await post('approve', { submissionId: SUBMISSION, version: 3 }).expect(422);
+      expect(extra.body).toMatchObject({
+        code: 'review.checks-incomplete',
+        details: { fields: [{ path: 'type-check-premises', code: 'not-done' }] },
+      });
+      await post('checks', {
+        submissionId: SUBMISSION,
+        checkCode: 'type-check-premises',
+        result: 'done',
+      }).expect(201);
       const noScope = await post('approve', { submissionId: SUBMISSION, version: 3 }).expect(422);
       expect((noScope.body as { code: string }).code).toBe('review.scope-missing');
       await post('scope', {

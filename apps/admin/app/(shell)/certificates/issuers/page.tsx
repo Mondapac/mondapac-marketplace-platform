@@ -7,7 +7,7 @@ import { requireSession } from '../../../../src/server/session.ts';
 import { localZone } from '../../../../src/shared/format.ts';
 import { typeNames } from '../../../../src/certificates/format.ts';
 import { CertificatesTabs } from '../../../../src/certificates/tabs.tsx';
-import { StateFilter } from '../../../../src/certificates/issuers/filters.tsx';
+import { StateFilter, TypeFilterLine } from '../../../../src/certificates/issuers/filters.tsx';
 import { IssuersTable } from '../../../../src/certificates/issuers/issuers-table.tsx';
 import { NewIssuer } from '../../../../src/certificates/issuers/new-issuer.tsx';
 import {
@@ -16,6 +16,7 @@ import {
   ISSUER_STATES,
   ISSUER_VIEW_PERMISSION,
   PAGE_SIZE,
+  issuersPath,
   type IssuerPage,
   type TypeChoice,
 } from '../../../../src/certificates/issuers/types.ts';
@@ -33,7 +34,7 @@ const one = (value: string | readonly string[] | undefined) =>
 
 /**
  * Certificates > Issuers (certificate issuers design A7): the registry of the Market with a state
- * filter and keyset pages. "New issuer" needs the issuer edit permission and the types list (it
+ * filter and keyset pages; `?type=` (from a type's page) narrows it to the issuers of one type. "New issuer" needs the issuer edit permission and the types list (it
  * names the type). A banner says when no issuer is active, read apart from the filters.
  */
 export default async function IssuersPage({
@@ -46,6 +47,8 @@ export default async function IssuersPage({
   const state = ISSUER_STATES.find((value) => value === stateParam) ?? null;
   const afterParam = one(params.after);
   const after = afterParam !== null && UUID.test(afterParam) ? afterParam : null;
+  const typeParam = one(params.type);
+  const typeId = typeParam !== null && UUID.test(typeParam) ? typeParam : null;
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -81,6 +84,7 @@ export default async function IssuersPage({
 
   const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
   if (state !== null) query.set('state', state);
+  if (typeId !== null) query.set('typeId', typeId);
   if (after !== null) query.set('afterId', after);
   const [result, active, types] = await Promise.all([
     serverGet<IssuerPage>(`${API_ISSUERS}?${query.toString()}`),
@@ -99,8 +103,7 @@ export default async function IssuersPage({
   const canCreate = keys.includes(ISSUER_EDIT_PERMISSION) && typeList.length > 0;
   // A failed read of the active issuers shows no banner rather than a wrong one.
   const noneActive = active.kind === 'ok' && active.body.items.length === 0;
-  const filterHref = (cursor: string) =>
-    `/certificates/issuers?${new URLSearchParams({ ...(state === null ? {} : { state }), after: cursor }).toString()}`;
+  const shown = typeList.find((type) => type.typeId === typeId);
 
   return shell(
     <div className="flex flex-col gap-4">
@@ -108,29 +111,48 @@ export default async function IssuersPage({
       {noneActive ? (
         <Banner tone="attention">{t('certificates.issuers.none-active')}</Banner>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StateFilter active={state} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {canCreate ? (
-          <NewIssuer types={typeList} typeNames={names} csrfToken={gate.session.csrfToken} />
+          <NewIssuer
+            types={typeList}
+            typeNames={names}
+            initialTypeId={shown?.typeId ?? null}
+            csrfToken={gate.session.csrfToken}
+          />
         ) : null}
+        <StateFilter active={state} typeId={typeId} />
       </div>
+      {typeId === null ? null : (
+        <TypeFilterLine
+          name={
+            shown === undefined
+              ? t('certificates.issuers.filter.type-unknown')
+              : (names.get(shown.code) ?? shown.code)
+          }
+          state={state}
+        />
+      )}
       <IssuersTable
         rows={result.body.items}
         typeNames={names}
         morePages={next !== null}
+        filtered={typeId !== null}
         zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
       />
       <div className="flex gap-4">
         {after === null ? null : (
           <a
             className="font-medium text-link underline"
-            href={state === null ? '/certificates/issuers' : `/certificates/issuers?state=${state}`}
+            href={issuersPath({ state, type: typeId })}
           >
             {t('certificates.queue.first-page')}
           </a>
         )}
         {next === null ? null : (
-          <a className="font-medium text-link underline" href={filterHref(next)}>
+          <a
+            className="font-medium text-link underline"
+            href={issuersPath({ state, type: typeId, after: next })}
+          >
             {t('certificates.queue.more')}
           </a>
         )}

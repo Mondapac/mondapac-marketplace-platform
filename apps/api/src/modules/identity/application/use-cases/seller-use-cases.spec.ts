@@ -208,6 +208,8 @@ function setUp() {
     }),
     register: new RegisterSeller(gate, {
       ...common,
+      teamAccess: fakes.teamAccessRepository,
+      seed: new CheckedInRoleSeed(),
       sellerAccess: fakes.sellerAccessRepository,
       memberships: fakes.membershipRepository,
       roles: fakes.roleRepository,
@@ -729,6 +731,16 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
           sellerId: seller.sellerId,
           state: 'active',
         }),
+      ]);
+      // A new store starts with the full default roles: nothing waits for its owner (R15).
+      expect(s.fakes.teamAccessSteps).toEqual([
+        {
+          marketId: code,
+          sellerId: seller.sellerId,
+          revision: 1,
+          confirmedBy: null,
+          reachedAt: START,
+        },
       ]);
       const sellerRole = [...s.fakes.roles.values()].find((r) => r.scope === 'seller')!;
       expect([...s.fakes.assignments.values()]).toEqual([

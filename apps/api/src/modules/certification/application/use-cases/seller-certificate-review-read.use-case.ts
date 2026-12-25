@@ -4,13 +4,15 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_SELLER_CERTIFICATE_REVIEW } from '../../contracts/permissions';
 import { ReviewPageViewed } from '../../domain/audit';
 import {
-  checkCodesFor,
+  submissionChecksFor,
   submissionStatusOf,
   type CheckResult,
   type ReasonOutcome,
   type ReviewPolicy,
   type SubmissionStatus,
 } from '../../domain/review';
+import { answerValueOf, type AnswerValue } from '../../domain/requirement-answer';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import type { CertificateField } from '../ports/document-ports';
 import type { BusinessDetailsAnswer } from '../ports/review.ports';
 import type { DuplicateHint, ReviewSnapshot } from '../ports/review.repository';
@@ -37,6 +39,8 @@ export interface SellerCertificateReviewReadInput {
 export interface ReviewCheckView {
   readonly code: string;
   readonly required: boolean;
+  /** The words of an extra check of the type; null for a check of the Market. */
+  readonly text: string | null;
   readonly result: CheckResult | null;
   readonly recordedAt: string | null;
 }
@@ -112,6 +116,15 @@ export interface SellerCertificateReviewReadOutput {
     readonly selfDeclarationNote: string | null;
     readonly submittedZone: string;
     readonly submittedAt: string;
+    /**
+     * What the submission's own type revision asked, in the order the seller saw, with the answer
+     * sent. `answer` is null without one, for a file requirement (its files are the `documents`
+     * with its `requirementKey`) and for a text that can no longer be opened: `answered` tells.
+     */
+    readonly requirements: readonly (TypeRequirement & {
+      readonly answered: boolean;
+      readonly answer: AnswerValue | null;
+    })[];
   };
   readonly documents: readonly DocumentView[];
   readonly checks: readonly ReviewCheckView[];
@@ -178,7 +191,8 @@ export type SellerCertificateReviewReadFailure =
  * `seller-certificate.review-read` (certification design 7.2; AC 22): the review page of one
  * certificate. It shows the submission a reviewer decides on (the pending one, else the approved
  * one), decrypts the number, the note, the scope, the confirmation reference and the reason under
- * the seller's key, lists the files, the Market's checks with their latest result, the reasons,
+ * the seller's key, shows the answers to the requirements the submission was sent under (R18: here
+ * and nowhere else on the admin side), lists the files, the checks of the Market and of the submission's type revision with their latest result, the reasons,
  * the duplicate hints (other sellers' store names only) and the minimal history, and calls
  * `sellers.reviewerBusinessDetails` for the business names and addresses. One
  * `certification.review-page.viewed` audit row is written per read in its own unit and a refused
@@ -278,6 +292,16 @@ export class SellerCertificateReviewRead extends UseCase<
       })),
     );
 
+    const answers = new Map<string, AnswerValue | null>();
+    for (const answer of submission.answers) {
+      answers.set(
+        answer.key,
+        answer.kind === 'short-text'
+          ? await open('submission-answer-text', answer.textCiphertext)
+          : answerValueOf(answer),
+      );
+    }
+
     let business: BusinessDetailsAnswer;
     try {
       business = await deps.sellers.businessDetails(context, sellerId);
@@ -314,6 +338,7 @@ export class SellerCertificateReviewRead extends UseCase<
         scopeText,
         reference,
         reasonText,
+        answers,
         others,
       }),
     );
@@ -327,6 +352,8 @@ interface Clear {
   readonly scopeText: string | null;
   readonly reference: string | null;
   readonly reasonText: string | null;
+  /** By requirement key; null for a text that cannot be opened. */
+  readonly answers: ReadonlyMap<string, AnswerValue | null>;
   /** Per entry of `snapshot.others`, in order. */
   readonly others: readonly {
     readonly certificateNumber: string | null;
@@ -389,17 +416,28 @@ function outputOf(
       selfDeclarationNote: clear.note,
       submittedZone: submission.submittedZone,
       submittedAt: submission.submittedAt.toString(),
+      requirements: submission.requirements.map((requirement) => ({
+        ...requirement,
+        answered:
+          requirement.kind === 'file'
+            ? submission.documents.some((d) => d.requirementKey === requirement.key)
+            : clear.answers.has(requirement.key),
+        answer: clear.answers.get(requirement.key) ?? null,
+      })),
     },
     documents: submission.documents.map(documentViewOf),
-    checks: checkCodesFor(policy, submission.verificationMode).map((check) => {
-      const row = latest.get(check.code);
-      return {
-        code: check.code,
-        required: check.required,
-        result: row?.result ?? null,
-        recordedAt: row === undefined ? null : row.recordedAt.toString(),
-      };
-    }),
+    checks: submissionChecksFor(policy, submission.verificationMode, submission.typeChecks).map(
+      (check) => {
+        const row = latest.get(check.code);
+        return {
+          code: check.code,
+          required: check.required,
+          text: check.text,
+          result: row?.result ?? null,
+          recordedAt: row === undefined ? null : row.recordedAt.toString(),
+        };
+      },
+    ),
     scope:
       submission.scope === null
         ? null

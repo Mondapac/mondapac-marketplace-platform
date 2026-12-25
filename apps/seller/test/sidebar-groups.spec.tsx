@@ -179,9 +179,11 @@ describe('seller menu structure', () => {
     's_orders',
     's_products',
     's_offers',
+    's_import',
     's_discounts',
     's_campaigns',
-    's_import',
+    's_invite_customers',
+    's_perks',
     's_categories',
     's_suggestions',
     's_tag_suggestions',
@@ -217,13 +219,14 @@ describe('seller menu structure', () => {
     expect(sellerNav.groups?.map((group) => group.id)).toEqual([
       'sales',
       'catalogue',
+      'marketing',
       'requests',
       'customers',
       'accounting',
     ]);
   });
 
-  it('orders the menu: Dashboard, Orders, Catalogue, Requests, Customers, Performance, Accounting', () => {
+  it('orders the menu: Dashboard, Orders, Catalogue, Marketing, Requests, Customers, Performance, Accounting', () => {
     const everyKey = new Set(ALL);
     const sections = navSections(sellerNav.groups, visibleNavItems(sellerNav, everyKey));
     expect(
@@ -236,7 +239,8 @@ describe('seller menu structure', () => {
       's_home',
       's_tasks',
       's_orders',
-      ['catalogue', ['s_products', 's_offers', 's_discounts', 's_campaigns', 's_import']],
+      ['catalogue', ['s_products', 's_offers', 's_import']],
+      ['marketing', ['s_discounts', 's_campaigns', 's_invite_customers', 's_perks']],
       ['requests', ['s_categories', 's_suggestions', 's_tag_suggestions']],
       ['customers', ['s_customers', 's_reviews']],
       's_performance',
@@ -254,6 +258,23 @@ describe('seller menu structure', () => {
     expect(
       ids(['reviews.seller.view', 'ordering.seller-order.view', 'catalog.own-category.propose']),
     ).toEqual(['s_home', 's_tasks', 's_orders', 's_categories', 's_reviews', 's_performance']);
+  });
+
+  it('shows Marketing as a group from two visible items, and one item flat', () => {
+    const section = (keys: string[]) =>
+      navSections(sellerNav.groups, sellerNavItems('approved', keys))
+        .map((entry) =>
+          entry.kind === 'group' ? [entry.group.id, entry.items.map((i) => i.id)] : entry.item.id,
+        )
+        .find((entry) => /^(marketing|s_invite_customers|s_perks)/.test(String(entry)));
+    expect(section(['promotions.own-promotion.manage'])).toEqual([
+      'marketing',
+      ['s_discounts', 's_campaigns', 's_perks'],
+    ]);
+    expect(section(['customers.seller-invite-link.manage'])).toBe('s_invite_customers');
+    // The commission card alone opens Exclusive perks for a member who sees the earnings.
+    expect(section(['commission-payouts.earnings.view'])).toBe('s_perks');
+    expect(section(['catalog.own-product.view'])).toBeUndefined();
   });
 
   it('pins one Settings item to the footer for any settings view key', () => {
@@ -278,6 +299,10 @@ describe('seller menu structure', () => {
     const ids = (keys: string[]) => sellerNavItems('approved', keys).map((item) => item.id);
     expect(ids([])).not.toContain('s_settings');
     expect(ids(['inventory.source.edit', 'catalog.own-product.view'])).not.toContain('s_settings');
+    // The keys of the two pages that left Settings for Marketing no longer open it.
+    expect(
+      ids(['customers.seller-invite-link.manage', 'promotions.own-promotion.manage']),
+    ).not.toContain('s_settings');
     // Who sees orders sets the sound of their device there (Order alerts).
     expect(ids(['ordering.seller-order.view'])).toContain('s_settings');
   });

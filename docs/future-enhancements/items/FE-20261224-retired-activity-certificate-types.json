@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-retired-activity-certificate-types",
+  "area": "admin",
+  "title": "Retiring a business activity: show the certification types that list it",
+  "desc": "A certification type can be limited to business activities. Retiring or merging an activity in the catalog changes no type, so a type that lists only retired activities can no longer be applied for. Name the types in the retire and merge dialogs, and mark a retired activity on the type.",
+  "src": "docs/modules/certification/notes.md",
+  "date": "2026-12-24",
+  "trig": "The first business activity retired while a certification type lists it",
+  "prio": "پایین",
+  "status": "موکول"
+}

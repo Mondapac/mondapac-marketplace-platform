@@ -472,6 +472,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX seller_orders_market_id_fallback_over_cap_idx ON ordering.seller_orders USING btree (market_id, paid_at) WHERE (fallback_over_cap_at IS NOT NULL)',
   'ordering.seller_orders_market_id_pickup_ready_open_idx':
     "CREATE INDEX seller_orders_market_id_pickup_ready_open_idx ON ordering.seller_orders USING btree (market_id, ready_at) WHERE ((delivery_method = 'pickup'::text) AND (ready_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The same two jobs on the stored deadlines (ADR-0064, seller panel upgrade PR 1.3).
+  'ordering.seller_orders_market_id_ready_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  'ordering.seller_orders_market_id_collect_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -537,6 +542,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_pending_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'pending'::text)",
   'sellers.business_file_revisions_market_id_kind_created_at_pending_idx':
     "CREATE INDEX business_file_revisions_market_id_kind_created_at_pending_idx ON sellers.business_file_revisions USING btree (market_id, kind, created_at, id) WHERE (status = 'pending'::text)",
+  // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
+  'sellers.store_status_periods_market_id_seller_id_closed_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_closed_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind = 'closed'::text))",
+  'sellers.store_status_periods_market_id_seller_id_short_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_short_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind <> 'closed'::text))",
   'sellers.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'sellers.seller_business_activities_one_main_key':

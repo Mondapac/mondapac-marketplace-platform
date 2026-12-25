@@ -200,6 +200,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'endsAt:too-long': 'too-long-time',
   'endsAt:in-past': 'in-past',
   'zones:required': 'zones',
+  // An area on its own field, `zones.<n>`: it is not in the Market, or not any more.
+  'zones:not-found': 'zones-gone',
 };
 export function campaignProblemsFromApi(
   fields: readonly { readonly path: string; readonly code: string }[],
@@ -207,9 +209,10 @@ export function campaignProblemsFromApi(
   const problems: Partial<Record<CampaignField, string>> = {};
   let unplaced = false;
   for (const { path, code } of fields) {
-    const field = FIELD_OF[path.split('.')[0] ?? ''];
+    const root = path.split('.')[0] ?? '';
+    const field = FIELD_OF[root];
     if (field === undefined) unplaced = true;
-    else problems[field] ??= WORDS[`${path}:${code}`] ?? 'value';
+    else problems[field] ??= WORDS[`${path}:${code}`] ?? WORDS[`${root}:${code}`] ?? 'value';
   }
   return { problems, unplaced };
 }

@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { readableContent } from '../../../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../../../src/marketing/campaign-page.tsx';
 import {
   CAMPAIGNS_MANAGE,
@@ -59,6 +60,7 @@ export default async function CampaignDetailPage({
           manage: permissionKeys.includes(CAMPAIGNS_MANAGE),
           promotions: permissionKeys.includes(PROMOTIONS_MANAGE),
           zones: permissionKeys.includes(SELLERS_VIEW),
+          content: readableContent(permissionKeys),
         }}
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}

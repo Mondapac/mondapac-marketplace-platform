@@ -25,6 +25,7 @@ const uuid7 = (): string =>
  */
 const COVERED_BY_SELLER_CERTIFICATE_SPEC = [
   'seller_submission_documents',
+  'seller_submission_answers',
   'seller_certification_history',
   // Certification migration 4: covered by certification-review.db-spec.ts.
   'submission_review_checks',
@@ -172,6 +173,42 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         'seller_submission_documents_clean',
         7,
         'certification.document_link_clean',
+      ],
+      [
+        'type_eligible_activities',
+        'type_eligible_activities_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirement_choice_labels',
+        'type_requirement_choice_labels_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirement_choices',
+        'type_requirement_choices_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirement_texts',
+        'type_requirement_texts_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirements',
+        'type_requirements_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_review_checks',
+        'type_review_checks_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
       ],
       [
         'type_revision_texts',
@@ -1257,6 +1294,33 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
       type_revision_id: draftRevision,
       locale: 'en',
       phrase: 'halal',
+    });
+    const requirement = {
+      ...base(),
+      type_revision_id: draftRevision,
+      requirement_key: 'scope',
+    };
+    await insert('type_requirements', {
+      ...requirement,
+      kind: 'choice',
+      required: true,
+      position: 1,
+    });
+    await insert('type_requirement_texts', { ...requirement, locale: 'en', title: 'Scope' });
+    await insert('type_requirement_choices', { ...requirement, choice_key: 'all', position: 1 });
+    await insert('type_requirement_choice_labels', {
+      ...requirement,
+      choice_key: 'all',
+      locale: 'en',
+      label: 'Whole site',
+    });
+    const limitRow = { ...base(), type_revision_id: draftRevision };
+    await insert('type_eligible_activities', { ...limitRow, activity_id: draftRevision });
+    await insert('type_review_checks', {
+      ...limitRow,
+      check_key: 'seal',
+      text: 'Look at the seal',
+      position: 1,
     });
     await sql.query('COMMIT');
     const tables = insertOnlyTables();

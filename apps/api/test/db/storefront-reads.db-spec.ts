@@ -220,6 +220,8 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
             acceptedAt: null,
             acceptBy: null,
             acceptTargetAt: null,
+            readyDeadlineAt: null,
+            collectDeadlineAt: null,
             cancelKind: null,
             rejectReason: null,
             deliveryAttention: null,

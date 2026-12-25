@@ -1,0 +1,83 @@
+# ordering: implementation notes
+
+Short notes on behaviour that the brief and the design do not hold. The approved scope is in `brief.md`,
+the domain design in `docs/design/domain/ordering.md`.
+
+## Checkout by the store's own hours (ADR-0064; seller panel upgrade PR 1.2, 2026-12-24)
+
+- **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default and on no page
+  before PR 1.7. Ordering reads it as `AcceptanceRules.storeHoursEnabled`. Off: nothing here runs, no
+  schedule is read, and checkout and the delivery options answer as before. Do not turn it on before
+  every API and worker node runs PR 1.3 (next section).
+- **When it is judged.** Once, when the buyer places the order (`placeOrder`). A pause or a closing that
+  begins before the payment arrives does not undo the order; it only moves its deadlines (next section).
+- **What each method needs** (`domain/store-hours.ts`):
+
+  | Method            | Rule                                                                                                                                                              |
+  | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Instant, Same day | The store is open now.                                                                                                                                            |
+  | Scheduled         | The window starts after the acceptance time in open minutes (plus the extra minutes of a busy store), and lies whole inside one stretch of the store's open time. |
+  | Pickup            | The next opening is at most `pickupDaysAheadMax` local days ahead and, under Manual acceptance, an acceptance deadline exists.                                    |
+
+- **A store without hours of its own** follows the Market's week and gets exactly the answers of today,
+  except in the time its own special day, closed days or pause covers. A test compares both sides of the
+  switch, with Manual and Automatic acceptance.
+- **Busy** adds its minutes to the frozen preparation time of Instant, Same day and Pickup orders, up to
+  2880, and closes nothing.
+- **No guess.** A failed read or one `unreadable` schedule answers `ordering.check-unavailable` for the
+  whole cart. A seller without an approved file takes no order (`ordering.delivery-method-unavailable`).
+- **Delivery options.** `POST orders/delivery-quotes` gives each seller two more fields. `scheduledOpenTimes`
+  lists the stretches a window may use (null: no limit); the site offers only windows inside them.
+  `collectFrom` is an estimate of when a pickup can be collected (null: nothing to say). A closed Pickup
+  has the reason `outside-business-hours`, like the fast methods.
+- **Pickup days ahead.** `pickupDaysAheadMax` is at least 7, so that a Market week with one day keeps
+  its pickup as today. Ordering's policy (`ConfigOrderingPolicy.pickupDaysAhead`) reads it from the
+  Market file: when PR 1.7 moves the limits to the admin settings, it must change this read too.
+- **One read.** The port `StoreSchedules` asks `SellersFacade.storeSchedulesOf` once for the whole cart.
+- **Deploy order.** Any: the site reads a missing `scheduledOpenTimes` as no limit, and the switch is off.
+- **Later.** The words a buyer reads about hours, `collectFrom` and a store that takes no order now are
+  PR 1.6 (FE-20261224-checkout-store-hours-words). Choosing a pickup time is
+  FE-20261224-pickup-time-choice.
+
+## Deadlines by the store's own hours (ADR-0064 decisions 5 to 8; seller panel upgrade PR 1.3, 2026-12-24)
+
+Behind the same switch. Off: no schedule is read, both new columns stay NULL and every deadline is the one
+of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-hours.ts` the rules.
+
+- **Worked out once and stored.** No deadline moves when the store later changes its hours or status, or
+  the switch.
+
+  | Deadline                                    | Stored at                                     | Rule while the switch is on                                                                                                     |
+  | ------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+  | Accept by, and its target                   | payment                                       | Instant and Same day: clock minutes, as before, no schedule read. Scheduled and Pickup: the store's open minutes, 60 days at most. |
+  | Ready (`seller_orders.ready_deadline_at`)   | the acceptance (payment, where Automatic)     | The later of the Market's grace after the ready promise and the end of the store's next working day.                            |
+  | Collect (`seller_orders.collect_deadline_at`) | the ready mark of a pickup                  | The later of the Market's grace after the ready mark and the end of the store's next working day.                               |
+
+- **NULL in a new column** means the step was taken while the switch was off: the jobs and pages work the
+  deadline out from the Market's grace at each read, as before. `cancel-unready-orders` and
+  `cancel-uncollected-pickups` read both kinds of rows.
+- **A store without hours of its own** keeps the deadlines of today, except where its own special day,
+  closed days or pause touches the time. A test compares both sides of the switch.
+- **The next working day** is the first local date after the start on which the store opens, up to the end
+  of the last period that starts on it. The busy minutes are already in the frozen preparation time.
+- **Payment never refuses an order because the store closed.** Before any stock or money moves:
+  - hours that cannot be read: `ordering.try-again`, at every try, as for an unreadable zone;
+  - a store that gives no deadline within 60 days: the first two tries ask again; the third
+    (`NO_DEADLINE_ATTEMPTS`, below the 12 of payments) voids the hold, gives the stock back (also stock an
+    earlier try committed) and cancels the order with the reason `stock-unavailable`;
+  - the same, but the money is already taken (`AuthorisedPayment.captured`): the order goes on with the
+    Market's week and a warning `ordering.confirm-payment.no-acceptance-deadline` in the log;
+  - a seller without an approved file: the Market's week, as before.
+- **Accept and Ready can answer `access.unavailable` (503).** Nothing is written and the seller tries again.
+  This also holds with the switch off when the Market's acceptance rules cannot be read, because the
+  switch is one of them. Ready reads them for a pickup only.
+- **The ring for waiting orders** (`seller-view-waiting-orders`) repeats scheduled and pickup orders while
+  the store itself is open.
+- **The orders a seller confirms before closing for days** (`ownOpenOrdersBetween`, PR 1.1b) go by the
+  stored deadlines too, and by the store's hours for those not stored yet.
+- **Deploy order.** Migrations first, then API and worker in any order: the switch is off. Turn it on only
+  when every API and worker node runs this release. Before a rollback turn it off and let the stored
+  deadlines pass: an older worker does not read them and cancels by the Market's grace.
+- **Before the switch is turned on.** FE-20261224-void-then-crash-committed-stock and
+  FE-20261224-unreadable-hours-unanswered-expiry (a seller who cannot accept still loses the order).
+- **Later.** FE-20261224-no-deadline-cancel-reason.

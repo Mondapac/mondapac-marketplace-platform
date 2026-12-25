@@ -19,6 +19,7 @@
   "commissionPayouts": {
     "defaultRateBps": 1500,
     "provisionalTaxRateBps": 1000,
+    "sellerDisputeLeadDays": 3,
     "exclusiveCustomer": { "reductionBps": 5000, "floorBps": 300, "months": 12 },
     "payoutTerms": {
       "weekdays": ["TUE"],
@@ -438,6 +439,125 @@
   },
   "sellers": {
     "minimumOrderMax": 100000,
+    "storeHours": {
+      "periodsPerDayMax": 4,
+      "specialDaysMax": 60,
+      "daysAheadMax": 400,
+      "pauseMaxMinutes": 4320,
+      "busyStepsMinutes": [15, 30, 45],
+      "closedDaysMax": 30,
+      "pickupDaysAheadMax": 7
+    },
+    "specialDayCalendar": {
+      "holidays": [
+        {
+          "date": "2026-12-25",
+          "name": "Christmas Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2026-12-26",
+          "name": "Boxing Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2026-12-28",
+          "name": "Boxing Day",
+          "note": "Additional public holiday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-01-01",
+          "name": "New Year's Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-01-26",
+          "name": "Australia Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Good Friday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-03-27",
+          "name": "Day after Good Friday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-03-28",
+          "name": "Easter Sunday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-03-29",
+          "name": "Easter Monday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-04-26",
+          "name": "Anzac Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-05-03",
+          "name": "Labour Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-08-11",
+          "name": "Royal Queensland Show",
+          "note": "Brisbane area only",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-10-04",
+          "name": "King's Birthday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-12-25",
+          "name": "Christmas Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-12-26",
+          "name": "Boxing Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-12-27",
+          "name": "Christmas Day",
+          "note": "Additional public holiday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2027-12-28",
+          "name": "Boxing Day",
+          "note": "Additional public holiday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2028-01-01",
+          "name": "New Year's Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2028-01-03",
+          "name": "New Year's Day",
+          "note": "Additional public holiday",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        },
+        {
+          "date": "2028-01-26",
+          "name": "Australia Day",
+          "zones": ["Australia/Brisbane", "Australia/Lindeman"]
+        }
+      ],
+      "occasions": ["Ramadan", "Eid al-Fitr", "Eid al-Adha", "Nowruz", "Lunar New Year", "Diwali"]
+    },
     "approvalRequired": true,
     "businessIdentifier": {
       "scheme": "abn",

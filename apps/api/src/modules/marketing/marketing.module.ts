@@ -19,10 +19,13 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
+import { StorefrontModule } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { MarketingDependencies } from './application/marketing-dependencies';
+import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
+import { DELIVERY_ZONES } from './application/ports/delivery-zones';
 import { MARKETING_POLICY } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
@@ -37,6 +40,7 @@ import { EndCampaign } from './application/use-cases/end-campaign.use-case';
 import { ExportCampaigns } from './application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from './application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
+import { SetCampaignContent } from './application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
@@ -59,6 +63,8 @@ const PORTS: readonly [keyof MarketingDependencies, InjectionToken][] = [
   ['campaigns', CAMPAIGN_REPOSITORY],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
   ['offers', CAMPAIGN_OFFERS],
+  ['content', CAMPAIGN_CONTENT],
+  ['zones', DELIVERY_ZONES],
   ['policy', MARKETING_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
@@ -86,11 +92,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
  * promotions through their campaign facade as the caller and never prices or starts one; only the
- * budget check stops them, as the system, when the campaign's budget is used up. No
- * buyer or seller sees anything of it.
+ * budget check stops them, as the system, when the campaign's budget is used up. The pages, popups,
+ * slides and showcases of a campaign (PR 4.2) are read from storefront the same way. No buyer or
+ * seller sees anything of it.
  */
 @Module({
-  imports: [IdentityModule, ListsModule, PromotionsModule],
+  imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
@@ -120,6 +127,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       EndCampaign,
       DeleteCampaign,
       SetCampaignPromotions,
+      SetCampaignContent,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: CheckCampaignBudgets,

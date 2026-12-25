@@ -36,6 +36,9 @@ read only when the session holds `ordering.seller-order.view`:
 Tracked in the central register (FE-066 to FE-081), among them: overdue thresholds editable in admin
 Settings, and counts from a read model if the work queue's p95 grows. Also FE-095: a delivery-by
 promise for instant and same-day orders once shipped (today only their ready-by time is a promise).
+- A queue's count and its overdue part are two statements, so a row settled between them
+  can leave overdue above count for one read, which the composer refuses as malformed
+  (FE-20261225-work-queue-count-one-snapshot).
 
 ## Review notes (PR 1225)
 
@@ -146,7 +149,7 @@ Counts are cached per seller and access state, except the live queues.
 | ----------------------------------------- | -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                     |
 | `ordering.awaiting-acceptance` | critical, live | `ordering.seller-order.view` | Paid orders the seller has not accepted or rejected yet (confirmed, `to-ship`, not cancelled, not refunded in full). They have no ready-by time yet, so none is also late (no double count). Overdue: the acceptance deadline has passed; `oldestAt`: earliest payment. |
-| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: deadline passed; `oldestAt`: nearest deadline.                                                                                              |
+| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: the seller's own deadline passed; `oldestAt`: the nearest one (never the bank's date; commission-payouts notes, "What a seller sees of a dispute").                                                                           |
 | `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                     |
 | `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; accepted with a ready-by (acceptance plus the minutes) from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
 | `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                     |
@@ -230,7 +233,7 @@ number of days of the previous month, cut at its end).
   row links to the page where it is done (orders, earnings, payout account, reviews).
 - "Payouts paused or not set up" counts an account whose setup is not finished as well as a
   restricted one, so its words name both; its status is "Fix payout details".
-- A dispute's hold is counted in both "Disputes waiting for your reply" and "Payouts on hold,
+- A dispute's hold is counted in both "Disputed payments to contact us about" and "Payouts on hold,
   disputes included"; the hold row says so.
 - "Orders to ship today" shows its count with no age. Design section 3 shows "Next by 2 pm", but
   the API gives the earliest payment as `oldestAt`, and how long ago an order was paid is not what
@@ -420,11 +423,11 @@ platform-funded part without GST. Top promotions by cost and the seller's own di
 deferred (FE-20261125-dashboards-top-promotions-by-cost, FE-20261125-dashboards-seller-discount-cost).
 The card is built in the phase 2 cards PR.
 
-### New buyers and running discounts (marketing plan PR 0.8)
+### New buyers and running discounts (marketing plan PRs 0.8 and 0.9)
 
 Two more sections with the keys of `discountCost`, null without either: `newBuyers`
 (`?sections=new-buyers`) and `runningDiscounts` (`?sections=running-discounts`). What they count is in
-reporting's notes, "Analytics > Marketing". For the panel (PR 0.9):
+reporting's notes, "Analytics > Marketing". What the answer means:
 
 - Every figure that can be missing has a `status`: `available`, `not-enough-data` (with `minimum`),
   `preparing` (the older orders are still being read) or, for `boughtAgain` only, `unavailable`. Show
@@ -438,7 +441,24 @@ reporting's notes, "Analytics > Marketing". For the panel (PR 0.9):
 
 Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
 overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
-The first opens `/promotions?budget=warning`, the second `/review?type=promotion`.
+
+The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has three cards, Discount cost,
+New buyers, and Running discounts and campaigns.
+
+- What is off is absent, not zero: Mondapac's tile without a Mondapac share, a kind of discount with no
+  use, and the two first-order figures while `firstOrderDiscount` is null.
+- The API sends the counts of new buyers and of first and repeat orders as they are. The panel holds
+  1 to 4 of them back in words ("Not enough data yet"), and does the same with the share of buyers who
+  bought again and the uses of a kind of discount.
+- `released` is written as cancelled orders, `returned` as refunded orders. With `refundsCounted: false`
+  the card says that discounts given back by refunds are still in the total.
+- Running discounts is a table from 1280 px and a list below. A promotion's name
+  opens its page, which needs the card's own key `promotions.promotion.manage`; "View discounts" and
+  "View all" need `promotions.promotion.view`, a Market setting `promotions.settings.view`.
+- Work queue: "budgets near limit" opens `/promotions?budget=warning`, "to review" opens
+  `/review?type=promotion`. The first count includes the first-order discount's budget, which is a Market
+  setting and so not in that list (FE-20261224-budget-queue-first-order). The queue asks for the manage
+  key and the list for the view key, so a role with manage alone meets "no access" there (same item).
 
 ### Delivery costs (delivery cost report, PR 1.4)
 
@@ -797,4 +817,3 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
-

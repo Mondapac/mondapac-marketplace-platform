@@ -106,6 +106,8 @@ export const SETTING_TARGET_IDS = [
   'reviews-arrived-reason-other',
   // Order acceptance (seller accept flow phase 2).
   'order-acceptance-mode',
+  // Stores' own opening hours at checkout (ADR-0064, seller panel upgrade PR 1.2).
+  'order-acceptance-store-hours',
   // Phase 3.
   'reviews-buyer-report',
   'reviews-buyer-report-reason-personal-information',

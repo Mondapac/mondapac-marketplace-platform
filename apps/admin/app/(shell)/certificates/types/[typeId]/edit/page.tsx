@@ -1,9 +1,10 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../../src/server/session.ts';
+import { readActivities } from '../../../../../../src/certificates/type-registry/read-activities.ts';
 import { TypeRevisionForm } from '../../../../../../src/certificates/type-registry/type-revision-form.tsx';
 import {
   API_NEW_OPTIONS,
@@ -70,8 +71,12 @@ export default async function TypeEditPage({
   // Only a type that is live or proposed can be changed; a closed proposal is read-only.
   if (result.body.status === 'rejected' || result.body.status === 'withdrawn')
     return shell(message('not-found'));
-  // The artwork list; without it the type's own key stays the only choice.
-  const options = await serverGet<TypeNewOptions>(API_NEW_OPTIONS);
+  // The artwork list and the limits; without them the type's own key stays the only choice and the
+  // API checks the limits.
+  const [options, activities] = await Promise.all([
+    serverGet<TypeNewOptions>(API_NEW_OPTIONS),
+    getLocale().then((locale) => readActivities(keys, locale)),
+  ]);
   return shell(
     <>
       <p className="mb-4">
@@ -86,6 +91,10 @@ export default async function TypeEditPage({
         type={result.body}
         csrfToken={gate.session.csrfToken}
         artworkKeys={options.kind === 'ok' ? options.body.badgeArtworkKeys : []}
+        activities={activities}
+        {...(options.kind === 'ok'
+          ? { kinds: options.body.requirementKinds, limits: options.body.limits }
+          : {})}
       />
     </>,
   );

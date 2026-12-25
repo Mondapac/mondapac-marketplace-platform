@@ -118,6 +118,10 @@ import { FindCustomerAccount } from './application/use-cases/find-customer-accou
 import { ListAdminTeam } from './application/use-cases/list-admin-team.use-case';
 import { ListPlatformRoles } from './application/use-cases/list-platform-roles.use-case';
 import type { RoleEditorDependencies } from './application/roles/role-editor';
+import { TEAM_ACCESS_REPOSITORY } from './application/ports/team-access.repository';
+import { ConfirmTeamAccessUpdate } from './application/use-cases/confirm-team-access-update.use-case';
+import { ViewTeamAccessUpdate } from './application/use-cases/view-team-access-update.use-case';
+import { SellerTeamAccessController } from './presentation/seller-team-access.controller';
 import { ListSellerRoles } from './application/use-cases/list-seller-roles.use-case';
 import { AssignTeamMemberRole } from './application/use-cases/assign-team-member-role.use-case';
 import { InviteStaff } from './application/use-cases/invite-staff.use-case';
@@ -390,6 +394,7 @@ const PORT = {
   keyHolders: ADMIN_KEY_HOLDERS,
   memberships: SELLER_MEMBERSHIP_REPOSITORY,
   roles: ROLE_REPOSITORY,
+  teamAccess: TEAM_ACCESS_REPOSITORY,
   assignments: ROLE_ASSIGNMENT_REPOSITORY,
   grants: ROLE_GRANT_READER,
   effectiveKeys: EFFECTIVE_KEY_RESOLVER,
@@ -680,6 +685,7 @@ function useCaseProvider<D, U>(
     SellerPasswordController,
     SellerProfileController,
     SellerRolesController,
+    SellerTeamAccessController,
     SellerTeamController,
     SellerStepUpController,
     AdminSessionController,
@@ -1052,6 +1058,8 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(RegisterSeller, {
+      teamAccess: true,
+      seed: true,
       unitOfWork: true,
       accounts: true,
       sellerAccess: true,
@@ -1822,7 +1830,32 @@ function useCaseProvider<D, U>(
       permissions: true,
       review: true,
     }),
+    useCaseProvider(ViewTeamAccessUpdate, {
+      unitOfWork: true,
+      accounts: true,
+      sellerAccess: true,
+      memberships: true,
+      roles: true,
+      teamAccess: true,
+      grants: true,
+      effectiveKeys: true,
+      permissions: true,
+    }),
+    useCaseProvider(ConfirmTeamAccessUpdate, {
+      unitOfWork: true,
+      accounts: true,
+      sellerAccess: true,
+      memberships: true,
+      roles: true,
+      teamAccess: true,
+      grants: true,
+      effectiveKeys: true,
+      permissions: true,
+      audit: true,
+      clock: true,
+    }),
     useCaseProvider(ListSellerRoles, {
+      teamAccess: true,
       unitOfWork: true,
       accounts: true,
       roles: true,
@@ -2342,6 +2375,8 @@ function useCaseProvider<D, U>(
       policy: true,
     }),
     useCaseProvider(InviteSeller, {
+      teamAccess: true,
+      seed: true,
       unitOfWork: true,
       accounts: true,
       roles: true,

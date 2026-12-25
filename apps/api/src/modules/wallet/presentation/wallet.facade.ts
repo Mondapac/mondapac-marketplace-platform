@@ -9,10 +9,12 @@ import type { GrantCredit } from '../application/use-cases/grant-credit.use-case
 import type { OwnBalanceOf } from '../application/use-cases/own-balance-of.use-case';
 import type { PlaceHold } from '../application/use-cases/place-hold.use-case';
 import type { ReleaseHold } from '../application/use-cases/release-hold.use-case';
+import type { ReturnCredit } from '../application/use-cases/return-credit.use-case';
 import type {
   ClawBackCreditRequest,
   GrantCreditRequest,
   PlaceHoldRequest,
+  ReturnCreditRequest,
   SettleHoldRequest,
   WalletFacade,
 } from '../contracts';
@@ -30,6 +32,7 @@ export class WalletFacadeImplementation implements WalletFacade {
     private readonly clawBack: ClawBackCredit,
     private readonly customerCredits: AdminCustomerCreditsOf,
     private readonly withCredit: AdminCustomersWithCreditOf,
+    private readonly giveBack: ReturnCredit,
   ) {}
 
   clawBackCredit(context: CallContext, request: ClawBackCreditRequest) {
@@ -50,6 +53,10 @@ export class WalletFacadeImplementation implements WalletFacade {
 
   releaseHold(context: CallContext, request: SettleHoldRequest) {
     return this.release.execute(context, request);
+  }
+
+  returnCredit(context: CallContext, request: ReturnCreditRequest) {
+    return this.giveBack.execute(context, request);
   }
 
   balanceOf(context: CallContext, customerAccountId: Id<'Account'>) {
