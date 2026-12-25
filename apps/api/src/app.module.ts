@@ -22,6 +22,7 @@ import { ConflictFilter } from './platform/http/conflict-filter';
 import { IdsModule } from './platform/ids/ids.module';
 import { LoggingModule } from './platform/logging/logging.module';
 import { MailModule } from './platform/mail/mail.module';
+import { SellerSignUpSwitchModule } from './platform/market-config/seller-sign-up-switch';
 import { MalwareModule } from './platform/malware/malware.module';
 import { StorageModule } from './platform/storage/storage.module';
 import { MarketConfigModule } from './platform/market-config/market-config.module';
@@ -85,6 +86,8 @@ export class AppModule {
         ExtensionsModule,
         // The mail frame reads the company line from settings' Business details (footer phase 4).
         MailModule.register(SettingsModule),
+        // Whether a Market takes new sellers, from settings' Seller sign-up switch.
+        SellerSignUpSwitchModule.register(SettingsModule),
         StorageModule,
         MalwareModule,
         SchedulerModule,

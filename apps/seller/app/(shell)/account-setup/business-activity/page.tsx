@@ -25,12 +25,11 @@ export default async function BusinessActivityPage() {
   const noFileYet = mine.kind === 'not-found' && mine.code === 'file.not-found';
   return (
     <SetupStepPage step="activity">
-      {({ file, session }) =>
+      {({ session }) =>
         choices.kind !== 'ok' || (chosen === null && !noFileYet) ? (
           <LoadError message={t('sellers.activity.load-error')} retryLabel={t('load.retry')} />
         ) : (
           <ActivityForm
-            file={file}
             csrfToken={session.csrfToken}
             choices={choices.body.items}
             locale={locale}

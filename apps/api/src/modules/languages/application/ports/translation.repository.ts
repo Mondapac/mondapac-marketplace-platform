@@ -14,6 +14,7 @@ import type {
   TranslationSort,
   TranslationViewCounts,
 } from '../../domain/translation-list';
+import type { LanguageSurface } from '../../domain/surfaces';
 
 /** One translatable key of the Market's catalogue, with the English of the release that synced it. */
 export interface TranslationKeyRecord {
@@ -93,6 +94,8 @@ export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
 export interface TranslationGroupQuery {
   readonly language: string;
   readonly viewer: Id<'Account'>;
+  /** The kinds the viewer may work on: no other key is listed or counted. */
+  readonly kinds: readonly KeyKind[];
   readonly selector: TranslationSelector;
   readonly sort: TranslationSort;
   readonly direction: 'asc' | 'desc';
@@ -105,6 +108,8 @@ export interface TranslationGroupQuery {
 export interface TranslationRowQuery {
   readonly language: string;
   readonly viewer: Id<'Account'>;
+  /** The kinds the viewer may work on: no other key is listed or counted. */
+  readonly kinds: readonly KeyKind[];
   /** Null: every status. */
   readonly statuses: readonly TranslationListStatus[] | null;
   readonly area: string | null;
@@ -127,10 +132,16 @@ export interface TranslationFilePart {
 /** The rows of one translator file: active keys in key order, from `offset`. */
 export interface TranslationFileQuery {
   readonly language: string;
-  readonly kind: KeyKind | null;
+  readonly kinds: readonly KeyKind[];
   readonly area: string | null;
   readonly offset: number;
   readonly limit: number;
+}
+
+/** A surface whose texts in a language changed: its readers load them again. */
+export interface CatalogueChange {
+  readonly language: string;
+  readonly surface: LanguageSurface;
 }
 
 /** One active key with the language's translation of it, if there is one. */
@@ -148,8 +159,8 @@ export interface TranslationRepository {
   /** Takes the Market's key-sync lock until the unit ends (a second sync waits and then sees the first). */
   lockKeySync(market: MarketContext): Promise<void>;
   recordedRelease(market: MarketContext): Promise<RecordedRelease | null>;
-  /** The keys of these kinds, of every state, in key order. */
-  keys(market: MarketContext, kinds: readonly KeyKind[]): Promise<readonly TranslationKeyRecord[]>;
+  /** The names of the active keys of a kind, in order. */
+  activeKeyNames(market: MarketContext, kind: KeyKind): Promise<readonly string[]>;
   /**
    * The keys after `after` (null: from the first) in key order, at most `limit`: a sync reads the
    * whole catalogue in such pages.
@@ -181,26 +192,26 @@ export interface TranslationRepository {
    * English updated and its Draft, Reviewed and Needs-approval translations set to Changed; a
    * revived key active again with its Obsolete translations set to Changed; a removed key Obsolete
    * with its live translations set to Obsolete. New, changed and revived keys get their facts.
-   * Nothing is deleted, and the recorded release stays. Answers the languages whose Reviewed
-   * (buyer-visible) texts were taken away.
+   * Nothing is deleted, and the recorded release stays. Answers the languages, and the surfaces
+   * of them, whose Reviewed (reader-visible) texts were taken away.
    */
   applySync(
     market: MarketContext,
     plan: KeySyncPlan,
     release: number,
     at: Temporal.Instant,
-  ): Promise<readonly string[]>;
+  ): Promise<readonly CatalogueChange[]>;
   /** The keys whose name starts with `prefix`, of every kind and state (a page sync's view). */
   keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]>;
   /**
    * Applies a page sync plan like {@link applySync} (inserted keys are `page` keys) without touching
-   * the recorded release. Answers the languages whose Reviewed texts were taken away.
+   * the recorded release. Answers what lost a Reviewed text.
    */
   applyPageSync(
     market: MarketContext,
     plan: KeySyncPlan,
     at: Temporal.Instant,
-  ): Promise<readonly string[]>;
+  ): Promise<readonly CatalogueChange[]>;
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null>;
   find(market: MarketContext, language: string, key: string): Promise<TranslationRecord | null>;
   /** The language's translations of these keys, in one read. */
@@ -209,9 +220,12 @@ export interface TranslationRepository {
     language: string,
     keys: readonly string[],
   ): Promise<readonly TranslationRecord[]>;
-  /** The active keys counted per kind and area. */
-  fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]>;
-  /** The rows of one translator file, and how many active keys its kind and area hold. */
+  /** The active keys of these kinds counted per kind and area. */
+  fileParts(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly TranslationFilePart[]>;
+  /** The rows of one translator file, and how many active keys its kinds and area hold. */
   fileRows(
     market: MarketContext,
     query: TranslationFileQuery,
@@ -233,6 +247,7 @@ export interface TranslationRepository {
     query: {
       readonly language: string;
       readonly viewer: Id<'Account'>;
+      readonly kinds: readonly KeyKind[];
       readonly ids: readonly string[];
     },
   ): Promise<readonly TranslationGroup[]>;
@@ -245,8 +260,12 @@ export interface TranslationRepository {
     readonly total: number;
     readonly counts: StatusCounts;
   }>;
-  /** The areas of the active keys and of the keys the language has a translation of, in order. */
-  areas(market: MarketContext, language: string): Promise<readonly string[]>;
+  /** The areas of the active keys of these kinds, and of those the language has a translation of. */
+  areas(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly string[]>;
   /**
    * The active keys of these kinds, and per language the translations of them that are not
    * Obsolete, by status.
@@ -258,12 +277,14 @@ export interface TranslationRepository {
     readonly activeKeys: number;
     readonly byLanguage: ReadonlyMap<string, ReadonlyMap<TranslationStatus, number>>;
   }>;
-  /** Every translation of a language for the keys of these kinds, whatever its status. */
-  ofLanguage(
+  /**
+   * Per language, how many of these keys have a Reviewed text that a second person approved. A text
+   * that became Reviewed after one person's work has no approver.
+   */
+  approvedCounts(
     market: MarketContext,
-    language: string,
-    kinds: readonly KeyKind[],
-  ): Promise<readonly TranslationRecord[]>;
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
   /**
    * Holds an active key whose English is still `fingerprint` until the unit ends, so that no sync
    * moves its English between this check and the save; false when it moved already.
@@ -306,19 +327,30 @@ export interface TranslationRepository {
    */
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**
+   * The text of every Reviewed translation of a panel in a language, by key; with `prefixes`, only the
+   * keys that start with one of them. Private to the panel's users, but for the sign-in texts.
+   */
+  panelTexts(
+    market: MarketContext,
+    language: string,
+    kind: 'admin' | 'seller',
+    prefixes: readonly string[] | null,
+  ): Promise<ReadonlyMap<string, string>>;
+  /**
    * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
    * approval, Changed), by key, page and panel texts left out: what a staff preview shows (ADR-0057 decision 10).
    * Never a buyer's.
    */
   previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**
-   * Notes that the language's catalogue changed: the first change after a quiet window moves the
+   * Notes that the language's texts on a surface changed: the first change after a quiet window moves the
    * version at once; changes inside the window only mark it pending, and the next read after the
    * window moves it once (a few changes made together make one version).
    */
   noteChange(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<void>;
@@ -326,6 +358,7 @@ export interface TranslationRepository {
   settleVersion(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<number>;

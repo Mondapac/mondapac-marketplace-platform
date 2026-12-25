@@ -805,7 +805,7 @@
   {
     "name": "identity.start-seller-second-factor-enrolment",
     "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
+    "whenSellerNotApproved": "allow"
   },
   { "name": "identity.start-social-sign-in", "rule": "anonymous" },
   {
@@ -830,6 +830,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "identity.view-password-rules", "rule": "anonymous" },
+  { "name": "identity.view-seller-sign-up", "rule": "anonymous" },
   { "name": "inventory.availability", "rule": "anonymous" },
   { "name": "inventory.availability-system", "rule": "system" },
   { "name": "inventory.cancel-committed-line", "rule": "system" },
@@ -858,6 +859,18 @@
   { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "languages.read-page-texts", "rule": "anonymous" },
+  { "name": "languages.read-panel-languages", "rule": "anonymous" },
+  { "name": "languages.read-panel-sign-in-texts", "rule": "anonymous" },
+  {
+    "name": "languages.read-panel-texts",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "languages.read-panel-texts-version",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "languages.read-reviewed-page-keys", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
@@ -1496,6 +1509,11 @@
   { "name": "sellers.culture-approved-members", "rule": "anonymous" },
   { "name": "sellers.culture-demote-approvals", "rule": "anonymous" },
   { "name": "sellers.culture-demote-approvals-system", "rule": "system" },
+  {
+    "name": "sellers.drafting-eligibility",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "sellers.fill-operating-postcodes", "rule": "system" },
   {
     "name": "sellers.form-descriptors-read",
@@ -1547,6 +1565,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "sellers.offer-review-flags-system", "rule": "system" },
+  { "name": "sellers.onboarding-area", "rule": "anonymous" },
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
   { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
@@ -1615,7 +1634,17 @@
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
   { "name": "sellers.send-application-receipt-mail", "rule": "system" },
+  { "name": "sellers.store-hours-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  { "name": "sellers.store-hours-save", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "sellers.store-image-read-own",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "sellers.store-image-save", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "sellers.store-openings", "rule": "anonymous" },
+  { "name": "sellers.store-profile-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  { "name": "sellers.store-profile-save", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
   { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },

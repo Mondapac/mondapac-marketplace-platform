@@ -142,8 +142,33 @@ describe('loadStoreProfilePage', () => {
     });
   });
 
-  it('sends a seller who is not approved to the setup, before any read', async () => {
-    signedIn({ sellerAccessState: 'pending' });
+  it('opens for a waiting seller when the API says so, and reads nothing else', async () => {
+    signedIn({
+      sellerAccessState: 'pending',
+      permissionKeys: [
+        'sellers.store-profile.view',
+        'sellers.store-settings.edit',
+        'sellers.business-identity.edit',
+        'catalog.own-product.edit',
+      ],
+    });
+
+    expect(await loadStoreProfilePage()).toMatchObject({
+      kind: 'ok',
+      view: VIEW,
+      settings: null,
+      allergens: null,
+      activities: 'hidden',
+      beforeApproval: true,
+    });
+    expect(mocks.serverGet.mock.calls).toEqual([['sellers/store-profile']]);
+
+    mocks.serverGet.mockResolvedValue({ kind: 'forbidden' });
+    await expect(loadStoreProfilePage()).rejects.toThrow(/^REDIRECT:\/account-setup/);
+  });
+
+  it('sends a rejected seller to the setup, before any read', async () => {
+    signedIn({ sellerAccessState: 'rejected' });
 
     await expect(loadStoreProfilePage()).rejects.toThrow(/^REDIRECT:\/account-setup/);
     expect(mocks.serverGet).not.toHaveBeenCalled();

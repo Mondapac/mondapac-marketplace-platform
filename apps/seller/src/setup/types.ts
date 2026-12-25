@@ -2,7 +2,14 @@
 // presentation, my-file.dto.ts). Fields the pages do not use are left out.
 
 export type MissingPart =
-  'storeName' | 'businessName' | 'phone' | 'address' | 'timezone' | 'identifier' | 'slug';
+  | 'storeName'
+  | 'businessName'
+  | 'phone'
+  | 'activity'
+  | 'address'
+  | 'timezone'
+  | 'identifier'
+  | 'slug';
 
 export type RegisterResult = 'matched' | 'not-matched' | 'could-not-be-checked';
 

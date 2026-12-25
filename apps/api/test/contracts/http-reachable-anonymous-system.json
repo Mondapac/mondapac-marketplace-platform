@@ -330,6 +330,11 @@
     "reason": "The storefront's Create account form shows the Market's password length rule before the visitor has an account; the answer is the Market's configuration only."
   },
   {
+    "name": "identity.view-seller-sign-up",
+    "rule": "anonymous",
+    "reason": "The seller sign-up pages show whether the Market takes new sellers, the password length rule and the kind of business number before the visitor has an account; the answer is the Market's public configuration only."
+  },
+  {
     "name": "languages.end-language-preview",
     "rule": "anonymous",
     "reason": "Exit on the buyer site's staff-preview bar (ADR-0057 decision 10), called by the site's server. The request carries the preview cookie's secret in a header, which is the proof; it can only close that one preview of the request's Market, and answers whether there was one open. No account data."
@@ -348,6 +353,16 @@
     "name": "languages.read-market-languages",
     "rule": "anonymous",
     "reason": "The buyer site asks which languages the Market publishes (GET languages/catalogue) before it picks a catalogue. A guest has no account or session. The answer is language codes only, the default first, then the Published ones; a store that cannot be read answers the default alone; nothing changes and the answer is no-store."
+  },
+  {
+    "name": "languages.read-panel-languages",
+    "rule": "anonymous",
+    "reason": "The sign-in page of a panel asks which languages that panel offers (ADR-0068 decision 4). A visitor has no session yet. The answer is language codes only, English first, then the ones published on that panel; English alone when the store cannot be read; nothing changes and the answer is no-store."
+  },
+  {
+    "name": "languages.read-panel-sign-in-texts",
+    "rule": "anonymous",
+    "reason": "The texts of a panel's pages before sign-in (ADR-0068 decision 3). A visitor has no session yet. Only Reviewed texts under the closed list of domain/panel-sign-in.ts are answered, in a language published on that panel of the request's Market; every other panel text needs a session of that panel. No Draft, author or approver; the answer carries a version ETag and is revalidated each time (no-cache)."
   },
   {
     "name": "languages.read-translation-catalogue",
@@ -503,6 +518,11 @@
     "name": "search.view-product-detail",
     "rule": "anonymous",
     "reason": "The storefront product page for a visitor with no session: the published product text and variants and its sellable Offers with buyer price (never Cost), public stock state (never the exact count) and the seller's public store name; re-checked against catalog and sellers; rate limited per origin."
+  },
+  {
+    "name": "sellers.onboarding-area",
+    "rule": "anonymous",
+    "reason": "The sell page's postcode check for a visitor with no account (GET sellers/onboarding-area, seller sign-up journey PR 1.3): one postcode answers open, not-yet or unknown; public Market configuration, no area code, name or list. The postcode is neither stored nor logged; counted per origin; a good answer may be cached for a minute, apart per Market."
   },
   {
     "name": "sellers.published-store-image-read",

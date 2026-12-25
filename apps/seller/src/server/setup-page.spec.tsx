@@ -144,6 +144,67 @@ describe('What you sell', () => {
   });
 });
 
+describe('the reason of a rejection', () => {
+  const REASON = 'The licence is <b>out of date</b>.\nSend a new one.';
+  const rejected = (reason: string | null, status = 'changes-needed') => {
+    mocks.requireSession.mockResolvedValue({
+      kind: 'ok',
+      session: { sellerAccessState: 'rejected', permissionKeys: [], csrfToken: 'csrf' },
+    });
+    answers({
+      'sellers/my-file': {
+        kind: 'ok',
+        body: { status, missing: [], latestWithdrawal: null, submission: null },
+      },
+      'identity/seller/status': { kind: 'ok', body: { state: 'rejected', reason } },
+    });
+  };
+
+  it('is on the first page as the reviewer wrote it, as plain text', async () => {
+    rejected(REASON);
+
+    show(await HubPage());
+
+    expect(screen.getByText(messages.sellers.account.rejection.title)).toBeTruthy();
+    const text = screen.getByText(/out of date/);
+    expect(text.textContent).toBe(REASON);
+    expect(text.querySelector('b')).toBeNull();
+  });
+
+  it('is not there for a member the API sends none, nor once the application waits again', async () => {
+    rejected(null);
+    show(await HubPage());
+    expect(screen.queryByText(messages.sellers.account.rejection.title)).toBeNull();
+    cleanup();
+
+    rejected(REASON, 'awaiting-review');
+    show(await HubPage());
+    expect(screen.queryByText(/out of date/)).toBeNull();
+  });
+
+  it('costs only itself when it cannot be read, and is asked for only after a rejection', async () => {
+    rejected(REASON);
+    const answer = mocks.serverGet.getMockImplementation()!;
+    mocks.serverGet.mockImplementation((path: string) =>
+      path === 'identity/seller/status'
+        ? Promise.resolve({ kind: 'unavailable' })
+        : (answer(path) as unknown),
+    );
+    show(await HubPage());
+    expect(screen.getByText(messages.sellers.account.title)).toBeTruthy();
+    expect(screen.queryByText(ERROR)).toBeNull();
+    cleanup();
+
+    mocks.serverGet.mockClear();
+    mocks.requireSession.mockResolvedValue({
+      kind: 'ok',
+      session: { sellerAccessState: 'pending', permissionKeys: [], csrfToken: 'csrf' },
+    });
+    await HubPage();
+    expect(mocks.serverGet).not.toHaveBeenCalledWith('identity/seller/status');
+  });
+});
+
 describe('PreparingPage', () => {
   it('keeps the panel around the wait, with the support address for a slow one', async () => {
     const { PreparingPage } = await vi.importActual<typeof PreparingModule>('./preparing-page.tsx');

@@ -4,6 +4,7 @@ import type { CallContext, Clock, IdGenerator, Result, Temporal } from '@mondapa
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { TransactionConflictError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { SellerSignUpSwitch } from '../../../../platform/market-config/seller-sign-up-switch';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { Account } from '../../domain/account';
 import { parseDisplayName } from '../../domain/display-name';
@@ -47,6 +48,7 @@ export type RegisterSellerFailure =
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldProblem[] }
   | PasswordRejected
   | PasswordHasherBusy
+  | { readonly code: 'seller-sign-up.closed' }
   | { readonly code: 'access.unavailable' };
 
 export interface RegisterSellerDependencies {
@@ -67,8 +69,10 @@ export interface RegisterSellerDependencies {
   readonly policy: IdentityMarketPolicy;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  readonly signUpSwitch: SellerSignUpSwitch;
 }
 
+const CLOSED = Object.freeze({ code: 'seller-sign-up.closed' as const });
 const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
 
 /**
@@ -87,6 +91,11 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * - an unverified seller account: password and name replaced, purge anchor restarted, a new
  *   link (`identity.sign-up-repeated.v1`, `unverified-replaced`); its seller stays as it is;
  * - a verified one: the "you already have an account" notice at most once per interval.
+ *
+ * A Market whose sign-up is closed (the admin's Seller sign-up switch; closed when it is missing
+ * or cannot be read) answers `seller-sign-up.closed` before anything else is checked, hashed,
+ * counted or read, so the answer is the same for every address. Accounts that already exist are
+ * not touched by it.
  *
  * The seller scope's system role is read in every branch, so a Market whose seed has not run
  * answers `access.unavailable` (503) whatever the address. A Market without seller sessions or
@@ -118,6 +127,8 @@ export class RegisterSeller extends UseCase<
   ): Promise<Result<RegisterSellerOutput, RegisterSellerFailure>> {
     const { market } = context;
     const { policy, hasher } = this.deps;
+
+    if (!(await this.deps.signUpSwitch.isOpen(context))) return err(CLOSED);
 
     const fields: FieldProblem[] = [];
     const displayName = parseDisplayName(input.displayName);

@@ -533,6 +533,9 @@
       "membership": {
         "none": "This account isn't part of a seller team any more. Ask the shop owner to invite you again."
       },
+      "seller-sign-up": {
+        "closed": "We're not taking new sellers right now. Please try again later."
+      },
       "seller-access": {
         "suspended": "This seller account is suspended. Contact us for details."
       },
@@ -599,6 +602,13 @@
       "action": {
         "submit": "Create account",
         "sign-in": "Already have a seller account? Sign in"
+      },
+      "closed": {
+        "page-title": "Seller sign-up is closed – Mondapac",
+        "title": "We're not taking new sellers right now",
+        "body": "You can't create a seller account until we open again. Please check this page later.",
+        "existing": "If you already have a seller account, you can sign in as usual.",
+        "action": "Sign in"
       }
     },
     "check-email": {
@@ -983,6 +993,10 @@
           "body": "You've used all your new applications, so you can't submit again. Contact us if you have questions."
         }
       },
+      "rejection": {
+        "title": "Why it wasn't approved",
+        "note": "Only the account owner can see this."
+      },
       "steps": "Steps",
       "submitted-on": "Submitted on {dateTime}",
       "withdrawn": "Your submission was withdrawn on {date} because Mondapac edited your details. Submit again when you're ready.",
@@ -1011,7 +1025,8 @@
       "intro": "Choose the main thing your business sells. You can add up to {max} more. We check your choice when we review your details, and we may change it.",
       "main": {
         "label": "Main business activity",
-        "placeholder": "Choose one"
+        "placeholder": "Choose one",
+        "required": "Choose your main business activity."
       },
       "extra": {
         "label": "Other activities (optional)",
@@ -1028,7 +1043,7 @@
         "limit-reached": "You can choose up to {max}.",
         "none": "None"
       },
-      "none-available": "No business activities are available yet. You can continue; we will set this when we review your details.",
+      "none-available": "No business activities are available yet, and you need one to submit your application. You can fill in the other steps. Contact us if this doesn't change.",
       "load-error": "We couldn't load the list of activities. Try again in a moment."
     },
     "business": {
@@ -4735,6 +4750,7 @@
   },
   "security": {
     "title": "Security",
+    "before-approval": "You can turn this off or get new backup codes after we approve your store.",
     "page-title": "Security – Seller account – Mondapac",
     "error": {
       "unavailable": "We couldn't load this page. Try again."
@@ -6009,6 +6025,7 @@
       "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
       "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
       "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day-before-approval": "Turn on at least one day.",
       "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
       "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
       "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
@@ -6385,6 +6402,7 @@
   "settings": {
     "title": "Settings",
     "back-home": "Back to Dashboard",
+    "before-approval": "Buyers can't see this until we approve your store.",
     "errors": {
       "title": "{count, plural, one {# setting needs fixing} other {# settings need fixing}}"
     },

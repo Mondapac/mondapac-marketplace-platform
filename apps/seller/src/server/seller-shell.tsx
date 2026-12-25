@@ -202,7 +202,7 @@ export async function SellerShell({
                         name={session.displayName}
                         email={session.email}
                         theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                        approved={session.sellerAccessState === 'approved'}
+                        security={session.sellerAccessState !== 'rejected'}
                         csrfToken={session.csrfToken}
                       />
                     </>

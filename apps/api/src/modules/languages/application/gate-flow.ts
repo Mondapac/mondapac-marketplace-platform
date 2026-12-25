@@ -20,11 +20,13 @@ import {
   type FixedListCount,
   type GateAnswer,
   type GateCheck,
+  type GateProgress,
   type LegalPage,
   type LegalPageStatus,
 } from '../domain/publish-gate';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
-import { SITE_KINDS } from '../domain/translation';
+import { allowsLanguage, allowsSite } from '../domain/translator-scope';
+import type { KeyKind } from '../domain/translation';
 import { adminAccountId, type FieldIssue } from './languages-flow';
 import type { BuyerLanguageCounter } from './ports/buyer-language-count';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
@@ -32,6 +34,7 @@ import type {
   MarketLanguageRecord,
   MarketLanguageRepository,
 } from './ports/market-language.repository';
+import type { TranslatorAccessReader } from './ports/translator-access';
 import type { FixedListsReader } from './ports/fixed-lists';
 import type { PublishGate, PublishGateAnswer } from './ports/publish-gate';
 import {
@@ -65,6 +68,7 @@ export interface GateDependencies {
   readonly files: SignOffFiles;
   readonly fixedLists: FixedListsReader;
   readonly buyers: BuyerLanguageCounter;
+  readonly translators: TranslatorAccessReader;
   readonly defaults: MarketDefaultLanguage;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
@@ -139,55 +143,110 @@ interface GateRead {
   readonly native: NativeReviewRecord | null;
 }
 
+/** What every legal page's keys start with. */
+const LEGAL_PREFIX = 'legal.';
+/** Keys named in one statement. */
+const KEYS_PER_READ = 500;
+
+/** The active keys of the legal pages with the language's texts of them. */
+async function readLegalTexts(
+  deps: GateDependencies,
+  market: MarketContext,
+  language: string,
+  keys: readonly TranslationKeyRecord[],
+): Promise<readonly TranslationRecord[]> {
+  const texts: TranslationRecord[] = [];
+  for (let from = 0; from < keys.length; from += KEYS_PER_READ) {
+    const names = keys.slice(from, from + KEYS_PER_READ).map((key) => key.key);
+    texts.push(...(await deps.translations.findMany(market, language, names)));
+  }
+  return texts;
+}
+
+/** How many active keys of one kind there are, and per language how many are Reviewed. */
+async function readProgress(deps: GateDependencies, market: MarketContext, kind: KeyKind) {
+  const { activeKeys, byLanguage } = await deps.translations.coverage(market, [kind]);
+  return (language: string): GateProgress => ({
+    done: byLanguage.get(language)?.get('reviewed') ?? 0,
+    total: activeKeys,
+  });
+}
+
 /**
- * Reads everything the gate needs: the fixed-list counts first (other modules, outside any unit),
- * then the language, its texts and its sign-offs in one read-only unit. Null when the Market has
- * not added the language.
+ * Reads everything the gate of each language needs: the fixed-list counts first (other modules,
+ * outside any unit), then the languages, the counts of their texts, the texts of the legal pages and
+ * the sign-offs in one read-only unit. The database counts: no text but a legal page's is read. A
+ * language the Market has not added is not in the answer.
  */
+async function readGates(
+  deps: GateDependencies,
+  market: MarketContext,
+  languages: readonly string[],
+): Promise<Result<ReadonlyMap<string, GateRead>, GateFailure>> {
+  const lists = new Map<string, readonly FixedListCount[] | null>();
+  for (const language of languages) {
+    try {
+      lists.set(language, await deps.fixedLists.count(market, language));
+    } catch {
+      lists.set(language, null);
+    }
+  }
+  return deps.unitOfWork.run<ReadonlyMap<string, GateRead>, GateFailure>(
+    market,
+    async () => {
+      const added = (await deps.languages.list(market)).filter((row) =>
+        languages.includes(row.language),
+      );
+      const reads = new Map<string, GateRead>();
+      if (added.length === 0) return ok(reads);
+      const siteText = await readProgress(deps, market, 'site');
+      const buyerEmails = await readProgress(deps, market, 'email');
+      const legalKeys = (await deps.translations.keysWithPrefix(market, LEGAL_PREFIX)).filter(
+        (key) => key.state === 'active',
+      );
+      const legalEnglish = legalEnglishOf(legalKeys);
+      for (const row of added) {
+        const { language } = row;
+        const legal = await deps.signOffs.newestLegal(market, row.id);
+        const native = await deps.signOffs.nativeReview(market, row.id);
+        const answer = evaluateGate({
+          siteText: siteText(language),
+          buyerEmails: buyerEmails(language),
+          expectedLists: deps.fixedLists.expectedLists,
+          fixedLists: lists.get(language) ?? null,
+          claimWordsCovered: supportedLanguage(language)?.claimWordsCovered ?? false,
+          legalEnglish,
+          legalTranslation: legalTranslationOf(
+            legalKeys,
+            await readLegalTexts(deps, market, language, legalKeys),
+          ),
+          legalSignOffs: legal,
+          nativeReviewSigned: native !== null,
+          everPublished: row.firstPublishedAt !== null,
+        });
+        reads.set(language, { row, answer, legal, legalEnglish, native });
+      }
+      return ok(reads);
+    },
+    { readOnly: true },
+  );
+}
+
+/** The gate of one language; null when the Market has not added it. */
 async function readGate(
   deps: GateDependencies,
   market: MarketContext,
   language: string,
 ): Promise<Result<GateRead | null, GateFailure>> {
-  let fixedLists: readonly FixedListCount[] | null;
-  try {
-    fixedLists = await deps.fixedLists.count(market, language);
-  } catch {
-    fixedLists = null;
-  }
-  const entry = supportedLanguage(language);
-  return deps.unitOfWork.run<GateRead | null, GateFailure>(
-    market,
-    async () => {
-      const row = await deps.languages.find(market, language);
-      if (row === null) return ok(null);
-      const keys = (await deps.translations.keys(market, SITE_KINDS)).filter(
-        (k) => k.state === 'active',
-      );
-      const translations = (
-        await deps.translations.ofLanguage(market, language, SITE_KINDS)
-      ).filter((t) => t.status !== 'obsolete');
-      const legal = await deps.signOffs.newestLegal(market, row.id);
-      const native = await deps.signOffs.nativeReview(market, row.id);
-      const legalEnglish = legalEnglishOf(keys);
-      const legalTranslation = legalTranslationOf(keys, translations);
-      const answer = evaluateGate({
-        keys,
-        translations,
-        expectedLists: deps.fixedLists.expectedLists,
-        fixedLists,
-        claimWordsCovered: entry?.claimWordsCovered ?? false,
-        legalEnglish,
-        legalTranslation,
-        legalSignOffs: legal,
-        nativeReviewSigned: native !== null,
-        everPublished: row.firstPublishedAt !== null,
-      });
-      return ok({ row, answer, legal, legalEnglish, native });
-    },
-    { readOnly: true },
-  );
+  const reads = await readGates(deps, market, [language]);
+  return reads.ok ? ok(reads.value.get(language) ?? null) : reads;
 }
+
+const answerOf = ({ answer, native }: GateRead): PublishGateAnswer => ({
+  ready: answer.ready,
+  checksLeft: answer.checksLeft,
+  nativeReviewer: native?.reviewer ?? null,
+});
 
 /** The gate the publish use case asks again on the server (replaces the phase 3 pending gate). */
 export class StorePublishGate implements PublishGate {
@@ -196,11 +255,16 @@ export class StorePublishGate implements PublishGate {
   async check(context: CallContext, language: string): Promise<PublishGateAnswer> {
     const read = await readGate(this.deps, context.market, language);
     if (!read.ok || read.value === null) return { ready: false, checksLeft: 1 };
-    return {
-      ready: read.value.answer.ready,
-      checksLeft: read.value.answer.checksLeft,
-      nativeReviewer: read.value.native?.reviewer ?? null,
-    };
+    return answerOf(read.value);
+  }
+
+  async checkMany(
+    context: CallContext,
+    languages: readonly string[],
+  ): Promise<ReadonlyMap<string, PublishGateAnswer>> {
+    const reads = await readGates(this.deps, context.market, languages);
+    if (!reads.ok) throw new Error('languages.publish-gate: the read failed');
+    return new Map([...reads.value].map(([language, read]) => [language, answerOf(read)]));
   }
 }
 
@@ -424,12 +488,12 @@ export async function addLegalSignOff(
     async () => {
       const row = await deps.languages.find(context.market, language.value);
       if (row === null) return err({ code: 'languages.not-found' });
-      const keys = (await deps.translations.keys(context.market, SITE_KINDS)).filter(
-        (k) => k.state === 'active' && k.key.startsWith(legalPagePrefix(page)),
-      );
+      const keys = (
+        await deps.translations.keysWithPrefix(context.market, legalPagePrefix(page))
+      ).filter((k) => k.state === 'active');
       const english = legalEnglishOf(keys)[page];
       if (english === null) return err({ code: 'languages.legal-english-missing' });
-      const texts = await deps.translations.ofLanguage(context.market, language.value, SITE_KINDS);
+      const texts = await readLegalTexts(deps, context.market, language.value, keys);
       const reviewed = new Set(texts.filter((t) => t.status === 'reviewed').map((t) => t.key));
       if (!keys.every((k) => reviewed.has(k.key))) {
         return err({ code: 'languages.legal-translation-incomplete' });
@@ -553,6 +617,11 @@ export async function signNativeReview(
   if (adminId === null) return err({ code: 'access.denied' });
   const language = languageOf(deps, context, input?.language);
   if (!language.ok) return language;
+  // The sign-off speaks for the whole site in the language: a translator of a panel gives none.
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, language.value) || !allowsSite(access)) {
+    return err({ code: 'access.denied' });
+  }
   const now = deps.clock.now();
   const result = await deps.unitOfWork.run<{ readonly signedAt: Temporal.Instant }, GateFailure>(
     context.market,

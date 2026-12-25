@@ -1779,15 +1779,27 @@ export interface ClosedStore {
  * its copy names, and the seller panel's sign-in page. Never a default Market's values in code.
  */
 export interface SellerSignUpSetup {
+  /** Whether the Market takes new sellers now; false also when the API could not be read. */
+  readonly open: boolean;
   readonly passwordMinLength: number;
   readonly passwordMaxLength: number;
   /** Where the Market delivers now, for example "Greater Brisbane"; null when it is not known. */
   readonly serviceArea: string | null;
-  /** The business identifier's short name, for example "ABN". */
-  readonly businessIdentifier: string;
+  /** The scheme of the Market's business number (`abn`); null when it has none or was not read. */
+  readonly businessIdentifier: string | null;
   /** The seller panel's sign-in page (another host: seller and customer accounts are separate). */
   readonly sellerSignInUrl: string;
+  /** The on-screen keyboard of a postcode, as the address forms use it. */
+  readonly postcodeInput?: 'numeric' | 'text' | undefined;
 }
+
+/**
+ * Whether the Market takes new sellers at a postcode (`GET sellers/onboarding-area`). `unknown`:
+ * not a postcode of the Market. `throttled` and `failed` say nothing about the area.
+ */
+export type SellerAreaAnswer = {
+  readonly kind: 'open' | 'not-yet' | 'unknown' | 'throttled' | 'failed';
+};
 
 /** The fields of the seller sign-up form. */
 export type SellerSignUpField = 'name' | 'email' | 'password';
@@ -1814,6 +1826,8 @@ export type SellerSignUpAnswer =
       readonly fields: Readonly<Partial<Record<SellerSignUpField, SellerSignUpFieldError>>>;
     }
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number }
+  /** The Market takes no new sellers now; the same for every address. */
+  | { readonly kind: 'closed' }
   | { readonly kind: 'failed' };
 
 /** A brand's picture (logo or header) with its pixels, so the page reserves the space. */

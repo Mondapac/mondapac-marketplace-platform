@@ -443,6 +443,26 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   numbered pages of 24. The first batch and the numbered pager are always in the HTML; `through` is capped
   at `maxProducts / pageSize`, and a `?through=` address is `noindex`. Brand, store and offers pages follow in phase 4.
 
+## Seller sign-up (seller sign-up journey PR 0.4)
+
+- One setting, `seller-sign-up` (`on` or `off`; default and safe value `off`): whether people can create a
+  seller account themselves. A Market with no row uses its config (`identity.sellerSignUp.open`; AU closed,
+  the local copy of `scripts/dev-panels-market.mjs` open). No migration.
+- Page Settings, Sellers, Seller sign-up. `GET` and `PUT settings/admin/seller-sign-up`; keys
+  `settings.seller-sign-up.view` and `.manage` (both protected, so given through a role), and every change
+  needs a fresh two-step code (`settings.seller-sign-up.change`). Audited; reviewed at high risk.
+- `identity` reads it through the platform port `SELLER_SIGN_UP_SWITCH`, provided here and made global by
+  `SellerSignUpSwitchModule.register(SettingsModule)` (as the mail company line is). No cache: a change holds
+  from the next sign-up. A store that cannot be read, or an unknown stored value, is closed and logged as
+  `settings.seller-sign-up-closed-on-failure`: alert on it, because nobody can sign up while it lasts.
+- Starting from config departs from ADR-0026 decision 5 (safe values not in config), as Reviews and store
+  hours do: a Market file with `open: true` opens sign-up without an audit row or a two-step code, so such a
+  file needs a security review. A test pins AU to closed.
+- A rejected or withdrawn change never opens sign-up; it may close it.
+- **Deploy:** the API before the site and the seller panel. AU is closed afterwards until an admin opens it.
+  No default role lists the two keys: check before the deploy who holds `.manage`. Rolling the API back
+  removes the check, so sign-up is open again.
+
 ## Allergen data entry (diet and allergen plan, DA1 part 2)
 
 - Brief: project file `handoffs/diet-allergens/build-brief.md` (owner said build 18 Dec 2026). The admin page

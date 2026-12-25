@@ -88,7 +88,8 @@ export class SellerSignUpController {
       'owner confirms the email through the mailed link. The answer is the same whether or not ' +
       'the address already has a seller-side account in this Market (AC 21); only the mail ' +
       'differs. access.unavailable when this Market offers no seller sign-up or its roles are ' +
-      'not seeded yet.',
+      'not seeded yet. seller-sign-up.closed when the Market takes no new sellers now ' +
+      '(Settings, Seller sign-up), whatever the address.',
   })
   @ApiBody({ type: SellerSignUpRequest })
   @ApiAcceptedResponse({ type: CustomerSignUpAccepted })
@@ -100,7 +101,10 @@ export class SellerSignUpController {
     type: ApiErrorBody,
     description: 'session.invalid: the request carries an Authorization header (HF14)',
   })
-  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'request.csrf (a refused origin)' })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'request.csrf (a refused origin) or seller-sign-up.closed',
+  })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
   @ApiTooManyRequestsResponse({ type: ApiErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({
@@ -320,6 +324,8 @@ export class SellerSignUpController {
         return fail(400, error.code, { fields: error.fields });
       case 'password.rejected':
         return fail(400, error.code, { rule: error.rule });
+      case 'seller-sign-up.closed':
+        return fail(403, error.code);
       case 'request.busy':
         response.setHeader('Retry-After', String(error.retryAfterSeconds));
         return fail(503, error.code, { retryAfterSeconds: error.retryAfterSeconds });

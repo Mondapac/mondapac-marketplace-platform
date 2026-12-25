@@ -17,6 +17,8 @@ export {
   LanguagePublished,
   LanguageRemoved,
   LanguageTurnedOff,
+  PanelLanguagePublished,
+  PanelLanguageTurnedOff,
 } from '../domain/events';
 export {
   SUPPORTED_LANGUAGE_CODES,

@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LanguageHistoryState, LanguageState } from '../../domain/market-language';
+import type { LanguageSurface } from '../../domain/surfaces';
 
 /** One language a Market has added (the default language has no row). */
 export interface MarketLanguageRecord {
@@ -15,7 +16,10 @@ export interface MarketLanguageRecord {
 /** One insert-only history row: who changed what, when, and the turn-off reason. */
 export interface MarketLanguageHistoryEntry {
   readonly id: Id<'MarketLanguageChange'>;
-  readonly languageId: Id<'MarketLanguage'>;
+  /** What was changed: the site, or one of the panels. */
+  readonly surface: LanguageSurface;
+  /** The id of the language's row, or of the panel's row of the language. */
+  readonly languageId: Id<'MarketLanguage'> | Id<'PanelLanguage'>;
   readonly language: string;
   readonly version: number;
   readonly fromState: LanguageState | null;
@@ -43,6 +47,11 @@ export interface MarketLanguageChange {
 export interface MarketLanguageRepository {
   list(market: MarketContext): Promise<readonly MarketLanguageRecord[]>;
   find(market: MarketContext, language: string): Promise<MarketLanguageRecord | null>;
+  /**
+   * Holds the language's row at `expectedVersion` until the unit ends, so that it is not removed or
+   * changed meanwhile; false when it is gone or moved already.
+   */
+  hold(market: MarketContext, id: Id<'MarketLanguage'>, expectedVersion: number): Promise<boolean>;
   /** Inserts a new Draft row; false when the Market already has the language (nothing written). */
   add(
     market: MarketContext,
@@ -63,10 +72,11 @@ export interface MarketLanguageRepository {
     expectedVersion: number,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean>;
-  /** The newest history rows of a language code first, across removed and re-added rows. */
+  /** The newest history rows of a language on a surface first, across removed and re-added rows. */
   history(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     limit: number,
   ): Promise<readonly MarketLanguageHistoryEntry[]>;
 }

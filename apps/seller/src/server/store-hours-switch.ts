@@ -25,10 +25,12 @@ const KEYS: readonly string[] = [STORE_HOURS_VIEW_PERMISSION, STORE_HOURS_MANAGE
 /**
  * While the Market's store hours are switched off (ADR-0064 decision 10, R18) nothing of them shows:
  * the session loses both keys, so the menu, the Settings hub, search and the page agree. The API goes
- * on judging every call itself. A read that fails hides them too, and is not kept.
+ * on judging every call itself. A read that fails hides them too, and is not kept. A waiting seller
+ * keeps them: it has no menu or hub to show them in, and its page asks the API (ADR-0071 decision 2).
  */
 export async function withStoreHoursSwitch(session: SellerSession): Promise<SellerSession> {
   if (!KEYS.some((key) => session.permissionKeys.includes(key))) return session;
+  if (session.sellerAccessState === 'pending') return session;
   const shown =
     session.sellerAccessState === 'approved' &&
     session.permissionKeys.includes(STORE_HOURS_VIEW_PERMISSION) &&

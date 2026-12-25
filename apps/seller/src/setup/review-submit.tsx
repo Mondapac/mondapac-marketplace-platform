@@ -89,17 +89,22 @@ export function ReviewSubmit({
       missing: false,
       blocked: false,
     },
-    ...(activities === null
+    // Without the names (they could not be loaded) the row is there only when the choice is missing.
+    ...(activities === null && !gone('activity')
       ? []
       : [
           {
             key: 'activity',
             label: t('sellers.submit.label.activity'),
-            value: activities.main,
+            value: activities?.main ?? null,
             step: 'activity' as const,
-            missing: false,
+            missing: gone('activity'),
             blocked: false,
           },
+        ]),
+    ...(activities === null
+      ? []
+      : [
           {
             key: 'extraActivities',
             label: t('sellers.submit.label.extra-activities'),

@@ -15,6 +15,7 @@ import {
 } from '../../platform/languages/content-languages';
 import { MARKET_LANGUAGES } from '../../platform/languages/market-languages';
 import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/market-locales';
+import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
 import { ListsModule, registerLists } from '../lists';
@@ -107,18 +108,57 @@ import { LanguagesFacadeImplementation } from './presentation/languages.facade';
 import { PublicCatalogueController } from './presentation/catalogue.controller';
 import { AdminTranslationListController } from './presentation/translation-list.controller';
 import { AdminTranslationsController } from './presentation/translations.controller';
+import { MarkPanelPagesSeen } from './application/use-cases/mark-panel-pages-seen.use-case';
+import { PublishPanelLanguage } from './application/use-cases/publish-panel-language.use-case';
+import { TurnOffPanelLanguage } from './application/use-cases/turn-off-panel-language.use-case';
+import { ViewLanguageSurfaces } from './application/use-cases/view-language-surfaces.use-case';
+import { ViewPanelLanguageGate } from './application/use-cases/view-panel-language-gate.use-case';
+import { ReadPanelLanguages } from './application/use-cases/read-panel-languages.use-case';
+import { ReadPanelSignInTexts } from './application/use-cases/read-panel-sign-in-texts.use-case';
+import { ReadPanelTexts } from './application/use-cases/read-panel-texts.use-case';
+import { ReadPanelTextsVersion } from './application/use-cases/read-panel-texts-version.use-case';
+import { ListTranslatorScopes } from './application/use-cases/list-translator-scopes.use-case';
+import { SetTranslatorScope } from './application/use-cases/set-translator-scope.use-case';
+import { RemoveTranslatorScope } from './application/use-cases/remove-translator-scope.use-case';
+import type { PanelLanguagesDependencies } from './application/panel-languages-dependencies';
+import type { TranslatorScopeDependencies } from './application/translator-scope-flow';
+import { PANEL_LANGUAGE_REPOSITORY } from './application/ports/panel-language.repository';
+import { TRANSLATOR_ACCESS } from './application/ports/translator-access';
+import { TRANSLATOR_SCOPE_REPOSITORY } from './application/ports/translator-scope.repository';
+import { PANEL_DEFAULT_LANGUAGE } from './domain/surfaces';
+import { AdminPanelLanguagesController } from './presentation/panel-languages.controller';
+import {
+  AdminPanelTextsController,
+  AdminSignInTextsController,
+  SellerPanelTextsController,
+  SellerSignInTextsController,
+} from './presentation/panel-texts.controller';
+import { AdminTranslatorScopesController } from './presentation/translator-scopes.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: LanguagesDependencies) => U;
 
 const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['languages', MARKET_LANGUAGE_REPOSITORY],
+  ['panels', PANEL_LANGUAGE_REPOSITORY],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['gate', PUBLISH_GATE],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+const PANEL_PORTS: readonly [keyof PanelLanguagesDependencies, InjectionToken][] = [
+  ...PORTS,
+  ['translations', TRANSLATION_REPOSITORY],
+];
+
+const SCOPE_PORTS: readonly [keyof TranslatorScopeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['scopes', TRANSLATOR_SCOPE_REPOSITORY],
+  ['audit', AUDIT_WRITER],
   ['clock', CLOCK],
 ];
 
@@ -134,11 +174,13 @@ const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionT
   ['sheetWriter', SHEET_WRITER],
   ['workbook', TRANSLATION_WORKBOOK_WRITER],
   ['fileParser', TRANSLATION_FILE_PARSER],
+  ['translators', TRANSLATOR_ACCESS],
 ];
 
 const PREVIEW_PORTS: readonly [keyof PreviewDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['previews', PREVIEW_SESSION_REPOSITORY],
+  ['translators', TRANSLATOR_ACCESS],
   ['languages', MARKET_LANGUAGE_REPOSITORY],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['translations', TRANSLATION_REPOSITORY],
@@ -154,6 +196,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['languages', MARKET_LANGUAGE_REPOSITORY],
   ['translations', TRANSLATION_REPOSITORY],
+  ['translators', TRANSLATOR_ACCESS],
   ['signOffs', SIGN_OFF_REPOSITORY],
   ['files', SIGN_OFF_FILES],
   ['fixedLists', FIXED_LISTS_READER],
@@ -211,6 +254,22 @@ function translationUseCaseProvider<U>(type: TranslationUseCaseClass<U>): Factor
   };
 }
 
+/** A use case over its own set of ports (the panels' languages, the translators' scopes). */
+function portsProvider<D extends object, U>(
+  type: new (gate: UseCaseGate, deps: D) => U,
+  ports: readonly (readonly [keyof D, InjectionToken])[],
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...ports.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(ports.map(([name], index) => [name, values[index]])) as unknown as D,
+      ),
+  };
+}
+
 /** Every languages use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
@@ -241,7 +300,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Draft language on the buyer site (build phase 8). The full publish gate (build phase 10): six
  * checks, the lawyer's sign-off of each legal page and the native reviewer's sign-off; the owners of
  * fixed lists (catalog, certification) are bound to {@link FIXED_LIST_COVERAGE} by
- * `LanguagesGateBindingModule`, which keeps languages importing no module of theirs.
+ * `LanguagesGateBindingModule`, which keeps languages importing no module of theirs. Each panel has
+ * its own published languages, gate and private texts, and a translator's account may be limited to
+ * languages and surfaces (ADR-0068).
  */
 @Global()
 @Module({
@@ -254,6 +315,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminLanguagePreviewController,
     PublicLanguagePreviewController,
     AdminLanguageGateController,
+    AdminPanelLanguagesController,
+    AdminTranslatorScopesController,
+    AdminPanelTextsController,
+    SellerPanelTextsController,
+    AdminSignInTextsController,
+    SellerSignInTextsController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('languages'),
@@ -321,6 +388,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
     ),
+    portsProvider(MarkPanelPagesSeen, PANEL_PORTS),
+    portsProvider(PublishPanelLanguage, PANEL_PORTS),
+    portsProvider(TurnOffPanelLanguage, PANEL_PORTS),
+    portsProvider(ViewLanguageSurfaces, PANEL_PORTS),
+    portsProvider(ViewPanelLanguageGate, PANEL_PORTS),
+    portsProvider(ReadPanelLanguages, PANEL_PORTS),
+    portsProvider(ReadPanelSignInTexts, PANEL_PORTS),
+    portsProvider(ReadPanelTexts, PANEL_PORTS),
+    portsProvider(ReadPanelTextsVersion, PANEL_PORTS),
+    portsProvider(ListTranslatorScopes, SCOPE_PORTS),
+    portsProvider(SetTranslatorScope, SCOPE_PORTS),
+    portsProvider(RemoveTranslatorScope, SCOPE_PORTS),
     registerJobsFrom('languages', [SyncTranslationKeys], (sync: SyncTranslationKeys) => [
       syncTranslationKeysJob(sync),
     ]),
@@ -351,6 +430,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         }),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
+    {
+      // What a panel offers its users (ADR-0068 decision 4), for identity, which imports no module.
+      provide: PANEL_LANGUAGES,
+      inject: [ReadPanelLanguages],
+      useFactory: (read: ReadPanelLanguages): PanelLanguages => ({
+        async publishedOn(context, panel) {
+          const result = await read.execute(context, { panel });
+          return result.ok ? result.value : [PANEL_DEFAULT_LANGUAGE];
+        },
+      }),
+    },
     {
       provide: ReadContentLanguages,
       inject: [
@@ -406,6 +496,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     LANGUAGES_FACADE,
     MARKET_LANGUAGES,
+    PANEL_LANGUAGES,
     CONTENT_LANGUAGES,
     MARKET_LOCALES,
     FIXED_LIST_COVERAGE,
