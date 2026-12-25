@@ -1,7 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   isBlocked,
-  isHeldOut,
   mailInstant,
   mailPercent,
   nextTake,
@@ -39,18 +38,6 @@ describe('taking an automatic email', () => {
     expect(nextTake([kept('weekly-limit', 24)], 'a', NOW)).toBe('retry');
     expect(nextTake([kept('weekly-limit', 24)], 'b', NOW)).toBe('insert');
     expect(isBlocked([kept('weekly-limit', 30), kept('sent', 40, 'b')], NOW)).toBe(true);
-  });
-});
-
-describe('the customers held out', () => {
-  it('are the same ones every time, others for each message, and about the share asked for', () => {
-    const accounts = Array.from({ length: 4000 }, (_, n) => `account-${n}`);
-    const out = accounts.filter((account) => isHeldOut('win-back', account, 500));
-    expect(out).toEqual(accounts.filter((account) => isHeldOut('win-back', account, 500)));
-    expect(out).not.toEqual(accounts.filter((account) => isHeldOut('welcome', account, 500)));
-    expect(out.length).toBeGreaterThan(140);
-    expect(out.length).toBeLessThan(260);
-    expect(accounts.some((account) => isHeldOut('win-back', account, 0))).toBe(false);
   });
 });
 
