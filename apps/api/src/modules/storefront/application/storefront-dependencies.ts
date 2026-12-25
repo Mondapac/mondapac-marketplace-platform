@@ -3,6 +3,8 @@ import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeActorSource, ChangeTrail } from '../../../platform/audit/change-trail';
 import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { ContentLanguages } from '../../../platform/languages/content-languages';
+import type { MarketLocales } from '../../../platform/languages/market-locales';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { ObjectStore } from '../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
@@ -146,6 +148,10 @@ export interface AppearanceLookDependencies extends Pick<
   'unitOfWork' | 'audit' | 'clock'
 > {
   readonly appearanceLooks: AppearanceLookStore;
+  /** The Market's languages with their state, for the admin's list; null when they cannot be read. */
+  readonly contentLanguages: ContentLanguages;
+  /** The published languages, for what the store header offers. */
+  readonly locales: Pick<MarketLocales, 'published'>;
 }
 
 /**

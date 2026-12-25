@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
 import { pictureUrlOf } from '../content/sliders/slider-tools.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
+import { HOLD_REASONS } from '../referrals/types.ts';
 import { relay, upstreamHeaders } from './bff.ts';
 import type { PanelConfig } from './config.ts';
 
@@ -4999,6 +5000,20 @@ describe('relay of the wallet and step-up routes', () => {
     expect(counts.upstream.mock.calls[0]?.[0]).toBe(
       'http://api.test/languages/admin/translation-list/counts?language=fa&area=home&kind=email',
     );
+    // The panels are places too, and some of their areas have capitals.
+    for (const path of ['', '/counts', '/export']) {
+      for (const kind of ['admin', 'seller']) {
+        const query = `language=fa&area=serviceAreas&kind=${kind}`;
+        const passed = await run(
+          'GET',
+          `languages/admin/translation-list${path}?${query}`,
+          readHeaders,
+        );
+        expect(passed.upstream.mock.calls[0]?.[0]).toBe(
+          `http://api.test/languages/admin/translation-list${path}?${query}`,
+        );
+      }
+    }
     expect(
       (await run('GET', 'languages/admin/translation-list/languages', readHeaders)).response.status,
     ).toBe(200);
@@ -8042,6 +8057,8 @@ describe('relay of the buyer referral reward and its referrals (marketing plan P
       'GET',
       `${list}?view=review&q=${id}&reason=SAME_ADDRESS%2CSAME_PHONE&refusal=NOT_GENUINE&customer=${id}&sort=held&direction=asc&page=2&pageSize=25&paging=pages`,
     ],
+    ['GET', `${list}?view=return-period`],
+    ['GET', `${list}?reason=${HOLD_REASONS.join('%2C')}`],
     ['GET', `${list}/counts?reason=BUDGET_USED&customer=${id}`],
     ['GET', `${list}/export?format=xlsx&columns=people%2Ccost&ids=${id}%2C${id}`],
     ['POST', `${list}/${id}/check`],

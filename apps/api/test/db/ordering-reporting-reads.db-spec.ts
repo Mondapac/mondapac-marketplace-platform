@@ -32,7 +32,12 @@ import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructur
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
 import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
+import { PurchaseIdsQuery } from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
+import { RefundedSellerOrderIdsQuery } from '../../src/modules/ordering/application/use-cases/refunded-seller-order-ids.use-case';
+import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
+import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
+import { SettleRefunds } from '../../src/modules/ordering/application/use-cases/settle-refunds.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
 import { PrismaCapturedPaymentsReader } from '../../src/modules/ordering/infrastructure/prisma-captured-payments.reader';
@@ -1287,6 +1292,127 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     await expectSystemOnly(code, (context) =>
       query.execute(context, { window, after: null, limit: 5 }),
     );
+  });
+
+  it('answers a paid order as its points need it, and nothing before it is paid (marketing PR 6.1)', async () => {
+    const query = new PurchaseQuery(gate, deps);
+    const ask = (orderId: string, context = system) => query.execute(context, { orderId });
+    // 3 units of 1100: the buyer paid the tax on top where prices exclude it.
+    const goods = inclusive ? 3300n : 3300n + lineTax;
+    const paid = await paidOrder(ids.next<'Seller'>());
+    const read = await ask(paid.orderId);
+    expect(read).toMatchObject({
+      ok: true,
+      value: {
+        orderId: paid.orderId,
+        accountId: paid.accountId,
+        currency,
+        placedAt: T0,
+        parts: [{ sellerOrderId: paid.sellerOrderId, goods, total, credit: 0n, refundedGoods: 0n }],
+      },
+    });
+    const partOf = async (orderId: string) => {
+      const answer = await ask(orderId);
+      return answer.ok ? answer.value.parts[0] : answer.error;
+    };
+    // Its tax is rounded up to a whole unit.
+    const third = (await refunded(ids.next<'Seller'>(), 1, 'succeeded')).orderId;
+    expect(await partOf(third)).toMatchObject({
+      refundedGoods: (goods + 2n) / 3n,
+      refundPending: false,
+    });
+    const pending = (await refunded(ids.next<'Seller'>(), 1, 'pending')).orderId;
+    expect(await partOf(pending)).toMatchObject({ refundedGoods: 0n, refundPending: true });
+    // What came back of the delivery takes no points of the goods.
+    const withDelivery = await paidOrder(ids.next<'Seller'>());
+    gateway.refundAnswers = 'succeeded';
+    const back = await new AdminRefundOrder(gate, deps).execute(admin, {
+      orderId: withDelivery.orderId,
+      sellerOrderId: withDelivery.sellerOrderId,
+      lines: [{ orderLineId: withDelivery.lineId, quantity: 3 }],
+      shippingAmount: String(shipping + (inclusive ? 0n : shippingTax)),
+      reason: 'damaged',
+    });
+    expect(back.ok).toBe(true);
+    expect(await partOf(withDelivery.orderId)).toMatchObject({ goods, refundedGoods: goods });
+
+    const open = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
+    expect(await ask(open.orderId)).toEqual(err({ code: 'ordering.facts-unavailable' }));
+    const missing = err({ code: 'ordering.order-not-found' });
+    expect(await ask(ids.next())).toEqual(missing);
+    expect(await ask(paid.orderId, otherSystem())).toEqual(missing);
+    expect(await ask('nope')).toEqual(err({ code: 'validation.failed' }));
+    await expectSystemOnly(code, (context) => ask(paid.orderId, context));
+  });
+
+  it('pages recent paid orders and refunded seller orders, for the system only (marketing PR 6.1)', async () => {
+    const readers = {
+      unitOfWork: db.unitOfWork,
+      purchases: new PrismaPurchaseIdsReader(db.service),
+    };
+    const orders = new PurchaseIdsQuery(gate, readers);
+    const refunds = new RefundedSellerOrderIdsQuery(gate, readers);
+    const tick = () => clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
+    tick();
+    const after = ids.next();
+    const refundsFrom = clock.now();
+    const paid: string[] = [];
+    const givenBack: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      tick();
+      const one = await refunded(ids.next<'Seller'>(), 1, 'succeeded');
+      paid.push(one.orderId);
+      givenBack.push(one.sellerOrderId);
+    }
+    const open = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
+    const waiting = await refunded(ids.next<'Seller'>(), 1, 'pending');
+    paid.push(waiting.orderId);
+
+    const all = async (query: typeof orders | typeof refunds, from: Temporal.Instant) => {
+      const found: string[] = [];
+      let next: string | null = after;
+      do {
+        const page: Awaited<ReturnType<typeof query.execute>> = await query.execute(system, {
+          from,
+          to: clock.now(),
+          after: next,
+          limit: 2,
+        });
+        if (!page.ok) throw new Error(page.error.code);
+        found.push(...page.value.ids);
+        next = page.value.next;
+      } while (next !== null);
+      return found;
+    };
+    expect(await all(orders, T0)).toEqual(paid);
+    expect(paid).not.toContain(open.orderId);
+    expect(await all(refunds, refundsFrom)).toEqual(givenBack);
+    // A refund counts from when it succeeded, not from when it was asked for.
+    const settledFrom = clock.now();
+    clock.advance(Temporal.Duration.from({ minutes: 5 }));
+    expect((await new SettleRefunds(gate, deps).execute(system, {})).ok).toBe(true);
+    tick();
+    const late = await all(refunds, settledFrom);
+    expect(late).toContain(waiting.sellerOrderId);
+    expect(late.filter((id) => givenBack.includes(id))).toEqual([]);
+
+    const request = { from: T0, to: clock.now(), after, limit: 500 };
+    const early = { ...request, from: T0.subtract({ hours: 1 }), to: T0 };
+    for (const query of [orders, refunds]) {
+      expect(await query.execute(system, early)).toEqual(ok({ ids: [], next: null }));
+      const elsewhere = await query.execute(otherSystem(), request);
+      const seen = elsewhere.ok ? elsewhere.value.ids : null;
+      expect(seen?.filter((id) => [...paid, ...givenBack].includes(id))).toEqual([]);
+      for (const bad of [
+        { ...request, to: T0 },
+        { ...request, after: 'nope' },
+        { ...request, limit: 0 },
+        { ...request, limit: 501 },
+      ]) {
+        expect(await query.execute(system, bad)).toEqual(err({ code: 'validation.failed' }));
+      }
+      await expectSystemOnly(code, (context) => query.execute(context, request));
+    }
   });
 
   it('refuses a backwards window, a bad cursor and an oversized page', async () => {

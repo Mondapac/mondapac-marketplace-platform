@@ -24,6 +24,11 @@ export interface PlanRef {
   readonly name: string;
 }
 
+/** The plan of a buyer at a past moment; null: on none. */
+export type BuyerPlanAt =
+  | { readonly state: 'known'; readonly plan: Pick<PlanRef, 'id' | 'key'> | null }
+  | { readonly state: 'unknown' };
+
 /**
  * The single answer to "what is this seller entitled to" (membership plan section 9 row M1). Every
  * module that gates on a membership asks this, never a plan code. `assistantSeller` is null when
@@ -91,6 +96,15 @@ export interface MembershipsFacade {
    * buyer itself or the system actor may ask; anyone else gets `unknown`.
    */
   buyerLevel(context: CallContext, accountId: Id<'Account'>): Promise<BuyerLevel>;
+  /**
+   * The plan a buyer was on at a past moment (a job or a consumed event only; rule `system`). A plan
+   * without a rate or a benefit of its own is still named. `unknown`: ask again later.
+   */
+  buyerPlanAt(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    at: Temporal.Instant,
+  ): Promise<BuyerPlanAt>;
   /**
    * Everything a member's plans give now, across every program: of the same benefit twice the better
    * one, never the sum; an admin override of a seller wins over its plan. Only the member itself or

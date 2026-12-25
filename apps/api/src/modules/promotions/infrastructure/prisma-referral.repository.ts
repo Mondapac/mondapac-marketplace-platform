@@ -378,6 +378,19 @@ export class PrismaReferralRepository implements ReferralRepository {
     });
   }
 
+  async listOrderedByReferrer(
+    market: MarketContext,
+    referrerAccountId: Id<'Account'>,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]> {
+    const rows = await this.prisma.tx(market).promotionsReferral.findMany({
+      where: { marketId: market.marketId, referrerAccountId, qualifyingOrderId: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map(referralOf);
+  }
+
   async listByReferrer(
     market: MarketContext,
     referrerAccountId: Id<'Account'>,

@@ -11,7 +11,7 @@ export const MAX_COMPARED_PAYMENTS = 10;
 const READ_TOGETHER = 5;
 /**
  * The whole check has this long: it runs inside an event handler, whose budget is 20 s. What Stripe
- * has not answered by then is unknown.
+ * has not answered by then is `unread`.
  */
 export const COMPARISON_DEADLINE_MS = 6_000;
 
@@ -34,7 +34,7 @@ export async function compareOrderCard(
   const deadline = new Promise<CardMatch>((resolve) => {
     timer = setTimeout(() => {
       check.expired = true;
-      resolve('unknown');
+      resolve('unread');
     }, COMPARISON_DEADLINE_MS);
   });
   try {
@@ -56,22 +56,25 @@ async function matchCards(
   const others = [...new Set(otherAccount)].slice(0, MAX_COMPARED_PAYMENTS);
   if (order === null || others.length === 0) return 'unknown';
 
+  let allRead = true;
   const cardOf = async (ref: string) => {
     const read = await deps.reader.readPaymentIntent(ref);
+    if (!read.ok) allRead = false;
     return read.ok && read.value.metadataMarketId === context.market.marketId ? read.value : null;
   };
   const one = await cardOf(order);
   if (one === null || one.metadataOrderId !== request.orderId || one.cardFingerprint === null) {
-    return 'unknown';
+    return allRead ? 'unknown' : 'unread';
   }
   const plain = (card: PaymentIntentSnapshot | null) =>
     card !== null && card.cardFingerprint !== null && !card.cardIsWallet;
   let allPlain = plain(one);
   for (let from = 0; from < others.length; from += READ_TOGETHER) {
-    if (check.expired) return 'unknown';
+    if (check.expired) return 'unread';
     const cards = await Promise.all(others.slice(from, from + READ_TOGETHER).map(cardOf));
     if (cards.some((card) => card?.cardFingerprint === one.cardFingerprint)) return 'same';
     allPlain &&= cards.every(plain);
   }
+  if (!allRead) return 'unread';
   return allPlain ? 'different' : 'unknown';
 }

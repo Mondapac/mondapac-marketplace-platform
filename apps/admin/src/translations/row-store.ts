@@ -12,6 +12,7 @@ export interface RowChange {
   readonly keys: readonly TranslationKey[];
   readonly approvableByYou: boolean;
   readonly mine: boolean;
+  readonly newClaim: boolean;
 }
 
 export interface RowStore {

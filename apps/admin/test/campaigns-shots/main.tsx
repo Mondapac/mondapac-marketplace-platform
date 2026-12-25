@@ -202,6 +202,7 @@ const detail = (
 });
 const PAGES: Readonly<Record<string, CampaignDetail>> = {
   page: detail(running, PARTS, 2, SITE),
+  push: detail(running, PARTS, 2, SITE),
   refused: detail(running, PARTS, 2, SITE),
   dates: detail(running, PARTS, 2, SITE),
   'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
@@ -318,6 +319,7 @@ const NOBODY = {
 };
 const email = (n: number, subject: string, patch: Partial<CampaignEmail>): CampaignEmail => ({
   id: id(n),
+  channel: 'email',
   kind: 'offers',
   texts: {
     en: {
@@ -357,6 +359,7 @@ const EMAILS: CampaignEmails = {
   approvalAbove: 1000,
   holdOutBps: 500,
   linkCounting: true,
+  pushMode: 'off',
   emails: [
     email(41, 'Ramadan starts on Monday', {
       status: 'SENT',
@@ -380,6 +383,33 @@ const EMAILS: CampaignEmails = {
       blockers: ['not-counted', 'no-sample'],
     }),
     email(44, 'Last days for dates', { audience: 640, sampleAt: '2027-02-23T01:00:00Z' }),
+  ],
+};
+
+/** The same campaign with phone notifications (PR 5.5): `?s=push`. */
+const WITH_PUSH: CampaignEmails = {
+  ...EMAILS,
+  pushMode: 'test',
+  emails: [
+    ...EMAILS.emails,
+    email(45, '', {
+      channel: 'push',
+      texts: {
+        en: { title: 'Fresh dates are in', body: 'Order today and break your fast with them.' },
+        fa: { title: 'خرمای تازه رسید', body: 'امروز سفارش دهید و با آن افطار کنید.' },
+      },
+      audience: 4,
+      sampleAt: '2027-02-23T01:00:00Z',
+    }),
+    email(46, '', {
+      channel: 'push',
+      texts: { en: { title: 'Ramadan starts on Monday', body: 'See what sellers near you have.' } },
+      status: 'AWAITING_APPROVAL',
+      approvable: true,
+      audience: 1480,
+      sendAt: '2027-02-26T00:00:00Z',
+      sampleAt: '2027-02-23T01:00:00Z',
+    }),
   ],
 };
 
@@ -455,7 +485,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
-  [`marketing/admin/campaigns/${id(1)}/emails`]: EMAILS,
+  [`marketing/admin/campaigns/${id(1)}/emails`]: scenario === 'push' ? WITH_PUSH : EMAILS,
   [`marketing/admin/campaigns/${id(3)}/emails`]: { ...EMAILS, mode: 'off', emails: [] },
   [`marketing/admin/campaigns/${id(4)}/emails`]: { ...EMAILS, emails: EMAILS.emails.slice(0, 1) },
   'customers/admin/groups': {

@@ -61,7 +61,7 @@ const views = [
     'footer-error',
     'empty',
     async (page) => {
-      await page.getByRole('checkbox', { name: 'Use a separate footer logo' }).check();
+      await page.getByRole('switch', { name: 'Use a separate footer logo' }).click();
       await page.getByRole('button', { name: 'Save changes' }).click();
     },
   ],
@@ -96,6 +96,8 @@ const views = [
     },
     'Fonts',
   ],
+  ['store-header-off', 'empty', async () => undefined, 'Store header'],
+  ['store-header-on', 'filled', async () => undefined, 'Store header'],
   [
     'conflict',
     'filled',

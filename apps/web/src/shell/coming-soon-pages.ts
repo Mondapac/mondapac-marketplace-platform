@@ -23,6 +23,7 @@ export const COMING_SOON = {
   '/about': 'about',
   '/terms': 'terms',
   '/privacy': 'privacy',
+  '/cookie-policy': 'cookie-policy',
   '/sell/guidelines': 'sell-guidelines',
   '/sell/terms': 'sell-terms',
 } as const;

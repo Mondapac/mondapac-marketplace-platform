@@ -40,6 +40,8 @@ import { SettingsModule } from './settings';
 import { ListsModule } from './lists';
 import { MembershipsModule } from './memberships';
 import { AgentsModule } from './agents';
+import { LoyaltyModule } from './loyalty';
+import { LoyaltyOrderEventsModule } from './loyalty/loyalty-order-events.module';
 import { MarketingModule } from './marketing';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
@@ -77,6 +79,7 @@ export const CORE_MODULES = [
   SettingsModule,
   ListsModule,
   MembershipsModule,
+  LoyaltyModule,
   AgentsModule,
   SecurityModule,
   SystemRequestsModule,
@@ -103,7 +106,8 @@ export const CORE_MODULES = [
  * the same way. `LanguagesGateBindingModule` binds catalog's and certification's fixed-list counts
  * to the languages publish gate (catalog reaches languages). `CourierInvoiceOrdersModule` binds
  * ordering's references and frozen quotes to the check of a courier's invoice in shipping (ordering
- * imports shipping).
+ * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
+ * (ordering imports customers, which imports loyalty).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -118,4 +122,5 @@ export const BINDING_MODULES = [
   MembershipsOrderEventsModule,
   LanguagesGateBindingModule,
   CourierInvoiceOrdersModule,
+  LoyaltyOrderEventsModule,
 ];

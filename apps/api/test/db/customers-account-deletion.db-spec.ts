@@ -423,6 +423,9 @@ describe.each(TEST_MARKETS)(
         promotions: {
           forgetBuyer: () => Promise.resolve(ok({ coupons: 0 })),
         },
+        loyalty: {
+          forgetBuyer: () => Promise.resolve(ok({ closed: true })),
+        },
         stepUp: new RecordingStepUp(clock.now()),
       };
     };

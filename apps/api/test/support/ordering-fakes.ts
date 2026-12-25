@@ -2160,6 +2160,13 @@ export class FakeCommission implements CommissionPayoutsFacade {
   sellerOrderPayoutAnchor(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  /** Ordering never asks for a release (loyalty does). */
+  sellerOrderRelease(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  sellerOrdersLostToDisputes(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   /** Ordering never asks for the seller's own commission preview. */
   ownCommissionOn(): Promise<never> {
     return Promise.reject(new Error('not used'));

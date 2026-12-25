@@ -165,6 +165,18 @@ export interface SellerOrderPayoutAnchor {
   readonly disputeLost: boolean;
 }
 
+/** How far a paid seller order's money is (marketing PR 6.1). */
+export interface SellerOrderRelease {
+  /** When its refund window ends; null while it is not delivered, or not known to the ledger. */
+  readonly eligibleAt: Temporal.Instant | null;
+  /** As {@link SellerOrderPayoutAnchor.onHold}. */
+  readonly onHold: boolean;
+  /** As {@link SellerOrderPayoutAnchor.disputeLost}; it stays true when the loss is reversed later. */
+  readonly disputeLost: boolean;
+}
+
+export type SellerOrderReleaseFailure = AccessDenied | { readonly code: 'validation.failed' };
+
 /** Who bears the loss of a refund (ordering's closed list). */
 export type RefundLossBearer = 'seller' | 'platform';
 
@@ -314,6 +326,24 @@ export interface CommissionPayoutsFacade {
     context: CallContext,
     sellerOrderId: Id<'SellerOrder'>,
   ): Promise<Result<SellerOrderPayoutAnchor, CommissionPayoutsFailure>>;
+
+  /**
+   * How far a paid seller order's money is (rule `system`): {@link sellerOrderPayoutAnchor} for a
+   * caller that also asks before the delivery.
+   */
+  sellerOrderRelease(
+    context: CallContext,
+    sellerOrderId: Id<'SellerOrder'>,
+  ): Promise<Result<SellerOrderRelease, SellerOrderReleaseFailure>>;
+
+  /**
+   * The seller orders a lost chargeback was decided on since an instant, the newest first and at
+   * most 1000 (rule `system`).
+   */
+  sellerOrdersLostToDisputes(
+    context: CallContext,
+    since: Temporal.Instant,
+  ): Promise<Result<readonly Id<'SellerOrder'>[], SellerOrderReleaseFailure>>;
 
   /**
    * Writes the ledger reversal rows of a succeeded refund (system actor only), in one unit. When
