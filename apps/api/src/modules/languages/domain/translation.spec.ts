@@ -1,3 +1,4 @@
+import type * as SharedKernel from '@mondapac/shared-kernel';
 import {
   CATALOGUE_KINDS,
   hasNewClaim,
@@ -11,8 +12,7 @@ import {
 // Every call of the claim check fails while this is true.
 let checkFails = false;
 jest.mock('@mondapac/shared-kernel', () => {
-  const actual =
-    jest.requireActual<typeof import('@mondapac/shared-kernel')>('@mondapac/shared-kernel');
+  const actual = jest.requireActual<typeof SharedKernel>('@mondapac/shared-kernel');
   return {
     ...actual,
     hasClaimWord: (text: string) => {

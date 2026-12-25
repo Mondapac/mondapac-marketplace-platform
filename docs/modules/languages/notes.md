@@ -431,7 +431,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (FE-20261225-translations-new-claim-filter).
 - A saved panel text also moves the language's catalogue version, so the site reads an unchanged
   catalogue once more. 1.2 makes the version one per surface.
-- **Deploy**: migration `20261225178068`, then API and worker, then the sync job at the worker's start adds the
+- **Deploy**: migration `20261225178120`, then API and worker, then the sync job at the worker's start adds the
   keys (about 15 s per Market). Translate no panel text before the last old node is gone: a node of before 0.3
   leaves only pages out of the public catalogue.
 - **Rollback**: go back by running the older image; the rows stay as they are. Until the newer release is
