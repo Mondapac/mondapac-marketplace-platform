@@ -1,0 +1,295 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/points-program',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../api/client.ts';
+import { PointsView } from './points-view.tsx';
+import type { PointsProgram, PointsTab, ProgramPreview, ProgramVersion } from './types.ts';
+
+const call = vi.mocked(callApi);
+const GOLD = '0190a000-0000-7000-8000-000000000001';
+const VERSION: ProgramVersion = {
+  version: 3,
+  currency: 'AUD',
+  worse: false,
+  startsAt: '2026-12-01T00:00:00Z',
+  publishedAt: '2026-12-01T00:00:00Z',
+  cancelledAt: null,
+  rates: [{ fromMinor: '0', on: true, base: 100, plans: { [GOLD]: 200 } }],
+  rewards: [
+    {
+      id: '0190a000-0000-7000-8000-000000000002',
+      kind: 'STORE_CREDIT',
+      on: true,
+      points: 600,
+      perMonth: null,
+      perYear: null,
+      amountMinor: '500',
+    },
+  ],
+  expiryMonths: 12,
+};
+const PROGRAM: PointsProgram = {
+  current: VERSION,
+  scheduled: null,
+  lastVersion: 3,
+  name: { version: 1, name: 'Mondapoint' },
+  plans: [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }],
+  currency: 'AUD',
+  timeZone: 'Australia/Brisbane',
+  limits: {
+    maxRewardMinor: '2000',
+    maxReturnBps: 1000,
+    minDeliveryPoints: 300,
+    minPlanMonthPoints: 300,
+    lossNoticeOn: true,
+  },
+  earliestWorseStart: '2027-02-26',
+  enabled: true,
+  taxConfirmed: true,
+};
+const BETTER: ProgramPreview = {
+  fields: [],
+  losses: [],
+  unchanged: false,
+  earliestStart: null,
+  cost: {
+    rows: [{ fromMinor: '0', baseMinor: '84', plans: { [GOLD]: '167' } }],
+    lowBps: 84,
+    highBps: 167,
+  },
+  month: null,
+};
+const WORSE: ProgramPreview = {
+  ...BETTER,
+  losses: [{ kind: 'RATE', planId: GOLD, fromMinor: '0', before: 200, after: 150 }],
+  earliestStart: '2027-02-26',
+};
+
+const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
+const no = (status: number, code: string, details?: object) => ({
+  ok: false as const,
+  failure: { status, code, ...(details === undefined ? {} : { details }) },
+});
+type Answer = ReturnType<typeof ok> | ReturnType<typeof no>;
+const reply = {
+  preview: BETTER,
+  program: PROGRAM,
+  command: (() => ok(VERSION)) as (path: string) => Answer,
+};
+const commands = () =>
+  call.mock.calls
+    .filter(([method, path]) => method !== 'GET' && !path.endsWith('/preview'))
+    .map(([method, path, body]) => [method, path, body]);
+
+const page = (program: Partial<PointsProgram> = {}, publisher = true, tab: PointsTab = 'earning') =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+      <PointsView
+        initialTab={tab}
+        initial={{ ...PROGRAM, ...program }}
+        publisher={publisher}
+        csrfToken="csrf-1"
+        zone="Australia/Brisbane"
+      />
+    </NextIntlClientProvider>,
+  );
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const dialog = () => within(screen.getByRole('dialog'));
+/** On once the changes are checked. */
+const publish = async () => {
+  const send = dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' });
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+};
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+  call.mockReset();
+  Object.assign(reply, { preview: BETTER, program: PROGRAM, command: () => ok(VERSION) });
+  call.mockImplementation((method, path) =>
+    Promise.resolve(
+      path.endsWith('/preview')
+        ? ok(reply.preview)
+        : method !== 'GET'
+          ? reply.command(path)
+          : path.includes('/versions')
+            ? ok({ items: [{ ...VERSION, publishedByName: null }], next: null })
+            : ok(reply.program),
+    ),
+  );
+});
+afterEach(cleanup);
+
+describe('the points program', () => {
+  it('publishes a better rate now, against the version that was read', async () => {
+    page();
+    type('Gold, Any amount', '2.5');
+    press('Review and publish');
+    await publish();
+    await waitFor(() => expect(commands()).toHaveLength(1));
+    expect(commands()[0]).toEqual([
+      'POST',
+      'loyalty/admin/program/publish',
+      {
+        rates: [{ fromMinor: '0', on: true, base: 100, plans: { [GOLD]: 250 } }],
+        rewards: VERSION.rewards,
+        expiryMonths: 12,
+        startsOn: null,
+        expectedVersion: 3,
+      },
+    ]);
+  });
+
+  it('says what buyers lose and starts it on the first day that leaves the notice time', async () => {
+    reply.preview = WORSE;
+    page();
+    type('Gold, Any amount', '1.5');
+    press('Review and publish');
+    expect(await dialog().findByText('Gold, Any amount: 1.5 points instead of 2')).toBeTruthy();
+    expect(dialog().queryByRole('radio')).toBeNull();
+    expect(dialog().getByLabelText<HTMLInputElement>('Start day').value).toBe('2027-02-26');
+    await publish();
+    await waitFor(() =>
+      expect(commands()[0]?.[2]).toMatchObject({ startsOn: '2027-02-26', expectedVersion: 3 }),
+    );
+  });
+
+  it('publishes no loss while buyers cannot be told', async () => {
+    reply.preview = WORSE;
+    page({ limits: { ...PROGRAM.limits, lossNoticeOn: false } });
+    type('Gold, Any amount', '1.5');
+    press('Review and publish');
+    expect(await dialog().findByText(/^You cannot publish this yet/)).toBeTruthy();
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('keeps the dialog open for a day that the API refuses', async () => {
+    reply.preview = WORSE;
+    reply.command = () =>
+      no(400, 'validation.failed', { fields: [{ path: 'startsOn', code: 'notice' }] });
+    page();
+    type('Gold, Any amount', '1.5');
+    press('Review and publish');
+    await publish();
+    expect(await dialog().findByText(/^Buyers must be told 60 days before/)).toBeTruthy();
+  });
+
+  it('goes to a wrong field in place of the dialog', async () => {
+    page();
+    type('Gold, Any amount', '11');
+    press('Review and publish');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Enter 0 to 10, like 1.5.')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('Gold, Any amount')),
+    );
+  });
+
+  it('asks for a name before the first version', () => {
+    page({ current: null, lastVersion: 0, name: null });
+    press('Review and publish');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Give the points a name first.')).toBeTruthy();
+  });
+
+  it('adds a range, and removes it only after the question', async () => {
+    page();
+    press('Add an amount range');
+    type('Orders from (AUD)', '150');
+    expect(screen.getByLabelText('No plan, From 150 AUD')).toBeTruthy();
+    press('Remove From 150 AUD');
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove range' }));
+    await waitFor(() => expect(screen.queryByLabelText('Orders from (AUD)')).toBeNull());
+  });
+
+  it('adds a reward to the draft and takes the tab along in the address', () => {
+    page();
+    fireEvent.click(screen.getByRole('tab', { name: 'Rewards' }));
+    expect(window.location.search).toBe('?tab=rewards');
+    press('Add a reward');
+    fireEvent.change(dialog().getByLabelText('What the buyer gets'), {
+      target: { value: 'FREE_DELIVERY' },
+    });
+    fireEvent.change(dialog().getByLabelText('Price in points'), { target: { value: '100' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add reward' }));
+    expect(dialog().getByText('This costs too few points. Ask at least 300.')).toBeTruthy();
+    fireEvent.change(dialog().getByLabelText('Price in points'), { target: { value: '1200' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add reward' }));
+    expect(screen.getByRole('rowheader', { name: 'Free delivery' })).toBeTruthy();
+    expect(screen.getByText('1,200')).toBeTruthy();
+    expect(commands()).toEqual([]);
+  });
+
+  it('shows the change that waits, and cancels it after the question', async () => {
+    const scheduled = {
+      ...VERSION,
+      version: 4,
+      worse: true,
+      startsAt: '2027-02-25T14:00:00Z',
+      losses: WORSE.losses,
+    };
+    page({ scheduled, lastVersion: 4 });
+    expect(screen.getByRole('heading', { name: 'A change starts on 26 Feb 2027' })).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+    press('Cancel this change');
+    expect(commands()).toEqual([]);
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel this change' }));
+    await waitFor(() =>
+      expect(commands()).toEqual([['POST', 'loyalty/admin/program/cancel', { version: 4 }]]),
+    );
+    expect(await screen.findByRole('tab', { name: 'Earning' })).toBeTruthy();
+  });
+
+  it('offers to load again when another admin published meanwhile', async () => {
+    reply.command = () => no(409, 'loyalty.program-changed');
+    reply.program = { ...PROGRAM, lastVersion: 9, current: { ...VERSION, version: 9 } };
+    page();
+    type('Gold, Any amount', '2.5');
+    press('Review and publish');
+    await publish();
+    fireEvent.click(await dialog().findByRole('button', { name: 'Load again' }));
+    expect(await screen.findByText(/^Version 9, since/)).toBeTruthy();
+  });
+
+  it('names the points without a new version', async () => {
+    reply.command = () => ok({ version: 2, name: 'Star points' });
+    page();
+    press('Change the name');
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Star points' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByText('Star points')).toBeTruthy();
+    expect(commands()).toEqual([
+      ['PUT', 'loyalty/admin/program/name', { name: 'Star points', expectedVersion: 1 }],
+    ]);
+  });
+
+  it('lets a viewer read the program and its history, and change nothing', async () => {
+    page({}, false);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change the name' })).toBeNull();
+    expect(screen.getByText('No plan 1 · Gold 2')).toBeTruthy();
+    press('History');
+    expect(await screen.findByText(/by an admin who left$/)).toBeTruthy();
+    expect(call.mock.calls.some(([, path]) => path.endsWith('/preview'))).toBe(false);
+  });
+});

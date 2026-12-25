@@ -358,6 +358,12 @@
     "settings.danger"
   ],
   "(shell)/wallet/credits": ["wallet"],
+  "(shell)/points-program": [
+    "points-program",
+    "promotions.unavailable",
+    "settings.bar",
+    "settings.leave"
+  ],
   "(shell)/content/sliders": [
     "attributes.select",
     "content.campaign-dates",

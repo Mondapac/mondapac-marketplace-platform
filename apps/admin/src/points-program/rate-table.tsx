@@ -1,0 +1,217 @@
+'use client';
+
+import { Button, Card, CARD_TABLE, IconButton, Switch, TextField, useConfirm } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
+import { MoneyField } from '../wallet/money-field.tsx';
+import { MAX_RANGES, nextKey, type RangeForm } from './program-form.ts';
+import type { PlanColumn, ProgramPreview } from './types.ts';
+import type { ProgramWords } from './words.tsx';
+
+/**
+ * The points of A$1 of goods: a column for each plan, a row for each order amount. A range that is
+ * off changes nothing; an empty plan cell has the rate of buyers without a plan.
+ */
+export function RateTable({
+  ranges,
+  plans,
+  currency,
+  cost,
+  words,
+  errorOf,
+  onChange,
+  onTouched,
+}: {
+  readonly ranges: readonly RangeForm[];
+  readonly plans: readonly PlanColumn[];
+  readonly currency: string;
+  /** What the points of 100 cost, by the same order of the ranges that are on. */
+  readonly cost: ProgramPreview['cost'];
+  readonly words: ProgramWords;
+  readonly errorOf: (path: string) => string | undefined;
+  readonly onChange: (ranges: readonly RangeForm[], ...paths: string[]) => void;
+  readonly onTouched: (path: string) => void;
+}) {
+  const t = useTranslations('points-program.earning');
+  const confirm = useConfirm();
+  // Two clubs can have a plan of the same name.
+  const twice = (plan: PlanColumn) => plans.some((one) => one !== plan && one.name === plan.name);
+  const columns = [
+    { id: null, name: words.planName(null) },
+    ...plans.map((plan) => ({
+      id: plan.id,
+      name: twice(plan) ? `${plan.name} (${plan.programName})` : plan.name,
+    })),
+  ];
+  const change = (index: number, patch: Partial<RangeForm>, ...fields: string[]) =>
+    onChange(
+      ranges.map((one, at) => (at === index ? { ...one, ...patch } : one)),
+      ...fields.map((field) => `rates.${index}.${field}`),
+    );
+  const costRow = (index: number) =>
+    ranges[index]?.on === false
+      ? undefined
+      : cost?.rows[ranges.slice(0, index).filter((one, at) => at === 0 || one.on).length];
+  const nameOf = (range: RangeForm, index: number) =>
+    index === 0
+      ? words.range('0')
+      : range.from.trim() === ''
+        ? t('new-range')
+        : t('range', { amount: `${range.from} ${currency}` });
+
+  return (
+    <Card title={t('rates')}>
+      <p className="text-sm text-fg-muted">{t('rates-help', { unit: words.major(1) })}</p>
+      <div className="overflow-x-auto max-lg:-mx-1 max-lg:px-1">
+        <table className={CARD_TABLE.table}>
+          <caption className="sr-only">{t('rates')}</caption>
+          <thead className={CARD_TABLE.head}>
+            <tr>
+              <th scope="col" className="px-4 py-3 text-start font-medium">
+                {t('order')}
+              </th>
+              {columns.map(({ id, name }) => (
+                <th key={id ?? ''} scope="col" className="px-4 py-3 text-start font-medium">
+                  {name}
+                </th>
+              ))}
+              <th scope="col" className="px-4 py-3 text-start font-medium">
+                {t('on')}
+              </th>
+              <th scope="col" className="px-4 py-3">
+                <span className="sr-only">{t('actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className={CARD_TABLE.body}>
+            {ranges.map((range, index) => {
+              const name = nameOf(range, index);
+              const costs = costRow(index);
+              return (
+                <tr key={range.key} className={CARD_TABLE.row}>
+                  <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
+                    {index === 0 ? (
+                      <span className="flex min-h-(--mp-size-control) items-center">{name}</span>
+                    ) : (
+                      <div className="w-36">
+                        <MoneyField
+                          label={t('from', { currency })}
+                          hideFieldLabel
+                          value={range.from}
+                          error={errorOf(`rates.${index}.fromMinor`)}
+                          onBlur={() => onTouched(`rates.${index}.fromMinor`)}
+                          onChange={(event) =>
+                            change(index, { from: event.target.value }, 'fromMinor')
+                          }
+                        />
+                      </div>
+                    )}
+                  </th>
+                  {columns.map(({ id, name: plan }) => {
+                    const path = id === null ? 'base' : `plans.${id}`;
+                    const value = id === null ? range.base : (range.plans[id] ?? '');
+                    const price =
+                      costs === undefined
+                        ? undefined
+                        : id === null
+                          ? costs.baseMinor
+                          : (costs.plans[id] ?? costs.baseMinor);
+                    return (
+                      <td key={id ?? ''} data-label={plan} className={CARD_TABLE.labelled}>
+                        <div className="w-28">
+                          <TextField
+                            label={t('cell', { plan, range: name })}
+                            hideFieldLabel
+                            inputMode="decimal"
+                            autoComplete="off"
+                            dir="ltr"
+                            maxLength={5}
+                            value={value}
+                            placeholder={id === null ? undefined : range.base}
+                            help={
+                              price === undefined
+                                ? undefined
+                                : t('cell-cost', {
+                                    amount: words.money(price),
+                                    of: words.major(100),
+                                  })
+                            }
+                            error={errorOf(`rates.${index}.${path}`)}
+                            onBlur={() => onTouched(`rates.${index}.${path}`)}
+                            onChange={(event) =>
+                              change(
+                                index,
+                                id === null
+                                  ? { base: event.target.value }
+                                  : { plans: { ...range.plans, [id]: event.target.value } },
+                                path,
+                              )
+                            }
+                          />
+                        </div>
+                      </td>
+                    );
+                  })}
+                  <td data-label={t('on')} className={CARD_TABLE.labelled}>
+                    <span className="flex min-h-(--mp-size-control) items-center">
+                      {index === 0 ? (
+                        <span className="text-fg-muted">{t('always')}</span>
+                      ) : (
+                        <Switch
+                          checked={range.on}
+                          aria-label={t('switch', { range: name })}
+                          onCheckedChange={(on) => change(index, { on }, 'on')}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td className={CARD_TABLE.corner}>
+                    {index === 0 ? null : (
+                      <IconButton
+                        icon="trash"
+                        label={t('remove', { range: name })}
+                        onClick={() =>
+                          confirm.ask({
+                            title: t('remove-title', { range: name }),
+                            body: t('remove-body'),
+                            confirmLabel: t('remove-yes'),
+                            cancelLabel: t('remove-no'),
+                            onConfirm: () =>
+                              onChange(
+                                ranges.filter((one) => one !== range),
+                                'rates',
+                              ),
+                          })
+                        }
+                      />
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {errorOf('rates') === undefined ? null : (
+        <p role="alert" className="text-sm text-critical-fg">
+          {errorOf('rates')}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">{t('empty-cell', { of: words.major(100) })}</p>
+        <Button
+          variant="secondary"
+          disabled={ranges.length >= MAX_RANGES}
+          onClick={() =>
+            onChange([
+              ...ranges,
+              { key: nextKey(ranges), from: '', on: true, base: '', plans: {}, retired: {} },
+            ])
+          }
+        >
+          {t('add')}
+        </Button>
+      </div>
+      {confirm.dialog}
+    </Card>
+  );
+}

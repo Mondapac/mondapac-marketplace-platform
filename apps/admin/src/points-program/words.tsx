@@ -1,0 +1,134 @@
+'use client';
+
+import { DataList } from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { numberFormat } from '../shared/intl.ts';
+import { decimalsOf, formatMinor } from '../wallet/money.ts';
+import { rateText } from './program-form.ts';
+import type { PlanColumn, ProgramDraft, ProgramLoss, Reward } from './types.ts';
+
+/** The program in words: the same sentences on the page, in the dialog and in the history. */
+export function useProgramWords(plans: readonly PlanColumn[], currency: string) {
+  const t = useTranslations('points-program.words');
+  const locale = useLocale();
+  const money = (minor: string) => formatMinor(minor, currency, locale);
+  /** So many whole units of the currency: "$100.00". */
+  const major = (units: number) => money(`${units}${'0'.repeat(decimalsOf(currency) ?? 2)}`);
+  const count = (value: number | string) => numberFormat(locale, {}).format(BigInt(value));
+  const planName = (id: string | null) =>
+    id === null ? t('no-plan') : (plans.find((one) => one.id === id)?.name ?? t('retired-plan'));
+  const range = (fromMinor: string) =>
+    fromMinor === '0' ? t('any-amount') : t('from', { amount: money(fromMinor) });
+
+  function reward(one: Reward): string {
+    switch (one.kind) {
+      case 'COUPON':
+        return t('coupon', {
+          amount: money(one.amountMinor ?? '0'),
+          least: money(one.minSpendMinor ?? '0'),
+        });
+      case 'FREE_DELIVERY':
+        return one.minSpendMinor === '0' || one.minSpendMinor === undefined
+          ? t('delivery')
+          : t('delivery-over', { least: money(one.minSpendMinor) });
+      case 'STORE_CREDIT':
+        return t('credit', { amount: money(one.amountMinor ?? '0') });
+      case 'PLAN':
+        return t('plan', { count: one.months ?? 1, plan: planName(one.planId ?? null) });
+    }
+  }
+  /** What else holds for it: how long it is good for and how often a buyer may take it. */
+  const terms = (one: Reward): string =>
+    [
+      one.days === undefined ? null : t('days', { count: one.days }),
+      one.kind !== 'PLAN'
+        ? null
+        : one.freeDeliveriesPerMonth == null
+          ? t('deliveries-of-plan')
+          : t('deliveries', { count: one.freeDeliveriesPerMonth }),
+      one.perMonth === null ? null : t('per-month', { count: one.perMonth }),
+      one.perYear === null ? null : t('per-year', { count: one.perYear }),
+      one.perMonth === null && one.perYear === null ? t('no-limit') : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' · ');
+  function loss(one: ProgramLoss, before: readonly Reward[]): string {
+    if (one.kind === 'LIFE') return t('loss.life', { before: one.before, after: one.after });
+    if (one.kind === 'RATE') {
+      return t('loss.rate', {
+        plan: planName(one.planId),
+        range: range(one.fromMinor),
+        before: rateText(one.before),
+        after: rateText(one.after),
+      });
+    }
+    const was = before.find(({ id }) => id === one.rewardId);
+    return t(`loss.${one.change}`, { reward: was === undefined ? t('a-reward') : reward(was) });
+  }
+  return { money, major, count, planName, range, reward, terms, loss };
+}
+export type ProgramWords = ReturnType<typeof useProgramWords>;
+
+/** A whole version to read: its rates by order amount, its rewards and the life of points. */
+export function ProgramSummary({
+  terms,
+  words,
+}: {
+  readonly terms: ProgramDraft;
+  readonly words: ProgramWords;
+}) {
+  const t = useTranslations('points-program.words');
+  const rates = terms.rates.filter(({ on }) => on);
+  const rewards = terms.rewards.filter(({ on }) => on);
+  return (
+    <DataList
+      missing={t('none')}
+      variant="stacked"
+      rows={[
+        ...rates.map(({ fromMinor, base, plans }) => ({
+          label: t('rates', { unit: words.major(1), range: words.range(fromMinor) }),
+          value: [
+            t('rate', { plan: words.planName(null), rate: rateText(base) }),
+            ...Object.entries(plans).map(([id, rate]) =>
+              t('rate', { plan: words.planName(id), rate: rateText(rate) }),
+            ),
+          ].join(' · '),
+        })),
+        {
+          label: t('rewards'),
+          value:
+            rewards.length === 0 ? null : (
+              <ul className="flex flex-col gap-1">
+                {rewards.map((one, index) => (
+                  <li key={one.id ?? index}>
+                    {t('reward', { reward: words.reward(one), points: one.points })}
+                  </li>
+                ))}
+              </ul>
+            ),
+        },
+        { label: t('life'), value: t('life-value', { count: terms.expiryMonths }) },
+      ]}
+    />
+  );
+}
+
+/** What a change takes away from buyers. */
+export function LossList({
+  losses,
+  before,
+  words,
+}: {
+  readonly losses: readonly ProgramLoss[];
+  /** The rewards buyers have now. */
+  readonly before: readonly Reward[];
+  readonly words: ProgramWords;
+}) {
+  return (
+    <ul className="flex list-disc flex-col gap-1 ps-5">
+      {losses.map((one, index) => (
+        <li key={index}>{words.loss(one, before)}</li>
+      ))}
+    </ul>
+  );
+}

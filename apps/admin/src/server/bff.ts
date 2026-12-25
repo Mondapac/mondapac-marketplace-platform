@@ -347,6 +347,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals',
     'promotions/admin/referrals/counts',
     'promotions/admin/referrals/export',
+    // The points program: its rates, rewards and name, and its versions (loyalty, marketing plan PR 6.2).
+    'loyalty/admin/program',
+    'loyalty/admin/program/versions',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -555,6 +558,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // The name of the points (loyalty, marketing plan PR 6.2).
+    'loyalty/admin/program/name',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
@@ -702,6 +707,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referral-program/preview',
     'promotions/admin/referral-program/publish',
     'promotions/admin/referral-program/turn-off',
+    // The next version of the points program: its check, publishing it and taking back one that waits
+    // to start (both ask a fresh two-step code; marketing plan PR 6.2).
+    'loyalty/admin/program/preview',
+    'loyalty/admin/program/publish',
+    'loyalty/admin/program/cancel',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
@@ -2413,6 +2423,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   // The same for the buyer referrals; the versions of the reward go by page.
   'promotions/admin/referral-program/versions': ['before'],
+  'loyalty/admin/program/versions': ['before'],
   'promotions/admin/referrals': [
     'view',
     'q',
@@ -3549,6 +3560,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: EXPORT_IDS,
   },
   'promotions/admin/referral-program/versions': { before: /^[1-9][0-9]{0,8}$/ },
+  'loyalty/admin/program/versions': { before: /^[1-9][0-9]{0,8}$/ },
   'promotions/admin/referrals': {
     ...REFERRAL_LIST_SHAPES,
     page: /^([1-9][0-9]?|100)$/,
@@ -5441,6 +5453,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/coupons/list/export',
   // The buyer referrals: the same; and an unknown `before` would answer the newest versions.
   'promotions/admin/referral-program/versions',
+  'loyalty/admin/program/versions',
   'promotions/admin/referrals',
   'promotions/admin/referrals/counts',
   'promotions/admin/referrals/export',
