@@ -51,6 +51,8 @@ import type {
  * request). **Personal data**: the HTTP slice answers it with `Cache-Control: no-store` (8.3),
  * and no part of it may reach a log, an event or an audit row.
  */
+export type { ChangesRequestedView };
+
 export interface MyFileView {
   readonly version: number;
   readonly draftComplete: boolean;

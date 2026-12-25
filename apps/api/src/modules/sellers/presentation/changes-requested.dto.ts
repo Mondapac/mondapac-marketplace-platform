@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { ChangesRequestedView } from '../application/review/changes-requested-view';
+import type { ChangesRequestedView } from '../application/use-cases/my-file-read.use-case';
 import { CHANGE_PARTS, CHANGE_REASONS } from '../domain/changes-request';
 
 export class RequestedChangeBody {
