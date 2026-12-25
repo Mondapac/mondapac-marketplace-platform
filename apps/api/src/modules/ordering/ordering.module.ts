@@ -195,6 +195,8 @@ import { CustomerOrderStatsQuery } from './application/use-cases/customer-order-
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
+import { ComparablePaymentsQuery } from './application/use-cases/comparable-payments.use-case';
+import { CompareOrderContact } from './application/use-cases/compare-order-contact.use-case';
 import {
   CapturedPaymentsQuery,
   type CapturedPaymentsDependencies,
@@ -737,6 +739,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CustomerSellerStatsQuery,
       SellerCustomerOrdersQuery,
       OrderPaymentRefQuery,
+      CompareOrderContact,
+      ComparablePaymentsQuery,
       DeliveredSellerOrderFactsQuery,
       DeliveredPaidGoodsQuery,
       OwnOrderStatuses,
@@ -1137,6 +1141,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveredPaidGoodsQuery,
         CapturedPaymentsQuery,
         OwnOpenOrdersBetween,
+        CompareOrderContact,
+        ComparablePaymentsQuery,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1164,6 +1170,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         paidGoods: DeliveredPaidGoodsQuery,
         captured: CapturedPaymentsQuery,
         openBetween: OwnOpenOrdersBetween,
+        contactComparison: CompareOrderContact,
+        comparable: ComparablePaymentsQuery,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1191,6 +1199,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           paidGoods,
           captured,
           openBetween,
+          contactComparison,
+          comparable,
         ),
     },
     {

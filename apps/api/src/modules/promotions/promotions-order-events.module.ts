@@ -7,11 +7,17 @@ import { QualifyReferralOnDelivery } from './application/use-cases/qualify-refer
 import { ReleaseCancelledRedemptions } from './application/use-cases/release-cancelled-redemptions.use-case';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
+import { PAYMENTS_FACADE, PaymentsModule, type PaymentsFacade } from '../payments';
+import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
 import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { BoundApologyOrders } from './infrastructure/bound-apology-orders';
 import { BoundDeliveredOrderFacts } from './infrastructure/bound-delivered-order-facts';
 import { FacadeApologyOrders } from './infrastructure/facade-apology-orders';
 import { FacadeDeliveredOrderFacts } from './infrastructure/facade-delivered-order-facts';
+import {
+  FacadeReferralSignals,
+  type BoundReferralSignals,
+} from './infrastructure/facade-referral-signals';
 import { PromotionsModule } from './promotions.module';
 import {
   deliveryCreditSubscriptions,
@@ -24,10 +30,11 @@ import { redemptionSubscriptions } from './presentation/subscribers/redemption.s
  * imports `promotions` (checkout prices and redeems discounts, package T2), and the subscriptions
  * need ordering's event definitions: kept out of `PromotionsModule` and the promotions entry
  * point, no file cycle forms. Registered in `BINDING_MODULES` in `modules/index.ts`. It also binds
- * ordering's facade as the reader of a delivered seller order's facts (customers phase 4c).
+ * ordering's facade as the reader of a delivered seller order's facts (customers phase 4c), and
+ * ordering's and payments' comparisons as the check of a friend referral (marketing 3.2).
  */
 @Module({
-  imports: [PromotionsModule, OrderingModule],
+  imports: [PromotionsModule, OrderingModule, PaymentsModule],
   providers: [
     // Phase 3: cashback and the refer-a-friend reward, after `ordering.seller-order-delivered.v1`.
     registerSubscriptionsFrom(
@@ -55,6 +62,8 @@ export class PromotionsOrderEventsModule implements OnModuleInit {
     @Inject(DELIVERED_ORDER_FACTS) private readonly facts: BoundDeliveredOrderFacts,
     @Inject(APOLOGY_ORDERS) private readonly apologyOrders: BoundApologyOrders,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
+    @Inject(REFERRAL_SIGNALS) private readonly signals: BoundReferralSignals,
+    @Inject(PAYMENTS_FACADE) private readonly payments: PaymentsFacade,
   ) {}
 
   /**
@@ -64,5 +73,6 @@ export class PromotionsOrderEventsModule implements OnModuleInit {
   onModuleInit(): void {
     this.facts.bind(new FacadeDeliveredOrderFacts(this.ordering));
     this.apologyOrders.bind(new FacadeApologyOrders(this.ordering));
+    this.signals.bind(new FacadeReferralSignals(this.ordering, this.payments));
   }
 }

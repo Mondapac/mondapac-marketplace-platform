@@ -10,6 +10,7 @@ import type {
   DeliveredPaidGoodsCursor,
   PaidGoodsRefund,
 } from '../domain/paid-goods';
+import type { ContactMatches } from '../domain/contact-match';
 import type { RefundReason } from '../domain/refund';
 
 /** A payment the provider holds on a card, as the webhook receiver reports it. */
@@ -310,6 +311,26 @@ export interface CapturedPaymentsPage {
 
 export type CapturedPaymentsFailure = AccessDenied | { readonly code: 'validation.failed' };
 
+/** An order, and the account whose own paid orders (the newest 20) it is compared with. */
+export interface AccountComparisonRequest {
+  readonly orderId: string;
+  readonly otherAccountId: string;
+}
+
+export type { ContactMatch, ContactMatches } from '../domain/contact-match';
+
+/** Stripe's PaymentIntent ids: the order's, and those of the other account's paid orders. */
+export interface ComparablePayments {
+  readonly order: string | null;
+  readonly otherAccount: readonly string[];
+}
+
+export type AccountComparisonFailure =
+  | AccessDenied
+  /** A bad id, or the order is the other account's own. */
+  | { readonly code: 'validation.failed' }
+  | { readonly code: 'ordering.order-not-found' };
+
 /**
  * What is still open for the calling customer: orders waiting for payment or not yet delivered in
  * every seller order, and refunds still pending. Counts only.
@@ -539,6 +560,21 @@ export interface OrderingFacade {
     context: CallContext,
     request: CapturedPaymentsRequest,
   ): Promise<Result<CapturedPaymentsPage, CapturedPaymentsFailure>>;
+
+  /**
+   * Whether an order's delivery address and phone are those of another account's paid orders (R16:
+   * the check of a friend referral). Rule `system`. The contacts themselves are never answered.
+   */
+  compareOrderContact(
+    context: CallContext,
+    request: AccountComparisonRequest,
+  ): Promise<Result<ContactMatches, AccountComparisonFailure>>;
+
+  /** The payments of the same two sides, for payments' card comparison. Rule `system`; ids only. */
+  comparablePayments(
+    context: CallContext,
+    request: AccountComparisonRequest,
+  ): Promise<Result<ComparablePayments, AccountComparisonFailure>>;
 
   /**
    * The facts of one delivered seller order (rule `system`), for promotions' credits on delivery

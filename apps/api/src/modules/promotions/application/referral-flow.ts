@@ -115,7 +115,8 @@ export async function viewMyReferral(
       refereeRewardMinor: program.refereeRewardMinor!,
       currency: program.currency,
       maxRewarded: program.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
-      pending: await mine('PENDING', now),
+      // A referral a person looks at still shows as pending: the buyer is not told of the check.
+      pending: (await mine('PENDING', now)) + (await mine('HELD')),
       qualified: await mine('QUALIFIED'),
     });
   });
@@ -236,6 +237,8 @@ export async function applyReferralCode(
       refereeAccountId: customer.accountId,
       status: 'PENDING',
       rejectReason: null,
+      holdReasons: null,
+      heldAt: null,
       createdAt: now,
       expiresAt,
       decidedAt: null,

@@ -105,6 +105,7 @@ function toIntentSnapshot(body: unknown): PaymentIntentSnapshot | null {
   if (amountCapturable === null || amountReceived === null) return null;
   const metadata = isObject(body.metadata) ? body.metadata : {};
   const method = body.payment_method;
+  const card = isObject(method) && isObject(method.card) ? method.card : null;
   return {
     id: body.id,
     livemode: body.livemode,
@@ -116,7 +117,9 @@ function toIntentSnapshot(body: unknown): PaymentIntentSnapshot | null {
     metadataMarketId: text(metadata.market_id),
     metadataPaymentFlow: text(metadata.payment_flow),
     paymentMethodType: isObject(method) ? text(method.type) : null,
-    cardBrand: isObject(method) && isObject(method.card) ? text(method.card.brand) : null,
+    cardBrand: card === null ? null : text(card.brand),
+    cardFingerprint: card === null ? null : text(card.fingerprint),
+    cardIsWallet: isObject(card?.wallet),
   };
 }
 

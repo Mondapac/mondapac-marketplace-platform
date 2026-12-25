@@ -17,6 +17,9 @@ export {
 export { DisputeChanged, FeeCharged, TransferChanged } from '../domain/events';
 export type {
   AbandonTransferAnswer,
+  CardComparisonFailure,
+  CardComparisonRequest,
+  CardMatch,
   Dispute,
   DisputeStatus,
   InstructTransferAnswer,

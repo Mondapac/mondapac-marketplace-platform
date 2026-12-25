@@ -90,7 +90,7 @@ import { RecordDeliveryAnchor } from './use-cases/record-delivery-anchor.use-cas
 import { RecordLedger } from './use-cases/record-ledger.use-case';
 import { RecordShipments } from './use-cases/record-shipments.use-case';
 import { SellerDeliverOrder } from './use-cases/seller-deliver-order.use-case';
-import type { OrderState } from '../domain/order';
+import type { OrderState, ShipTo } from '../domain/order';
 import { NO_ORDER_STAGE_COUNTS } from '../domain/fulfilment-stage';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
 import { SellerHealthCountsQuery } from './use-cases/seller-health-counts.use-case';
@@ -105,6 +105,8 @@ import {
   MAX_BULK_DOCUMENTS,
   SellerViewOrderDocuments,
 } from './use-cases/seller-view-order-documents.use-case';
+import { ComparablePaymentsQuery } from './use-cases/comparable-payments.use-case';
+import { CompareOrderContact } from './use-cases/compare-order-contact.use-case';
 import { OrderPaymentRefQuery } from './use-cases/order-payment-ref.use-case';
 import { SellerViewOrder } from './use-cases/seller-view-order.use-case';
 import { ViewOrderDocument } from './use-cases/view-order-document.use-case';
@@ -1069,6 +1071,73 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       });
       expect(denied.ok).toBe(false);
       expect(gateway.captured).toEqual([]);
+    });
+  });
+
+  describe('an order against another account (marketing 3.2)', () => {
+    const REFERRER = id<'Account'>(0xc1);
+    /** A confirmed order of the other account, its address sealed under that account's key. */
+    const theirs = async (n: number, change: Partial<ShipTo>, order: OrderState) => {
+      const opened = await shipToCipher.open(market, order.accountId, order.shipToSealed!);
+      if (!opened.ok) throw new Error('not opened');
+      const sealed = await shipToCipher.seal(market, REFERRER, { ...opened.value, ...change });
+      if (!sealed.ok) throw new Error('not sealed');
+      orders.rows.set(id<'Order'>(n), {
+        ...order,
+        id: id<'Order'>(n),
+        accountId: REFERRER,
+        status: 'confirmed',
+        stripePaymentIntentId: `pi_other_${n}`,
+        shipToSealed: sealed.value,
+      });
+    };
+    const contact = (orderId: string, otherAccountId: string = REFERRER) =>
+      new CompareOrderContact(gate, deps).execute(system, { orderId, otherAccountId });
+
+    it('answers only same, different or unknown, and compares no order that has no address left', async () => {
+      const order = await placed();
+      const unknown = ok({ address: 'unknown', phone: 'unknown' });
+      expect(await contact(order.id)).toEqual(unknown);
+      await theirs(0xe1, { line1: '901 Faraway Lane' }, order);
+      expect(await contact(order.id)).toEqual(ok({ address: 'different', phone: 'same' }));
+      await theirs(0xe2, { phone: '+61499999999' }, order);
+      expect(await contact(order.id)).toEqual(ok({ address: 'same', phone: 'same' }));
+      shipToCipher.destroyed.add(REFERRER);
+      expect(await contact(order.id)).toEqual(unknown);
+      shipToCipher.destroyed.clear();
+      orders.rows.set(order.id, { ...order, shipToSealed: null });
+      expect(await contact(order.id)).toEqual(unknown);
+    });
+
+    it('names the payments of both sides for the card comparison', async () => {
+      const order = await placed();
+      await theirs(0xe1, {}, order);
+      expect(
+        await new ComparablePaymentsQuery(gate, deps).execute(system, {
+          orderId: order.id,
+          otherAccountId: REFERRER,
+        }),
+      ).toEqual(ok({ order: order.stripePaymentIntentId, otherAccount: [`pi_other_${0xe1}`] }));
+    });
+
+    it("refuses an unknown order, a bad id, the order's own account and every caller but the system", async () => {
+      const order = await placed();
+      expect(await contact(id<'Order'>(0xfff))).toEqual(err({ code: 'ordering.order-not-found' }));
+      for (const [one, other] of [
+        ['nope', REFERRER],
+        [order.id, 'nope'],
+        [order.id, order.accountId],
+      ] as const) {
+        expect(await contact(one, other)).toEqual(err({ code: 'validation.failed' }));
+      }
+      for (const type of [CompareOrderContact, ComparablePaymentsQuery]) {
+        expect(
+          await new type(gate, deps).execute(customer, {
+            orderId: order.id,
+            otherAccountId: REFERRER,
+          }),
+        ).toEqual(err({ code: 'access.denied' }));
+      }
     });
   });
 

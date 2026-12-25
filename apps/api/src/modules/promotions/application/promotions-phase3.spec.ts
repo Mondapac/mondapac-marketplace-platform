@@ -2036,40 +2036,65 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         expect(p3.walletCredit.grants).toHaveLength(0);
       });
 
-      it('rejects a referral of the same household or the same payment, and never rewards it', async () => {
-        for (const [verdict, reason, who, n] of [
-          ['same-household', 'SAME_HOUSEHOLD', NEWBIE, 1],
-          ['same-payment', 'SAME_PAYMENT', NEWBIE_2, 2],
-        ] as const) {
-          await applyAs(who);
-          p3.referralSignals.verdict = verdict;
-          expect(await qualify(deliverOrder(n, who, 5000n))).toEqual({
-            ok: true,
-            value: { outcome: 'rejected' },
-          });
-          expect(
-            [...p3.referrals.rows.values()].find((r) => r.refereeAccountId === who),
-          ).toMatchObject({
-            status: 'REJECTED',
-            rejectReason: reason,
-          });
-        }
+      const clear = { address: 'different', phone: 'different', card: 'different' } as const;
+      const nothing = { address: 'unknown', phone: 'unknown', card: 'unknown' } as const;
+
+      it('refuses a referral paid with the referrer own card, whatever else is known', async () => {
+        await applyAs(NEWBIE);
+        p3.referralSignals.matches = { ...nothing, card: 'same' };
+        expect(await qualify(deliverOrder(1, NEWBIE, 5000n))).toEqual({
+          ok: true,
+          value: { outcome: 'rejected' },
+        });
+        expect([...p3.referrals.rows.values()][0]).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'SAME_PAYMENT',
+        });
         expect(credits()).toHaveLength(0);
       });
 
-      it('keeps the referral pending when the abuse check cannot tell (fail closed)', async () => {
-        await applyAs(NEWBIE);
-        p3.referralSignals.verdict = 'unknown';
-        expect(await qualify(deliverOrder(1, NEWBIE, 5000n))).toEqual({
-          ok: true,
-          value: { outcome: 'pending' },
-        });
-        expect(credits()).toHaveLength(0);
-        expect([...p3.referrals.rows.values()][0]!.status).toBe('PENDING');
-        p3.referralSignals.verdict = 'clear';
-        expect((await qualify(deliverOrder(2, NEWBIE, 5000n))).ok).toBe(true);
-        expect(credits()).toHaveLength(2);
-      });
+      it.each([
+        ['one address', { ...clear, address: 'same' }, ['SAME_ADDRESS']],
+        ['one phone', { ...clear, phone: 'same' }, ['SAME_PHONE']],
+        ['nothing known', nothing, ['ADDRESS_UNKNOWN', 'PHONE_UNKNOWN', 'CARD_UNKNOWN']],
+      ] as const)(
+        'holds a referral for a person on %s: no credit, no expiry, pending to the referrer',
+        async (_name, matches, reasons) => {
+          await applyAs(NEWBIE);
+          p3.referralSignals.matches = matches;
+          const order = deliverOrder(1, NEWBIE, 5000n);
+          const answer = await qualify(order);
+          const row = () => [...p3.referrals.rows.values()][0]!;
+          if (!confirmed) {
+            // A test-mode run decides nothing.
+            expect(answer).toEqual({ ok: true, value: { outcome: 'pending' } });
+            expect(row().status).toBe('PENDING');
+            return;
+          }
+          expect(answer).toEqual({ ok: true, value: { outcome: 'held' } });
+          expect(row()).toMatchObject({
+            status: 'HELD',
+            holdReasons: reasons,
+            decidedAt: null,
+            qualifyingSellerOrderId: order.sellerOrderId,
+          });
+          // Neither a later order nor the end of the window decides it: only a person does.
+          p3.referralSignals.matches = clear;
+          clock.advance(
+            Temporal.Duration.from({ hours: 24 * (rules.referral!.qualifyWithinDays + 1) }),
+          );
+          expect(await qualify(deliverOrder(2, NEWBIE, 5000n))).toEqual({
+            ok: true,
+            value: { outcome: 'nothing' },
+          });
+          expect(row().status).toBe('HELD');
+          expect(credits()).toHaveLength(0);
+          expect(await make(ViewMyReferral).execute(customerOf(REFERRER), {})).toMatchObject({
+            ok: true,
+            value: { pending: 1, qualified: 0 },
+          });
+        },
+      );
 
       it('expires a referral whose order is delivered after the window', async () => {
         await applyAs(NEWBIE);

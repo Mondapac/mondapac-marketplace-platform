@@ -107,7 +107,7 @@ import { FacadeWalletCredit } from './facade-wallet-credit';
 import { PrismaCreditRepository } from './prisma-credit.repository';
 import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
-import { UnknownReferralSignals } from './unknown-customer-facts';
+import { BoundReferralSignals } from './facade-referral-signals';
 import { BoundDeliveredOrderFacts } from './bound-delivered-order-facts';
 import { FacadeSellerCashbackLedger } from './facade-seller-cashback-ledger';
 import { FacadePayoutAnchors } from './facade-payout-anchors';
@@ -332,7 +332,7 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   // Bound to ordering's facade by `PromotionsOrderEventsModule` (ordering imports promotions).
   { provide: DELIVERED_ORDER_FACTS, useFactory: () => new BoundDeliveredOrderFacts() },
-  { provide: REFERRAL_SIGNALS, useFactory: (): ReferralSignals => new UnknownReferralSignals() },
+  { provide: REFERRAL_SIGNALS, useFactory: (): ReferralSignals => new BoundReferralSignals() },
   {
     provide: SELLER_CASHBACK_LEDGER,
     inject: [COMMISSION_PAYOUTS_FACADE],

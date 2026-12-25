@@ -5,7 +5,12 @@ import type {
   ReferralCodeRecord,
   ReferralRepository,
 } from '../application/ports/credit.repository';
-import type { ReferralRecord, ReferralRejectReason, ReferralStatus } from '../domain/credit';
+import type {
+  ReferralHoldReason,
+  ReferralRecord,
+  ReferralRejectReason,
+  ReferralStatus,
+} from '../domain/credit';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const fromDate = (date: Date): Temporal.Instant =>
@@ -18,6 +23,8 @@ interface Row {
   readonly refereeAccountId: string;
   readonly status: string;
   readonly rejectReason: string | null;
+  readonly holdReasons: readonly string[];
+  readonly heldAt: Date | null;
   readonly createdAt: Date;
   readonly expiresAt: Date;
   readonly decidedAt: Date | null;
@@ -32,6 +39,8 @@ const toRecord = (row: Row): ReferralRecord => ({
   refereeAccountId: row.refereeAccountId as Id<'Account'>,
   status: row.status as ReferralStatus,
   rejectReason: row.rejectReason as ReferralRejectReason | null,
+  holdReasons: row.heldAt === null ? null : (row.holdReasons as ReferralHoldReason[]),
+  heldAt: row.heldAt === null ? null : fromDate(row.heldAt),
   createdAt: fromDate(row.createdAt),
   expiresAt: fromDate(row.expiresAt),
   decidedAt: row.decidedAt === null ? null : fromDate(row.decidedAt),
@@ -164,6 +173,12 @@ export class PrismaReferralRepository implements ReferralRepository {
           readonly orderId: Id<'Order'>;
           readonly sellerOrderId: Id<'SellerOrder'>;
         }
+      | {
+          readonly status: 'HELD';
+          readonly orderId: Id<'Order'>;
+          readonly sellerOrderId: Id<'SellerOrder'>;
+          readonly reasons: readonly ReferralHoldReason[];
+        }
       | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
       | { readonly status: 'EXPIRED' },
     at: Temporal.Instant,
@@ -172,8 +187,10 @@ export class PrismaReferralRepository implements ReferralRepository {
       where: { marketId: market.marketId, id, status: 'PENDING' },
       data: {
         status: decision.status,
-        decidedAt: toDate(at),
-        ...(decision.status === 'QUALIFIED'
+        ...(decision.status === 'HELD'
+          ? { heldAt: toDate(at), holdReasons: [...decision.reasons] }
+          : { decidedAt: toDate(at) }),
+        ...(decision.status === 'QUALIFIED' || decision.status === 'HELD'
           ? {
               qualifyingOrderId: decision.orderId,
               qualifyingSellerOrderId: decision.sellerOrderId,
