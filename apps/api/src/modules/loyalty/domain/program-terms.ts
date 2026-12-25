@@ -1,6 +1,7 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { Reward } from './rewards';
 
-// The published rates of the points program (marketing plan section 10). A rate is hundredths of a
+// The published terms of the points program (marketing plan section 10). A rate is hundredths of a
 // point per major unit of the Market's currency: 150 is 1.5 points.
 
 export const MAX_RATE = 1000;
@@ -21,6 +22,24 @@ export interface ProgramTerms {
   readonly currency: string;
   readonly effectiveFrom: Temporal.Instant;
   readonly rows: readonly RateRow[];
+}
+
+/** What buyers are promised: how points are earned, what they buy and how long they stay. */
+export interface ProgramPromise<R = Reward> {
+  readonly rows: readonly RateRow[];
+  readonly rewards: readonly R[];
+  /** Points end after this many months without a purchase. */
+  readonly expiryMonths: number;
+}
+
+/** One published version, whole. Only `cancelledAt` can still come, once, before it starts. */
+export interface ProgramVersion extends ProgramTerms, ProgramPromise {
+  readonly rows: readonly RateRow[];
+  /** It takes something away from buyers, so it was published with the notice time (R20). */
+  readonly worse: boolean;
+  readonly publishedAt: Temporal.Instant;
+  readonly publishedBy: Id<'Account'>;
+  readonly cancelledAt: Temporal.Instant | null;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -64,3 +83,13 @@ export function rateFor(
   if (row === undefined) return 0;
   return (planId === null ? undefined : row.plans.get(planId)) ?? row.base;
 }
+
+/** The rows as they are stored, and as {@link parseRateRows} reads them. */
+export const rateRowsJson = (rows: readonly RateRow[]) => ({
+  rows: rows.map(({ fromMinor, on, base, plans }) => ({
+    fromMinor: Number(fromMinor),
+    on,
+    base,
+    plans: Object.fromEntries(plans),
+  })),
+});

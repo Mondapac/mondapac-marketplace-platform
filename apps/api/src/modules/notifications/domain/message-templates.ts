@@ -38,7 +38,8 @@ export type TemplateId =
   | 'win-back'
   | 'offer-queue-backlog-alert'
   | 'seo-indexing-changed'
-  | 'campaign-push-sample';
+  | 'campaign-push-sample'
+  | 'points-change';
 
 /**
  * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
@@ -79,7 +80,47 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'offer-queue-backlog-alert': 'account',
   'seo-indexing-changed': 'account',
   'campaign-push-sample': 'account',
+  'points-change': 'account',
 };
+
+/** Mails to buyers whose family alone does not say so: their texts are translated too. */
+export const BUYER_ACCOUNT_TEMPLATES: readonly TemplateId[] = ['points-change'];
+
+/**
+ * The rows of the `points-change` mail (marketing plan R20), one for each thing that gets worse. Keyed
+ * `notifications.points-change.<row>` for the translators; `points-change-mail.ts` picks and fills them.
+ */
+export const POINTS_CHANGE_ROWS = {
+  everyone: 'All buyers',
+  except: 'All buyers except {plans}',
+  'older-plan': 'An older plan',
+  'older-plans': 'older plans',
+  below: '{who}, orders under {to}',
+  from: '{who}, orders of {from} or more',
+  between: '{who}, orders of {from} or more and under {to}',
+  rate: '{who}: {after} points for every {unit} instead of {before}',
+  'rate-one': '{who}: 1 point for every {unit} instead of {before}',
+  coupon: '{amount} off',
+  'coupon-over': '{amount} off over {least}',
+  delivery: 'Free delivery',
+  'delivery-over': 'Free delivery over {least}',
+  credit: '{amount} of store credit',
+  plan: '{months} months of {plan}',
+  'plan-one': '1 month of {plan}',
+  removed: '{reward}: no longer offered',
+  dearer: '{reward}: {after} points instead of {before}',
+  becomes: '{after} instead of {before}',
+  days: '{reward}: use it within {after} days instead of {before}',
+  month: '{reward}: at most {after} times a month',
+  'month-one': '{reward}: at most once a month',
+  year: '{reward}: at most {after} times a year',
+  'year-one': '{reward}: at most once a year',
+  deliveries: '{reward}: free deliveries a month: {after}',
+  'deliveries-plan': '{reward}: free deliveries as in the plan',
+  life: 'Points end after {after} months without a purchase instead of {before}',
+  'life-one': 'Points end after 1 month without a purchase instead of {before}',
+} as const satisfies Readonly<Record<string, string>>;
+export type PointsChangeRow = keyof typeof POINTS_CHANGE_ROWS;
 
 export interface TemplateText {
   /** Absent for a channel without a subject. */
@@ -696,6 +737,26 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'Open the page: {pageUrl}',
         '',
         'You get this email because you asked for a test of a campaign notification. No customer got it.',
+        '',
+      ),
+    },
+  },
+  // Marketing plan R20: a change of the points program that takes something away from buyers, told
+  // before it starts (owner's text, 25 December 2026). `rows` says only what gets worse.
+  'points-change': {
+    en: {
+      subject: 'Your {name} points will change',
+      body: lines(
+        'Your {name} points will change',
+        '',
+        'Some rules of {name} change on {day}. This is what changes for you:',
+        '',
+        '{rows}',
+        '',
+        'Until then nothing changes. You can use your points as before.',
+        '',
+        'See your points (you will be asked to sign in):',
+        '{pointsUrl}',
         '',
       ),
     },

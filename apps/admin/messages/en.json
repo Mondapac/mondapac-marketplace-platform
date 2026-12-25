@@ -205,6 +205,7 @@
     "promotions": "Promotions",
     "coupons": "Coupons",
     "buyer-referral": "Buyer referral",
+    "points-program": "Points program",
     "campaigns": "Campaigns",
     "automatic-emails": "Automatic emails"
   },
@@ -16403,6 +16404,11 @@
           "approve": "approve platform promotion funding"
         }
       },
+      "loyalty": {
+        "program": {
+          "publish": "change the points program"
+        }
+      },
       "marketing": {
         "campaign-budget": {
           "approve": "plan a campaign with this budget"
@@ -24716,19 +24722,33 @@
   },
   "languages": {
     "title": "Languages",
-    "section": "Buyer languages",
+    "section": "Languages of this Market",
     "permission-view": "Languages: view",
     "unavailable": "The languages could not be loaded. Try again later.",
     "only-default": "Only English is published. Add a language to start translating.",
     "default": "Default",
-    "coverage-later": "Not available yet",
+    "direction": {
+      "ltr": "Left to right",
+      "rtl": "Right to left"
+    },
+    "surface": {
+      "label": "Where",
+      "site": "Website and emails",
+      "seller-panel": "Seller panel",
+      "admin-panel": "Admin panel"
+    },
+    "surfaces-failed": "The state of each language could not be loaded.",
+    "surfaces-unknown": "Not known",
+    "checks-left": "{count, plural, one {# check left} other {# checks left}}",
+    "ready": "Ready to publish",
+    "waiting-preview": "Waiting for preview",
+    "open": "Open",
+    "cell-context": ": {name}, {surface}",
+    "not-on-panels": "Not available in the panels yet",
     "col": {
       "language": "Language",
-      "direction": "Direction",
-      "status": "Status",
-      "coverage": "Coverage"
+      "direction": "Direction"
     },
-    "coverage-value": "{percent}% of {total, number} texts reviewed",
     "state": {
       "draft": "Draft",
       "published": "Published",
@@ -24737,7 +24757,7 @@
     "add": {
       "button": "Add language",
       "title": "Add a language",
-      "body": "The language is added as a Draft. Buyers cannot see it until it is published.",
+      "body": "The language is added as a Draft on the website and in both panels. Nobody can choose it until it is published there.",
       "language": "Language",
       "choose": "Choose a language",
       "search": "Search languages",
@@ -24785,7 +24805,7 @@
     "remove": {
       "item": "Remove draft",
       "title": "Remove {name}?",
-      "body": "The Draft is removed from this Market. Its history stays. You can add the language again later.",
+      "body": "The Draft is removed from this Market. Its history stays. You can add the language again later. A language that a panel shows, or has shown, cannot be removed.",
       "confirm": "Remove draft",
       "cancel": "Cancel",
       "done": "Draft removed."
@@ -24794,6 +24814,7 @@
       "invalid": "The request was refused. Reload the page and try again.",
       "conflict": "Someone changed this language. Reload to see the latest.",
       "state": "This is not possible in the language's current state. Reload the page.",
+      "remove-refused": "This language is, or was, published on the website or in a panel, so it cannot be removed.",
       "not-found": "This language is no longer in the Market. Reload the page.",
       "throttled": "Too many attempts. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",
@@ -24804,6 +24825,9 @@
       "gate-not-ready": "Some checks are not done yet. Reload the page to see which.",
       "native-reviewer": "You signed the native review of this language, so someone else must publish it.",
       "native-review-done": "The native review is already signed.",
+      "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
+      "scope-not-found": "This person has no limit any more. Reload the page.",
+      "scope-conflict": "Someone changed this just now. Close this window and check the list.",
       "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
       "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
       "file-type": "The file must be a PDF.",
@@ -24886,6 +24910,72 @@
       "confirm": "Add sign-off",
       "cancel": "Cancel",
       "done": "Sign-off added."
+    },
+    "panel": {
+      "no-preview-title": "Do not publish this yet",
+      "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "checks": {
+        "panel-texts": "All texts reviewed",
+        "sensitive-texts": "Sensitive texts approved by a second person",
+        "pages-seen": "Pages seen in this language"
+      },
+      "help": {
+        "panel-texts": "In Translations, set the filter Where to {panel}.",
+        "sensitive-texts": "Texts about money, certificates, seller declarations and deleting.",
+        "pages-seen": "Someone opened the main pages of the {panel} and they read and look right."
+      },
+      "seen-on": "Seen on {date}",
+      "take-back": "Take back",
+      "taken-back": "Taken back.",
+      "confirm-seen": "I saw the pages",
+      "seen-title": "{name} in the {panel}: pages seen?",
+      "seen-body": "Confirm that you opened the main pages of the {panel} in {name}, on a computer and on a phone, and that they read and look right.",
+      "seen-done": "Pages marked as seen.",
+      "publish-title": "Publish {name} in the {panel}?",
+      "publish-body": "Users of the {panel} can choose this language in their profile. A text without a reviewed translation shows in English. The website and the other panel do not change.",
+      "turn-off-title": "Turn off {name} in the {panel}?",
+      "turn-off-body": "Users of the {panel} who chose this language will see English. Their choice and the translations are kept. The pages must be seen again before the next publish. The website and the other panel do not change.",
+      "turn-off-reason-help": "Shown in the history. Up to 500 characters."
+    },
+    "translators": {
+      "title": "Translators",
+      "body": "Limit a person to some languages and places. A limit gives no permission: the person also needs a role that can edit translations. Without a limit, only people who manage languages can translate.",
+      "empty": "Nobody is limited yet.",
+      "unavailable": "The translators could not be loaded.",
+      "retry": "Try again",
+      "col": {
+        "person": "Person",
+        "languages": "Languages",
+        "places": "Where",
+        "actions": "Actions"
+      },
+      "unknown-person": "Account ending in {id}",
+      "disabled-person": "Account turned off",
+      "own": "You",
+      "actions-for": "Actions for {name}",
+      "add": "Add translator",
+      "change": "Change",
+      "remove": "Remove limit",
+      "people-unknown": "To add a translator, you must be able to see the admin accounts. If you can, reload the page.",
+      "no-languages": "Add a language first.",
+      "add-title": "Add a translator",
+      "change-title": "What {name} may translate",
+      "dialog-body": "The person sees and changes only the texts of these languages, in these places.",
+      "choose-person": "Choose a person",
+      "search-people": "Search by name or email",
+      "no-people": "Nobody matches.",
+      "nobody-left": "Every other active admin account already has a limit.",
+      "not-in-market": "{code} (no longer in this Market)",
+      "needs-all": "Choose a person, a language and a place.",
+      "needs-both": "Choose at least one language and one place.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Translator saved.",
+      "removed": "Limit removed.",
+      "remove-title": "Remove the limit of {name}?",
+      "remove-translator": "If this person only translates: they can no longer see or change any translation until you add them again.",
+      "remove-manager": "If this person manages languages: they are no longer limited and can translate every language, everywhere.",
+      "remove-kept": "Their saved translations stay. Their role does not change."
     }
   },
   "ai-gateway": {
@@ -30816,18 +30906,21 @@
       },
       "settings-languages": {
         "title": "Languages",
-        "about": "The languages buyers can choose for this Market. Only English is published until a language passes its checks.",
+        "about": "The languages of this Market, and where each one is published: on the website and in its emails, in the seller panel and in the admin panel. Only English is published until a language passes its checks there.",
         "good": [
-          "Adding a language creates a Draft that buyers cannot see.",
+          "Adding a language creates a Draft that nobody can choose yet.",
+          "Each place has its own checks, and is published and turned off on its own.",
+          "Under Translators you limit a person to some languages and places.",
           "Each change is kept in the history and the audit log."
         ],
         "related": []
       },
       "settings-languages-language": {
         "title": "Language",
-        "about": "The state of one buyer language, what is left before it can be published, and its history.",
+        "about": "The state of one language in each place, what is left before it can be published there, and its history.",
         "good": [
           "Publishing needs every check done and a fresh two-step code.",
+          "Turning a language off in one place leaves the others as they are.",
           "A Draft that was never published can be removed."
         ],
         "related": []
@@ -31331,6 +31424,24 @@
           {
             "label": "Promotions",
             "href": "/promotions"
+          }
+        ]
+      },
+      "points-program": {
+        "title": "Points program",
+        "about": "Buyers earn points when they buy, and turn them into rewards. Here you decide how many points each plan earns, what the points buy and what they are called.",
+        "good": [
+          "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
+          "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
+          "Rates, rewards and how long points last are published together as one version, with a two-step code.",
+          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "Only one change can wait at a time. You can cancel it until it starts.",
+          "The cost check shows what the points give back of a purchase, before you publish."
+        ],
+        "related": [
+          {
+            "label": "Coupons",
+            "href": "/coupons"
           }
         ]
       },
@@ -37157,6 +37268,273 @@
       }
     },
     "last-check": "Last check: {found, select, none {nothing found} other {{found}}}"
+  },
+  "points-program": {
+    "title": "Points program",
+    "no-access": "You do not have access to the points program.",
+    "unavailable": "The points program can’t be loaded right now. Try again in a minute.",
+    "tabs": "Points program sections",
+    "tab": {
+      "earning": "Earning",
+      "rewards": "Rewards"
+    },
+    "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
+    "reload": "Load again",
+    "review": "Review and publish",
+    "first-summary": "Not published yet",
+    "applies": "A better change can start at once. One that takes something away from buyers starts 60 days or more later.",
+    "applies-better": "A better change can start at once. You cannot take anything away from buyers yet: the email that tells them is not ready.",
+    "off": "The program is off in this Market, so buyers earn nothing yet.",
+    "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
+    "may-publish": "You can already publish rates and rewards.",
+    "status": {
+      "title": "Program",
+      "never": "Nothing is published yet.",
+      "version": "Version {version}, since {when}",
+      "now": "In force now"
+    },
+    "name": {
+      "title": "Name of the points",
+      "missing": "No name yet",
+      "help": "Buyers see this name everywhere. A new name counts at once.",
+      "set": "Set the name",
+      "change": "Change the name",
+      "cancel": "Cancel",
+      "save": "Save name",
+      "label": "Name",
+      "label-help": "Up to 30 letters, digits and spaces.",
+      "wrong": "Use 1 to 30 letters, digits, spaces and ’ & . - only.",
+      "done": "The points are now called {name}"
+    },
+    "earning": {
+      "rates": "Points for purchases",
+      "rates-help": "Points for every {unit} of goods, after discounts. Delivery and what is paid with store credit earn nothing. The rate of a range counts for the whole order.",
+      "order": "Order amount",
+      "on": "On",
+      "actions": "Actions",
+      "always": "Always on",
+      "from": "Orders from ({currency})",
+      "from-prefix": "From",
+      "range": "From {amount}",
+      "new-range": "New range",
+      "cell": "{plan}, {range}",
+      "cell-cost": "{amount} per {of}",
+      "switch": "{range} is on",
+      "empty-cell": "An empty plan has the rate of buyers without a plan. Under each rate: the most that {of} of goods costs you.",
+      "add": "Add an amount range",
+      "remove": "Remove {range}",
+      "remove-title": "Remove {range}?",
+      "remove-body": "Its orders get the rate of the row above. Nothing changes for buyers until you publish.",
+      "remove-yes": "Remove range",
+      "remove-no": "Keep it"
+    },
+    "try": {
+      "title": "Try an order",
+      "amount": "Goods ({currency})",
+      "amount-help": "After discounts, without delivery.",
+      "amount-wrong": "Enter an amount like {example}.",
+      "plan": "Buyer’s plan",
+      "none": "Shows the points once every field is right.",
+      "points": "{points} points",
+      "points-worth": "{points} points, worth up to {worth}"
+    },
+    "life": {
+      "title": "How long points last",
+      "label": "Months without a purchase",
+      "help": "Points end when a buyer orders nothing for this long. Every new order starts the time again."
+    },
+    "cost": {
+      "title": "Cost check",
+      "loading": "Working out the cost",
+      "failed": "The cost could not be worked out.",
+      "none": "Shows the cost once every field is right.",
+      "none-tab": "Shows the cost once the mistakes in {tab} are fixed.",
+      "no-money": "Add a reward that gives money, a coupon or store credit, to see what the points cost.",
+      "share-one": "The points give back {percent}% of a purchase at most.",
+      "share": "The points give back {low}% to {high}% of a purchase at most, by plan and amount.",
+      "month": "Goods for {sales} were paid in the last 30 days. Points for those would cost {low} to {high} at most.",
+      "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it."
+    },
+    "rewards": {
+      "title": "What buyers get for points",
+      "help": "The most money a point can give decides what the whole program costs.",
+      "empty": "No rewards yet",
+      "empty-body": "Add what buyers can turn their points into.",
+      "add": "Add a reward",
+      "reward": "Reward",
+      "points": "Points",
+      "limits": "Limits",
+      "on": "On",
+      "actions": "Actions",
+      "switch": "{reward} is on",
+      "edit": "Edit {reward}",
+      "remove": "Remove {reward}",
+      "remove-title": "Remove {reward}?",
+      "remove-draft": "Buyers do not have this reward now, so they do not notice.",
+      "remove-body": "This takes something away from buyers, so it can only start 60 days or more after you publish it.",
+      "remove-refused": "Buyers have this reward now, so you cannot publish without it yet: the email that tells them is not ready.",
+      "remove-yes": "Remove reward",
+      "remove-no": "Keep it"
+    },
+    "reward": {
+      "title-new": "Add a reward",
+      "title-edit": "Edit reward",
+      "add": "Add reward",
+      "done": "Done",
+      "cancel": "Cancel",
+      "kind": "What the buyer gets",
+      "kinds": {
+        "COUPON": "Coupon",
+        "FREE_DELIVERY": "Free delivery",
+        "STORE_CREDIT": "Store credit",
+        "PLAN": "Months of a plan"
+      },
+      "kind-help": {
+        "COUPON": "Money off one order.",
+        "FREE_DELIVERY": "No delivery fee on one order.",
+        "STORE_CREDIT": "Money in the buyer’s wallet, for any order.",
+        "PLAN": "A higher plan for some months. After that the buyer goes back to their own."
+      },
+      "kind-fixed": "A published reward keeps its kind. For another one, add a new reward.",
+      "amount": "Amount ({currency})",
+      "amount-help": "At most {most}.",
+      "least": "Smallest order ({currency})",
+      "least-help": "Leave it empty for any order.",
+      "least-coupon": "At least the amount of the coupon.",
+      "days": "Good for (days)",
+      "days-help": "From the day the buyer takes it, 1 to 365.",
+      "plan": "Plan",
+      "plan-choose": "Choose a plan",
+      "plan-help": "Only published plans.",
+      "plan-fixed": "A published reward keeps its plan.",
+      "months": "Months",
+      "deliveries": "Free deliveries a month",
+      "deliveries-help": "For buyers who got the plan with points. Leave it empty for as many as the plan has.",
+      "points": "Price in points",
+      "points-least": "At least {least}.",
+      "per-month": "Times a month",
+      "per-year": "Times a year",
+      "times-help": "For one buyer. Empty: no limit."
+    },
+    "error": {
+      "value": "Check this value.",
+      "rate": "Enter 0 to 10, like 1.5.",
+      "amount": "Enter an amount like {example}.",
+      "order": "Start higher than the row above.",
+      "life": "Enter a number of months from 1 to 60.",
+      "points": "Enter a number from 1 to 1,000,000.",
+      "days": "Enter a number of days from 1 to 365.",
+      "months": "Enter a number of months from 1 to 12.",
+      "times": "Enter a number from 1 to 100, or leave it empty.",
+      "deliveries": "Enter a number from 0 to 100, or leave it empty.",
+      "choose": "Choose a plan.",
+      "too-few": "This costs too few points. Ask at least {least}.",
+      "below-amount": "The smallest order has to be at least the amount of the coupon.",
+      "unavailable": "This plan is not published now. Switch the reward off or choose another plan.",
+      "reward-too-much": "One reward can give at most {most}.",
+      "return-too-high": "The points would give back more than {percent}% of a purchase. Lower the rates, or raise the points of the money rewards.",
+      "held-points-too-high": "Buyers still hold points from higher rates. With these rewards those points would give back more than {percent}% of what they paid. Raise the points of the money rewards.",
+      "notice": "Buyers must be told 60 days before. Choose a later day.",
+      "too-soon": "Choose a day after today.",
+      "too-far": "Choose a day within 400 days.",
+      "format": "Enter a day."
+    },
+    "publish": {
+      "title": "Publish these rates and rewards?",
+      "cancel": "Cancel",
+      "publish": "Publish",
+      "checking": "Checking the changes",
+      "check-failed": "The changes could not be checked.",
+      "unchanged": "This is the same as what is in force now.",
+      "losses": "This takes something away from buyers",
+      "notice": "Buyers with points get an email first. Until the start they can use their points as before.",
+      "refused": "You cannot publish this yet: the email that tells buyers 60 days before is not ready. Keep these as they are, or make them better.",
+      "start": "Start",
+      "now": "Now",
+      "now-help": "New orders earn with it at once.",
+      "later": "On a later day",
+      "later-help": "Starts at midnight in this Market.",
+      "day": "Start day",
+      "day-help": "Within 400 days.",
+      "day-worse": "{day} or later.",
+      "day-missing": "Choose a day.",
+      "code": "You will be asked for a two-step code.",
+      "done": "The new rates and rewards are in force",
+      "done-later": "Published. It starts on {day}"
+    },
+    "scheduled": {
+      "title": "A change starts on {day}",
+      "losses": "It takes something away from buyers:",
+      "one": "Only one change can wait at a time. To publish something else, cancel this one or wait until it starts.",
+      "cancel": "Cancel this change",
+      "ask": "Cancel the change of {day}?",
+      "ask-body": "What is in force now stays. You can publish another change after this.",
+      "ask-worse": "What is in force now stays. Buyers who were already told about it do not get a second email.",
+      "keep": "Keep it",
+      "done": "The change is cancelled"
+    },
+    "history": {
+      "open": "History",
+      "title": "History of the points program",
+      "close": "Close",
+      "version": "Version {version}",
+      "in-force": "In force",
+      "scheduled": "Waits to start",
+      "cancelled": "Cancelled",
+      "worse": "Takes something away",
+      "published": "Published {when} by {who}",
+      "unknown": "an admin who left",
+      "starts": "Starts {when}",
+      "cancelled-at": "Cancelled {when}, never started",
+      "loading": "Loading the history",
+      "failed": "The history could not be loaded.",
+      "empty": "Nothing is published yet.",
+      "more": "Show older versions"
+    },
+    "words": {
+      "no-plan": "No plan",
+      "retired-plan": "A retired plan",
+      "any-amount": "Any amount",
+      "from": "From {amount}",
+      "coupon": "{amount} off orders of {least} or more",
+      "delivery": "Free delivery",
+      "delivery-over": "Free delivery on orders of {least} or more",
+      "credit": "{amount} store credit",
+      "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
+      "a-reward": "A reward",
+      "days": "{count, plural, one {Good for # day} other {Good for # days}}",
+      "deliveries-of-plan": "Free deliveries as in the plan",
+      "deliveries": "{count, plural, =0 {No free deliveries} one {# free delivery a month} other {# free deliveries a month}}",
+      "per-month": "{count, plural, one {Once a month} other {# times a month}}",
+      "per-year": "{count, plural, one {Once a year} other {# times a year}}",
+      "no-limit": "As often as they like",
+      "loss": {
+        "rate": "{plan}, {range}: {after} points instead of {before}",
+        "life": "Points end after {after} months without a purchase instead of {before}",
+        "removed": "{reward}: no longer offered",
+        "dearer": "{reward}: {after} points instead of {before}",
+        "worse": "{before} becomes {after}"
+      },
+      "none": "None",
+      "rates": "Points for every {unit}, {range}",
+      "rate": "{plan} {rate}",
+      "rewards": "Rewards",
+      "reward": "{reward}: {points, plural, one {# point} other {# points}}",
+      "life": "Points end after",
+      "life-value": "{count, plural, one {# month without a purchase} other {# months without a purchase}}"
+    },
+    "problem": {
+      "network": "The connection failed. Check it and try again.",
+      "unavailable": "The points program can’t be reached right now. Try again in a minute.",
+      "denied": "You do not have access to this.",
+      "check": "Check the marked fields.",
+      "changed": "Another admin changed the program. Load it again to see it. Your changes here will be lost.",
+      "scheduled": "Another change already waits to start. Load again to see it.",
+      "name-missing": "Give the points a name first.",
+      "not-scheduled": "This change does not wait any more. The page shows the newest state.",
+      "notice-off": "You cannot take something away from buyers yet: the email that tells them is not ready.",
+      "generic": "Something went wrong. Nothing was changed."
+    }
   },
   "coupons": {
     "unavailable": "Coupons can't be loaded right now.",

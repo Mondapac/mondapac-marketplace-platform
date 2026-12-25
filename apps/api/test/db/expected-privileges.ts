@@ -2044,6 +2044,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // two shops, link, terms and joining time.
     // Marketing PR 6.1: versions, decisions and entries are append-only; nothing is ever deleted.
     'loyalty.program_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_cancellations': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_names': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.order_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
@@ -2420,6 +2422,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'notifications.seller_first_days': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['first_live_event_id', 'first_live_taken_at', 'reminder_taken_at'],
+    },
+    // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
+    // sent instant are updated; deleted by retention after 500 days.
+    'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },
     // Reviews v2 phase 5b: the count each buyer was last told about their review's helpful votes.
     'notifications.review_helpful_notices': {

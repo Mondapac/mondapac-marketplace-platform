@@ -9,6 +9,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   approvedMail,
@@ -62,6 +63,7 @@ import {
 } from '../src/platform/mail/layout/email-tokens';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
@@ -122,7 +124,10 @@ function notificationSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
   return (Object.keys(TEMPLATE_FAMILY) as TemplateId[])
     .filter(
-      (id) => id !== 'marketing-footer' && !(AUTOMATIC_TEMPLATES as readonly string[]).includes(id),
+      (id) =>
+        id !== 'marketing-footer' &&
+        id !== 'points-change' &&
+        !(AUTOMATIC_TEMPLATES as readonly string[]).includes(id),
     )
     .map((id) => {
       const mail = renderTemplate(id, 'en-AU', NOTIFICATION_VALUES);
@@ -171,6 +176,48 @@ function automaticSamples(): Sample[] {
       marketingTopic: 'offers',
     };
   });
+}
+
+/** The mail about a change of the points program (marketing PR 6.2), with a row of each kind. */
+function pointsChangeSamples(): Sample[] {
+  const reward = {
+    id: 'r' as Id<'LoyaltyReward'>,
+    on: true,
+    points: 500,
+    perMonth: null,
+    perYear: null,
+    benefit: { kind: 'COUPON', amountMinor: 500n, minSpendMinor: 4000n, days: 30 },
+  } as const;
+  const mail = pointsChangeMail({
+    notice: {
+      version: 2,
+      startsAt: Temporal.Instant.from('2027-02-25T13:00:00Z'),
+      timeZone: 'Australia/Sydney',
+      currency: 'AUD',
+      pointsName: 'Mondapoint',
+      changes: [
+        {
+          kind: 'RATE',
+          planId: 'gold',
+          otherPlanIds: [],
+          fromMinor: 0n,
+          belowMinor: null,
+          before: 200,
+          after: 175,
+        },
+        { kind: 'REWARD_WORSE', before: reward, after: { ...reward, points: 600 } },
+        {
+          kind: 'REWARD_REMOVED',
+          reward: { ...reward, benefit: { kind: 'STORE_CREDIT', amountMinor: 500n } },
+        },
+        { kind: 'LIFE', before: 12, after: 9 },
+      ],
+      planNames: new Map([['gold', 'Gold']]),
+    },
+    pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    locale: 'en-AU',
+  });
+  return [{ name: 'notifications-points-change', ...mail }];
 }
 
 function identitySamples(): Sample[] {
@@ -395,6 +442,7 @@ function campaignSamples(): Sample[] {
 const SAMPLES: readonly Sample[] = [
   ...notificationSamples(),
   ...automaticSamples(),
+  ...pointsChangeSamples(),
   ...campaignSamples(),
   ...identitySamples(),
   ...sellerNoticeSamples(),
