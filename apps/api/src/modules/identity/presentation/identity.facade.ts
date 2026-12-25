@@ -5,6 +5,7 @@ import type { ConfirmSellerSecondFactor } from '../application/use-cases/confirm
 import type { ContactEmailOf } from '../application/use-cases/contact-email-of.use-case';
 import type { CustomerLanguageOf } from '../application/use-cases/customer-language-of.use-case';
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
+import type { CustomerPushSessions } from '../application/use-cases/customer-push-sessions.use-case';
 import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
@@ -58,6 +59,7 @@ import type {
   CustomerShortName,
   EndOtherCustomerSessionsFailure,
   IdentityFacade,
+  CustomerPushSession,
   OrderAlertSession,
   IdentityValidationFailed,
   SellerMembershipSummary,
@@ -78,6 +80,7 @@ export interface IdentityFacadeUseCases {
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly orderAlertSessions: OrderAlertSessions;
+  readonly customerPushSessions: CustomerPushSessions;
   readonly ownOwnerEmail: OwnOwnerEmail;
   readonly ownAdminEmail: OwnAdminEmail;
   readonly requireStepUp: RequireStepUp;
@@ -182,6 +185,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   orderAlertSessions(context: CallContext, sessions: readonly OrderAlertSession[]) {
     return this.useCases.orderAlertSessions.execute(context, { sessions });
+  }
+
+  customerPushSessions(context: CallContext, sessions: readonly CustomerPushSession[]) {
+    return this.useCases.customerPushSessions.execute(context, { sessions });
   }
 
   seoIndexingAlertRecipients(

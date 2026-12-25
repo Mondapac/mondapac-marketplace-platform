@@ -29,18 +29,18 @@ import {
   isMore,
   parseAmount,
   sumMinor,
+  timesMinor,
   type AmountParse,
 } from '../wallet/money.ts';
 import { isRefused, problemOf, useCouponCommand, type CouponProblem } from './coupon-commands.ts';
 import { useRewardText } from './coupon-words.tsx';
 import {
-  APOLOGY_NOTE_MAX,
   APOLOGY_REASONS,
+  COUPON_NOTE_MAX,
   COUPON_USES_MAX,
-  type Apology,
   type ApologyOptions,
-  type CouponOptions,
   type CouponPromotion,
+  type GiftOptions,
   type GiveKind,
 } from './types.ts';
 import { useRead, useSearchOptions } from './use-options.ts';
@@ -70,14 +70,15 @@ const SERVER_ERRORS: ReadonlySet<string> = new Set([
   'order.not-found',
   'order.not-paid',
   'amount.too-much',
+  'note.required',
   'ends.past',
   'ends.after-promotion',
 ]);
 
 /**
  * Give one customer a coupon (marketing plan PR 1.4): a gift, or an apology for a paid order. The
- * promotion says what the coupon is good for. An apology names the order, the amount and the reason,
- * and the form says beforehand whether it is within the admin's limits; the server decides. While the
+ * promotion says what the coupon is good for. An apology names the order, the amount and the reason.
+ * The form says beforehand whether the coupon is within the limits; the server decides. While the
  * tax ruling is open only test promotions are offered, and the form says so.
  */
 export function GiveCouponDialog({
@@ -103,6 +104,7 @@ export function GiveCouponDialog({
   const command = useCouponCommand(csrfToken);
   const { pending } = command;
   const [canSubmit, setCanSubmit] = useState(false);
+  const [needsApproval, setNeedsApproval] = useState(false);
 
   return (
     <Dialog
@@ -116,7 +118,7 @@ export function GiveCouponDialog({
             {t('cancel')}
           </Button>
           <Button type="submit" form="give-coupon" loading={pending} disabled={!canSubmit}>
-            {t(`action.${kind}`)}
+            {t(`action.${needsApproval ? 'approval' : kind}`)}
           </Button>
         </>
       }
@@ -145,6 +147,7 @@ export function GiveCouponDialog({
           onCustomer={setCustomer}
           command={command}
           onReady={setCanSubmit}
+          onNeedsApproval={setNeedsApproval}
           onDone={onDone}
         />
       </div>
@@ -160,6 +163,7 @@ function GiveForm({
   onCustomer,
   command,
   onReady,
+  onNeedsApproval,
   onDone,
 }: {
   readonly kind: GiveKind;
@@ -170,6 +174,8 @@ function GiveForm({
   readonly command: ReturnType<typeof useCouponCommand>;
   /** There is something to send: the options are read and hold a promotion. */
   readonly onReady: (ready: boolean) => void;
+  /** It goes to a second admin first: the button says so. */
+  readonly onNeedsApproval: (needed: boolean) => void;
   readonly onDone: () => void;
 }) {
   const t = useTranslations('coupons.give');
@@ -178,7 +184,7 @@ function GiveForm({
   const locale = useLocale();
   const labels = useSelectLabels();
   const rewardText = useRewardText();
-  const { read, retry } = useRead<CouponOptions | ApologyOptions>(
+  const { read, retry } = useRead<GiftOptions | ApologyOptions>(
     kind === 'gift'
       ? 'promotions/admin/coupon-options'
       : 'promotions/admin/apology-coupons/options',
@@ -194,6 +200,8 @@ function GiveForm({
   const [problem, setProblem] = useState<CouponProblem | null>(null);
   /** Counts the refusals: each one moves the focus to what it says, and typing does not. */
   const [refusals, setRefusals] = useState(0);
+  /** The API said that this gift is above a limit: it counts earlier ones that the form cannot see. */
+  const [serverOver, setServerOver] = useState(false);
   const key = useRef<{ readonly value: string; readonly signature: string } | null>(null);
   const alert = useRef<HTMLDivElement>(null);
   const options = read.state === 'ready' ? read.body : null;
@@ -216,26 +224,43 @@ function GiveForm({
   }
   const { currency, timeZone: zone } = options;
   const money = (minor: string) => formatMinor(minor, currency, locale);
-  const limits = 'perOrderMinor' in options ? (options as ApologyOptions) : null;
   const most = promotion?.reward.amountMinor ?? null;
   const typed = parseAmount(amount, currency);
   const change = (field: Field, set: () => void) => {
     set();
+    if (field !== 'note' && field !== 'ends') setServerOver(false);
     setErrors((now) => {
       const next = { ...now };
       delete next[field];
       return next;
     });
   };
-  /** Advisory: other coupons for the same order count too, and the server decides. */
+  const count = /^[0-9]{1,4}$/.test(uses.trim()) ? Number(uses) : 0;
+  const isCount = count >= 1 && count <= COUPON_USES_MAX;
+  /** The most the coupon can cost, which is what the limits count; null while that is not known. */
+  const worth = ((): string | null => {
+    if (kind === 'apology') return typed.ok ? typed.minor : null;
+    const own = most !== null && amount.trim() !== '';
+    const perUse = own ? (typed.ok ? typed.minor : null) : (promotion?.perUseMinor ?? null);
+    return perUse === null || !isCount ? null : timesMinor(perUse, count);
+  })();
+  const isGift = 'perCustomerMonthlyMinor' in options;
+  const each = isGift ? options.perCustomerMonthlyMinor : options.perOrderMinor;
+  /** Advisory: earlier coupons for the same order or customer count too, and the server decides. */
   const over =
-    limits === null || !typed.ok
+    worth === null
       ? null
-      : isMore(typed.minor, limits.perOrderMinor)
-        ? 'ORDER'
-        : isMore(sumMinor(limits.usedInMonthMinor, typed.minor), limits.monthlyMinor)
+      : isMore(worth, each)
+        ? isGift
+          ? 'CUSTOMER'
+          : 'ORDER'
+        : isMore(sumMinor(options.usedInMonthMinor, worth), options.monthlyMinor)
           ? 'MONTH'
           : 'none';
+  const needsApproval = serverOver || (over !== null && over !== 'none');
+  const needsNote = isGift ? needsApproval : reason === 'OTHER';
+  const noteError = (code: 'required' | 'value') =>
+    t(`error.note.${isGift && code === 'required' ? 'required-gift' : code}`);
 
   function check(): { readonly errors: Errors; readonly body: Record<string, unknown> } {
     const next: Errors = {};
@@ -252,24 +277,21 @@ function GiveForm({
     if (customer === null) next.customer = t('error.customer.value');
     if (promotion === null) next.promotion = t('error.promotion.value');
     const body: Record<string, unknown> = { customerAccountId: customer?.accountId };
+    const words = note.trim();
+    if (words === '' && needsNote) next.note = noteError('required');
+    else if ([...words].length > COUPON_NOTE_MAX) next.note = noteError('value');
+    if (words !== '') body['note'] = words;
     if (kind === 'apology') {
       if (order === null) next.order = t('error.order.value');
       if (reason === '') next.reason = t('error.reason.value');
-      const words = note.trim();
-      if (words === '' && reason === 'OTHER') next.note = t('error.note.required');
-      else if ([...words].length > APOLOGY_NOTE_MAX) next.note = t('error.note.value');
       Object.assign(body, {
         orderId: order?.value,
         promotionId: promotion?.id,
         amountMinor: amountOf(typed),
         reason,
-        ...(words === '' ? {} : { note: words }),
       });
     } else {
-      const count = /^[0-9]{1,4}$/.test(uses.trim()) ? Number(uses) : 0;
-      if (count < 1 || count > COUPON_USES_MAX) {
-        next.uses = t('error.uses.value', { max: COUPON_USES_MAX });
-      }
+      if (!isCount) next.uses = t('error.uses.value', { max: COUPON_USES_MAX });
       body['maxUses'] = count;
       // Empty is the promotion's own amount; a percentage has none to change.
       if (most !== null && amount.trim() !== '') body['amountMinor'] = amountOf(typed);
@@ -295,6 +317,7 @@ function GiveForm({
     for (const { path, code } of failure.details?.fields ?? []) {
       const field = FIELD_OF[path];
       if (field === undefined) continue;
+      if (kind === 'gift' && field === 'note' && code === 'required') setServerOver(true);
       next[field] =
         field === 'uses'
           ? t('error.uses.value', { max: COUPON_USES_MAX })
@@ -302,7 +325,9 @@ function GiveForm({
             ? code === 'too-much' && most !== null
               ? t('error.amount.too-much', { most: money(most) })
               : t('error.amount.format', { example: exampleAmount(currency) })
-            : t(`error.${field}.${SERVER_ERRORS.has(`${field}.${code}`) ? code : 'value'}`);
+            : field === 'note'
+              ? noteError(code === 'required' ? 'required' : 'value')
+              : t(`error.${field}.${SERVER_ERRORS.has(`${field}.${code}`) ? code : 'value'}`);
     }
     setErrors(next);
     const named = problemOf(failure);
@@ -327,7 +352,7 @@ function GiveForm({
       key.current = { value: `adm-${crypto.randomUUID()}`, signature };
     }
     const body = { ...checked.body, issueKey: key.current.value };
-    const answer = await command.run<Partial<Apology>>(
+    const answer = await command.run<{ readonly status?: string }>(
       kind === 'gift'
         ? `promotions/admin/promotions/${encodeURIComponent(promotion!.id)}/coupons`
         : 'promotions/admin/apology-coupons',
@@ -339,7 +364,7 @@ function GiveForm({
       return;
     }
     key.current = null;
-    if (kind === 'apology' && answer.body.status === 'PENDING') {
+    if (answer.body.status === 'PENDING') {
       toast.info(t('done.waiting', { name: customer!.name }));
     } else toast.success(t(`done.${kind}`, { name: customer!.name }));
     onDone();
@@ -352,6 +377,35 @@ function GiveForm({
       </Banner>
     );
   }
+  /** What happens when it is sent, under the last field it depends on. */
+  const verdictKey = !isGift
+    ? over
+    : over === 'none'
+      ? serverOver
+        ? 'earlier-gift'
+        : 'none-gift'
+      : over === 'MONTH'
+        ? 'MONTH-gift'
+        : over;
+  const verdict =
+    verdictKey === null ? null : (
+      <Verdict
+        needsApproval={needsApproval}
+        onNeedsApproval={onNeedsApproval}
+        figures={
+          isGift
+            ? t('over.limits-gift', {
+                worth: money(worth ?? '0'),
+                customer: money(each),
+                month: money(options.monthlyMinor),
+                used: money(options.usedInMonthMinor),
+              })
+            : null
+        }
+      >
+        {t(`over.${verdictKey}`)}
+      </Verdict>
+    );
   return (
     <form
       id="give-coupon"
@@ -421,24 +475,20 @@ function GiveForm({
           help={
             kind === 'gift'
               ? t('amount.help-gift', { most: money(most ?? '0') })
-              : limits !== null
-                ? t('amount.help-apology', {
-                    order: money(limits.perOrderMinor),
-                    used: money(limits.usedInMonthMinor),
-                    month: money(limits.monthlyMinor),
-                  })
-                : undefined
+              : t('amount.help-apology', {
+                  order: money(each),
+                  used: money(options.usedInMonthMinor),
+                  month: money(options.monthlyMinor),
+                })
           }
           value={amount}
           error={errors.amount}
           onChange={(event) => change('amount', () => setAmount(event.target.value))}
         />
       ) : null}
-      {over === null ? null : (
-        <Banner tone={over === 'none' ? 'info' : 'attention'}>{t(`over.${over}`)}</Banner>
-      )}
       {kind === 'apology' ? (
         <>
+          {verdict}
           <Select
             label={t('reason.label')}
             placeholder={t('reason.choose')}
@@ -449,16 +499,6 @@ function GiveForm({
               label: tc(`apology-reason.${value}`),
             }))}
             onChange={(event) => change('reason', () => setReason(event.target.value))}
-          />
-          <TextAreaField
-            label={t('note.label')}
-            help={t('note.help')}
-            {...(reason === 'OTHER' ? {} : { optionalLabel: t('optional') })}
-            rows={2}
-            maxLength={APOLOGY_NOTE_MAX}
-            value={note}
-            error={errors.note}
-            onChange={(event) => change('note', () => setNote(event.target.value))}
           />
         </>
       ) : (
@@ -473,6 +513,17 @@ function GiveForm({
           onChange={(event) => change('uses', () => setUses(event.target.value))}
         />
       )}
+      {isGift ? verdict : null}
+      <TextAreaField
+        label={t('note.label')}
+        help={t('note.help')}
+        {...(needsNote ? {} : { optionalLabel: t('optional') })}
+        rows={2}
+        maxLength={COUPON_NOTE_MAX}
+        value={note}
+        error={errors.note}
+        onChange={(event) => change('note', () => setNote(event.target.value))}
+      />
       <TextField
         type="datetime-local"
         label={t('ends.label')}
@@ -639,5 +690,30 @@ function OrderField({
       value={value}
       onChange={onChange}
     />
+  );
+}
+
+/** Whether it is given at once or waits for a second admin; the button of the dialog says it too. */
+function Verdict({
+  needsApproval,
+  onNeedsApproval,
+  figures,
+  children,
+}: {
+  readonly needsApproval: boolean;
+  readonly onNeedsApproval: (needed: boolean) => void;
+  readonly figures: string | null;
+  readonly children: string;
+}) {
+  useEffect(() => {
+    onNeedsApproval(needsApproval);
+    return () => onNeedsApproval(false);
+  }, [needsApproval, onNeedsApproval]);
+  return (
+    <div className="flex flex-col gap-2">
+      <Banner tone={needsApproval ? 'attention' : 'info'}>{children}</Banner>
+      {/* Outside the banner, which is read aloud: the figures change with every key. */}
+      {figures === null ? null : <p className="text-sm text-fg-muted">{figures}</p>}
+    </div>
   );
 }

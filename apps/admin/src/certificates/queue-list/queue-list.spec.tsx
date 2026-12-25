@@ -885,8 +885,9 @@ describe('Certificate queue: saved filters', () => {
       page: '1',
     });
     expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
-    // A built-in tab opened from the saved one does not carry its filters or sort.
-    fireEvent.click(screen.getByRole('button', { name: 'New (4)' }));
+    // A built-in tab opened from the saved one does not carry its filters or sort. Its count is read
+    // apart from the filtered page, so it can come later.
+    fireEvent.click(await screen.findByRole('button', { name: 'New (4)' }));
     await waitFor(() => expect(paramsOf(lastUrl())['view']).toBe('initial'));
     expect(paramsOf(lastUrl())).not.toHaveProperty('type');
     expect(paramsOf(lastUrl())['sort']).toBe('queue');

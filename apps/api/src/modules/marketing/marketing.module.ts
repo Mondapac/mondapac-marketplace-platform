@@ -101,6 +101,7 @@ import { ViewShowcaseCampaigns } from './application/use-cases/view-showcase-cam
 import { ViewSlideCampaigns } from './application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { CAMPAIGN_MAIL_REGISTRY, CampaignMailRegistry } from './contracts/campaign-mail';
+import { CAMPAIGN_PUSH_REGISTRY, CampaignPushRegistry } from './contracts/campaign-push';
 import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
@@ -159,6 +160,7 @@ const PORTS: readonly [keyof CampaignEmailDependencies, InjectionToken][] = [
   ['links', CAMPAIGN_LINK_REPOSITORY],
   ['emails', CAMPAIGN_EMAIL_REPOSITORY],
   ['mail', CAMPAIGN_MAIL_REGISTRY],
+  ['push', CAMPAIGN_PUSH_REGISTRY],
   ['languages', TEXT_LANGUAGES],
   ['sampleLimit', EMAIL_SAMPLE_LIMIT],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
@@ -292,6 +294,7 @@ function sourceUseCaseProvider<U>(
     ...marketingProviders,
     SubjectRateLimits,
     { provide: CAMPAIGN_MAIL_REGISTRY, useFactory: () => new CampaignMailRegistry() },
+    { provide: CAMPAIGN_PUSH_REGISTRY, useFactory: () => new CampaignPushRegistry() },
     ...[
       ListCampaigns,
       CountCampaigns,
@@ -457,6 +460,7 @@ function sourceUseCaseProvider<U>(
   exports: [
     MARKETING_ORDER_SOURCE_FACADE,
     CAMPAIGN_MAIL_REGISTRY,
+    CAMPAIGN_PUSH_REGISTRY,
     MARKETING_REPORT_FACADE,
     MARKETING_SOURCES_FACADE,
     REFERRAL_BANK_ACCOUNTS,

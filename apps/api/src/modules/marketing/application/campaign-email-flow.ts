@@ -1,7 +1,12 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { MARKETING_CAMPAIGN_EMAIL_STEP_UP } from '../contracts/step-up';
-import type { CampaignMail, CampaignMailSender } from '../contracts/campaign-mail';
+import type {
+  CampaignMail,
+  CampaignMailReadiness,
+  CampaignMailSender,
+} from '../contracts/campaign-mail';
+import type { CampaignPush, CampaignPushSender } from '../contracts/campaign-push';
 import {
   auditEmailOf,
   CampaignEmailApproved,
@@ -27,9 +32,12 @@ import {
   parseSendAt,
   sameTerms,
   sendByOf,
+  type CampaignEmailChannel,
   type CampaignEmailRecord,
   type CampaignEmailTerms,
   type EmailBlocker,
+  type MailTerms,
+  type PushTerms,
   type RecipientCounts,
 } from '../domain/campaign-email';
 import type { CampaignLinkRecord } from '../domain/campaign-link';
@@ -44,11 +52,13 @@ import { campaignIdOf, invalid, opened, spendProof, versionOf } from './shared';
 
 // The emails of a campaign as an admin manages them (marketing plan PR 5.3): write, count, try,
 // schedule, approve, stop. The job sends them (campaign-email-send-flow.ts). An admin sees numbers,
-// never an account or an address.
+// never an account or an address. A phone notification (PR 5.5) is the same record with the channel
+// `push`: only its texts, its audience, its mode and its sender differ.
 
 export interface CampaignEmailDependencies extends CampaignLinkDependencies {
   readonly emails: CampaignEmailRepository;
   readonly mail: CampaignMailSender;
+  readonly push: CampaignPushSender;
   readonly languages: TextLanguages;
   readonly sampleLimit: EmailSampleLimit;
 }
@@ -67,6 +77,7 @@ export interface CampaignEmailView {
 
 export interface CampaignEmailsView {
   readonly mode: CampaignEmailSettings['mode'];
+  readonly pushMode: CampaignEmailSettings['pushMode'];
   /** The languages the texts may be written in, the default first. */
   readonly languages: readonly string[];
   readonly approvalAbove: number | null;
@@ -85,14 +96,48 @@ function emailIdOf(raw: unknown): Result<Id<'CampaignEmail'>, MarketingFailure> 
   return id !== null && id.ok ? ok(id.value) : err(notFound);
 }
 
+/** The mode of a channel; a Market that configures none sends nothing. */
+export const modeOf = (
+  settings: CampaignEmailSettings | null,
+  channel: CampaignEmailChannel,
+): CampaignEmailSettings['mode'] =>
+  (channel === 'push' ? settings?.pushMode : settings?.mode) ?? 'off';
+
+/** Whether the channel's sender could send at an instant; null when it cannot be said. */
+export const readinessOf = (
+  deps: Pick<CampaignEmailDependencies, 'mail' | 'push'>,
+  context: CallContext,
+  channel: CampaignEmailChannel,
+  at: Temporal.Instant,
+): Promise<CampaignMailReadiness | null> =>
+  (channel === 'push' ? deps.push : deps.mail).readiness(context, at);
+
+/** The page of the buyer site that the button or a tap opens; storefront counts the visit. */
+const linkPathOf = (link: Pick<CampaignLinkRecord, 'slug'>): string => `/go/${link.slug}`;
+
+/** The notification of every language, for the campaign's own link and as long as it runs. */
+export const campaignPushOf = (
+  email: Pick<CampaignEmailRecord, 'id' | 'kind'> & PushTerms,
+  link: Pick<CampaignLinkRecord, 'slug'>,
+  campaign: Pick<CampaignRecord, 'endsAt'>,
+  defaultLanguage: string,
+): CampaignPush => ({
+  id: email.id,
+  kind: email.kind,
+  texts: email.texts,
+  defaultLanguage,
+  path: linkPathOf(link),
+  expiresAt: campaign.endsAt,
+});
+
 /** The mail of every language, with the button on the campaign's own link. */
 export function campaignMailOf(
-  email: Pick<CampaignEmailRecord, 'kind' | 'texts'>,
+  email: Pick<CampaignEmailRecord, 'kind'> & MailTerms,
   link: Pick<CampaignLinkRecord, 'slug'>,
   linkOrigin: string,
   defaultLanguage: string,
 ): CampaignMail {
-  const url = `${linkOrigin}/go/${link.slug}`;
+  const url = `${linkOrigin}${linkPathOf(link)}`;
   return {
     kind: email.kind,
     defaultLanguage,
@@ -169,13 +214,14 @@ export async function viewCampaignEmails(
   );
   if (!read.ok) return read;
   const { campaign, emails, links, counts } = read.value;
-  const mode = settings.campaignEmails?.mode ?? 'off';
-  const [languages, readiness] = await Promise.all([
+  const [languages, mail, push] = await Promise.all([
     deps.languages.writable(context),
-    deps.mail.readiness(context, now),
+    readinessOf(deps, context, 'email', now),
+    readinessOf(deps, context, 'push', now),
   ]);
   return ok({
-    mode,
+    mode: modeOf(settings.campaignEmails, 'email'),
+    pushMode: modeOf(settings.campaignEmails, 'push'),
     languages,
     approvalAbove: settings.campaignEmails?.approvalAbove ?? null,
     holdOutBps: settings.campaignEmails?.holdOutBps ?? 0,
@@ -190,8 +236,8 @@ export async function viewCampaignEmails(
             ? blockersOf(
                 email,
                 {
-                  mode,
-                  senderReady: readiness?.senderReady === true,
+                  mode: modeOf(settings.campaignEmails, email.channel),
+                  senderReady: (email.channel === 'push' ? push : mail)?.senderReady === true,
                   campaign,
                   link: links.get(email.linkId) ?? null,
                   now,
@@ -206,6 +252,8 @@ export async function viewCampaignEmails(
 }
 
 export interface EmailTermsInput {
+  /** `email` when absent. */
+  readonly channel?: unknown;
   readonly kind?: unknown;
   readonly texts?: unknown;
   readonly linkId?: unknown;
@@ -220,6 +268,7 @@ async function termsOf(
 ): Promise<Result<CampaignEmailTerms, MarketingFailure>> {
   const parsed = parseEmailTerms(input, await deps.languages.writable(context));
   if (!parsed.ok) return invalid(parsed.error);
+  if (parsed.value.channel === 'push') return ok(parsed.value);
   const issues = Object.entries(parsed.value.texts).flatMap(([language, texts]) =>
     layoutIssues(texts, `texts.${language}`),
   );
@@ -236,6 +285,7 @@ async function ownLink(
   return (await deps.links.findLink(context.market, linkId))?.campaignId === campaignId;
 }
 
+const otherChannel = invalid([{ path: 'channel', code: 'value' }]);
 const noSuchLink = invalid([{ path: 'linkId', code: 'not-found' }]);
 
 /** Writes a draft. The job counts its recipients within a minute or two. */
@@ -342,6 +392,7 @@ export async function editCampaignEmail(
     if (!found.ok) return found;
     const { email } = found.value;
     if (email.status !== 'DRAFT') return err(wrongState);
+    if (email.channel !== terms.value.channel) return otherChannel;
     if (sameTerms(email, terms.value)) return ok(email);
     if (!(await ownLink(deps, context, email.campaignId, terms.value.linkId))) return noSuchLink;
     const now = deps.clock.now();
@@ -425,7 +476,7 @@ const notReady = (reasons: readonly EmailBlocker[]) =>
 
 /**
  * Sends a draft, in every language it is written in, to the calling admin's own address. It is
- * marked as a test and its unsubscribe link does nothing. Needed before the email is scheduled.
+ * marked as a test and its unsubscribe link does nothing; the texts of a notification come as a mail. Needed before the email is scheduled.
  */
 export async function sendCampaignEmailSample(
   deps: CampaignEmailDependencies,
@@ -444,19 +495,29 @@ export async function sendCampaignEmailSample(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { email, link } = read.value;
+  const { email, campaign, link } = read.value;
   if (email.status !== 'DRAFT') return err(wrongState);
   const emails = open.value.settings.campaignEmails;
-  if (emails === null || emails.mode === 'off') return notReady(['switched-off']);
+  if (emails === null || modeOf(emails, email.channel) === 'off') return notReady(['switched-off']);
   if (link === null || !link.active) return notReady(['link-off']);
-  const readiness = await deps.mail.readiness(context, deps.clock.now());
+  const readiness = await readinessOf(deps, context, email.channel, deps.clock.now());
   if (readiness?.senderReady !== true) return notReady(['sender-unconfigured']);
   if (!(await deps.sampleLimit.take(market, open.value.accountId))) {
     return err({ code: 'marketing.too-many-samples' });
   }
   const [language] = await deps.languages.writable(context);
-  const mail = campaignMailOf(email, link, emails.linkOrigin, language ?? '');
-  const sent = await deps.mail.sendSample(context, mail);
+  const { linkOrigin } = emails;
+  const sent =
+    email.channel === 'push'
+      ? await deps.push.sendSample(
+          context,
+          campaignPushOf(email, link, campaign, language ?? ''),
+          `${linkOrigin}${linkPathOf(link)}`,
+        )
+      : await deps.mail.sendSample(
+          context,
+          campaignMailOf(email, link, linkOrigin, language ?? ''),
+        );
   if (sent === 'no-address') return err({ code: 'marketing.sample-no-address' });
   if (sent !== 'sent') return err({ code: 'marketing.sample-not-sent' });
   return deps.unitOfWork.run<{ readonly id: Id<'CampaignEmail'> }, MarketingFailure>(
@@ -524,7 +585,7 @@ export async function scheduleCampaignEmail(
   if (!at.ok) return invalid(at.error);
   const sendAt = at.value;
   // Notifications is asked before the write unit opens: a unit calls no other module.
-  const readiness = await deps.mail.readiness(context, sendAt);
+  const readiness = await readinessOf(deps, context, first.value.email.channel, sendAt);
   if (readiness?.quiet === true) return invalid([{ path: 'sendAt', code: 'quiet-hours' }]);
   const emails = open.value.settings.campaignEmails;
 
@@ -534,7 +595,7 @@ export async function scheduleCampaignEmail(
     const { email, campaign, link } = found.value;
     const now = deps.clock.now();
     const blockers = blockersOf(email, {
-      mode: emails?.mode ?? 'off',
+      mode: modeOf(emails, email.channel),
       senderReady: readiness?.senderReady === true,
       campaign,
       link,
@@ -595,18 +656,22 @@ export async function approveCampaignEmail(
   const { market } = context;
   const { id, version } = target.value;
   const { accountId, settings } = open.value;
-  const readiness = await deps.mail.readiness(context, deps.clock.now());
+  const now = deps.clock.now();
+  const [mailReady, pushReady] = await Promise.all([
+    readinessOf(deps, context, 'email', now),
+    readinessOf(deps, context, 'push', now),
+  ]);
   return deps.unitOfWork.run<CampaignEmailRecord, MarketingFailure>(market, async () => {
     const found = await emailAt(deps, context, id, version);
     if (!found.ok) return found;
     const { email, campaign, link } = found.value;
     if (email.status !== 'AWAITING_APPROVAL') return err(wrongState);
     if (!mayApprove(email, accountId)) return err({ code: 'marketing.second-person-needed' });
-    const now = deps.clock.now();
+    const readiness = email.channel === 'push' ? pushReady : mailReady;
     const blockers = blockersOf(
       email,
       {
-        mode: settings.campaignEmails?.mode ?? 'off',
+        mode: modeOf(settings.campaignEmails, email.channel),
         senderReady: readiness?.senderReady === true,
         campaign,
         link,

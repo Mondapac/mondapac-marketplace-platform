@@ -2,12 +2,13 @@ import { Temporal } from '@mondapac/shared-kernel';
 import { acceptanceClockOf, readyPromiseOf, type AcceptanceRules } from './acceptance';
 import type { DeliveryMethod } from './delivery-method';
 
-// What a store's own opening hours and status do to a new order (ADR-0064 decisions 4 and 5) and to
-// the platform's cancels of an accepted or a ready one (decision 6), once
-// the Market's switch is on (`AcceptanceRules.storeHoursEnabled`); with it off, `acceptance.ts`
-// alone decides, as before. The rules of the hours themselves belong to `sellers`: this file asks
-// its questions through {@link StoreHours}. Status is judged at the moment the buyer places the
-// order, never again at payment (decision 4). Pure: no clock, no I/O.
+// What a store's opening hours and status do to a new order (ADR-0064 decision 4, ADR-0069) and to
+// the platform's cancels of an accepted or a ready one (ADR-0064 decision 6), once the Market's
+// switch is on (`AcceptanceRules.storeHoursEnabled`); with it off, `acceptance.ts` alone decides, as
+// before. At checkout a store without hours of its own is judged by the Market's week exactly as if
+// that week were its own. The rules of the hours themselves belong to `sellers`: this file asks its
+// questions through {@link StoreHours}. Status is judged at the moment the buyer places the order,
+// never again at payment (decision 4). Pure: no clock, no I/O.
 
 /** A stretch of time, from `start` up to but not including `end`. */
 export interface TimeSpan {
@@ -29,6 +30,8 @@ export interface StoreHours {
   addOpenMinutes(from: Temporal.Instant, minutes: number): Temporal.Instant | null;
   /** The stretches of a range a scheduled window may lie in, joined and cut to the range. */
   deliverySpans(from: Temporal.Instant, to: Temporal.Instant): readonly TimeSpan[];
+  /** Whether no special day, closing or pause of the store closes any of the range. */
+  isWeekKeptBetween(from: Temporal.Instant, to: Temporal.Instant): boolean;
   /** The end of the first working day after the date of `after`; null when none is found. */
   nextWorkingDayEnd(after: Temporal.Instant): Temporal.Instant | null;
   /** The preparation minutes a busy store adds to an order placed at `at`; else 0. */
@@ -38,24 +41,9 @@ export interface StoreHours {
 /** The longest preparation time an order holds (minutes; the column's own bound). */
 const MAX_PREP_MINUTES = 2880;
 
-/** Whether nothing of `from` to `to` is closed to a delivery. */
-function isFree(hours: StoreHours, from: Temporal.Instant, to: Temporal.Instant): boolean {
-  const [span] = hours.deliverySpans(from, to);
-  return span !== undefined && span.start.equals(from) && span.end.equals(to);
-}
-
-/**
- * Whether a buyer may choose `instant` or `same_day` at `at`: while the store is open. Under
- * Automatic acceptance the Market's week limits nothing, so a store that follows it is closed only
- * in the time its own special day or status covers.
- */
-export function fastMethodsOpenBy(
-  rules: AcceptanceRules,
-  hours: StoreHours,
-  at: Temporal.Instant,
-): boolean {
-  return rules.enabled ? hours.isOpenAt(at) : isFree(hours, at, at.add({ milliseconds: 1 }));
-}
+/** Whether a buyer may choose `instant` or `same_day` at `at`: while the store is open. */
+export const fastMethodsOpenBy = (hours: StoreHours, at: Temporal.Instant): boolean =>
+  hours.isOpenAt(at);
 
 /**
  * The earliest start of a scheduled window at `at`: the seller's whole acceptance time in open
@@ -95,24 +83,18 @@ export function pickupOpenBy(
 /**
  * From when a pickup order placed at `at` can be collected: the preparation time (longer while
  * busy) counted from the next opening, moved to an opening if the store has closed by then. An
- * estimate for the buyer, not a promise. Null when there is nothing to say: a store on the Market's
- * week with no special day, pause or busy time in between keeps today's answer, which names none.
+ * estimate for the buyer, not a promise. Null when no opening is found.
  */
 export function collectFromBy(
   hours: StoreHours,
   at: Temporal.Instant,
   prepMinutes: number | null,
 ): Temporal.Instant | null {
-  const extra = hours.extraMinutesAt(at);
   const opening = hours.nextOpeningAt(at);
   if (opening === null) return null;
-  const from = hours.nextOpeningAt(opening.add({ minutes: (prepMinutes ?? 0) + extra }));
-  if (from === null) return null;
-  if (hours.weekOf === 'market' && extra === 0) {
-    // One more millisecond, so that a range of no length still asks about its instant.
-    return isFree(hours, at, from.add({ milliseconds: 1 })) ? null : from;
-  }
-  return from;
+  return hours.nextOpeningAt(
+    opening.add({ minutes: (prepMinutes ?? 0) + hours.extraMinutesAt(at) }),
+  );
 }
 
 /**
@@ -149,7 +131,7 @@ export function storeHoursRefusalOf(
   pickupDaysAhead: number,
 ): StoreHoursRefusal | null {
   if (acceptanceClockOf(choice.method) === 'clock') {
-    return fastMethodsOpenBy(rules, hours, at) ? null : 'store-closed';
+    return fastMethodsOpenBy(hours, at) ? null : 'store-closed';
   }
   if (choice.method === 'pickup') {
     return pickupOpenBy(rules, hours, at, pickupDaysAhead) ? null : 'no-opening-soon';
@@ -163,7 +145,11 @@ export function storeHoursRefusalOf(
   ) {
     return 'window-before-acceptance';
   }
-  return isFree(hours, choice.window.start, choice.window.end) ? null : 'window-outside-hours';
+  const { start, end } = choice.window;
+  const [span] = hours.deliverySpans(start, end);
+  return span !== undefined && span.start.equals(start) && span.end.equals(end)
+    ? null
+    : 'window-outside-hours';
 }
 
 /**
@@ -179,7 +165,10 @@ export function graceEndBy(
 ): Temporal.Instant {
   const calendar = from.add({ hours: graceHours });
   // One more millisecond, so that a grace of no length still asks about its instant.
-  if (hours.weekOf === 'market' && isFree(hours, from, calendar.add({ milliseconds: 1 }))) {
+  if (
+    hours.weekOf === 'market' &&
+    hours.isWeekKeptBetween(from, calendar.add({ milliseconds: 1 }))
+  ) {
     return calendar;
   }
   const dayEnd = hours.nextWorkingDayEnd(from);

@@ -70,8 +70,8 @@ export class ConfirmCustomerPushDevice extends UseCase<
           device: input.device,
           renewedAt: clock.now(),
         };
-        await customerDevices.renew(market, device);
-        return ok(device);
+        // A campaign's send may have deleted it meanwhile, seeing its earlier session signed out.
+        return ok((await customerDevices.renew(market, device)) ? device : null);
       },
     );
     if (!kept.ok) return kept;

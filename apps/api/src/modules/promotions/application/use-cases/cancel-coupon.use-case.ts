@@ -5,6 +5,8 @@ import { cancelCoupon, type CouponView } from '../coupon-flow';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
+export type { CouponView };
+
 type Input = { readonly couponId?: unknown };
 type Output = CouponView;
 
