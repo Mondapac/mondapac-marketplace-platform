@@ -1219,6 +1219,52 @@ Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows 
   promotion with hours until every API and worker node runs this version, and bring the API up before
   the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.
 
+## Gift with purchase (marketing plan PR 2.3, 2026-12-25)
+
+Migration `20261225164000_promotions_gift_with_purchase` (type `GIFT_WITH_PURCHASE`, column
+`gift_product_id`, CHECKs). **Its own switch:** Market config `promotions.giftWithPurchase`, absent
+(off) in Australia. Off, nobody can make a gift, the panels do not offer it and a stored one gives
+nothing; seller gifts wait for it too. A platform gift also waits for the GST ruling. Code: `domain/calculation/gift.ts` and `gift-offers.ts`.
+
+- **The gift is a normal cart line that the buyer adds.** The promotion takes its price off. Stock,
+  delivery, cancel and refund use the paths every line uses; the server never adds a line. The gift
+  and the goods that earn it are of one store: the seller's own, or the one store the admin names.
+- **Terms.** One product, 1 to 10 units (`get_qty`), a minimum spend and the highest LIST price of one
+  unit (`reward_amount_minor`); a unit above it is not the gift. The store must sell the product when
+  the gift is made or edited (`not-sold`). Also: goods that count, hours,
+  combinable, budget and uses. Not: a code, co-funding, `capMinor`, `maxPerOrderMinor`.
+- **Spend** is the goods that count, after item discounts and without the gift units. A line in the
+  pool of a buy X get Y, multi-buy or bundle that applied is never the gift.
+- **All or nothing.** When a line cap, the seller's maximum, the budget or (platform) the order's
+  commission does not cover the whole value, there is no gift. One gift per store and one of the
+  platform in an order; the one worth most wins, then the smaller id.
+- **The value is spread** over the goods that earned it and the gift, as a bundle is, because a line
+  of zero cannot be refunded. Goods A$50.00 with a gift of A$10.00: the goods cost A$41.67 net and the
+  gift A$8.33. A return pays back the net of its line; no other line is charged. Later offers read
+  their minimum on the goods as before the spread.
+- **Checkout.** The summary has `gifts[]` per store: `given`, `earned` (add it and it is free) or
+  `spend-more` with `remaining`. `earned` is the same engine run once more with the gift at its
+  highest price, never a second rule: every added unit must be free, every other discount must stay
+  and the buyer must pay no more. `spend-more` is said only when the same holds for the cart with
+  that much more in it. A gift that its store no longer sells is not named. The hints are worked
+  out only when a quote asks for them (`giftHints`, the summary alone); when they fail the list is
+  empty and the quote stands. The commission loop keeps the last quote that the commission covers,
+  so an all-or-nothing flip cannot block Pay.
+- **Seller limits.** The headline share is `gift / (minimum + gift)`: above 70 % refused, above 50 %
+  or from a new seller it waits for approval.
+- **Known limits.** What is left of the budget may be less than one gift while the page still says
+  Active (`FE-20261225-gift-budget-below-one-gift`). A store that cannot supply the goods leaves the
+  buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
+  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
+- **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
+  the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
+  and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),
+  and `FE-20261225-gift-kept-when-goods-unavailable`.
+- **Deploy and roll back.** Create no gift until every API and worker node runs this version, and
+  bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
+  back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an
+  ended one.
+
 ## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
 
 - **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the

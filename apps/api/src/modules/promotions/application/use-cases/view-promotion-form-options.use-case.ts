@@ -14,6 +14,8 @@ export interface PromotionFormOptions {
   readonly timeZone: string;
   /** Platform money stays in test mode until the Market's tax ruling is confirmed. */
   readonly testModeOnly: boolean;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
   readonly stepUpAbove: bigint;
   readonly sellerMaxDiscountBps: number;
   readonly codeWarningBps: number;
@@ -50,6 +52,7 @@ export class ViewPromotionFormOptions extends UseCase<
       currency,
       timeZone,
       testModeOnly: !rules.gstRulingConfirmed,
+      gifts: rules.giftWithPurchase === true,
       stepUpAbove: rules.platformBudgetStepUpMinor,
       sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
       codeWarningBps: CODE_WARNING_BPS,

@@ -2302,7 +2302,8 @@ const marketSchema = z
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. `firstOrder`: the first-order discount an admin
+     * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
+     * purchase may be made and are given; off also stops the ones that exist. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate
@@ -2340,6 +2341,7 @@ const marketSchema = z
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         gstRulingConfirmed: z.boolean(),
+        giftWithPurchase: z.boolean().optional(),
         maxActivePromotionsPerSeller: z.number().int().min(1).max(10000),
         batchCodes: z
           .strictObject({

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-budget-below-one-gift",
+  "area": "admin",
+  "title": "Say when a gift promotion's budget no longer covers one gift",
+  "desc": "A gift is all or nothing, so a promotion whose remaining budget is below the price of one gift gives nothing, while its page still shows Active. Show a note, or end it.",
+  "src": "marketing plan PR 2.3",
+  "date": "2026-12-25",
+  "trig": "when sellers use gifts with a budget",
+  "prio": "پایین",
+  "status": "موکول"
+}

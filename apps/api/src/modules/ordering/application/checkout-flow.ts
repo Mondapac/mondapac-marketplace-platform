@@ -435,6 +435,8 @@ export interface PaymentStep<T> {
    * asked for without telling them first.
    */
   readonly keepsRefusedCode?: boolean;
+  /** True: the prices also say which gifts the buyer has, or could have. Pay does not need them. */
+  readonly giftHints?: boolean;
   /**
    * True: price the goods only, for the cart (BUG-054 part 2). No address is read, nothing is
    * asked of a fleet, every seller counts as a pickup (no delivery to price or discount), and
@@ -763,6 +765,7 @@ export async function placeOrder<T>(
         : await deps.policy.deliveryZone(context.market, address.value.postcode),
     code: code.code,
     isFirstOrder: !history.value,
+    giftHints: step.giftHints === true,
   };
   // The discounts, the tax on what the buyer pays after them, and the totals (package T2).
   const keepsRefusedCode = step.keepsRefusedCode === true;

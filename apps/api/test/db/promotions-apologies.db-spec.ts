@@ -43,6 +43,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import {
   FakeFlashSales,
   FakePriceHistory,
+  FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeSellerCommission,
@@ -125,6 +126,7 @@ describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (databas
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3,
       apologies: new PrismaApologyRepository(db.service),
       coupons: new PrismaCouponRepository(db.service),

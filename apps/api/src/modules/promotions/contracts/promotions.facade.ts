@@ -1,8 +1,10 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CalculationOutput } from '../domain/calculation/types';
+import type { GiftState } from '../domain/calculation/gift-offers';
 import type { DiscountSummary } from '../domain/redemption';
 
+export type { GiftState } from '../domain/calculation/gift-offers';
 export type { DiscountSummary } from '../domain/redemption';
 
 /** What a public page may point at: the Market's first-order discount, or one promotion by id. */
@@ -212,6 +214,11 @@ export interface QuoteRequest {
   readonly testMode: boolean;
   /** The commission of the order: the platform's share of its discounts is capped by it. */
   readonly orderCommission: Money;
+  /**
+   * Also answer the gifts with purchase ({@link CartQuote.giftOffers}): more reads and a few more
+   * calculations, so only a page that shows them asks. Absent is no: the list is then empty.
+   */
+  readonly giftHints?: boolean;
 }
 
 /** The calculation, and whether promotions were on (off: no discount was looked for). */
@@ -247,7 +254,7 @@ export interface CodeRefusal {
 }
 
 /** What a discount is called on the buyer's summary. */
-export const BUYER_DISCOUNT_KINDS = ['code', 'first-order', 'offer', 'delivery'] as const;
+export const BUYER_DISCOUNT_KINDS = ['code', 'first-order', 'gift', 'offer', 'delivery'] as const;
 export type BuyerDiscountKind = (typeof BUYER_DISCOUNT_KINDS)[number];
 
 /**
@@ -256,9 +263,27 @@ export type BuyerDiscountKind = (typeof BUYER_DISCOUNT_KINDS)[number];
  */
 export interface BuyerDiscount {
   readonly kind: BuyerDiscountKind;
-  /** `offer` only: the seller whose offer it is; null for an offer of the platform. */
+  /** `offer` and `gift`: the seller whose offer it is; null for an offer of the platform. */
   readonly sellerId: string | null;
   readonly amount: bigint;
+}
+
+/** A gift with purchase of a store in the cart, as its buyer is told. Never the promotion or who pays. */
+export interface GiftOffer {
+  /** The store the gift and the goods that earn it are of. */
+  readonly sellerId: string;
+  readonly productId: string;
+  /** The published name of the gift, in the Market's language. */
+  readonly productName: string;
+  readonly state: GiftState;
+  /** The free units: those given, or those to add. */
+  readonly units: number;
+  /** `spend-more` only: the minor units still to add to the goods that count. */
+  readonly remaining: bigint | null;
+  /** The highest price of one unit, in minor units: a dearer size of the product is not free. */
+  readonly maxUnitPrice: bigint;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** The answer of {@link PromotionsFacade.quote}: the calculation, and what the buyer is told. */
@@ -267,6 +292,12 @@ export interface CartQuote extends QuoteResult {
   readonly codeRefusal: CodeRefusal | null;
   /** Every discount of the cart; the amounts add up to all of its discounts. */
   readonly discounts: readonly BuyerDiscount[];
+  /**
+   * The gifts with purchase of the stores in the cart, at most one each: given, earned (it is free
+   * once the buyer adds it) or how much more to spend. Only products a buyer can open now; whether
+   * one is in stock is on its page, not here.
+   */
+  readonly giftOffers: readonly GiftOffer[];
 }
 
 /**

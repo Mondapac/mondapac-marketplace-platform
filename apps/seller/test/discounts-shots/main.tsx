@@ -109,6 +109,7 @@ const base: DiscountDetail = {
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -181,6 +182,7 @@ const OPTIONS: FormOptions = {
   newSellerDays: 30,
   activeCount: 4,
   maxActive: 20,
+  gifts: true,
 };
 
 const rows = scenario === 'empty' ? [] : ROWS;

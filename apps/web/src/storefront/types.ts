@@ -1145,10 +1145,26 @@ export interface CartCoupon extends CouponTerms {
 
 /** One discount of an order, for its own line in the summary. */
 export interface DiscountLine {
-  readonly kind: 'code' | 'first-order' | 'offer' | 'delivery';
-  /** The seller whose offer it is; null for a discount of the marketplace. */
+  readonly kind: 'code' | 'first-order' | 'gift' | 'offer' | 'delivery';
+  /** The seller whose offer or gift it is; null for a discount of the marketplace. */
   readonly sellerId: string | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase of a store in the cart, as the server says it stands. */
+export interface CartGift {
+  readonly sellerId: string;
+  readonly productId: string;
+  readonly productName: string;
+  /** Free in this cart, earned but not in the cart, or for a bigger cart. */
+  readonly state: 'given' | 'earned' | 'spend-more';
+  readonly units: number;
+  /** `spend-more` only: what is still to add from this store. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */

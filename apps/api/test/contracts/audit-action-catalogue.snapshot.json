@@ -4592,6 +4592,9 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4608,7 +4611,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {
@@ -4621,6 +4624,9 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4635,13 +4641,16 @@
       "startsAt": "instant",
       "status": "enumOf(pending-approval|active|paused|rejected)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     },
     "after": {
       "budget": "optional(money)",
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4658,7 +4667,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {

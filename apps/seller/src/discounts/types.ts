@@ -26,7 +26,7 @@ export const duplicateDiscountHref = (id: string): string =>
 export const discountPath = (id: string): string =>
   `${DISCOUNTS_WRITE_PATH}/${encodeURIComponent(id)}`;
 
-/** What a seller owns; the last two are made on Settings, Exclusive perks. */
+/** What a seller owns; CUSTOMER_GROUP and CASHBACK are made on Settings, Exclusive perks. */
 export const DISCOUNT_TYPES = [
   'SELLER_SALE',
   'FLASH_SALE',
@@ -35,6 +35,7 @@ export const DISCOUNT_TYPES = [
   'BUNDLE',
   'CART_DISCOUNT',
   'CART_CODE',
+  'GIFT_WITH_PURCHASE',
   'STORE_FOLLOWER',
   'CUSTOMER_GROUP',
   'CASHBACK',
@@ -117,6 +118,8 @@ export interface DiscountTerms {
   readonly brandIds: readonly string[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** The free product of a gift with purchase: `getQty` units; `reward` is their highest price. */
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly BundleItem[];
   readonly maxRepeatsPerOrder: number | null;
@@ -162,6 +165,8 @@ export interface FormOptions {
   /** Discounts that are live or wait for approval, and how many the Market allows. */
   readonly activeCount: number;
   readonly maxActive: number;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
 }
 
 /** What a command needs to know of a discount, from a row or from its page. */

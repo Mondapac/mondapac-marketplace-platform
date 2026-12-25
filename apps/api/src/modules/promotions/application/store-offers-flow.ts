@@ -24,7 +24,8 @@ import {
 // `terms` (marketing plan PR 2.6): only a seller's own discount paid by the seller, in the words of
 // its rule; for the rest the caller says "has offers", never which. An offer on a
 // category, a brand or a collection is left out: whether the store sells such goods is not asked
-// here, and a store must never be shown with an offer it does not have.
+// here, and a store must never be shown with an offer it does not have. A gift with purchase is left
+// out for the same reason: the buyer has to add the gift, and whether it is in stock is not asked.
 
 const STORE_OFFER_TYPES: readonly PromotionRecord['type'][] = [
   'SELLER_SALE',
