@@ -20,6 +20,14 @@ export {
   type MarketingOrderSourceFacade,
   type OrderSourceFacts,
 } from './marketing-order-source.facade';
+export {
+  MARKETING_REPORT_FACADE,
+  MAX_CAMPAIGN_ORDERS,
+  type CampaignForReport,
+  type CampaignForReportFailure,
+  type CampaignSourcedOrder,
+  type MarketingReportFacade,
+} from './marketing-report.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';
 export {
   MARKETING_SOURCES_FACADE,

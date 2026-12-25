@@ -366,6 +366,7 @@ describe.each(TEST_MARKETS)('wallet over HTTP in market %s', (code) => {
       held: 300n,
       marketStatus: 'active',
       expiringSoon: [{ expiresAt: START, amount: 700n }],
+      spendsAtCheckout: true,
     });
     const me = await asCustomer('/wallet/me', session);
     expect(me.status).toBe(200);
@@ -376,6 +377,7 @@ describe.each(TEST_MARKETS)('wallet over HTTP in market %s', (code) => {
       held: '300',
       marketStatus: 'active',
       expiringSoon: [{ expiresAt: START.toString(), amount: '700' }],
+      spendsAtCheckout: true,
     });
     next = ok({
       currency: 'AUD',

@@ -575,7 +575,7 @@ Everything is off: `wallet.spendAtCheckout` is `enabled: false` in Australia, an
 - `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
   store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
   not charged.
-- Not built yet: the site's checkout (3.1d part 2).
+- The site's checkout is 3.1d part 2, below.
 
 ## Store credit in ordering: an order credit pays in full (marketing 3.1c, 25 Dec 2026)
 
@@ -618,3 +618,18 @@ Store credit is a way to pay: it is shown under the total and changes neither th
   `wallet.spendAtCheckout` must not be switched on before it is live.
 - The seller ledger and the reports get the same figures however an order was paid; a test in
   `ordering-checkout-credit.db-spec.ts` holds that.
+
+## Store credit on the buyer's checkout page (marketing 3.1d part 2, 25 Dec 2026)
+
+- Everything shown comes from `credit` of `POST orders/summary`. Null (the switch is off): the page has
+  no word of store credit. Figures that do not add up to the total count as null.
+- The switch stands in Payment method, off until the buyer turns it on. Pay then sends `useCredit` with
+  the credit shown; the Pay button has what the card pays. Card amount zero: no card fields, no token.
+- `confirmation: needed`, or Pay answering `ordering.credit-confirmation-required`: the page mails a
+  code and shows the six boxes. "Confirm and pay" goes on with the same order. With Apple Pay or Google
+  Pay the buyer presses Pay again, since a wallet opens only from a press.
+- `lockedUntil`, `ordering.credit-locked` or `credit.locked`: the switch is off and disabled, the page
+  gives day and time in the browser's zone, and the card stays open.
+- `GET wallet/me` has `spendsAtCheckout` (the same two Market switches as ordering's `storeCredit`). The
+  Rewards page reads it instead of the constant `CREDIT_SPENDS_AT_CHECKOUT`, which is gone.
+- Before switch-on: `FE-20261225-credit-spend-limit-recheck`.

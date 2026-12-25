@@ -8067,6 +8067,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
     ['GET', `${one}/links`],
+    ['GET', `reporting/admin/campaigns/${id}`],
     ['POST', `${one}/links`],
     ['POST', `${one}/partners`],
     ['PATCH', `marketing/admin/campaign-links/${id}`],
@@ -8096,6 +8097,8 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', one],
     ['POST', `${one}/pause`],
     ['GET', `${one}/partners`],
+    ['GET', 'reporting/admin/campaigns'],
+    ['POST', `reporting/admin/campaigns/${id}`],
     ['GET', `marketing/admin/campaign-links/${id}`],
     // The buyer site's own server calls this one, never the panel.
     ['POST', 'marketing/campaign-links/open'],

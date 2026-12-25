@@ -159,6 +159,18 @@ import { LEDGER_SOURCES, type LedgerSources } from './application/ports/ledger-s
 import { BackfillLedger } from './application/use-cases/backfill-ledger.use-case';
 import { RecordLedgerFacts } from './application/use-cases/record-ledger-facts.use-case';
 import { ViewMarketplaceNetRevenueBreakdown } from './application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import {
+  CAMPAIGN_REPORT_READER,
+  type CampaignReportReader,
+} from './application/ports/campaign-report-reader';
+import { CAMPAIGN_SOURCES, type CampaignSources } from './application/ports/campaign-sources';
+import {
+  ViewCampaignMargin,
+  type CampaignMarginDependencies,
+} from './application/use-cases/view-campaign-margin.use-case';
+import { ViewCampaignResults } from './application/use-cases/view-campaign-results.use-case';
+import { FacadeCampaignSources } from './infrastructure/facade-campaign-sources';
+import { CampaignReportController } from './presentation/campaign-report.controller';
 import { ViewMarketplaceCommission } from './application/use-cases/view-marketplace-commission.use-case';
 import type { NetRevenueKpiDependencies } from './application/net-revenue-kpi-flow';
 import {
@@ -174,6 +186,7 @@ import {
   OrderingModule,
   type OrderingReportingFacade,
 } from '../ordering';
+import { MARKETING_REPORT_FACADE, MarketingModule, type MarketingReportFacade } from '../marketing';
 import {
   SHIPPING_REPORTING_FACADE,
   ShippingModule,
@@ -261,6 +274,7 @@ const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
 const ORDER_NET_REVENUE_DEPENDENCIES = Symbol('ORDER_NET_REVENUE_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const NET_REVENUE_KPI_DEPENDENCIES = Symbol('NET_REVENUE_KPI_DEPENDENCIES');
+const CAMPAIGN_REPORT_DEPENDENCIES = Symbol('CAMPAIGN_REPORT_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
 /**
@@ -304,12 +318,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     WalletModule,
     CartModule,
     SellersModule,
+    MarketingModule,
   ],
   controllers: [
     SellerKpisController,
     AdminReportsController,
     DeliveryReportController,
     DeliveriesController,
+    CampaignReportController,
   ],
   providers: [
     ...reportingProviders,
@@ -778,6 +794,42 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       provide: type,
       inject: [USE_CASE_GATE, NET_REVENUE_KPI_DEPENDENCIES],
       useFactory: (gate: UseCaseGate, deps: NetRevenueKpiDependencies) => new type(gate, deps),
+    })),
+    // The results of one marketing campaign (marketing plan PR 4.4).
+    {
+      provide: CAMPAIGN_SOURCES,
+      inject: [MARKETING_REPORT_FACADE],
+      useFactory: (marketing: MarketingReportFacade): CampaignSources =>
+        new FacadeCampaignSources(marketing),
+    },
+    {
+      provide: CAMPAIGN_REPORT_DEPENDENCIES,
+      inject: [
+        CAMPAIGN_REPORT_READER,
+        MARKETING_READER,
+        CAMPAIGN_SOURCES,
+        NET_REVENUE_KPI_DEPENDENCIES,
+      ],
+      useFactory: (
+        reader: CampaignReportReader,
+        uses: MarketingReader,
+        sources: CampaignSources,
+        { reader: netRevenue, ledger, unitOfWork, zone, clock }: NetRevenueKpiDependencies,
+      ): CampaignMarginDependencies => ({
+        unitOfWork,
+        reader,
+        uses,
+        sources,
+        zone,
+        clock,
+        netRevenue,
+        ledger,
+      }),
+    },
+    ...[ViewCampaignResults, ViewCampaignMargin].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, CAMPAIGN_REPORT_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: CampaignMarginDependencies) => new type(gate, deps),
     })),
     // The shopping funnel (dashboards v2, phase 2): the nightly snapshot and its read.
     {

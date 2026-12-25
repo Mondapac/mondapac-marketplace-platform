@@ -214,6 +214,9 @@ async function callOnce<T>(
       // Follow limit and "this link cannot be used" are 409s the screens word.
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation' ||
+      // Store credit is locked after a change of the sign-in details: until when is shown.
+      path === CREDIT_CONFIRMATION ||
+      path === `${CREDIT_CONFIRMATION}/verify` ||
       // A pickup part that was collected meanwhile, or is no longer ready, has no code to renew.
       PICKUP_REGENERATE.test(path) ||
       // A part the seller made ready meanwhile, or that is already cancelled, is a refusal to word.
@@ -250,6 +253,9 @@ async function callOnce<T>(
     return { kind: 'failed' };
   }
 }
+
+/** The buyer's confirmation before store credit is spent: ask for a code, then check it. */
+const CREDIT_CONFIRMATION = 'identity/customer/credit-confirmation';
 
 /** The routes a visitor calls before having a session (the API checks their origin, not a token). */
 const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
@@ -386,6 +392,25 @@ export function signUpWithCode(firstName: string): Promise<ApiResult<true>> {
       takeToken(json);
       return true as const;
     },
+  );
+}
+
+/** `POST identity/customer/credit-confirmation`: a code to the buyer's own verified address. */
+export function startCreditConfirmation(): Promise<ApiResult<CodeSent>> {
+  return call('POST', CREDIT_CONFIRMATION, undefined, (json) =>
+    json.code === 'credit-confirmation.sent'
+      ? {
+          expiresInSeconds: seconds(json.expiresInSeconds, 300),
+          resendAfterSeconds: seconds(json.resendAfterSeconds, 45),
+        }
+      : undefined,
+  );
+}
+
+/** `POST identity/customer/credit-confirmation/verify`: the six digits; this session only. */
+export function verifyCreditConfirmation(code: string): Promise<ApiResult<true>> {
+  return call('POST', `${CREDIT_CONFIRMATION}/verify`, { code }, (json) =>
+    json.code === 'credit-confirmed' ? (true as const) : undefined,
   );
 }
 
@@ -1002,22 +1027,37 @@ function cardPaymentOf(json: Record<string, unknown>): CardPaymentStarted | unde
   return undefined;
 }
 
-/** `POST orders/pay`: the order with the Payment Element's confirmation token (manual capture). */
+/**
+ * `POST orders/pay`: the order with the Payment Element's confirmation token (manual capture).
+ * `credit` is the store credit the buyer saw this order use: the server compares it with its own
+ * and the card pays the rest. No token is sent when the credit pays the whole order.
+ */
 export function payByCard(
   order: OrderRequestBody,
-  confirmationToken: string,
+  confirmationToken: string | null,
   expectedTotal: Money,
+  credit: Money | null = null,
 ): Promise<ApiResult<CardPaymentStarted>> {
   // Minor units only: a fraction would reach the API as a malformed total.
-  if (!Number.isSafeInteger(expectedTotal.amount) || expectedTotal.amount < 0)
+  if (
+    [expectedTotal, ...(credit === null ? [] : [credit])].some(
+      ({ amount }) => !Number.isSafeInteger(amount) || amount < 0,
+    )
+  )
     return Promise.resolve({ kind: 'failed' });
   return call(
     'POST',
     'orders/pay',
     {
       ...order,
-      confirmationToken,
+      ...(confirmationToken === null ? {} : { confirmationToken }),
       expectedTotal: { amount: String(expectedTotal.amount), currency: expectedTotal.currency },
+      ...(credit === null
+        ? {}
+        : {
+            useCredit: true,
+            expectedCredit: { amount: String(credit.amount), currency: credit.currency },
+          }),
     },
     cardPaymentOf,
   );
@@ -1058,7 +1098,47 @@ export interface CheckoutSummary {
   /** All the tax of the order. */
   readonly tax: Money;
   readonly total: Money;
+  /** Paying with store credit; null while this buyer cannot (and in the cart's own summary). */
+  readonly credit: CheckoutCredit | null;
 }
+
+/** What store credit could do for this order, as the server says. */
+export interface CheckoutCredit {
+  /** What the buyer can spend now. */
+  readonly available: Money;
+  /** What this order would use: goes back with Pay as the expected credit. */
+  readonly usable: Money;
+  /** What the card pays then; zero when the credit pays the whole order. */
+  readonly cardAmount: Money;
+  /** Set aside for the buyer's orders that are not paid yet. */
+  readonly held: Money;
+  /** Pay would ask for the emailed code first. */
+  readonly needsConfirmation: boolean;
+  /** The sign-in details changed lately: credit works again from this instant. */
+  readonly lockedUntil: string | null;
+}
+
+/** The credit of a summary; null for none, or for figures that do not add up to `total`. */
+function checkoutCreditOf(value: unknown, total: Money): CheckoutCredit | null {
+  if (!isRecord(value)) return null;
+  const available = moneyOf(value.available);
+  const usable = moneyOf(value.usable);
+  const cardAmount = moneyOf(value.cardAmount);
+  const held = moneyOf(value.held);
+  if (!available || !usable || !cardAmount || !held) return null;
+  if ([available, usable, cardAmount, held].some((m) => m.currency !== total.currency)) return null;
+  if (usable.amount > available.amount) return null;
+  if (usable.amount + cardAmount.amount !== total.amount) return null;
+  const { lockedUntil } = value;
+  if (lockedUntil !== null && (typeof lockedUntil !== 'string' || !isInstant(lockedUntil)))
+    return null;
+  // Anything but a plain "not needed" asks: Pay would refuse without the code anyway.
+  const needsConfirmation = value.confirmation !== 'not-needed';
+  return { available, usable, cardAmount, held, needsConfirmation, lockedUntil };
+}
+
+/** Whether a text is an instant this page can show. */
+export const isInstant = (value: string): boolean => !Number.isNaN(Date.parse(value));
 
 /** The server's free-delivery progress; null for none or for an answer that is not one. */
 function freeDeliveryOf(value: unknown): FreeDelivery | null {
@@ -1254,6 +1334,7 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     delivery,
     tax,
     total,
+    credit: checkoutCreditOf(json.credit, total),
   };
 }
 

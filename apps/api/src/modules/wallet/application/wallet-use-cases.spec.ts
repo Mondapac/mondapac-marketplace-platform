@@ -1496,6 +1496,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
         ok: true,
         value: { currency, available: 1200n, held: 0n, marketStatus: 'active' },
       });
+      // No Market has checkout with store credit switched on yet.
+      expect(view.ok && view.value.spendsAtCheckout).toBe(false);
       expect(view.ok && view.value.expiringSoon.map((l) => l.amount)).toEqual([700n]);
     });
 
