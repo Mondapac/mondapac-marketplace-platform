@@ -65,7 +65,7 @@ export function backTarget(path: string): AccountBack | null {
   // An order's page has its own back link to Orders.
   if (/^\/account\/orders\/[^/]+/.test(path)) return null;
   if (
-    /^\/account\/(orders|addresses|lists|stores|settings|reviews|credit|club|rewards)(\/|$)/.test(
+    /^\/account\/(orders|addresses|lists|stores|settings|reviews|credit|club|rewards|invite)(\/|$)/.test(
       path,
     )
   )

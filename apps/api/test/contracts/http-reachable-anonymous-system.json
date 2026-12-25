@@ -400,6 +400,11 @@
     "reason": "Stripe calls the webhook without a session: the Stripe-Signature over the raw body, checked first in the use case, authenticates the event; it only stores the event for the worker."
   },
   {
+    "name": "promotions.view-referral-offer",
+    "rule": "anonymous",
+    "reason": "The page an invite link opens tells a visitor without an account what a friend's invite gives. It takes no code and says nothing of one, reads no customer data, changes nothing, and a program that is off or in test mode is not found."
+  },
+  {
     "name": "promotions.view-store-follow-gift",
     "rule": "anonymous",
     "reason": "A store page asks for the store's live follower offers (the Follow gift) for any visitor; the answer is the offer's name, reward, minimum spend and end only, of ACTIVE store-follower promotions without a code and not in test mode. No customer data is read and nothing changes."

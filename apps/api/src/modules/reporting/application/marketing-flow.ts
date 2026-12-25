@@ -30,6 +30,19 @@ export interface MarketingScope {
   readonly generatedAt: Temporal.Instant;
 }
 
+/** Logs what threw by its class only, never its text. */
+export function warnReadFailed(name: string, context: CallContext, error: unknown): void {
+  logger.warn({
+    msg: `reporting.${name}.read-failed`,
+    thrown:
+      error instanceof Error && /^[A-Za-z0-9_]{1,64}$/.test(error.constructor.name)
+        ? error.constructor.name
+        : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}
+
 /**
  * One section for a platform admin acting as themselves, on the Market's days. Whatever throws is
  * `access.unavailable`, logged by its class under `name`, so one section fails alone.
@@ -56,15 +69,7 @@ export async function marketingSection<T>(
       generatedAt: now,
     });
   } catch (error) {
-    logger.warn({
-      msg: `reporting.${name}.read-failed`,
-      thrown:
-        error instanceof Error && /^[A-Za-z0-9_]{1,64}$/.test(error.constructor.name)
-          ? error.constructor.name
-          : 'unknown',
-      marketId: market.marketId,
-      correlationId: context.correlationId,
-    });
+    warnReadFailed(name, context, error);
     return err({ code: 'access.unavailable' });
   }
 }

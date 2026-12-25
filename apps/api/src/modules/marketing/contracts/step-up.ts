@@ -9,6 +9,13 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
 export const MARKETING_CAMPAIGN_BUDGET_STEP_UP = 'marketing.campaign-budget.approve';
 
 /**
+ * Scheduling the email of a campaign, and approving one that goes to many customers (PR 5.3). The
+ * code opens one email at one version (`emailProofSubject`), so it never sends another one or a
+ * text that changed since.
+ */
+export const MARKETING_CAMPAIGN_EMAIL_STEP_UP = 'marketing.campaign-email.send';
+
+/**
  * Publishing new terms of the shop referral program: always (R15). The use case spends the proof in
  * the unit that writes the version, as the campaign budget does.
  */
@@ -26,6 +33,13 @@ export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+  },
+  {
+    key: MARKETING_CAMPAIGN_EMAIL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
   },
   {
     key: MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,

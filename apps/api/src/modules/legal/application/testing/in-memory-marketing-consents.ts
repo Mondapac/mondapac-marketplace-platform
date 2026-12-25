@@ -20,6 +20,22 @@ export class InMemoryMarketingConsents implements MarketingConsentRepository {
     return Promise.resolve(this.current.get(key(market, accountId, channel)) ?? null);
   }
 
+  grantedPage(
+    market: MarketContext,
+    channel: MarketingChannel,
+    after: Id<'Account'> | null,
+    limit: number,
+  ) {
+    return Promise.resolve(
+      [...this.current]
+        .filter(([k]) => k.startsWith(`${market.marketId}|`) && k.endsWith(`|${channel}`))
+        .map(([, record]) => record)
+        .filter((record) => record.granted && (after === null || record.accountId > after))
+        .sort((a, b) => (a.accountId < b.accountId ? -1 : 1))
+        .slice(0, limit),
+    );
+  }
+
   changesOf(
     market: MarketContext,
     accountId: Id<'Account'>,

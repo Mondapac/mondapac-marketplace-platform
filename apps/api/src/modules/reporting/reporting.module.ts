@@ -35,7 +35,6 @@ import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketpl
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
 import type { DiscountUsesDependencies } from './application/discount-uses-sync';
-import type { MarketingDependencies } from './application/marketing-flow';
 import {
   DISCOUNT_USE_SOURCES,
   type DiscountUseSources,
@@ -49,6 +48,7 @@ import {
 import { MARKETING_SOURCES, type MarketingSources } from './application/ports/marketing-sources';
 import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
 import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
+import { ViewMarketplaceCampaignLinkSales } from './application/use-cases/view-marketplace-campaign-link-sales.use-case';
 import { ViewMarketplaceCoupons } from './application/use-cases/view-marketplace-coupons.use-case';
 import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
@@ -159,6 +159,18 @@ import { LEDGER_SOURCES, type LedgerSources } from './application/ports/ledger-s
 import { BackfillLedger } from './application/use-cases/backfill-ledger.use-case';
 import { RecordLedgerFacts } from './application/use-cases/record-ledger-facts.use-case';
 import { ViewMarketplaceNetRevenueBreakdown } from './application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import {
+  CAMPAIGN_REPORT_READER,
+  type CampaignReportReader,
+} from './application/ports/campaign-report-reader';
+import { CAMPAIGN_SOURCES, type CampaignSources } from './application/ports/campaign-sources';
+import {
+  ViewCampaignMargin,
+  type CampaignMarginDependencies,
+} from './application/use-cases/view-campaign-margin.use-case';
+import { ViewCampaignResults } from './application/use-cases/view-campaign-results.use-case';
+import { FacadeCampaignSources } from './infrastructure/facade-campaign-sources';
+import { CampaignReportController } from './presentation/campaign-report.controller';
 import { ViewMarketplaceCommission } from './application/use-cases/view-marketplace-commission.use-case';
 import type { NetRevenueKpiDependencies } from './application/net-revenue-kpi-flow';
 import {
@@ -174,6 +186,7 @@ import {
   OrderingModule,
   type OrderingReportingFacade,
 } from '../ordering';
+import { MARKETING_REPORT_FACADE, MarketingModule, type MarketingReportFacade } from '../marketing';
 import {
   SHIPPING_REPORTING_FACADE,
   ShippingModule,
@@ -261,6 +274,7 @@ const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
 const ORDER_NET_REVENUE_DEPENDENCIES = Symbol('ORDER_NET_REVENUE_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const NET_REVENUE_KPI_DEPENDENCIES = Symbol('NET_REVENUE_KPI_DEPENDENCIES');
+const CAMPAIGN_REPORT_DEPENDENCIES = Symbol('CAMPAIGN_REPORT_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
 /**
@@ -304,12 +318,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     WalletModule,
     CartModule,
     SellersModule,
+    MarketingModule,
   ],
   controllers: [
     SellerKpisController,
     AdminReportsController,
     DeliveryReportController,
     DeliveriesController,
+    CampaignReportController,
   ],
   providers: [
     ...reportingProviders,
@@ -779,6 +795,42 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       inject: [USE_CASE_GATE, NET_REVENUE_KPI_DEPENDENCIES],
       useFactory: (gate: UseCaseGate, deps: NetRevenueKpiDependencies) => new type(gate, deps),
     })),
+    // The results of one marketing campaign (marketing plan PR 4.4).
+    {
+      provide: CAMPAIGN_SOURCES,
+      inject: [MARKETING_REPORT_FACADE],
+      useFactory: (marketing: MarketingReportFacade): CampaignSources =>
+        new FacadeCampaignSources(marketing),
+    },
+    {
+      provide: CAMPAIGN_REPORT_DEPENDENCIES,
+      inject: [
+        CAMPAIGN_REPORT_READER,
+        MARKETING_READER,
+        CAMPAIGN_SOURCES,
+        NET_REVENUE_KPI_DEPENDENCIES,
+      ],
+      useFactory: (
+        reader: CampaignReportReader,
+        uses: MarketingReader,
+        sources: CampaignSources,
+        { reader: netRevenue, ledger, unitOfWork, zone, clock }: NetRevenueKpiDependencies,
+      ): CampaignMarginDependencies => ({
+        unitOfWork,
+        reader,
+        uses,
+        sources,
+        zone,
+        clock,
+        netRevenue,
+        ledger,
+      }),
+    },
+    ...[ViewCampaignResults, ViewCampaignMargin].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, CAMPAIGN_REPORT_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: CampaignMarginDependencies) => new type(gate, deps),
+    })),
     // The shopping funnel (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: ENGAGEMENT_SOURCES,
@@ -909,8 +961,69 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new ViewMarketplaceCoupons(gate, { unitOfWork, reader, sources, coupons, zone, clock }),
     },
-    ...[ViewMarketplaceNewBuyers, ViewMarketplaceRunningDiscounts].map((type) => ({
-      provide: type,
+    {
+      provide: ViewMarketplaceCampaignLinkSales,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CAMPAIGN_REPORT_READER,
+        ADMIN_KPI_READER,
+        CAMPAIGN_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: CampaignReportReader,
+        sales: AdminKpiReader,
+        sources: CampaignSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) =>
+        new ViewMarketplaceCampaignLinkSales(gate, {
+          unitOfWork,
+          reader,
+          sales,
+          sources,
+          zone,
+          clock,
+        }),
+    },
+    {
+      provide: ViewMarketplaceNewBuyers,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        CAMPAIGN_SOURCES,
+        CAMPAIGN_REPORT_READER,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        origins: CampaignSources,
+        orders: CampaignReportReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) =>
+        new ViewMarketplaceNewBuyers(gate, {
+          unitOfWork,
+          reader,
+          sources,
+          origins,
+          orders,
+          zone,
+          clock,
+        }),
+    },
+    {
+      provide: ViewMarketplaceRunningDiscounts,
       inject: [
         USE_CASE_GATE,
         UNIT_OF_WORK,
@@ -926,11 +1039,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         sources: MarketingSources,
         zone: MarketZone,
         clock: Clock,
-      ) => {
-        const deps: MarketingDependencies = { unitOfWork, reader, sources, zone, clock };
-        return new type(gate, deps);
-      },
-    })),
+      ) => new ViewMarketplaceRunningDiscounts(gate, { unitOfWork, reader, sources, zone, clock }),
+    },
     {
       provide: DISCOUNT_USE_SOURCES,
       inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
@@ -1046,6 +1156,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceNewBuyers,
         ViewMarketplaceRunningDiscounts,
         ViewMarketplaceCoupons,
+        ViewMarketplaceCampaignLinkSales,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1075,6 +1186,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         newBuyers: ViewMarketplaceNewBuyers,
         runningDiscounts: ViewMarketplaceRunningDiscounts,
         coupons: ViewMarketplaceCoupons,
+        campaignLinkSales: ViewMarketplaceCampaignLinkSales,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1095,7 +1207,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
-          { newBuyers, runningDiscounts, coupons },
+          { newBuyers, runningDiscounts, coupons, campaignLinkSales },
           { zone, clock },
         ),
     },

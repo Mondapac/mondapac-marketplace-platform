@@ -29,6 +29,7 @@ export type KpiSectionName =
   | 'new-buyers'
   | 'running-discounts'
   | 'coupons'
+  | 'campaign-link-sales'
   | 'delivery-costs'
   | 'net-revenue'
   | 'commission'
@@ -66,6 +67,8 @@ export const KPI_TARGET_MANAGE_PERMISSION = 'settings.monthly-revenue-target.man
 export const KPI_CATALOG_PERMISSION = 'catalog.product.view';
 /** With the money key, opens the discount cost (spend is for promotion managers). */
 export const KPI_PROMOTIONS_PERMISSION = 'promotions.promotion.manage';
+/** With the two keys of the discount cost, opens the sales by campaign link. */
+export const KPI_CAMPAIGNS_PERMISSION = 'marketing.campaign.view';
 /** With the orders key (the rate is of paid seller orders), opens the dispute rate. */
 export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 /** The key of the reviews card (reviews settings; platform administrator only). */
@@ -92,6 +95,8 @@ export interface KpiAllowed {
   readonly searches: boolean;
   /** The discount cost card: the money key and `promotions.promotion.manage`. */
   readonly discounts: boolean;
+  /** The sales by campaign link: the two keys of the discount cost and `marketing.campaign.view`. */
+  readonly campaignLinks: boolean;
   /** The reviews card of the last 30 days: `reviews.settings.view`. */
   readonly reviews: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
@@ -114,6 +119,11 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     target: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_TARGET_PERMISSION),
     searches: keys.has(KPI_CATALOG_PERMISSION),
     discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
+    campaignLinks: [
+      KPI_MONEY_PERMISSION,
+      KPI_PROMOTIONS_PERMISSION,
+      KPI_CAMPAIGNS_PERMISSION,
+    ].every((key) => keys.has(key)),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
     netRevenue: [
@@ -550,6 +560,11 @@ export type FirstOrderEffectKpi =
       readonly shareBp: number;
     };
 
+export type FriendInvitesKpi =
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | { readonly status: 'available'; readonly buyers: number; readonly shareBp: number };
+
 export interface NewBuyersKpis {
   /** Each checkout once, however many sellers it had. */
   readonly newBuyers: number;
@@ -560,6 +575,8 @@ export interface NewBuyersKpis {
   readonly boughtAgain: BoughtAgainKpi;
   /** Null: the discount is off and was not used, so its figures are left out. */
   readonly firstOrderDiscount: FirstOrderEffectKpi | null;
+  /** Null, or left out by an older API: no invite brought anybody, or it is not for this viewer. */
+  readonly friendInvites?: FriendInvitesKpi | null;
 }
 
 export interface RunningBudget {
@@ -630,6 +647,43 @@ export type CouponsKpis =
       readonly endsSoonDays: number;
       /** False while refunded discounts are still in `amount`. */
       readonly refundsCounted: boolean;
+    };
+
+/** One source of orders; null figures are held back together. */
+export interface LinkSalesRow {
+  readonly source: 'link' | 'other-links' | 'partner-codes' | 'friend-invites';
+  /** The link of a `link` row. */
+  readonly link: {
+    readonly id: string;
+    readonly label: string;
+    readonly campaignId: string;
+    readonly campaignName: string;
+  } | null;
+  readonly orders: number | null;
+  readonly sales: KpiMoney | null;
+}
+
+/** What campaign links, partner codes and friends' invites brought, each order in one row. */
+export type CampaignLinkSalesKpis =
+  /** The Market has no marketing. */
+  | { readonly status: 'off' }
+  /** `countsLinks` false: the Market counts no links now, so only older orders can have one. */
+  | { readonly status: 'too-many-orders'; readonly countsLinks: boolean }
+  | {
+      readonly status: 'not-enough-data';
+      readonly countsLinks: boolean;
+      /** No order at all; else there are 1 to 4. */
+      readonly none: boolean;
+      readonly minimum: number;
+    }
+  | {
+      readonly status: 'available';
+      readonly countsLinks: boolean;
+      readonly orders: number;
+      readonly sales: KpiMoney;
+      /** Of the period's GMV; null without sales. */
+      readonly gmvShareBp: number | null;
+      readonly rows: readonly LinkSalesRow[];
     };
 
 export interface AbandonedCartsKpis {
@@ -797,6 +851,7 @@ export interface AdminKpis {
   readonly newBuyers?: KpiSection<NewBuyersKpis> | null;
   readonly runningDiscounts?: KpiSection<RunningDiscountsKpis> | null;
   readonly coupons?: KpiSection<CouponsKpis> | null;
+  readonly campaignLinkSales?: KpiSection<CampaignLinkSalesKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;

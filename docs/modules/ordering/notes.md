@@ -78,8 +78,21 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
 - **Deploy order.** Migrations first, then API and worker in any order: the switch is off. Turn it on only
   when every API and worker node runs this release. Before a rollback turn it off and let the stored
   deadlines pass: an older worker does not read them and cancels by the Market's grace.
-- **Before the switch is turned on.** FE-20261224-void-then-crash-committed-stock and
-  FE-20261224-unreadable-hours-unanswered-expiry (a seller who cannot accept still loses the order).
+- **A worker that dies halfway.** The hold may be voided and the order still `pending_payment`, with stock an
+  earlier try committed. The next try finds the intent cancelled, counts that as the void, and gives the
+  committed stock back before it cancels the order. The order is cancelled only once the stock is back;
+  until then the step answers retry, also while another unit holds the reservation. A refused capture is
+  voided before any stock returns: a capture that did pass refuses the void, and the order stays open.
+- **A seller who cannot answer keeps the order** (`application/cancel-hold-flow.ts`). Accept answers 503
+  while the Market's acceptance rules, or the store's hours with the switch on, cannot be read. For those
+  orders `expire-unanswered-orders` cancels nothing and keeps the deadline at least 30 minutes ahead
+  (`FRESH_ANSWER_MINUTES`), moved in steps of 5, so the seller has at least about 25 to 30 minutes after
+  the fault. `cancel-unready-orders` holds a pickup the same way, because Ready reads the store's hours
+  too; while the rules cannot be read that is only a pickup with a stored deadline
+  (FE-20261225-pickup-ready-hold-without-deadline). Only a stored deadline moves, and only forward. Other stores and orders expire as before.
+- **The hold is told.** `ordering.automatic-cancels-held.v1` gives the admins the urgent notice
+  `admin.cancels-held`, once a UTC day per store, or once per Market when the rules are the cause. The
+  log says `ordering.acceptance-expiry.unreadable` and `ordering.ready-deadline.unreadable` at each run.
 - **Later.** FE-20261224-no-deadline-cancel-reason.
 
 ## Commission rewards at checkout (marketing plan PR 3.6, ADR-0067, 2026-12-25)

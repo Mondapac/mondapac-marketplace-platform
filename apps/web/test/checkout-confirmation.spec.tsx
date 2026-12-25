@@ -52,6 +52,7 @@ function Placed({
       address: 'Home',
       discountCode: null,
       notes: {},
+      credit: null,
     });
   }, [orderId, reference, setCustomer, setPlacedOrder]);
   return null;

@@ -101,7 +101,7 @@ describe('live Pay: what goes to the API', () => {
       // The order is read again on the confirmation page until Stripe confirms it (BUG-044).
       orderId: ORDER,
     });
-    expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490));
+    expect(d.payByCard).toHaveBeenCalledWith(expect.anything(), 'ctoken_abc123', nzd(5490), null);
   });
 
   it('still reports the payment when the reference cannot be read, never as a failure', async () => {
@@ -124,6 +124,59 @@ describe('live Pay: what goes to the API', () => {
       kind: 'failed',
     });
     expect(d.payByCard).not.toHaveBeenCalled();
+  });
+});
+
+describe('live Pay: store credit', () => {
+  it('sends the credit the buyer saw, and pays without a card only when it covers the total', async () => {
+    const mixed = deps();
+    await payLive(request({ credit: nzd(1000) }), {}, mixed);
+    expect(mixed.payByCard).toHaveBeenCalledWith(
+      expect.anything(),
+      'ctoken_abc123',
+      nzd(5490),
+      nzd(1000),
+    );
+    const whole = deps();
+    const paid = await payLive(request({ credit: nzd(5490), confirmationToken: null }), {}, whole);
+    expect(paid.kind).toBe('paid');
+    expect(whole.payByCard).toHaveBeenCalledWith(expect.anything(), null, nzd(5490), nzd(5490));
+    const short = deps();
+    expect(
+      await payLive(request({ credit: nzd(5489), confirmationToken: null }), {}, short),
+    ).toEqual({ kind: 'failed' });
+    expect(short.payByCard).not.toHaveBeenCalled();
+  });
+
+  it('says what changed when the server refuses the credit', async () => {
+    const answer = (code: string, details?: Record<string, unknown>) =>
+      payLive(
+        request({ credit: nzd(1000) }),
+        {},
+        deps({ payByCard: () => Promise.resolve(invalid(code, details)) }),
+      );
+    const body = { available: { amount: '900', currency: 'NZD' } };
+    expect(
+      await answer('ordering.credit-changed', {
+        credit: { ...body, usable: { amount: '900', currency: 'NZD' } },
+      }),
+    ).toEqual({ kind: 'credit-changed', now: nzd(900) });
+    for (const credit of [null, { ...body, usable: { amount: '0', currency: 'NZD' } }])
+      expect(await answer('ordering.credit-changed', { credit })).toEqual({
+        kind: 'credit-changed',
+        now: null,
+      });
+    expect(await answer('ordering.credit-locked', { until: '2026-12-27T01:00:00Z' })).toEqual({
+      kind: 'credit-locked',
+      until: '2026-12-27T01:00:00Z',
+    });
+    expect(await answer('ordering.credit-locked', { until: 'soon' })).toEqual({
+      kind: 'credit-locked',
+      until: null,
+    });
+    expect(await answer('ordering.credit-confirmation-required')).toEqual({
+      kind: 'confirm-credit',
+    });
   });
 });
 
@@ -394,7 +447,7 @@ describe('live Pay: the bank check and the refusals', () => {
       'in-demand': true,
       'cool-down': true,
     } satisfies Record<PayRefusal, true>;
-    const checkout = (messages as { checkout: Record<string, string> }).checkout;
+    const checkout = messages.checkout;
     const missing = Object.keys(all).filter(
       (reason) => !Object.hasOwn(checkout, `notice-refused-${reason}`),
     );

@@ -49,5 +49,19 @@ export const CreditChanged = defineEvent({
   },
 });
 
+/**
+ * An admin asked the worker to look at a held referral again, to release it or only to compare it
+ * (marketing plan PR 3.3). Promotions handles it itself: the facts of the order and the comparisons
+ * are answered to the system only. The aggregate is the request itself (a fresh id, version 1).
+ */
+export const ReferralCheckRequested = defineEvent({
+  type: 'promotions.referral-check-requested.v1',
+  aggregateType: 'promotion-referral-check',
+  payload: { requestId: eventField.id(), referralId: eventField.id() },
+});
+
 /** Every event type promotions publishes, registered with the event catalogue at boot. */
-export const PROMOTIONS_EVENTS: readonly EventDefinition[] = [CreditChanged];
+export const PROMOTIONS_EVENTS: readonly EventDefinition[] = [
+  CreditChanged,
+  ReferralCheckRequested,
+];

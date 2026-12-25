@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 export interface BarListItem {
   readonly id: string;
   readonly label: string;
-  /** The figure the bar is drawn from. */
-  readonly value: number;
+  /** The figure the bar is drawn from; null when there is none to show: the row has no bar. */
+  readonly value: number | null;
   /** The figure as shown ("A$18,420"). */
   readonly display: string;
   /** A muted second line or figure ("311 orders"). */
@@ -27,7 +27,7 @@ export function BarList({
   readonly label: string;
   readonly items: readonly BarListItem[];
 }) {
-  const max = Math.max(0, ...items.map((i) => i.value).filter(Number.isFinite));
+  const max = Math.max(0, ...items.map((i) => i.value ?? 0).filter(Number.isFinite));
   return (
     <ul aria-label={label} className="flex flex-col gap-3">
       {items.map((item) => {
@@ -37,15 +37,17 @@ export function BarList({
               <span className="min-w-0 break-words text-fg">{item.label}</span>
               <span className="shrink-0 font-medium text-fg">{item.display}</span>
             </span>
-            <span
-              aria-hidden="true"
-              className="block h-2 w-full overflow-hidden rounded-full bg-chart-track"
-            >
+            {item.value === null ? null : (
               <span
-                className="block h-full rounded-full bg-chart-series"
-                style={{ width: `${pct(item.value, max)}%` }}
-              />
-            </span>
+                aria-hidden="true"
+                className="block h-2 w-full overflow-hidden rounded-full bg-chart-track"
+              >
+                <span
+                  className="block h-full rounded-full bg-chart-series"
+                  style={{ width: `${pct(item.value, max)}%` }}
+                />
+              </span>
+            )}
             {item.detail === undefined ? null : (
               <span className="text-xs text-fg-muted">{item.detail}</span>
             )}

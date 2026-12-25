@@ -50,23 +50,17 @@ export function versionOf(raw: unknown): Result<number, MarketingFailure> {
 }
 
 /**
- * Spends the admin's fresh proof for a campaign budget, in the caller's open read-write unit, right
- * before the change it allows. On a refusal the caller returns it, so its unit commits nothing.
+ * Spends the admin's fresh proof for an action (and its one subject), in the caller's open
+ * read-write unit, right before the change it allows. On a refusal the caller returns it, so its
+ * unit commits nothing.
  */
-export async function spendBudgetProof(
-  deps: Pick<MarketingDependencies, 'stepUp'>,
-  context: CallContext,
-): Promise<Result<ConsumedStepUp, MarketingFailure>> {
-  return spendProof(deps, context, MARKETING_CAMPAIGN_BUDGET_STEP_UP);
-}
-
-/** The same for any step-up action of marketing. */
 export async function spendProof(
   deps: Pick<MarketingDependencies, 'stepUp'>,
   context: CallContext,
   actionKey: string,
+  subject?: string,
 ): Promise<Result<ConsumedStepUp, MarketingFailure>> {
-  const spent = await deps.stepUp.consume(context, actionKey);
+  const spent = await deps.stepUp.consume(context, actionKey, subject);
   if (spent.ok) return ok(spent.value);
   const { error } = spent;
   if (
@@ -79,6 +73,13 @@ export async function spendProof(
     code: error.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied',
   });
 }
+
+/** The proof for a campaign budget above the Market's threshold. */
+export const spendBudgetProof = (
+  deps: MarketingDependencies,
+  context: CallContext,
+): Promise<Result<ConsumedStepUp, MarketingFailure>> =>
+  spendProof(deps, context, MARKETING_CAMPAIGN_BUDGET_STEP_UP);
 
 export interface VersionedInput {
   readonly campaignId?: unknown;

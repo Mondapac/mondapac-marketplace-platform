@@ -183,7 +183,8 @@ promotion data; nothing is hardcoded.
   be tried without any module; it reads nothing.
 - **Store-follower offer** (seller, seller-funded, seller cart layer): applies to the followed seller's lines
   only; the follow comes from the `StoreFollows` port.
-- **Refer a friend** (platform, admin only, wallet credit, not a discount, never in the quote): terms are a
+- **Refer a friend** (since marketing 3.3 published as versions, see "The buyer referral reward and its
+  review"; platform, admin only, wallet credit, not a discount, never in the quote): terms are a
   FIXED reward for the referrer, `refereeRewardMinor` for the new customer, `maxUsesPerCustomer` as the cap of
   rewarded referrals per referrer, a platform budget. Market limits cap each reward, the per-referrer cap and
   the qualifying window. A customer's code (`GET /promotions/referral/me`) is HMAC-SHA256 of the account under
@@ -259,20 +260,15 @@ handled without reading anything.
   promised no first-order discount and gets none in a quote or a redemption (`CustomerAccounts.isNewPerson` on
   identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
   no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
-- **Before a program goes live:** marketing 3.3 is merged (without it nobody can decide a held referral), and
-  FE-20261225-referral-compare-referred-accounts is decided (several new accounts that share a card or address
-  with each other, not with the referrer, are not noticed).
-- **For 3.3:** `decide` moves PENDING rows only, so a held one needs its own method. Check the source, the
-  accounts, refunds, caps and budget again, under the promotion's lock. Make the release safe to repeat: no job
-  finishes a referral credit left PENDING. Say what happens to a hold whose program ended (Mohammad: pay if it was
-  live at `held_at`). A refusal by a person needs its own reject reason. A held referral still counts as pending
-  after its window, so decide it before then. Offer "compare again" for a hold made while Stripe was down.
+- **Before a program goes live:** FE-20261225-referral-compare-referred-accounts is decided (several new
+  accounts that share a card or address with each other, not with the referrer, are not noticed).
+- How a held referral is decided: "The buyer referral reward and its review" below.
 - Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,
 out of scope: nothing is reversed today), a sweep that retries credits left PENDING (the delivery retry and the
-dead-letter alert cover them for now), listing a customer's own credits (the wallet history shows them), and any
-panel or buyer UI.
+dead-letter alert cover them for now) and listing a customer's own credits (the wallet history shows them). The
+panel came with marketing PR 3.3 and the buyer site with PR 3.4 ("Invite friends on the buyer site" below).
 
 ## Phase 3 review fixes (PR #601)
 
@@ -1000,6 +996,110 @@ customer's Overview, code in `apps/admin/src/coupons`.
   `down.sql` refuses while there is
   an apology, because the limits would start from zero again.
 
+## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
+
+**The program** (`promotions.referral_terms`, R13 to R17). An admin publishes what both sides get (store
+credit, a coupon, or both), the friend's least first order, the days to place it, the most rewarded friends
+of one referrer and a budget for each month. Every publish is a new version that never changes; the newest
+says whether new invites are taken.
+
+- A friend keeps the terms of the day they joined, also after a change or a stop. Two things come from the
+  newest version: the month's budget, and whether a program in test mode is real by now.
+- One REFERRAL promotion per Market carries the program: made with the first version, named "Buyer
+  referral", paused while the program is off, without a budget of its own. Its row lock orders the versions
+  and is held while caps and budget are counted. The general form of promotions no longer makes or edits a
+  REFERRAL; friends of an older
+  one without versions are still paid by its own rule and budget, and it can still be paused there. The
+  carrier cannot be added to a campaign.
+- The hard cap per side (AU A$20, credit and coupon together), the most friends and the most days stay in
+  Market config (`promotions.referral`). A cap lowered later also cuts what is paid under older terms.
+- Publishing always needs a fresh two-step code, `expectedVersion` (409 when somebody published first) and,
+  for a program out of
+  test mode (on or off), the tax ruling. Turning off needs no code. A coupon comes from a running
+  `BATCH_CODE` promotion of the platform with a fixed amount; it is given with source `INVITE` and the key
+  `referral:<id>:referrer|referee`.
+- The cost check (`POST .../preview`) adds both rewards to what the friend's first order can cost anyway (the
+  first-order discount) and says how many friends a month's budget rewards and how many example
+  orders pay one back (`promotions.referral.costCheck`: order size and card fee). Points and gift level are not
+  sold yet and add nothing; the PRs that bring them add their line.
+- A reward that was earned but cannot be paid (`BUDGET_USED`, `REWARD_UNAVAILABLE`: its coupon promotion
+  ended, paused or ran out) is held for a person instead of refused.
+- In test mode the credits are only noted and no coupon is made.
+
+**The review** (`GET promotions/admin/referrals`, a super list; saved filters `admin.promotions.referrals`).
+An admin compares again, releases or refuses. The facts a decision needs are answered to the system only, so
+a release is a request on the row and the event `promotions.referral-check-requested.v1`; the worker
+(`promotions.check-held-referral`) reads the order, its payout, the source and the comparisons again and pays,
+or puts the referral back with `lastCheck`.
+
+- A person can overrule a doubt they have seen (same or unknown address, phone, unknown card). They cannot
+  overrule a block (one card for both stays a block whatever a later look says): one card for both, another source, goods given back, an order on hold or in a lost dispute, the
+  cap, the budget, a coupon that cannot be given, no tax ruling. A release names the last look the admin saw
+  (`seenCheckAt`; 409 `promotions.referral-changed` when there was another), and a doubt that is new since stops it.
+- Neither of the two people decides their own referral. Who they are is shown only with
+  `customers.customers.view`. A refusal is final and works while promotions are off.
+- A release whose event was lost can be asked again after 60 minutes. The grant job now also finishes a
+  referral credit left PENDING.
+- Audited: `promotions.referral-program.published`, `promotions.referral.release-requested`, `.released`,
+  `.release-stopped`, `.refused`. Keys, all protected: `promotions.referral.view`, `promotions.referral.decide`,
+  `promotions.referral-program.publish`.
+
+- A lowered month's budget holds every friend whose older terms cost more than it leaves.
+
+**The panel** (Marketing > Buyer referral, `apps/admin/src/referrals`): the tab Rewards is the program, its
+cost check and its versions; Referrals and Needs review are one super list with two fixed scopes. Turning
+new invites off keeps what is typed in the form; turning them on publishes the form. The page of the
+promotion that carries the program links here and has no Pause or Change budget.
+
+**Deploy**: API and worker everywhere before the first publish; the API before the panel. Migrations
+`20261225177010_promotions_referral_program`, whose `down` refuses once a version is published, and
+`20261225177020_promotions_pending_referral_credits_index` (built CONCURRENTLY, alone in its file).
+
+**Rollback of the code after a publish**: turn the program off first. That pauses its promotion, so the
+older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
+PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
+
+**Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
+FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
+(`testMode` of `GET promotions/referral/me`) to buyers.
+
+## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
+
+No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
+
+- **Pages.** `/account/invite` (link, code, QR code, own counts, terms, a box for a friend's code, the invite the
+  buyer came by), a card, a reminder and the last "best next step" on `/account/rewards`, and
+  `/invite/friend/<code>`, the page a link opens. That page is `noindex`, sends no referrer and is reported to
+  analytics as `/invite` only.
+- **Reads.** `GET /promotions/referral-offer` (public, takes no code: whether a code exists is answered to
+  nobody), `GET /promotions/referral/me` (now also `earnedMinor`, the credit granted and coupons given for
+  friends, and `couponMinSpendMinor`) and `GET /promotions/referral/invite` (`canJoin`, and the invite the
+  customer came by: `waiting`, `rewarded` or `ended`).
+- **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
+  `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
+  (`gstRulingConfirmed`); the site then shows nothing.
+- **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
+  sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
+  so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being
+  checked (which the page says of every invite), never why. `canJoin` leaves out the earlier account of R22 on
+  purpose. A signed-in buyer who had one can still infer it for themselves: `apply` answers `not-eligible`
+  before it looks at the code. No friend is named, and the platform writes to no friend: the
+  buyer shares the link.
+- **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
+  "on your account" when the buyer has an invite.
+- **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
+  link that leaves the site, and theirs holds the code.
+- **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
+  the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
+  that still end as `CAP_REACHED`.
+- **One invitation at a time.** The code of a friend's link and the token of a store's link share one place (a
+  first-party cookie for a day; the link opened last wins, as an account has one source, ADR-0065). It is
+  cleared at sign-out, after use and by "Not now". Nothing is used without a click.
+- **Deploy** the API before the site; an older API leaves "We can't show your invites" on Rewards.
+- **Before a real program:** the wallet is on when a reward is store credit (buyers cannot see or spend it
+  otherwise), and `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` and `PROMOTIONS_CODE_PEPPER` are set on the API and the
+  worker. Without the first every friend is refused, without the second there are no codes.
+
 ## Codes in the customer's account (marketing phase 1, PR 1.2 part 2, 2026-12-25)
 
 Migration `20261225163500_promotions_saved_codes`: a new table only. `POST promotions/coupons` with
@@ -1031,6 +1131,7 @@ site page yet.
   with the account and nobody else can take it.
 - **Deploy and rollback.** An API node without this version does not know that a code is tied, so until all
   nodes run it a tied code still works for whoever types it. `down.sql` refuses while a code is tied.
+
 ## Choosing a coupon in the cart and at checkout (marketing phase 1, PR 1.3, 2026-12-25)
 
 - **What the buyer sees.** "Your coupons" above the discount code box, in the cart and at checkout: what
@@ -1255,7 +1356,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
 
 - A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
-  until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
+until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
   the day; an `until` before `from` runs past midnight and belongs to the day it starts on. All seven
   days all day is refused (`always`), so is one time twice (`same-time`). An edit that leaves `hours`
   out, or sends null, removes them. Not for a flash sale, a referral or cashback (`not-allowed`).
@@ -1320,7 +1421,7 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
 - **Known limits.** What is left of the budget may be less than one gift while the page still says
   Active (`FE-20261225-gift-budget-below-one-gift`). A store that cannot supply the goods leaves the
   buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
-  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
+  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`).
 - **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
   the reverse (`FE-20261225-gift-mixed-gst`), and
   `FE-20261225-gift-kept-when-goods-unavailable`. Decided by the owner on 25 December 2026: a buyer

@@ -159,6 +159,12 @@ export interface CartView {
   readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
 }
 
+/** How an order's total is paid when store credit pays a part of it, or all (`card` is then zero). */
+export interface CreditSplit {
+  readonly used: Money;
+  readonly card: Money;
+}
+
 /** A seller's own progress to free delivery in the per-seller mode, if the server sent one. */
 export const sellerFreeOf = (view: CartView, sellerId: string): SellerFreeDelivery | undefined =>
   view.sellerFreeDelivery?.find((entry) => entry.sellerId === sellerId);

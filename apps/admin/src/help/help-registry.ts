@@ -85,6 +85,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/promotions/new', slug: 'promotions-form' },
     { route: '/promotions/[promotionId]/edit', slug: 'promotions-form' },
     { route: '/coupons', slug: 'coupons' },
+    { route: '/buyer-referral', slug: 'buyer-referral' },
     { route: '/campaigns', slug: 'campaigns' },
     { route: '/campaigns/new', slug: 'campaigns-form' },
     { route: '/campaigns/calendar', slug: 'campaigns-calendar' },

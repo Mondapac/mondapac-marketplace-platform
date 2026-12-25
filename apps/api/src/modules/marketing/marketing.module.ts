@@ -22,17 +22,24 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { IdentityModule } from '../identity';
+import { LegalModule } from '../legal';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
 import { SellersModule } from '../sellers';
 import { CAMPAIGN_DISPLAY, StorefrontModule, type CampaignDisplayRegistry } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
-import type { CampaignLinkDependencies } from './application/campaign-link-flow';
+import type { CampaignEmailDependencies } from './application/campaign-email-flow';
+import type { EmailSendDependencies } from './application/campaign-email-send-flow';
 import type { OrderSourceDependencies } from './application/order-source-flow';
+import { CAMPAIGN_EMAIL_REPOSITORY } from './application/ports/campaign-email.repository';
+import { EMAIL_AUDIENCE } from './application/ports/email-audience';
+import { EMAIL_SAMPLE_LIMIT } from './application/ports/email-sample-limit';
+import { TEXT_LANGUAGES } from './application/ports/text-languages';
 import { CAMPAIGN_LINK_REPOSITORY } from './application/ports/campaign-link.repository';
 import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
@@ -44,6 +51,17 @@ import { EARLIER_SOURCES } from './application/ports/earlier-sources';
 import { SOURCE_REPOSITORY } from './application/ports/source.repository';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
+import { ApproveCampaignEmail } from './application/use-cases/approve-campaign-email.use-case';
+import { CountCampaignEmail } from './application/use-cases/count-campaign-email.use-case';
+import { CreateCampaignEmail } from './application/use-cases/create-campaign-email.use-case';
+import { DeleteCampaignEmail } from './application/use-cases/delete-campaign-email.use-case';
+import { EditCampaignEmail } from './application/use-cases/edit-campaign-email.use-case';
+import { ScheduleCampaignEmail } from './application/use-cases/schedule-campaign-email.use-case';
+import { SendCampaignEmailSample } from './application/use-cases/send-campaign-email-sample.use-case';
+import { StopCampaignEmail } from './application/use-cases/stop-campaign-email.use-case';
+import { UnscheduleCampaignEmail } from './application/use-cases/unschedule-campaign-email.use-case';
+import { ViewCampaignEmails } from './application/use-cases/view-campaign-emails.use-case';
+import { SendCampaignEmails } from './application/use-cases/send-campaign-emails.use-case';
 import { AddCampaignPartner } from './application/use-cases/add-campaign-partner.use-case';
 import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
 import { ClaimOwnAccountSource } from './application/use-cases/claim-own-account-source.use-case';
@@ -72,6 +90,8 @@ import { SetCampaignContent } from './application/use-cases/set-campaign-content
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
+import { ViewCampaignForReport } from './application/use-cases/view-campaign-for-report.use-case';
+import { ViewOrderSourcesForReport } from './application/use-cases/view-order-sources-for-report.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -79,6 +99,7 @@ import { ViewContentTimesSystem } from './application/use-cases/view-content-tim
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { CloseReferralRewards } from './application/use-cases/close-referral-rewards.use-case';
+import { CAMPAIGN_MAIL_REGISTRY, CampaignMailRegistry } from './contracts/campaign-mail';
 import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
@@ -106,6 +127,7 @@ import { SellerReferralCodeController } from './presentation/seller-referral-cod
 import { SellerReferralsController } from './presentation/seller-referrals.controller';
 import { sellerReferralSubscriptions } from './presentation/subscribers/seller-referral.subscriptions';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
+import { MARKETING_REPORT_FACADE } from './contracts/marketing-report.facade';
 import type { SourceDependencies } from './application/source-flow';
 import {
   MARKETING_SOURCES_FACADE,
@@ -116,22 +138,29 @@ import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
 import { MARKETING_EVENTS } from './domain/events';
 import { marketingProviders } from './infrastructure/marketing-providers';
+import { AdminCampaignEmailsController } from './presentation/admin-campaign-emails.controller';
 import { AdminCampaignLinksController } from './presentation/admin-campaign-links.controller';
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
 import { CampaignLinksController } from './presentation/campaign-links.controller';
+import { sendCampaignEmailsJob } from './presentation/jobs/send-campaign-emails.job';
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 import { MarketingOrderSourceFacadeImplementation } from './presentation/marketing-order-source.facade';
+import { MarketingReportFacadeImplementation } from './presentation/marketing-report.facade';
 import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
 import { moveAccountSourcesJob } from './presentation/jobs/move-account-sources.job';
 
-type UseCaseClass<U> = new (gate: UseCaseGate, deps: CampaignLinkDependencies) => U;
+type UseCaseClass<U> = new (gate: UseCaseGate, deps: CampaignEmailDependencies) => U;
 
-const PORTS: readonly [keyof CampaignLinkDependencies, InjectionToken][] = [
+const PORTS: readonly [keyof CampaignEmailDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['campaigns', CAMPAIGN_REPOSITORY],
   ['links', CAMPAIGN_LINK_REPOSITORY],
+  ['emails', CAMPAIGN_EMAIL_REPOSITORY],
+  ['mail', CAMPAIGN_MAIL_REGISTRY],
+  ['languages', TEXT_LANGUAGES],
+  ['sampleLimit', EMAIL_SAMPLE_LIMIT],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
   ['offers', CAMPAIGN_OFFERS],
   ['content', CAMPAIGN_CONTENT],
@@ -157,7 +186,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         gate,
         Object.fromEntries(
           PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as CampaignLinkDependencies,
+        ) as unknown as CampaignEmailDependencies,
       ),
   };
 }
@@ -222,6 +251,10 @@ function sourceUseCaseProvider<U>(
  * Market switches it on, storefront shows those popups, slides and showcases to buyers only while a
  * planned campaign that holds them runs.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
+ * Reporting asks it which orders and promotions are a campaign's, for the report (PR 4.4).
+ *
+ * Its emails (PR 5.3) go to customers who agreed (`legal`), narrowed by a group (`customers`), and are
+ * sent by notifications, which joins the campaign mail registry at start and so is never imported.
  *
  * It also owns who brought each buyer account and each shop (PR 3.2; ADR-0065). `customers` and
  * `promotions`, which it imports, claim a source through the registry it joins at start. A shop
@@ -232,6 +265,7 @@ function sourceUseCaseProvider<U>(
     CommissionPayoutsModule,
     CustomersModule,
     IdentityModule,
+    LegalModule,
     ListsModule,
     PromotionsModule,
     SellersModule,
@@ -242,6 +276,7 @@ function sourceUseCaseProvider<U>(
     AdminCampaignsController,
     AdminMarketingCalendarController,
     AdminCampaignLinksController,
+    AdminCampaignEmailsController,
     CampaignLinksController,
     AdminSellerReferralsController,
     SellerReferralsController,
@@ -256,6 +291,8 @@ function sourceUseCaseProvider<U>(
     registerStepUpActions('marketing', MARKETING_STEP_UP_ACTIONS),
     registerLists('marketing', MARKETING_LISTS),
     ...marketingProviders,
+    SubjectRateLimits,
+    { provide: CAMPAIGN_MAIL_REGISTRY, useFactory: () => new CampaignMailRegistry() },
     ...[
       ListCampaigns,
       CountCampaigns,
@@ -272,6 +309,8 @@ function sourceUseCaseProvider<U>(
       DeleteCampaign,
       SetCampaignPromotions,
       ViewCampaignLinks,
+      ViewCampaignForReport,
+      ViewOrderSourcesForReport,
       CreateCampaignLink,
       EditCampaignLink,
       RemoveCampaignLink,
@@ -281,23 +320,47 @@ function sourceUseCaseProvider<U>(
       SetCampaignContent,
       ViewContentTimes,
       ViewContentTimesSystem,
+      ApproveCampaignEmail,
+      CountCampaignEmail,
+      CreateCampaignEmail,
+      DeleteCampaignEmail,
+      EditCampaignEmail,
+      ScheduleCampaignEmail,
+      SendCampaignEmailSample,
+      StopCampaignEmail,
+      UnscheduleCampaignEmail,
+      ViewCampaignEmails,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGN_LINK_REPOSITORY, MARKETING_POLICY, CLOCK],
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CAMPAIGN_LINK_REPOSITORY,
+        SOURCE_REPOSITORY,
+        MARKETING_POLICY,
+        CLOCK,
+      ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: OrderSourceDependencies['unitOfWork'],
         links: OrderSourceDependencies['links'],
+        sources: OrderSourceDependencies['sources'],
         policy: OrderSourceDependencies['policy'],
         clock: OrderSourceDependencies['clock'],
-      ) => new type(gate, { unitOfWork, links, policy, clock }),
+      ) => new type(gate, { unitOfWork, links, sources, policy, clock }),
     })),
     {
       provide: MARKETING_ORDER_SOURCE_FACADE,
       inject: [RecordOrderSource],
       useFactory: (record: RecordOrderSource) =>
         new MarketingOrderSourceFacadeImplementation(record),
+    },
+    {
+      provide: MARKETING_REPORT_FACADE,
+      inject: [ViewCampaignForReport, ViewOrderSourcesForReport],
+      useFactory: (view: ViewCampaignForReport, orderSources: ViewOrderSourcesForReport) =>
+        new MarketingReportFacadeImplementation(view, orderSources),
     },
     {
       provide: CheckCampaignBudgets,
@@ -334,6 +397,24 @@ function sourceUseCaseProvider<U>(
     },
     registerJobsFrom('marketing', [CheckCampaignBudgets], (check: CheckCampaignBudgets) => [
       checkCampaignBudgetsJob(check),
+    ]),
+    {
+      provide: SendCampaignEmails,
+      inject: [USE_CASE_GATE, EMAIL_AUDIENCE, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        audience: EmailSendDependencies['audience'],
+        ...values: unknown[]
+      ) =>
+        new SendCampaignEmails(gate, {
+          ...(Object.fromEntries(
+            PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as CampaignEmailDependencies),
+          audience,
+        }),
+    },
+    registerJobsFrom('marketing', [SendCampaignEmails], (send: SendCampaignEmails) => [
+      sendCampaignEmailsJob(send),
     ]),
     sourceUseCaseProvider(ClaimOwnAccountSource),
     sourceUseCaseProvider(ReadOwnAccountSource),
@@ -375,7 +456,13 @@ function sourceUseCaseProvider<U>(
     },
   ],
   // REFERRAL_BANK_ACCOUNTS is for the binding module of the same folder only.
-  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_SOURCES_FACADE, REFERRAL_BANK_ACCOUNTS],
+  exports: [
+    MARKETING_ORDER_SOURCE_FACADE,
+    CAMPAIGN_MAIL_REGISTRY,
+    MARKETING_REPORT_FACADE,
+    MARKETING_SOURCES_FACADE,
+    REFERRAL_BANK_ACCOUNTS,
+  ],
 })
 export class MarketingModule implements OnModuleInit {
   constructor(

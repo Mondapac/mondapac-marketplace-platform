@@ -1,8 +1,9 @@
 import type { ExpiringCredit, WalletView } from '../wallet-api.ts';
 import type { MyCoupon } from './rewards-api.ts';
 
-// "Your best next step" of the Rewards page (marketing plan section 11). Phase 1 has the first rule
-// only: a coupon, or store credit, that ends within seven days. Every fact is the server's.
+// "Your best next step" of the Rewards page (marketing plan section 11), the first rule: a coupon,
+// or store credit, that ends within seven days. The last rule, inviting a friend, is the page's own
+// (`InviteStepCard`). Every fact is the server's.
 
 const SOON_DAYS = 7;
 
@@ -37,14 +38,11 @@ export type NextStep =
 export function nextStepOf({
   coupons,
   wallet,
-  creditSpends,
   now,
   timeZone,
 }: {
   readonly coupons: readonly MyCoupon[];
   readonly wallet: WalletView | null;
-  /** Checkout takes store credit. */
-  readonly creditSpends: boolean;
   readonly now: number;
   readonly timeZone: string;
 }): NextStep | null {
@@ -55,7 +53,8 @@ export function nextStepOf({
       steps.push({ step: { kind: 'coupon', coupon, days }, end: Date.parse(coupon.endsAt!) });
     }
   }
-  if (creditSpends && wallet?.status === 'active') {
+  // Only credit that checkout takes in this Market.
+  if (wallet?.status === 'active' && wallet.spendsAtCheckout) {
     for (const credit of wallet.expiringSoon) {
       const days = daysLeft(credit.expiresAt, now, timeZone);
       if (days !== null) {

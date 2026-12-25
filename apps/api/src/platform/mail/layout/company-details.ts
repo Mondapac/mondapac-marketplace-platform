@@ -39,6 +39,31 @@ export interface MailBusinessNumberFormat {
 const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' });
 
 /**
+ * Whether the Market's Business details name the sender of a marketing mail in full (marketing
+ * plan PR 5.3): legal name, business number and postal address. The configured free-text line
+ * never counts, and neither does a store that cannot be read.
+ */
+export interface MailSenderIdentity {
+  isIdentified(market: MarketContext): Promise<boolean>;
+}
+
+export const MAIL_SENDER_IDENTITY = Symbol('MAIL_SENDER_IDENTITY');
+
+/** Whether the company line built from these details holds the name, the number and the address. */
+export function namesTheSender(
+  details: MailCompanyDetails | null,
+  format: MailBusinessNumberFormat | null,
+): details is MailCompanyDetails {
+  return (
+    details !== null &&
+    format !== null &&
+    details.legalName.trim() !== '' &&
+    details.businessNumber !== null &&
+    details.address !== null
+  );
+}
+
+/**
  * Remembers each Market's details for `ttlMs` (Mohammad, PR 1936): a bulk send reads the store
  * once a minute, not once a mail; a change in Business details reaches mails within that time.
  * A failed read is not remembered.

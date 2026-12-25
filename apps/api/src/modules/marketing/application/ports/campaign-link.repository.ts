@@ -1,4 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type {
+  CampaignSourcedOrder,
+  LinkForReport,
+  OrderSourcesWindow,
+  PeriodSourcedOrder,
+} from '../../contracts/marketing-report.facade';
 import type { CampaignRecord } from '../../domain/campaign';
 import type {
   CampaignLinkRecord,
@@ -64,6 +70,32 @@ export interface CampaignLinkRepository {
 
   /** Written once per order: a second call changes nothing. */
   recordSource(market: MarketContext, source: OrderSourceRecord): Promise<void>;
+  /**
+   * The orders whose one source (`sourceOf`) is a link of the campaign, or a partner code of it when
+   * the order was placed in the half-open window. A code used while its own campaign did not run
+   * leaves the order to the link. Whether a friend's invite takes an order from its link depends on
+   * it being a first order, so that is told, not decided. At most `limit`, in no order.
+   */
+  sourcedOrders(
+    market: MarketContext,
+    campaignId: Id<'Campaign'>,
+    partnerWindow: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    limit: number,
+  ): Promise<readonly CampaignSourcedOrder[]>;
+  /**
+   * The orders placed in the window with their one source, by the rules of {@link sourcedOrders} but
+   * over all campaigns; one that nothing brought is left out. Null when `limit` rows or more are there.
+   */
+  sourcesIn(
+    market: MarketContext,
+    window: OrderSourcesWindow,
+    limit: number,
+  ): Promise<readonly PeriodSourcedOrder[] | null>;
+  /** The names of the links and of their campaigns. */
+  linksForReport(
+    market: MarketContext,
+    ids: readonly Id<'CampaignLink'>[],
+  ): Promise<readonly LinkForReport[]>;
 }
 
 export const CAMPAIGN_LINK_REPOSITORY = Symbol('MARKETING_CAMPAIGN_LINK_REPOSITORY');

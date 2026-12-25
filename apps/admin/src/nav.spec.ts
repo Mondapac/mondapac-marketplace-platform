@@ -265,6 +265,7 @@ describe('admin nav: daily work only', () => {
       'review-moderation',
       'promotions',
       'coupons',
+      'buyer-referral',
       'campaigns',
       'payouts',
       'payout-accounts',
@@ -514,6 +515,14 @@ describe('admin nav: Marketing', () => {
         anyOf: ['promotions.promotion.view'],
       },
       {
+        id: 'buyer-referral',
+        icon: 'tag',
+        labelKey: 'nav.buyer-referral',
+        href: '/buyer-referral',
+        group: 'marketing',
+        anyOf: ['promotions.referral.view'],
+      },
+      {
         id: 'campaigns',
         icon: 'tag',
         labelKey: 'nav.campaigns',
@@ -522,6 +531,10 @@ describe('admin nav: Marketing', () => {
         anyOf: ['marketing.campaign.view'],
       },
     ]);
+  });
+
+  it('shows Buyer referral for promotions.referral.view only', () => {
+    expect(ids(['promotions.referral.view'])).toEqual(['home', 'buyer-referral']);
   });
 
   it('shows Promotions and Coupons for promotions.promotion.view, and to nobody else', () => {

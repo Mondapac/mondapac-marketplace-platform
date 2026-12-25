@@ -1,5 +1,6 @@
 import type { AccessDenied } from '../../../platform/authz';
 import type { FieldIssue } from '../domain/campaign';
+import type { EmailBlocker } from '../domain/campaign-email';
 
 /** Every refusal of a marketing use case; the HTTP status of each is in presentation. */
 export type MarketingFailure =
@@ -28,6 +29,14 @@ export type MarketingFailure =
   | { readonly code: 'marketing.promotions-unavailable' }
   /** Pages, popups, slides or showcases cannot be read now. */
   | { readonly code: 'marketing.content-unavailable' }
+  /** What still keeps an email from being scheduled or approved. */
+  | { readonly code: 'marketing.email-not-ready'; readonly reasons: readonly EmailBlocker[] }
+  /** The one who wrote or scheduled an email cannot also approve it. */
+  | { readonly code: 'marketing.second-person-needed' }
+  | { readonly code: 'marketing.too-many-samples' }
+  /** The calling admin has no confirmed address. */
+  | { readonly code: 'marketing.sample-no-address' }
+  | { readonly code: 'marketing.sample-not-sent' }
   /** The shop referral program is not open, so there is no link to draw (PR 3.5). */
   | { readonly code: 'marketing.referrals-closed' }
   /** An unknown or replaced invite code, or one of a shop that does not sell now. */

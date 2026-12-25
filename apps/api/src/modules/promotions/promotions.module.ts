@@ -86,6 +86,7 @@ import {
 } from './application/ports/settings.repository';
 import type {
   CouponListDependencies,
+  ReferralListDependencies,
   PromotionListDependencies,
   PromotionsDependencies,
 } from './application/promotions-dependencies';
@@ -103,6 +104,8 @@ import { QualifyReferralOnDelivery } from './application/use-cases/qualify-refer
 import { ReadOwnReferral } from './application/use-cases/read-own-referral.use-case';
 import { ListReferredCustomers } from './application/use-cases/list-referred-customers.use-case';
 import { ViewMyReferral } from './application/use-cases/view-my-referral.use-case';
+import { ViewReceivedInvite } from './application/use-cases/view-received-invite.use-case';
+import { ViewReferralOffer } from './application/use-cases/view-referral-offer.use-case';
 import { ViewMyUpcomingCashback } from './application/use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-gift.use-case';
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
@@ -197,6 +200,21 @@ import { ListAdminCoupons } from './application/use-cases/list-admin-coupons.use
 import { ListPendingApologyCoupons } from './application/use-cases/list-pending-apology-coupons.use-case';
 import { ViewApologyCouponOptions } from './application/use-cases/view-apology-coupon-options.use-case';
 import { ViewCouponOptions } from './application/use-cases/view-coupon-options.use-case';
+import { ViewReferralProgram } from './application/use-cases/view-referral-program.use-case';
+import { ListReferralVersions } from './application/use-cases/list-referral-versions.use-case';
+import { ViewReferralOptions } from './application/use-cases/view-referral-options.use-case';
+import { PreviewReferralProgram } from './application/use-cases/preview-referral-program.use-case';
+import { PublishReferralProgram } from './application/use-cases/publish-referral-program.use-case';
+import { TurnOffReferralProgram } from './application/use-cases/turn-off-referral-program.use-case';
+import { CompareReferralAgain } from './application/use-cases/compare-referral-again.use-case';
+import { ReleaseReferral } from './application/use-cases/release-referral.use-case';
+import { RefuseReferral } from './application/use-cases/refuse-referral.use-case';
+import { CheckHeldReferral } from './application/use-cases/check-held-referral.use-case';
+import { ListReferrals } from './application/use-cases/list-referrals.use-case';
+import { CountReferrals } from './application/use-cases/count-referrals.use-case';
+import { ExportReferrals } from './application/use-cases/export-referrals.use-case';
+import { REFERRAL_LIST_READER } from './application/ports/referral-list.reader';
+import { REFERRAL_TERMS_REPOSITORY } from './application/ports/referral-terms.repository';
 import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
 import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
@@ -225,6 +243,8 @@ import {
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminReferralListController } from './presentation/admin-referral-list.controller';
+import { AdminReferralProgramController } from './presentation/admin-referral-program.controller';
 import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
 import {
   AdminCouponsController,
@@ -233,6 +253,7 @@ import {
 import {
   AdminPromotionsController,
   CustomerReferralController,
+  ReferralOfferController,
   CustomerCashbackController,
   StoreFollowGiftController,
   SellerPromotionsController,
@@ -293,6 +314,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['walletCredit', WALLET_CREDIT],
   ['credits', CREDIT_REPOSITORY],
   ['referrals', REFERRAL_REPOSITORY],
+  ['referralTerms', REFERRAL_TERMS_REPOSITORY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
@@ -436,6 +458,37 @@ function couponListUseCaseProvider<U>(
   };
 }
 
+/** The use cases of the admin list of referrals: the shared ports, its reader, a probe, the file. */
+function referralListUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: ReferralListDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      REFERRAL_LIST_READER,
+      CustomerDataProbe,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      referralList: ReferralListDependencies['referralList'],
+      customerDataProbe: CustomerDataProbe,
+      sheetWriter: ReferralListDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        referralList,
+        customerDataProbe,
+        sheetWriter,
+      }),
+  };
+}
+
 /**
  * Promotions (package T1): the discount domain and the pure calculation, the admin and seller
  * use cases, the review queue and the per-Market switch (off by default), in the `promotions`
@@ -469,9 +522,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminCouponsController,
     AdminCouponListController,
     AdminApologyCouponsController,
+    AdminReferralProgramController,
+    AdminReferralListController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
+    ReferralOfferController,
     CustomerCashbackController,
     CustomerCouponsController,
     StoreFollowGiftController,
@@ -507,6 +563,9 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new CustomerDataProbe(gate),
     },
+    referralListUseCaseProvider(ListReferrals),
+    referralListUseCaseProvider(CountReferrals),
+    referralListUseCaseProvider(ExportReferrals),
     couponListUseCaseProvider(ListAdminCoupons),
     couponListUseCaseProvider(CountAdminCoupons),
     couponListUseCaseProvider(ExportAdminCoupons),
@@ -610,10 +669,22 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ReadOwnReferral,
       ListReferredCustomers,
       ViewMyReferral,
+      ViewReceivedInvite,
+      ViewReferralOffer,
       ViewMyUpcomingCashback,
       ViewStoreFollowGift,
       CashbackOnDelivery,
       QualifyReferralOnDelivery,
+      ViewReferralProgram,
+      ListReferralVersions,
+      ViewReferralOptions,
+      PreviewReferralProgram,
+      PublishReferralProgram,
+      TurnOffReferralProgram,
+      CompareReferralAgain,
+      ReleaseReferral,
+      RefuseReferral,
+      CheckHeldReferral,
       GrantDueCredits,
       ClawBackOnRefund,
       CountGroupSegmentUses,
@@ -801,6 +872,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     REFERRAL_SIGNALS,
     CashbackOnDelivery,
     QualifyReferralOnDelivery,
+    CheckHeldReferral,
     ClawBackOnRefund,
     ConfirmRedemptions,
     ReleaseCancelledRedemptions,

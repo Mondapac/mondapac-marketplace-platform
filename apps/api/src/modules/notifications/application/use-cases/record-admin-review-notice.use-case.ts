@@ -25,6 +25,8 @@ import {
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_CANCELS_HELD,
+  type CANCELS_HELD_CAUSE_CODES,
   type CAMPAIGN_BUDGET_ALERT_CODES,
   type PAGE_SCHEDULE_ALERT_CODES,
   type SLIDER_ALERT_CODES,
@@ -121,6 +123,11 @@ export type AdminReviewItem =
       readonly mismatches: number;
     }
   | {
+      readonly kind: typeof ADMIN_CANCELS_HELD;
+      readonly sellerId: string;
+      readonly cause: (typeof CANCELS_HELD_CAUSE_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_ORDER_CREDIT_STUCK;
       readonly orderId: string;
       readonly step: (typeof ORDER_CREDIT_STEP_CODES)[number];
@@ -190,6 +197,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { campaignId: item.campaignId, alert: item.alert };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_CANCELS_HELD:
+      return { sellerId: item.sellerId, cause: item.cause };
     case ADMIN_ORDER_CREDIT_STUCK:
       return { orderId: item.orderId, step: item.step };
     case ADMIN_REVIEW_HELD:
@@ -213,7 +222,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1` and
- * `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
+ * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same

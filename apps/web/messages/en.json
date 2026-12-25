@@ -216,7 +216,8 @@
       "credit": "Store credit",
       "food": "Food preferences",
       "club": "Mondapac Club",
-      "rewards": "Rewards"
+      "rewards": "Rewards",
+      "invite": "Invite friends"
     },
     "auth": {
       "log-in": "Log in",
@@ -944,6 +945,68 @@
       "loading-credit": "Loading your store credit…",
       "added-unread": "The code is in your coupons. We can’t show it right now. Open this page again in a moment.",
       "loading-coupons": "Loading your coupons…"
+    },
+    "invite": {
+      "loading": "Loading your invites…",
+      "failed": "We can’t show your invites right now.",
+      "failed-received": "We can’t show the invite you joined with right now.",
+      "retry": "Try again",
+      "off-title": "Invites are not open right now",
+      "off-body": "There is nothing to do here for the moment.",
+      "give-get": "Give {give}, get {get}",
+      "lead": "Share your link with a friend. You both get your reward after your friend’s first order is delivered.",
+      "full": "{count, plural, one {You were rewarded for # friend, the most for one person. Thank you!} other {You were rewarded for # friends, the most for one person. Thank you!}}",
+      "link": "Your invite link",
+      "copy-link": "Copy link",
+      "code": "Your code",
+      "copy-code": "Copy code",
+      "said": {
+        "link": "Link copied.",
+        "code": "Code copied.",
+        "failed": "We could not copy it. Select it and copy it yourself."
+      },
+      "message": "Join me on {store} and get {amount} in rewards after your first order is delivered. Conditions apply.",
+      "subject": "An invite to {store}",
+      "qr": "QR code of your invite link",
+      "yours": "Your invites",
+      "count": {
+        "waiting": "Joined, reward to come",
+        "rewarded": "Rewarded",
+        "earned": "You earned",
+        "left": "Rewards left"
+      },
+      "how": "How it works",
+      "friend-gets": "Your friend gets",
+      "you-get": "You get, for each friend",
+      "rule-new": "Your friend is new here, creates an account and uses your invite.",
+      "rule-from": "They place a first order with {amount} or more of products from one store.",
+      "rule-any": "They place a first order.",
+      "rule-max": "{count, plural, one {You can be rewarded for # friend.} other {You can be rewarded for up to # friends.}}",
+      "rule-check": "We check every invite before a reward, so it can take a few days.",
+      "enter-title": "Did a friend invite you?",
+      "enter": "Your friend’s code",
+      "refused": {
+        "empty": "Enter a code first.",
+        "not-found": "We don’t know this code. Check it and try again.",
+        "signed-out": "Sign in again to use the code."
+      },
+      "received": {
+        "waiting-title": "You joined with a friend’s invite",
+        "by": "It must be delivered by {day}.",
+        "reward": "Your reward:",
+        "check": "If your order was delivered already, there is nothing to do. We check every invite before a reward, so it can take a few days.",
+        "shop": "Start shopping",
+        "rewarded-title": "Your friend’s invite is complete",
+        "reward-given": "You got:",
+        "ended-title": "Your friend’s invite has ended",
+        "ended-body": "It gives no reward any more."
+      },
+      "card-title": "Invite friends",
+      "card-link": "Your invites",
+      "card-body": "A friend gets {give} after a first order is delivered, and you get {get}.",
+      "step-title": "Invite a friend and get {get}",
+      "step-body": "Your friend gets {give} after a first order is delivered.",
+      "step-button": "Share your invite"
     }
   },
   "review-policy": {
@@ -1749,7 +1812,9 @@
       "footer": "Based on the seller's information. Always check the label before eating.",
       "unknown": "We can't check your cart against your food preferences right now. Check the labels before eating.",
       "line-unknown": "Can't check this against your food preferences. Check the label."
-    }
+    },
+    "summary-credit": "Store credit",
+    "summary-card": "By card"
   },
   "checkout": {
     "title": "Checkout",
@@ -1969,7 +2034,36 @@
     "methods-closed-others": "This store can't take your order right now. Try again later, or remove its items to order from your other stores.",
     "schedule-none": "No delivery windows are left. Choose another method.",
     "pay-block-choose": "Choose a delivery method for each seller to pay.",
-    "pay-block-choose-above": "Choose a delivery method for each seller above to pay."
+    "pay-block-choose-above": "Choose a delivery method for each seller above to pay.",
+    "confirming-body-credit": "{has, select, yes {Order {reference}} other {Your order}} · {total}. We are taking your store credit and waiting for the final confirmation, which usually takes a few seconds. Please keep this page open.",
+    "credit": {
+      "title": "Store credit",
+      "switch": "Use store credit for this order",
+      "have": "You have {available}.",
+      "have-part": "You have {available}. This order can use {usable}.",
+      "held": "{held} more is set aside for an order you have not paid yet. If that order is not paid, it comes back to you.",
+      "locked": "Your sign-in details changed recently. For your safety, store credit works again on {when}. You can still pay by card.",
+      "pays-all": "Your credit pays the whole order ({used}). No card is needed.",
+      "pays-part": "{used} from your credit and {card} by card.",
+      "confirmed": "You are confirmed. Press Pay to place your order.",
+      "full-charge": "Your store credit is taken when you pay. If a seller cannot fill their part, the money for that part goes back to your store credit.",
+      "part-charge": "The full amount is taken when you pay. If a seller cannot fill their part, that part goes back the way you paid: to your card, your store credit, or both.",
+      "pay": "Pay with store credit",
+      "confirm-title": "Confirm it is you",
+      "confirm-body": "To keep your store credit safe, we sent a 6-digit code to {email}. Enter it here to go on.",
+      "confirm": "Confirm",
+      "confirm-pay": "Confirm and pay {amount}",
+      "confirm-pay-credit": "Confirm and pay with store credit",
+      "card-instead": "Pay by card instead",
+      "code-locked": "Too many wrong codes today. Try again in about {hours, plural, one {1 hour} other {# hours}}, or pay by card.",
+      "email-unverified": "Your email address is not confirmed yet, so store credit cannot be used. Pay by card, or confirm your email first.",
+      "unavailable": "Store credit cannot be used right now. Pay by card instead.",
+      "notice-changed": "<b>Your store credit changed.</b> This order can now use {now}. Check the amounts and press Pay again. Nothing has been charged.",
+      "notice-none": "<b>Store credit cannot be used right now.</b> Pay by card, or try again later. Nothing has been charged.",
+      "notice-locked": "<b>Store credit is locked for now.</b> Your sign-in details changed recently. You can pay by card. Nothing has been charged.",
+      "notice-locked-until": "<b>Store credit is locked until {when}.</b> Your sign-in details changed recently. You can pay by card now. Nothing has been charged.",
+      "notice-checking": "<b>We are still confirming your payment.</b> Please don't pay again: your store credit may already be used. Look at your orders in a few minutes. If the order is not there, contact support before you pay again."
+    }
   },
   "deliver": {
     "title": "Choose where to deliver",
@@ -2749,7 +2843,8 @@
       "closed-store": "{name} is not taking orders on {store} right now.",
       "account-stores": "The stores you follow on {store}.",
       "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one.",
-      "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits."
+      "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits.",
+      "account-invite": "Your invite link for friends on {store}, and how your invites stand."
     }
   },
   "areas": {
@@ -2810,7 +2905,38 @@
     "join": "Join {store}",
     "join-help": "Joining makes {store} your store and follows it. The store sees your first name and a customer code, never your email.",
     "decline": "No thanks",
-    "joining": "Joining…"
+    "joining": "Joining…",
+    "reward": {
+      "credit": "{amount} of store credit",
+      "coupon": "A coupon for {amount} off",
+      "both": "{credit} of store credit and a coupon for {coupon} off",
+      "coupon-min": "The coupon works on an order of {amount} or more.",
+      "coupon-days": "{days, plural, one {It is good for # day.} other {It is good for # days.}}",
+      "order-from": "Place a first order with {amount} or more of products from one store.",
+      "order-any": "Place a first order."
+    },
+    "friend": {
+      "title": "A friend invited you to {store}",
+      "lead": "Get {amount} in rewards after your first order is delivered.",
+      "how": "How it works",
+      "step-account": "Create your account and choose to use the invite.",
+      "within": "{days, plural, one {It must be delivered within # day of using the invite.} other {It must be delivered within # days of using the invite.}}",
+      "step-reward": "Your reward after that:",
+      "new-only": "The invite is for people who are new here. We check every invite before a reward, so it can take a few days.",
+      "sign-up-line": "You have a friend’s invite. You can use it when your account is ready.",
+      "panel": "Your friend’s invite",
+      "prompt": "A friend invited you. Use the invite to get a reward after your first order is delivered.",
+      "checking": "Checking the invite…",
+      "use": "Use the invite",
+      "using": "One moment…",
+      "see": "See your invite",
+      "joined": "The invite is on your account.",
+      "not-eligible": "This account can’t use this invite.",
+      "not-found": "This invite link is no longer valid.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "failed": "We could not use the invite just now. Try again.",
+      "signed-out": "Sign in again to use the invite."
+    }
   },
   "popup-preview": {
     "label": "Preview",

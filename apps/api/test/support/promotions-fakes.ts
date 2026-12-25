@@ -43,8 +43,16 @@ import type {
   CreditCursor,
   CreditRepository,
   ReferralCodeRecord,
+  ReferralDecision,
   ReferralRepository,
 } from '../../src/modules/promotions/application/ports/credit.repository';
+import type {
+  ReferralListFilter,
+  ReferralListReader,
+  ReferralListWindow,
+} from '../../src/modules/promotions/application/ports/referral-list.reader';
+import type { ReferralTermsRepository } from '../../src/modules/promotions/application/ports/referral-terms.repository';
+import type { ReferralTermsRecord } from '../../src/modules/promotions/domain/referral-terms';
 import type {
   CustomerOrderHistory,
   Known,
@@ -64,10 +72,9 @@ import type {
 import type {
   CreditKind,
   CreditRecord,
-  ReferralHoldReason,
+  ReferralFinding,
   ReferralMatches,
   ReferralRecord,
-  ReferralRejectReason,
   ReferralStatus,
   ClawbackRecord,
 } from '../../src/modules/promotions/domain/credit';
@@ -1000,6 +1007,20 @@ export class MemoryCoupons implements CouponRepository {
   findForUpdate(market: MarketContext, id: Id<'Coupon'>) {
     return this.find(market, id);
   }
+  referrerCouponTotal(_market: MarketContext, referrerAccountId: Id<'Account'>) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (row) =>
+            row.source === 'INVITE' &&
+            row.customerAccountId === referrerAccountId &&
+            row.issueKey.endsWith(':referrer') &&
+            !row.testMode &&
+            row.cancelledAt === null,
+        )
+        .reduce((sum, row) => sum + (row.amountMinor ?? 0n), 0n),
+    );
+  }
   findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
     return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
   }
@@ -1881,6 +1902,23 @@ export class FakeWalletCredit implements WalletCredit {
  */
 export class MemoryCredits implements CreditRepository {
   readonly rows = new Map<Id<'PromotionCredit'>, CreditRecord>();
+  referrerCreditTotal(
+    _market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (c) =>
+            c.promotionId === promotionId &&
+            c.recipientAccountId === referrerAccountId &&
+            c.kind === 'REFERRER_REWARD' &&
+            c.status === 'GRANTED',
+        )
+        .reduce((sum, c) => sum + c.amountMinor, 0n),
+    );
+  }
   readonly clawbacks: ClawbackRecord[] = [];
   listClawbacks(_market: MarketContext, creditId: Id<'PromotionCredit'>) {
     return Promise.resolve(
@@ -1965,7 +2003,6 @@ export class MemoryCredits implements CreditRepository {
         .filter(
           (r) =>
             r.status === 'PENDING' &&
-            r.kind === 'CASHBACK' &&
             (r.grantAfter === null
               ? r.createdAt.epochMilliseconds <= stalledBefore.epochMilliseconds
               : r.grantAfter.epochMilliseconds <= now.epochMilliseconds),
@@ -2159,20 +2196,7 @@ export class MemoryReferrals implements ReferralRepository {
   decide(
     _market: MarketContext,
     id: Id<'Referral'>,
-    decision:
-      | {
-          readonly status: 'QUALIFIED';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-        }
-      | {
-          readonly status: 'HELD';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-          readonly reasons: readonly ReferralHoldReason[];
-        }
-      | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
-      | { readonly status: 'EXPIRED' },
+    decision: ReferralDecision,
     at: Temporal.Instant,
   ) {
     const row = this.rows.get(id);
@@ -2187,8 +2211,64 @@ export class MemoryReferrals implements ReferralRepository {
       ...(decision.status === 'HELD'
         ? { heldAt: at, holdReasons: decision.reasons }
         : { decidedAt: at }),
+      ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
     });
     return Promise.resolve(true);
+  }
+  find(_market: MarketContext, id: Id<'Referral'>) {
+    return Promise.resolve(this.rows.get(id) ?? null);
+  }
+  private changeHeld(id: Id<'Referral'>, change: Partial<ReferralRecord>) {
+    const row = this.rows.get(id);
+    if (row?.status !== 'HELD') return Promise.resolve(false);
+    this.rows.set(id, { ...row, ...change });
+    return Promise.resolve(true);
+  }
+  requestRelease(
+    _market: MarketContext,
+    id: Id<'Referral'>,
+    by: Id<'Account'>,
+    seenCheckAt: Temporal.Instant | null,
+    at: Temporal.Instant,
+  ) {
+    const looked = this.rows.get(id)?.lastCheck?.at.epochMilliseconds;
+    if (looked !== seenCheckAt?.epochMilliseconds) return Promise.resolve(false);
+    return this.changeHeld(id, { releaseRequest: { at, by } });
+  }
+  recordCheck(
+    _market: MarketContext,
+    id: Id<'Referral'>,
+    findings: readonly ReferralFinding[],
+    requestedAt: Temporal.Instant | null,
+    at: Temporal.Instant,
+  ) {
+    const asked = this.rows.get(id)?.releaseRequest?.at.epochMilliseconds;
+    if (asked !== requestedAt?.epochMilliseconds) return Promise.resolve(false);
+    return this.changeHeld(id, { lastCheck: { at, findings }, releaseRequest: null });
+  }
+  decideHeld(
+    ...[, id, decision, by, at]: Parameters<ReferralRepository['decideHeld']>
+  ): Promise<boolean> {
+    return this.changeHeld(id, {
+      status: decision.status,
+      decidedAt: at,
+      decidedBy: by,
+      ...(decision.status === 'QUALIFIED'
+        ? { costMinor: decision.costMinor }
+        : { rejectReason: decision.reason }),
+    });
+  }
+  costSince(_market: MarketContext, promotionId: Id<'Promotion'>, from: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (r) =>
+            r.promotionId === promotionId &&
+            r.status === 'QUALIFIED' &&
+            r.decidedAt!.epochMilliseconds >= from.epochMilliseconds,
+        )
+        .reduce((sum, r) => sum + (r.costMinor ?? 0n), 0n),
+    );
   }
   countByReferrer(
     _market: MarketContext,
@@ -2221,6 +2301,81 @@ export class MemoryReferrals implements ReferralRepository {
         .sort((a, b) => b.createdAt.epochMilliseconds - a.createdAt.epochMilliseconds)
         .slice(0, limit),
     );
+  }
+}
+
+/** The published versions of the referral reward in memory. */
+export class MemoryReferralTerms implements ReferralTermsRepository {
+  readonly versions: ReferralTermsRecord[] = [];
+  latest() {
+    return Promise.resolve(this.versions.at(-1) ?? null);
+  }
+  findMany(_market: MarketContext, ids: readonly Id<'ReferralTerms'>[]) {
+    return Promise.resolve(this.versions.filter((one) => ids.includes(one.id)));
+  }
+  list(_market: MarketContext, before: number | null, limit: number) {
+    return Promise.resolve(
+      [...this.versions]
+        .reverse()
+        .filter((one) => before === null || one.version < before)
+        .slice(0, limit),
+    );
+  }
+  insert(_market: MarketContext, record: ReferralTermsRecord) {
+    if (this.versions.some((one) => one.version === record.version)) {
+      return Promise.resolve('duplicate' as const);
+    }
+    this.versions.push(record);
+    return Promise.resolve('inserted' as const);
+  }
+}
+
+/** The list of referrals over the rows in memory. */
+export class MemoryReferralList implements ReferralListReader {
+  constructor(private readonly referrals: () => MemoryReferrals) {}
+  private matching(filter: ReferralListFilter, now: Temporal.Instant): ReferralRecord[] {
+    const { search, ids, customerAccountId: customer } = filter;
+    const hasPerson = (r: ReferralRecord, id: string) =>
+      r.referrerAccountId === id || r.refereeAccountId === id;
+    return [...this.referrals().rows.values()].filter((r) => {
+      const over = r.expiresAt.epochMilliseconds <= now.epochMilliseconds;
+      const status = r.status === 'PENDING' && over ? 'EXPIRED' : r.status;
+      return (
+        (filter.status === null || filter.status === status) &&
+        (ids === null || ids.includes(r.id)) &&
+        (search === null ||
+          [r.id, r.qualifyingOrderId].includes(search.id as never) ||
+          (search.accounts && hasPerson(r, search.id))) &&
+        (filter.holdReasons.length === 0 ||
+          filter.holdReasons.some((one) => r.holdReasons?.includes(one))) &&
+        (filter.rejectReasons.length === 0 ||
+          (r.rejectReason !== null && filter.rejectReasons.includes(r.rejectReason))) &&
+        (customer === null || hasPerson(r, customer))
+      );
+    });
+  }
+  list(
+    _market: MarketContext,
+    filter: ReferralListFilter,
+    window: ReferralListWindow,
+    now: Temporal.Instant,
+  ) {
+    const sign = window.descending ? -1 : 1;
+    const held = (r: ReferralRecord) => r.heldAt?.epochMilliseconds ?? null;
+    const byId = (a: ReferralRecord, b: ReferralRecord) => (a.id < b.id ? -sign : sign);
+    const byHeld = (a: ReferralRecord, b: ReferralRecord) => {
+      const [x, y] = [held(a), held(b)];
+      if (x === y) return byId(a, b);
+      return x === null ? 1 : y === null ? -1 : (x - y) * sign;
+    };
+    return Promise.resolve(
+      this.matching(filter, now)
+        .sort(window.sort === 'HELD' ? byHeld : byId)
+        .slice(window.offset, window.offset + window.limit),
+    );
+  }
+  count(_market: MarketContext, filter: ReferralListFilter, now: Temporal.Instant) {
+    return Promise.resolve(this.matching(filter, now).length);
   }
 }
 
@@ -2260,6 +2415,7 @@ export function phase3Fakes() {
     sellerCashbackLedger: new FakeSellerCashbackLedger(),
     credits: new MemoryCredits(),
     referrals: new MemoryReferrals(),
+    referralTerms: new MemoryReferralTerms(),
     redemptions: new MemoryRedemptions(),
     outbox: new RecordingModuleOutbox(PROMOTIONS_EVENTS),
   };

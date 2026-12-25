@@ -118,10 +118,13 @@ export interface NetRevenueCoverage {
 
 const sumBy = <T>(rows: readonly T[], of: (row: T) => bigint): bigint =>
   rows.reduce((total, row) => total + of(row), 0n);
-const ordersIn = (groups: readonly OrderGroup[]): number =>
+/** What the coverage of a set of orders is told by. */
+export type CoverageGroup = Pick<OrderGroup, 'status' | 'orders' | 'gmv'>;
+
+const ordersIn = (groups: readonly CoverageGroup[]): number =>
   groups.reduce((total, group) => total + group.orders, 0);
 
-export function coverageOf(groups: readonly OrderGroup[]): NetRevenueCoverage {
+export function coverageOf(groups: readonly CoverageGroup[]): NetRevenueCoverage {
   const of = (status: NetRevenueStatus) => ordersIn(groups.filter((g) => g.status === status));
   return {
     orders: ordersIn(groups),
@@ -139,8 +142,11 @@ export function coverageOf(groups: readonly OrderGroup[]): NetRevenueCoverage {
  * Whether `inside` is enough of the range, by orders and by GMV. An order never read has no GMV of
  * its own: the sales facts know it, so the larger of the two totals is the whole.
  */
-function isEnough(sums: NetRevenueSums, inside: readonly OrderGroup[]): boolean {
-  const gmv = (groups: readonly OrderGroup[]) => sumBy(groups, (group) => group.gmv);
+export function isEnough(
+  sums: { readonly groups: readonly CoverageGroup[]; readonly salesGmv: bigint },
+  inside: readonly CoverageGroup[],
+): boolean {
+  const gmv = (groups: readonly CoverageGroup[]) => sumBy(groups, (group) => group.gmv);
   const ofOrders = gmv(sums.groups);
   const allGmv = sums.salesGmv > ofOrders ? sums.salesGmv : ofOrders;
   const reaches = (part: bigint, whole: bigint) =>

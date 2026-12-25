@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { readableContent } from '../../../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../../../src/marketing/campaign-page.tsx';
+import { canReadResults } from '../../../../src/marketing/report-types.ts';
 import {
   CAMPAIGNS_MANAGE,
   CAMPAIGNS_VIEW,
@@ -23,7 +24,7 @@ export async function generateMetadata() {
   return { title: t('list.title') };
 }
 
-/** One campaign with its parts, budget and time. */
+/** One campaign with its results, parts, budget and time. */
 export default async function CampaignDetailPage({
   params,
 }: {
@@ -61,6 +62,7 @@ export default async function CampaignDetailPage({
           manage: permissionKeys.includes(CAMPAIGNS_MANAGE),
           promotions: permissionKeys.includes(PROMOTIONS_MANAGE),
           zones: permissionKeys.includes(SELLERS_VIEW),
+          results: canReadResults(permissionKeys),
           content: readableContent(permissionKeys),
         }}
         csrfToken={csrfToken}
