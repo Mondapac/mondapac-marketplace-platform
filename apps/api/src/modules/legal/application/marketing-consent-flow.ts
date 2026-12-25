@@ -340,14 +340,14 @@ export async function newMarketingEmailAgreements(
     readonly after: Id<'Account'> | null;
     readonly limit: number;
   },
-): Promise<Result<MarketingEmailAudiencePage, { readonly code: 'validation.failed' }>> {
+): Promise<Result<MarketingAudiencePage, { readonly code: 'validation.failed' }>> {
   const { from, to } = input;
   const length = to.epochMilliseconds - from.epochMilliseconds;
   if (length <= 0 || length > MAX_AGREEMENT_WINDOW_HOURS * 3_600_000) {
     return err({ code: 'validation.failed' });
   }
   const limit = Math.min(Math.max(Math.trunc(input.limit), 1), MAX_AUDIENCE_PAGE);
-  return deps.unitOfWork.run<MarketingEmailAudiencePage, never>(
+  return deps.unitOfWork.run<MarketingAudiencePage, never>(
     context.market,
     async () => {
       const { market } = context;

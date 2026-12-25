@@ -4,7 +4,7 @@ import type { EmailKind } from '../../domain/marketing-consent';
 import type { LegalDependencies } from '../legal-dependencies';
 import {
   newMarketingEmailAgreements,
-  type MarketingEmailAudiencePage,
+  type MarketingAudiencePage,
 } from '../marketing-consent-flow';
 
 interface Input {
@@ -22,7 +22,7 @@ interface Input {
  */
 export class ReadNewMarketingEmailAgreements extends UseCase<
   Input,
-  MarketingEmailAudiencePage,
+  MarketingAudiencePage,
   { readonly code: 'validation.failed' }
 > {
   static override readonly access: AccessDeclaration = {
