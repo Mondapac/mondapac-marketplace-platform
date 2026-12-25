@@ -29,9 +29,9 @@ import { orderingShipmentsTestDatabaseUrl } from './test-database';
 // paid orders' seller orders, the stages (to prepare, ready, shipped, delivered), the filters, the
 // exact references (seller order, order, tracking), the search by customer or store, the sorts
 // with their tie and the not-yet times last, the paging with its total, the row actions, and that
-// another Market's shipments never show. Other files write orders into the same database at the
-// same time, so every read here is scoped to this file's own sellers, and the per-stage counts are
-// only compared with a lower bound.
+// another Market's shipments never show. The file runs on its own copy of the run database
+// (global-setup.ts), because it compares the Needs action count of a whole Market before and after
+// a cancellation. Its tests share that copy, so every other read is scoped to a test's own sellers.
 
 const T0 = Temporal.Instant.from('2026-11-15T10:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
