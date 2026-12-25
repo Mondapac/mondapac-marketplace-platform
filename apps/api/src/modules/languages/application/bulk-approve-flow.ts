@@ -102,7 +102,10 @@ function mayGoTogether({ key, row }: Draft, language: SupportedLanguage): boolea
   if (!isAiDraft(row) || row.ai === null || row.ai.doubts.length > 0) return false;
   if (row.englishFingerprint !== key.fingerprint || isHumanOnlyText(key)) return false;
   if (englishClaims(key.english)) return false;
-  if (hasNewClaim({ kind: key.kind, english: key.english, text: row.text })) return false;
+  if (
+    hasNewClaim({ language: language.code, kind: key.kind, english: key.english, text: row.text })
+  )
+    return false;
   const again = recheckDraft({ language: language.code, english: key.english, text: row.text });
   if (again.errors.length + again.doubts.length > 0) return false;
   const judged = judgeSave({
