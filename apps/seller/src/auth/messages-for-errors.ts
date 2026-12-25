@@ -6,6 +6,7 @@ const PLAIN = new Set([
   'account.disabled',
   'membership.none',
   'seller-access.suspended',
+  'seller-sign-up.closed',
   'request.csrf',
   'second-factor.locked',
 ]);

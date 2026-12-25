@@ -44,7 +44,10 @@ import {
 } from '../../../../platform/unit-of-work/unit-of-work';
 import { DECISION_CALL_DEADLINE_MS, RECONCILE_AFTER } from '../../domain/decision-intent';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
-import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
+import type {
+  ActivityAssignment,
+  StoredActivityAssignment,
+} from '../../domain/seller-business-activities';
 import type { ReviewDecisionDependencies } from '../review/decision-request';
 import type {
   ActivityReviewChecklist,
@@ -92,6 +95,33 @@ class FakeActivities {
     }
     this.afterFind?.();
     return Promise.resolve(found);
+  }
+  readonly changes: { reason: string; by: string; before: unknown; after: unknown }[] = [];
+  snapshot() {
+    const held = new Map(this.held);
+    const length = this.changes.length;
+    return () => {
+      this.held.clear();
+      for (const [id, row] of held) this.held.set(id, row);
+      this.changes.length = length;
+    };
+  }
+  lock() {
+    return Promise.resolve(true);
+  }
+  replace(_market: unknown, sellerId: Id<'Seller'>, next: ActivityAssignment) {
+    this.held.set(sellerId, {
+      mainActivityId: next.mainActivityId,
+      extraActivityIds: next.extraActivityIds,
+    });
+    return Promise.resolve();
+  }
+  appendChange(
+    _market: unknown,
+    entry: { reason: string; by: string; before: unknown; after: unknown },
+  ) {
+    this.changes.push(entry);
+    return Promise.resolve();
   }
 }
 
@@ -147,6 +177,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let policy: FixedRegisterLookupPolicy;
   let activities: FakeActivities;
   let checklists: FakeChecklists;
+  let asked: Map<string, ActivityAssignment>;
   let deps: ReviewDecisionDependencies;
   // The area the revision's postcode falls in now (ADR-0060 decision 7), and the lock modes taken.
   let areaNow: { code: string } | null;
@@ -276,6 +307,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     audit = new RecordingAudit();
     activities = new FakeActivities();
     checklists = new FakeChecklists();
+    asked = new Map();
     policy = new FixedRegisterLookupPolicy({ [code]: CONFIGURED });
     areaNow = { code: 'area-1' };
     areaLocks = [];
@@ -287,6 +319,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         flags,
         slugs,
         reviewChecks,
+        activities,
       ]),
       accessReader: access,
       decider,
@@ -294,6 +327,14 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       registerPolicy: policy,
       reviewChecks,
       businessActivities: activities as unknown as SellerBusinessActivityRepository,
+      activityRequests: {
+        find: (_market, seller) => {
+          const set = asked.get(seller);
+          return Promise.resolve(set === undefined ? null : { ...set, requestedAt: START });
+        },
+        save: () => Promise.reject(new Error('a decision writes no request')),
+      },
+      audit,
       activityChecklists: checklists,
       areas: {
         areaFor: () =>
@@ -337,6 +378,152 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       });
       const again = await approve().execute(admin(), { sellerId, revisionId });
       expect(again.ok && again.value.decision).toBe('approved');
+    });
+
+    describe('the activities the seller asked for', () => {
+      const MAIN = '01990000-0000-7000-8000-00000000ac01' as Id<'BusinessActivity'>;
+      const EXTRA = '01990000-0000-7000-8000-00000000ac02' as Id<'BusinessActivity'>;
+      const ITEM = '01990000-0000-7000-8000-00000000c00a' as Id<'ActivityChecklistItem'>;
+      const wanted = { mainActivityId: MAIN, extraActivityIds: [EXTRA] };
+      const list = (active: boolean, items: ActivityReviewChecklist['items'] = []) => ({
+        code: 'c',
+        name: 'Name',
+        active,
+        items,
+      });
+      const approveWith = (body: Record<string, unknown>, reviewer = admin()) =>
+        approve().execute(reviewer, { sellerId, revisionId, ...body });
+
+      beforeEach(() => {
+        activeCheck(sellerId);
+        activities.held.delete(sellerId);
+        asked.set(sellerId, wanted);
+        checklists.lists.set(MAIN, list(true, [{ id: ITEM, text: 'Licence seen' }]));
+        checklists.lists.set(EXTRA, list(true));
+      });
+
+      it('assigns them with the approval, in the reviewer name, once their items are ticked', async () => {
+        expect(await approveWith({ requestedActivities: wanted })).toEqual({
+          ok: false,
+          error: { code: 'review.checklist-incomplete', missing: [ITEM] },
+        });
+        expect(activities.held.has(sellerId)).toBe(false);
+
+        const reviewer = admin();
+        const by = (reviewer.actor as { readonly accountId: Id<'Account'> }).accountId;
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        const result = await approveWith(body, reviewer);
+
+        expect(result.ok && result.value.decision).toBe('approved');
+        expect(activities.held.get(sellerId)).toEqual(wanted);
+        expect(activities.changes).toEqual([
+          expect.objectContaining({
+            by,
+            reason: 'Asked for by the seller, applied at approval',
+            before: { mainActivityId: null, extraActivityIds: [] },
+            after: wanted,
+          }),
+        ]);
+        expect(audit.rows).toHaveLength(1);
+      });
+
+      it('refuses an approval that does not name them, and one for a seller that asked for none', async () => {
+        const required = { ok: false, error: { code: 'review.activity-required' } };
+        expect(await approveWith({})).toEqual(required);
+        asked.delete(sellerId);
+        expect(await approveWith({})).toEqual(required);
+        expect(
+          await approveWith({ requestedActivities: wanted, checklistItemIds: [ITEM] }),
+        ).toEqual({ ok: false, error: { code: 'review.checklist-changed' } });
+        expect(decider.calls).toHaveLength(0);
+      });
+
+      it('refuses a stale page: the seller asks for another set now, or carries one', async () => {
+        const changed = { ok: false, error: { code: 'review.checklist-changed' } };
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        asked.set(sellerId, { mainActivityId: MAIN, extraActivityIds: [] });
+        expect(await approveWith(body)).toEqual(changed);
+
+        asked.set(sellerId, wanted);
+        activities.held.set(sellerId, { mainActivityId: EXTRA, extraActivityIds: [] });
+        expect(await approveWith(body)).toEqual(changed);
+
+        // An admin sets one between the two units.
+        activities.held.delete(sellerId);
+        activities.afterFind = () => {
+          activities.afterFind = null;
+          activities.held.set(sellerId, { mainActivityId: EXTRA, extraActivityIds: [] });
+        };
+        expect(await approveWith(body)).toEqual(changed);
+        expect(activities.changes).toHaveLength(0);
+        expect(decider.calls).toHaveLength(0);
+      });
+
+      it('approves on a retry of the same request after identity refused', async () => {
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        decider.script.push('seller-access.owner-unverified');
+        expect(await approveWith(body)).toEqual({
+          ok: false,
+          error: { code: 'seller-access.owner-unverified' },
+        });
+        expect(await approveWith(body)).toMatchObject({ ok: true });
+        // Assigned by the first attempt, once.
+        expect(activities.changes).toHaveLength(1);
+        expect(audit.rows).toHaveLength(1);
+      });
+
+      it('refuses that retry when the seller asks for another set by then', async () => {
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        decider.script.push('seller-access.owner-unverified');
+        expect((await approveWith(body)).ok).toBe(false);
+        asked.set(sellerId, { mainActivityId: MAIN, extraActivityIds: [] });
+        expect(await approveWith(body)).toEqual({
+          ok: false,
+          error: { code: 'review.checklist-changed' },
+        });
+        expect(decider.calls).toHaveLength(1);
+      });
+
+      it('assigns no activity that is not active any more', async () => {
+        checklists.lists.set(EXTRA, list(false));
+        expect(
+          await approveWith({ requestedActivities: wanted, checklistItemIds: [ITEM] }),
+        ).toEqual({ ok: false, error: { code: 'review.activity-required' } });
+        expect(activities.held.has(sellerId)).toBe(false);
+      });
+
+      it('leaves nothing assigned when the register blocks the approval', async () => {
+        registerChecks.rows.clear();
+        const result = await approveWith({
+          requestedActivities: wanted,
+          checklistItemIds: [ITEM],
+        });
+        expect(!result.ok && result.error.code).toBe('review.manual-register-check-required');
+        expect(activities.held.has(sellerId)).toBe(false);
+        expect(audit.rows).toHaveLength(0);
+      });
+
+      it('names the field of a malformed set, and takes none on a reject', async () => {
+        const bad = await approveWith({ requestedActivities: { mainActivityId: 'x' } });
+        expect(bad).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [
+              { path: 'requestedActivities.mainActivityId', code: 'format' },
+              { path: 'requestedActivities.extraActivityIds', code: 'required' },
+            ],
+          },
+        });
+        const input = { sellerId, revisionId, reason: REASON, requestedActivities: wanted };
+        expect(await reject().execute(admin(), input)).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'requestedActivities', code: 'type' }],
+          },
+        });
+      });
     });
 
     describe('review checklist (business activities v2, phase 5)', () => {

@@ -303,6 +303,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX commission_rewards_live_idx ON commission_payouts.commission_rewards USING btree (market_id, seller_id, ends_at) WHERE (cancelled_at IS NULL)',
   'commission_payouts.commission_rewards_rate_period_excl':
     "CREATE INDEX commission_rewards_rate_period_excl ON commission_payouts.commission_rewards USING gist (market_id, seller_id, tstzrange(starts_at, ends_at, '[)'::text)) WHERE ((kind = 'RATE'::text) AND (cancelled_at IS NULL))",
+  // Marketing plan PR 3.6: the cost of the rewards reads only the rows with a reward.
+  'commission_payouts.ledger_entries_market_id_occurred_at_reward_idx':
+    'CREATE INDEX ledger_entries_market_id_occurred_at_reward_idx ON commission_payouts.ledger_entries USING btree (market_id, occurred_at) WHERE (reward_amount IS NOT NULL)',
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',

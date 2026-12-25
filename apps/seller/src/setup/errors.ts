@@ -22,6 +22,7 @@ const PLAIN = new Set([
   'lookup.limit',
   'conflict.stale',
   'file.change-request-required',
+  'file.decision-in-progress',
   'request.throttled',
 ]);
 

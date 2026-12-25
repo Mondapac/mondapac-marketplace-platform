@@ -39,6 +39,7 @@ export const TEST_LOCALE_CONFIG_DIRS = [
 interface RawMarketFile {
   allowedOrigins: Record<'admin' | 'seller' | 'customer' | 'agent', string[]>;
   identity: {
+    sellerSignUp?: { open: boolean };
     links: { targets: Partial<Record<'admin' | 'seller' | 'agent', Record<string, string>>> };
   };
 }
@@ -77,7 +78,8 @@ let panelDirs: readonly string[] | undefined;
  * configuration while its list is empty", and `test/route-population.e2e.spec.ts`, "applies
  * the checked-in list"). Here an empty admin, seller or agent list is filled with the origin of that
  * population's own link pages, the value D2 is expected to configure; every other value is the
- * checked-in one, and a list that is already set (ZZ) is kept. Written once per test process to
+ * checked-in one, and a list that is already set (ZZ) is kept. Seller sign-up is opened too: AU's
+ * checked-in switch is closed, and these tests create sellers through it. Written once per test process to
  * a temporary folder. Tests only: no path under `src/` may import it (Ali, PR #179).
  */
 export function panelOriginMarketConfigDirs(): readonly string[] {
@@ -89,6 +91,7 @@ export function panelOriginMarketConfigDirs(): readonly string[] {
         file.allowedOrigins[population] = [panelOriginOf(file, population)];
       }
     }
+    file.identity.sellerSignUp = { open: true };
     writeFileSync(path.join(directory, `${code}.json`), JSON.stringify(file));
   }
   panelDirs = Object.freeze([directory]);

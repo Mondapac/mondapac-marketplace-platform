@@ -378,7 +378,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
       });
       const body = progress.body as { missing: string[]; steps: unknown[] };
       expect(body.missing).toContain('storeName');
-      expect(body.steps).toHaveLength(5);
+      expect(body.steps).toHaveLength(6);
       expect(fakes.audits.filter((a) => a.action === 'sellers.business-details.viewed')).toEqual(
         [],
       );

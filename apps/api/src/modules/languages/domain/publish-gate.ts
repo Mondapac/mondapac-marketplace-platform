@@ -1,5 +1,3 @@
-import type { KeyKind, TranslationStatus } from './translation';
-
 // The full publish gate of a buyer language (ADR-0057 decision 7; language module design 5.2,
 // build phase 10). Pure: no I/O. A language is published only when every check is done; the
 // server asks again at publish time, so a direct API call cannot skip it.
@@ -28,9 +26,9 @@ export const GATE_CHECKS = [
 ] as const;
 export type GateCheckId = (typeof GATE_CHECKS)[number];
 
-export interface GateKey {
-  readonly key: string;
-  readonly kind: KeyKind;
+export interface GateProgress {
+  readonly done: number;
+  readonly total: number;
 }
 
 /** One fixed list counted for the language (the platform port's shape, kept here so the domain stays pure). */
@@ -38,11 +36,6 @@ export interface FixedListCount {
   readonly list: string;
   readonly total: number;
   readonly translated: number;
-}
-
-export interface GateTranslation {
-  readonly key: string;
-  readonly status: TranslationStatus;
 }
 
 /** The newest lawyer sign-off of one legal page of the language. */
@@ -55,10 +48,10 @@ export interface GateLegalSignOff {
 }
 
 export interface GateInput {
-  /** The Market's active keys. */
-  readonly keys: readonly GateKey[];
-  /** The language's translations (any status). */
-  readonly translations: readonly GateTranslation[];
+  /** The Market's active site texts, and how many of them are Reviewed in the language. */
+  readonly siteText: GateProgress;
+  /** The same of the buyer emails. */
+  readonly buyerEmails: GateProgress;
   /** Every fixed list the gate must count; a list missing from `fixedLists` fails closed. */
   readonly expectedLists: readonly string[];
   /** Null when an owner of fixed lists is not bound or could not be read. */
@@ -74,11 +67,6 @@ export interface GateInput {
   readonly nativeReviewSigned: boolean;
   /** Published once: the native sign-off is not asked again. */
   readonly everPublished: boolean;
-}
-
-export interface GateProgress {
-  readonly done: number;
-  readonly total: number;
 }
 
 /** Why a legal page is not done. */
@@ -100,15 +88,6 @@ export interface GateAnswer {
   readonly fixedLists: readonly FixedListCount[] | null;
   readonly legalPages: readonly { readonly page: LegalPage; readonly status: LegalPageStatus }[];
 }
-
-const reviewedOf = (
-  keys: readonly GateKey[],
-  reviewed: ReadonlySet<string>,
-  kind: 'site' | 'email',
-): GateProgress => {
-  const ofKind = keys.filter((k) => k.kind === kind);
-  return { done: ofKind.filter((k) => reviewed.has(k.key)).length, total: ofKind.length };
-};
 
 /** Done only when there is something to count and all of it is counted. */
 const complete = (progress: GateProgress): boolean =>
@@ -135,11 +114,7 @@ export function legalPageStatus(
  * Native review: signed once, or the language was published before.
  */
 export function evaluateGate(input: GateInput): GateAnswer {
-  const reviewed = new Set(
-    input.translations.filter((t) => t.status === 'reviewed').map((t) => t.key),
-  );
-  const site = reviewedOf(input.keys, reviewed, 'site');
-  const emails = reviewedOf(input.keys, reviewed, 'email');
+  const { siteText: site, buyerEmails: emails } = input;
 
   const counted = new Set((input.fixedLists ?? []).map((count) => count.list));
   const everyListCounted =

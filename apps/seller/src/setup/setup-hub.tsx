@@ -11,9 +11,7 @@ import type { MissingPart, MyFile } from './types.ts';
 // each step's state from `missing` (sellers ux 3.1 S1 and 3.3).
 const PARTS: Readonly<Record<SetupStepKey, readonly MissingPart[]>> = {
   business: ['storeName', 'businessName', 'phone'],
-  // The activity choice has no missing part: the API does not hold the submit back for it; the
-  // hub reads whether the seller has made a choice.
-  activity: [],
+  activity: ['activity'],
   address: ['address', 'timezone'],
   number: ['identifier'],
   slug: ['slug'],
@@ -130,7 +128,7 @@ export function SetupHub({
   file,
   csrfToken,
   certificates = false,
-  activityChosen = false,
+  rejectionReason = null,
 }: {
   readonly file: MyFile;
   readonly csrfToken: string;
@@ -139,22 +137,26 @@ export function SetupHub({
    * send a certificate with the application, but needs none to submit it.
    */
   readonly certificates?: boolean;
-  /** The seller has asked for a main business activity (or an admin has assigned one). */
-  readonly activityChosen?: boolean;
+  /**
+   * Why the application was rejected, exactly as the reviewer wrote it. The API sends it to the
+   * Seller Owner only; null for anyone else, and when there is nothing to show.
+   */
+  readonly rejectionReason?: string | null;
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
   const format = useFormatter();
   const zone = file.timezone?.operatingTimezone;
   const outside = file.outsideServiceArea === true;
+  // While an application waits every step reads done (as in the API's `onboardingSteps`): it was sent
+  // under the rules of its day, and nothing is asked of the seller.
+  const waiting = file.status === 'awaiting-review';
   const left = (key: SetupStepKey) =>
-    PARTS[key].filter((part) => file.missing.includes(part)).length;
+    waiting ? 0 : PARTS[key].filter((part) => file.missing.includes(part)).length;
   const allDone = SETUP_STEPS.every((step) => left(step.key) === 0);
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
-  const waiting = state === 'awaiting-review';
-  const canSubmit =
-    state === 'ready' || (state === 'changes-needed' && file.draftComplete && !outside);
+  const canSubmit = state === 'ready' || (state === 'changes-needed' && allDone && !outside);
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
       dateStyle: 'medium',
@@ -172,6 +174,12 @@ export function SetupHub({
       <Banner tone={BANNER_TONE[state]} title={t(`account.banner.${state}.title`)}>
         {t(`account.banner.${state}.body`)}
       </Banner>
+      {!waiting && rejectionReason !== null ? (
+        <Card title={t('account.rejection.title')}>
+          <p className="break-words whitespace-pre-wrap text-fg">{rejectionReason}</p>
+          <p className="text-sm text-fg-muted">{t('account.rejection.note')}</p>
+        </Card>
+      ) : null}
       {waiting && file.submission !== null ? (
         <p className="text-sm text-fg-muted">
           {t('account.submitted-on', { dateTime: when(file.submission.submittedAt, 'dateTime') })}
@@ -188,26 +196,15 @@ export function SetupHub({
           <Row title={t('account.email-confirmed')} state="done" />
           {SETUP_STEPS.map((step) => {
             const count = left(step.key);
-            const needs = outside && step.key === 'address';
-            const picked = step.key === 'activity';
-            const stepState: StepState = needs
-              ? 'needs'
-              : picked
-                ? activityChosen
-                  ? 'done'
-                  : 'todo'
-                : count === 0
-                  ? 'done'
-                  : 'todo';
+            const needs = outside && !waiting && step.key === 'address';
+            const stepState: StepState = needs ? 'needs' : count === 0 ? 'done' : 'todo';
             const detail = needs
               ? t('account.detail-not-in-area')
-              : picked
-                ? activityChosen
-                  ? undefined
-                  : t('account.detail-activity')
-                : count > 0
-                  ? t('account.detail-fields-left', { count })
-                  : undefined;
+              : count === 0
+                ? undefined
+                : step.key === 'activity'
+                  ? t('account.detail-activity')
+                  : t('account.detail-fields-left', { count });
             return (
               <Row
                 key={step.key}

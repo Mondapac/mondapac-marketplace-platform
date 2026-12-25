@@ -25,6 +25,7 @@ import { LanguagesFacadeImplementation } from '../presentation/languages.facade'
 import type { LanguagesDependencies } from './languages-dependencies';
 import type { PublishGateAnswer } from './ports/publish-gate';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
+import { InMemoryPanelLanguages, siteGateOf } from './testing/in-memory-panel-languages';
 import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
 import { AddLanguage } from './use-cases/add-language.use-case';
 import { PublishLanguage } from './use-cases/publish-language.use-case';
@@ -116,8 +117,9 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       languages: store,
+      panels: new InMemoryPanelLanguages(store),
       defaults: new ConfigMarketDefaultLanguage(markets),
-      gate: { check: () => Promise.resolve(gateAnswer) },
+      gate: siteGateOf(() => Promise.resolve(gateAnswer)),
       audit,
       outbox,
       stepUp,
@@ -270,7 +272,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
 
   it('fails closed when the gate cannot answer, and spends no code', async () => {
     await add('fa');
-    deps = { ...deps, gate: { check: () => Promise.reject(new Error('down')) } };
+    deps = { ...deps, gate: siteGateOf(() => Promise.reject(new Error('down'))) };
     expect(await publish('fa', 1)).toEqual({
       ok: false,
       error: { code: 'languages.gate-not-ready', checksLeft: 1 },

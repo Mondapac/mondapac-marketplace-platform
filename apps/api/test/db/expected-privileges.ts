@@ -1849,6 +1849,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cookie_hash', 'ended_at', 'redeemed_at'],
     },
+    'languages.panel_catalogue_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['bumped_at', 'pending', 'version'],
+    },
+    // The panels' languages (ADR-0068): a panel language changes state, version and its "pages seen"
+    // tick, and only a Draft never published is deleted (trigger); a translator's scope is replaced as
+    // a whole or taken away.
+    'languages.panel_languages': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'first_published_at',
+        'pages_seen_at',
+        'pages_seen_by_account_id',
+        'state',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
+    'languages.translator_scopes': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['languages', 'surfaces', 'updated_at', 'updated_by_account_id', 'version'],
+    },
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

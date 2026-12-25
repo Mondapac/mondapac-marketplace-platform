@@ -574,7 +574,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -913,15 +913,19 @@
           "promotion": "Promotions",
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
-          "coupon": "Coupons"
+          "coupon": "Coupons",
+          "seller-referral": "Shop referrals"
         },
+        "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
+        "seller-referral-uses": "{count, plural, one {# order} other {# orders}}",
+        "seller-referral-held-back": "Fewer than 5 orders",
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
         "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders used a discount.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",
@@ -1800,6 +1804,7 @@
         "left": "{count, plural, one {# field left} other {# fields left}}",
         "step": {
           "business": "Business details",
+          "activity": "Business activities",
           "address": "Address and time zone",
           "number": "Business number",
           "slug": "Shop address",
@@ -1980,7 +1985,7 @@
       "error": {
         "not-current": "The seller changed the application after this page was opened.",
         "identifier-claimed": "Another seller already holds this business identifier.",
-        "activity-required": "Set the seller's main business activity in the Business activities card, then approve.",
+        "activity-required": "No business activity can be set with this approval. Set the main activity in the Business activities card, then approve.",
         "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Reject it so the seller can change the address.",
         "register-negative": "The register shows this business as not found or cancelled, so it can't be approved.",
         "check-required": "Record a manual register check before approving.",
@@ -1996,13 +2001,22 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unknown": "Something went wrong. Try again.",
         "checklist-incomplete": "Tick every item of the review checklist, then approve.",
-        "checklist-changed": "The review checklist changed meanwhile. It was read again: tick its items, then approve."
+        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve."
       },
       "checklist": {
         "loading": "Loading the review checklist…",
         "failed": "The review checklist could not be loaded, so the application cannot be approved yet.",
         "retry": "Try again",
         "gone": "Deleted activity"
+      },
+      "activities": {
+        "assigned": "Business activities: {names}.",
+        "requested": "Approving also sets the business activities the seller asked for: {names}.",
+        "differs": "The seller asked for other business activities than these. Approving keeps the ones set. To use what the seller asked for, change them first.",
+        "none": "No business activity is set, and the seller has not asked for one. Set the main activity before you approve.",
+        "inactive": "The seller asked for {names}, but not every one of these is available any more. Set the business activities before you approve.",
+        "main": "{name} (main)",
+        "open": "Open Business activities"
       }
     },
     "access": {
@@ -2394,8 +2408,9 @@
       "unknown-activity": "Unknown activity",
       "last-change": "Last changed {when}. Reason: {reason}",
       "request-title": "Asked for by the seller",
-      "request-when": "Saved by the seller {when}. It only takes effect when you confirm it.",
-      "request-use": "Use this request",
+      "request-when": "Saved by the seller {when}. It takes effect when you approve the application, or when you use it here.",
+      "request-when-assigned": "Saved by the seller {when}. Approving the application keeps the activities set above. The request takes effect only when you use it here.",
+      "request-use": "Use what the seller asked for",
       "request-reason": "Confirmed what the seller asked for at sign-up",
       "edit": "Change activities",
       "cancel": "Cancel",
@@ -9812,6 +9827,7 @@
       "no-access-body": "Your role doesn't include any settings page. Ask an admin who manages roles to add one.",
       "group": {
         "general": "General",
+        "sellers": "Sellers",
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
@@ -9840,6 +9856,7 @@
         "roles": "Roles & permissions",
         "lists": "List paging",
         "business-details": "Business details",
+        "seller-sign-up": "Seller sign-up",
         "ai": "Write with AI",
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
@@ -9869,6 +9886,7 @@
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
+        "seller-sign-up": "Registration,register,new sellers,open,closed,sign up",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
@@ -9896,6 +9914,7 @@
         "service-areas": "Names customers and sellers see for each area",
         "lists": "Page numbers or previous and next in lists",
         "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
+        "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
         "tax": "How the tax of an order line is worked out",
@@ -16305,6 +16324,9 @@
         },
         "business-details": {
           "change": "change the business details"
+        },
+        "seller-sign-up": {
+          "change": "open or close seller sign-up"
         }
       },
       "assistant": {
@@ -25498,6 +25520,31 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "seller-sign-up-setting": {
+    "title": "Seller sign-up",
+    "permission-view": "Seller sign-up: view",
+    "load-failed": "Couldn't load this setting.",
+    "read-only": "You can view this setting but not change it.",
+    "section": "New sellers",
+    "intro": "Sellers who already have an account are not affected.",
+    "review-section": "Review",
+    "version-defaults": "Not changed yet. The default is in force.",
+    "version": "Version {version}",
+    "saved": "Saved.",
+    "label": "Accept new sellers",
+    "help": "When closed, the Sell page and the seller panel say you are not taking new sellers, and nobody can create a seller account there. Team invitations keep working. Changing this asks for your two-step code.",
+    "open": "Open",
+    "closed": "Closed",
+    "error": {
+      "invalid": "This value isn't allowed.",
+      "conflict": "Someone changed this setting. Reload the page and try again.",
+      "denied": "You don't have permission to change this setting.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "variants": {
     "title": "Variants",
     "no-access": "You need the catalog.variant.view permission to see variants.",
@@ -30818,6 +30865,17 @@
           "Saving asks for your two-step code.",
           "The ABN's check digits are verified before it is saved.",
           "Each change is kept in the history and the audit log, with the text on the history row only."
+        ],
+        "related": []
+      },
+      "settings-seller-sign-up": {
+        "title": "Seller sign-up",
+        "about": "Whether people can create a seller account themselves. When it is closed, the Sell page and the seller panel say so, and the server refuses new accounts.",
+        "good": [
+          "Sellers who already have an account sign in, confirm their email and finish their application as before.",
+          "Invitations to a store's team keep working.",
+          "Saving asks for your two-step code.",
+          "A change is in force at once and is kept in the audit log."
         ],
         "related": []
       },

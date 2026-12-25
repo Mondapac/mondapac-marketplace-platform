@@ -46,6 +46,14 @@ describe('scripts/dev-panels-market.mjs', () => {
     );
   });
 
+  it('opens seller sign-up, which the committed file keeps closed (loaders and tests sign up)', () => {
+    const local = loadMarketConfigs([generate()], [AU]).get(AU)!;
+    const committed = loadMarketConfigs([path.join(REPO_ROOT, 'config/markets')], [AU]).get(AU)!;
+
+    expect(committed.identity.sellerSignUp).toEqual({ open: false });
+    expect(local.identity.sellerSignUp).toEqual({ open: true });
+  });
+
   it('falls back to an empty customer list when the source has no valid one (the old flat shape)', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'dev-markets-src-'));
     const source = JSON.parse(

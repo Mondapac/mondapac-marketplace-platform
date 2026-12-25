@@ -371,6 +371,10 @@ function seller(t: Setup, code: string, hasApprovedRevision = false) {
       now: START,
     }),
   );
+  // The seller has chosen its business activities (my-file-activities.use-case.spec.ts).
+  const at = `${code}|${sellerId}`;
+  const state = t.files.stored.get(at)!;
+  t.files.stored.set(at, { ...state, draft: { ...state.draft, activityRequested: true } });
   if (hasApprovedRevision) {
     // Slice 5 supplies this from `approved_revision_id`; here the stored state carries it.
     const key = `${code}|${sellerId}`;
