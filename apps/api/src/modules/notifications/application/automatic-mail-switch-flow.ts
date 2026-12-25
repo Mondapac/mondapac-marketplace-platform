@@ -1,7 +1,12 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { ChangeScope, LastChanged } from '../../../platform/audit/change-trail';
-import { isPlatformAdminActor, type StepUpProofConsumer } from '../../../platform/authz';
+import {
+  isPlatformAdminActor,
+  type ConsumedStepUp,
+  type StepUpProofConsumer,
+  type StepUpRefusal,
+} from '../../../platform/authz';
 import { NOTIFICATIONS_AUTOMATIC_MAIL_STEP_UP } from '../contracts/step-up';
 import { AutomaticMailSwitched } from '../domain/audit';
 import {
@@ -26,12 +31,8 @@ export interface AutomaticMailAdminDependencies extends NotificationsDependencie
 }
 
 export type AutomaticMailAdminFailure =
-  | { readonly code: 'access.denied' | 'access.unavailable' }
+  | StepUpRefusal
   | { readonly code: 'notifications.automatic-mail-not-found' }
-  | {
-      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
-      readonly actionKey: string;
-    }
   | {
       readonly code: 'validation.failed';
       readonly fields: readonly { path: string; code: string }[];
@@ -148,7 +149,7 @@ export async function switchAutomaticMail(
     const before = (await deps.mails.switches(market)).get(message) ?? NEVER_CHANGED;
     if (before.version !== expectedVersion) return err({ code: 'notifications.conflict' });
     if (before.isOn === isOn) return ok(before);
-    let proof = {};
+    let proof: ConsumedStepUp | null = null;
     if (isOn) {
       const spent = await deps.stepUp.consume(
         context,
@@ -156,10 +157,7 @@ export async function switchAutomaticMail(
         automaticMailProofSubject(message, before.version),
       );
       if (!spent.ok) return spent;
-      proof = {
-        stepUpSessionId: spent.value.sessionId,
-        stepUpVerifiedAt: spent.value.verifiedAt,
-      };
+      proof = spent.value;
     }
     const after: AutomaticMailSwitch = { isOn, version: before.version + 1 };
     const written = await deps.mails.writeSwitch(market, message, after, {
@@ -169,7 +167,14 @@ export async function switchAutomaticMail(
     if (!written) return err({ code: 'notifications.conflict' });
     await deps.audit.record(
       context,
-      AutomaticMailSwitched.entry(message, { before, after: { ...after, ...proof } }),
+      AutomaticMailSwitched.entry(message, {
+        before,
+        after: {
+          ...after,
+          stepUpSessionId: proof?.sessionId ?? null,
+          stepUpVerifiedAt: proof?.verifiedAt ?? null,
+        },
+      }),
     );
     return ok(after);
   });
