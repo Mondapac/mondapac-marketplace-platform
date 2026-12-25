@@ -1062,7 +1062,11 @@
       },
       "promotions": {
         "budgets-near-limit": "Discounts that used 80% or more of their budget",
-        "reviews": "Seller discounts to review"
+        "reviews": "Seller discounts to review",
+        "referrals": "Buyer referrals to review"
+      },
+      "marketing": {
+        "seller-referrals": "Seller referrals to review"
       }
     },
     "page": {

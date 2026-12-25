@@ -108,6 +108,7 @@ import { DecideSellerReferral } from './application/use-cases/decide-seller-refe
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
 import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import { CountShopReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from './application/use-cases/count-shop-referrals.use-case';
 import { ExportShopReferrals } from './application/use-cases/export-shop-referrals.use-case';
 import { ListShopReferrals } from './application/use-cases/list-shop-referrals.use-case';
@@ -377,9 +378,12 @@ function sourceUseCaseProvider<U>(
     },
     {
       provide: MARKETING_REPORT_FACADE,
-      inject: [ViewCampaignForReport, ViewOrderSourcesForReport],
-      useFactory: (view: ViewCampaignForReport, orderSources: ViewOrderSourcesForReport) =>
-        new MarketingReportFacadeImplementation(view, orderSources),
+      inject: [ViewCampaignForReport, ViewOrderSourcesForReport, CountShopReferralsToReview],
+      useFactory: (
+        view: ViewCampaignForReport,
+        orderSources: ViewOrderSourcesForReport,
+        heldReferrals: CountShopReferralsToReview,
+      ) => new MarketingReportFacadeImplementation(view, orderSources, heldReferrals),
     },
     {
       provide: CheckCampaignBudgets,
@@ -448,6 +452,7 @@ function sourceUseCaseProvider<U>(
     referralUseCaseProvider(PreviewReferralTerms),
     referralUseCaseProvider(ListShopReferrals),
     referralUseCaseProvider(CountShopReferrals),
+    referralUseCaseProvider(CountShopReferralsToReview),
     referralUseCaseProvider(ExportShopReferrals),
     referralUseCaseProvider(PublishReferralTerms),
     referralUseCaseProvider(ViewSellerReferral),

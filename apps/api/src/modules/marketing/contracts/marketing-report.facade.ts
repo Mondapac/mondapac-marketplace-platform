@@ -1,5 +1,9 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type {
+  WorkQueueCount,
+  WorkQueueCountQuery,
+} from '../../../platform/work-queue/work-queue-count';
 import type { CampaignState } from '../domain/campaign';
 import type { OrderSource } from '../domain/campaign-link';
 
@@ -75,7 +79,7 @@ export type CampaignForReportFailure =
   | { readonly code: 'marketing.not-found' }
   | { readonly code: 'marketing.unavailable' };
 
-/** What `marketing` tells `reporting` of its campaigns (marketing plan PR 4.4 and 4.5). */
+/** What `marketing` tells `reporting` of its campaigns (PR 4.4, 4.5) and `dashboard` of its queue. */
 export interface MarketingReportFacade {
   /**
    * The time, promotions and sourced orders of a campaign. Key `marketing.campaign.view`, an admin
@@ -94,6 +98,14 @@ export interface MarketingReportFacade {
     context: CallContext,
     window: OrderSourcesWindow,
   ): Promise<Result<OrderSourcesForReport, OrderSourcesForReportFailure>>;
+  /**
+   * The shop referrals held for an admin, for the admin work queue (PR 3.7). Key
+   * `marketing.seller-referral.view`, platform admins only.
+   */
+  referralsToReview(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link MarketingReportFacade}, exported by `MarketingModule`. */

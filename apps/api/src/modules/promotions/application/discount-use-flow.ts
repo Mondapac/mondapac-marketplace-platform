@@ -306,6 +306,23 @@ export async function countReviewsToDecide(
   );
 }
 
+/** The buyer referrals held for a person; one is overdue once it waited since `staleBefore`. */
+export async function countReferralsToReview(
+  deps: DiscountUseDependencies,
+  context: CallContext,
+  query: WorkQueueCountQuery,
+): Promise<Result<WorkQueueCount, AccessDenied>> {
+  const settings = await queueSettings(deps, context, query);
+  if (!settings.ok) return settings;
+  if (settings.value === null) return ok(EMPTY_QUEUE);
+  return countAdminWorkQueue(
+    { unitOfWork: deps.unitOfWork, counts: deps.discountUses },
+    context,
+    query,
+    (counts) => counts.heldReferrals(context.market, query.staleBefore),
+  );
+}
+
 /** The budgets at the warning level or spent: the running promotions' and the first order's. */
 export async function countBudgetsNearLimit(
   deps: DiscountUseDependencies,

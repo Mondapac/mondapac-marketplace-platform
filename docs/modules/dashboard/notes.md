@@ -440,7 +440,9 @@ reporting's notes, "Analytics > Marketing". What the answer means:
 - `sales: null` is "Not known"; `salesIncomplete` is a note under the figure.
 
 Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
-overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
+overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached. Since PR 3.7
+also `promotions.referrals` and `marketing.seller-referrals` (level review): the referrals held for an
+admin, each with the view key of its page, waiting since they were held or since the shop reached its goal.
 
 The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has the cards Marketing cost (named
 Discount cost until PR 1.6), New buyers, Running discounts and campaigns, Coupons and Sales by campaign link (next headings).

@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { WorkQueueCount } from '../../../../platform/work-queue/work-queue-count';
 import type {
   PublishedReferralTerms,
   ReferralHoldReason,
@@ -79,6 +80,8 @@ export interface SellerReferralRepository {
     market: MarketContext,
     criteria: ShopReferralCriteria,
   ): Promise<Readonly<Record<ReferralStatus, number>>>;
+  /** The ones held for an admin, waiting since the goal was reached. */
+  held(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
   /** The ones the check still has work with, by id: undecided, or a reward to give or take back. */
   open(
     market: MarketContext,

@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import type { SellerReferralDependencies } from '../../src/modules/marketing/application/seller-referral-dependencies';
 import { CheckSellerReferrals } from '../../src/modules/marketing/application/use-cases/check-seller-referrals.use-case';
 import { CloseReferralRewards } from '../../src/modules/marketing/application/use-cases/close-referral-rewards.use-case';
+import { CountShopReferralsToReview } from '../../src/modules/marketing/application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from '../../src/modules/marketing/application/use-cases/count-shop-referrals.use-case';
 import { DecideSellerReferral } from '../../src/modules/marketing/application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from '../../src/modules/marketing/application/use-cases/draw-own-referral-link.use-case';
@@ -1342,6 +1343,45 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         counts,
         searchCapped: false,
       });
+
+      // The dashboard's queue: this one is in it, waiting since its goal.
+      const queue = new CountShopReferralsToReview(gate, deps);
+      const asked = (staleBefore: string) => ({
+        now: clock.now(),
+        staleBefore: Temporal.Instant.from(staleBefore),
+        signal: new AbortController().signal,
+      });
+      const waits = valueOf(await queue.execute(admin, asked('2100-01-01T00:00:00Z')));
+      expect(waits.count).toBeGreaterThan(0);
+      expect(waits.overdue).toBe(waits.count);
+      expect(waits.oldestAt).not.toBeNull();
+      expect(valueOf(await queue.execute(admin, asked('2000-01-01T00:00:00Z')))).toEqual({
+        ...waits,
+        overdue: 0,
+      });
+      // Only an admin as themselves, and only of their own Market.
+      const loginAs = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+      } as unknown as CallContext;
+      for (const context of [as('seller', referrer), loginAs]) {
+        expect(await queue.execute(context, asked('2100-01-01T00:00:00Z'))).toEqual(
+          refusal('access.denied'),
+        );
+      }
+      const { rows } = await sql.query<{ market_id: string; held: number }>(
+        "SELECT market_id, count(*)::int AS held FROM marketing.seller_referrals WHERE status = 'HELD' GROUP BY 1",
+      );
+      const other = marketOf(otherMarketOf(code));
+      const heldIn = (id: string) => rows.find((row) => row.market_id === id)?.held ?? 0;
+      const theirWaits = await queue.execute(
+        as('admin', null, other),
+        asked('2100-01-01T00:00:00Z'),
+      );
+      expect([waits.count, valueOf(theirWaits).count]).toEqual([
+        heldIn(mk),
+        heldIn(other.marketId),
+      ]);
 
       const only = async (query: object) => (await list({ shop: referrer, ...query })).ids;
       expect(await only({ view: 'waiting' })).toEqual([waiting]);

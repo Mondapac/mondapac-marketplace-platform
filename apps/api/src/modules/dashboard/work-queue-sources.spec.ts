@@ -23,7 +23,8 @@ import {
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
 } from '../payments';
 import { PRICING_PRICE_HOLD_VIEW } from '../pricing';
-import { PROMOTIONS_PROMOTION_MANAGE } from '../promotions';
+import { MARKETING_SELLER_REFERRAL_VIEW } from '../marketing';
+import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../promotions';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
 import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
@@ -103,7 +104,9 @@ describe('the bound work-queue sources', () => {
     promotions: {
       reviewsToDecide: record('promotions.reviewsToDecide'),
       budgetsNearLimit: record('promotions.budgetsNearLimit'),
+      referralsToReview: record('promotions.referralsToReview'),
     },
+    marketing: { referralsToReview: record('marketing.referralsToReview') },
   };
   const sources = workQueueSources(owners);
 
@@ -322,6 +325,20 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'promotions.referrals',
+        panel: 'admin',
+        level: 'review',
+        requires: [PROMOTIONS_REFERRAL_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'marketing.seller-referrals',
+        panel: 'admin',
+        level: 'review',
+        requires: [MARKETING_SELLER_REFERRAL_VIEW.key],
+        live: false,
+      },
+      {
         key: 'ordering.late-orders',
         panel: 'seller',
         level: 'critical',
@@ -414,6 +431,8 @@ describe('the bound work-queue sources', () => {
       'certification.sellerCertificates',
       'certification.productCertificates',
       'promotions.reviewsToDecide',
+      'promotions.referralsToReview',
+      'marketing.referralsToReview',
       'ordering.sellerLateOrders',
       'ordering.sellerAwaitingAcceptance',
       'commissionPayouts.sellerDisputesNeedingReply',
