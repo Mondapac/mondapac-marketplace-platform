@@ -557,6 +557,55 @@ describe('One admin activates a type', () => {
     ]);
   });
 
+  const noIssuer = /Sellers can't send a certificate of it until one is/;
+  const another = () =>
+    proposal({
+      proposer: { accountId: 'someone' },
+      actions: {
+        approve: { allowed: true },
+        reject: { allowed: true },
+        withdraw: { allowed: false },
+      },
+    });
+
+  it.each([
+    ['a new type', () => proposed(own())],
+    [
+      'an inactive type',
+      () => ({ ...proposed(null, 'inactive'), pendingReactivation: own() }) satisfies TypeDetail,
+    ],
+  ])('says in the dialog of %s that no issuer is active, only while none is', (_what, page) => {
+    answer([]);
+    view(page(), { activeIssuers: 0 });
+    const box = activate();
+    expect(within(box).getByText(noIssuer)).toBeTruthy();
+    // A warning, not a block.
+    expect(within(box).getByRole<HTMLButtonElement>('button', { name: 'Activate' }).disabled).toBe(
+      false,
+    );
+    cleanup();
+    view(page(), { activeIssuers: 1 });
+    expect(within(activate()).queryByText(noIssuer)).toBeNull();
+  });
+
+  it.each([
+    ['Approve type', 'Reject type', () => proposed(another())],
+    [
+      'Approve change',
+      'Reject change',
+      () =>
+        ({ ...proposed(null, 'inactive'), pendingReactivation: another() }) satisfies TypeDetail,
+    ],
+  ])('says the same to a second admin under %s, not under %s', (approve, reject, page) => {
+    answer([]);
+    view(page(), { activeIssuers: 0 });
+    fireEvent.click(screen.getByRole('button', { name: approve }));
+    expect(within(screen.getByRole('dialog')).getByText(noIssuer)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: reject }));
+    expect(within(screen.getByRole('dialog')).queryByText(noIssuer)).toBeNull();
+  });
+
   it('never offers it for a change of an active type', () => {
     view({ ...proposed(null, 'active'), pendingRevision: own() });
     expect(screen.queryByRole('button', { name: 'Activate type' })).toBeNull();

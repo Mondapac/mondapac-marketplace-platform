@@ -3626,7 +3626,8 @@
       },
       "dialog": {
         "cancel": "Cancel",
-        "reload": "Reload the page"
+        "reload": "Reload the page",
+        "no-issuer": "No issuer of this type is active. Sellers can't send a certificate of it until one is."
       },
       "deactivate": {
         "title": "Deactivate this type?",

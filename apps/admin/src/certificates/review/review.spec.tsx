@@ -181,7 +181,8 @@ describe('review page', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     call.mockResolvedValueOnce({ ok: true, status: 201, body: {} });
-    view(withChannels());
+    // Through the copy the page makes: without the contacts there the form never shows.
+    view(pickReviewPage(withChannels()));
     const save = () => fireEvent.click(screen.getByRole('button', { name: 'Record confirmation' }));
     save();
     expect(call).not.toHaveBeenCalled();

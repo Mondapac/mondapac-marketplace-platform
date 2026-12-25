@@ -317,6 +317,7 @@ export function TypeProposalCard({
   content,
   activities = null,
   name = '',
+  noActiveIssuer = false,
   onlyApprover = false,
   canOpenRule = false,
 }: {
@@ -331,12 +332,15 @@ export function TypeProposalCard({
   readonly activities?: readonly ActivityOption[] | null;
   /** The type's name, for the activation dialog of a reactivation. */
   readonly name?: string;
+  /** For a reactivation: the type needs an issuer from the registry and none is active. */
+  readonly noActiveIssuer?: boolean;
   /** No other admin may approve certificate types. */
   readonly onlyApprover?: boolean;
   /** The admin may open Settings, Approval rules. */
   readonly canOpenRule?: boolean;
 }) {
   const t = useTranslations('certificates.types.proposal');
+  const td = useTranslations('certificates.types.dialog');
   const tr = useTranslations();
   const locale = useLocale();
   const call = useTypeCall(csrfToken);
@@ -442,6 +446,7 @@ export function TypeProposalCard({
           kind="reactivation"
           proposal={proposal}
           name={name}
+          noActiveIssuer={noActiveIssuer}
           csrfToken={csrfToken}
           onClose={() => setActivating(false)}
         />
@@ -481,10 +486,17 @@ export function TypeProposalCard({
             </>
           }
         >
-          <div aria-live="polite">
-            {call.problem === null ? null : <Banner tone="critical">{tr(call.problem.key)}</Banner>}
+          <div className="flex flex-col gap-3">
+            <div aria-live="polite">
+              {call.problem === null ? null : (
+                <Banner tone="critical">{tr(call.problem.key)}</Banner>
+              )}
+            </div>
+            <p>{t(`confirm.${asking}.body.${kind}`)}</p>
+            {kind === 'reactivation' && asking === 'approve' && noActiveIssuer ? (
+              <Banner tone="attention">{td('no-issuer')}</Banner>
+            ) : null}
           </div>
-          <p>{t(`confirm.${asking}.body.${kind}`)}</p>
         </Dialog>
       )}
     </section>
