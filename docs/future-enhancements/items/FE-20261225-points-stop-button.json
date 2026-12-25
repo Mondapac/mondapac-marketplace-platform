@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-stop-button",
+  "area": "users",
+  "title": "A button that stops turning points into rewards",
+  "desc": "The stop is an API route only (PUT loyalty/admin/program/redemption; the view answers redemption.on). The admin page Points program needs a switch: off at once after a confirmation, on with the two-step code; add the route to the panel's BFF list.",
+  "src": "marketing PR 6.3",
+  "date": "2026-12-25",
+  "trig": "before loyalty.enabled is turned on in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

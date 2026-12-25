@@ -13,6 +13,7 @@ import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cas
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
+import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -121,7 +122,8 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     await sql.connect();
     const points = new PrismaPointsRepository(db.service, ids);
     deps = { unitOfWork: db.unitOfWork, points, clock };
-    forget = new ForgetPointsBuyer(gate, deps);
+    const redemptions = new PrismaRedemptionRepository(db.service);
+    forget = new ForgetPointsBuyer(gate, { ...deps, redemptions });
     await publish(1, T0, rates(100));
   });
   afterAll(async () => {

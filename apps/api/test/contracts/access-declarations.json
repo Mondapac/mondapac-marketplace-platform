@@ -973,12 +973,21 @@
   },
   { "name": "loyalty.check-change-pending", "rule": "system" },
   { "name": "loyalty.earn-order-points", "rule": "system" },
+  { "name": "loyalty.finish-redemptions", "rule": "system" },
   { "name": "loyalty.forget-points-buyer", "rule": "system" },
   { "name": "loyalty.list-buyers-with-points", "rule": "system" },
+  { "name": "loyalty.make-redeemed-reward", "rule": "system" },
   { "name": "loyalty.read-change-notice", "rule": "system" },
+  { "name": "loyalty.redeem-points", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "loyalty.settle-due-points", "rule": "system" },
   { "name": "loyalty.settle-order-points", "rule": "system" },
   { "name": "loyalty.sweep-points", "rule": "system" },
+  { "name": "loyalty.view-my-points", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "loyalty.view-my-redemption",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
   { "name": "marketing.check-seller-referrals", "rule": "system" },
   {
@@ -1169,6 +1178,7 @@
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
   { "name": "ordering.finish-credit-orders", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.money-on-its-way-back", "rule": "system" },
   {
     "name": "ordering.my-delivered-seller-orders",
     "rule": "own-resources",
@@ -1258,6 +1268,7 @@
   { "name": "payments.disputes-of-order", "rule": "system" },
   { "name": "payments.enqueue-fee-read", "rule": "system" },
   { "name": "payments.instruct-transfer", "rule": "system" },
+  { "name": "payments.open-dispute-among", "rule": "system" },
   { "name": "payments.order-dispute-facts", "rule": "system" },
   { "name": "payments.order-fee-facts", "rule": "system" },
   { "name": "payments.payout-account-change", "rule": "system" },

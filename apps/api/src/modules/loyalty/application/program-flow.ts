@@ -1,8 +1,13 @@
 import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import { isPlatformAdminActor, type ConsumedStepUp } from '../../../platform/authz';
+import type { ConsumedStepUp } from '../../../platform/authz';
 import { LOYALTY_PROGRAM_STEP_UP } from '../contracts/step-up';
-import { ProgramChangeCancelled, ProgramPublished, ProgramRenamed } from '../domain/audit';
+import {
+  ProgramChangeCancelled,
+  ProgramPublished,
+  ProgramRenamed,
+  RedemptionSwitched,
+} from '../domain/audit';
 import { costOf, highestReturnBps, type ProgramCost } from '../domain/program-cost';
 import {
   earliestWorseStart,
@@ -15,8 +20,10 @@ import {
 import { lossesOf, type ProgramLoss } from '../domain/program-losses';
 import { rateRowsJson, type ProgramVersion, type RateRow } from '../domain/program-terms';
 import { rewardJson, type FieldIssue } from '../domain/rewards';
+import { adminOf } from './caller';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import type { ProgramName } from './ports/program.repository';
+import type { RedemptionSwitch } from './ports/redemption.repository';
 import type { ProgramDependencies, ProgramFailure } from './program-dependencies';
 
 // The points program as an admin sets it (marketing plan PR 6.2): rates, rewards and the life of
@@ -30,13 +37,6 @@ const TARGET = 'points-program';
 
 const invalid = (fields: readonly FieldIssue[]) =>
   err({ code: 'validation.failed', fields: fields.slice(0, 50) } as const);
-
-/** An admin who acts as nobody else. */
-function adminOf({ actor }: CallContext): Id<'Account'> | null {
-  if (actor.kind !== 'authenticated' || !isPlatformAdminActor(actor)) return null;
-  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
-  return marker === null || marker === undefined ? actor.accountId : null;
-}
 
 interface Opened {
   readonly accountId: Id<'Account'>;
@@ -98,6 +98,8 @@ export interface ProgramView {
   /** What `expectedVersion` of the next publication has to be. */
   readonly lastVersion: number;
   readonly name: ProgramName | null;
+  /** Whether buyers can turn points into rewards, by the admins' own switch. */
+  readonly redemption: RedemptionSwitch;
   readonly plans: readonly PlanColumn[];
   readonly settings: ProgramSettings;
   /** The first day a change that takes something away may start, published now. */
@@ -126,6 +128,7 @@ export async function viewProgram(
         },
         lastVersion: await deps.programs.lastVersion(market),
         name: await deps.programs.name(market),
+        redemption: await deps.redemptions.switchState(market),
         plans,
         settings,
         earliestWorseStart: earliestWorseStart(now, settings.timeZone),
@@ -439,6 +442,50 @@ export async function renameProgram(
     await deps.audit.record(
       context,
       ProgramRenamed.entry(TARGET, { after: { version: next.version } }),
+    );
+    return ok(next);
+  });
+}
+
+/**
+ * Stops buyers from turning points into rewards, or lets them again. A stop holds at once and asks no
+ * code: it is for when something is wrong. A reward that is being made is not taken back.
+ */
+export async function switchRedemption(
+  deps: ProgramDependencies,
+  context: CallContext,
+  input: { readonly on?: unknown; readonly expectedVersion?: unknown },
+): Promise<Result<RedemptionSwitch, ProgramFailure>> {
+  const accountId = adminOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const expected = expectedOf(input.expectedVersion);
+  if (!expected.ok) return expected;
+  const { on } = input;
+  if (typeof on !== 'boolean') return invalid([{ path: 'on', code: 'type' }]);
+  const { market } = context;
+  if (deps.policy.program(market) === null) return err({ code: 'loyalty.unavailable' });
+  return deps.unitOfWork.run<RedemptionSwitch, ProgramFailure>(market, async () => {
+    const before = await deps.redemptions.switchState(market);
+    // The same state again is no change, whoever set it: a stop never fails on a stale page.
+    if (before.on === on) return ok(before);
+    if (on && before.version !== expected.value) return err({ code: 'loyalty.program-changed' });
+    const proof = on ? await spendProof(deps, context) : null;
+    if (proof !== null && !proof.ok) return proof;
+    const next: RedemptionSwitch = { version: before.version + 1, on };
+    if (!(await deps.redemptions.setSwitch(market, next, accountId, deps.clock.now()))) {
+      return err({ code: 'loyalty.program-changed' });
+    }
+    await deps.audit.record(
+      context,
+      RedemptionSwitched.entry(TARGET, {
+        before: { on: before.on },
+        after: {
+          ...next,
+          ...(proof === null
+            ? { stepUpSessionId: null, stepUpVerifiedAt: null }
+            : proofOf(proof.value)),
+        },
+      }),
     );
     return ok(next);
   });

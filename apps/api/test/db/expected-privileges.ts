@@ -2056,6 +2056,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
     },
+    // Marketing PR 6.3: what was promised never changes; a stop or a start is a new row.
+    'loyalty.redemptions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'check_at',
+        'made_id',
+        'refusal',
+        'sent_at',
+        'settled_at',
+        'state',
+      ],
+    },
+    'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],

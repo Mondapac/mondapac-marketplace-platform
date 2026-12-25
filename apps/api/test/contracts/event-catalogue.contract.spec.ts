@@ -190,6 +190,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'inventory.retire-on-variant-removed',
       // Marketing PR 6.1: the points of a purchase, off in AU.
       'loyalty.earn-on-order-paid',
+      // Marketing PR 6.3: the reward of points a buyer turned in, off in AU.
+      'loyalty.make-reward-on-request',
       'loyalty.settle-on-dispute-decided',
       'loyalty.settle-on-refund',
       // Marketing plan PR 3.6: a closed shop referral loses what is left of its rewards.
