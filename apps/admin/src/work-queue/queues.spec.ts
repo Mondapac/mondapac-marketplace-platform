@@ -18,7 +18,7 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 21 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 25 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
   });
 
@@ -27,6 +27,18 @@ describe('the admin queues against the API', () => {
     expect(href('ordering.awaiting-acceptance')).toBe('/orders?tab=awaiting-acceptance');
     expect(href('ordering.delivery-problems')).toBe('/orders?tab=courier-problems');
     expect(href('ordering.pickups-uncollected')).toBe('/orders?tab=pickup-waiting');
+  });
+
+  it('opens the added queues on the lists that hold exactly their items', () => {
+    const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
+    expect(href('commission-payouts.payouts-to-approve')).toBe('/payouts?status=awaiting-approval');
+    expect(href('wallet.credit-requests')).toBe('/wallet/credit-requests');
+    expect(href('ordering.cost-over-cap')).toBe('/orders?tab=cost-over-cap');
+    expect(href('catalog.offer-changes')).toBe('/offer-reviews?tab=edits');
+    expect(href('catalog.offer-post-reviews')).toBe('/offer-reviews?tab=after');
+    expect(href('catalog.diet-reviews')).toBe('/diet-reviews');
+    expect(href('customers.deletion-requests')).toBe('/customers/deletion-requests');
+    expect(href('system-requests.to-review')).toBe('/system-requests?view=needs-my-review');
   });
 
   it('opens the brand merge queue straight on the Duplicates page (brands v2 phase 3)', () => {

@@ -428,4 +428,14 @@ export class PrismaRequestRepository implements RequestRepository {
       take: cap,
     });
   }
+
+  async dueSummary(market: MarketContext, filter: RequestFilter) {
+    const found = await this.prisma.tx(market).systemRequestsRequest.aggregate({
+      where: whereOf(market, filter),
+      _count: { _all: true },
+      _min: { reviewDueAt: true },
+    });
+    const nearest = found._min.reviewDueAt;
+    return { count: found._count._all, nearestDue: nearest === null ? null : toInstant(nearest) };
+  }
 }
