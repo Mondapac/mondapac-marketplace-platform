@@ -183,9 +183,25 @@ describe('admin seller review page', () => {
   });
 
   it('shows the GST answer of the seller, and warns when it differs from the register', async () => {
-    const show = async (current: Partial<ReviewRevision>) => {
+    const register: ReviewRead['register'] = {
+      lookup: 'configured',
+      state: 'none',
+      mismatches: [],
+      staleReason: null,
+      checkedAt: null,
+      blocksApproval: false,
+      manualCheck: null,
+    };
+    const show = async (
+      current: Partial<ReviewRevision>,
+      today: Partial<ReviewRead['register']> = {},
+    ) => {
       cleanup();
-      render(await ReviewView({ review: review({ current: revision(current) }) }));
+      render(
+        await ReviewView({
+          review: review({ current: revision(current), register: { ...register, ...today } }),
+        }),
+      );
     };
     const yes = { registered: true, effectiveFrom: '2024-07-01', zone: 'Australia/Brisbane' };
     await show({ taxRegistration: yes });
@@ -203,6 +219,9 @@ describe('admin seller review page', () => {
       registerAtSubmission: differs,
     });
     expect(screen.getByText('Differs from the register')).toBeTruthy();
+    // The register was asked again and agrees now: today's answer replaces the one of the submission.
+    await show({ taxRegistration: yes, registerAtSubmission: differs }, { state: 'active' });
+    expect(screen.queryByText('Differs from the register')).toBeNull();
     // An application older than the question has no answer to compare.
     await show({ taxRegistration: null, registerAtSubmission: differs });
     expect(screen.getByText("Seller's GST answer")).toBeTruthy();

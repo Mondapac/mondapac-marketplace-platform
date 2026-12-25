@@ -169,9 +169,10 @@ function RegisterPanel({
           })
         : t('sellers.review.register.seller-tax.no');
   // A warning only: a difference never blocks the approval (ADR-0071 decision 4).
-  const taxDiffers = [...register.mismatches, ...snapshot.mismatches].includes(
-    'indirect-tax-registration',
-  );
+  // The register's answer of today replaces the one kept at the submission.
+  const taxDiffers = (
+    register.state === 'active' ? register.mismatches : snapshot.mismatches
+  ).includes('indirect-tax-registration');
   return (
     <Card title={t('sellers.review.register.title')}>
       {register.lookup === 'none' ? (

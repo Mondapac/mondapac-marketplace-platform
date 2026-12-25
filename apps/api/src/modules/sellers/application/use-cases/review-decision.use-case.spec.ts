@@ -1107,7 +1107,9 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       expect(periods[0]!.effectiveFromLocal.toString()).toBe('2024-07-01');
       expect(periods[0]!.validFrom.toString()).toBe('2024-06-30T14:00:00Z');
       expect(periods[0]!.recordedAt.equals(clock.now())).toBe(true);
-      expect(taxEvents()).toHaveLength(1);
+      expect(taxEvents()).toMatchObject([{ aggregateVersion: 2, payload: { sellerId } }]);
+      // The seller file counts its own versions under the seller id.
+      expect(taxEvents()[0]!.aggregateId).not.toBe(sellerId);
       expect(flags.open.size).toBe(0);
     });
 

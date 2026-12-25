@@ -9,6 +9,7 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import { derivedId } from '../../../../platform/hashing/derived-id';
 import { decidedByIdentity, type BusinessFileRevision } from '../../domain/business-file-revision';
 import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
@@ -162,6 +163,9 @@ export async function settleDecision(
   return ok('rejected');
 }
 
+/** The namespace of a tax profile's aggregate id; never changed once events exist. */
+const TAX_PROFILE_AGGREGATE_NAMESPACE = 'sellers.seller-tax-profile.aggregate.v1';
+
 /**
  * Writes the seller's first tax period from the answer the approved revision carries (ADR-0071
  * decision 4): a yes from its date in the revision's zone, a no from the approval; recorded by the
@@ -196,7 +200,10 @@ async function recordFirstTaxPeriod(
     });
     if (recorded.ok) {
       if (!(await deps.taxProfiles.save(market, profile))) return false;
-      await deps.outbox.append(context, profile.pendingEvents);
+      await deps.outbox.append(
+        context,
+        profile.pendingEventsOf(derivedId(TAX_PROFILE_AGGREGATE_NAMESPACE, sellerId)),
+      );
       return true;
     }
     // Unreachable for an answer the submission accepted; the approval still stands.

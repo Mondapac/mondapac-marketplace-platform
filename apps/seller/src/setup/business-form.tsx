@@ -24,9 +24,9 @@ const taxValuesOf = (saved: MyFile['taxRegistration']): TaxValues => ({
 });
 
 /**
- * S2: the shop's details and the GST question. One Save sends the details and then the answer, which
- * has its own route and carries the version the first save answered. An answer that was not changed is
- * not sent again; without one the checklist and the review page say that it is missing.
+ * S2: the shop's details and the GST question. One Save sends the answer when it changed, over the
+ * version the page shows (another one is refused: the file changed elsewhere), and then the details.
+ * Without an answer the checklist and the review page say that it is missing.
  */
 export function BusinessForm({
   file,
@@ -51,7 +51,8 @@ export function BusinessForm({
   const [initial] = useState(values);
   // A panel newer than its API reads a file without the answer.
   const [tax, setTax] = useState(() => taxValuesOf(file.taxRegistration ?? null));
-  const [initialTax] = useState(tax);
+  const [savedTax, setSavedTax] = useState(tax);
+  const [version, setVersion] = useState(file.version);
   const { pending, problem, save, focusKeys } = useStepSave(csrfToken);
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   const fieldError = (name: keyof typeof values | 'effectiveFrom') => {
@@ -68,24 +69,23 @@ export function BusinessForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const changed = JSON.stringify([values, tax]) !== JSON.stringify([initial, initialTax]);
+    const changed = JSON.stringify([values, tax]) !== JSON.stringify([initial, savedTax]);
     void guard.run(changed, persist);
   }
 
   async function persist() {
-    const result = await save<DraftSaved>('sellers/my-file/general', values);
-    if (!result?.ok) return;
-    const answered =
-      JSON.stringify(tax) === JSON.stringify(initialTax) ||
-      (
-        await save<DraftSaved>('sellers/my-file/tax-registration', {
-          registered: tax.answer === 'yes',
-          effectiveFrom:
-            tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
-          expectedVersion: result.body.version,
-        })
-      )?.ok === true;
-    if (answered) {
+    if (JSON.stringify(tax) !== JSON.stringify(savedTax)) {
+      const answer = await save<DraftSaved>('sellers/my-file/tax-registration', {
+        registered: tax.answer === 'yes',
+        effectiveFrom: tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
+        expectedVersion: version,
+      });
+      if (!answer?.ok) return;
+      // Kept for another try after a refusal of the details.
+      setVersion(answer.body.version);
+      setSavedTax(tax);
+    }
+    if ((await save<DraftSaved>('sellers/my-file/general', values))?.ok) {
       router.push(nextHref('business'));
       router.refresh();
     }

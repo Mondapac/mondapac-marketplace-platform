@@ -112,7 +112,7 @@ describe('BusinessForm: the GST question', () => {
     expect(call.mock.calls.map(([, path]) => path)).toEqual(['sellers/my-file/general']);
   });
 
-  it('sends the answer after the details, over the version they answered', async () => {
+  it('sends the answer over the version the page shows, then the details', async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { version: 7 } });
     show();
     fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
@@ -120,13 +120,14 @@ describe('BusinessForm: the GST question', () => {
     save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(call.mock.calls.map(([, path]) => path)).toEqual([
-      'sellers/my-file/general',
       'sellers/my-file/tax-registration',
+      'sellers/my-file/general',
     ]);
-    expect(call).toHaveBeenLastCalledWith(
+    expect(call).toHaveBeenNthCalledWith(
+      1,
       'PUT',
       'sellers/my-file/tax-registration',
-      { registered: true, effectiveFrom: '2024-07-01', expectedVersion: 7 },
+      { registered: true, effectiveFrom: '2024-07-01', expectedVersion: 1 },
       't',
     );
   });
@@ -142,15 +143,14 @@ describe('BusinessForm: the GST question', () => {
     expect(screen.queryByLabelText(DATE)).toBeNull();
     save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
-    expect(call.mock.calls.at(-1)![2]).toEqual({
+    expect(call.mock.calls[0]![2]).toEqual({
       registered: false,
       effectiveFrom: null,
-      expectedVersion: 7,
+      expectedVersion: 1,
     });
   });
 
   it('shows a date in the future on the date field and stays on the page', async () => {
-    call.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 2 } });
     call.mockResolvedValueOnce({
       ok: false,
       failure: {
@@ -165,6 +165,23 @@ describe('BusinessForm: the GST question', () => {
     save();
     expect(await screen.findByText("This date can't be in the future.")).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('does not send a saved answer again after the details were refused', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 2 } });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 422, code: 'phone.required' } });
+    call.mockResolvedValue({ ok: true, status: 200, body: { version: 3 } });
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    save();
+    expect(await screen.findByText('Enter a phone number.')).toBeTruthy();
+    save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call.mock.calls.map(([, path]) => path)).toEqual([
+      'sellers/my-file/tax-registration',
+      'sellers/my-file/general',
+      'sellers/my-file/general',
+    ]);
   });
 });
 

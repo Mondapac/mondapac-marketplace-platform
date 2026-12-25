@@ -324,7 +324,7 @@ raises one version and carries the event `sellers.tax-registration-recorded.v1`,
 | `seller_id` | `uuid` | no | FK `(market_id, seller_id)` → `seller_tax_profiles`, RESTRICT |
 | `registered_for_indirect_tax` | `boolean` | no | Clear (D 8.1). The platform decides nothing from it (ADR-0007 decision 6) |
 | `effective_from_local` | `date` | no | The local date the person entered (ADR-0005 decision 3; D 2.4 rule 4). When the answer is "not registered", the period starts at the instant it is recorded (D 14.3 Reza 13): this column then holds that instant's local date in `effective_zone` |
-| `effective_zone` | `text` | no | The IANA zone used to turn that date into `valid_from`: the seller's `operating_timezone` at recording (D 5). Stored so the instant can be explained later, even after the zone is corrected. CHECK as `operating_timezone` |
+| `effective_zone` | `text` | no | The IANA zone used to turn that date into `valid_from`: the seller's `operating_timezone` at recording (D 5). For the first period, which the approval writes with the revision's id as `id` (D 11.8), it is the zone kept on the revision at submission. Stored so the instant can be explained later, even after the zone is corrected. CHECK as `operating_timezone` |
 | `valid_from` | `timestamptz(6)` | no | 00:00 of `effective_from_local` in `effective_zone`, computed by the application (D 2.4 rule 4). Inclusive |
 | `valid_to` | `timestamptz(6)` | yes | Exclusive; NULL = open. CHECK `valid_to IS NULL OR valid_to > valid_from` |
 | `recorded_by_kind` | `text` | no | CHECK `seller`, `admin` (D 9: seller or admin) |
@@ -815,6 +815,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 14 | 14 | `sellers_allowed_product_types` | `seller_allowed_product_types` |
 | 15 | 18 | `sellers_purge_grants` | The `DELETE` grants of section 8 marked "18"; nothing else |
 | 16 | 20 (D 18; for Mojtaba's sign-off) | `sellers_minimum_order` | The four nullable columns of 3.8 (`ADD COLUMN`, no default, no rewrite) and their five CHECKs, each `ADD CONSTRAINT … NOT VALID` then `VALIDATE` (9.3), under `lock_timeout`; no backfill (null = none); no grant change (`UPDATE` already granted). Down: drop the five CHECKs, then the four columns |
+| 17 | Sign-up 0.3 (D 11.8) | `sellers_tax_registration_answer` | The tax answer: two nullable columns on `seller_files`, three on `business_file_revisions`, a CHECK on each; `tax-registration-missing` in the `admin_flags` code CHECK; `draft_complete` recomputed for the open drafts; no grant change |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.

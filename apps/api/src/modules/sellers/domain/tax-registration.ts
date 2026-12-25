@@ -1,6 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, PendingEvent, Result } from '@mondapac/shared-kernel';
-import { derivedId } from '../../../platform/hashing/derived-id';
 import { TaxRegistrationRecorded } from './events';
 import {
   contains,
@@ -59,13 +58,6 @@ export const EARLIEST_EFFECTIVE_FROM = Temporal.PlainDate.from('1970-01-01');
 /** How far ahead a registration may be dated: one year. */
 const LATEST_AHEAD = { years: 1 } as const;
 
-/**
- * The namespace of a tax profile's aggregate id in the outbox, never changed once events exist. The
- * profile counts its own versions, so it cannot share the seller id with the seller file: the outbox
- * key (Market, aggregate id, aggregate version) is unique.
- */
-const TAX_PROFILE_AGGREGATE_NAMESPACE = 'sellers.seller-tax-profile.aggregate.v1';
-
 /** What the repository must write after a change, in the order that keeps the no-overlap constraint satisfied. */
 export interface TaxProfileChanges {
   /** Rows deleted first (a cancelled future period). */
@@ -98,7 +90,7 @@ export class SellerTaxProfile {
   readonly #persistedVersion: number;
   #version: number;
   #periods: TaxRegistrationPeriod[];
-  readonly #events: PendingEvent[] = [];
+  readonly #recorded: { readonly version: number; readonly occurredAt: Temporal.Instant }[] = [];
   readonly #deleted: Id<'TaxRegistrationPeriod'>[] = [];
   readonly #validToChanged = new Map<Id<'TaxRegistrationPeriod'>, Temporal.Instant | null>();
   readonly #inserted: TaxRegistrationPeriod[] = [];
@@ -159,8 +151,20 @@ export class SellerTaxProfile {
     return [...this.#periods];
   }
 
-  get pendingEvents(): readonly PendingEvent[] {
-    return [...this.#events];
+  /**
+   * The events of the changes, under the aggregate id the caller gives. It is never the seller id:
+   * the profile counts its own versions, the seller file counts others under that id, and the outbox
+   * key (Market, aggregate id, aggregate version) is unique.
+   */
+  pendingEventsOf(aggregateId: Id<'SellerTaxProfile'>): readonly PendingEvent[] {
+    return this.#recorded.map(({ version, occurredAt }) =>
+      TaxRegistrationRecorded.record({
+        aggregateId,
+        aggregateVersion: version,
+        occurredAt,
+        payload: { sellerId: this.#sellerId },
+      }),
+    );
   }
 
   get changes(): TaxProfileChanges {
@@ -271,13 +275,6 @@ export class SellerTaxProfile {
 
   #changed(now: Temporal.Instant): void {
     this.#version += 1;
-    this.#events.push(
-      TaxRegistrationRecorded.record({
-        aggregateId: derivedId<'SellerTaxProfile'>(TAX_PROFILE_AGGREGATE_NAMESPACE, this.#sellerId),
-        aggregateVersion: this.#version,
-        occurredAt: now,
-        payload: { sellerId: this.#sellerId },
-      }),
-    );
+    this.#recorded.push({ version: this.#version, occurredAt: now });
   }
 }

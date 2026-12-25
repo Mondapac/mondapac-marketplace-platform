@@ -143,11 +143,7 @@ export class InMemoryTaxProfiles implements TaxProfileRepository, Snapshottable 
     );
   }
 
-  /** Runs at the start of a save, before its version compare: a concurrent writer gets in here. */
-  beforeSave: (() => void) | null = null;
-
   save(market: MarketContext, profile: SellerTaxProfile): Promise<boolean> {
-    this.beforeSave?.();
     const key = `${market.marketId}|${profile.sellerId}`;
     if (this.profiles.get(key)?.version !== profile.persistedVersion) return Promise.resolve(false);
     this.profiles.set(key, asStored(profile));
