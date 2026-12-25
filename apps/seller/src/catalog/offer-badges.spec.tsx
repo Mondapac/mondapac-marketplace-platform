@@ -20,7 +20,7 @@ function mount(
   props: Partial<{
     tags: readonly OfferTag[];
     choices: readonly { typeCode: string; name: string }[];
-    toEarn: readonly { typeCode: string; name: string }[];
+    toEarn: readonly { typeCode: string; name: string; selfDeclared: boolean }[];
     canEdit: boolean;
     unavailable: boolean;
     names: Record<string, string>;
@@ -157,7 +157,7 @@ describe('OfferBadges', () => {
   });
 
   it('links each badge that needs a certificate first to what its type asks for', () => {
-    const toEarn = [{ typeCode: 'kosher', name: 'Kosher' }];
+    const toEarn = [{ typeCode: 'kosher', name: 'Kosher', selfDeclared: false }];
     mount({ toEarn });
     expect(
       screen
@@ -171,6 +171,14 @@ describe('OfferBadges', () => {
       expect(screen.queryByRole('link', { name: /^Requirements for/ })).toBeNull();
       cleanup();
     }
+  });
+
+  it('does not say a badge the seller declares themselves needs an approved certificate', () => {
+    const vegan = { typeCode: 'vegan', name: 'Vegan', selfDeclared: true };
+    mount({ toEarn: [vegan] });
+    expect(screen.queryByText(/need an approved certificate/i)).toBeNull();
+    const link = screen.getByRole('link', { name: 'Requirements for the Vegan certificate' });
+    expect(link.closest('div')?.textContent).toContain('You can declare these yourself.');
   });
 });
 
@@ -201,10 +209,14 @@ describe('badgeChoicesOf', () => {
     ]);
   });
   it('lists the open types without a certificate in force, unless carried or not for the seller', () => {
-    const type = (code: string, eligibility?: string) => ({
+    const type = (
+      code: string,
+      eligibility?: string,
+      verificationMode = 'THIRD_PARTY_DOCUMENT',
+    ) => ({
       code,
       names: { en: code.toUpperCase() },
-      verificationMode: 'THIRD_PARTY_DOCUMENT',
+      verificationMode,
       requiresIssuerRegistry: true,
       requiresDocument: true,
       requiresExpiry: true,
@@ -216,13 +228,13 @@ describe('badgeChoicesOf', () => {
       type('b'),
       type('c'),
       type('d', 'not-eligible'),
-      type('e', 'unknown'),
+      type('e', 'unknown', 'SELF_DECLARATION'),
     ];
     expect(
       badgesToEarnOf(types, [cert('a', 'approved'), cert('b', 'expired')], ['c'], 'en-AU'),
     ).toEqual([
-      { typeCode: 'b', name: 'B' },
-      { typeCode: 'e', name: 'E' },
+      { typeCode: 'b', name: 'B', selfDeclared: false },
+      { typeCode: 'e', name: 'E', selfDeclared: true },
     ]);
   });
   it('maps refusals to message keys', () => {

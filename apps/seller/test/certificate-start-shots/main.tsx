@@ -267,8 +267,9 @@ const scenes: Record<string, () => ReactNode> = {
       tags={[]}
       choices={[{ typeCode: 'halal', name: 'Halal' }]}
       toEarn={[
-        { typeCode: 'kosher', name: 'Kosher' },
-        { typeCode: 'organic', name: 'Organic' },
+        { typeCode: 'kosher', name: 'Kosher', selfDeclared: false },
+        { typeCode: 'organic', name: 'Organic', selfDeclared: false },
+        { typeCode: 'vegan', name: 'Vegan', selfDeclared: true },
       ]}
       names={{}}
       canEdit

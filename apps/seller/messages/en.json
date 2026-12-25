@@ -2449,6 +2449,7 @@
         "unknown": "The change could not be saved. Try again."
       },
       "need-certificate-for": "You need an approved certificate for these badges. See what each one asks for:",
+      "can-declare": "You can declare these yourself. See what each one asks for:",
       "requirements-named": "Requirements for the {name} certificate"
     },
     "offer-actions": {
@@ -7505,7 +7506,7 @@
       "exists": "You already have a {type} certificate.",
       "none": "No certificate types are open for new certificates.",
       "open-it": "Open it",
-      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
+      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}{dates, select, both {, issue and expiry dates} expiry {, expiry date} other {}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
     "form": {

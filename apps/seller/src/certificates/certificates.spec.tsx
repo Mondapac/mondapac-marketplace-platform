@@ -353,11 +353,24 @@ describe('CertificatesList', () => {
     const link = screen.getByRole('link', { name: 'See requirements: Sample One' });
     expect(link.getAttribute('href')).toBe('/settings/certificates/requirements/type-one');
     expect(link.closest('li')?.textContent).toContain(
-      'Issuer, certificate number, issue and expiry dates, a scan or photo of the certificate.',
+      'Issuer, certificate number, expiry date, a scan or photo of the certificate.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Available to you' }));
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('names the dates the requirements page asks for: the issue date only with a longest validity', () => {
+    mount([], true, [
+      typeOf('a', 'Limited', { maxValidityMonths: 12 }),
+      typeOf('b', 'Dated'),
+      typeOf('c', 'Undated', { requiresExpiry: false }),
+    ]);
+    const line = (name: string) =>
+      screen.getByRole('link', { name: `See requirements: ${name}` }).closest('li')?.textContent;
+    expect(line('Limited')).toContain('certificate number, issue and expiry dates, a scan');
+    expect(line('Dated')).toContain('certificate number, expiry date, a scan');
+    expect(line('Undated')).toContain('certificate number, a scan');
   });
 
   it('opens at the list for "Add a certificate" of a declined one, whose type is open again', () => {
@@ -599,14 +612,44 @@ describe('CertificateRequirements', () => {
     expect(screen.queryByRole('button', { name: "My issuer isn't listed" })).toBeNull();
   });
 
+  it('moves the focus to the refusal, which is far from the button, each time', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'x' } });
+    mount();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const start = screen.getByRole('button', { name: 'Start application' });
+      start.focus();
+      fireEvent.click(start);
+      await waitFor(() => {
+        expect(document.activeElement).not.toBe(start);
+        expect(document.activeElement?.textContent).toContain('again');
+      });
+    }
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
   it('shows a refusal in words and reads the page again', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'certificate.exists' } });
-    mount();
+    const view = mount();
     fireEvent.click(screen.getByRole('button', { name: 'Start application' }));
     expect(
       await screen.findByText('You already have a Sample One certificate. Open it.'),
     ).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
+    // The page read again knows the certificate: one message with the link, not two.
+    view.rerender(
+      wrap(
+        <CertificateRequirements
+          type={docType}
+          existing={summary({ certificateId: B })}
+          activities={noActivities}
+          canManage
+          csrfToken="csrf"
+        />,
+      ),
+    );
+    expect(screen.queryByText('You already have a Sample One certificate. Open it.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open it' })).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('You already have a Sample One');
   });
 });
 

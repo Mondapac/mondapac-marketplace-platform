@@ -5,13 +5,18 @@ import {
   type CertificateList,
   type CertificateOptions,
 } from '../certificates/types.ts';
-import { badgeChoicesOf, badgesToEarnOf, type BadgeChoice } from '../catalog/offer-badges-logic.ts';
+import {
+  badgeChoicesOf,
+  badgesToEarnOf,
+  type BadgeChoice,
+  type BadgeToEarn,
+} from '../catalog/offer-badges-logic.ts';
 import { serverGet } from './server-fetch.ts';
 
 export interface OfferBadgeData {
   readonly choices: readonly BadgeChoice[];
   /** The badges that need a certificate the seller does not hold yet. */
-  readonly toEarn: readonly BadgeChoice[];
+  readonly toEarn: readonly BadgeToEarn[];
   readonly names: Readonly<Record<string, string>>;
   /** True when the certificates could not be read (timeout or error): the card must not claim there is none. */
   readonly unavailable: boolean;

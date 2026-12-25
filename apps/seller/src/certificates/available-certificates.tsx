@@ -4,7 +4,7 @@ import { Badge, SearchField, SEARCH_THRESHOLD } from '@mondapac/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, useState, type Ref } from 'react';
-import { availableTypes, isLimited } from './type-conditions.ts';
+import { availableTypes, fixedRowsOf, isLimited } from './type-conditions.ts';
 import {
   certificateRequirementsPath,
   lacksIssuer,
@@ -144,15 +144,16 @@ export function AvailableCertificates({
   );
 }
 
-/** What the type asks for, from its form settings (design section 6, sample 3). */
+/** What the type asks for: the same rows as its requirements page, so the two never disagree. */
 function needsLine(
   t: (key: string, values?: Record<string, string>) => string,
   type: CertificateTypeOption,
 ): string {
   if (type.verificationMode === 'SELF_DECLARATION') return t('certification.add.needs-self');
+  const rows = fixedRowsOf(type);
   return t('certification.add.needs', {
-    issuer: type.requiresIssuerRegistry ? 'yes' : 'no',
-    expiry: type.requiresExpiry ? 'yes' : 'no',
-    document: type.requiresDocument ? 'yes' : 'no',
+    issuer: rows.includes('issuer') ? 'yes' : 'no',
+    dates: rows.includes('issue-date') ? 'both' : rows.includes('expiry') ? 'expiry' : 'none',
+    document: rows.includes('document') ? 'yes' : 'no',
   });
 }

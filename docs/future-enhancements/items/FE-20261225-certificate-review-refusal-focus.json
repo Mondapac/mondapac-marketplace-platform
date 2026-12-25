@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-certificate-review-refusal-focus",
+  "area": "seller",
+  "title": "Move the focus to a refused certificate submit",
+  "desc": "On the certificate Review page a refused submit shows its message at the top while the button is at the end of the page, and neither the scroll nor the focus moves. Move the focus to the message, as the requirements page does (certificate-requirements.tsx).",
+  "src": "Certificates build PR 1.4, UI/UX review by Reza (docs/modules/certification/notes.md, Available to you and the requirements page)",
+  "date": "2026-12-25",
+  "trig": "Certificates PR 1.5, or the certificate Review page is next changed",
+  "prio": "متوسط",
+  "status": "موکول"
+}
