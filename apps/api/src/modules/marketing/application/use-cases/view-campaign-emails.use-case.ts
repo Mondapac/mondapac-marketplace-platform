@@ -10,6 +10,8 @@ import type { MarketingFailure } from '../failures';
 
 type Input = { readonly campaignId?: unknown };
 
+export type { CampaignEmailsView, CampaignEmailView } from '../campaign-email-flow';
+
 /** `marketing.view-campaign-emails`: the emails of a campaign: numbers and states, never who gets them. */
 export class ViewCampaignEmails extends UseCase<Input, CampaignEmailsView, MarketingFailure> {
   static override readonly access: AccessDeclaration = {

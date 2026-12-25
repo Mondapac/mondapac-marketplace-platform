@@ -1,5 +1,8 @@
 import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
-import type { CampaignEmailsView, CampaignEmailView } from '../application/campaign-email-flow';
+import type {
+  CampaignEmailsView,
+  CampaignEmailView,
+} from '../application/use-cases/view-campaign-emails.use-case';
 import {
   CAMPAIGN_EMAIL_HALTS,
   CAMPAIGN_EMAIL_KINDS,
