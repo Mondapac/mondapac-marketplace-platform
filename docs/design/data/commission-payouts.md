@@ -293,7 +293,7 @@ by the reversal rule of the ledger, in minor units. The ledger has no row of suc
 keeps its full share), so the released sales read the goods from here. Written by `recordRefund`, once per
 refund (key `market_id, refund_id`); insert-only by trigger and grant. No payout, balance or report reads it.
 
-### 3.13 Tax on the commission (ADR-0073; migrations 20261225202200, 20261225202250)
+### 3.13 Tax on the commission (ADR-0073; migrations 20261225185990, 20261225185995)
 
 Two kinds of `ledger_entries` the readers know and nothing writes yet. No new column, index or grant.
 
