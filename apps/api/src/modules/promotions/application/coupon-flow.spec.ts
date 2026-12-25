@@ -237,6 +237,32 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value.coupon!.coupon;
   };
+  /** A coupon made below the use case of the admin, who gives only the platform's money. */
+  const grantedFrom = async (
+    promotionId: Id<'Promotion'>,
+    issueKey: string,
+    { amountMinor, endsAt }: Partial<GrantCouponInput> = {},
+  ): Promise<CouponRecord> => {
+    const granted = await grantCouponInUnit(
+      deps,
+      system,
+      settings,
+      {
+        promotionId,
+        customerAccountId: OWNER,
+        source: 'GIFT',
+        sourceRef: null,
+        issueKey,
+        maxUses: 1,
+        amountMinor: typeof amountMinor === 'string' ? BigInt(amountMinor) : null,
+        capMinor: null,
+        endsAt: typeof endsAt === 'string' ? Temporal.Instant.from(endsAt) : null,
+      },
+      null,
+    );
+    if (!granted.ok) throw new Error(JSON.stringify(granted.error));
+    return granted.value.coupon;
+  };
   const cart = (
     coupon: CouponRecord | string | null,
     customerAccountId: Id<'Account'> | null = OWNER,
@@ -827,11 +853,11 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('counts the coupons that are ready and end in the window, and names the first end', async () => {
       await real();
-      await given({ issueKey: 'gift-0001', endsAt: at(60).toString() });
-      await given({ issueKey: 'gift-0002', endsAt: at(24).toString() });
-      await given({ issueKey: 'gift-0003', endsAt: at(11).toString() });
-      await given({ issueKey: 'gift-0004', endsAt: at(72).toString() });
-      await given({ issueKey: 'gift-0005' });
+      await grantedFrom(PROMOTION, 'gift-0001', { endsAt: at(60).toString() });
+      await grantedFrom(PROMOTION, 'gift-0002', { endsAt: at(24).toString() });
+      await grantedFrom(PROMOTION, 'gift-0003', { endsAt: at(11).toString() });
+      await grantedFrom(PROMOTION, 'gift-0004', { endsAt: at(72).toString() });
+      await grantedFrom(PROMOTION, 'gift-0005');
       expect(await owners()).toEqual([OWNER]);
       expect(await ending()).toEqual({ count: 2, firstEndsAt: at(24) });
       expect(await ending(OTHER)).toEqual({ count: 0, firstEndsAt: null });
@@ -839,7 +865,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('follows the end of the promotion, and says nothing of one that cannot be used', async () => {
       await real({ endsAt: at(30) });
-      const coupon = await given();
+      const coupon = await grantedFrom(PROMOTION, 'gift-0001');
       expect(await owners()).toEqual([OWNER]);
       expect(await ending()).toEqual({ count: 1, firstEndsAt: at(30) });
       await placed(id<'Order'>(0x71), coupon);
@@ -861,7 +887,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('knows nobody and nothing while promotions are off, and answers the system only', async () => {
       await real({ endsAt: at(30) });
-      await given();
+      await grantedFrom(PROMOTION, 'gift-0001');
       for (const context of [admin, as('customer', OWNER)]) {
         expect(await owners(context)).toBe('access.denied');
         expect(await ending(OWNER, context)).toBe('access.denied');
@@ -1114,32 +1140,6 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
   });
 
   describe('against a cart', () => {
-    /** A coupon made below the use case of the admin, who gives only the platform's money. */
-    const grantedFrom = async (
-      promotionId: Id<'Promotion'>,
-      issueKey: string,
-      { amountMinor, endsAt }: Partial<GrantCouponInput> = {},
-    ): Promise<CouponRecord> => {
-      const granted = await grantCouponInUnit(
-        deps,
-        system,
-        settings,
-        {
-          promotionId,
-          customerAccountId: OWNER,
-          source: 'GIFT',
-          sourceRef: null,
-          issueKey,
-          maxUses: 1,
-          amountMinor: typeof amountMinor === 'string' ? BigInt(amountMinor) : null,
-          capMinor: null,
-          endsAt: typeof endsAt === 'string' ? Temporal.Instant.from(endsAt) : null,
-        },
-        null,
-      );
-      if (!granted.ok) throw new Error(JSON.stringify(granted.error));
-      return granted.value.coupon;
-    };
     /** A seller's coupon promotion, whose money needs no tax ruling, and one coupon of it. */
     const sellerCoupon = async (
       n: number,
