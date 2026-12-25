@@ -1175,6 +1175,22 @@ is not touched by the split (tested). If that answer fails, the whole section fa
 wrong rows would look right. Coupons bought with points or given for an invite will get rows of their
 own (FE-20261225-marketing-cost-coupon-sources).
 
+### Shop referrals (marketing plan PR 3.6, 2026-12-25)
+
+The cost has a last kind, `seller-referral`: commission Mondapac did not take from a shop that brought a
+shop or was brought. It is no discount, so no buyer paid less and `orders` does not count it.
+
+- Read live from the seller ledger (commission-payouts' `commissionRewardCost`), under the caller's own
+  context, for the same days and the days before. If either read fails, the whole section fails: a total
+  without it would be too low and look right.
+- Attribution as for discounts: the day the payment was confirmed. Whatever refunds gave back to the
+  rewards since is already taken off, whenever it happened, so a past period can get lower. The card does
+  not show that part apart, unlike `returned` of the discounts.
+- The amount is in the total, in Mondapac's share and in the amount of the period before.
+- `uses` are seller orders with something left of the reward; 1 to 4 are held back as for every kind.
+- The amounts show from five discounted orders, or from five orders with such a reward.
+- The row is absent where the Market gives no rewards (the tax key) and the period has none.
+
 **`reporting.view-marketplace-coupons`** (both keys of `discount-cost`, a platform admin acting as
 themselves) builds the section `coupons`:
 

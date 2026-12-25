@@ -1,5 +1,6 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
+  CommissionRewardCost,
   DeliveryCredit,
   LedgerNetRevenueEntry,
   LedgerReportEntry,
@@ -33,6 +34,12 @@ export interface LedgerReportReader {
     after: Id<'LedgerEntry'> | null,
     limit: number,
   ): Promise<LedgerReportPage>;
+  /** What rewards took off the commission of the seller orders paid in `[from, to)`, net. */
+  rewardCost(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    currency: string,
+  ): Promise<Omit<CommissionRewardCost, 'allowed'>>;
 }
 
 export const LEDGER_REPORT_READER = Symbol('commission-payouts.LedgerReportReader');

@@ -17,6 +17,8 @@ import {
   BUYERS_ALL,
   CAMPAIGN,
   COST,
+  COST_ALL,
+  COST_REFERRALS,
   COUPONS,
   FAILED,
   LAMB,
@@ -135,6 +137,25 @@ describe('Analytics > Marketing', () => {
   it('holds the place of the cards while the read runs', () => {
     page(new Promise<KpiResult>(() => undefined));
     for (const title of TITLES) expect(card(title)).not.toBeNull();
+  });
+
+  it('has a row for the commission not taken for shop referrals, and only then', () => {
+    page(answer({ ...PHASE_0, discountCost: { status: 'ok', kpis: COST_ALL } }));
+    expect(text('Marketing cost')).not.toContain('Shop referrals');
+    cleanup();
+    page(answer({ ...PHASE_0, discountCost: { status: 'ok', kpis: COST_REFERRALS } }));
+    const rows = within(card('Marketing cost')!).getByRole('list', {
+      name: 'Marketing cost by kind',
+    });
+    const last = within(rows).getAllByRole('listitem').at(-1)!.textContent;
+    for (const words of [
+      'Shop referrals',
+      '21 uses',
+      '$450.00',
+      'Commission Mondapac did not take, less what refunds gave back.',
+    ]) {
+      expect(last).toContain(words);
+    }
   });
 
   it('says too few in words, without a figure', () => {

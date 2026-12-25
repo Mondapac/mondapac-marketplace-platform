@@ -826,8 +826,10 @@
           "promotion": "Promotions",
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
-          "coupon": "Coupons"
+          "coupon": "Coupons",
+          "seller-referral": "Shop referrals"
         },
+        "seller-referral-note": "Commission Mondapac did not take, less what refunds gave back.",
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
         "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",

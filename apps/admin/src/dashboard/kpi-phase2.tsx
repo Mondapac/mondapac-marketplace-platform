@@ -564,6 +564,9 @@ function KindRow({ row }: { readonly row: DiscountKindCost }) {
         <span className={MUTED}>
           {row.uses === null ? t('held-back') : t('uses', { count: row.uses })}
         </span>
+        {row.kind === 'seller-referral' ? (
+          <span className={MUTED}>{t('seller-referral-note')}</span>
+        ) : null}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">
         <span className="text-sm font-semibold tabular-nums text-fg">

@@ -1,0 +1,3 @@
+-- Reverses 20261225178300_commission_reward_cost_index. One statement, alone in its file: DROP INDEX
+-- CONCURRENTLY cannot run inside a transaction block.
+DROP INDEX CONCURRENTLY "commission_payouts"."ledger_entries_market_id_occurred_at_reward_idx";

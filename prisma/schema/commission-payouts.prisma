@@ -58,7 +58,8 @@ model CommissionPayoutsLedgerEntry {
   savedAmount   BigInt?  @map("saved_amount")
   /// `commission` and `refund-commission` only (CHECK): the part of the commission a reward took off
   /// (marketing plan PR 3.6), so `amount` is what is really taken; for a reversal, the part that went
-  /// back to the reward. Null without a reward.
+  /// back to the reward. Null without a reward. The hand-written partial index (market_id, occurred_at)
+  /// WHERE reward_amount IS NOT NULL (migration 20261225178300, CONCURRENTLY) serves its cost.
   rewardAmount  BigInt?  @map("reward_amount")
   /// The refund (or dispute) a reversal row comes from, or the promotions credit of a
   /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for the three original kinds and not null for every

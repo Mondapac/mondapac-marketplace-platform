@@ -439,10 +439,11 @@ export class ZeroResultSearchesSectionBody {
 
 export class DiscountKindCostBody {
   @ApiProperty({
-    enum: ['promotion', 'first-order', 'free-shipping', 'coupon'],
+    enum: ['promotion', 'first-order', 'free-shipping', 'coupon', 'seller-referral'],
     description:
       '`coupon`: every discount that came with a code or a coupon. `promotion`: the other ' +
-      'promotions, so each cent is in one kind.',
+      'promotions, so each cent is in one kind. `seller-referral`: commission not taken from shops ' +
+      'that brought a shop or were brought; uses are seller orders, less what refunds gave back.',
   })
   kind!: string;
   @ApiProperty({
@@ -460,7 +461,7 @@ export class DiscountKindCostBody {
     type: Number,
     nullable: true,
     description:
-      'Share of the whole discount, basis points; the kinds add up to 10000. Null when the ' +
+      'Share of the whole cost, basis points; the kinds add up to 10000. Null when the ' +
       'whole is 0 or the kind is held back.',
   })
   shareBp!: number | null;
@@ -476,7 +477,7 @@ export class DiscountReleasedBody {
 export class DiscountCostKpiBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data'],
-    description: '`not-enough-data`: fewer than `minimum` discounted orders; show no amounts.',
+    description: '`not-enough-data`: fewer than `minimum` orders with a cost; show no amounts.',
   })
   status!: string;
   @ApiProperty({
@@ -488,7 +489,9 @@ export class DiscountCostKpiBody {
   @ApiProperty({
     required: false,
     type: MoneyBody,
-    description: 'The discounts that still stand, with GST; only when available.',
+    description:
+      'The discounts that still stand, with GST, and the commission not taken for shop referrals; ' +
+      'only when available.',
   })
   amount?: MoneyBody;
   @ApiProperty({ required: false, type: MoneyBody, description: 'Mondapac funded.' })
@@ -519,7 +522,9 @@ export class DiscountCostKpiBody {
   @ApiProperty({
     required: false,
     type: [DiscountKindCostBody],
-    description: 'Every kind, zeros included.',
+    description:
+      'Every kind, zeros included; `seller-referral` only where the Market gives such rewards or ' +
+      'the period has some.',
   })
   byKind?: DiscountKindCostBody[];
   @ApiProperty({
