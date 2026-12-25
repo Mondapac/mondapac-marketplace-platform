@@ -6,6 +6,7 @@ import { adminNav } from '../nav.ts';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { OrderDetail } from './order-detail.tsx';
 import { money, order, part, DETAIL_PROPS, wrap } from './orders-test-kit.tsx';
 
@@ -411,6 +412,22 @@ describe('order detail layout', () => {
       ),
     );
     expect(screen.getByText(`This order was cancelled: ${words}.`)).toBeTruthy();
+  });
+
+  it('writes the times on the clock of the panel', () => {
+    render(
+      wrap(
+        <PanelZoneProvider zone="Australia/Brisbane">
+          <OrderDetail
+            {...DETAIL_PROPS}
+            canViewCustomer={false}
+            order={order({ cancelledAt: '2026-10-13T03:00:00.000Z' })}
+          />
+        </PanelZoneProvider>,
+      ),
+    );
+    expect(screen.getAllByText(/13 Oct 2026, 1:00\s?pm AEST/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/UTC/)).toBeNull();
   });
 
   it('shows no steps before payment or after a cancel', () => {

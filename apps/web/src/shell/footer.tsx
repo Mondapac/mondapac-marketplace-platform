@@ -191,7 +191,7 @@ export function Footer({
                   // security policy does not let a prefetch reach.
                   <Link
                     href={entry.href}
-                    prefetch={entry.href.startsWith('/sell/') ? false : undefined}
+                    prefetch={entry.href === '/sell/sign-in' ? false : undefined}
                   >
                     {entry.label}
                   </Link>

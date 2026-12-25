@@ -4078,8 +4078,7 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        },
-        "utc": "{time} UTC"
+        }
       },
       "conditions": {
         "who": "Who can apply",
@@ -14361,11 +14360,13 @@
         "all": "All",
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin actions"
       },
       "category": {
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin action",
         "other": "Other"
       },
@@ -14377,8 +14378,8 @@
         "account-enabled": "Account enabled",
         "order-paid": "Paid for an order",
         "refund-succeeded": "Got a refund",
-        "review-published": "Published a review",
-        "review-held": "Sent a review that waits for a check",
+        "review-published": "A review was published",
+        "review-held": "A review waits for a check",
         "review-hidden": "A review was hidden",
         "review-restored": "A review was shown again",
         "consent-changed": "Changed their marketing choices",

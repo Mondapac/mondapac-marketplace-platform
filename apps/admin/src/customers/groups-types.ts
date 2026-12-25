@@ -78,7 +78,7 @@ export interface CustomerNotesPage {
   readonly nextCursor: string | null;
 }
 
-export const ACTIVITY_CATEGORIES = ['account', 'orders', 'admin'] as const;
+export const ACTIVITY_CATEGORIES = ['account', 'orders', 'reviews', 'admin'] as const;
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number];
 
 export const ACTIVITY_KINDS = [

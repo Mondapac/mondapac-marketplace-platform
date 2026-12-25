@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
+import { recipientLine } from '../src/account/address-line.ts';
 import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
 import { matchAddresses, orderAddresses } from '../src/checkout/address-picker.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
@@ -76,6 +77,13 @@ function renderCheckout(addresses: SavedAddress[], locale = 'en') {
 const dialog = () => screen.getByRole('dialog', { name: 'Choose a delivery address' });
 
 describe('address helpers', () => {
+  it('keeps a Persian recipient and an English address apart on a right-to-left page', () => {
+    const address = { ...book(1)[0]!, firstName: 'سارا', lastName: 'احمدی' };
+    const line = '1 Example Street, Kedron QLD 4031';
+    expect(recipientLine(address, 'en')).toBe(`سارا احمدی: ${line}`);
+    expect(recipientLine(address, 'fa')).toBe(`\u2068سارا احمدی\u2069: \u2068${line}\u2069`);
+  });
+
   it('lists the default first, then the book order, and matches every word', () => {
     const list = book(4);
     expect(orderAddresses(list).map((a) => a.id)).toEqual(['a1', 'a0', 'a2', 'a3']);
