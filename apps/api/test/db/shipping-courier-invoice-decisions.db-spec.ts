@@ -498,12 +498,12 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
     value(await confirm(invoiceId, 2));
 
     // Confirmed: a correction needs a code for this invoice at this version.
-    expect(await enterGst(invoiceId, { version: 3, gstMinor: '0' })).toEqual({
+    expect(await enterGst(invoiceId, { version: 3, gstMinor: '60' })).toEqual({
       ok: false,
       error: { code: 'second-factor.required', actionKey: 'shipping.courier-invoice.enter-gst' },
     });
     stepUp.proofs = 1;
-    value(await enterGst(invoiceId, { version: 3, gstMinor: '0', reason: 'Read again' }));
+    value(await enterGst(invoiceId, { version: 3, gstMinor: '60', reason: 'Read again' }));
     expect(stepUp.spent.at(-1)).toBe('shipping.courier-invoice.enter-gst');
     expect(stepUp.subjects.at(-1)).toBe(`${invoiceId}:3`);
 
@@ -517,7 +517,7 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
     );
     expect(rows).toEqual([
       {
-        gst_entered_minor: '0',
+        gst_entered_minor: '60',
         gst_entered_by: admin.actor.kind === 'authenticated' ? admin.actor.accountId : null,
         gst_entered_reason: 'Read again',
         version: 4,
@@ -532,7 +532,7 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
       },
       {
         before: { gstMinor: 91, version: 3 },
-        after: { gstMinor: 0, version: 4, status: 'confirmed', reasonGiven: true },
+        after: { gstMinor: 60, version: 4, status: 'confirmed', reasonGiven: true },
       },
     ]);
     expect(audit[0]?.after).toMatchObject({ stepUpSessionId: null, stepUpVerifiedAt: null });
@@ -564,6 +564,11 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
       ]);
     }
     expect(code_(await enterGst(invoiceId, { reason: ' ' }))).toBe('validation.failed');
+    // Never less than the GST other lines state; more than a total that a credit without GST lowers.
+    const mixed = await store([{ gstMinor: 50n }, {}]);
+    expect(code_(await enterGst(mixed.id, { gstMinor: '0' }))).toBe('validation.failed');
+    const credited = await store([{}, { kind: 'adjustment', billedMinor: -1000n }]);
+    expect(code_(await enterGst(credited.id, {}))).toBe('ok');
     const foreign = await store([{}], {}, other);
     for (const elsewhere of [foreign.id, 'x']) {
       expect(code_(await enterGst(elsewhere, {}))).toBe('shipping.courier-invoice-not-found');

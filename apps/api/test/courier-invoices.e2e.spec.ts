@@ -411,7 +411,12 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
 
     it('answers the header and the lines of one invoice; unknown stays null', async () => {
       const counted = { counts: { all: 1 }, decidedCount: 0, disputedCount: 0 };
-      const lineGst = { knownMinor: 20n, unknownCount: 1 };
+      const lineGst = {
+        knownMinor: 20n,
+        unknownCount: 1,
+        unknownChargesMinor: 900n,
+        unknownCreditsMinor: 0n,
+      };
       next = ok({ invoice, ...counted, lineGst, notOnInvoiceCount: null });
       const header = await get(`/${ADMIN}`);
       expect(header.body).toMatchObject({
@@ -419,7 +424,14 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
         notOnInvoiceCount: null,
         confirmedAt: at,
         voidReason: null,
-        gst: { none: false, knownMinor: '20', unknownCount: 1, entered: null },
+        gst: {
+          none: false,
+          knownMinor: '20',
+          unknownCount: 1,
+          fromMinor: '20',
+          toMinor: '920',
+          entered: null,
+        },
       });
       const enteredGst = { minor: 91n, at: START, by: ADMIN, reason: 'From the paper' };
       next = ok({

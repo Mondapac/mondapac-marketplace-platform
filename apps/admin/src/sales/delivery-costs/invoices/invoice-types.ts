@@ -91,6 +91,9 @@ export interface InvoiceGst {
   readonly knownMinor: string;
   /** Lines whose GST the file did not state: said apart, never counted as zero. */
   readonly unknownCount: number;
+  /** A GST to enter is `knownMinor`, or lies between these two. */
+  readonly fromMinor: string;
+  readonly toMinor: string;
   /** The GST of the whole invoice, entered from the paper. */
   readonly entered: {
     readonly minor: string;
@@ -165,12 +168,13 @@ export function statusOf(invoice: Invoice): {
 /** The step-up action of the GST of a confirmed invoice; its code is for one invoice and version. */
 export const GST_STEP_UP = 'shipping.courier-invoice.enter-gst';
 
-/** Zero, or less than the total and the same way round, as the API judges it. */
-export function gstFits(gstMinor: string, totalMinor: string): boolean {
-  const [gst, total] = [BigInt(gstMinor), BigInt(totalMinor)];
-  if (gst === 0n) return true;
-  return total > 0n ? gst > 0n && gst < total : gst < 0n && gst > total;
-}
+/** What the lines state, or between that and all that the other lines bill, as the API judges it. */
+export const gstFits = (
+  gstMinor: string,
+  gst: Pick<InvoiceGst, 'knownMinor' | 'fromMinor' | 'toMinor'>,
+): boolean =>
+  gstMinor === gst.knownMinor ||
+  (BigInt(gstMinor) > BigInt(gst.fromMinor) && BigInt(gstMinor) < BigInt(gst.toMinor));
 
 /** Billed less our estimate; a charge nobody expected is all difference, an unknown one has none. */
 export function lineDifference(line: InvoiceLine): string | null {

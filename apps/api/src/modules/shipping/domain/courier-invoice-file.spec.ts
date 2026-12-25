@@ -361,9 +361,11 @@ describe.each([
       ['c', first, `-${second}`],
       ['d', `-${second}`, `-${first}`],
       ['e', first, 'n/a'],
+      ['f', '0', second],
+      ['g', '0', `-${second}`],
     );
     expect(refusedRows(readInvoiceLines(bad, inside, currency))).toEqual(
-      [2, 3, 4, 5, 6].map((row) => `${String(row)}:gst-invalid`),
+      [2, 3, 4, 5, 6, 7, 8].map((row) => `${String(row)}:gst-invalid`),
     );
   });
 

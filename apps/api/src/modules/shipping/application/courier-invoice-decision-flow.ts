@@ -43,7 +43,7 @@ import { isActingAs } from './shipping-review';
 export const MAX_DECISION_IDS = 200;
 export const MAX_REASON_CHARS = 500;
 /** An invoice holds up to 5,000 lines; the default 5 s would be tight under load. */
-const WRITE_TIMEOUT_MS = 20_000;
+export const WRITE_TIMEOUT_MS = 20_000;
 
 const NOT_FOUND = { code: 'shipping.courier-invoice-not-found' } as const;
 

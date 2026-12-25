@@ -378,11 +378,13 @@ export function parseInvoiceDate(text: string, format: InvoiceDateFormat): strin
 
 /** Ids only: a name, an address or a sentence is not a reference and is never stored as one. */
 const REFERENCE = /^[A-Za-z0-9._:#/-]+$/;
+
 /** GST goes the same way as its amount, and is less than an amount that includes it. */
 function gstFits(gst: bigint, amount: bigint, included: boolean): boolean {
+  if (gst === 0n) return true;
   if ((amount > 0n && gst < 0n) || (amount < 0n && gst > 0n)) return false;
-  if (!included || gst === 0n) return true;
-  return amount < 0n ? gst > amount : gst < amount;
+  if (!included) return true;
+  return amount < 0n ? gst > amount : gst > 0n && gst < amount;
 }
 
 const TOTAL_WORD = /^(?:grand |invoice )?total:?$/i;

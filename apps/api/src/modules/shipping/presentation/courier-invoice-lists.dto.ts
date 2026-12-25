@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CourierInvoiceDetail } from '../application/use-cases/view-courier-invoice.use-case';
-import type { CourierInvoice, CourierInvoiceLine } from '../domain/courier-invoice';
+import {
+  gstRangeOf,
+  type CourierInvoice,
+  type CourierInvoiceLine,
+} from '../domain/courier-invoice';
 
 const MINOR = "Minor units of `currency` as a string, GST included; '-' in front when negative";
 const nullable = (description: string) => ({ type: String, nullable: true, description }) as const;
@@ -144,6 +148,8 @@ export class CourierInvoiceGstBody {
   knownMinor!: string;
   @ApiProperty({ description: 'Lines whose GST the file did not state: never counted as zero' })
   unknownCount!: number;
+  @ApiProperty({ description: 'An entered GST is knownMinor, or above this' }) fromMinor!: string;
+  @ApiProperty({ description: 'An entered GST is knownMinor, or below this' }) toMinor!: string;
   @ApiProperty({
     type: CourierInvoiceEnteredGstBody,
     nullable: true,
@@ -173,6 +179,8 @@ const gstBody = ({ invoice, lineGst }: CourierInvoiceDetail): CourierInvoiceGstB
   none: invoice.noGst,
   knownMinor: lineGst.knownMinor.toString(),
   unknownCount: lineGst.unknownCount,
+  fromMinor: gstRangeOf(lineGst).fromMinor.toString(),
+  toMinor: gstRangeOf(lineGst).toMinor.toString(),
   entered:
     invoice.enteredGst === null
       ? null

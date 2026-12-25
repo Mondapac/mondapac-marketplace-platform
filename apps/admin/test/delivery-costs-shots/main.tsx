@@ -146,6 +146,7 @@ const DETAILS: Record<string, InvoiceDetail> = {
   ready: { ...DETAIL, undecidedCount: 0, decidedCount: 12 },
   mismatch: { ...DETAIL, fileTotalMinor: '192000' },
   'gst-some': { ...DETAIL, gst: { ...DETAIL.gst, knownMinor: '9040', unknownCount: 70 } },
+  'gst-none': { ...DETAIL, gst: { ...DETAIL.gst, none: true, unknownCount: 0 } },
   'gst-known': { ...DETAIL, gst: { ...DETAIL.gst, knownMinor: '17511', unknownCount: 0 } },
   'gst-entered': {
     ...DETAIL,

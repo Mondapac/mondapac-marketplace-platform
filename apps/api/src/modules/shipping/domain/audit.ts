@@ -202,6 +202,8 @@ export const CourierInvoiceAdded = defineAuditAction({
     fleet: FLEET_FIELD,
     lineCount: auditField.integer(),
     undecidedCount: auditField.integer(),
+    /** The admin said the fleet charged no GST: every line then holds zero. */
+    noGst: auditField.boolean(),
   },
 });
 

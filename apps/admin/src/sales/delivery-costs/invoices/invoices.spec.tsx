@@ -385,8 +385,9 @@ describe('the check page', () => {
     expect(dialog.getByText('Type the GST as an amount, such as 175.11.')).toBeTruthy();
     expect(dialog.getByText('Write a reason.')).toBeTruthy();
     const amount = dialog.getByLabelText('GST total (AUD)');
+    expect(document.activeElement).toBe(amount);
     fireEvent.change(amount, { target: { value: '1926.20' } });
-    expect(dialog.getByText(/must be less than the invoice total of \$1,926\.20/)).toBeTruthy();
+    expect(dialog.getByText(/must be between \$0\.00 and \$1,926\.20/)).toBeTruthy();
     fireEvent.change(amount, { target: { value: '175.11' } });
     fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: ' On the paper ' } });
     expect(asked('POST', ONE)).toHaveLength(0);
@@ -405,15 +406,15 @@ describe('the check page', () => {
       'csrf-1',
       { actionKey: 'shipping.courier-invoice.enter-gst', subject: `${DETAIL.id}:3` },
     ]);
-    await waitFor(() => expect(factOf('GST in the total')).toBe('$175.11, from the invoice'));
+    await waitFor(() => expect(factOf('GST in the total')).toBe('$175.11, entered by hand'));
     expect(factOf('GST entered on')).toBe('24 Dec 2026');
     expect(factOf('Reason for the GST')).toBe('On the paper');
     expect(screen.queryByText('The GST of this invoice is not known')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Change GST' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change GST' }));
   });
 
   it('shows a GST the file states, or that there is none, with nothing to enter', () => {
-    const known = { none: false, knownMinor: '17511', unknownCount: 0, entered: null };
+    const known = { ...DETAIL.gst, knownMinor: '17511', unknownCount: 0 };
     for (const [gst, text] of [
       [known, '$175.11'],
       [{ ...known, none: true, knownMinor: '0' }, 'No GST charged'],

@@ -349,7 +349,7 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       counts: expect.objectContaining({ all: 5, problems: 5, 'extra-charge': 1 }) as unknown,
       decidedCount: 2,
       disputedCount: 1,
-      lineGst: { knownMinor: 273n, unknownCount: 4 },
+      lineGst: expect.objectContaining({ knownMinor: 273n, unknownCount: 4 }) as unknown,
       // The voided one, the first second and the last second.
       notOnInvoiceCount: 3,
     });
@@ -358,13 +358,18 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
   });
 
   it('adds up the GST the lines state and counts the lines that do not', async () => {
-    const gst = [90n, null, -10n, 0n].map((gstMinor): LineFields => ({
+    const gst = [90n, null, -10n, 0n, null].map((gstMinor, index): LineFields => ({
       gstMinor,
-      ...(gstMinor === -10n && { kind: 'adjustment', billedMinor: -100n }),
+      ...((gstMinor === -10n || index === 4) && { kind: 'adjustment', billedMinor: -100n }),
     }));
     const { invoice } = await store({}, gst);
     const seen = value(await new ViewCourierInvoice(gate, deps).execute(admin, invoice.id));
-    expect(seen.lineGst).toEqual({ knownMinor: 80n, unknownCount: 1 });
+    expect(seen.lineGst).toEqual({
+      knownMinor: 80n,
+      unknownCount: 2,
+      unknownChargesMinor: 1000n,
+      unknownCreditsMinor: -100n,
+    });
   });
 
   it('exports the chosen or filtered rows; an unknown amount stays empty', async () => {

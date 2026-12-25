@@ -275,6 +275,7 @@ export async function addCourierInvoice(
             fleet: auditCode(fleet),
             lineCount: invoice.lineCount,
             undecidedCount: invoice.undecidedCount,
+            noGst: invoice.noGst,
           },
         }),
       );

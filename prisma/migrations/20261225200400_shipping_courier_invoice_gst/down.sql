@@ -4,12 +4,8 @@ SET lock_timeout = '5s';
 
 REVOKE UPDATE ("gst_entered_minor", "gst_entered_at", "gst_entered_by", "gst_entered_reason") ON TABLE "shipping"."courier_invoices" FROM "mondapac_app";
 
-ALTER TABLE "shipping"."courier_invoice_lines"
-  DROP CONSTRAINT "courier_invoice_lines_gst_check";
-
 ALTER TABLE "shipping"."courier_invoices"
   DROP CONSTRAINT "courier_invoices_gst_entered_reason_check",
-  DROP CONSTRAINT "courier_invoices_gst_entered_total_check",
   DROP CONSTRAINT "courier_invoices_gst_entered_check",
   DROP CONSTRAINT "courier_invoices_no_gst_check",
   DROP COLUMN "gst_entered_reason",
@@ -17,3 +13,7 @@ ALTER TABLE "shipping"."courier_invoices"
   DROP COLUMN "gst_entered_at",
   DROP COLUMN "gst_entered_minor",
   DROP COLUMN "no_gst";
+
+-- After the invoices, the order an upload locks them in.
+ALTER TABLE "shipping"."courier_invoice_lines"
+  DROP CONSTRAINT "courier_invoice_lines_gst_check";

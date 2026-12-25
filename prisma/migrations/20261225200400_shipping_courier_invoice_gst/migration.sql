@@ -19,8 +19,6 @@ ALTER TABLE "shipping"."courier_invoices"
 ALTER TABLE "shipping"."courier_invoices"
   ADD CONSTRAINT "courier_invoices_no_gst_check" CHECK (NOT "no_gst" OR (NOT "amounts_included_gst" AND "gst_entered_minor" IS NULL)) NOT VALID,
   ADD CONSTRAINT "courier_invoices_gst_entered_check" CHECK (("gst_entered_minor" IS NULL) = ("gst_entered_at" IS NULL) AND ("gst_entered_minor" IS NULL) = ("gst_entered_by" IS NULL) AND ("gst_entered_minor" IS NULL) = ("gst_entered_reason" IS NULL)) NOT VALID,
-  -- Nothing, or less than the total and the same way round (a credit note is below zero).
-  ADD CONSTRAINT "courier_invoices_gst_entered_total_check" CHECK ("gst_entered_minor" = 0 OR ("total_minor" > 0 AND "gst_entered_minor" > 0 AND "gst_entered_minor" < "total_minor") OR ("total_minor" < 0 AND "gst_entered_minor" < 0 AND "gst_entered_minor" > "total_minor")) NOT VALID,
   ADD CONSTRAINT "courier_invoices_gst_entered_reason_check" CHECK ("gst_entered_reason" = btrim("gst_entered_reason") AND "gst_entered_reason" <> '') NOT VALID;
 
 ALTER TABLE "shipping"."courier_invoice_lines"

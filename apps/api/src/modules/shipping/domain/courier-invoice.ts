@@ -103,28 +103,41 @@ export const ONCE_PER_DELIVERY: readonly CourierChargeKind[] = [
  * is never split over the lines: those stay unknown.
  */
 export interface EnteredGst {
-  /** Minor units of the invoice's currency, the sign of its total. */
+  /** Minor units of the invoice's currency; below zero on a credit note. */
   readonly minor: bigint;
   readonly at: Temporal.Instant;
   readonly by: Id<'Account'>;
   readonly reason: string;
 }
 
-/** What the lines say about GST: the sum of those that state it, and how many do not. */
+/** What the lines say about GST: the sum of those that state it, and how much the others bill. */
 export interface InvoiceLineGst {
   readonly knownMinor: bigint;
   readonly unknownCount: number;
+  /** The charges and the credits (zero or less) among the lines that do not state it. */
+  readonly unknownChargesMinor: bigint;
+  readonly unknownCreditsMinor: bigint;
 }
 
+/** The GST of an invoice lies between these two: what is known, and less than all of the rest. */
+export interface GstRange {
+  readonly fromMinor: bigint;
+  readonly toMinor: bigint;
+}
+
+export const gstRangeOf = (lines: InvoiceLineGst): GstRange => ({
+  fromMinor: lines.knownMinor + lines.unknownCreditsMinor,
+  toMinor: lines.knownMinor + lines.unknownChargesMinor,
+});
+
 /**
- * Whether an admin's GST can stand on an invoice of this total: nothing, or less than the total and
- * the same way round. No rate is checked: what a fleet charged is on its paper.
+ * Whether an admin's GST can stand beside the lines: the known part, or that and less than what the
+ * other lines bill. The invoice's total does not bound it, because a credit may hold no GST. No rate
+ * is checked: what a fleet charged is on its paper.
  */
-export function gstFitsTotal(gstMinor: bigint, totalMinor: bigint): boolean {
-  if (gstMinor === 0n) return true;
-  return totalMinor > 0n
-    ? gstMinor > 0n && gstMinor < totalMinor
-    : gstMinor < 0n && gstMinor > totalMinor;
+export function gstFitsLines(gstMinor: bigint, lines: InvoiceLineGst): boolean {
+  const { fromMinor, toMinor } = gstRangeOf(lines);
+  return gstMinor === lines.knownMinor || (gstMinor > fromMinor && gstMinor < toMinor);
 }
 
 export interface CourierInvoice {

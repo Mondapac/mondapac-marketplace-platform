@@ -254,12 +254,26 @@ export class PrismaCourierInvoiceListReader implements CourierInvoiceListReader 
   }
 
   async lineGst(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<InvoiceLineGst> {
-    const { _sum, _count } = await this.prisma.tx(market).shippingCourierInvoiceLine.aggregate({
-      where: { marketId: market.marketId, invoiceId },
+    const lines = this.prisma.tx(market).shippingCourierInvoiceLine;
+    const where = { marketId: market.marketId, invoiceId };
+    const { _sum, _count } = await lines.aggregate({
+      where,
       _sum: { gstMinor: true },
       _count: { _all: true, gstMinor: true },
     });
-    return { knownMinor: _sum.gstMinor ?? 0n, unknownCount: _count._all - _count.gstMinor };
+    const unknown = async (billedMinor: { gt: number } | { lt: number }) =>
+      (
+        await lines.aggregate({
+          where: { ...where, gstMinor: null, billedMinor },
+          _sum: { billedMinor: true },
+        })
+      )._sum.billedMinor ?? 0n;
+    return {
+      knownMinor: _sum.gstMinor ?? 0n,
+      unknownCount: _count._all - _count.gstMinor,
+      unknownChargesMinor: await unknown({ gt: 0 }),
+      unknownCreditsMinor: await unknown({ lt: 0 }),
+    };
   }
 
   async linesByIds(

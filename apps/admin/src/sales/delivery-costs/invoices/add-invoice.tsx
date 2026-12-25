@@ -404,7 +404,7 @@ export function AddInvoice({
           <RadioGroup
             legend={t('gst.label')}
             name="gst"
-            value={draft.gst}
+            value={draft.gst ?? ''}
             options={GST_CHOICES.map((value) => ({
               value,
               label: t(`gst.${value}`),

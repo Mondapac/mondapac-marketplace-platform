@@ -260,8 +260,6 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       { ...entered(100), gst_entered_reason: null },
       { ...entered(100), gst_entered_reason: ' x' },
       { gst_entered_reason: 'From the paper' },
-      entered(1340),
-      entered(-1),
     ]) {
       expect([wrong, await insert('courier_invoices', invoice(wrong))]).toEqual([wrong, CHECK]);
     }
@@ -270,6 +268,7 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       entered(0),
       entered(1339),
       { total_minor: -500, file_total_minor: -500, difference_minor: -1700, ...entered(-45) },
+      { total_minor: 0, file_total_minor: 0, difference_minor: -1200, ...entered(91) },
     ]) {
       expect([right, await insert('courier_invoices', invoice(right))]).toEqual([right, 'allowed']);
     }

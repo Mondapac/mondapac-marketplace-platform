@@ -10,7 +10,7 @@ import {
   gstNotStated,
   withRole,
 } from './add-model.ts';
-import { FILE, KINDS, invoice, line } from './invoice.fixture.ts';
+import { DETAIL, FILE, KINDS, invoice, line } from './invoice.fixture.ts';
 import {
   actionsOf,
   canResetKind,
@@ -81,16 +81,13 @@ describe('the state of an invoice and its lines', () => {
     expect(daysOf(null, 'Australia/Brisbane')).toBeNull();
   });
 
-  it('takes a GST of zero, or less than the total and the same way round', () => {
-    expect(['0', '10', '1099', '1100', '-1'].map((gst) => gstFits(gst, '1100'))).toEqual([
+  it('takes a GST of the lines that state it, or that and less than the others bill', () => {
+    const gst = { ...DETAIL.gst, knownMinor: '50', fromMinor: '50', toMinor: '1150' };
+    expect(['50', '51', '1149', '49', '0', '1150'].map((minor) => gstFits(minor, gst))).toEqual([
       true,
       true,
       true,
       false,
-      false,
-    ]);
-    expect(['-100', '100', '-1100'].map((gst) => gstFits(gst, '-1100'))).toEqual([
-      true,
       false,
       false,
     ]);
@@ -182,8 +179,11 @@ describe('the mapping of a file', () => {
     });
     for (const gst of GST_CHOICES) {
       const kept = mappingOf(withGst(withRole(chosen, 5, 'gst'), gst), FILE);
-      expect(draftOf({ ...FILE, layout: kept }).gst).toBe(gst);
+      expect(draftOf({ ...FILE, layout: kept }).gst).toBe(gst === 'none' ? null : gst);
     }
+    // "No GST" is asked again for every file.
+    const again = { ...FILE, layout: mappingOf(withGst(chosen, 'none'), FILE) };
+    expect(missingOf(draftOf(again), again)).toEqual(['gst-choice']);
     expect(draftOf({ ...FILE, layout }).roles).toEqual({ 0: 'courierReference', 2: 'amount' });
   });
 });

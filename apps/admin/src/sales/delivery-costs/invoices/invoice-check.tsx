@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
 import { dayInZone } from '../../../shared/format.ts';
@@ -72,6 +72,8 @@ export function InvoiceCheck({
   const [stale, setStale] = useState(false);
   const [dialog, setDialog] = useState<'confirm' | 'void' | null>(null);
   const [gstOpen, setGstOpen] = useState(false);
+  const changeGst = useRef<HTMLButtonElement>(null);
+  const gstSaved = useRef(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -92,6 +94,13 @@ export function InvoiceCheck({
     return result.body.counts;
   }, [invoice.id]);
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+
+  // "Enter GST" is gone once a GST is on show: the focus goes to the button that took its place.
+  useEffect(() => {
+    if (!gstSaved.current || invoice.gst.entered === null) return;
+    gstSaved.current = false;
+    changeGst.current?.focus();
+  }, [invoice]);
 
   function open(next: 'confirm' | 'void') {
     setProblem(null);
@@ -164,15 +173,6 @@ export function InvoiceCheck({
             ? t('gst.unknown')
             : money(gst.knownMinor),
     },
-    ...(gst.entered === null
-      ? []
-      : [
-          {
-            label: t('fact.gst-entered'),
-            value: dayInZone(gst.entered.at, locale, zone),
-          },
-          { label: t('fact.gst-reason'), value: gst.entered.reason },
-        ]),
     ...(invoice.notOnInvoiceCount === null
       ? []
       : [
@@ -184,6 +184,15 @@ export function InvoiceCheck({
     ...(invoice.confirmedAt === null
       ? []
       : [{ label: t('fact.confirmed'), value: dayInZone(invoice.confirmedAt, locale, zone) }]),
+    ...(gst.entered === null
+      ? []
+      : [
+          {
+            label: t('fact.gst-entered'),
+            value: dayInZone(gst.entered.at, locale, zone),
+          },
+          { label: t('fact.gst-reason'), value: gst.entered.reason },
+        ]),
   ];
 
   const actions =
@@ -334,7 +343,12 @@ export function InvoiceCheck({
           ))}
         </dl>
         {canEnterGst && !gstUnknown ? (
-          <Button variant="secondary" className="mt-4 self-start" onClick={() => setGstOpen(true)}>
+          <Button
+            variant="secondary"
+            ref={changeGst}
+            className="mt-4 self-start"
+            onClick={() => setGstOpen(true)}
+          >
             {t('gst.change')}
           </Button>
         ) : null}
@@ -358,7 +372,10 @@ export function InvoiceCheck({
           invoice={invoice}
           csrfToken={csrfToken}
           onClose={() => setGstOpen(false)}
-          onChanged={refresh}
+          onChanged={(saved) => {
+            gstSaved.current = saved;
+            refresh();
+          }}
         />
       ) : null}
       {dialog === null ? null : (

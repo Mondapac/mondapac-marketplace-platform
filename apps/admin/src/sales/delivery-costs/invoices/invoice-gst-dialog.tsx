@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, TextAreaField, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatMinor } from '../../../shipping/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx';
 import { totalMinorOf } from './add-model.ts';
@@ -30,8 +30,8 @@ export function InvoiceGstDialog({
   readonly invoice: InvoiceDetail;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** The invoice changed, here or meanwhile: read it again. */
-  readonly onChanged: () => void;
+  /** The invoice changed, here (`saved`) or meanwhile: read it again. */
+  readonly onChanged: (saved: boolean) => void;
 }) {
   const t = useTranslations('delivery-costs.invoices.check');
   const te = useTranslations('delivery-costs.invoices.error');
@@ -39,24 +39,31 @@ export function InvoiceGstDialog({
   const call = useGuardedCall();
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [tried, setTried] = useState(false);
+  /** How often Save was pressed: errors show from the first time, and take the focus each time. */
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
+  const fields = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const { currency, totalMinor } = invoice;
+  const { currency, gst, totalMinor } = invoice;
   const money = (minor: string) => formatMinor(minor, currency, locale);
 
   const gstMinor = totalMinorOf(amount, currency);
   const amountError =
     gstMinor === null
       ? t('gst.amount-invalid')
-      : gstFits(gstMinor, totalMinor)
+      : gstFits(gstMinor, gst)
         ? undefined
-        : t('gst.amount-range', { total: money(totalMinor) });
+        : t('gst.amount-range', { from: money(gst.fromMinor), to: money(gst.toMinor) });
   const reasonError = reason.trim() === '' ? t('gst.reason-required') : undefined;
 
+  useEffect(() => {
+    if (tries > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [tries]);
+
   async function save() {
-    setTried(true);
+    setTries((count) => count + 1);
     if (busy.current || amountError !== undefined || reasonError !== undefined) return;
     busy.current = true;
     setPending(true);
@@ -73,7 +80,7 @@ export function InvoiceGstDialog({
     if (result.ok) {
       onClose();
       toast.success(t('gst.done', { number: invoice.number }));
-      onChanged();
+      onChanged(true);
       return;
     }
     if (isStepUpCancelled(result)) return;
@@ -83,7 +90,7 @@ export function InvoiceGstDialog({
     }
     const why = problemOf(result.failure);
     setProblem(why === 'reason' ? t('gst.refused') : te(why));
-    if (why === 'changed') onChanged();
+    if (why === 'changed') onChanged(false);
   }
 
   return (
@@ -105,16 +112,15 @@ export function InvoiceGstDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div ref={fields} className="flex flex-col gap-4">
         <p>{t('gst.body', { total: money(totalMinor) })}</p>
-        {invoice.gst.entered === null ? null : (
-          <p>{t('gst.now', { amount: money(invoice.gst.entered.minor) })}</p>
-        )}
+        {gst.entered === null ? null : <p>{t('gst.now', { amount: money(gst.entered.minor) })}</p>}
         <TextField
           label={t('gst.amount', { currency })}
           help={t('gst.amount-help')}
           inputMode="decimal"
           autoComplete="off"
+          announceError
           value={amount}
           error={tried ? amountError : undefined}
           onChange={(event) => setAmount(event.target.value)}

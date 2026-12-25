@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { SHIPPING_COURIER_INVOICE_GST_STEP_UP } from '../contracts/step-up';
 import { CourierInvoiceGstEntered } from '../domain/audit';
-import { gstFitsTotal, type CourierInvoice } from '../domain/courier-invoice';
+import { gstFitsLines, type CourierInvoice } from '../domain/courier-invoice';
 import type { FieldIssue } from '../domain/courier-invoice-file';
 import { parseSignedMinor } from './courier-invoice-create-flow';
 import {
@@ -15,6 +15,7 @@ import {
   spendStepUp,
   stateOf,
   versionOf,
+  WRITE_TIMEOUT_MS,
   type CourierInvoiceState,
   type VoidInvoiceFailure,
 } from './courier-invoice-decision-flow';
@@ -62,49 +63,58 @@ export async function enterCourierInvoiceGst(
     return invalid(...issues);
   }
 
-  return deps.unitOfWork.run<CourierInvoiceState, EnterInvoiceGstFailure>(market, async () => {
-    const found = await lockedInvoice(deps, market, input.invoiceId);
-    if (!found.ok) return found;
-    const invoice = found.value;
-    if (invoice.status === 'voided') return err({ code: 'shipping.courier-invoice-voided' });
-    if (invoice.version !== version) return err({ code: 'shipping.courier-invoice-conflict' });
-    const { unknownCount } = await deps.invoiceLists.lineGst(market, invoice.id);
-    if (unknownCount === 0) return err({ code: 'shipping.courier-invoice-gst-known' });
-    if (!gstFitsTotal(gstMinor, invoice.totalMinor)) {
-      return invalid({ path: 'gstMinor', code: 'range' });
-    }
-    let proof: ConsumedStepUp | null = null;
-    if (invoice.status === 'confirmed') {
-      const subject = invoiceGstSubject(invoice);
-      const spent = await spendStepUp(deps, context, SHIPPING_COURIER_INVOICE_GST_STEP_UP, subject);
-      if (!spent.ok) return spent;
-      proof = spent.value;
-    }
+  return deps.unitOfWork.run<CourierInvoiceState, EnterInvoiceGstFailure>(
+    market,
+    async () => {
+      const found = await lockedInvoice(deps, market, input.invoiceId);
+      if (!found.ok) return found;
+      const invoice = found.value;
+      if (invoice.status === 'voided') return err({ code: 'shipping.courier-invoice-voided' });
+      if (invoice.version !== version) return err({ code: 'shipping.courier-invoice-conflict' });
+      const lines = await deps.invoiceLists.lineGst(market, invoice.id);
+      if (lines.unknownCount === 0) return err({ code: 'shipping.courier-invoice-gst-known' });
+      if (!gstFitsLines(gstMinor, lines)) {
+        return invalid({ path: 'gstMinor', code: 'range' });
+      }
+      let proof: ConsumedStepUp | null = null;
+      if (invoice.status === 'confirmed') {
+        const subject = invoiceGstSubject(invoice);
+        const spent = await spendStepUp(
+          deps,
+          context,
+          SHIPPING_COURIER_INVOICE_GST_STEP_UP,
+          subject,
+        );
+        if (!spent.ok) return spent;
+        proof = spent.value;
+      }
 
-    const now = deps.clock.now();
-    const after = await save(deps, market, invoice, {
-      enteredGst: { minor: gstMinor, at: now, by: admin, reason: reason.value },
-      updatedAt: now,
-      updatedBy: admin,
-    });
-    const before = invoice.enteredGst;
-    await deps.audit.record(
-      context,
-      CourierInvoiceGstEntered.entry(invoice.id, {
-        before: {
-          gstMinor: before === null ? null : Number(before.minor),
-          version: invoice.version,
-        },
-        after: {
-          gstMinor: Number(gstMinor),
-          version: after.version,
-          status: invoice.status,
-          reasonGiven: true,
-          stepUpSessionId: proof?.sessionId ?? null,
-          stepUpVerifiedAt: proof?.verifiedAt ?? null,
-        },
-      }),
-    );
-    return ok(stateOf(after));
-  });
+      const now = deps.clock.now();
+      const after = await save(deps, market, invoice, {
+        enteredGst: { minor: gstMinor, at: now, by: admin, reason: reason.value },
+        updatedAt: now,
+        updatedBy: admin,
+      });
+      const before = invoice.enteredGst;
+      await deps.audit.record(
+        context,
+        CourierInvoiceGstEntered.entry(invoice.id, {
+          before: {
+            gstMinor: before === null ? null : Number(before.minor),
+            version: invoice.version,
+          },
+          after: {
+            gstMinor: Number(gstMinor),
+            version: after.version,
+            status: invoice.status,
+            reasonGiven: true,
+            stepUpSessionId: proof?.sessionId ?? null,
+            stepUpVerifiedAt: proof?.verifiedAt ?? null,
+          },
+        }),
+      );
+      return ok(stateOf(after));
+    },
+    { timeoutMs: WRITE_TIMEOUT_MS },
+  );
 }

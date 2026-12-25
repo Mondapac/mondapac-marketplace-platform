@@ -498,7 +498,7 @@ describe.each(TEST_MARKETS)('adding a courier invoice in market %s (database)', 
     expect(audit).toEqual([
       {
         action: 'shipping.courier-invoice.added',
-        after: { fleet: 'uber-direct', lineCount: 1, undecidedCount: 1 },
+        after: { fleet: 'uber-direct', lineCount: 1, undecidedCount: 1, noGst: false },
       },
     ]);
   });
