@@ -4579,7 +4579,8 @@
         "ctaLabel": "Button text",
         "dismissLabel": "Dismiss text",
         "image-alt": "Image description",
-        "picture-description": "What the picture says"
+        "picture-description": "What the picture says",
+        "benefits": "A benefit"
       }
     },
     "campaign-dates": {
@@ -6688,7 +6689,8 @@
       "no-access": "You do not have access to the popups.",
       "format": {
         "modal": "Popup window",
-        "top-bar": "Top bar"
+        "top-bar": "Top bar",
+        "sign-up": "Sign-up form"
       },
       "status": {
         "live": "Live",
@@ -6862,7 +6864,8 @@
         },
         "stale": "That popup changed while you were looking at it. The list shows it as it is now.",
         "about": "~{count}",
-        "approximate": "Views and click rate are approximate and cover the last 7 days."
+        "approximate": "Views and click rate are approximate and cover the last 7 days.",
+        "window-no-end": "{from} – no end date"
       },
       "bulk-dialog": {
         "pause": {
@@ -6902,7 +6905,7 @@
         },
         "duplicate": {
           "title": "Duplicate “{name}”?",
-          "body": "This makes a new draft with the same content, offer, pages and timing. It is set to run for 7 days from the next midnight; change its dates before you send it. Its numbers and its approval start from zero.",
+          "body": "This makes a new draft with the same content, offer, pages and timing. It is set to start at the next midnight and run for 7 days, or with no end date if this one has none; change its dates before you send it. Its numbers and its approval start from zero.",
           "action": "Duplicate"
         },
         "restore": {
@@ -6926,7 +6929,8 @@
           "picture-phone": "On phones",
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
-          "own": "You saved or sent this draft yourself, so a second platform admin must approve it."
+          "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
+          "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
           "network": "No connection. Nothing was changed; try again.",
@@ -6950,7 +6954,8 @@
           "target-not-served": "This popup is aimed at a delivery area saved in an old form, which the buyer site cannot use, so nothing was changed. Remove that area, pick it again by name and send the popup again.",
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
-          "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
+          "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute.",
+          "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
       },
       "review": {
@@ -7005,8 +7010,12 @@
           "frequency": "How often",
           "startsAt": "Starts",
           "endsAt": "Ends",
-          "priority": "Priority"
-        }
+          "priority": "Priority",
+          "benefits": "Benefits",
+          "holdout": "Comparison group"
+        },
+        "holdout": "{percent}% of guests never see it",
+        "from-page": "From page {page} of the visit, {seconds, plural, =0 {at once} one {after # second} other {after # seconds}}"
       },
       "actions": {
         "submit": "Send for approval",
@@ -7120,6 +7129,7 @@
         "eyebrow-help": "For example “New”. Plain text.",
         "headline": "Headline",
         "headline-help": "Plain text. No prices; link to the real offer instead.",
+        "headline-help-sign-up": "Plain text. No prices or discounts.",
         "body": "Text",
         "body-help": "Plain text.",
         "cta": "Button label",
@@ -7408,7 +7418,29 @@
             "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
           }
-        }
+        },
+        "format-sign-up": "Popup window, sign-up form",
+        "benefits": "Benefits",
+        "benefits-help": "Up to 3 short lines that say what an account is good for. Leave a line empty to leave it out.",
+        "benefit": "Benefit {number}",
+        "benefit-help": "Plain text.",
+        "keep-browsing": "“Keep browsing” text",
+        "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
+        "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
+        "sign-up-no-offer": "A sign-up form has no offer.",
+        "sign-up-later-title": "The buyer site does not show sign-up forms yet",
+        "sign-up-later-body": "You can write it, preview every step and send it for approval. It can be approved after the next update of the buyer site.",
+        "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
+        "audience-guests": "Only guests see it: people who are not logged in.",
+        "holdout": "Comparison group, in percent",
+        "holdout-help": "0 to {max}. This share of guests never sees the form, so its effect can be measured.",
+        "page-number": "From page",
+        "page-number-help": "{min} to {max}. It opens from this page of the visit on.",
+        "frequency-note-sign-up": "After a buyer closes any popup, no other popup shows for a while.",
+        "no-end": "No end date",
+        "no-end-help": "It runs until someone pauses or archives it.",
+        "window-written-no-end": "Starts {starts}, with no end date.",
+        "order-no-end": "from {from}, no end date"
       },
       "offer": {
         "kind": "Offer to advertise",
@@ -7534,7 +7566,9 @@
         "ends": "Ends",
         "overlap": "{pages}, {dates}: “{first}” is ordered before “{second}”. A buyer who closed the first sees the second after the rest between popups.",
         "more-overlaps": "More popups overlap in these days than are listed here.",
-        "incomplete": "The categories could not be checked, so an overlap may be missing. Reload the page to try again."
+        "incomplete": "The categories could not be checked, so an overlap may be missing. Reload the page to try again.",
+        "window-no-end": "{from} – no end date",
+        "from-on": "from {from} on"
       },
       "off": "Popups are off on the buyer site. Live rows are not shown to buyers.",
       "off-settings": "Open popup settings",
@@ -7601,7 +7635,8 @@
           "delivery": "Delivery notice",
           "announcement": "Announcement",
           "picture": "Picture only",
-          "blank": "Blank"
+          "blank": "Blank",
+          "sign-up": "Guest sign-up"
         },
         "template-help": {
           "welcome": "The first-order discount, on the home and category pages.",
@@ -7610,7 +7645,8 @@
           "delivery": "No offer. Its button opens the delivery help page.",
           "announcement": "No offer: holiday hours, a new area or a new seller, on every page.",
           "picture": "One designed picture, the whole picture is the link.",
-          "blank": "An empty form."
+          "blank": "An empty form.",
+          "sign-up": "A form that makes an account with an emailed code, for guests from their third page on."
         },
         "not-top-bar": "Not for a top bar.",
         "words": {
@@ -7633,6 +7669,13 @@
           },
           "announcement": {
             "button": "Shop now"
+          },
+          "sign-up": {
+            "name": "Guest sign-up",
+            "headline": "Make your next shop easier",
+            "benefit-1": "Keep your cart on all your devices",
+            "benefit-2": "Follow the stores you like",
+            "benefit-3": "Track orders and buy again quickly"
           }
         }
       },
@@ -7663,7 +7706,10 @@
           "button": "Button label",
           "dismiss": "“No thanks” text",
           "alt": "Picture description",
-          "description": "What the picture says"
+          "description": "What the picture says",
+          "benefit-1": "Benefit 1",
+          "benefit-2": "Benefit 2",
+          "benefit-3": "Benefit 3"
         },
         "english": "English:",
         "add": "Add a translation",
@@ -31206,8 +31252,14 @@
           "Switching one on asks for a two-step code. Switching one off does not."
         ],
         "related": [
-          { "label": "Campaigns", "href": "/campaigns" },
-          { "label": "Coupons", "href": "/coupons" }
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Coupons",
+            "href": "/coupons"
+          }
         ]
       },
       "campaigns": {

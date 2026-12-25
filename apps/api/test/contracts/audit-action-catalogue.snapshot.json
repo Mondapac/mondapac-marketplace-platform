@@ -6897,7 +6897,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "endsAt": "instant",
+      "endsAt": "optional(instant)",
       "endsWithOffer": "boolean",
       "pageCount": "integer",
       "versionNo": "integer"

@@ -956,6 +956,52 @@ English, with a warning in the list. No migration.
 - Rollback: older code refuses to save or approve codes, never sends an area, and so does not show a popup
   aimed at an area; it lists such a popup in Needs attention.
 
+## Guest sign-up PR 1.1: the sign-up form as a popup (25 Dec 2026)
+
+Design: guest-sign-up v4, sections 3 to 5; john approved the build of phases 0 to 2 on 25 Dec 2026.
+The data, the API, the admin editor and a preview of every step. **Buyers see nothing yet**: the form
+starts working with PR 1.3. One migration (CHECKs only); no new permission key.
+
+- **Content**: `content.layout: "sign-up"` (popup window only) is `{ headline, body, benefits,
+  dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
+  field must be null (`not-allowed-here`), the offer too. The email field, the button, the small
+  print, the code and the Welcome step are the site's own words, never the admin's.
+- **Targeting**: `audience: "guests"` and `holdoutPercent` (0 to 50, default 50): the share of guests
+  that never sees it, to compare with. **Timing**: `trigger: "page-number"` with `pageNumber` (2 to 10,
+  default 3) and `delaySeconds` (default 5). These go together: a sign-up form has them and no other
+  popup does.
+- A popup never turns into a sign-up form or out of one (`content.layout: fixed`). A change of a draft
+  must name `benefits`, `holdoutPercent`, `pageNumber` and `delaySeconds` (`required`), so a form that
+  does not know them cannot put them back.
+- **No end date**: `noEnd: true` instead of `endsAt`, a sign-up form only. It is stored as
+  `9999-12-31T00:00:00Z`, never null, so older code still reads and sorts the row; a client may not
+  send that moment. Every answer of the admin API has `noEnd` beside `endsAt`: a screen, the export
+  and the audit log never show the far date. A copy of such a popup has no end either.
+- **Lock**: `UNSERVED_LAYOUTS` holds `sign-up`, so approve and resume refuse it
+  (`storefront.popup-target-not-served`, field `content.layout`). It can be written, previewed and
+  sent for approval; the editor and the review say so.
+- **Public answer** (`GET storefront/popup`, from PR 1.3 on): at most one sign-up form in its own place
+  beside the three others, with `signUp: { benefits, pageNumber, holdoutPercent }`. The old `popup`
+  field never holds one. The buyer site drops a layout it does not know, so an older site is safe.
+- **Preview**: `popup/sign-up-preview.tsx` walks through email, code, wrong code (000000) and Welcome
+  inside the one-time preview page. It sends no request and keeps nothing. `popup/sign-up-frame.tsx` is the
+  look and the keyboard only, so PR 1.3 can use it with the real sign-in calls.
+- The benefits are translated like the other words (parts `benefit-1` to `benefit-3`).
+- **Fixed here**: the database refused every picture-only popup (PR 3.7), because
+  `popup_versions_content_check` still asked for a headline and a button. The CHECK now knows each
+  layout; a database test saves one of each.
+- **Deploy**: the migration before the code; all API nodes on this release before an admin saves a
+  sign-up form (an older node cannot read one and does not serve it).
+- **Rollback**: pause sign-up forms first (none can be live before PR 1.3) and keep the relaxed CHECKs.
+  `down.sql` stops while a version with a layout is stored: it never deletes one.
+- **For PR 1.3**: take `sign-up` out of `UNSERVED_LAYOUTS` and the two notes in the admin
+  (`sign-up-later-*`); raise the site's `MAX_POPUPS` to 4; the `page-number` trigger; renew `keepUntil`
+  of this popup (the browser's memory is dropped after 120 days); the phone keyboard
+  (`visualViewport`); a real countdown and "Send a new code" in `SignUpFrame`.
+- **Before it is switched on**: bot control at the edge (`FE-20261129-edge-waf-bot-control`), the
+  hourly cap of code mails sized for the traffic, a test that a used-up popup share leaves checkout
+  sign-in working, and a line in the privacy policy (lawyer).
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;

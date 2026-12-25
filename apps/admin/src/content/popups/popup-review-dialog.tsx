@@ -48,6 +48,7 @@ export function PopupReviewDialog({
 }) {
   const t = useTranslations('content.popups.dialog.approve');
   const td = useTranslations('content.popups.dialog');
+  const te = useTranslations('content.popups.editor');
   const locale = useLocale();
   const command = usePopupCommand(csrfToken);
   const { reset } = command;
@@ -130,13 +131,18 @@ export function PopupReviewDialog({
               })}
             </p>
             <p className="text-sm">
-              {t('window', {
+              {t(draft.noEnd === true ? 'window-no-end' : 'window', {
                 from: shortInstantInZone(draft.startsAt, locale, zone),
                 to: shortInstantInZone(draft.endsAt, locale, zone),
                 zone,
               })}{' '}
               {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
+            {draft.content?.layout === 'sign-up' ? (
+              <Banner tone="info" title={te('sign-up-later-title')}>
+                {te('sign-up-later-body')}
+              </Banner>
+            ) : null}
             {design === null ? null : <PopupReviewPictures picture={design} marketId={marketId} />}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">

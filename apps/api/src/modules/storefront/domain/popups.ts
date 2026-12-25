@@ -39,11 +39,28 @@ export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
 
 /**
  * What a modal is made of: `card` (texts, a button and maybe a picture) or `picture` (popup upgrade
- * PR 3.7): one designed picture that is the whole popup and, with a path, its link. A top bar is
- * always a `card`.
+ * PR 3.7): one designed picture that is the whole popup and, with a path, its link; or `sign-up`
+ * (guest sign-up PR 1.1): a title, a text, up to three benefits and the site's own form that makes
+ * an account with an emailed code. A top bar is always a `card`. A popup is or is not a sign-up form
+ * from its first version on ({@link sameKind}).
  */
-export const POPUP_LAYOUTS = ['card', 'picture'] as const;
+export const POPUP_LAYOUTS = ['card', 'picture', 'sign-up'] as const;
 export type PopupLayout = (typeof POPUP_LAYOUTS)[number];
+
+/**
+ * The layouts the buyer site cannot show yet, like {@link UNSERVED_PAGE_SCOPES}: a draft may have
+ * one, approving and resuming refuse it. The sign-up form leaves this list with guest sign-up PR 1.3.
+ */
+export const UNSERVED_LAYOUTS: readonly PopupLayout[] = ['sign-up'];
+
+/** The lines of a sign-up form that say what an account is good for. */
+export const MAX_BENEFITS = 3;
+export const BENEFIT_MAX = 60;
+/** The share of guests, in per cent, that never sees a sign-up form, to compare with: half at most. */
+export const HOLDOUT_MAX = 50;
+/** The page of a visit a sign-up form may open on first: never the first one. */
+export const PAGE_NUMBER_MIN = 2;
+export const PAGE_NUMBER_MAX = 10;
 
 export const HEADLINE_MAX = 60;
 export const BODY_MAX = 160;
@@ -56,6 +73,13 @@ export const MAX_PAGES = 10;
 export const MAX_AREAS = 20;
 /** A popup runs for at most 90 days: 2160 hours, in absolute time (no daylight-saving drift). */
 export const MAX_WINDOW_HOURS = 90 * 24;
+/**
+ * The stored end of a popup without one, which only a sign-up form may have: a fixed moment and not
+ * null, so an older release can still read, sort and compare the row. It is never shown as a date.
+ */
+export const NO_END = Temporal.Instant.from('9999-12-31T00:00:00Z');
+export const hasNoEnd = (endsAt: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(endsAt, NO_END) === 0;
 export const MAX_VERSIONS_PER_POPUP = 100;
 export const PRIORITY_MIN = 1;
 export const PRIORITY_MAX = 100;
@@ -109,7 +133,9 @@ export interface PopupPicture {
 
 /**
  * With the `card` layout `headline`, `ctaLabel` and `ctaPath` are always there and `picture` is
- * null; with `picture` it is the other way round, and `eyebrow`, `body` and `image` are null too.
+ * null; with `picture` it is the other way round, and `eyebrow`, `body` and `image` are null too. A
+ * `sign-up` has a `headline`, maybe a `body`, and `benefits`, and nothing else but `dismissLabel`:
+ * its button and its small print are the site's own.
  */
 export interface PopupContent {
   /** Left out of stored content while it is `card`. */
@@ -117,6 +143,8 @@ export interface PopupContent {
   readonly eyebrow: string | null;
   readonly headline: string | null;
   readonly body: string | null;
+  /** Of a sign-up form, at most {@link MAX_BENEFITS}; empty and left out of stored content else. */
+  readonly benefits: readonly string[];
   readonly ctaLabel: string | null;
   /** A site path of {@link CTA_PATH_ROOTS}. */
   readonly ctaPath: string | null;
@@ -173,8 +201,8 @@ function parseOffer(problems: Problems, path: string, value: unknown): PopupOffe
 
 export const DEVICES = ['all', 'desktop', 'mobile'] as const;
 export type PopupDevices = (typeof DEVICES)[number];
-/** Phase 1 knows one audience; first order, returning and guest/signed-in arrive with the offer link. */
-export const AUDIENCES = ['everyone'] as const;
+/** `guests` (nobody signed in; the browser decides) is for a sign-up form, and the only one it has. */
+export const AUDIENCES = ['everyone', 'guests'] as const;
 export type PopupAudience = (typeof AUDIENCES)[number];
 /** The page kinds a popup may be aimed at. Cart, checkout, sign-in, account, legal pages are not here, ever. */
 export const PAGE_SCOPES = ['all', 'home', 'category', 'product', 'seller', 'landing'] as const;
@@ -201,15 +229,23 @@ export interface PopupTargeting {
   /** Delivery areas (ServiceArea codes); empty: every area. */
   readonly areas: readonly string[];
   readonly pages: readonly PopupPage[];
+  /**
+   * Of a sign-up form: the per cent of guests (0 to {@link HOLDOUT_MAX}) that does not see it, so its
+   * effect can be measured; never used for a price or to aim anything. Null for every other popup.
+   */
+  readonly holdoutPercent: number | null;
 }
 
-export const TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent'] as const;
+/** `page-number` is for a sign-up form, and the only one it has. */
+export const TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent', 'page-number'] as const;
 export type PopupTrigger = (typeof TRIGGERS)[number];
 
 export interface PopupTiming {
   readonly trigger: PopupTrigger;
-  /** Seconds after the page is ready; only for the `delay` trigger (0 to 60). */
+  /** Seconds after the page is ready; only for the `delay` and `page-number` triggers (0 to 60). */
   readonly delaySeconds: number;
+  /** Of `page-number`: from which page of the visit on ({@link PAGE_NUMBER_MIN} to 10); null else. */
+  readonly pageNumber: number | null;
   /** Days a closed popup rests (1 to 30); null: never shown again after it is closed. */
   readonly restDays: number | null;
   /** Most times one buyer's browser may be shown this popup in its life (1 to 10). */
@@ -351,6 +387,23 @@ function parsePicture(problems: Problems, path: string, value: unknown): PopupPi
 /** The fields of a `card` that a picture-only popup does not have. */
 const CARD_FIELDS = ['eyebrow', 'headline', 'body', 'ctaLabel', 'ctaPath', 'image'] as const;
 
+/** The fields a sign-up form does not have: its button, small print and pages are the site's own. */
+const NOT_SIGN_UP = ['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture', 'offer'] as const;
+
+function parseBenefits(problems: Problems, path: string, value: unknown): string[] | null {
+  if (value === undefined) return [];
+  const seen = new Set<string>();
+  return list(problems, path, value, 0, MAX_BENEFITS, (itemPath, entry) => {
+    const text = plain(problems, itemPath, entry, BENEFIT_MAX, false);
+    if (text !== null && seen.has(text)) {
+      problem(problems, itemPath, 'duplicate');
+      return null;
+    }
+    if (text !== null) seen.add(text);
+    return text;
+  });
+}
+
 function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
   const before = problems.length;
   if (
@@ -359,6 +412,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'eyebrow',
       'headline',
       'body',
+      'benefits',
       'ctaLabel',
       'ctaPath',
       'dismissLabel',
@@ -372,6 +426,36 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
   }
   const layout = oneOf(problems, at(path, 'layout'), value.layout ?? 'card', POPUP_LAYOUTS);
   if (layout === null) return null;
+  if (layout === 'sign-up') {
+    for (const field of NOT_SIGN_UP) {
+      if (value[field] !== undefined && value[field] !== null) {
+        problem(problems, at(path, field), 'not-allowed-here');
+      }
+    }
+    if (value.alignment !== undefined && value.alignment !== 'center') {
+      problem(problems, at(path, 'alignment'), 'not-allowed-here');
+    }
+    const headline = plain(problems, at(path, 'headline'), value.headline, HEADLINE_MAX, false);
+    const body = plain(problems, at(path, 'body'), value.body, BODY_MAX, true);
+    const benefits = parseBenefits(problems, at(path, 'benefits'), value.benefits);
+    const label = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
+    if (problems.length > before || headline === null || benefits === null) return null;
+    return {
+      layout,
+      eyebrow: null,
+      headline,
+      body,
+      benefits,
+      ctaLabel: null,
+      ctaPath: null,
+      dismissLabel: label,
+      image: null,
+      picture: null,
+      offer: null,
+      alignment: 'center',
+    };
+  }
+  if (value.benefits !== undefined) problem(problems, at(path, 'benefits'), 'not-allowed-here');
   const dismissLabel = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
   const alignment = oneOf(
@@ -393,6 +477,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       eyebrow: null,
       headline: null,
       body: null,
+      benefits: [],
       ctaLabel: null,
       ctaPath: null,
       dismissLabel,
@@ -428,6 +513,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     eyebrow,
     headline,
     body,
+    benefits: [],
     ctaLabel,
     ctaPath,
     dismissLabel,
@@ -480,10 +566,30 @@ function areaCode(problems: Problems, path: string, value: unknown): string | nu
 
 function parseTargeting(problems: Problems, path: string, value: unknown): PopupTargeting | null {
   const before = problems.length;
-  if (!closedObject(problems, path, value, ['audience', 'devices', 'areas', 'pages'])) {
+  if (
+    !closedObject(problems, path, value, [
+      'audience',
+      'devices',
+      'areas',
+      'pages',
+      'holdoutPercent',
+    ])
+  ) {
     return null;
   }
   const audience = oneOf(problems, at(path, 'audience'), value.audience ?? 'everyone', AUDIENCES);
+  let holdoutPercent: number | null = null;
+  if (audience === 'guests') {
+    holdoutPercent = wholeNumber(
+      problems,
+      at(path, 'holdoutPercent'),
+      value.holdoutPercent ?? HOLDOUT_MAX,
+      0,
+      HOLDOUT_MAX,
+    );
+  } else if (value.holdoutPercent !== undefined && value.holdoutPercent !== null) {
+    problem(problems, at(path, 'holdoutPercent'), 'not-allowed-here');
+  }
   const devices = oneOf(problems, at(path, 'devices'), value.devices ?? 'all', DEVICES);
   const seenAreas = new Set<string>();
   const areas =
@@ -509,12 +615,20 @@ function parseTargeting(problems: Problems, path: string, value: unknown): Popup
   ) {
     return null;
   }
-  return { audience, devices, areas, pages };
+  return { audience, devices, areas, pages, holdoutPercent };
 }
 
 function parseTiming(problems: Problems, path: string, value: unknown): PopupTiming | null {
   const before = problems.length;
-  if (!closedObject(problems, path, value, ['trigger', 'delaySeconds', 'restDays', 'maxViews'])) {
+  if (
+    !closedObject(problems, path, value, [
+      'trigger',
+      'delaySeconds',
+      'pageNumber',
+      'restDays',
+      'maxViews',
+    ])
+  ) {
     return null;
   }
   const trigger = oneOf(problems, at(path, 'trigger'), value.trigger ?? 'delay', TRIGGERS);
@@ -522,11 +636,25 @@ function parseTiming(problems: Problems, path: string, value: unknown): PopupTim
   if (value.delaySeconds !== undefined) {
     const checked = wholeNumber(problems, at(path, 'delaySeconds'), value.delaySeconds, 0, 60);
     if (checked !== null) delaySeconds = checked;
-    if (trigger !== null && trigger !== 'delay') {
+    if (trigger !== null && !waits(trigger)) {
       problem(problems, at(path, 'delaySeconds'), 'not-allowed');
     }
   } else if (trigger === 'delay') {
     delaySeconds = 8;
+  } else if (trigger === 'page-number') {
+    delaySeconds = 5;
+  }
+  let pageNumber: number | null = null;
+  if (trigger === 'page-number') {
+    pageNumber = wholeNumber(
+      problems,
+      at(path, 'pageNumber'),
+      value.pageNumber ?? 3,
+      PAGE_NUMBER_MIN,
+      PAGE_NUMBER_MAX,
+    );
+  } else if (value.pageNumber !== undefined && value.pageNumber !== null) {
+    problem(problems, at(path, 'pageNumber'), 'not-allowed');
   }
   let restDays: number | null = 7;
   if (value.restDays === null) restDays = null;
@@ -539,15 +667,22 @@ function parseTiming(problems: Problems, path: string, value: unknown): PopupTim
       ? 3
       : wholeNumber(problems, at(path, 'maxViews'), value.maxViews, 1, 10);
   if (problems.length > before || trigger === null || maxViews === null) return null;
-  return { trigger, delaySeconds, restDays, maxViews };
+  return { trigger, delaySeconds, pageNumber, restDays, maxViews };
 }
 
-/** The 90-day rule: the end is after the start and at most 2160 hours later. */
+/** Whether a popup with this trigger waits some seconds after the page is ready. */
+const waits = (trigger: PopupTrigger): boolean => trigger === 'delay' || trigger === 'page-number';
+
+/**
+ * The 90-day rule: the end is after the start and at most 2160 hours later, or there is none
+ * ({@link NO_END}; only a sign-up form gets that far, see `parseDraft`).
+ */
 export function windowProblems(window: PopupWindow): Problems {
   const problems: Problems = [];
   if (Temporal.Instant.compare(window.endsAt, window.startsAt) <= 0) {
     problem(problems, 'endsAt', 'before-start');
   } else if (
+    !hasNoEnd(window.endsAt) &&
     Temporal.Instant.compare(window.endsAt, window.startsAt.add({ hours: MAX_WINDOW_HOURS })) > 0
   ) {
     problem(problems, 'endsAt', 'too-long');
@@ -564,8 +699,70 @@ const DRAFT_FIELDS = [
   'priority',
   'startsAt',
   'endsAt',
+  'noEnd',
   'endsWithOffer',
 ] as const;
+
+/**
+ * The end a body asks for: `endsAt`, or none with `noEnd: true`, which only a sign-up form may have.
+ * The stored moment of "no end" is not one a client may send.
+ */
+function parseEnd(
+  problems: Problems,
+  body: Record<string, unknown>,
+  signUp: boolean,
+): Temporal.Instant | null {
+  const { noEnd = false, endsAt } = body;
+  if (typeof noEnd !== 'boolean') {
+    problem(problems, 'noEnd', 'type');
+    return null;
+  }
+  if (!noEnd) {
+    const end = instant(problems, 'endsAt', endsAt);
+    if (end === null || !hasNoEnd(end)) return end;
+    problem(problems, 'endsAt', 'too-long');
+    return null;
+  }
+  if (!signUp) problem(problems, 'noEnd', 'not-allowed-here');
+  if (endsAt !== undefined && endsAt !== null) problem(problems, 'endsAt', 'not-allowed');
+  return NO_END;
+}
+
+/**
+ * A sign-up form is for guests and opens on a page number; no other popup is or does. A change names
+ * what it could otherwise put back unseen (`change`), as it names the offer.
+ */
+function signUpProblems(
+  problems: Problems,
+  body: Record<string, unknown>,
+  signUp: boolean,
+  { targeting, timing }: { targeting: PopupTargeting | null; timing: PopupTiming | null },
+  change: boolean,
+): void {
+  if (targeting !== null && (targeting.audience === 'guests') !== signUp) {
+    problem(problems, 'targeting.audience', 'not-allowed-here');
+  }
+  if (timing !== null && (timing.trigger === 'page-number') !== signUp) {
+    problem(problems, 'timing.trigger', 'not-allowed-here');
+  }
+  if (!signUp || !change) return;
+  const named: readonly (readonly [string, string])[] = [
+    ['content', 'benefits'],
+    ['targeting', 'holdoutPercent'],
+    ['timing', 'pageNumber'],
+    ['timing', 'delaySeconds'],
+  ];
+  for (const [part, field] of named) {
+    const value = body[part];
+    if (isRecord(value) && value[field] === undefined) {
+      problem(problems, `${part}.${field}`, 'required');
+    }
+  }
+}
+
+/** Whether two layouts are of one kind: a popup never turns into a sign-up form, or out of one. */
+export const sameKind = (a: PopupLayout, b: PopupLayout): boolean =>
+  (a === 'sign-up') === (b === 'sign-up');
 
 /**
  * `endsWithOffer` of a body. A change of a draft with an offer must name it, as it names the offer:
@@ -629,7 +826,7 @@ export function parseDraft(
       }
     }
   }
-  if (format === 'top-bar' && content?.layout === 'picture') {
+  if (format === 'top-bar' && content !== null && content.layout !== 'card') {
     problem(problems, 'content.layout', 'not-allowed-here');
   }
   if (format === 'modal' && content !== null && content.alignment !== 'center') {
@@ -642,11 +839,13 @@ export function parseDraft(
       ? DEFAULT_PRIORITY
       : wholeNumber(problems, 'priority', body.priority, PRIORITY_MIN, PRIORITY_MAX);
   const startsAt = instant(problems, 'startsAt', body.startsAt);
-  const endsAt = instant(problems, 'endsAt', body.endsAt);
+  const signUp = isRecord(body.content) && body.content.layout === 'sign-up';
+  const endsAt = parseEnd(problems, body, signUp);
   if (startsAt !== null && endsAt !== null) {
     for (const entry of windowProblems({ startsAt, endsAt })) problems.push(entry);
   }
   const endsWithOffer = parseEndsWithOffer(problems, body, fixedFormat !== null);
+  signUpProblems(problems, body, signUp, { targeting, timing }, fixedFormat !== null);
   // The exit-intent trigger needs a pointer leaving the window, so it is for desktops only.
   if (timing?.trigger === 'exit-intent' && targeting?.devices === 'mobile') {
     problem(problems, 'timing.trigger', 'desktop-only');
@@ -707,10 +906,12 @@ export const storedContent = ({
   alignment,
   image,
   picture,
+  benefits,
   ...content
 }: PopupContent): Record<string, unknown> => ({
   ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
   ...(layout === 'card' ? {} : { layout }),
+  ...(benefits.length === 0 ? {} : { benefits: [...benefits] }),
   ...(image === null ? {} : { image: storedImage(image) }),
   ...(picture === null ? {} : { picture: storedPicture(picture) }),
   ...(alignment === 'center' ? {} : { alignment }),
@@ -724,10 +925,12 @@ export const storedTargeting = (targeting: PopupTargeting): Record<string, unkno
     ...(page.scopeId === null ? {} : { scopeId: page.scopeId }),
     includeSubcategories: page.includeSubcategories,
   })),
+  ...(targeting.holdoutPercent === null ? {} : { holdoutPercent: targeting.holdoutPercent }),
 });
 export const storedTiming = (timing: PopupTiming): Record<string, unknown> => ({
   trigger: timing.trigger,
-  ...(timing.trigger === 'delay' ? { delaySeconds: timing.delaySeconds } : {}),
+  ...(waits(timing.trigger) ? { delaySeconds: timing.delaySeconds } : {}),
+  ...(timing.pageNumber === null ? {} : { pageNumber: timing.pageNumber }),
   restDays: timing.restDays,
   maxViews: timing.maxViews,
 });
@@ -786,12 +989,19 @@ export function copyName(name: string): string {
 
 /** How long a copy runs until an editor chooses its own window. */
 export const COPY_WINDOW_DAYS = 7;
-/** The window of a copy: seven days from the next midnight on the Market's clock. */
-export function copyWindow(now: Temporal.Instant, zone: string): PopupWindow {
+/**
+ * The window of a copy: seven days from the next midnight on the Market's clock. A copy of a popup
+ * without an end has none either.
+ */
+export function copyWindow(
+  now: Temporal.Instant,
+  zone: string,
+  source: Pick<PopupWindow, 'endsAt'>,
+): PopupWindow {
   const start = now.toZonedDateTimeISO(zone).startOfDay().add({ days: 1 });
   return {
     startsAt: start.toInstant(),
-    endsAt: start.add({ days: COPY_WINDOW_DAYS }).toInstant(),
+    endsAt: hasNoEnd(source.endsAt) ? NO_END : start.add({ days: COPY_WINDOW_DAYS }).toInstant(),
   };
 }
 
@@ -816,6 +1026,17 @@ export function unservedTargets(targeting: PopupTargeting): Problems {
   }
   return found;
 }
+
+/** All a version has that the buyer site cannot show: its layout, and {@link unservedTargets}. */
+export const unservedParts = (
+  content: PopupContent | null,
+  targeting: PopupTargeting | null,
+): Problems => [
+  ...(content !== null && UNSERVED_LAYOUTS.includes(content.layout)
+    ? [{ path: 'content.layout', code: 'not-served' }]
+    : []),
+  ...(targeting === null ? [] : unservedTargets(targeting)),
+];
 
 // ---- state --------------------------------------------------------------------------------
 
@@ -971,7 +1192,7 @@ export function prioritiesBeside(
   };
 }
 
-/** The nearest start or end after `now` among the candidates; null when none is ahead. */
+/** The nearest start or end after `now` among the candidates ("no end" is none); null: none ahead. */
 export function nextChange(
   candidates: readonly PopupWindow[],
   now: Temporal.Instant,
@@ -981,6 +1202,7 @@ export function nextChange(
     for (const t of [c.startsAt, c.endsAt]) {
       if (
         Temporal.Instant.compare(t, now) > 0 &&
+        !hasNoEnd(t) &&
         (next === null || Temporal.Instant.compare(t, next) < 0)
       ) {
         next = t;

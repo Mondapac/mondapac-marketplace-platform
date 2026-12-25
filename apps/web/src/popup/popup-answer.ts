@@ -69,6 +69,19 @@ export interface PopupPoster extends PopupBase {
 
 export type PopupView = PopupCard | PopupPoster;
 
+/**
+ * The site's own form that makes an account, with the admin's words over it (guest sign-up PR 1.1).
+ * Only the admin's preview draws one so far: the read for buyers ({@link popupsOf}) drops it until
+ * the form works (PR 1.3).
+ */
+export interface PopupSignUp extends PopupBase {
+  readonly format: 'modal';
+  readonly signUp: true;
+  readonly headline: string;
+  readonly body?: string;
+  readonly benefits: readonly string[];
+}
+
 /** What the browser gets for a page: the ranked popups and the Market's two rules for all of them. */
 export interface PopupAnswer {
   readonly popups: readonly PopupView[];
@@ -84,6 +97,9 @@ export const NO_POPUPS: PopupAnswer = {
   globalRestDays: DEFAULT_REST_DAYS,
   holdWithCart: false,
 };
+
+/** The lines of a sign-up form that say what an account is good for (the API's own limit). */
+const MAX_BENEFITS = 3;
 
 /** Popups in one answer at most (the API's own limit, kept in step on purpose). */
 export const MAX_POPUPS = 3;
@@ -210,13 +226,8 @@ export function popupAnswerOf(
   };
 }
 
-/** One popup of an answer, or null when it fails a check. */
-export function popupOf(
-  raw: unknown,
-  mediaOrigin: string | null,
-  wordOffer: WordOffer = AS_WRITTEN,
-): PopupView | null {
-  if (!isObject(raw)) return null;
+/** What every layout has, checked; null when a part of it fails. */
+function sharedOf(raw: Record<string, unknown>, wordOffer: WordOffer): PopupBase | null {
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) return null;
   if (typeof raw.versionNo !== 'number' || !Number.isInteger(raw.versionNo)) return null;
   if (raw.format !== 'modal' && raw.format !== 'top-bar') return null;
@@ -242,9 +253,10 @@ export function popupOf(
     return null;
   }
   const worded = offerText === undefined ? null : wordOffer(raw.offer);
-  const shared = {
+  return {
     id: raw.id.toLowerCase(),
     versionNo: raw.versionNo,
+    format: raw.format,
     ...(dismissLabel === undefined ? {} : { dismissLabel }),
     trigger: raw.trigger as PopupTriggerName,
     delaySeconds: delay,
@@ -254,10 +266,46 @@ export function popupOf(
     ...(terms === undefined ? {} : { terms }),
     ...worded,
   };
+}
+
+/** One popup of an answer, or null when it fails a check. */
+export function popupOf(
+  raw: unknown,
+  mediaOrigin: string | null,
+  wordOffer: WordOffer = AS_WRITTEN,
+): PopupView | null {
+  const shared = isObject(raw) ? sharedOf(raw, wordOffer) : null;
+  if (!isObject(raw) || shared === null) return null;
   // An API that predates the picture-only popup names no layout.
   if (raw.layout === 'picture') return posterOf(raw, shared, mediaOrigin);
   if (raw.layout !== undefined && raw.layout !== 'card') return null;
-  return cardOf(raw, { ...shared, format: raw.format }, mediaOrigin);
+  return cardOf(raw, shared, mediaOrigin);
+}
+
+/** The popup of the admin's preview: as {@link popupOf}, and a sign-up form too. */
+export function previewedPopupOf(
+  raw: unknown,
+  mediaOrigin: string | null,
+  wordOffer: WordOffer = AS_WRITTEN,
+): PopupView | PopupSignUp | null {
+  if (!isObject(raw) || raw.layout !== 'sign-up') return popupOf(raw, mediaOrigin, wordOffer);
+  const shared = sharedOf(raw, wordOffer);
+  const headline = plainText(raw.headline, translated(60));
+  const body = optionalText(raw.body, translated(160));
+  if (shared === null || shared.format !== 'modal' || shared.offerText !== undefined) return null;
+  if (headline === undefined || body === null || !isObject(raw.signUp)) return null;
+  const { benefits: lines } = raw.signUp;
+  if (!Array.isArray(lines) || lines.length > MAX_BENEFITS) return null;
+  const benefits = lines.map((line) => plainText(line, translated(60)));
+  if (!benefits.every((line) => line !== undefined)) return null;
+  return {
+    ...shared,
+    format: 'modal',
+    signUp: true,
+    headline,
+    ...(body === undefined ? {} : { body }),
+    benefits,
+  };
 }
 
 /** A site path of the API's allow-list, or undefined. */
@@ -270,7 +318,7 @@ function openedPath(value: unknown): string | undefined {
 
 function posterOf(
   raw: Record<string, unknown>,
-  shared: Omit<PopupBase, 'format'>,
+  shared: PopupBase,
   mediaOrigin: string | null,
 ): PopupPoster | null {
   const design = designOf(raw.picture, mediaOrigin);

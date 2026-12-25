@@ -18,7 +18,7 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
-import type { PopupStatus } from '../domain/popups';
+import { hasNoEnd, type PopupStatus } from '../domain/popups';
 import { popupIdOf } from './popup-flow';
 import type { PopupAttention } from './popup-flow';
 import { adminOf } from './page-flow';
@@ -56,7 +56,10 @@ export const POPUP_SORTS = [
 ] as const;
 export type PopupSort = (typeof POPUP_SORTS)[number];
 
-export const POPUP_KINDS = ['modal', 'top-bar'] as const;
+/** What a popup is, as people tell them apart: a sign-up form is a window with a kind of its own. */
+export const POPUP_KINDS = ['modal', 'top-bar', 'sign-up'] as const;
+const kindOf = (row: Pick<PopupRowView, 'format' | 'layout'>): (typeof POPUP_KINDS)[number] =>
+  row.layout === 'sign-up' ? 'sign-up' : row.format;
 export const POPUP_EXPORT_COLUMNS = [
   'where',
   'offer',
@@ -188,7 +191,9 @@ function filtered(rows: readonly PopupRowView[], s: Selector): PopupRowView[] {
   return rows.filter(
     (row) =>
       matchesText(row, s.q) &&
-      (s.kind === null || row.format === s.kind) &&
+      (s.kind === null || kindOf(row) === s.kind) &&
+      // A popup without an end ends on no day, so no span of days has it.
+      ((s.endsFrom === null && s.endsTo === null) || !hasNoEnd(row.endsAt)) &&
       (s.endsFrom === null || Temporal.Instant.compare(row.endsAt, s.endsFrom) >= 0) &&
       (s.endsTo === null || Temporal.Instant.compare(row.endsAt, s.endsTo) < 0),
   );
@@ -237,7 +242,7 @@ const defaultDirection = (sort: PopupSort): SortDirection =>
 const rowsOf = async (
   deps: StorefrontDependencies,
   context: CallContext,
-  want?: 'attention',
+  want?: 'rows' | 'attention',
 ): Promise<readonly PopupRowView[]> =>
   (await readPopupRows(deps, context, want)).rows.map((row) => row.view);
 
@@ -299,7 +304,11 @@ export async function countPopups(
   }
   const selector = readPopupSelector(q, fields);
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
-  const kept = filtered(await rowsOf(deps, context, 'attention'), selector);
+  // The kind is in the content, which the short read has only of the popups that may need a person.
+  const kept = filtered(
+    await rowsOf(deps, context, selector.kind === null ? 'attention' : 'rows'),
+    selector,
+  );
   const counts = Object.fromEntries(POPUP_VIEWS.map((view) => [view, 0])) as Record<
     PopupView,
     number
@@ -325,7 +334,11 @@ const HEADERS: Readonly<Record<PopupExportColumn | 'base', readonly string[]>> =
   updated: ['Updated (UTC)'],
   draft: ['Has draft'],
 };
-const FORMAT_LABELS: Readonly<Record<string, string>> = { modal: 'Modal', 'top-bar': 'Top bar' };
+const KIND_LABELS: Readonly<Record<(typeof POPUP_KINDS)[number], string>> = {
+  modal: 'Modal',
+  'top-bar': 'Top bar',
+  'sign-up': 'Sign-up form',
+};
 const STATUS_LABELS: Readonly<Record<PopupStatus, string>> = {
   draft: 'Draft',
   pending: 'Waiting for approval',
@@ -451,10 +464,10 @@ export async function exportPopups(
     rows.map((row) => [
       row.id,
       row.internalName,
-      FORMAT_LABELS[row.format] ?? row.format,
+      KIND_LABELS[kindOf(row)],
       STATUS_LABELS[row.status],
       row.startsAt.toString(),
-      row.endsAt.toString(),
+      hasNoEnd(row.endsAt) ? 'No end date' : row.endsAt.toString(),
       ...optional.map((column) => cellOf(column, row)),
     ]),
   ];
