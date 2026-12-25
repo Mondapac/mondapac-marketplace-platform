@@ -7,11 +7,18 @@ import type {
   LinkWithCampaign,
   Removal,
 } from '../application/ports/campaign-link.repository';
-import type { CampaignStatus } from '../domain/campaign';
 import type {
-  CampaignLinkRecord,
-  CampaignPartnerRecord,
-  OrderSourceRecord,
+  CampaignSourcedOrder,
+  LinkForReport,
+  OrderSourcesWindow,
+  PeriodSourcedOrder,
+} from '../contracts/marketing-report.facade';
+import type { CampaignStatus } from '../domain/campaign';
+import {
+  sourceOf,
+  type CampaignLinkRecord,
+  type CampaignPartnerRecord,
+  type OrderSourceRecord,
 } from '../domain/campaign-link';
 import { dayToDate, fromDate, toDate } from './instants';
 
@@ -40,6 +47,11 @@ const toPartner = (
   createdAt: fromDate(row.createdAt),
   updatedAt: fromDate(row.updatedAt),
 });
+
+interface CodedOrder {
+  readonly partnerId: string | null;
+  readonly recordedAt: Date;
+}
 
 /** {@link CampaignLinkRepository} on marketing's link, partner and order source tables. */
 export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
@@ -248,11 +260,143 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
           partnerId: source.partnerId,
           linkId: source.link?.id ?? null,
           linkOpenedAt: source.link === null ? null : toDate(source.link.openedAt),
+          friendInvite: source.friendInvite,
           recordedAt: toDate(source.recordedAt),
         },
       ],
       skipDuplicates: true,
     });
+  }
+
+  async sourcedOrders(
+    market: MarketContext,
+    campaignId: Id<'Campaign'>,
+    partnerWindow: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    limit: number,
+  ): Promise<readonly CampaignSourcedOrder[]> {
+    const tx = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    const own = { where: { marketId, campaignId }, select: { id: true } };
+    const linkIds = (await tx.marketingCampaignLink.findMany(own)).map(({ id }) => id);
+    const partnerIds = (await tx.marketingCampaignPartner.findMany(own)).map(({ id }) => id);
+    // By (market_id, partner_id, recorded_at) and (market_id, link_id, recorded_at).
+    const byCode = await tx.marketingOrderSource.findMany({
+      where: {
+        marketId,
+        tenantId,
+        partnerId: { in: partnerIds },
+        recordedAt: { gte: toDate(partnerWindow.from), lt: toDate(partnerWindow.to) },
+      },
+      select: { orderId: true, partnerId: true, friendInvite: true },
+      take: limit,
+    });
+    const opened = await tx.marketingOrderSource.findMany({
+      where: { marketId, tenantId, linkId: { in: linkIds } },
+      select: {
+        orderId: true,
+        linkId: true,
+        partnerId: true,
+        friendInvite: true,
+        recordedAt: true,
+      },
+      take: limit,
+    });
+    // An order with a partner's code is that partner's, whatever link came before it.
+    const codeRan = await this.codeRanFor(market, opened);
+    // At the limit some rows were not read: too many, whatever a filter would leave.
+    const byLink = opened.filter((row) => opened.length === limit || !codeRan(row));
+    const sourced = (
+      row: { readonly orderId: string; readonly friendInvite: boolean },
+      partnerId: string | null,
+      linkId: string | null,
+    ): CampaignSourcedOrder => {
+      const { source, friendIfFirst } = sourceOf({
+        partnerId: partnerId as Id<'CampaignPartner'> | null,
+        linkId: linkId as Id<'CampaignLink'> | null,
+        friendInvite: row.friendInvite,
+      });
+      // Both reads name a code or a link.
+      return { orderId: row.orderId as Id<'Order'>, source: source!, friendIfFirst };
+    };
+    return [
+      ...byCode.map((row) => sourced(row, row.partnerId, null)),
+      ...byLink.map((row) => sourced(row, null, row.linkId)),
+    ].slice(0, limit);
+  }
+
+  async sourcesIn(
+    market: MarketContext,
+    window: OrderSourcesWindow,
+    limit: number,
+  ): Promise<readonly PeriodSourcedOrder[] | null> {
+    const { marketId, tenantId } = market;
+    // By (market_id, recorded_at).
+    const rows = await this.prisma.tx(market).marketingOrderSource.findMany({
+      where: {
+        marketId,
+        tenantId,
+        recordedAt: { gte: toDate(window.from), lt: toDate(window.to) },
+      },
+      select: {
+        orderId: true,
+        partnerId: true,
+        linkId: true,
+        friendInvite: true,
+        recordedAt: true,
+      },
+      take: limit,
+    });
+    if (rows.length === limit) return null;
+    const codeRan = await this.codeRanFor(market, rows);
+    return rows
+      .map((row) => ({
+        orderId: row.orderId as Id<'Order'>,
+        ...sourceOf({
+          partnerId: codeRan(row) ? (row.partnerId as Id<'CampaignPartner'>) : null,
+          linkId: row.linkId as Id<'CampaignLink'> | null,
+          friendInvite: row.friendInvite,
+        }),
+      }))
+      .filter(({ source, friendIfFirst }) => source !== null || friendIfFirst);
+  }
+
+  async linksForReport(
+    market: MarketContext,
+    ids: readonly Id<'CampaignLink'>[],
+  ): Promise<readonly LinkForReport[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).marketingCampaignLink.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+      select: { id: true, label: true, campaign: { select: { id: true, name: true } } },
+    });
+    return rows.map(({ id, label, campaign }) => ({
+      id: id as Id<'CampaignLink'>,
+      label,
+      campaignId: campaign.id as Id<'Campaign'>,
+      campaignName: campaign.name,
+    }));
+  }
+
+  /**
+   * Whether the order was placed with a partner's code while the campaign of that code ran: before
+   * and after it the code is nobody's.
+   */
+  private async codeRanFor(market: MarketContext, orders: readonly CodedOrder[]) {
+    const partnerIds = [...new Set(orders.flatMap(({ partnerId }) => partnerId ?? []))];
+    const partners = await this.prisma.tx(market).marketingCampaignPartner.findMany({
+      where: { marketId: market.marketId, id: { in: partnerIds } },
+      select: { id: true, campaign: { select: { status: true, startsAt: true, endsAt: true } } },
+    });
+    const campaignOf = new Map(partners.map(({ id, campaign }) => [id, campaign]));
+    return ({ partnerId, recordedAt }: CodedOrder): boolean => {
+      const campaign = partnerId === null ? undefined : campaignOf.get(partnerId);
+      return (
+        campaign !== undefined &&
+        campaign.status !== 'DRAFT' &&
+        recordedAt >= campaign.startsAt &&
+        recordedAt < campaign.endsAt
+      );
+    };
   }
 }
 
@@ -260,7 +404,7 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
  * A delete of a row nobody used. An opening or an order stored after the statement looked makes the
  * foreign key (23503) refuse it; that aborts the unit, which the caller ends with an `err`.
  */
-async function removedUnused(
+export async function removedUnused(
   remove: () => Promise<{ readonly count: number }>,
 ): Promise<'removed' | 'in-use' | 'none'> {
   try {

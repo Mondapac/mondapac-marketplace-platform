@@ -28,6 +28,7 @@ import {
   CAMPAIGN_BUDGET_ALERT,
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
+  CANCELS_HELD,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -79,6 +80,7 @@ const LOOK: Readonly<
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
+  [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
@@ -161,6 +163,12 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === CANCELS_HELD) {
+    const { cause, sellerId } = notice.params;
+    return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)
+      ? `/sellers/${sellerId}`
+      : '/settings/order-acceptance';
+  }
   if (notice.kind === DELIVERY_FALLBACK_OVER_CAP) return '/settings/delivery';
   if (notice.kind === ASSISTANT_SPEND_CAP_REACHED) return '/settings/assistant';
   if (notice.kind === AI_IN_HOUSE_ROLLED_BACK) return '/settings/ai-models';
@@ -305,6 +313,12 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case CANCELS_HELD:
+        return t.rich('kind.cancels-held', {
+          strong,
+          // ICU selectors cannot hold a hyphen.
+          cause: (notice.params.cause ?? 'other').replaceAll('-', '_'),
         });
       case PUSH_DELIVERY_FAILING:
         return t.rich('kind.push-delivery-failing', {

@@ -14,6 +14,8 @@ import type { ApologyRepository } from './ports/apology.repository';
 import type { CouponListReader } from './ports/coupon-list.reader';
 import type { CouponRepository } from './ports/coupon.repository';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
+import type { ReferralListReader } from './ports/referral-list.reader';
+import type { ReferralTermsRepository } from './ports/referral-terms.repository';
 import type {
   CustomerGroupMembership,
   ExclusiveCustomers,
@@ -103,6 +105,8 @@ export interface PromotionsDependencies {
   readonly walletCredit: WalletCredit;
   readonly credits: CreditRepository;
   readonly referrals: ReferralRepository;
+  /** The published versions of the buyer referral reward (marketing plan PR 3.3). */
+  readonly referralTerms: ReferralTermsRepository;
   /** Spends an admin's fresh two-step proof inside the use case's own unit. */
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
@@ -122,6 +126,14 @@ export interface PromotionListDependencies extends PromotionsDependencies {
   readonly sellerNames: SellerNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
+  readonly sheetWriter: SheetWriter;
+}
+
+/** What the admin list of referrals needs beside the shared ports. */
+export interface ReferralListDependencies extends PromotionsDependencies {
+  readonly referralList: ReferralListReader;
+  /** Whether the caller may see customers: without it a referral does not say whose it is. */
+  readonly customerDataProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;
 }
 

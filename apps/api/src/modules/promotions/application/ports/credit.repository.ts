@@ -3,6 +3,7 @@ import type {
   ClawbackRecord,
   CreditKind,
   CreditRecord,
+  ReferralFinding,
   ReferralHoldReason,
   ReferralRecord,
   ReferralRejectReason,
@@ -39,7 +40,8 @@ export interface CreditRepository {
     at: Temporal.Instant,
   ): Promise<boolean>;
   /**
-   * PENDING cashback credits for the grant job (customers phase 4c): those whose wait has ended
+   * PENDING credits for the grant job (customers phase 4c), at most `limit` of each: referral credits
+   * a stopped run left behind (created at or before `stalledBefore`), and of cashback those whose wait has ended
    * (`grantAfter` at or before `now`), and those with no wait created at or before
    * `stalledBefore` (a stopped run). Oldest first.
    */
@@ -93,6 +95,12 @@ export interface CreditRepository {
     promotionId: Id<'Promotion'>,
     recipient?: Id<'Account'>,
   ): Promise<number>;
+  /** What a referrer really received in store credit under a promotion: GRANTED credits only. */
+  referrerCreditTotal(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ): Promise<bigint>;
   /**
    * What one order has been credited by one kind (PENDING and GRANTED; a RECORDED test-mode credit
    * is not money): the cashback cap is per order.
@@ -132,6 +140,23 @@ export interface ReferralCodeRecord {
   readonly createdAt: Temporal.Instant;
 }
 
+/** What happens to a waiting referral. `costMinor`: null under a program without published terms. */
+export type ReferralDecision =
+  | {
+      readonly status: 'QUALIFIED';
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly costMinor: bigint | null;
+    }
+  | {
+      readonly status: 'HELD';
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly reasons: readonly ReferralHoldReason[];
+    }
+  | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
+  | { readonly status: 'EXPIRED' };
+
 /** Referral codes and referrals (`promotions.referral_codes`, `promotions.referrals`). */
 export interface ReferralRepository {
   findCode(market: MarketContext, accountId: Id<'Account'>): Promise<ReferralCodeRecord | null>;
@@ -161,22 +186,49 @@ export interface ReferralRepository {
   decide(
     market: MarketContext,
     id: Id<'Referral'>,
-    decision:
-      | {
-          readonly status: 'QUALIFIED';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-        }
-      | {
-          readonly status: 'HELD';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-          readonly reasons: readonly ReferralHoldReason[];
-        }
-      | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
-      | { readonly status: 'EXPIRED' },
+    decision: ReferralDecision,
     at: Temporal.Instant,
   ): Promise<boolean>;
+  find(market: MarketContext, id: Id<'Referral'>): Promise<ReferralRecord | null>;
+  /**
+   * An admin wants a HELD referral released, having seen its last look (`seenCheckAt`; null: there was
+   * none). False when it is not HELD, or when another look ended since.
+   */
+  requestRelease(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    by: Id<'Account'>,
+    seenCheckAt: Temporal.Instant | null,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+  /**
+   * Keeps what a look at a HELD referral found and ends the wish to release it that the look saw
+   * (`requestedAt`; null: none). False when it is not HELD any more, or when an admin asked for the
+   * release meanwhile: that wish must not be lost.
+   */
+  recordCheck(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    findings: readonly ReferralFinding[],
+    requestedAt: Temporal.Instant | null,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+  /** A person's decision on a HELD referral; false when it is not HELD any more. */
+  decideHeld(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    decision:
+      | { readonly status: 'QUALIFIED'; readonly costMinor: bigint | null }
+      | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason },
+    by: Id<'Account'>,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+  /** What the referrals rewarded under a promotion since `from` can cost in all. */
+  costSince(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    from: Temporal.Instant,
+  ): Promise<bigint>;
   /**
    * How many referrals of a referrer under a promotion are in this status. `notExpiredAt`: only
    * those whose window is still open at that instant (a PENDING referral past its window is

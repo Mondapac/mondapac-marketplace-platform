@@ -443,7 +443,7 @@ Work queue: `promotions.budgets-near-limit` (level today) and `promotions.review
 overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
 
 The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has the cards Marketing cost (named
-Discount cost until PR 1.6), New buyers, Running discounts and campaigns, and Coupons (next heading).
+Discount cost until PR 1.6), New buyers, Running discounts and campaigns, Coupons and Sales by campaign link (next headings).
 
 - What is off is absent, not zero: Mondapac's tile without a Mondapac share, a kind of discount with no
   use, and the two first-order figures while `firstOrderDiscount` is null.
@@ -482,6 +482,20 @@ below Running discounts, so its absence leaves no hole. "View coupons" needs
 
 Deploy: the API first, then the panel at once; on a rollback the panel first. An older API refuses the
 new section name, and with it the whole read of the Marketing page. An older panel has no words for the new kind `coupon`, and its cost card would show the raw text key.
+
+### Sales by campaign link (marketing plan PR 4.5)
+
+The section `campaignLinkSales` (`?sections=campaign-link-sales`, the keys of `discountCost` and
+`marketing.campaign.view`, null without one of them). What it counts is in reporting's notes. States:
+`available`, `not-enough-data` (`none` says whether there was any, never how many), `too-many-orders` and `off` (a
+Market without marketing). `countsLinks: false` (Australia now) comes with every state but `off`.
+
+The panel: the third card of the first row from 1280 px, a row of its own below that; without the
+campaigns key the first two cards share the row. While links are not counted the card says so, also
+when partner codes or invites sold something. Email and push get their rows with PR 5.3 and 5.5.
+
+Deploy: the migration of part 1 and the API first, then the panel; on a rollback the panel first, for
+the same reason as Coupons.
 
 ### Delivery costs (delivery cost report, PR 1.4)
 

@@ -3,7 +3,7 @@
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
 4.1 (campaigns, calendar, budget), the site content of a campaign (4.2) and PR 4.3 (campaign links
-and partner codes). Results (4.4) and messages (phase 5) come later.
+and partner codes) and the results of a campaign (4.4). Messages (phase 5) come later.
 
 ## What a campaign is
 
@@ -21,7 +21,7 @@ The links have their own switch (below).
   keep a zone that was archived since, so a wrong zone never blocks another correction. A failed
   read of the areas writes nothing.
 - **Goal**: NEW_BUYERS, REPEAT_ORDERS, BIGGER_BASKET, NEW_SELLERS, CATEGORY_SALES. It only says what
-  the campaign is for; the results of PR 4.4 will measure it.
+  the campaign is for; the results of PR 4.4 mark the figure of it.
 - **State**: the row holds DRAFT or PLANNED. Scheduled, running and ended follow from the dates
   (`campaignStateOf`; the same rule in the repository's `stateWhere`).
 - **Changes** name the version they were decided on (`marketing.changed`, 409). The kind is fixed
@@ -124,12 +124,17 @@ refuses or pays anything, and no partner is paid automatically.
   partner to something that names nobody.
 - **Where an order came from** (`marketing.order_sources`): one row per order, written once by
   checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
-  keeps both facts, the partner of the code and the last link of the 7 days before; an order from
-  neither has no row. `sourceOf` gives the one source: **the code the buyer typed, then the link**.
-  A friend's invite (first order only) goes between the two with PR 4.4, which reads the orders: the
-  buyer's `FRIEND` source is in `marketing.account_sources` (below). A row
-  says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
-  refunded orders by the order's own state.
+  keeps every fact: the partner of the code, the last link of the 7 days before, and whether a
+  friend's invite brought the buyer (yes or no, never who); an order from none has no row. `sourceOf`
+  gives the one source: **the code the buyer typed, then a friend's invite on a first order, then the
+  link**. A row says only that the order was placed: results (4.4, 4.5) must leave out unpaid,
+  cancelled and refunded orders by the order's own state.
+- **A friend's invite** (PR 4.5, part 1) is read from `marketing.account_sources` when the order is
+  placed, so checkout tells marketing of every order. Which order was a buyer's first is frozen by
+  ordering at its payment, so the invite is kept with every order of that buyer and the reader
+  decides: `friendIfFirst` says that the invite takes the order if it was a first one. An invite not
+  copied into `account_sources` yet is missed, so let `marketing.move-account-sources` finish once.
+  Invites count in every Market with marketing on, also where links are not counted.
 - **It never fails an order** and never holds one up: ordering's `FacadeOrderSources` waits one
   second at most, logs `ordering.order-source-lost` with a code (`slow` may still have been stored)
   and goes on. Read this line when the numbers look low.
@@ -148,8 +153,8 @@ refuses or pays anything, and no partner is paid automatically.
 - **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
   `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
   before is asked once more. Refusing later removes `sf-campaign`.
-- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try
-  one order through a link on the real site.
+- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try one
+  order through a link on the real site.
 - **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
   them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
@@ -158,7 +163,28 @@ refuses or pays anything, and no partner is paid automatically.
   read by the browser on their own, so a failure there leaves the rest of the page. Counting is a
   switch per link that saves at once; the address of a link cannot be edited; a page address copied
   from our own site loses its origin. The whole address needs the panel's `storefrontOrigin`; without
-  it the table shows `/go/<slug>`. Orders per link and partner come with the results of PR 4.4.
+  it the table shows `/go/<slug>`. The orders and sales beside them come from the results (PR 4.4).
+
+## Results of a campaign (PR 4.4)
+
+The Results card and the Orders and Sales columns of the link and partner tables read
+`GET reporting/admin/campaigns/:id`. `reporting` owns the figures (docs/modules/reporting/notes.md,
+"Results of a campaign"); marketing gives it the campaign through `MARKETING_REPORT_FACADE`: its time,
+the promotions whose discounts are its own (its own and those of its partner codes) and up to 50,000
+sourced orders. Ids only, under `marketing.campaign.view`.
+
+- A partner's order counts when it was placed while the campaign ran: the code follows its promotion's
+  dates, not the campaign's. A link's order counts for the seven days a link is remembered, also when
+  the buyer then used a partner's code whose own campaign was not running.
+- The card is there once the campaign has started, for an admin with `marketing.campaign.view`,
+  `commission-payouts.settlement.view` and `promotions.promotion.manage`; Net revenue also needs
+  `reporting.delivery-report.view` and is left out without it.
+- While the Market counts no links (Australia) the card says so, and the link table has no Orders and
+  Sales columns: a zero there would be wrong. Partner codes and discounts are counted as usual.
+- The figure of the goal is named. New sellers and the sales of one category are not measured, and the
+  card says so.
+- Discount cost is not the budget's spend: it has the sellers' part and is less what refunds and
+  cancellations gave back.
 
 ## Who brought whom (PR 3.2; ADR-0065)
 
@@ -183,8 +209,7 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
 - **For PR 3.5**: its use cases live in `marketing` (`sellers` cannot import it). `MARKETING_SOURCES_FACADE.claimOwnSellerSource` as the new shop (it need not be
   approved). Check before it that the referral is valid and that the shop has not sold yet.
 - **For PR 4.5 and 6.1**: ask `ACCOUNT_SOURCE_REGISTRY.sourceOf` as the system, after the copy has
-  finished once: null also means "not copied yet". In `sourceOf` of an
-  order the friend's invite goes between the partner code and the link, for the first order only.
+  finished once: null also means "not copied yet".
 
 ## A shop that brings a shop (PR 3.5)
 
@@ -311,11 +336,11 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 The customer chooses offers, news, cart reminders and review invitations one by one; `legal` holds the
 consent and `notifications` asks it before each mail. Switch: Market config
 `notifications.emailKinds.enabled`, off for AU. A campaign mail (5.3) is of the kind `offers` or
-`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email".
+`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email". The emails of a
+campaign: docs/modules/marketing/campaign-emails.md.
 
 ## Later
 
-- FE-20261224-marketing-friend-invite-source: the friend's invite as a source, with PR 3.2.
 - FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
 - FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.

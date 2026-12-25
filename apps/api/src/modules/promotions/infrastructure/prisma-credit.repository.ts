@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { CreditCursor, CreditRepository } from '../application/ports/credit.repository';
 import type {
@@ -135,21 +136,19 @@ export class PrismaCreditRepository implements CreditRepository {
     stalledBefore: Temporal.Instant,
     limit: number,
   ): Promise<readonly CreditRecord[]> {
-    // The partial index credit_issuances_pending_cashback_idx (PENDING cashback only, a handful
-    // of rows at any time) serves it.
-    const rows = await this.prisma.tx(market).promotionsCreditIssuance.findMany({
-      where: {
-        marketId: market.marketId,
-        status: 'PENDING',
-        kind: 'CASHBACK',
-        OR: [
-          { grantAfter: { lte: toDate(now) } },
-          { grantAfter: null, createdAt: { lte: toDate(stalledBefore) } },
-        ],
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-    });
+    // Two reads, each through its partial index of a handful of rows:
+    // credit_issuances_pending_cashback_idx and credit_issuances_pending_referral_idx.
+    const pending = (where: Prisma.PromotionsCreditIssuanceWhereInput) =>
+      this.prisma.tx(market).promotionsCreditIssuance.findMany({
+        where: { marketId: market.marketId, status: 'PENDING', ...where },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      });
+    const stalled = { grantAfter: null, createdAt: { lte: toDate(stalledBefore) } };
+    const rows = [
+      ...(await pending({ sourceKind: 'REFERRAL', ...stalled })),
+      ...(await pending({ kind: 'CASHBACK', OR: [{ grantAfter: { lte: toDate(now) } }, stalled] })),
+    ];
     return rows.map(toRecord);
   }
 
@@ -279,6 +278,24 @@ export class PrismaCreditRepository implements CreditRepository {
         ...(recipient === undefined ? {} : { recipientAccountId: recipient }),
       },
     });
+  }
+
+  async referrerCreditTotal(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ): Promise<bigint> {
+    const sum = await this.prisma.tx(market).promotionsCreditIssuance.aggregate({
+      where: {
+        marketId: market.marketId,
+        promotionId,
+        recipientAccountId: referrerAccountId,
+        kind: 'REFERRER_REWARD',
+        status: 'GRANTED',
+      },
+      _sum: { amountMinor: true },
+    });
+    return sum._sum.amountMinor ?? 0n;
   }
 
   async creditedForOrder(

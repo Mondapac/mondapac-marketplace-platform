@@ -85,6 +85,7 @@ export async function storeSchedulesFor(
               if (zone === undefined) return [sellerId, { kind: 'no-approved-seller' }];
               if (!isKnownZone(zone, deps.clock)) return [sellerId, { kind: 'unreadable' }];
               const stored = hours.get(sellerId) ?? NO_STORE_HOURS;
+              if (stored === 'unreadable') return [sellerId, { kind: 'unreadable' }];
               return [
                 sellerId,
                 { kind: 'schedule', schedule: scheduleOf(stored, zone, marketHours.week, now) },

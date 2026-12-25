@@ -9,7 +9,10 @@ import { campaignFormOf, fromOccasion } from '../../src/marketing/campaign-form.
 import type { CampaignContentItem } from '../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
+import type { CampaignEmail, CampaignEmails } from '../../src/marketing/email-types.ts';
 import type { CampaignLinks } from '../../src/marketing/link-types.ts';
+import type { CampaignReport } from '../../src/marketing/report-types.ts';
+import { REPORT, RESULTS, withoutFigures } from '../../src/marketing/report.fixture.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -201,6 +204,10 @@ const PAGES: Readonly<Record<string, CampaignDetail>> = {
   refused: detail(running, PARTS, 2, SITE),
   dates: detail(running, PARTS, 2, SITE),
   'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
+  'results-off': detail(running, PARTS, 2, SITE),
+  'results-few': detail(running, PARTS, 2, SITE),
+  'results-none': detail(running, PARTS, 2, SITE),
+  'results-failed': detail(running, PARTS, 2, SITE),
   draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
@@ -299,6 +306,124 @@ const LINKS: CampaignLinks = {
   ],
 };
 
+const NOBODY = {
+  sent: 0,
+  heldOut: 0,
+  weeklyLimit: 0,
+  noConsent: 0,
+  noAddress: 0,
+  failed: 0,
+  uncertain: 0,
+};
+const email = (n: number, subject: string, patch: Partial<CampaignEmail>): CampaignEmail => ({
+  id: id(n),
+  kind: 'offers',
+  texts: {
+    en: {
+      subject,
+      heading: 'Everything for your iftar table',
+      paragraphs: [
+        'Dates, bread and lamb from certified sellers near you.',
+        'Order before noon and it arrives before sunset.',
+      ],
+      button: 'See the offers',
+    },
+    fa: {
+      subject: 'سفره‌ی افطار شما',
+      heading: 'همه چیز برای سفره‌ی افطار',
+      paragraphs: ['خرما، نان و گوشت از فروشنده‌های نزدیک شما.'],
+      button: 'دیدن پیشنهادها',
+    },
+  },
+  linkId: id(21),
+  groupId: null,
+  status: 'DRAFT',
+  version: 2,
+  audience: 2310,
+  sampleAt: null,
+  sendAt: null,
+  startedAt: null,
+  finishedAt: null,
+  halt: null,
+  recipients: NOBODY,
+  blockers: [],
+  approvable: false,
+  ...patch,
+});
+const EMAILS: CampaignEmails = {
+  mode: 'live',
+  languages: ['en', 'fa', 'ar'],
+  approvalAbove: 1000,
+  holdOutBps: 500,
+  linkCounting: true,
+  emails: [
+    email(41, 'Ramadan starts on Monday', {
+      status: 'SENT',
+      audience: 4120,
+      sendAt: '2027-02-05T00:00:00Z',
+      startedAt: '2027-02-05T00:00:10Z',
+      finishedAt: '2027-02-05T01:12:00Z',
+      recipients: { ...NOBODY, sent: 3871, heldOut: 206, weeklyLimit: 38, noConsent: 5 },
+    }),
+    email(42, 'Your iftar table this week', {
+      status: 'AWAITING_APPROVAL',
+      groupId: id(51),
+      sampleAt: '2027-02-23T01:00:00Z',
+      sendAt: '2027-02-26T00:00:00Z',
+      approvable: true,
+    }),
+    email(43, 'New sellers for Ramadan', {
+      kind: 'news',
+      audience: null,
+      halt: 'link-changed',
+      blockers: ['not-counted', 'no-sample'],
+    }),
+    email(44, 'Last days for dates', { audience: 640, sampleAt: '2027-02-23T01:00:00Z' }),
+  ],
+};
+
+const RESULTS_OF: CampaignReport =
+  scenario === 'results-off'
+    ? {
+        ...REPORT,
+        countsLinks: false,
+        results: {
+          ...RESULTS,
+          bySource: { links: 0, partners: 12, discountOnly: 74 },
+          figures: { ...RESULTS.figures!, buyers: null },
+          sources: [{ kind: 'partner', id: id(31), orders: 12, sales: '96000' }],
+        },
+        margin: {
+          ...REPORT.margin!,
+          status: 'withheld',
+          reason: 'too-few-orders',
+          net: null,
+          perOrder: null,
+        },
+      }
+    : scenario === 'results-none'
+      ? withoutFigures('not-enough-data', {
+          orders: 0,
+          leftOut: { cancelled: 0, refunded: 0, waiting: 0 },
+          bySource: { links: 0, partners: 0, discountOnly: 0 },
+        })
+      : scenario === 'results-few'
+        ? withoutFigures('not-enough-data', {
+            leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
+            bySource: { links: null, partners: 0, discountOnly: 0 },
+            sources: [{ kind: 'link', id: id(21), orders: null, sales: null }],
+          })
+        : {
+            ...REPORT,
+            results: {
+              ...RESULTS,
+              sources: [
+                { kind: 'link', id: id(21), orders: null, sales: null },
+                { kind: 'partner', id: id(31), orders: null, sales: null },
+              ],
+            },
+          };
+
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
 const ANSWERS: Readonly<Record<string, unknown>> = {
@@ -320,9 +445,21 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     },
   },
   'lists/admin/saved-filters': { items: [] },
-  [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`marketing/admin/campaigns/${id(1)}/links`]: { ...LINKS, counting: scenario !== 'results-off' },
+  [`reporting/admin/campaigns/${id(1)}`]: RESULTS_OF,
+  [`reporting/admin/campaigns/${id(4)}`]: {
+    ...RESULTS_OF,
+    state: 'ENDED',
+    countsLinks: false,
+  },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
+  [`marketing/admin/campaigns/${id(1)}/emails`]: EMAILS,
+  [`marketing/admin/campaigns/${id(3)}/emails`]: { ...EMAILS, mode: 'off', emails: [] },
+  [`marketing/admin/campaigns/${id(4)}/emails`]: { ...EMAILS, emails: EMAILS.emails.slice(0, 1) },
+  'customers/admin/groups': {
+    items: [{ groupId: id(51), name: 'Two orders or more', archived: false }],
+  },
   'storefront/admin/link-pages': {
     items: [
       {
@@ -363,6 +500,10 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
     return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
   }
+  if (scenario === 'results-failed' && path.startsWith('reporting/')) {
+    const failure = JSON.stringify({ statusCode: 503, code: 'access.unavailable' });
+    return Promise.resolve(new Response(failure, { status: 503 }));
+  }
   // The popup just added was archived by someone else.
   if (scenario === 'refused' && init?.method === 'PUT') {
     const details = { fields: [{ path: 'content.2', code: 'archived' }] };
@@ -391,6 +532,7 @@ function content() {
           manage: true,
           promotions: true,
           zones: false,
+          results: true,
           content: { PAGE: scenario !== 'local', POPUP: true, SLIDE: true, SHOWCASE: true },
         }}
         csrfToken="tok"

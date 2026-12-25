@@ -274,6 +274,18 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.promotions.referrals',
+    viewKey: 'promotions.referral.view',
+    shareKey: 'promotions.referral.decide',
+    payload: {
+      v: 1,
+      view: 'review',
+      filters: { reason: 'SAME_ADDRESS,CARD_UNKNOWN' },
+      sort: 'held',
+      direction: 'asc',
+    },
+  },
+  {
     listKey: 'admin.marketing.campaigns',
     viewKey: 'marketing.campaign.view',
     shareKey: 'marketing.campaign.manage',

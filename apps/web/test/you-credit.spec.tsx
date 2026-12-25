@@ -119,6 +119,8 @@ describe('reading the wallet', () => {
       expiringSoon: [
         { amount: { amount: 500, currency: 'AUD' }, expiresAt: '2026-12-20T13:00:00Z' },
       ],
+      // An API that does not name it (one from before) takes no credit at checkout.
+      spendsAtCheckout: false,
     });
   });
 

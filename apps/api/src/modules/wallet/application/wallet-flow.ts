@@ -12,7 +12,7 @@ import type {
   WalletFailure,
 } from '../contracts/wallet.facade';
 import { promoExpiry } from '../domain/expiry';
-import { allocate } from '../domain/lots';
+import { allocate, notPromo } from '../domain/lots';
 import { refusalFor, type WalletOperation } from '../domain/wallet-status';
 import type { WalletSettings } from './ports/wallet-policy';
 import type { WalletDependencies } from './wallet-dependencies';
@@ -390,6 +390,8 @@ export async function placeHold(
   ) {
     problems.push({ path: 'expiresAt', code: 'range' });
   }
+  const withoutPromo = request?.withoutPromo ?? false;
+  if (typeof withoutPromo !== 'boolean') problems.push({ path: 'withoutPromo', code: 'type' });
   if (!keyOk(request?.idempotencyKey)) problems.push({ path: 'idempotencyKey', code: 'format' });
   if (problems.length > 0 || customer === null || orderId === null) return err(invalid(problems));
 
@@ -401,6 +403,7 @@ export async function placeHold(
     amount,
     request.amount.currency,
     request.expiresAt.epochMilliseconds,
+    ...(withoutPromo ? ['without-promo'] : []),
   ].join('|');
   // The replay answers with the hold's state now, not the state it had when first placed.
   const decode = async (r: Readonly<Record<string, string>>): Promise<HoldResult> => ({
@@ -428,7 +431,8 @@ export async function placeHold(
         return err({ code: 'wallet.hold-exists' });
       }
       const lots = await deps.wallet.lotsWithCredit(context.market, wallet.id);
-      const takes = amount <= balance.availableMinor ? allocate(lots, amount, now) : null;
+      const usable = withoutPromo ? notPromo(lots) : lots;
+      const takes = amount <= balance.availableMinor ? allocate(usable, amount, now) : null;
       if (takes === null) return err({ code: 'wallet.insufficient-funds' });
 
       const accounts = await internalIds(deps, context, ['holds'], policy.currency, now);

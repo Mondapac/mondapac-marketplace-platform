@@ -55,13 +55,14 @@ export const NO_STORE_HOURS: StoredStoreHours = {
 export interface StoreHoursRepository {
   /**
    * The hours of up to 100 sellers, with their special days from `from` on. A seller that never
-   * saved any, or of another Market, is absent. The caller bounds the list.
+   * saved any, or of another Market, is absent. The caller bounds the list. A seller whose stored
+   * rows do not agree with each other is `unreadable`; it never fails the others of the list.
    */
   findMany(
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
     from: Temporal.PlainDate,
-  ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours>>;
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours | 'unreadable'>>;
 
   /**
    * The pauses of one store that ran after `from`, newest first: at most `limit`. Ended ones stay as

@@ -1,0 +1,114 @@
+import { Logger } from '@nestjs/common';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id } from '@mondapac/shared-kernel';
+import type { MailSenderIdentity } from '../../../platform/mail/layout/company-details';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { isQuietTime, withOneMore, withoutOne } from '../domain/marketing-mail-limits';
+import type { MarketingMailSlotRepository } from './ports/marketing-mail-slot.repository';
+import type { NotificationsPolicy } from './ports/notifications-policy';
+
+// The limits of every marketing mail (marketing plan PR 5.3): quiet hours, an identified sender
+// and two mails a week for one customer. `sendMarketingMail` checks all three for each mail; the
+// jobs also ask `marketingMailHold` before they take a stage, so a held stage is not used up.
+
+export interface MarketingLimitDependencies {
+  readonly unitOfWork: UnitOfWork;
+  readonly policy: NotificationsPolicy;
+  readonly clock: Clock;
+  readonly slots: MarketingMailSlotRepository;
+  /** Whether Business details name the sender (legal name, number and postal address). */
+  readonly sender: MailSenderIdentity;
+}
+
+/** Why the Market sends no marketing mail right now. */
+export type MarketingMailHold = 'quiet-hours' | 'sender-unconfigured';
+
+const logger = new Logger('MarketingMailLimits');
+/** Tries to win a slot against other writers of the same customer before giving up. */
+const MAX_SLOT_TRIES = 3;
+
+/** Whether it is quiet in the Market now; a Market that names no quiet hours is always quiet. */
+export function isMarketingQuiet(
+  deps: Pick<MarketingLimitDependencies, 'policy' | 'clock'>,
+  { market }: CallContext,
+): boolean {
+  const quiet = deps.policy.marketingQuietHours(market);
+  return quiet === null || isQuietTime(deps.clock.now(), deps.policy.marketTimezone(market), quiet);
+}
+
+/** What holds all marketing mail of the Market back now; null when it may go. */
+export async function marketingMailHold(
+  deps: Pick<MarketingLimitDependencies, 'policy' | 'clock' | 'sender'>,
+  context: CallContext,
+): Promise<MarketingMailHold | null> {
+  if (isMarketingQuiet(deps, context)) return 'quiet-hours';
+  return (await deps.sender.isIdentified(context.market)) ? null : 'sender-unconfigured';
+}
+
+/**
+ * Takes one of the customer's two mails a week, before the send. Answers the instant it is kept
+ * under, or null when the week is full. Two jobs that mail the same customer at once never both
+ * get the last one: each write names the version it read, and a lost race reads again.
+ */
+export async function takeMarketingMailSlot(
+  deps: MarketingLimitDependencies,
+  { market }: CallContext,
+  accountId: Id<'Account'>,
+): Promise<Temporal.Instant | null> {
+  const now = Temporal.Instant.fromEpochMilliseconds(deps.clock.now().epochMilliseconds);
+  const taken = await deps.unitOfWork.run<Temporal.Instant | null | 'lost', never>(
+    market,
+    async () => {
+      for (let attempt = 0; attempt < MAX_SLOT_TRIES; attempt += 1) {
+        const stored = await deps.slots.find(market, accountId);
+        const next = withOneMore(stored, now);
+        if (next === null) return ok(null);
+        const won =
+          stored === null
+            ? await deps.slots.insert(market, accountId, next)
+            : await deps.slots.replace(market, accountId, stored.version, next);
+        if (won) return ok(next.latest);
+      }
+      return ok('lost');
+    },
+  );
+  if (!taken.ok || taken.value === 'lost') {
+    throw new Error('marketing-mail: the weekly slot could not be taken');
+  }
+  return taken.value;
+}
+
+/**
+ * Gives a slot back after a send that surely did not leave. Best effort: a failure costs the
+ * customer one mail of the week at most, so it is logged and never hides the send's own error.
+ */
+export async function giveMarketingMailSlotBack(
+  deps: MarketingLimitDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  at: Temporal.Instant,
+): Promise<void> {
+  const { market } = context;
+  try {
+    await deps.unitOfWork.run(market, async () => {
+      for (let attempt = 0; attempt < MAX_SLOT_TRIES; attempt += 1) {
+        const stored = await deps.slots.find(market, accountId);
+        if (stored === null) return ok(undefined);
+        const next = withoutOne(stored, at);
+        const won =
+          next === null
+            ? await deps.slots.remove(market, accountId, stored.version)
+            : await deps.slots.replace(market, accountId, stored.version, next);
+        if (won) return ok(undefined);
+      }
+      return ok(undefined);
+    });
+  } catch (error) {
+    logger.warn({
+      msg: 'notifications.marketing-mail-slot.give-back-failed',
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+      cause: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}

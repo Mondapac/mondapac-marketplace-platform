@@ -2,15 +2,23 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { ReferredCustomer } from '../contracts/promotions-referral.facade';
 import type { ReferralRecord } from '../domain/credit';
-import type { PromotionRecord } from '../domain/promotion';
+import type { ReferralRules } from '../domain/promotion';
+import {
+  cappedReward,
+  rewardValue,
+  type ReferralCouponReward,
+  type ReferralReward,
+} from '../domain/referral-terms';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
+import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { minFirstOrderOf, payFor, readProgram } from './referral-reward';
 
 // The customer's side of refer a friend (promotions phase 3): a customer reads their own referral
-// code, and a new customer applies someone else's. The code is derived from the pepper and the
-// account (never stored; only its hash is) and shown again whenever the customer asks. Both
-// routes are the customer's own: the account is the session's, never an input.
+// code, and a new customer applies someone else's; what a program gives is told before that. The
+// code is derived from the pepper and the account (never stored; only its hash is) and shown again
+// whenever the customer asks. The account is always the session's, never an input.
 
 interface Customer {
   readonly accountId: Id<'Account'>;
@@ -25,36 +33,120 @@ function customerOf(context: CallContext): Customer | null {
 const subjectOf = (context: CallContext, accountId: Id<'Account'>): string =>
   `${context.market.marketId}|${accountId}`;
 
-/** The live program a new referral is bound to: the first live REFERRAL promotion by id. */
-function programOf(
-  live: readonly PromotionRecord[],
-  currency: string,
-):
-  | (PromotionRecord & { readonly reward: { readonly kind: 'FIXED'; readonly amount: bigint } })
-  | null {
+/** The program a new referral is made under. */
+interface Offer {
+  readonly promotionId: Id<'Promotion'>;
+  /** Null for a program without published versions. */
+  readonly termsId: Id<'ReferralTerms'> | null;
+  readonly currency: string;
+  readonly referrer: ReferralReward;
+  readonly referee: ReferralReward;
+  readonly minFirstOrderMinor: bigint;
+  readonly maxRewarded: number;
+  readonly qualifyWithinDays: number;
+  /**
+   * Nothing is really given: the program is being tried, or the Market has no tax ruling for the
+   * platform's money (any more). Never offered to anybody.
+   */
+  readonly testMode: boolean;
+}
+
+/**
+ * The program new invites are taken for: the newest published version while it is on. A Market that
+ * never published one falls back to its first live REFERRAL promotion by id. Inside a unit.
+ */
+async function offerOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  rules: ReferralRules,
+  now: Temporal.Instant,
+): Promise<Offer | null> {
+  const newest = await deps.referralTerms.latest(context.market);
+  const unruled = !settings.rules.gstRulingConfirmed;
+  if (newest !== null) {
+    if (!newest.enabled || newest.currency !== settings.currency) return null;
+    return {
+      promotionId: newest.promotionId,
+      termsId: newest.id,
+      currency: newest.currency,
+      referrer: cappedReward(newest.referrer, rules.maxRewardMinor),
+      referee: cappedReward(newest.referee, rules.maxRewardMinor),
+      minFirstOrderMinor: newest.minFirstOrderMinor,
+      maxRewarded: Math.min(newest.maxRewardedPerReferrer, rules.maxRewardedPerReferrer),
+      qualifyWithinDays: newest.qualifyWithinDays,
+      testMode: newest.testMode || unruled,
+    };
+  }
+  const live = await deps.promotions.listLiveOfTypes(context.market, now, ['REFERRAL']);
   for (const promotion of live) {
     if (
-      promotion.type === 'REFERRAL' &&
-      promotion.currency === currency &&
+      promotion.currency === settings.currency &&
       promotion.reward.kind === 'FIXED' &&
       promotion.refereeRewardMinor !== null
     ) {
-      return promotion as never;
+      return {
+        promotionId: promotion.id,
+        termsId: null,
+        currency: promotion.currency,
+        referrer: { creditMinor: promotion.reward.amount, coupon: null },
+        referee: { creditMinor: promotion.refereeRewardMinor, coupon: null },
+        minFirstOrderMinor: promotion.minSpendMinor ?? 0n,
+        maxRewarded: promotion.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
+        qualifyWithinDays: rules.qualifyWithinDays,
+        testMode: promotion.testMode || unruled,
+      };
     }
   }
   return null;
 }
 
+/** A reward as a buyer is told of it: with what a coupon asks of an order. */
+export interface OfferedReward {
+  readonly creditMinor: bigint | null;
+  readonly coupon:
+    | (Pick<ReferralCouponReward, 'amountMinor' | 'days'> & {
+        /** The least an order needs for the coupon; null: any order. */
+        readonly minSpendMinor: bigint | null;
+      })
+    | null;
+}
+
+/** Inside a unit. */
+async function offeredReward(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  { creditMinor, coupon }: ReferralReward,
+): Promise<OfferedReward> {
+  if (coupon === null) return { creditMinor, coupon: null };
+  const { amountMinor, days, promotionId } = coupon;
+  const promotion = await deps.promotions.find(context.market, promotionId);
+  return {
+    creditMinor,
+    coupon: { amountMinor, days, minSpendMinor: promotion?.minSpendMinor ?? null },
+  };
+}
+
 export interface MyReferralView {
   readonly code: string;
-  /** What the program pays, minor units of `currency`. */
+  /** What each side gets in all, minor units of `currency`: the store credit and the coupon. */
   readonly referrerRewardMinor: bigint;
   readonly refereeRewardMinor: bigint;
+  readonly referrer: OfferedReward;
+  readonly referee: OfferedReward;
   readonly currency: string;
+  /** The least the friend's first order must keep, in goods; 0: any order. */
+  readonly minFirstOrderMinor: bigint;
+  /** The days after joining in which that order must be delivered. */
+  readonly qualifyWithinDays: number;
+  /** Nothing is really given: the program is being tried. */
+  readonly testMode: boolean;
   /** The most rewarded referrals the program allows one referrer. */
   readonly maxRewarded: number;
   readonly pending: number;
   readonly qualified: number;
+  /** What the customer really got for friends: store credit given and coupons, together. */
+  readonly earnedMinor: bigint;
 }
 
 /** The customer's own referral code with the program's terms and their counts. Created on first ask. */
@@ -68,21 +160,19 @@ export async function viewMyReferral(
   if (!switched.ok) return switched;
   const rules = switched.value.rules.referral ?? null;
   if (rules === null) return err({ code: 'promotions.not-found' });
-  if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
   const now = deps.clock.now();
-  const code = deps.codeCrypto.referralCode(
-    subjectOf(context, customer.accountId),
-    rules.alphabet,
-    rules.codeLength,
-  );
-  const hash = deps.codeCrypto.referralHash(code);
 
   return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
-    const program = programOf(
-      await deps.promotions.listLiveOfTypes(context.market, now, ['REFERRAL']),
-      switched.value.currency,
-    );
+    const program = await offerOf(deps, context, switched.value, rules, now);
+    // Before the code: a Market without a program needs no key for codes.
     if (program === null) return err({ code: 'promotions.not-found' });
+    if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+    const code = deps.codeCrypto.referralCode(
+      subjectOf(context, customer.accountId),
+      rules.alphabet,
+      rules.codeLength,
+    );
+    const hash = deps.codeCrypto.referralHash(code);
     const stored = await deps.referrals.findCode(context.market, customer.accountId);
     if (stored === null) {
       const inserted = await deps.referrals.insertCode(context.market, {
@@ -105,21 +195,170 @@ export async function viewMyReferral(
       deps.referrals.countByReferrer(
         context.market,
         customer.accountId,
-        program.id,
+        program.promotionId,
         status,
         notExpiredAt,
       );
     return ok({
       code,
-      referrerRewardMinor: program.reward.amount,
-      refereeRewardMinor: program.refereeRewardMinor!,
+      referrerRewardMinor: rewardValue(program.referrer),
+      refereeRewardMinor: rewardValue(program.referee),
+      referrer: await offeredReward(deps, context, program.referrer),
+      referee: await offeredReward(deps, context, program.referee),
       currency: program.currency,
-      maxRewarded: program.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
+      minFirstOrderMinor: program.minFirstOrderMinor,
+      qualifyWithinDays: program.qualifyWithinDays,
+      testMode: program.testMode,
+      maxRewarded: program.maxRewarded,
       // A referral a person looks at still shows as pending: the buyer is not told of the check.
       pending: (await mine('PENDING', now)) + (await mine('HELD')),
       qualified: await mine('QUALIFIED'),
+      earnedMinor:
+        (await deps.credits.referrerCreditTotal(
+          context.market,
+          program.promotionId,
+          customer.accountId,
+        )) + (await deps.coupons.referrerCouponTotal(context.market, customer.accountId)),
     });
   });
+}
+
+/** What a friend's invite gives a new customer, for the page an invite link opens. */
+export interface ReferralOfferView {
+  readonly refereeRewardMinor: bigint;
+  readonly referee: OfferedReward;
+  readonly currency: string;
+  readonly minFirstOrderMinor: bigint;
+  readonly qualifyWithinDays: number;
+}
+
+/**
+ * The live program as a visitor may be told of it. Says nothing of any code: whether one exists is
+ * answered to nobody. A program that gives nothing yet (test mode) is `not-found`, like none.
+ */
+export async function viewReferralOffer(
+  deps: PromotionsDependencies,
+  context: CallContext,
+): Promise<Result<ReferralOfferView, PromotionsFailure>> {
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const rules = switched.value.rules.referral ?? null;
+  if (rules === null) return err({ code: 'promotions.not-found' });
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<ReferralOfferView, PromotionsFailure>(
+    context.market,
+    async () => {
+      const program = await offerOf(deps, context, switched.value, rules, now);
+      if (program === null || program.testMode) return err({ code: 'promotions.not-found' });
+      if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+      return ok({
+        refereeRewardMinor: rewardValue(program.referee),
+        referee: await offeredReward(deps, context, program.referee),
+        currency: program.currency,
+        minFirstOrderMinor: program.minFirstOrderMinor,
+        qualifyWithinDays: program.qualifyWithinDays,
+      });
+    },
+    { readOnly: true },
+  );
+}
+
+/**
+ * How a customer's own invite stands. `waiting` also while a person looks at it, and `ended` for
+ * whatever reason: the customer is never told of the check or of what it found.
+ */
+export type ReceivedInviteState = 'waiting' | 'rewarded' | 'ended';
+
+export interface ReceivedInviteView {
+  /**
+   * The customer may still try a friend's code: a program is on, they have not ordered and nobody
+   * brought them yet. Applying it checks more and has the last word.
+   */
+  readonly canJoin: boolean;
+  /** The invite the customer joined by, under its own terms; null for none, or one in test mode. */
+  readonly invite: {
+    readonly state: ReceivedInviteState;
+    readonly refereeRewardMinor: bigint;
+    readonly referee: OfferedReward;
+    readonly currency: string;
+    readonly minFirstOrderMinor: bigint;
+    /**
+     * The instant by which the order must be delivered; null once there is no order left to place.
+     * A past one beside `waiting`, or one to come beside `ended`, would tell of a check.
+     */
+    readonly expiresAt: Temporal.Instant | null;
+  } | null;
+}
+
+const stateOf = (referral: ReferralRecord, now: Temporal.Instant): ReceivedInviteState => {
+  if (referral.status === 'QUALIFIED') return 'rewarded';
+  if (referral.status === 'HELD') return 'waiting';
+  // A PENDING one past its window is only waiting to be marked EXPIRED.
+  return referral.status === 'PENDING' &&
+    referral.expiresAt.epochMilliseconds > now.epochMilliseconds
+    ? 'waiting'
+    : 'ended';
+};
+
+/** The invite the signed-in customer came by, also after the program was switched off. */
+export async function viewReceivedInvite(
+  deps: PromotionsDependencies,
+  context: CallContext,
+): Promise<Result<ReceivedInviteView, PromotionsFailure>> {
+  const customer = customerOf(context);
+  if (customer === null) return err({ code: 'access.denied' });
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const settings = switched.value;
+  const rules = settings.rules.referral ?? null;
+  if (rules === null) return ok({ canJoin: false, invite: null });
+  const now = deps.clock.now();
+
+  type Read = { readonly joined: boolean; readonly live: boolean } & Pick<
+    ReceivedInviteView,
+    'invite'
+  >;
+  const read = await deps.unitOfWork.run<Read, PromotionsFailure>(
+    context.market,
+    async () => {
+      const referral = await deps.referrals.findByReferee(context.market, customer.accountId);
+      if (referral === null) {
+        const offer = await offerOf(deps, context, settings, rules, now);
+        const live = offer !== null && !offer.testMode && deps.codeCrypto.available;
+        return ok({ joined: false, live, invite: null });
+      }
+      const program = await readProgram(deps, context, referral, false);
+      const pay = program === null ? null : payFor(program, settings, { testOrder: false }, now);
+      if (program === null || pay?.mode !== 'REAL') {
+        return ok({ joined: true, live: false, invite: null });
+      }
+      const state = stateOf(referral, now);
+      const isOpen =
+        state === 'waiting' && referral.expiresAt.epochMilliseconds > now.epochMilliseconds;
+      return ok({
+        joined: true,
+        live: false,
+        invite: {
+          state,
+          refereeRewardMinor: rewardValue(pay.referee),
+          referee: await offeredReward(deps, context, pay.referee),
+          currency: settings.currency,
+          minFirstOrderMinor: minFirstOrderOf(program),
+          expiresAt: isOpen ? referral.expiresAt : null,
+        },
+      });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const { joined, live, invite } = read.value;
+  if (joined || !live) return ok({ canJoin: false, invite });
+  // Asked of the owners outside the unit; what cannot be read offers nothing.
+  const history = await deps.orderHistory.lastOrderAt(context, customer.accountId);
+  if (!history.known || history.value !== null) return ok({ canJoin: false, invite });
+  const source = await deps.accountSources.ownSource(context);
+  const canJoin = source.ok && (source.value === null || source.value.kind === 'FRIEND');
+  return ok({ canJoin, invite });
 }
 
 /** What a referral says about who brought the buyer. */
@@ -138,9 +377,11 @@ export interface AppliedReferral {
 /**
  * A new customer applies a referrer's code. It is refused (one answer, `referral-not-eligible`)
  * for the customer's own code, for a customer who has ordered before or whose history cannot be
- * read, and for a customer referred already or brought by a shop's invite (its one source,
- * ADR-0065; claimed from marketing before the referral is written); an unknown or malformed code, and a Market with no
- * live program, are `not-found`, so a refusal does not say which codes exist.
+ * read, for the code of a customer who has all the rewarded friends the program allows (the friend
+ * would order for a reward nobody gets), and for a customer referred already or brought by a
+ * shop's invite (its one source, ADR-0065; claimed from marketing before the referral is written);
+ * an unknown or malformed code, and a Market with no live program, are `not-found`, so a refusal
+ * does not say which codes exist.
  */
 export async function applyReferralCode(
   deps: PromotionsDependencies,
@@ -186,20 +427,14 @@ export async function applyReferralCode(
 
   const now = deps.clock.now();
   const check = async (): Promise<
-    Result<
-      { readonly program: PromotionRecord; readonly referrer: Id<'Account'> },
-      PromotionsFailure
-    >
+    Result<{ readonly program: Offer; readonly referrer: Id<'Account'> }, PromotionsFailure>
   > => {
     // The eligibility checks come before any look at the code, so a customer who may not apply
     // cannot use this route to learn which codes exist.
     if ((await deps.referrals.findByReferee(context.market, customer.accountId)) !== null) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
-    const program = programOf(
-      await deps.promotions.listLiveOfTypes(context.market, now, ['REFERRAL']),
-      switched.value.currency,
-    );
+    const program = await offerOf(deps, context, switched.value, rules, now);
     if (program === null) return err({ code: 'promotions.not-found' });
     const owner = await deps.referrals.findCodeByHash(context.market, hash);
     if (held !== null && owner?.accountId !== held.accountId) {
@@ -207,6 +442,15 @@ export async function applyReferralCode(
     }
     if (owner === null) return err({ code: 'promotions.not-found' });
     if (owner.accountId === customer.accountId) {
+      return err({ code: 'promotions.referral-not-eligible' });
+    }
+    const rewarded = await deps.referrals.countByReferrer(
+      context.market,
+      owner.accountId,
+      program.promotionId,
+      'QUALIFIED',
+    );
+    if (rewarded >= program.maxRewarded) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
     return ok({ program, referrer: owner.accountId });
@@ -233,10 +477,11 @@ export async function applyReferralCode(
     const checked = await check();
     if (!checked.ok) return checked;
     const { program } = checked.value;
-    const expiresAt = now.add({ hours: rules.qualifyWithinDays * 24 });
+    const expiresAt = now.add({ hours: program.qualifyWithinDays * 24 });
     const record: ReferralRecord = {
       id: deps.ids.next<'Referral'>(),
-      promotionId: program.id,
+      promotionId: program.promotionId,
+      termsId: program.termsId,
       referrerAccountId: referrer,
       refereeAccountId: customer.accountId,
       status: 'PENDING',
@@ -246,6 +491,10 @@ export async function applyReferralCode(
       createdAt: now,
       expiresAt,
       decidedAt: null,
+      decidedBy: null,
+      costMinor: null,
+      releaseRequest: null,
+      lastCheck: null,
       qualifyingOrderId: null,
       qualifyingSellerOrderId: null,
     };

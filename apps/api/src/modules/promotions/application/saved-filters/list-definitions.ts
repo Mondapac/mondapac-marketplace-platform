@@ -8,6 +8,8 @@ import {
   PROMOTIONS_OWN_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,
+  PROMOTIONS_REFERRAL_DECIDE,
+  PROMOTIONS_REFERRAL_VIEW,
 } from '../../contracts/permissions';
 import {
   COUPON_FILTER_KEYS,
@@ -21,6 +23,12 @@ import {
   REVIEW_LIST_VIEWS,
   readReviewSelector,
 } from '../review-list-flow';
+import {
+  REFERRAL_FILTER_KEYS,
+  REFERRAL_LIST_SORTS,
+  REFERRAL_LIST_VIEWS,
+  readReferralSelector,
+} from '../referral-list-flow';
 import {
   OWN_PROMOTION_FILTER_KEYS,
   OWN_PROMOTION_VIEWS,
@@ -119,6 +127,32 @@ const COUPONS: ListDefinition = {
   }),
 };
 
+/** The buyer referrals (marketing plan PR 3.3). A customer in a saved filter is an id only. */
+const REFERRALS: ListDefinition = {
+  listKey: 'admin.promotions.referrals',
+  population: 'admin',
+  viewKey: PROMOTIONS_REFERRAL_VIEW.key,
+  shareKey: PROMOTIONS_REFERRAL_DECIDE.key,
+  parsePayload: savedListPayloadParser({
+    views: REFERRAL_LIST_VIEWS,
+    filterKeys: REFERRAL_FILTER_KEYS,
+    sorts: REFERRAL_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readReferralSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          reason: selector.reasons.length === 0 ? null : selector.reasons.join(','),
+          refusal: selector.refusals.length === 0 ? null : selector.refusals.join(','),
+          customer: selector.customerAccountId,
+        }),
+      };
+    },
+  }),
+};
+
 // The seller's own list (marketing plan PR 0.6). One set of filters per store: a member who may
 // manage the store's promotions may share one with the store.
 const OWN_PROMOTIONS: ListDefinition = {
@@ -150,5 +184,6 @@ export const PROMOTIONS_LISTS: readonly ListDefinition[] = [
   PROMOTIONS,
   PROMOTION_REVIEWS,
   COUPONS,
+  REFERRALS,
   OWN_PROMOTIONS,
 ];

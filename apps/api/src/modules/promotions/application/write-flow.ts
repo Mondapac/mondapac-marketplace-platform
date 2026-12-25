@@ -183,6 +183,10 @@ export async function createPromotion(
 
   const parsed = parseDraft(input);
   if (!parsed.ok) return err(invalid(parsed.error));
+  // The buyer referral reward has its own terms, cost check and versions (referral-program-flow).
+  if (parsed.value.type === 'REFERRAL') {
+    return err(invalid([{ path: 'type', code: 'not-allowed' }]));
+  }
   const draft = withMarketDefaults(parsed.value, settings.rules);
   const issues = checkDraft(draft, caller.owner, settings.rules);
   if (issues.length > 0) return err(invalid(issues));
@@ -343,7 +347,9 @@ export async function editPromotion(
     if (caller.owner.kind === 'platform' && before.ownerSellerId !== null) {
       return err({ code: 'promotions.not-editable' });
     }
-    if (before.status === 'REJECTED') return err({ code: 'promotions.not-editable' });
+    if (before.status === 'REJECTED' || before.type === 'REFERRAL') {
+      return err({ code: 'promotions.not-editable' });
+    }
     if (expected !== null && Temporal.Instant.compare(expected, before.updatedAt) !== 0) {
       return err({ code: 'promotions.invalid-state' });
     }
@@ -469,6 +475,13 @@ export async function changePause(
     if (caller.owner.kind === 'seller' && before.ownerSellerId !== caller.owner.sellerId) {
       return err({ code: 'promotions.not-found' });
     }
+    // The referral reward is switched on its own page; a promotion older than that can be stopped here.
+    if (
+      before.type === 'REFERRAL' &&
+      (!pause || (await deps.referralTerms.latest(context.market))?.promotionId === before.id)
+    ) {
+      return err({ code: 'promotions.not-editable' });
+    }
     if (pause) {
       if (before.status === 'PAUSED') return ok(before);
       if (before.status !== 'ACTIVE') return err({ code: 'promotions.invalid-state' });
@@ -538,7 +551,11 @@ export async function setBudget(
     const before = lock.value;
     if (before === null) return err({ code: 'promotions.not-found' });
     // A seller-funded promotion's budget is the seller's own to set.
-    if (before.ownerSellerId !== null || before.status === 'REJECTED') {
+    if (
+      before.ownerSellerId !== null ||
+      before.status === 'REJECTED' ||
+      before.type === 'REFERRAL'
+    ) {
       return err({ code: 'promotions.not-editable' });
     }
     if (before.budgetMinor === budget.value) return ok(before);

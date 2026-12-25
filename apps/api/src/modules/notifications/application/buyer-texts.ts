@@ -10,25 +10,42 @@ export interface BuyerTextDependencies {
   readonly policy: NotificationsPolicy;
 }
 
+/** A language a buyer chose, with its Reviewed texts. */
+export interface BuyerLanguage {
+  readonly language: string;
+  readonly messages: Readonly<Record<string, string>>;
+}
+
 /**
- * The Reviewed texts of the language the customer kept on the profile, read at send time, or
- * `undefined` when the mail goes out in English: no language chosen, the Market's default language,
- * a language that is not Published, an address book that cannot be read. Never an error: a text
+ * The language the customer kept on the profile, read at send time, or `undefined` when the mail
+ * goes out in English: no language chosen, the Market's default language, a language that is not
+ * Published, an address book that cannot be read. Never an error: a text
  * that is missing or unreadable only ever means the English of the code (ADR-0057 decision 6), and
  * a lost mail is worse than an English one. Seller and admin mails never ask (English only).
  */
-export async function buyerTexts(
+export async function buyerLanguage(
   deps: BuyerTextDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
-): Promise<Readonly<Record<string, string>> | undefined> {
+): Promise<BuyerLanguage | undefined> {
   try {
     const chosen = await deps.identity.customerLanguageOf(context, accountId);
     if (!chosen.ok || chosen.value === null) return undefined;
     if (chosen.value === deps.policy.defaultLocale(context.market)) return undefined;
     const catalogue = await deps.languages.translationCatalogue(context, chosen.value);
-    return catalogue === null ? undefined : catalogue.messages;
+    return catalogue === null
+      ? undefined
+      : { language: chosen.value, messages: catalogue.messages };
   } catch {
     return undefined;
   }
+}
+
+/** The Reviewed texts of {@link buyerLanguage}, for a mail that is written from them alone. */
+export async function buyerTexts(
+  deps: BuyerTextDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<Readonly<Record<string, string>> | undefined> {
+  return (await buyerLanguage(deps, context, accountId))?.messages;
 }

@@ -6,10 +6,12 @@ import type { CartReminderFacade, IdleCart } from '../../../cart';
 import { renderTemplate, type TemplateId } from '../../domain/message-templates';
 import { buyerTexts } from '../buyer-texts';
 import {
+  noMarketingMailOutcomes,
   sendMarketingMail,
   type MarketingDependencies,
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
+import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
 import type { CartReminderRepository } from '../ports/cart-reminder.repository';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -41,11 +43,12 @@ export const MAX_CART_REMINDER_PURGE_BATCHES = 10;
 export interface CartReminderDependencies extends MarketingDependencies {
   readonly carts: CartReminderFacade;
   readonly reminders: CartReminderRepository;
-  readonly clock: Clock;
 }
 
 export interface SendCartRemindersOutput {
   readonly mode: 'off' | 'test' | 'live';
+  /** What kept all marketing mail back in this run (or from some point on); null when nothing did. */
+  readonly held: MarketingMailHold | null;
   readonly outcomes: Readonly<Record<MarketingMailOutcome, number>>;
   readonly purged: number;
 }
@@ -88,13 +91,7 @@ export class SendCartReminders extends UseCase<
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const { market } = context;
     const { carts, reminders, unitOfWork, policy, clock } = this.deps;
-    const outcomes: Record<MarketingMailOutcome, number> = {
-      sent: 0,
-      'no-consent': 0,
-      'no-address': 0,
-      'unsubscribe-unconfigured': 0,
-      'contact-unconfigured': 0,
-    };
+    const outcomes: Record<MarketingMailOutcome, number> = noMarketingMailOutcomes();
     const settings = policy.cartReminders(market);
     const mode = settings?.mode ?? 'off';
     const now = clock.now();
@@ -103,7 +100,11 @@ export class SendCartReminders extends UseCase<
     // `test` reads only the test accounts' carts; with none listed it reads nothing.
     const accountIds =
       mode === 'test' ? (settings?.testAccountIds ?? []).map((id) => id as Id<'Account'>) : null;
-    if (settings !== null && mode !== 'off' && (accountIds === null || accountIds.length > 0)) {
+    const sends =
+      settings !== null && mode !== 'off' && (accountIds === null || accountIds.length > 0);
+    // Asked before any stage is taken: a stage held back now is still due when mail may go again.
+    let held = sends ? await marketingMailHold(this.deps, context) : null;
+    if (sends && held === null) {
       // The first failure ends the run: a systemic one (legal, identity or the transport down)
       // must not take, and so lose, every stage due in this run.
       run: for (const stage of CART_REMINDER_STAGES) {
@@ -122,12 +123,19 @@ export class SendCartReminders extends UseCase<
             break run;
           }
           for (const cart of idle.value) {
+            held = await marketingMailHold(this.deps, context);
+            if (held !== null) break run;
             const outcome = await this.remind(context, stage, cart, settings.cartPage, now);
             if (outcome === 'failed') {
               failed = true;
               break run;
             }
             if (outcome !== 'taken-before') outcomes[outcome] += 1;
+            // The hold began between the check above and the send: only this stage is used up.
+            if (outcome === 'quiet-hours' || outcome === 'sender-unconfigured') {
+              held = outcome;
+              break run;
+            }
           }
           if (idle.value.length < CART_REMINDER_PAGE_SIZE) break;
           after = idle.value[idle.value.length - 1]!;
@@ -154,7 +162,7 @@ export class SendCartReminders extends UseCase<
       failed = true;
     }
     if (failed) return err({ code: 'notifications.cart-reminders-failed' });
-    return ok({ mode, outcomes, purged });
+    return ok({ mode, held, outcomes, purged });
   }
 
   /** Takes one stage of one cart change, then sends it. No address or id leaves in an error. */

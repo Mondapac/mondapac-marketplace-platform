@@ -1140,6 +1140,14 @@
     }
   },
   {
+    "type": "ordering.automatic-cancels-held.v1",
+    "aggregateType": "automatic-cancels-hold",
+    "fields": {
+      "sellerId": "id",
+      "cause": "enumOf(store-hours|acceptance-rules)"
+    }
+  },
+  {
     "type": "ordering.order-paid.v1",
     "aggregateType": "order",
     "fields": {
@@ -1341,6 +1349,14 @@
       "orderId": "optional(id)",
       "kind": "enumOf(cashback|referrer-reward|referee-reward)",
       "change": "enumOf(reserved|amount-fixed|granted|failed|clawed-back)"
+    }
+  },
+  {
+    "type": "promotions.referral-check-requested.v1",
+    "aggregateType": "promotion-referral-check",
+    "fields": {
+      "requestId": "id",
+      "referralId": "id"
     }
   },
   {

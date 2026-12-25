@@ -23,7 +23,12 @@ import {
 } from '../draft/draft-support';
 import type { DraftValidationFailed } from '../draft/draft-view';
 import { guarded } from '../store-settings/order-alerts';
-import type { StoreHoursFailure, StoreHoursReadDependencies } from '../store-settings/store-hours';
+import {
+  switchedOff,
+  type StoreHoursFailure,
+  type StoreHoursReadDependencies,
+  type StoreHoursSwitchedOff,
+} from '../store-settings/store-hours';
 import {
   readStoreNow,
   storeMarketRules,
@@ -42,6 +47,7 @@ export type StoreStatusSetInput = {
 
 export type StoreStatusSetFailure =
   | StoreHoursFailure
+  | StoreHoursSwitchedOff
   | AccessUnavailable
   | DraftValidationFailed
   | RequestThrottled
@@ -59,6 +65,7 @@ export interface StoreStatusChangeDependencies
  * two never run together. At the latest it ends at the store's first opening on a later local date
  * and within the Market's limit. Rule `permissions [sellers.store-status.manage]`, approved sellers
  * only. No version is named: a member who pauses means it, whatever another member set before.
+ * Refused while the Market's switch is off.
  */
 export class StoreStatusSetShort extends UseCase<
   StoreStatusSetInput,
@@ -91,6 +98,7 @@ export class StoreStatusSetShort extends UseCase<
       if (!reserved.ok) return reserved;
       const rules = await storeMarketRules(this.deps, context);
       if (rules === null) return err({ code: 'sellers.unavailable' as const });
+      if (!rules.market.enabled) return switchedOff;
       const refused = (fields: readonly HoursProblem[]) =>
         err({ code: 'validation.failed' as const, fields });
       const { busyStepsMinutes } = rules.limits;
