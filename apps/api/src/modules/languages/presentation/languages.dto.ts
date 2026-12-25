@@ -8,6 +8,7 @@ import type {
 } from '../application/use-cases/view-market-languages.use-case';
 import type { MarketLanguageHistoryEntry } from '../application/use-cases/view-language-history.use-case';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from '../domain/market-language';
+import { LANGUAGE_SURFACES } from '../domain/surfaces';
 
 const iso = (instant: Temporal.Instant | null): string | null =>
   instant === null ? null : instant.toString();
@@ -53,6 +54,7 @@ export class LanguageHistoryEntryBody {
   @ApiProperty() id!: string;
   @ApiProperty() languageId!: string;
   @ApiProperty() language!: string;
+  @ApiProperty({ enum: LANGUAGE_SURFACES }) surface!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ type: String, nullable: true, enum: LANGUAGE_STATES }) fromState!: string | null;
   @ApiProperty({ enum: LANGUAGE_HISTORY_STATES }) toState!: string;
@@ -103,6 +105,7 @@ export const languageHistoryBody = (
     id: entry.id,
     languageId: entry.languageId,
     language: entry.language,
+    surface: entry.surface,
     version: entry.version,
     fromState: entry.fromState,
     toState: entry.toState,

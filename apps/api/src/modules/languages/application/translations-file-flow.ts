@@ -10,7 +10,9 @@ import {
 } from '@mondapac/platform-import';
 import { KEY_PATTERN, translatorNote } from '@mondapac/translation-kit';
 import { TranslationsExported, TranslationsImported } from '../domain/audit';
+import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguage } from '../domain/supported-languages';
+import { allowsKind, allowsLanguage, type TranslatorAccess } from '../domain/translator-scope';
 import {
   hasNewClaim,
   judgeSave,
@@ -79,6 +81,11 @@ const KIND_LABEL: Readonly<Record<KeyKind, string>> = {
   admin: 'Admin panel',
   seller: 'Seller panel',
 };
+
+const whereOf = (kinds: readonly KeyKind[]): string =>
+  KEY_KINDS.every((kind) => kinds.includes(kind))
+    ? 'everywhere'
+    : kinds.map((kind) => KIND_LABEL[kind]).join(', ');
 
 const STATUS_LABEL: Readonly<Record<TranslationListStatus, string>> = {
   missing: 'Missing',
@@ -161,9 +168,11 @@ export async function listTranslationFileParts(
   context: CallContext,
 ): Promise<Result<TranslationFileParts, TranslationsFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const { kinds } = await deps.translators.accessOf(context);
+  if (kinds.length === 0) return err({ code: 'access.denied' });
   const read = await deps.unitOfWork.run<readonly TranslationFilePart[], TranslationsFailure>(
     context.market,
-    async () => ok(await deps.translations.fileParts(context.market)),
+    async () => ok(await deps.translations.fileParts(context.market, kinds)),
     { readOnly: true },
   );
   if (!read.ok) return read;
@@ -232,6 +241,13 @@ export async function exportTranslations(
   const language = languageOf(deps, context, input?.language, fields);
   const choice = choiceOf(input, fields);
   if (language === null || fields.length > 0) return err({ code: 'validation.failed', fields });
+  const access = await deps.translators.accessOf(context);
+  if (
+    !allowsLanguage(access, language.code) ||
+    (choice.kind !== null && !allowsKind(access, choice.kind))
+  ) {
+    return err({ code: 'access.denied' });
+  }
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
@@ -249,7 +265,7 @@ export async function exportTranslations(
     const [found, recorded] = await Promise.all([
       deps.translations.fileRows(context.market, {
         language: language.code,
-        kind: choice.kind,
+        kinds: choice.kind === null ? access.kinds : [choice.kind],
         area: choice.area,
         offset,
         limit: FILE_MAX_ROWS,
@@ -318,7 +334,7 @@ export async function exportTranslations(
   const { rows, tooLong, files, release } = result.value;
   const part = choice.part ?? 1;
   const holds = [
-    `Where: ${choice.kind === null ? 'everywhere' : KIND_LABEL[choice.kind]}`,
+    `Where: ${whereOf(choice.kind === null ? access.kinds : [choice.kind])}`,
     `Area: ${choice.area ?? 'all'}`,
     ...(files === 1 ? [] : [`File ${part} of ${files}`]),
   ].join(' · ');
@@ -354,7 +370,7 @@ export interface ImportTranslationsInput {
 }
 
 export type ImportRowRefusal =
-  /** The key is not an active key of this release. */
+  /** The key is not an active key of this release, or not one the account may translate. */
   | 'unknown-key'
   /** The English of the key changed after the file was made (column G no longer matches). */
   | 'english-changed'
@@ -479,10 +495,13 @@ export async function importTranslations(
   if (fields.length > 0 || language === null || typeof data !== 'string') {
     return err({ code: 'validation.failed', fields });
   }
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, language.code)) return err({ code: 'access.denied' });
   const asDraft = input.asDraft === true;
   const dryRun = input.dryRun === true;
 
   const result = await run(deps, context, adminId, language, Buffer.from(data, 'base64'), {
+    access,
     asDraft,
     dryRun,
   });
@@ -501,7 +520,11 @@ async function run(
   adminId: Id<'Account'>,
   language: SupportedLanguage,
   bytes: Uint8Array,
-  options: { readonly asDraft: boolean; readonly dryRun: boolean },
+  options: {
+    readonly access: TranslatorAccess;
+    readonly asDraft: boolean;
+    readonly dryRun: boolean;
+  },
 ): Promise<Result<TranslationImportReport, TranslationFileFailure>> {
   const { market } = context;
   // The language must be added to the Market, whatever the file holds.
@@ -546,7 +569,10 @@ async function run(
     { readOnly: true },
   );
   if (!found.ok) return found;
-  const keys = new Map(found.value.map((key) => [key.key, key]));
+  // A key outside the account's surfaces is refused like one that does not exist.
+  const keys = new Map(
+    found.value.filter((key) => allowsKind(options.access, key.kind)).map((key) => [key.key, key]),
+  );
   const seen = new Set<string>();
   const refusedRows: ImportRefusedRow[] = [];
   const counts = {
@@ -611,7 +637,7 @@ async function run(
       market,
       async () => {
         const outcomes: ChunkOutcome[] = [];
-        let changed = false;
+        const changed = new Set<LanguageSurface>();
         // One read for the unit; a text saved after it moves its version, so its row is refused.
         const texts = await deps.translations.findMany(
           market,
@@ -646,7 +672,7 @@ async function run(
             now,
           );
           if (written.ok) {
-            changed = true;
+            changed.add(surfaceOfKey(item.key.key));
             outcomes.push({ item, status: written.value.row.status, over: overOf(existing, item) });
           } else if (written.error.code === 'translations.rejected') {
             outcomes.push({ item, refusal: 'rejected', problems: written.error.problems });
@@ -654,9 +680,16 @@ async function run(
             outcomes.push({ item, refusal: 'conflict' });
           }
         }
-        // One catalogue change for the unit: a file of many texts is one new version, not many.
-        if (changed) {
-          await deps.translations.noteChange(market, language.code, now, CATALOGUE_BATCH_WINDOW_MS);
+        // One change per surface for the unit: a file of many texts is one new version, not many. In
+        // the order of a key sync, so that the two never wait for each other's rows.
+        for (const surface of [...changed].sort()) {
+          await deps.translations.noteChange(
+            market,
+            language.code,
+            surface,
+            now,
+            CATALOGUE_BATCH_WINDOW_MS,
+          );
         }
         return ok(outcomes);
       },

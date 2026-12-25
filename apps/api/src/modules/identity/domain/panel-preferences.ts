@@ -1,11 +1,5 @@
 import { err, ok, type Result } from '@mondapac/shared-kernel';
 
-/**
- * The languages a panel user may choose. Only the Market's English catalogue exists today; a
- * language is added here in the same change that adds its message catalogue.
- */
-export const PANEL_LANGUAGES = ['en'] as const;
-
 export type PanelPreferencesInvalid = {
   readonly code: 'panel-preferences.invalid';
   readonly field: 'timezone' | 'locale';
@@ -28,10 +22,18 @@ export function parseTimezone(raw: unknown): Result<string | null, PanelPreferen
   return ok(raw);
 }
 
-/** A panel language from {@link PANEL_LANGUAGES}, or null for "the Market's language". */
-export function parsePanelLanguage(raw: unknown): Result<string | null, PanelPreferencesInvalid> {
+/**
+ * A panel language, or null for "no choice" (the panel is then in English). `allowed` is what the
+ * panel offers now; `saved` is the holder's present choice, which stays valid while its language is
+ * turned off: the panel shows English meanwhile, and a change of the time zone alone keeps the choice.
+ */
+export function parsePanelLanguage(
+  raw: unknown,
+  allowed: readonly string[],
+  saved: string | null,
+): Result<string | null, PanelPreferencesInvalid> {
   if (raw === null) return ok(null);
-  if (typeof raw !== 'string' || !(PANEL_LANGUAGES as readonly string[]).includes(raw)) {
+  if (typeof raw !== 'string' || !(raw === saved || allowed.includes(raw))) {
     return err({ code: 'panel-preferences.invalid', field: 'locale' });
   }
   return ok(raw);

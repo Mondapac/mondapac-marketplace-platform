@@ -386,6 +386,7 @@ export interface RawReadStatements {
       readonly order: string;
       readonly limit: string;
       readonly offset: string;
+      readonly kinds: readonly string[];
     };
     readonly row: TranslationGroupPageRow;
   };
@@ -400,6 +401,7 @@ export interface RawReadStatements {
       readonly order: string;
       readonly limit: string;
       readonly offset: string;
+      readonly kinds: readonly string[];
     };
     readonly row: TranslationKeyPageRow;
   };
@@ -636,10 +638,10 @@ const parseOfferNumberRow = (raw: unknown): OfferNumberRow => {
 };
 
 // The Translations list. Both statements start from the same rows: every active key of the Market
-// with its translation into `$2`, or none, and an obsolete key only while it has a translation.
+// of the kinds the viewer may work on (`kinds`, a parameter number that differs) with its translation into `$2`, or none, and an obsolete key only while it has a translation.
 // `''` means a filter is not set. Text is compared and sorted with ICU collations, so the letter
 // case and the order do not depend on the database's own locale; keys are ordered by code point.
-const TRANSLATION_ROWS_CTE = `listed AS (
+const translationRowsCte = (kinds: '$11' | '$15'): string => `listed AS (
   SELECT k.key, k.kind, k.english, k.area, (k.claim_word IS NOT FALSE) AS claim,
          COALESCE(t.status, 'missing') AS status, t.text,
          COALESCE(t.sensitive, false) AS sensitive, COALESCE(t.version, 0) AS version,
@@ -647,7 +649,8 @@ const TRANSLATION_ROWS_CTE = `listed AS (
     FROM "languages"."translation_keys" k
     LEFT JOIN "languages"."translations" t
       ON t.market_id = $1 AND t.language = $2::text AND t.key = k.key
-   WHERE k.market_id = $1 AND (k.state = 'active' OR t.key IS NOT NULL)
+   WHERE k.market_id = $1 AND k.kind = ANY (${kinds}::text[])
+     AND (k.state = 'active' OR t.key IS NOT NULL)
 )`;
 
 // The order of the groups; the first key (`id`) always breaks a tie, going up.
@@ -662,7 +665,7 @@ const TRANSLATION_GROUP_ORDER = (
           CASE WHEN $12::text = 'english:desc' THEN ${alias}.english END COLLATE "en-x-icu" DESC,
           ${alias}.id COLLATE "C" ASC`;
 
-const TRANSLATION_GROUPS_SQL = `WITH ${TRANSLATION_ROWS_CTE},
+const TRANSLATION_GROUPS_SQL = `WITH ${translationRowsCte('$15')},
 groups AS (
   SELECT min(l.key COLLATE "C") AS id, array_agg(l.key ORDER BY l.key COLLATE "C") AS keys,
          array_agg(l.version ORDER BY l.key COLLATE "C") AS versions,
@@ -707,7 +710,7 @@ SELECT n.all_groups::int4 AS all_groups, n.to_translate::int4 AS to_translate,
   LEFT JOIN page p ON true
  ORDER BY ${TRANSLATION_GROUP_ORDER('p')}`;
 
-const TRANSLATION_KEY_ROWS_SQL = `WITH ${TRANSLATION_ROWS_CTE},
+const TRANSLATION_KEY_ROWS_SQL = `WITH ${translationRowsCte('$11')},
 kept AS (
   SELECT l.key, l.kind, l.english, l.status, l.text, l.sensitive, l.version, l.updated_at, l.mine
     FROM listed l
@@ -1408,6 +1411,7 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
       { name: 'order', type: 'text' },
       { name: 'limit', type: 'text' },
       { name: 'offset', type: 'text' },
+      { name: 'kinds', type: 'text[]', maxLength: 5 },
     ],
     parseRow: parseTranslationGroupPageRow,
   },
@@ -1428,6 +1432,7 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
       { name: 'order', type: 'text' },
       { name: 'limit', type: 'text' },
       { name: 'offset', type: 'text' },
+      { name: 'kinds', type: 'text[]', maxLength: 5 },
     ],
     parseRow: parseTranslationKeyPageRow,
   },

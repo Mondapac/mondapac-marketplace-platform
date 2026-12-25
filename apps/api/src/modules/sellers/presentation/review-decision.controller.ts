@@ -75,7 +75,8 @@ export class ReviewDecisionController {
       'Approves pending revision N. Refused while the register blocks it (a definite negative, ' +
       'or no current active result and no manual check recorded) and when another seller of the ' +
       'Market holds the business number, and until every review checklist item of the ' +
-      "seller's business activities is named in checklistItemIds. Needs " +
+      "seller's business activities is named in checklistItemIds. A seller that carries no " +
+      'activities gets the ones it asked for when requestedActivities names them. Needs ' +
       'identity.seller-access.approve.',
   })
   @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })

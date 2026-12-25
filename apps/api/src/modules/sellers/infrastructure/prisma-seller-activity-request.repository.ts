@@ -35,8 +35,8 @@ export class PrismaSellerActivityRequestRepository implements SellerActivityRequ
       requestedBy: next.by,
       requestedAt: new Date(next.at.epochMilliseconds),
     };
-    // The guarded client wants the Market at the top of `where`, so: update, else insert. Two first
-    // saves racing end in a unique violation, which the use case answers as unavailable.
+    // The guarded client wants the Market at the top of `where`, so: update, else insert. Of two
+    // first saves racing, the file's compare-and-set stops the second before it gets here.
     const table = this.prisma.tx(market).sellersSellerActivityRequest;
     const { count } = await table.updateMany({
       where: { marketId: market.marketId, sellerId },

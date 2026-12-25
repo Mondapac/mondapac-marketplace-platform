@@ -20,9 +20,11 @@ import {
   type ListQuerySpec,
 } from '../../../platform/list-query';
 import { supportedLanguage } from '../domain/supported-languages';
+import { allowsLanguage } from '../domain/translator-scope';
 import {
   hasNewClaim,
   KEY_KINDS,
+  SITE_KINDS,
   TRANSLATION_LIST_STATUSES,
   type KeyKind,
   type TranslationListStatus,
@@ -222,6 +224,9 @@ export async function listTranslationGroups(
   const selector = parseTranslationSelector(query);
   if (!selector.ok) return selector;
 
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, language)) return err({ code: 'access.denied' });
+  const { kinds } = access;
   const { offset, limit } = pageWindow(paged.value);
   const { counts, groups, areas } = await reading(
     deps,
@@ -232,13 +237,14 @@ export async function listTranslationGroups(
         deps.translations.listGroups(context.market, {
           language,
           viewer: adminId,
+          kinds,
           selector: selector.value,
           sort: paged.value.sort,
           direction: paged.value.direction,
           offset,
           limit,
         }),
-        deps.translations.areas(context.market, language),
+        deps.translations.areas(context.market, language, kinds),
       ]);
       return { ...page, areas };
     },
@@ -268,10 +274,14 @@ export async function countTranslationGroups(
   if (stray !== null) return listQueryInvalid(stray, 'unknown');
   const selector = parseTranslationSelector(query);
   if (!selector.ok) return selector;
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, language)) return err({ code: 'access.denied' });
+  const { kinds } = access;
   const { counts } = await reading(deps, context, 'count-translation-groups', () =>
     deps.translations.listGroups(context.market, {
       language,
       viewer: adminId,
+      kinds,
       selector: selector.value,
       sort: 'area',
       direction: 'asc',
@@ -290,12 +300,16 @@ export interface TranslatableLanguageView {
   readonly nativeName: string;
   readonly direction: 'ltr' | 'rtl';
   readonly state: 'draft' | 'published' | 'turned-off';
-  /** Whole percent of the active keys of the site, its mails and its pages that are Reviewed. */
+  /**
+   * Whole percent of the active keys that are Reviewed: of the site, its mails and its pages, or, for
+   * an account limited to some surfaces, of those surfaces.
+   */
   readonly percent: number;
 }
 
 /**
- * The languages a translator can work on: every language added to the Market except its default.
+ * The languages the asking translator can work on: every language added to the Market except its
+ * default, or those of them in the account's scope.
  * The page of a translator account (it holds the translation keys, not the language keys) reads
  * its choices here.
  */
@@ -304,6 +318,7 @@ export async function listTranslatableLanguages(
   context: CallContext,
 ): Promise<Result<readonly TranslatableLanguageView[], ListFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const access = await deps.translators.accessOf(context);
   const defaultLanguage = deps.defaults.defaultLanguage(context.market);
   const added = await deps.unitOfWork.run<
     readonly { readonly language: string; readonly state: TranslatableLanguageView['state'] }[],
@@ -312,13 +327,18 @@ export async function listTranslatableLanguages(
     readOnly: true,
   });
   if (!added.ok) throw new Error('languages.list-translatable-languages: the read failed');
-  const coverage = await viewTranslationCoverage(deps, context);
+  // A limited account sees how far its own part of a language is.
+  const coverage = await viewTranslationCoverage(
+    deps,
+    context,
+    access.languages === null ? SITE_KINDS : access.kinds,
+  );
   const percentOf = new Map(
     (coverage.ok ? coverage.value : []).map((row) => [row.language, row.percent]),
   );
   const views: TranslatableLanguageView[] = [];
   for (const row of added.value) {
-    if (row.language === defaultLanguage) continue;
+    if (row.language === defaultLanguage || !allowsLanguage(access, row.language)) continue;
     const entry = supportedLanguage(row.language);
     if (entry === null) continue;
     views.push({
@@ -414,6 +434,10 @@ export async function exportTranslationGroups(
   const columns = parseExportColumns(query['columns'], TRANSLATION_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
 
+  const access = await deps.translators.accessOf(context);
+  if (!allowsLanguage(access, language)) return err({ code: 'access.denied' });
+  const { kinds } = access;
+
   let rows: readonly TranslationGroup[];
   if (!absent(query['ids'])) {
     if (typeof query['ids'] !== 'string') return listQueryInvalid('ids', 'type');
@@ -424,7 +448,7 @@ export async function exportTranslationGroups(
     const wanted = new Set(ids);
     if (wanted.size !== ids.length) return listQueryInvalid('ids', 'duplicate');
     rows = await reading(deps, context, 'export-translation-groups', () =>
-      deps.translations.groupsByIds(context.market, { language, viewer: adminId, ids }),
+      deps.translations.groupsByIds(context.market, { language, viewer: adminId, kinds, ids }),
     );
     if (rows.length !== wanted.size) return err({ code: 'translations.key-not-found' });
   } else {
@@ -436,6 +460,7 @@ export async function exportTranslationGroups(
       deps.translations.listGroups(context.market, {
         language,
         viewer: adminId,
+        kinds,
         selector: selector.value,
         sort: paged.value.sort,
         direction: paged.value.direction,

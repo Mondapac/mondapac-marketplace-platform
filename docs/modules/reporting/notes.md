@@ -1185,6 +1185,30 @@ is not touched by the split (tested). If that answer fails, the whole section fa
 wrong rows would look right. Coupons bought with points or given for an invite will get rows of their
 own (FE-20261225-marketing-cost-coupon-sources).
 
+### Shop referrals (marketing plan PR 3.6, 2026-12-25)
+
+The cost has a last kind, `seller-referral`: commission Mondapac did not take from a shop that brought a
+shop or was brought. It is no discount, so no buyer paid less and `orders` does not count it.
+
+- Read live from the seller ledger (commission-payouts' `commissionRewardCost`), under the caller's own
+  context, for the same days and the days before. If either read fails, the whole section fails: a total
+  without it would be too low and look right.
+- Attribution as for discounts: the day the payment was confirmed. Whatever refunds gave back to the
+  rewards since is already taken off, whenever it happened, so a past period can get lower. The card does
+  not show that part apart, unlike `returned` of the discounts.
+- The amount is in the total, in Mondapac's share and in the amount of the period before.
+  It is the ledger's commission: GST on the commission is not built yet, so none is added to it.
+- `uses` are seller orders with something left of the reward; 1 to 4 are held back as for every kind. As
+  for every kind, a single held row can be worked out from the total; the same key opens the seller ledger,
+  which has the amount of each order.
+- The amounts show from five discounted orders, or, without any discounted order, from five orders with such
+  a reward. One to four discounted orders keep the whole card closed.
+- When only one to four orders of the period before had a cost, its amount is left out and the change is
+  "n/a" (also on the dashboard's highlight).
+- The ledger read holds one row per rewarded seller order in memory. Past about 50,000 in a window it has to
+  become one SQL sum.
+- The row is absent where the Market gives no rewards (the tax key) and the period has none.
+
 **`reporting.view-marketplace-coupons`** (both keys of `discount-cost`, a platform admin acting as
 themselves) builds the section `coupons`:
 

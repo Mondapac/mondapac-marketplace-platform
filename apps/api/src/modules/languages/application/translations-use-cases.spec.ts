@@ -21,6 +21,7 @@ import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-def
 import { PublicCatalogueController } from '../presentation/catalogue.controller';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryTranslations } from './testing/in-memory-translations';
+import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { ApproveTranslation } from './use-cases/approve-translation.use-case';
 import { ListTranslations } from './use-cases/list-translations.use-case';
@@ -158,6 +159,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       clock,
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
+      translators: fullTranslatorAccess,
     };
     addLanguage('fa');
     ok(await sync());

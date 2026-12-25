@@ -15,6 +15,7 @@ import { AcField, PasswordField } from '../account/fields.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerSignUpAnswer, SellerSignUpField } from '../storefront/types.ts';
 import { resendSellerEmail, signUpSeller } from './actions.ts';
+import { SellerSignUpClosed } from './seller-sign-up-closed.tsx';
 import {
   SIGN_UP_FIELDS,
   checkSignUp,
@@ -22,6 +23,7 @@ import {
   type SellerSignUpErrors,
   type SellerSignUpInput,
 } from './sign-up-rules.ts';
+import { SELL_FORM_ID } from './seller-area-check.tsx';
 
 type Banner =
   { readonly kind: 'throttled'; readonly minutes: number } | { readonly kind: 'failed' };
@@ -68,6 +70,7 @@ export function SellerSignUpCard({
   const [errors, setErrors] = useState<SellerSignUpErrors>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState<Resend>({ kind: 'idle' });
   const [pending, startTransition] = useTransition();
@@ -150,6 +153,12 @@ export function SellerSignUpCard({
         case 'throttled':
           setBanner({ kind: 'throttled', minutes: minutesOf(answer.retryAfterSeconds) });
           return;
+        case 'closed':
+          // Sign-up closed while the form was open: the closed message takes its place.
+          setClosed(true);
+          setPassword('');
+          focusNext.current = '.sg-mail h2';
+          return;
         default:
           setBanner({ kind: 'failed' });
       }
@@ -180,9 +189,16 @@ export function SellerSignUpCard({
     focusNext.current = '[name="email"]';
   };
 
+  if (closed)
+    return (
+      <div className="sg-card" id={SELL_FORM_ID} ref={card}>
+        <SellerSignUpClosed signInUrl={signInUrl} />
+      </div>
+    );
+
   if (sentTo !== null)
     return (
-      <div className="sg-card" ref={card}>
+      <div className="sg-card" id={SELL_FORM_ID} ref={card}>
         <div className="sg-mail">
           <span className="big" aria-hidden="true">
             <Icon name="mail" />
@@ -223,7 +239,7 @@ export function SellerSignUpCard({
     );
 
   return (
-    <div className="sg-card" ref={card}>
+    <div className="sg-card" id={SELL_FORM_ID} ref={card}>
       <form className="sg-form" noValidate onSubmit={onSubmit} aria-labelledby="sg-form-title">
         <h2 id="sg-form-title">{t('form.title')}</h2>
         <p className="sub">{t('form.sub')}</p>

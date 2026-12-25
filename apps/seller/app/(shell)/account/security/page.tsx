@@ -18,12 +18,16 @@ export default async function SecurityPage() {
     return <LoadError message={t('security.error.unavailable')} retryLabel={t('load.retry')} />;
   }
   const { session } = gate;
-  // Two-step verification is for an approved seller; the others finish their file first.
-  if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+  // Open while the seller waits too (ADR-0071 decision 2); a rejected seller finishes its file first.
+  if (session.sellerAccessState === 'rejected') redirect(SETUP_ROOT);
   return (
     <SellerShell session={session} activeId="account" title={t('security.title')}>
       <PageHeader title={t('security.title')} className="mb-6" />
-      <TwoStepPanel active={session.secondFactorActive} csrfToken={session.csrfToken} />
+      <TwoStepPanel
+        active={session.secondFactorActive}
+        csrfToken={session.csrfToken}
+        beforeApproval={session.sellerAccessState === 'pending'}
+      />
     </SellerShell>
   );
 }

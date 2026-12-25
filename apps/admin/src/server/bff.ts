@@ -535,6 +535,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/social-media',
     // The Business details (settings; keys settings.business-details.view / .manage).
     'settings/admin/business-details',
+    // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
+    'settings/admin/seller-sign-up',
     // The storefront Product listings tab (settings; keys settings.storefront-listing.view / .manage).
     'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
@@ -661,6 +663,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Business details (settings): every changed field with its `expectedVersion`, all or
     // nothing; protected key settings.business-details.manage.
     'settings/admin/business-details',
+    // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
+    'settings/admin/seller-sign-up',
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',

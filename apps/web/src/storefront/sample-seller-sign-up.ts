@@ -1,10 +1,12 @@
 import type { SellerSignUpSetup } from './types.ts';
 
-/** The AU Market's values (config/markets/AU.json) until the storefront reads the Market config. */
+/** What the sell page shows while the storefront is not connected to the API (sample data). */
 export const SAMPLE_SELLER_SIGN_UP: SellerSignUpSetup = {
+  open: true,
   passwordMinLength: 15,
   passwordMaxLength: 128,
   serviceArea: 'Greater Brisbane',
-  businessIdentifier: 'ABN',
+  businessIdentifier: 'abn',
+  postcodeInput: 'numeric',
   sellerSignInUrl: 'https://seller.au.mondapac.test/sign-in',
 };

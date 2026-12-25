@@ -554,6 +554,47 @@ describe('the conditions of a plan', () => {
 });
 
 describe('the seller sign-up page', () => {
+  const CLOSED = {
+    open: false,
+    passwordMinLength: 15,
+    passwordMaxLength: 128,
+    serviceArea: 'North',
+    businessIdentifier: null,
+    sellerSignInUrl: 'https://seller.example.test',
+  };
+
+  it('shows a message, not the form, while the Market takes no new sellers', async () => {
+    const { SellPage } = await import('../src/sell/sell-page.tsx');
+    const { container } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        {await SellPage({ setup: CLOSED, plansLive: true, sellerTermsLive: true })}
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByRole('heading', { name: "We're not taking new sellers right now" }),
+    ).toBeTruthy();
+    expect(container.querySelector('form')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Compare seller plans' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'How it works' })).toBeNull();
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(href('Sign in')).toBe('https://seller.example.test');
+    expect(href('Contact us')).toBe('/help/contact');
+  });
+
+  it.each([
+    ['abn', 'Your ABN, business name, address and any certificates you hold.'],
+    ['zz-corp-no', 'Your business number, business name, address and any certificates you hold.'],
+    [null, 'Your business number, business name, address and any certificates you hold.'],
+  ])('names the business number of the Market (%s)', async (businessIdentifier, line) => {
+    const { SellPage } = await import('../src/sell/sell-page.tsx');
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        {await SellPage({ setup: { ...CLOSED, open: true, businessIdentifier } })}
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
   it.each([true, false])(
     'links to the seller plans only while that page is open (%s)',
     async (live) => {
@@ -562,10 +603,11 @@ describe('the seller sign-up page', () => {
         <NextIntlClientProvider locale="en" messages={messages}>
           {await SellPage({
             setup: {
+              open: true,
               passwordMinLength: 15,
               passwordMaxLength: 128,
               serviceArea: null,
-              businessIdentifier: 'ABN',
+              businessIdentifier: 'abn',
               sellerSignInUrl: 'https://seller.example.test',
             },
             plansLive: live,

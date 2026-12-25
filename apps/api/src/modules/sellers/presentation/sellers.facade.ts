@@ -71,6 +71,8 @@ import type {
   PublishedStoreCard,
   PublishedStoreDirectoryEntry,
 } from '../domain/published-store';
+import type { DraftingEligibility } from '../domain/drafting';
+import type { DraftingEligibilityOwn } from '../application/use-cases/drafting-eligibility.use-case';
 import type { PublishedStoreRead } from '../application/use-cases/published-store-read.use-case';
 
 /** The use cases behind the facade, a pair per method. */
@@ -81,6 +83,7 @@ export interface SellersFacadeUseCases {
   readonly adminSellerNames: AdminSellerNames;
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
+  readonly draftingEligibility: DraftingEligibilityOwn;
   readonly allowedProductTypes: AllowedProductTypes;
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
@@ -179,6 +182,11 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.sellingEligibilitySystem
         : this.useCases.sellingEligibility;
     return useCase.execute(context, { sellerIds });
+  }
+
+  async draftingEligibility(context: CallContext): Promise<DraftingEligibility> {
+    const answer = await this.useCases.draftingEligibility.execute(context, {});
+    return answer.ok ? answer.value : 'closed';
   }
 
   allowedProductTypesOf(
