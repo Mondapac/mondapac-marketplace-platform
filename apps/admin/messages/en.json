@@ -492,6 +492,37 @@
           "warning": "Near limit",
           "used-up": "Used up"
         }
+      },
+      "referrals": {
+        "title": "Referrals",
+        "definition": "Rewards given and the counts follow the period. Held for a check now is as of today.",
+        "friends": {
+          "title": "Friends invited by buyers",
+          "action": "View buyer referrals",
+          "definition": "Invites: friends who joined with a buyer's invite in the period. First orders: how many of those friends have had a first order delivered by now that was large enough for the reward, so it can still grow. New buyers counts first orders paid in the period, so the two numbers differ. Rewards given is store credit given in the period and invite coupons used in its orders, to both sides. The coupons are part of Coupons in Marketing cost, so do not add them; store credit is not in Marketing cost yet.",
+          "invites": "Invites",
+          "first-orders": "First orders",
+          "of-invites": "{share} of invites",
+          "rewards": "Store credit and coupons, to both sides"
+        },
+        "shops": {
+          "title": "Shops referred by sellers",
+          "action": "View seller referrals",
+          "definition": "Joined: shops that signed up with another shop's invite in the period. Reached the goal: shops that reached the sales goal in the period, whenever they joined. A shop keeps the goal of the day it joined; the one shown is today's. Rewards given is commission Mondapac did not charge on orders paid in the period, after refunds. It is the row Shop referrals of Marketing cost, so do not add the two.",
+          "joined": "Joined",
+          "reached": "Reached the goal",
+          "goal": "{amount} in {days, plural, one {# day} other {# days}}",
+          "rewards": "Commission not charged, part of Marketing cost"
+        },
+        "rewards": {
+          "label": "Rewards given",
+          "none": "None in this period"
+        },
+        "held": {
+          "label": "Held for a check now",
+          "about": "Waiting for an admin to decide"
+        },
+        "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
       }
     }
   },
@@ -29024,7 +29055,7 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, and how coupons are used.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
@@ -29033,6 +29064,7 @@
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
+          "Referrals shows friends invited by buyers and shops referred by sellers. Each part needs access to its own page and is left out while it is off with nothing to show.",
           "A figure from fewer than 5 orders or buyers is not shown.",
           "The page needs access to both sales figures and promotions management."
         ],

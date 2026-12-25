@@ -12,6 +12,7 @@ import type { ReferralCreditsQuery } from '../application/use-cases/referral-cre
 import type { ListCodePromotions } from '../application/use-cases/list-code-promotions.use-case';
 import type { SumDiscountCost } from '../application/use-cases/sum-discount-cost.use-case';
 import type { ViewCouponFigures } from '../application/use-cases/view-coupon-figures.use-case';
+import type { ViewReferralFigures } from '../application/use-cases/view-referral-figures.use-case';
 import type {
   CreditReportWindow,
   DiscountCostRequest,
@@ -25,6 +26,7 @@ export interface MarketingReads {
   readonly running: ListRunningDiscounts;
   readonly codePromotions: ListCodePromotions;
   readonly coupons: ViewCouponFigures;
+  readonly invites: ViewReferralFigures;
   readonly reviews: CountReviewsToDecide;
   readonly budgets: CountBudgetsNearLimit;
   readonly heldReferrals: CountReferralsToReview;
@@ -97,6 +99,10 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
 
   couponFigures(context: CallContext, request: DiscountCostRequest) {
     return this.marketing.coupons.execute(context, request);
+  }
+
+  referralFigures(context: CallContext, request: DiscountCostRequest) {
+    return this.marketing.invites.execute(context, request);
   }
 
   reviewsToDecide(context: CallContext, query: WorkQueueCountQuery) {

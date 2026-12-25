@@ -184,8 +184,8 @@ export interface RunningDiscounts {
 /** A coupon ends "soon" within this many days of now, on the Market's calendar. */
 export const COUPON_ENDS_SOON_DAYS = 7;
 
-/** One use of an apology coupon by an order paid in the window that still stands. */
-export interface ApologyCouponUse {
+/** One use of a personal coupon by an order paid in the window that still stands. */
+export interface CouponOrderUse {
   readonly orderId: Id<'Order'>;
   /** The key of its discount, as in {@link OrderDiscountUse}. */
   readonly key: string;
@@ -205,7 +205,26 @@ export interface CouponFigures {
    */
   readonly now: { readonly ready: number; readonly endingSoon: number } | null;
   /** Null for a caller without `promotions.promotion.view`, the key of the coupons list. */
-  readonly apologyUses: readonly ApologyCouponUse[] | null;
+  readonly apologyUses: readonly CouponOrderUse[] | null;
+}
+
+/**
+ * How friends invited by buyers did (marketing plan PR 3.10). Counts and money only: no buyer is
+ * named. A referral or a reward in test mode never counts.
+ */
+export interface ReferralFigures {
+  /** New invites are taken now, with real rewards: not a test, and the Market has its tax ruling. */
+  readonly open: boolean;
+  /** Friends who joined by a buyer's invite in the window. */
+  readonly invites: number;
+  /** Of {@link invites}, those whose first order has been delivered by now. */
+  readonly firstOrders: number;
+  /** Store credits given in the window to either side, those on their way to the wallet included. */
+  readonly credits: { readonly count: number; readonly amount: bigint };
+  /** The uses of coupons given for an invite, whenever they were given. */
+  readonly couponUses: readonly CouponOrderUse[];
+  /** Waiting for a person now, as on the admin work queue; none while promotions are off. */
+  readonly held: number;
 }
 
 /**
@@ -308,6 +327,15 @@ export interface PromotionsReportingFacade {
     context: CallContext,
     request: DiscountCostRequest,
   ): Promise<Result<CouponFigures, DiscountCostFailure>>;
+
+  /**
+   * The invites of friends in the window, what they brought and cost, and those held now. The window
+   * and the keys as {@link discountCost}, and `promotions.referral.view`.
+   */
+  referralFigures(
+    context: CallContext,
+    request: DiscountCostRequest,
+  ): Promise<Result<ReferralFigures, DiscountCostFailure>>;
 
   /**
    * The seller promotions waiting for a review, for the admin work queue. Key

@@ -499,6 +499,18 @@ when partner codes or invites sold something. Email and push get their rows with
 Deploy: the migration of part 1 and the API first, then the panel; on a rollback the panel first, for
 the same reason as Coupons.
 
+### Referrals (marketing plan PR 3.10)
+
+The sections `friendReferrals` and `shopReferrals` (`?sections=friend-referrals,shop-referrals`): the keys
+of `discountCost` and `promotions.referral.view` or `marketing.seller-referral.view`, null without one of
+them. What they count is in reporting's notes. States: `available` and `off`.
+
+The panel: one card, the last row of the page, with a column for each half from 1024 px. A half that is off
+or has no key is absent and the other takes the width; without both there is no card. A failed half has its
+own "Try again". There is no sum of the two rewards: a held-back half could be worked out from it.
+
+Deploy: the API first, then the panel; on a rollback the panel first, for the same reason as Coupons.
+
 ### Delivery costs (delivery cost report, PR 1.4)
 
 `GET dashboard/admin/kpis` gains the section `deliveryCosts` (key `reporting.delivery-report.view`,

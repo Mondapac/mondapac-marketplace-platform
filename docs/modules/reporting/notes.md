@@ -1349,3 +1349,29 @@ invite brought.
   the period to an hour after it.
 - **Size.** Over 20,000 stored sources, later orders of invited buyers among them, the answer is `too-many-orders`; at that number the section
   takes about half a second (measured beside as many other orders), of the 1.5 seconds it has.
+
+### Referrals (marketing plan PR 3.10)
+
+The Referrals card has two halves and so two sections, each with the key of the page it opens. A viewer
+without that key gets `null` from the server for that half; one that fails leaves the other alone.
+
+**`reporting.view-marketplace-friend-referrals`** (both keys of `discount-cost` and
+`promotions.referral.view`) and **`reporting.view-marketplace-shop-referrals`** (both and
+`marketing.seller-referral.view`), a platform admin acting as themselves. The owners count
+(`promotions.referralFigures`, `marketing.shopReferralFigures`); no buyer or shop is named.
+
+- **Friends.** Invites: friends who joined in the period. First orders: how many **of those friends** have
+  a first order that qualified by now, so the share is of one group and grows later. The day a first order
+  qualified is not stored. The New buyers card counts first orders **paid** in the period: another number.
+  Referrals of a trial never count.
+- **Friends' rewards.** Store credits given in the period (waiting or granted, both sides) and invite
+  coupons used in its paid orders, those after refunds from `discount_uses` (`couponUseTotals`, shared
+  with the apologies). The coupons are part of the row Coupons of the marketing cost; the credits are in
+  no row of it yet (FE-20261225-marketing-cost-coupon-sources), and the card's hint says both.
+- **Shops.** Joined and goal reached, each by its own day; a rejected one does not count as reached, a held
+  one does. The goal shown is of the terms in force. Rewards are the row `seller-referral` of the
+  marketing cost, by the same read, so the two cannot differ.
+- **Hold-back.** Money of 1 to 4 rewards is null, the share under five invites too. Counts stay counts.
+- **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
+  held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
+- **Held** is as of now, the same rows as the queue on Needs action.

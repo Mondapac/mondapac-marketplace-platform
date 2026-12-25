@@ -106,6 +106,18 @@ async function offerOf(
   return null;
 }
 
+/** Whether new invites are taken now with real rewards. Inside a unit. */
+export async function invitesOpen(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+): Promise<boolean> {
+  const rules = settings.rules.referral ?? null;
+  if (rules === null) return false;
+  const offer = await offerOf(deps, context, settings, rules, deps.clock.now());
+  return offer !== null && !offer.testMode;
+}
+
 /** A reward as a buyer is told of it: with what a coupon asks of an order. */
 export interface OfferedReward {
   readonly creditMinor: bigint | null;

@@ -2,10 +2,10 @@
   "id": "FE-20261224-referral-credits-window-index",
   "area": "orders",
   "title": "Referral and admin credits: indexes for reporting's window reads",
-  "desc": "promotions.referral-credits-given reads the two referral kinds by (market_id, kind, source_id) and filters created_at, so each page walks every referral credit of the Market. Fine while referral rewards are few. When they grow, add a partial index on (market_id, created_at, id) for the two referral kinds. The same holds for wallet.admin-credits-given: no index of wallet.admin_credit_requests holds decided_at, so each page walks every approved request; add a partial index on (market_id, decided_at, id) for approved.",
+  "desc": "promotions.referral-credits-given reads the two referral kinds by (market_id, kind, source_id) and filters created_at, so each page walks every referral credit of the Market. Fine while referral rewards are few. When they grow, add a partial index on (market_id, created_at, id) for the two referral kinds. The same holds for wallet.admin-credits-given: no index of wallet.admin_credit_requests holds decided_at, so each page walks every approved request; add a partial index on (market_id, decided_at, id) for approved. The Referrals card (marketing 3.10) also sums these credits by created_at and counts promotions.referrals by created_at and marketing.seller_referrals by joined_at and goal_reached_at, all without an index: 30 ms each with 200,000 referrals and as many credits, 5 ms with 20,000 shop referrals.",
   "src": "Net revenue PR 1.2 (docs/modules/promotions/notes.md, docs/modules/wallet/notes.md)",
   "date": "2026-12-24",
-  "trig": "A Market passes about 50,000 referral credits, or the reconcile of Net revenue gets slow",
+  "trig": "A Market passes about 1,000,000 referrals or 50,000 referral credits, or the reconcile of Net revenue gets slow",
   "prio": "پایین",
   "status": "موکول"
 }
