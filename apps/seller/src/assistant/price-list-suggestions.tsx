@@ -97,6 +97,7 @@ export function useStagedSuggestions({
   /** Discards the set on the server (the result page's own discard). */
   readonly onDiscard: () => void;
 }): StagedSuggestions {
+  // messages: price-list, bulk-edit
   const t = useTranslations(usedFor);
   const bulk = usedFor === 'bulk-edit';
   const tAll = useTranslations();

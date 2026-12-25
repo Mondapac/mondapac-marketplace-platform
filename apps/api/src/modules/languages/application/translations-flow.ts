@@ -1,11 +1,13 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { areaOf, fingerprintOf, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
+  EMPTY_PLAN,
   judgeSave,
+  keyFacts,
   MAX_PAGE_KEYS_READ,
   MAX_PAGE_PREFIXES_READ,
   MAX_PAGE_TEXT_LENGTH,
@@ -15,6 +17,8 @@ import {
   planKeySync,
   planPageSync,
   TRANSLATION_LIST_STATUSES,
+  type KeyKind,
+  type KeySyncPlan,
   type SaveProblem,
   type TranslationListStatus,
   type TranslationStatus,
@@ -22,6 +26,8 @@ import {
 import { adminAccountId, type FieldIssue } from './languages-flow';
 import type { TranslationsDependencies } from './translations-dependencies';
 import type {
+  CatalogueKey,
+  StatusCounts,
   TranslationKeyRecord,
   TranslationRecord,
   TranslationRevision,
@@ -91,7 +97,7 @@ export interface SaveTranslationInput extends TargetInput {
 
 export interface TranslationRowView {
   readonly key: string;
-  readonly kind: 'site' | 'email' | 'page';
+  readonly kind: KeyKind;
   readonly area: string;
   readonly english: string;
   /** `missing` when no translation exists yet. */
@@ -159,6 +165,7 @@ export async function writeText(
     return err({ code: 'translations.conflict' });
   }
   const judged = judgeSave({
+    language: target.language,
     key: key.key,
     english: key.english,
     text: request.text,
@@ -166,6 +173,10 @@ export async function writeText(
     asDraft: request.asDraft,
   });
   if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+  // The checks above judged the text against this English; a sync may have moved it since.
+  if (!(await deps.translations.holdKey(context.market, key.key, key.fingerprint))) {
+    return err({ code: 'translations.conflict' });
+  }
   const version = (existing?.version ?? 0) + 1;
   const id = existing?.id ?? deps.ids.next<'Translation'>();
   const revision: TranslationRevision = {
@@ -306,6 +317,7 @@ export async function approveTranslation(
     if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
     // The checks run again: the claim lists or the English rules may have moved since the save.
     const judged = judgeSave({
+      language: target.language,
       key: key.key,
       english: key.english,
       text: existing.text,
@@ -387,8 +399,6 @@ export interface ListTranslationsInput {
   readonly pageSize?: unknown;
 }
 
-export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
-
 export interface TranslationListView {
   readonly language: string;
   readonly rows: readonly TranslationRowView[];
@@ -410,26 +420,6 @@ const emptyCounts = (): Record<TranslationListStatus, number> => ({
   changed: 0,
   obsolete: 0,
 });
-
-/** Active keys joined with the language's translations; an obsolete key appears only with its row. */
-export async function joinedRows(
-  deps: TranslationsDependencies,
-  context: CallContext,
-  language: string,
-  adminId: Id<'Account'>,
-): Promise<readonly TranslationRowView[]> {
-  const [keys, rows] = await Promise.all([
-    deps.translations.keys(context.market),
-    deps.translations.ofLanguage(context.market, language),
-  ]);
-  const byKey = new Map(rows.map((row) => [row.key, row]));
-  const out: TranslationRowView[] = [];
-  for (const key of keys) {
-    const row = byKey.get(key.key);
-    if (key.state === 'active' || row !== undefined) out.push(rowOf(key, row, adminId));
-  }
-  return out;
-}
 
 export async function listTranslations(
   deps: TranslationsDependencies,
@@ -486,44 +476,42 @@ export async function listTranslations(
   if (fields.length > 0 || entry === null) return err({ code: 'validation.failed', fields });
   if (fixedStatus !== undefined) statuses = fixedStatus;
 
-  const all = await deps.unitOfWork.run<readonly TranslationRowView[], TranslationsFailure>(
-    context.market,
-    async () => ok(await joinedRows(deps, context, entry.code, adminId)),
-    { readOnly: true },
-  );
-  if (!all.ok) return all;
-  const counts = emptyCounts();
-  for (const row of all.value) counts[row.status] += 1;
-  const needle = typeof input.search === 'string' ? input.search.trim().toLowerCase() : '';
-  const filtered = all.value.filter((row) => {
-    if (statuses !== null && !statuses.includes(row.status)) return false;
-    if (typeof input.area === 'string' && row.area !== input.area) return false;
-    if (input.mine === true && !row.mine) return false;
-    if (needle !== '') {
-      const hay = `${row.key}\n${row.english}\n${row.text ?? ''}`.toLowerCase();
-      if (!hay.includes(needle)) return false;
-    }
-    return true;
-  });
-  const sorted = filtered.slice().sort((a, b) => {
-    if (input.sort === 'updated') {
-      const at = (b.updatedAt?.epochMilliseconds ?? 0) - (a.updatedAt?.epochMilliseconds ?? 0);
-      if (at !== 0) return at;
-    }
-    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-  });
+  const search = typeof input.search === 'string' ? input.search.trim() : '';
   const size = pageSize as number;
   const current = page as number;
-  const areas = [...new Set(all.value.map((row) => row.area))].sort();
-  return ok({
-    language: entry.code,
-    rows: sorted.slice((current - 1) * size, current * size),
-    total: sorted.length,
-    page: current,
-    pageSize: size,
-    counts,
-    areas,
-  });
+  return deps.unitOfWork.run<TranslationListView, TranslationsFailure>(
+    context.market,
+    async () => {
+      const [listed, areas] = await Promise.all([
+        deps.translations.listRows(context.market, {
+          language: entry.code,
+          viewer: adminId,
+          statuses,
+          area: typeof input.area === 'string' ? input.area : null,
+          mine: input.mine === true,
+          search: search === '' ? null : search,
+          sort: input.sort === 'updated' ? 'updated' : 'key',
+          offset: Math.min((current - 1) * size, Number.MAX_SAFE_INTEGER),
+          limit: size,
+        }),
+        deps.translations.areas(context.market, entry.code),
+      ]);
+      return ok({
+        language: entry.code,
+        rows: listed.rows.map(({ updatedAtMs, ...row }) => ({
+          ...row,
+          updatedAt:
+            updatedAtMs === null ? null : Temporal.Instant.fromEpochMilliseconds(updatedAtMs),
+        })),
+        total: listed.total,
+        page: current,
+        pageSize: size,
+        counts: listed.counts,
+        areas,
+      });
+    },
+    { readOnly: true },
+  );
 }
 
 export interface LanguageCoverageView {
@@ -547,28 +535,19 @@ export async function viewTranslationCoverage(
       const added = (await deps.languages.list(context.market)).filter(
         (row) => row.language !== defaultLanguage,
       );
-      const keys = (await deps.translations.keys(context.market)).filter(
-        (k) => k.state === 'active',
-      );
-      const activeKeys = new Set(keys.map((k) => k.key));
-      const views: LanguageCoverageView[] = [];
-      for (const language of added) {
-        const rows = (await deps.translations.ofLanguage(context.market, language.language)).filter(
-          (row) => activeKeys.has(row.key) && row.status !== 'obsolete',
-        );
+      const { activeKeys, byLanguage } = await deps.translations.coverage(context.market);
+      const views = added.map(({ language }): LanguageCoverageView => {
         const counts = emptyCounts();
-        for (const row of rows) counts[row.status] += 1;
-        counts.missing = keys.length - rows.length;
-        views.push({
-          language: language.language,
-          total: keys.length,
+        for (const [status, count] of byLanguage.get(language) ?? []) counts[status] = count;
+        counts.missing = activeKeys - Object.values(counts).reduce((sum, count) => sum + count, 0);
+        return {
+          language,
+          total: activeKeys,
           counts,
           percent:
-            keys.length === 0
-              ? 0
-              : Math.min(100, Math.floor((counts.reviewed * 100) / keys.length)),
-        });
-      }
+            activeKeys === 0 ? 0 : Math.min(100, Math.floor((counts.reviewed * 100) / activeKeys)),
+        };
+      });
       return ok(views);
     },
     { readOnly: true },
@@ -586,11 +565,73 @@ export interface KeySyncReport {
 }
 
 /**
- * The release step (ADR-0057 decision 9): take the Market's sync lock, and only when the running
- * release is newer than the recorded one, bring the key catalogue to the manifest. Translations
- * whose English changed become Changed, those of a removed key Obsolete; none is deleted. A worker
- * that starts with an older release, or a second one racing, finds the newer release recorded and
- * changes nothing.
+ * Keys a sync reads per statement, and writes per unit of work. The claim check of 1,000 texts takes
+ * about a tenth of a second, so the worker is never busy for longer between two statements.
+ */
+export const SYNC_READ_KEYS = 1000;
+export const SYNC_BATCH_KEYS = 500;
+
+const NOTHING_SYNCED: KeySyncReport = {
+  outcome: 'up-to-date',
+  inserted: 0,
+  changed: 0,
+  revived: 0,
+  obsolete: 0,
+};
+
+/** The keys whose stored facts are not what the running code works out. */
+const factsToStore = (keys: readonly CatalogueKey[]) =>
+  keys.flatMap((entry) => {
+    const facts = keyFacts(entry.key, entry.english);
+    return facts.area === entry.area && facts.claimWord === entry.claimWord
+      ? []
+      : [{ key: entry.key, ...facts }];
+  });
+
+/**
+ * Every key of the Market, read in key order a page at a time, each page in its own unit; and the
+ * keys whose stored facts are out of date.
+ */
+async function wholeCatalogue(
+  deps: TranslationsDependencies,
+  context: CallContext,
+): Promise<{ readonly keys: readonly CatalogueKey[]; readonly staleFacts: readonly string[] }> {
+  const keys: CatalogueKey[] = [];
+  const staleFacts: string[] = [];
+  for (;;) {
+    const page = await deps.unitOfWork.run<readonly CatalogueKey[], never>(
+      context.market,
+      async () =>
+        ok(
+          await deps.translations.cataloguePage(
+            context.market,
+            keys.at(-1)?.key ?? null,
+            SYNC_READ_KEYS,
+          ),
+        ),
+      { readOnly: true },
+    );
+    if (!page.ok) throw new Error('languages.sync-translation-keys: the read failed');
+    keys.push(...page.value);
+    staleFacts.push(...factsToStore(page.value).map((entry) => entry.key));
+    if (page.value.length < SYNC_READ_KEYS) return { keys, staleFacts };
+  }
+}
+
+/**
+ * The release step (ADR-0057 decision 9): only when the running release is newer than the recorded
+ * one, bring the key catalogue to the manifest. Translations whose English changed become Changed,
+ * those of a removed key Obsolete; none is deleted.
+ *
+ * It works in batches, so a catalogue of any size never holds the Market's sync lock or a
+ * transaction for long. A first short unit notes the release as under way; each batch is a unit of
+ * its own that takes the lock, checks that no newer release has started or ended, reads its keys
+ * again and plans them again; the last unit records the release. So a run that stopped half way
+ * is finished by the next one (nothing is done twice), two workers of one release share the work and
+ * only the first to end reports it, and a worker of an older release changes nothing.
+ *
+ * When the release is already recorded, only the facts the list filters by are repaired (a worker
+ * of the release before may have written a key without them).
  */
 export async function syncTranslationKeys(
   deps: TranslationsDependencies,
@@ -598,49 +639,110 @@ export async function syncTranslationKeys(
 ): Promise<Result<KeySyncReport, TranslationsFailure>> {
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
   const manifest = deps.manifest.current();
-  const now = deps.clock.now();
-  const result = await deps.unitOfWork.run<KeySyncReport, TranslationsFailure>(
-    context.market,
-    async () => {
-      await deps.translations.lockKeySync(context.market);
-      const recorded = await deps.translations.recordedRelease(context.market);
-      if (recorded !== null && manifest.release <= recorded.release) {
-        return ok({ outcome: 'up-to-date', inserted: 0, changed: 0, revived: 0, obsolete: 0 });
-      }
-      const existing = await deps.translations.keys(context.market);
-      const plan = planKeySync(manifest, existing);
-      const taken = await deps.translations.applySync(
-        context.market,
-        plan,
-        { release: manifest.release, hash: manifest.hash },
-        now,
-      );
-      for (const language of taken) {
-        await deps.translations.noteChange(
-          context.market,
-          language,
-          now,
-          CATALOGUE_BATCH_WINDOW_MS,
-        );
-      }
-      return ok({
-        outcome: 'synced',
-        inserted: plan.insert.length,
-        changed: plan.changed.length,
-        revived: plan.revived.length,
-        obsolete: plan.obsolete.length,
-      });
-    },
-  );
-  if (result.ok) {
+  const { market } = context;
+
+  /** Under the lock: whether this release still has keys to sync, only facts to repair, or neither. */
+  const turn = async (): Promise<'sync' | 'facts' | 'none'> => {
+    await deps.translations.lockKeySync(market);
+    const { recorded, syncing } = await deps.translations.syncState(market);
+    if (syncing !== null && syncing > manifest.release) return 'none';
+    if (recorded === null || manifest.release > recorded.release) return 'sync';
+    return manifest.release === recorded.release ? 'facts' : 'none';
+  };
+  const report = (value: KeySyncReport): Result<KeySyncReport, never> => {
     logger.log({
       msg: 'languages.translation-keys-synced',
-      ...result.value,
-      marketId: context.market.marketId,
+      ...value,
+      marketId: market.marketId,
       correlationId: context.correlationId,
     });
+    return ok(value);
+  };
+
+  const begun = await deps.unitOfWork.run<'sync' | 'facts' | 'none', TranslationsFailure>(
+    market,
+    async () => {
+      const mode = await turn();
+      if (mode === 'sync')
+        await deps.translations.startSync(market, manifest.release, deps.clock.now());
+      return ok(mode);
+    },
+  );
+  if (!begun.ok) return begun;
+  const mode = begun.value;
+  if (mode === 'none') return report(NOTHING_SYNCED);
+
+  const { keys: existing, staleFacts } = await wholeCatalogue(deps, context);
+  const wanted = new Map(manifest.keys.map((entry) => [entry.key, entry]));
+  const planned = mode === 'sync' ? planKeySync(manifest, existing) : null;
+  const moved = new Set(
+    planned === null
+      ? []
+      : [
+          ...[...planned.insert, ...planned.changed, ...planned.revived].map((entry) => entry.key),
+          ...planned.obsolete,
+        ],
+  );
+  for (const key of staleFacts) moved.add(key);
+  const keys = [...moved].sort();
+
+  const done = { inserted: 0, changed: 0, revived: 0, obsolete: 0 };
+  for (let start = 0; start < keys.length; start += SYNC_BATCH_KEYS) {
+    const batch = keys.slice(start, start + SYNC_BATCH_KEYS);
+    const written = await deps.unitOfWork.run<KeySyncPlan | null, TranslationsFailure>(
+      market,
+      async () => {
+        if ((await turn()) !== mode) return ok(null);
+        const current = await deps.translations.catalogueKeys(market, batch);
+        const plan =
+          mode === 'sync'
+            ? planKeySync(
+                {
+                  ...manifest,
+                  keys: batch.flatMap((key) => {
+                    const entry = wanted.get(key);
+                    return entry === undefined ? [] : [entry];
+                  }),
+                },
+                current,
+              )
+            : EMPTY_PLAN;
+        // The batch's own time: a text saved while the run was under way is older than its change.
+        const now = deps.clock.now();
+        const taken = await deps.translations.applySync(market, plan, manifest.release, now);
+        // A changed or revived key got its facts with its new English.
+        const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
+        await deps.translations.storeFacts(
+          market,
+          factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
+        );
+        for (const language of taken) {
+          await deps.translations.noteChange(market, language, now, CATALOGUE_BATCH_WINDOW_MS);
+        }
+        return ok(plan);
+      },
+    );
+    if (!written.ok) return written;
+    // Another worker ended this release, or a newer one started: the rest is theirs.
+    if (written.value === null) return report(NOTHING_SYNCED);
+    done.inserted += written.value.insert.length;
+    done.changed += written.value.changed.length;
+    done.revived += written.value.revived.length;
+    done.obsolete += written.value.obsolete.length;
   }
-  return result;
+  if (mode === 'facts') return report(NOTHING_SYNCED);
+
+  const ended = await deps.unitOfWork.run<boolean, TranslationsFailure>(market, async () => {
+    if ((await turn()) !== 'sync') return ok(false);
+    await deps.translations.recordRelease(
+      market,
+      { release: manifest.release, hash: manifest.hash },
+      deps.clock.now(),
+    );
+    return ok(true);
+  });
+  if (!ended.ok) return ended;
+  return report(ended.value ? { outcome: 'synced', ...done } : NOTHING_SYNCED);
 }
 
 // ---- page texts ----------------------------------------------------------------------------

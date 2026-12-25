@@ -47,6 +47,13 @@ const TEXT_SEARCH_FUNCTIONS: ReadonlySet<string> = new Set([
   'ts_rank',
 ]);
 
+/**
+ * The aggregates a statement may use, unqualified and in one exact shape each (ADR-0030 amendment
+ * 2026-12-25, `languages`; see `checkAggregate`): `count(*)`, `min(<column>)`, `max(<column>)` and
+ * `array_agg(<column> ORDER BY ...)`. All four are pure, read-only and deterministic.
+ */
+const ALLOWED_AGGREGATES: ReadonlySet<string> = new Set(['count', 'min', 'max', 'array_agg']);
+
 /** The comparison operators a statement may use; a qualified or other operator is refused. */
 const ALLOWED_OPERATORS: ReadonlySet<string> = new Set([
   '=',
@@ -83,6 +90,9 @@ const ALLOWED_CAST_TYPES: ReadonlySet<string> = new Set([
   // A text search configuration named by a bound parameter (`search` module).
   'regconfig',
 ]);
+
+/** The collations a statement may name, unqualified: code point order and the two ICU ones in use. */
+const ALLOWED_COLLATIONS: ReadonlySet<string> = new Set(['C', 'und-x-icu', 'en-x-icu']);
 
 /** Node kinds that are refused wherever they appear (decision 4 and the function rule). */
 const REFUSED_NODES: ReadonlyMap<string, string> = new Map([
@@ -299,8 +309,50 @@ function checkCast(cast: Node, walk: Walk): void {
   }
 }
 
+/**
+ * `<alias>.<column>`, or one with a collation (`k.key COLLATE "C"`). A bare name is not enough: it may
+ * be an alias, which is the whole row.
+ */
+function isCollatedColumn(node: unknown): boolean {
+  const entry = only(node);
+  if (entry === null || !isNode(entry[1])) return false;
+  if (entry[0] === 'CollateClause') return isCollatedColumn(entry[1].arg);
+  return entry[0] === 'ColumnRef' && strings(entry[1].fields)?.length === 2;
+}
+
+/**
+ * One allowed aggregate: `count(*)`, `min` or `max` of one column, or `array_agg` of one column
+ * with an `ORDER BY` (an unordered array would not be deterministic). A `FILTER` is allowed, and its
+ * condition is checked like any other when it is visited. `DISTINCT`, a window, `VARIADIC` and
+ * `WITHIN GROUP` are refused.
+ */
+function checkAggregate(name: string, call: Node, walk: Walk): void {
+  const args = Array.isArray(call.args) ? call.args : [];
+  const ordered = Array.isArray(call.agg_order) && call.agg_order.length > 0;
+  const shaped =
+    name === 'count'
+      ? call.agg_star === true && args.length === 0 && !ordered
+      : call.agg_star !== true &&
+        args.length === 1 &&
+        isCollatedColumn(args[0]) &&
+        ordered === (name === 'array_agg');
+  if (!shaped) walk.violations.add(`aggregate-shape:${name}`);
+  if (
+    call.agg_distinct === true ||
+    call.agg_within_group === true ||
+    call.over !== undefined ||
+    call.func_variadic === true
+  ) {
+    walk.violations.add('function-not-allowed:call-form');
+  }
+}
+
 function checkFunction(call: Node, walk: Walk): void {
   const name = strings(call.funcname);
+  if (name !== null && name.length === 1 && ALLOWED_AGGREGATES.has(name[0]!)) {
+    checkAggregate(name[0]!, call, walk);
+    return;
+  }
   const allowed =
     name !== null &&
     ALLOWED_FUNCTIONS.some((f) => f.length === name.length && f.every((p, i) => p === name[i]));
@@ -400,6 +452,8 @@ function visit(value: unknown, walk: Walk): void {
   for (const [key, child] of Object.entries(value)) {
     const refused = REFUSED_NODES.get(key);
     if (refused !== undefined) walk.violations.add(refused);
+    // The SQL/JSON constructors and aggregates have node kinds of their own, not `FuncCall`.
+    else if (key.startsWith('Json')) walk.violations.add(`json-node:${key}`);
     else if (key.endsWith('Stmt') && key !== 'SelectStmt') walk.violations.add(`statement:${key}`);
     if (!isNode(child)) {
       visit(child, walk);
@@ -436,6 +490,17 @@ function visit(value: unknown, walk: Walk): void {
           walk.violations.add('market-column-misused');
         }
         break;
+      case 'SortBy':
+        // `ORDER BY ... USING <operator>` would name an operator outside the list.
+        if (child.useOp !== undefined) walk.violations.add('sort-operator');
+        break;
+      case 'CollateClause': {
+        const collation = strings(child.collname);
+        if (collation?.length !== 1 || !ALLOWED_COLLATIONS.has(collation[0]!)) {
+          walk.violations.add(`collation-not-allowed:${collation?.join('.') ?? '?'}`);
+        }
+        break;
+      }
       case 'TypeCast':
         checkCast(child, walk);
         break;

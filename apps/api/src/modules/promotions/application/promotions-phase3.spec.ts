@@ -198,6 +198,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     audit = new RecordingAudit();
     units = new FakeUnitOfWork();
     p3 = phase3Fakes();
+    p3.orderHistory.lastOrder.set(REFERRER, T0.subtract({ hours: 24 * 7 }));
     const activity = new FakeSellerActivity();
     activity.since.set(SELLER, T0.subtract({ hours: 24 * 400 }));
     deps = {
@@ -957,10 +958,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
   describe('my referral code', () => {
     it('is unguessable per customer, stable, and in the Market alphabet and length', async () => {
       await adminCreate(referral());
+      p3.orderHistory.lastOrder.set(NEWBIE, T0);
       const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
       const again = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
       const other = await make(ViewMyReferral).execute(customerOf(NEWBIE), {});
-      if (!mine.ok || !again.ok || !other.ok) throw new Error('view failed');
+      if (!mine.ok || mine.value.code === null || !again.ok || !other.ok)
+        throw new Error('view failed');
       expect(mine.value.code).toBe(again.value.code);
       expect(mine.value.code).not.toBe(other.value.code);
       expect(mine.value.code).toHaveLength(rules.referral!.codeLength);
@@ -977,6 +980,24 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       const stored = [...p3.referrals.codes.values()].map((c) => c.codeHash);
       expect(stored).toHaveLength(2);
       expect(stored).not.toContain(mine.value.code);
+    });
+
+    it('gives no code, and makes none, before the customer has a paid order of their own', async () => {
+      await adminCreate(referral());
+      const view = async () => {
+        const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
+        return mine.ok ? mine.value : mine.error.code;
+      };
+      p3.orderHistory.lastOrder.set(REFERRER, null);
+      expect(await view()).toMatchObject({ code: null, referrerRewardMinor: 1000n, pending: 0 });
+      expect(p3.referrals.codes.size).toBe(0);
+      // What cannot be read is not "never".
+      p3.orderHistory.broken = true;
+      expect(await view()).toBe('promotions.unavailable');
+      p3.orderHistory.broken = false;
+      p3.orderHistory.lastOrder.set(REFERRER, T0);
+      expect(await view()).toMatchObject({ code: expect.any(String) as string });
+      expect(p3.referrals.codes.size).toBe(1);
     });
 
     it('is not found without a live program, unavailable without the pepper, and for customers only', async () => {
@@ -1006,7 +1027,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     beforeEach(async () => {
       await adminCreate(referral());
       const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
-      if (!mine.ok) throw new Error('view failed');
+      if (!mine.ok || mine.value.code === null) throw new Error('view failed');
       referrerCode = mine.value.code;
       p3.orderHistory.lastOrder.set(NEWBIE, null);
       p3.orderHistory.lastOrder.set(NEWBIE_2, null);
@@ -2059,7 +2080,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       beforeEach(async () => {
         await adminCreate(referral(real()));
         const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
-        if (!mine.ok) throw new Error('view failed');
+        if (!mine.ok || mine.value.code === null) throw new Error('view failed');
         referrerCode = mine.value.code;
       });
 
@@ -2345,7 +2366,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         make(QualifyReferralOnDelivery).execute(system, input(facts, d));
       const mineCode = async () => {
         const mine = await make(ViewMyReferral).execute(customerOf(REFERRER), {});
-        if (!mine.ok) throw new Error('view failed');
+        if (!mine.ok || mine.value.code === null) throw new Error('view failed');
         return mine.value.code;
       };
       const applyAs = async (who: Id<'Account'>, code: string) => {

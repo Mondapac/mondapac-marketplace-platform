@@ -1,4 +1,4 @@
-import type { TranslationStatus } from './translation';
+import type { KeyKind, TranslationStatus } from './translation';
 
 // The full publish gate of a buyer language (ADR-0057 decision 7; language module design 5.2,
 // build phase 10). Pure: no I/O. A language is published only when every check is done; the
@@ -30,7 +30,7 @@ export type GateCheckId = (typeof GATE_CHECKS)[number];
 
 export interface GateKey {
   readonly key: string;
-  readonly kind: 'site' | 'email' | 'page';
+  readonly kind: KeyKind;
 }
 
 /** One fixed list counted for the language (the platform port's shape, kept here so the domain stays pure). */

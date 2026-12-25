@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('server-only', () => ({}));
 vi.mock('./server-fetch.ts', () => ({ serverGet: mocks.serverGet }));
+// The texts it sends are another concern; what matters here is that the page is inside.
+vi.mock('../i18n/route-texts.tsx', () => ({ RouteTexts: () => null }));
 vi.mock('next/headers', () => ({ cookies: mocks.cookies, headers: mocks.headers }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
@@ -66,7 +68,9 @@ describe('(shell) layout', () => {
 
   it('renders the panel for a signed-in visitor', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a' } });
-    await expect(ShellLayout({ children: 'panel' })).resolves.toBe('panel');
+    await expect(ShellLayout({ children: 'panel' })).resolves.toMatchObject({
+      props: { folder: '(shell)', children: 'panel' },
+    });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
@@ -80,7 +84,9 @@ describe('(shell) layout', () => {
 
   it('lets the page show its own error when the session cannot be read', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'unavailable' });
-    await expect(ShellLayout({ children: 'panel' })).resolves.toBe('panel');
+    await expect(ShellLayout({ children: 'panel' })).resolves.toMatchObject({
+      props: { folder: '(shell)', children: 'panel' },
+    });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });
