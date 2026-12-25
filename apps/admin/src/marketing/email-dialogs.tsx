@@ -6,11 +6,13 @@ import { useRef, useState } from 'react';
 import { instantToLocal, localToInstant } from '../content/slides/zone-time.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { useMessageWords } from './use-message-words.ts';
 import { languageName } from './email-form-dialog.tsx';
 import {
   blockerWords,
   emailPath,
   emailProblemOf,
+  isPushTexts,
   isStale,
   sendProof,
   type CampaignEmail,
@@ -73,7 +75,7 @@ export function EmailConfirmDialog({
   onClose,
   onDone,
 }: StepProps & { readonly step: 'unschedule' | 'stop' | 'delete' }) {
-  const t = useTranslations('campaigns.emails');
+  const t = useMessageWords(email.channel);
   const td = useTranslations('campaigns.dialog');
   const { pending, problem, run } = useEmailCommand(csrfToken);
   const stale = isStale(problem);
@@ -117,19 +119,18 @@ export function EmailConfirmDialog({
       </Dialog>
     );
   }
+  const started = step === 'stop' && email.startedAt !== null;
+  // messages: campaigns.emails
+  const body = started ? t('stop.started', { count: email.recipients.sent }) : t(`${step}.body`);
   return (
     <ConfirmAction
       open
       level={2}
+      // messages: campaigns.emails
       title={t(`${step}.title`, { name })}
-      body={
-        <p>
-          {step === 'stop' && email.startedAt !== null
-            ? t('stop.started', { count: email.recipients.sent })
-            : t(`${step}.body`)}
-        </p>
-      }
+      body={<p>{body}</p>}
       rowName={name}
+      // messages: campaigns.emails
       confirmLabel={t(`${step}.action`)}
       cancelLabel={td(stale ? 'close' : 'cancel')}
       pending={pending}
@@ -154,7 +155,7 @@ export function EmailScheduleDialog({
   readonly around: Pick<CampaignEmails, 'approvalAbove' | 'mode'>;
   readonly zone: string;
 }) {
-  const t = useTranslations('campaigns.emails');
+  const t = useMessageWords(email.channel);
   const td = useTranslations('campaigns.dialog');
   const locale = useLocale();
   const { pending, problem, setProblem, run } = useEmailCommand(csrfToken);
@@ -264,7 +265,8 @@ export function EmailViewDialog({
   readonly zone: string;
   readonly languages: readonly string[];
 }) {
-  const t = useTranslations('campaigns.emails');
+  const t = useMessageWords(email.channel);
+  const words = useTranslations('campaigns.emails');
   const td = useTranslations('campaigns.dialog');
   const locale = useLocale();
   const { pending, problem, run } = useEmailCommand(csrfToken);
@@ -348,24 +350,37 @@ export function EmailViewDialog({
               {written.length > 1 ? (
                 <p className="text-sm text-fg-muted">{languageName(language)}</p>
               ) : null}
-              <p dir="auto" className="text-sm wrap-anywhere text-fg-muted">
-                {t.rich('view.subject', {
-                  subject: () => <bdi lang={language}>{texts.subject}</bdi>,
-                })}
-              </p>
-              <p dir="auto" lang={language} className="text-lg font-semibold wrap-anywhere">
-                {texts.heading}
-              </p>
-              {texts.paragraphs.map((paragraph, index) => (
-                <p key={index} dir="auto" lang={language} className="wrap-anywhere">
-                  {paragraph}
-                </p>
-              ))}
-              <p dir="auto" className="font-semibold wrap-anywhere">
-                {t.rich('view.button', {
-                  text: () => <bdi lang={language}>{texts.button}</bdi>,
-                })}
-              </p>
+              {isPushTexts(texts) ? (
+                <>
+                  <p dir="auto" lang={language} className="font-semibold wrap-anywhere">
+                    {texts.title}
+                  </p>
+                  <p dir="auto" lang={language} className="wrap-anywhere">
+                    {texts.body}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p dir="auto" className="text-sm wrap-anywhere text-fg-muted">
+                    {words.rich('view.subject', {
+                      subject: () => <bdi lang={language}>{texts.subject}</bdi>,
+                    })}
+                  </p>
+                  <p dir="auto" lang={language} className="text-lg font-semibold wrap-anywhere">
+                    {texts.heading}
+                  </p>
+                  {texts.paragraphs.map((paragraph, index) => (
+                    <p key={index} dir="auto" lang={language} className="wrap-anywhere">
+                      {paragraph}
+                    </p>
+                  ))}
+                  <p dir="auto" className="font-semibold wrap-anywhere">
+                    {words.rich('view.button', {
+                      text: () => <bdi lang={language}>{texts.button}</bdi>,
+                    })}
+                  </p>
+                </>
+              )}
             </section>
           );
         })}
