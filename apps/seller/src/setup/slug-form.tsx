@@ -44,6 +44,8 @@ export function SlugForm({
   useFocusFirstInvalid(formRef, focusKeys);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
+  /** Rises with every save: the answer of a check that began before it is not shown any more. */
+  const saves = useRef(0);
   const latest = useRef(value);
   latest.current = value;
   const limits = { min: SLUG_MIN, max: SLUG_MAX };
@@ -55,6 +57,7 @@ export function SlugForm({
     }
     if (inFlight.current) return;
     inFlight.current = true;
+    const round = saves.current;
     setCheck({ kind: 'checking' });
     const result = await callApi<SlugCheck>(
       'POST',
@@ -63,6 +66,7 @@ export function SlugForm({
       csrfToken,
     );
     inFlight.current = false;
+    if (saves.current !== round && latest.current === slug) return;
     if (latest.current !== slug) {
       // The seller kept typing while the request ran: check the newer value.
       void runCheck(latest.current);
@@ -112,6 +116,8 @@ export function SlugForm({
 
   async function persist() {
     if (timer.current) clearTimeout(timer.current);
+    saves.current += 1;
+    setCheck({ kind: 'idle' });
     const outcome = await save<DraftSaved>('sellers/my-file/slug', { slug: value });
     if (outcome?.ok) {
       setSavedOnce(true);

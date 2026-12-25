@@ -52,7 +52,11 @@ export async function serverGet<T>(
     if (response.status === 401) return { kind: 'signed-out' };
     if (response.status === 403) return { kind: 'forbidden' };
     if (response.status === 404) {
-      const body = (await response.json().catch((): unknown => null)) as { code?: unknown } | null;
+      const body = (await response.json().catch((error: unknown) => {
+        // A body that is not JSON names nothing; a deadline that passed is still a deadline.
+        if (error instanceof SyntaxError) return null;
+        throw error;
+      })) as { code?: unknown } | null;
       return typeof body?.code === 'string'
         ? { kind: 'not-found', code: body.code }
         : { kind: 'not-found' };

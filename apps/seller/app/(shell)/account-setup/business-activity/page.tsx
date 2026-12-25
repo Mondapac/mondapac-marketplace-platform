@@ -22,10 +22,11 @@ export default async function BusinessActivityPage() {
   // No file yet when this was read (right after the email is confirmed): nothing chosen. Whether
   // the page can open at all is `SetupStepPage`'s own read of the file.
   const chosen = mine.kind === 'ok' ? mine.body : null;
+  const noFileYet = mine.kind === 'not-found' && mine.code === 'file.not-found';
   return (
     <SetupStepPage step="activity">
       {({ file, session }) =>
-        choices.kind !== 'ok' || (chosen === null && mine.kind !== 'not-found') ? (
+        choices.kind !== 'ok' || (chosen === null && !noFileYet) ? (
           <LoadError message={t('sellers.activity.load-error')} retryLabel={t('load.retry')} />
         ) : (
           <ActivityForm

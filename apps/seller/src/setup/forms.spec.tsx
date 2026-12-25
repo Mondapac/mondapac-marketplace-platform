@@ -185,6 +185,29 @@ describe('SlugForm checks', () => {
     expect(await screen.findByText(/Available now/)).toBeTruthy();
   });
 
+  it('does not show the answer of a check that began before the save', async () => {
+    let answer: (value: Awaited<ReturnType<typeof callApi>>) => void = () => undefined;
+    call.mockImplementation((method) =>
+      method === 'POST'
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve({ ok: true, status: 200, body: {} }),
+    );
+    render(wrap(<SlugForm file={emptyFile} csrfToken="t" storefrontAddress={null} />));
+    const input = screen.getByLabelText('Shop web address');
+    fireEvent.change(input, { target: { value: 'my-shop' } });
+    fireEvent.blur(input);
+    expect(screen.getByText('Checking…')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('link', { name: 'Continue' });
+
+    await act(async () => {
+      answer({ ok: false, failure: { status: 429, code: 'request.throttled' } });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Too many checks. Wait a moment.')).toBeNull();
+    expect(screen.getByText('Saved')).toBeTruthy();
+  });
+
   it('says so when the check is throttled', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     call.mockResolvedValue({ ok: false, failure: { status: 429, code: 'request.throttled' } });

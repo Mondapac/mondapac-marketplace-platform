@@ -133,6 +133,17 @@ describe('a setup page before the seller file exists', () => {
   });
 });
 
+describe('What you sell', () => {
+  it('keeps a 404 that is not about the file an error', async () => {
+    answers({ 'sellers/my-file/activities': { kind: 'not-found' } });
+
+    const page = (await ActivityPage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    show(await SetupStepPage(page.props));
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+});
+
 describe('PreparingPage', () => {
   it('keeps the panel around the wait, with the support address for a slow one', async () => {
     const { PreparingPage } = await vi.importActual<typeof PreparingModule>('./preparing-page.tsx');
