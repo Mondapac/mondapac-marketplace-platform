@@ -360,8 +360,18 @@ model ShippingCourierInvoice {
   /// The first and last day of the deliveries on it; null when no line gave one.
   periodFrom           DateTime? @map("period_from") @db.Date
   periodTo             DateTime? @map("period_to") @db.Date
-  /// False: the file's amounts had no GST and the server added the file's own GST column.
+  /// False: the file's amounts had no GST; the server added the file's own GST column, or there was
+  /// none to add (`no_gst`).
   amountsIncludedGst   Boolean   @map("amounts_included_gst")
+  /// An admin said the fleet charged no GST: its amounts include none (CHECK) and its lines hold
+  /// a `gst_minor` of zero.
+  noGst                Boolean   @default(false) @map("no_gst")
+  /// The GST of the whole invoice as an admin read it on the paper, with the reason; set together
+  /// (CHECK). For a file that did not state it; the lines stay null.
+  gstEnteredMinor      BigInt?   @map("gst_entered_minor")
+  gstEnteredAt         DateTime? @map("gst_entered_at") @db.Timestamptz(6)
+  gstEnteredBy         String?   @map("gst_entered_by") @db.Uuid
+  gstEnteredReason     String?   @map("gst_entered_reason") @db.VarChar(500)
   version              Int
   createdAt            DateTime  @map("created_at") @db.Timestamptz(6)
   /// Admin accounts (plain ids, no foreign key).
@@ -400,7 +410,8 @@ model ShippingCourierInvoiceLine {
   kind                 String
   /// Minor units of `currency`, GST included; below zero for money the fleet gives back.
   billedMinor          BigInt    @map("billed_minor")
-  /// The GST the server added from the file's own column; null when the amounts included it.
+  /// The GST in `billed_minor` from the file's own column, zero when the fleet charged none. Null:
+  /// the file did not state it, and the platform never works it out.
   gstMinor             BigInt?   @map("gst_minor")
   currency             String    @db.VarChar(3)
   chargedOn            DateTime? @map("charged_on") @db.Date

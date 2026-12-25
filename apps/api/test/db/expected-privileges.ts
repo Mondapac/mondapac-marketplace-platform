@@ -2218,6 +2218,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'confirmed_at',
         'confirmed_by',
+        'gst_entered_at',
+        'gst_entered_by',
+        'gst_entered_minor',
+        'gst_entered_reason',
         'status',
         'undecided_count',
         'updated_at',

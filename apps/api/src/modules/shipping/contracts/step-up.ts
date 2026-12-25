@@ -10,6 +10,13 @@ export const SHIPPING_COURIER_INVOICE_CONFIRM_STEP_UP = 'shipping.courier-invoic
 export const SHIPPING_COURIER_INVOICE_VOID_STEP_UP = 'shipping.courier-invoice.void';
 
 /**
+ * Entering the GST of a confirmed courier invoice from its paper: a figure of the platform's own GST
+ * changes. The code opens one invoice at one version. An open invoice asks for none, because its
+ * Confirm does.
+ */
+export const SHIPPING_COURIER_INVOICE_GST_STEP_UP = 'shipping.courier-invoice.enter-gst';
+
+/**
  * The step-up actions shipping owns: admin actions, always required, locked. Each code is spent in
  * the unit of the change (ADR-0018).
  */
@@ -25,5 +32,12 @@ export const SHIPPING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+  },
+  {
+    key: SHIPPING_COURIER_INVOICE_GST_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
   },
 ];

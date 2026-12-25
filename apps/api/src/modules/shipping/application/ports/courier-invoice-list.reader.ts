@@ -3,6 +3,7 @@ import type { SortDirection } from '../../../../platform/list-query';
 import type {
   CourierInvoice,
   CourierInvoiceLine,
+  InvoiceLineGst,
   InvoiceStatus,
 } from '../../domain/courier-invoice';
 import type {
@@ -59,6 +60,8 @@ export interface CourierInvoiceListReader {
     market: MarketContext,
     invoiceId: Id<'CourierInvoice'>,
   ): Promise<readonly InvoiceLineTally[]>;
+  /** What the lines of an invoice say about GST, whatever was decided on them. */
+  lineGst(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<InvoiceLineGst>;
   /** The lines of these ids on this invoice, in the order of the file. */
   linesByIds(
     market: MarketContext,
