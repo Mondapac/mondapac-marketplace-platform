@@ -28,7 +28,12 @@ export interface LinkSalesRow {
 }
 
 export type CampaignLinkSales =
-  | { readonly status: 'not-enough-data'; readonly orders: number; readonly minimum: number }
+  | {
+      readonly status: 'not-enough-data';
+      /** No order at all; else 1 to 4, and how many is not told. */
+      readonly none: boolean;
+      readonly minimum: number;
+    }
   | {
       readonly status: 'available';
       readonly orders: number;
@@ -67,6 +72,31 @@ const bySales = (a: readonly SourcedOrder[], b: readonly SourcedOrder[]): number
   return a[0]!.key < b[0]!.key ? -1 : 1;
 };
 
+type Row = readonly [LinkSalesRow['source'], readonly SourcedOrder[], number | null];
+
+/**
+ * The rows with the counts that may be shown. A named link says "five or more" even without its
+ * count, which could tell the row held back beside it: such a link goes to the other links instead.
+ */
+function shownRowsOf(
+  links: readonly (readonly SourcedOrder[])[],
+  named: readonly (readonly SourcedOrder[])[],
+  groups: ReadonlyMap<string, readonly SourcedOrder[]>,
+): readonly Row[] {
+  const parts = [
+    ...named.map(
+      (orders) => [{ kind: 'link', id: orders[0]!.key.slice(LINK.length) }, orders] as const,
+    ),
+    [{ kind: 'other-links' }, links.filter((orders) => !named.includes(orders)).flat()] as const,
+    [{ kind: 'partner-codes' }, groups.get('code') ?? []] as const,
+    [{ kind: 'friend-invites' }, groups.get('friend') ?? []] as const,
+  ];
+  const shown = shownParts(new Map(parts.map(([, orders]) => [orders, orders.length])));
+  const tellable = named.filter((orders) => shown.get(orders) !== null);
+  if (tellable.length < named.length) return shownRowsOf(links, tellable, groups);
+  return parts.map(([source, orders]) => [source, orders, shown.get(orders)!]);
+}
+
 /**
  * The orders by their one source. `sellerOrders` holds those of `origins` that were paid in the
  * period; cancelled and wholly refunded ones do not count, as in the results of a campaign. A link
@@ -86,7 +116,7 @@ export function campaignLinkSalesOf(
     return [{ key, sales: counted.reduce((sum, one) => sum + one.goods - one.refundedGoods, 0n) }];
   });
   if (kept.length < MIN_COUNT_BASE) {
-    return { status: 'not-enough-data', orders: kept.length, minimum: MIN_COUNT_BASE };
+    return { status: 'not-enough-data', none: kept.length === 0, minimum: MIN_COUNT_BASE };
   }
   const groups = groupBy(kept, (one) => one.key);
   const links = [...groups.values()].filter(([one]) => one!.key.startsWith(LINK));
@@ -94,15 +124,7 @@ export function campaignLinkSalesOf(
     .filter((orders) => orders.length >= MIN_COUNT_BASE)
     .sort(bySales)
     .slice(0, TOP_LINKS);
-  const parts: readonly (readonly [LinkSalesRow['source'], readonly SourcedOrder[]])[] = [
-    ...named.map(
-      (orders) => [{ kind: 'link', id: orders[0]!.key.slice(LINK.length) }, orders] as const,
-    ),
-    [{ kind: 'other-links' }, links.filter((orders) => !named.includes(orders)).flat()],
-    [{ kind: 'partner-codes' }, groups.get('code') ?? []],
-    [{ kind: 'friend-invites' }, groups.get('friend') ?? []],
-  ];
-  const shown = shownParts(new Map(parts.map(([source, orders]) => [source, orders.length])));
+  const parts = shownRowsOf(links, named, groups);
   const sales = salesOf(kept);
   return {
     status: 'available',
@@ -111,9 +133,10 @@ export function campaignLinkSalesOf(
     gmvShareBp: ratioBp(sales, gmv),
     rows: parts
       .filter(([, orders]) => orders.length > 0)
-      .map(([source, orders]) => {
-        const count = shown.get(source)!;
-        return { source, orders: count, sales: count === null ? null : salesOf(orders) };
-      }),
+      .map(([source, orders, count]) => ({
+        source,
+        orders: count,
+        sales: count === null ? null : salesOf(orders),
+      })),
   };
 }

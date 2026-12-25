@@ -420,15 +420,16 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
         ],
         links: [{ id: LINK, label: 'Bio', campaignId: input.campaignId, campaignName: 'Eid' }],
       });
-      // Marketing knows when an order was placed, up to a week before it is paid.
+      // Marketing knows when an order was placed, up to a week before it is paid, and
+      // stores it a moment after.
       const start = Temporal.PlainDate.from('2044-07-09').toZonedDateTime(zone.zoneOf(market));
       expect(asked!.from.equals(start.toInstant().subtract({ hours: 168 }))).toBe(true);
-      expect(asked!.to.equals(start.add({ days: 3 }).toInstant())).toBe(true);
+      expect(asked!.to.equals(start.add({ days: 3, hours: 1 }).toInstant())).toBe(true);
     });
 
     it('says why there are no figures, and passes on a refusal', async () => {
       told(byLink(await several(2, { paidAt })));
-      expect(await sales()).toMatchObject({ status: 'not-enough-data', orders: 2, minimum: 5 });
+      expect(await sales()).toMatchObject({ status: 'not-enough-data', none: false, minimum: 5 });
       told(null);
       expect(await sales()).toEqual({ status: 'too-many-orders', countsLinks: true });
       sources = err({ code: 'marketing.unavailable' });

@@ -780,6 +780,11 @@ export class CampaignLinkSalesKpiBody {
     description: 'Orders paid in the period with a source, cancelled and refunded ones left out.',
   })
   orders?: number;
+  @ApiProperty({
+    required: false,
+    description: 'With `not-enough-data`: no order at all; else there are 1 to 4.',
+  })
+  none?: boolean;
   @ApiProperty({ required: false, type: Number }) minimum?: number;
   @ApiProperty({
     required: false,
@@ -1619,8 +1624,8 @@ function campaignLinkSalesSection(
   const { linkSales, currency } = section.value;
   if (linkSales.status !== 'available') {
     if (linkSales.status !== 'not-enough-data') return { status: 'ok', kpis: { ...linkSales } };
-    const { status, countsLinks, orders, minimum } = linkSales;
-    return { status: 'ok', kpis: { status, countsLinks, orders, minimum } };
+    const { status, countsLinks, none, minimum } = linkSales;
+    return { status: 'ok', kpis: { status, countsLinks, none, minimum } };
   }
   const { links, rows, sales, ...rest } = linkSales;
   const nameOf = new Map<string, CampaignLinkNameBody>(links.map((link) => [link.id, link]));

@@ -11,17 +11,20 @@ type Available = Extract<CampaignLinkSalesKpis, { status: 'available' }>;
 function Sales({ k }: { readonly k: Available }) {
   const t = useTranslations('analytics.marketing.link-sales');
   const locale = useLocale();
-  const itemOf = ({ source, link, orders, sales }: LinkSalesRow): BarListItem => ({
-    id: link?.id ?? source,
-    label: link?.label ?? t(`source.${source}`),
-    value: sales === null ? 0 : Number(sales.amountMinor),
-    display: sales === null ? t('held-back') : kpiMoney(sales, locale),
-    detail: joined(
+  const itemOf = ({ source, link, orders, sales }: LinkSalesRow): BarListItem => {
+    const detail = joined(
       link?.campaignName ?? null,
       orders === null ? null : t('orders', { count: orders }),
-    ),
-    ...(link === null ? {} : { href: campaignHref(link.campaignId) }),
-  });
+    );
+    return {
+      id: link?.id ?? source,
+      label: link?.label ?? t(`source.${source}`),
+      value: sales === null ? null : Number(sales.amountMinor),
+      display: sales === null ? t('held-back') : kpiMoney(sales, locale),
+      ...(detail === '' ? {} : { detail }),
+      ...(link === null ? {} : { href: campaignHref(link.campaignId) }),
+    };
+  };
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -47,10 +50,16 @@ function Sales({ k }: { readonly k: Available }) {
 function LinksOff({ k }: { readonly k: Exclude<CampaignLinkSalesKpis, { status: 'off' }> }) {
   const t = useTranslations('analytics.marketing.link-sales');
   if (k.countsLinks) return null;
-  const earlier =
-    k.status === 'available' &&
-    k.rows.some(({ source }) => source === 'link' || source === 'other-links');
-  return <p className={`m-0 ${MUTED}`}>{t(earlier ? 'links-off-earlier' : 'links-off')}</p>;
+  // Without the rows it is not known whether an older order came from a link.
+  const words =
+    k.status === 'available'
+      ? k.rows.some(({ source }) => source === 'link' || source === 'other-links')
+        ? 'links-off-earlier'
+        : 'links-off'
+      : k.status === 'not-enough-data' && k.none
+        ? 'links-off'
+        : 'links-off-maybe';
+  return <p className={`m-0 ${MUTED}`}>{t(words)}</p>;
 }
 
 function Body({ k }: { readonly k: CampaignLinkSalesKpis }) {
@@ -62,13 +71,15 @@ function Body({ k }: { readonly k: CampaignLinkSalesKpis }) {
         <Sales k={k} />
       ) : k.status === 'too-many-orders' ? (
         <ChartEmpty height={120} message={t('too-many')} hint={t('too-many-hint')} />
-      ) : k.orders === 0 ? (
+      ) : k.none ? (
         <ChartEmpty height={120} message={t(k.countsLinks ? 'none' : 'none-links-off')} />
       ) : (
         <ChartEmpty
           height={120}
           message={t('not-enough')}
-          hint={t('not-enough-hint', { minimum: k.minimum })}
+          hint={t(k.countsLinks ? 'not-enough-hint' : 'not-enough-hint-links-off', {
+            minimum: k.minimum,
+          })}
         />
       )}
       <LinksOff k={k} />

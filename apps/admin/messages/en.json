@@ -363,7 +363,7 @@
       "link-sales": {
         "title": "Sales by campaign link",
         "action": "View campaigns",
-        "definition": "Orders paid in the period that a campaign link, a partner code or a friend's invite brought. Each order counts once: a partner code comes first, then a friend's invite if it is the buyer's first order, then the last campaign link opened in the 7 days before the order. Sales are goods with GST, less refunds; cancelled orders are not in them. The results page of a campaign also counts orders that used its discounts, so its figures can be higher, and results of campaigns should not be added up.",
+        "definition": "Orders paid in the period that a campaign link, a partner code or a friend's invite brought. Each order counts once: a partner code comes first, then a friend's invite if it is the buyer's first order, then the last campaign link opened in the 7 days before the order. Sales are goods with GST, less refunds; cancelled and fully refunded orders are not counted. Up to five links are named; the rest, and links with fewer than 5 orders, are under Other links. The results of a campaign also count orders that only used its discounts, so do not add up the results of campaigns.",
         "of-gmv": "{share} of GMV",
         "orders": "{count, plural, one {# order} other {# orders}}",
         "source": {
@@ -376,10 +376,12 @@
         "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small.",
         "links-off": "Link counting is off in this market, so sales from campaign links are not included.",
         "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
+        "links-off-maybe": "Link counting is off in this market. Only orders that links brought earlier can be included.",
         "none": "No order came from a link, a partner code or a friend's invite in this period.",
         "none-links-off": "No order came from a partner code or a friend's invite in this period.",
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Shown once {minimum} or more orders came from a link, a code or an invite.",
+        "not-enough-hint-links-off": "Shown once {minimum} or more orders came from a partner code or an invite.",
         "too-many": "Too many orders to add up",
         "too-many-hint": "Choose a shorter period.",
         "off": "Campaigns are not available in this market."

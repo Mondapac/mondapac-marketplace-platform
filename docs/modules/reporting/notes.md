@@ -1308,9 +1308,10 @@ invite brought.
 - Sales, and what is left out, are as in the results of a campaign. The share is of the period's GMV,
   which keeps refunds and cancelled orders in, so it is a little low rather than high.
 - **Rows.** The five links that sold the most, "other links", all partner codes, all friend invites.
-  A link of 1 to 4 orders is never named. `shownParts` holds back as in a campaign; under five orders
+  A link of 1 to 4 orders is never named, nor one that must be held back: its name alone would say five
+  or more. `shownParts` holds back as in a campaign; under five orders
   in all there are no figures. A source without an order has no row.
 - **Placed and paid.** Marketing knows when an order was placed, so it is asked from seven days before
-  the period.
-- **Size.** Over 20,000 sourced orders the answer is `too-many-orders`; at that number the section
+  the period to an hour after it.
+- **Size.** Over 20,000 stored sources, later orders of invited buyers among them, the answer is `too-many-orders`; at that number the section
   takes about half a second (measured beside as many other orders), of the 1.5 seconds it has.

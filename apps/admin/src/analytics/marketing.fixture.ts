@@ -164,10 +164,10 @@ export const HELD_BACK: CampaignLinkSalesKpis = {
     sourceRow('friend-invites', null),
   ],
 };
-const noSales = (orders: number, countsLinks: boolean): CampaignLinkSalesKpis => ({
+const noSales = (none: boolean, countsLinks: boolean): CampaignLinkSalesKpis => ({
   status: 'not-enough-data',
   countsLinks,
-  orders,
+  none,
   minimum: 5,
 });
 
@@ -274,7 +274,7 @@ const answer = (
   running: number,
   rows: readonly RunningDiscount[],
   coupons: CouponsKpis = COUPONS_OFF,
-  linkSales: CampaignLinkSalesKpis = noSales(0, false),
+  linkSales: CampaignLinkSalesKpis = noSales(true, false),
 ): Answer => ({
   discountCost: { status: 'ok', kpis: cost },
   newBuyers: { status: 'ok', kpis: buyers },
@@ -336,7 +336,7 @@ export const TOO_FEW: Answer = answer(
     apology: { uses: 1, amount: null },
     now: { ready: 24, endingSoon: 2 },
   },
-  noSales(3, true),
+  noSales(false, true),
 );
 export const FAILED: Answer = {
   discountCost: { status: 'error' },
@@ -369,13 +369,14 @@ export const NOTHING: Answer = answer(
     apology: { uses: 0, amount: aud(0) },
     now: { ready: 24, endingSoon: 0 },
   },
-  noSales(0, true),
+  noSales(true, true),
 );
 
 const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-all': ALL_ON,
   'mk-preparing': STILL_READING,
   'mk-empty': NOTHING,
+  'mk-held-back': { ...ALL_ON, campaignLinkSales: { status: 'ok', kpis: HELD_BACK } },
   'p2-thin': TOO_FEW,
   'p2-failed': FAILED,
 };

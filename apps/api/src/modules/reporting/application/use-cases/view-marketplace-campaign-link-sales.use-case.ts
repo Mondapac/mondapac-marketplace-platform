@@ -22,6 +22,8 @@ import type { CampaignSources } from '../ports/campaign-sources';
 
 /** How long before its payment an order of the period can have been placed. */
 const DAYS_TO_PAY = 7;
+/** The source is stored after the payment step, so maybe just after the day the order was paid. */
+const HOURS_TO_STORE = 1;
 
 export interface CampaignLinkSalesDependencies extends Pick<
   MarketingDependencies,
@@ -102,7 +104,10 @@ export class ViewMarketplaceCampaignLinkSales extends UseCase<
       const answer = (linkSales: CampaignLinkSalesAnswer['linkSales']) =>
         ok({ period, generatedAt, currency, linkSales });
       const { from, to } = windowOf(period.current, zone);
-      const placed = { from: from.subtract({ hours: 24 * DAYS_TO_PAY }), to };
+      const placed = {
+        from: from.subtract({ hours: 24 * DAYS_TO_PAY }),
+        to: to.add({ hours: HOURS_TO_STORE }),
+      };
       const sources = await this.deps.sources.orderSources(context, placed);
       if (!sources.ok) {
         return sources.error.code === 'marketing.unavailable'

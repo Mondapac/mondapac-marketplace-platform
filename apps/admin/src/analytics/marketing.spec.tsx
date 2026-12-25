@@ -503,6 +503,16 @@ describe('the Sales by campaign link card', () => {
     expect(words()).not.toContain('$');
   });
 
+  it.each([
+    { status: 'not-enough-data', countsLinks: false, none: false, minimum: 5 },
+    { status: 'too-many-orders', countsLinks: false },
+  ] as const)('does not say that links are left out when it cannot know: $status', (kpis) => {
+    sales(kpis);
+    expect(words()).toContain('Only orders that links brought earlier can be included.');
+    expect(words()).not.toContain('are not included');
+    expect(words()).not.toContain('came from a link');
+  });
+
   it('holds back a row in words and says why, never as zero', () => {
     sales(HELD_BACK);
     expect(words()).toContain('Other linksHeld back');
@@ -510,16 +520,18 @@ describe('the Sales by campaign link card', () => {
     expect(words()).toContain('fewer than 5 orders');
     expect(words()).toContain('Orders that links brought earlier are still included.');
     expect(words()).not.toContain('$0');
+    // One bar for the one row with an amount: an empty bar would look like no sales.
+    expect(region()!.querySelectorAll('li [aria-hidden="true"]')).toHaveLength(1);
   });
 
   it.each([
     [
       'Not enough data yet',
-      { status: 'not-enough-data', countsLinks: true, orders: 3, minimum: 5 },
+      { status: 'not-enough-data', countsLinks: true, none: false, minimum: 5 },
     ],
     [
       'No order came from a link',
-      { status: 'not-enough-data', countsLinks: true, orders: 0, minimum: 5 },
+      { status: 'not-enough-data', countsLinks: true, none: true, minimum: 5 },
     ],
     ['Too many orders to add up', { status: 'too-many-orders', countsLinks: true }],
     ['Campaigns are not available in this market.', { status: 'off' }],
@@ -527,7 +539,6 @@ describe('the Sales by campaign link card', () => {
     sales(kpis);
     expect(words()).toContain(sentence);
     expect(words()).not.toContain('$');
-    expect(words()).not.toContain('3 orders');
   });
 
   it('fails in place', () => {

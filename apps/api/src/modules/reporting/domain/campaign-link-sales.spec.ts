@@ -116,12 +116,25 @@ describe('the sales by campaign link', () => {
     ]);
   });
 
+  it('never names a link it holds back, for that would say five or more', () => {
+    const rows = rowsOf([
+      ...times(5, () => order(link('a'))),
+      order(link('b')),
+      ...times(20, () => order(CODE)),
+    ]);
+    expect(rows).toEqual([
+      { source: { kind: 'other-links' }, orders: 6, sales: 6000n },
+      { source: { kind: 'partner-codes' }, orders: 20, sales: 20_000n },
+    ]);
+  });
+
   it('says too few below five orders, and no share without GMV', () => {
     expect(read(times(4, () => order(CODE)))).toEqual({
       status: 'not-enough-data',
-      orders: 4,
+      none: false,
       minimum: 5,
     });
+    expect(read([])).toMatchObject({ status: 'not-enough-data', none: true });
     expect(
       read(
         times(5, () => order(CODE)),

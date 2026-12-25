@@ -487,7 +487,7 @@ new section name, and with it the whole read of the Marketing page. An older pan
 
 The section `campaignLinkSales` (`?sections=campaign-link-sales`, the keys of `discountCost` and
 `marketing.campaign.view`, null without one of them). What it counts is in reporting's notes. States:
-`available`, `not-enough-data` (with `orders`: 0 is said as none), `too-many-orders` and `off` (a
+`available`, `not-enough-data` (`none` says whether there was any, never how many), `too-many-orders` and `off` (a
 Market without marketing). `countsLinks: false` (Australia now) comes with every state but `off`.
 
 The panel: the third card of the first row from 1280 px, a row of its own below that; without the

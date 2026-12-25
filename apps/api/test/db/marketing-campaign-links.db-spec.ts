@@ -556,6 +556,11 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     counting = false;
     expect(unwrap(await read.execute(admin, near)).countsLinks).toBe(false);
     expect(codeOf(await read.execute(customer, near))).toBe('access.denied');
+    // At the limit some rows were not read, so nothing is told.
+    const limited = await db.unitOfWork.run(market, async () =>
+      ok(await deps.links.sourcesIn(market, near, 5)),
+    );
+    expect(limited).toEqual(ok(null));
     // Another Market has none of these orders.
     const foreign = unwrap(await read.execute(contextOf(otherMarketOf(code), 'admin'), near));
     expect(foreign.orders!.filter(({ orderId }) => orderIds.has(orderId))).toEqual([]);

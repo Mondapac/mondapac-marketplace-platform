@@ -664,7 +664,8 @@ export type CampaignLinkSalesKpis =
   | {
       readonly status: 'not-enough-data';
       readonly countsLinks: boolean;
-      readonly orders: number;
+      /** No order at all; else there are 1 to 4. */
+      readonly none: boolean;
       readonly minimum: number;
     }
   | {

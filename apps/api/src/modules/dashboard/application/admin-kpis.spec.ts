@@ -1584,7 +1584,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         ],
       },
     });
-    const few = { status: 'not-enough-data', countsLinks: false, orders: 3, minimum: 5 } as const;
+    const few = { status: 'not-enough-data', countsLinks: false, none: false, minimum: 5 } as const;
     expect(bodyOf({ ...few, links: [] })).toEqual({ status: 'ok', kpis: few });
     const many = { status: 'too-many-orders', countsLinks: true } as const;
     expect(bodyOf(many)).toEqual({ status: 'ok', kpis: many });
