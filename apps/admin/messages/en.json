@@ -2812,6 +2812,7 @@
       "unavailable": "Issuers could not be loaded.",
       "none-active": "No issuer is active yet, so no certificate that needs an issuer can be approved. Activate one with the expert's approval.",
       "empty": "No issuers yet. Add one, then activate it with the expert's approval.",
+      "empty-type": "No issuers to show for this type. Add one, or choose another filter.",
       "empty-page": "Nothing on this page. Go back to the first page.",
       "actions-for": "Actions for {name}",
       "open-issuer": "Open issuer",
@@ -2825,7 +2826,10 @@
       },
       "filter": {
         "label": "Filter by state",
-        "all": "All"
+        "all": "All",
+        "type": "Issuers for {name}",
+        "type-unknown": "one type",
+        "all-types": "Show all types"
       },
       "state": {
         "proposed": "Proposed",
@@ -3432,16 +3436,22 @@
       "col": {
         "name": "Name",
         "status": "Status",
+        "issuers": "Active issuers",
         "code": "Code",
         "mode": "Check method",
         "revision": "Revision"
       },
       "status": {
         "active": "Active",
+        "active-no-issuer": "Active, no issuer",
         "inactive": "Inactive",
         "proposed": "Proposed",
         "rejected": "Rejected",
         "withdrawn": "Withdrawn"
+      },
+      "issuers": {
+        "not-needed": "Not needed",
+        "open": "{count, plural, one {# active issuer} other {# active issuers}} for {name}. Open issuers."
       },
       "mode": {
         "THIRD_PARTY_DOCUMENT": "Certificate from an issuer",
@@ -3462,6 +3472,7 @@
         "unavailable": "This type could not be loaded.",
         "status": {
           "active": "Active",
+          "active-no-issuer": "Active, no issuer",
           "inactive": "Inactive",
           "proposed": "Proposed",
           "rejected": "Rejected",
@@ -3474,6 +3485,8 @@
         "no": "No",
         "mode-unknown": "-",
         "needs-issuer": "Needs an issuer from the registry",
+        "active-issuers": "Active issuers",
+        "open-issuers": "Open issuers",
         "needs-document": "Needs a document",
         "needs-expiry": "Needs an expiry date",
         "default-basis": "Default basis",
@@ -3490,6 +3503,7 @@
         "revise": "Change this type",
         "policy": "Claim basis policy",
         "inactive-note": "No new certificates of this type can be added. Existing certificates and badges stay.",
+        "no-issuer-note": "No issuer is active for this type, so sellers can't send a certificate of it yet.",
         "revision-waiting": "A change to this type is waiting for a second admin.",
         "reactivation-waiting": "A reactivation is waiting for a second admin.",
         "view-only": "Your role can't change certificate types.",
@@ -15528,6 +15542,14 @@
       "agents": {
         "join-code": {
           "issue": "issue an agent join code"
+        }
+      },
+      "certification": {
+        "type": {
+          "self-approve": "approve this certificate type yourself"
+        },
+        "type-approval-rule": {
+          "change": "change whether new certificate types need a second admin"
         }
       },
       "languages": {
@@ -28345,7 +28367,10 @@
       "certificates-types-typeId": {
         "title": "Certificate type",
         "about": "One certificate type: its name, the words sellers may use for it, and its review policy.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type proposed by an admin needs a second admin to approve it.",
+          "A type that needs an issuer can be used only once at least one of its issuers is active."
+        ],
         "related": [
           {
             "label": "Review queue",

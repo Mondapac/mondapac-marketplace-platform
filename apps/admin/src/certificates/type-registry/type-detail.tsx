@@ -3,7 +3,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
 import { TypeActions, TypeProposalCard } from './type-actions.tsx';
 import { TypeCreationCard } from './type-creation.tsx';
-import { STATUS_TONE, type TypeContent, type TypeDetail } from './types.ts';
+import {
+  READINESS_TONE,
+  readinessOf,
+  typeIssuersPath,
+  type TypeContent,
+  type TypeDetail,
+} from './types.ts';
 
 const DONE_NOTICES: ReadonlySet<string> = new Set([
   'deactivated',
@@ -38,7 +44,7 @@ export function TypeDetailView({
   csrfToken,
   done = null,
   accountId = '',
-  hasActiveIssuer = null,
+  canViewIssuers = false,
 }: {
   readonly type: TypeDetail;
   readonly name: string;
@@ -50,8 +56,8 @@ export function TypeDetailView({
   readonly done?: string | null;
   /** The signed-in admin, to tell the proposer of a new type from another admin. */
   readonly accountId?: string;
-  /** For a proposed type that needs an issuer: whether one is active; null when unknown. */
-  readonly hasActiveIssuer?: boolean | null;
+  /** The admin may open the issuers page, so the page links to the issuers of this type. */
+  readonly canViewIssuers?: boolean;
 }) {
   const t = useTranslations('certificates.types.detail');
   const tb = useTranslations('certificates.types.basis');
@@ -62,6 +68,12 @@ export function TypeDetailView({
   const yesNo = (value: boolean | undefined) =>
     value === undefined ? t('none') : t(value ? 'yes' : 'no');
   const locales = Object.entries(content.locales ?? {});
+  const readiness = readinessOf(type);
+  const issuersLink = canViewIssuers ? (
+    <a className="font-medium text-link underline" href={typeIssuersPath(type.typeId)}>
+      {t('open-issuers')}
+    </a>
+  ) : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,7 +81,7 @@ export function TypeDetailView({
           <h2 className="text-xl font-semibold wrap-anywhere">{name}</h2>
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-fg-muted">{type.code}</span>
-            <Badge tone={STATUS_TONE[type.status]}>{t(`status.${type.status}`)}</Badge>
+            <Badge tone={READINESS_TONE[readiness]}>{t(`status.${readiness}`)}</Badge>
             <span>{t('revision', { n: type.published.revisionNo })}</span>
           </p>
         </div>
@@ -107,6 +119,11 @@ export function TypeDetailView({
           <Banner tone="success">{t(`done.${done}`)}</Banner>
         </div>
       ) : null}
+      {readiness === 'active-no-issuer' ? (
+        <Banner tone="attention">
+          {t('no-issuer-note')} {issuersLink}
+        </Banner>
+      ) : null}
       {type.status === 'inactive' ? <Banner tone="info">{t('inactive-note')}</Banner> : null}
       {type.status === 'rejected' || type.status === 'withdrawn' ? (
         <Banner tone="info">{t(`closed-note.${type.status}`)}</Banner>
@@ -122,7 +139,9 @@ export function TypeDetailView({
             code={type.code}
             accountId={accountId}
             canEdit={canEdit}
-            hasActiveIssuer={hasActiveIssuer}
+            hasActiveIssuer={
+              type.activeIssuers === null || !canViewIssuers ? null : type.activeIssuers > 0
+            }
             csrfToken={csrfToken}
           />
         )
@@ -159,6 +178,14 @@ export function TypeDetailView({
               : content.verificationMode}
         </Row>
         <Row label={t('needs-issuer')}>{yesNo(content.requiresIssuerRegistry)}</Row>
+        {type.activeIssuers === null ? null : (
+          <Row label={t('active-issuers')}>
+            <span className="inline-flex flex-wrap items-center gap-x-3">
+              <span>{type.activeIssuers}</span>
+              {readiness === 'active-no-issuer' ? null : issuersLink}
+            </span>
+          </Row>
+        )}
         <Row label={t('needs-document')}>{yesNo(content.requiresDocument)}</Row>
         <Row label={t('needs-expiry')}>{yesNo(content.requiresExpiry)}</Row>
         <Row label={t('default-basis')}>

@@ -3,10 +3,12 @@ import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { PrismaSellerCertificateRepository } from '../../src/modules/certification/infrastructure/prisma-seller-certificate.repository';
+import { PrismaCertificateReviewRepository } from '../../src/modules/certification/infrastructure/prisma-certificate-review.repository';
 import { PrismaCertificateTypeCatalog } from '../../src/modules/certification/infrastructure/prisma-certificate-type-catalog';
 import { PrismaRateCounterRepository } from '../../src/modules/certification/infrastructure/prisma-rate-counter.repository';
 import type {
   NewDocument,
+  StoredAnswer,
   SubmitWrite,
 } from '../../src/modules/certification/application/ports/seller-certificate.repository';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
@@ -41,6 +43,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
   let sql: Client;
   let owner: Client;
   let repository: PrismaSellerCertificateRepository;
+  let reviews: PrismaCertificateReviewRepository;
   let catalog: PrismaCertificateTypeCatalog;
   let counters: PrismaRateCounterRepository;
 
@@ -59,6 +62,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
     await sql.connect();
     await owner.connect();
     repository = new PrismaSellerCertificateRepository(persistence.service);
+    reviews = new PrismaCertificateReviewRepository(persistence.service);
     catalog = new PrismaCertificateTypeCatalog(persistence.service);
     counters = new PrismaRateCounterRepository(persistence.service);
   });
@@ -96,27 +100,30 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
     );
   }
 
-  /** A type with a published revision; `requires*` as the form of a third-party certificate. */
-  async function type(m = market) {
-    const typeId = uuid7();
-    const revisionId = uuid7();
-    await insert('certification_types', {
-      id: typeId,
-      ...base(m),
-      code: `t${typeId.slice(-12)}`,
-      verification_mode: 'THIRD_PARTY_DOCUMENT',
-      status: 'active',
-      published_revision_id: null,
-      version: 1,
-      created_at: T0.toString(),
-    });
+  /** Requirements of one kind each, as [key, kind], in their order. */
+  const REQUIREMENTS = [
+    ['hygiene', 'confirmation'],
+    ['site', 'short-text'],
+    ['audited', 'date'],
+    ['region', 'choice'],
+    ['licence', 'file'],
+  ] as const;
+  type Requirements = readonly (readonly [key: string, kind: string])[];
+
+  async function revision(
+    revisionId: string,
+    typeId: string,
+    revisionNo: number,
+    m = market,
+    requirements: Requirements = [],
+  ) {
     // The revision and its texts are one transaction (revision_content_guard_insert).
     await sql.query('BEGIN');
     await insert('certification_type_revisions', {
       id: revisionId,
       ...base(m),
       type_id: typeId,
-      revision_no: 1,
+      revision_no: revisionNo,
       verification_mode: 'THIRD_PARTY_DOCUMENT',
       requires_issuer_registry: true,
       requires_document: true,
@@ -134,7 +141,37 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
       name: 'Halal',
       customer_description: 'Halal certified',
     });
+    for (const [index, [key, kind]] of requirements.entries()) {
+      const scope = { ...base(m), type_revision_id: revisionId, requirement_key: key };
+      await insert('type_requirements', { ...scope, kind, required: true, position: index + 1 });
+      await insert('type_requirement_texts', { ...scope, locale: 'en', title: key });
+      const choices = kind === 'choice' ? ['north', 'south'] : [];
+      for (const [at, choice] of choices.entries()) {
+        await insert('type_requirement_choices', {
+          ...scope,
+          choice_key: choice,
+          position: at + 1,
+        });
+      }
+    }
     await sql.query('COMMIT');
+  }
+
+  /** A type with a published revision; `requires*` as the form of a third-party certificate. */
+  async function type(m = market, requirements: Requirements = []) {
+    const typeId = uuid7();
+    const revisionId = uuid7();
+    await insert('certification_types', {
+      id: typeId,
+      ...base(m),
+      code: `t${typeId.slice(-12)}`,
+      verification_mode: 'THIRD_PARTY_DOCUMENT',
+      status: 'active',
+      published_revision_id: null,
+      version: 1,
+      created_at: T0.toString(),
+    });
+    await revision(revisionId, typeId, 1, m, requirements);
     await sql.query(
       `UPDATE certification.certification_types SET published_revision_id = $1 WHERE id = $2`,
       [revisionId, typeId],
@@ -169,6 +206,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
         id,
         sellerId: sellerId as Id<'Seller'>,
         typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: null,
         now: T0,
       }),
     );
@@ -197,6 +235,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
       dataKeyEnvelope: ENVELOPE,
       cleanSha256: sha(id),
       indexHmac: new Uint8Array(32).fill(7),
+      requirement: null,
       now: T0,
       ...overrides,
     };
@@ -263,6 +302,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
             expiryDate: Temporal.PlainDate.from('2027-12-31'),
             selfDeclared: null,
             selfDeclarationNoteCiphertext: null,
+            typeRevisionId: null,
           },
           T1,
         ),
@@ -305,6 +345,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
             id: created,
             sellerId: seller as Id<'Seller'>,
             typeId: typeId as Id<'CertificationType'>,
+            typeRevisionId: null,
             now: T0.add({ minutes: i }),
           }),
         );
@@ -731,6 +772,294 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
     });
   });
 
+  describe("answers to the type's requirements (build brief 1.3)", () => {
+    const ANSWERS: readonly StoredAnswer[] = [
+      { key: 'audited', kind: 'date', date: Temporal.PlainDate.from('2026-05-31') },
+      { key: 'hygiene', kind: 'confirmation' },
+      { key: 'region', kind: 'choice', choice: 'north' },
+      { key: 'site', kind: 'short-text', textCiphertext: ENVELOPE },
+    ];
+
+    /** A draft of a type that asks {@link REQUIREMENTS}, answered, with a file on `licence`. */
+    async function answered() {
+      const { typeId, revisionId: raw } = await type(market, REQUIREMENTS);
+      const revisionId = raw as Id<'CertificationTypeRevision'>;
+      const seller = uuid7() as Id<'Seller'>;
+      const { id } = await newCertificate(seller, typeId);
+      const draft = {
+        issuerId: null,
+        certificateNumberCiphertext: null,
+        issueDate: null,
+        expiryDate: null,
+        selfDeclared: null,
+        selfDeclarationNoteCiphertext: null,
+        typeRevisionId: revisionId,
+      };
+      await inUnit(() => repository.saveDraft(market, id, 1, { ...draft, answers: ANSWERS }, T1));
+      const own = documentOf(id, seller, typeId, 2);
+      await addDocument(own);
+      const file = documentOf(id, seller, typeId, 3, {
+        position: 2,
+        requirement: { typeRevisionId: revisionId, key: 'licence' },
+      });
+      await addDocument(file);
+      const write: SubmitWrite = {
+        certificateId: id,
+        expectedVersion: 4,
+        sellerId: seller,
+        typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: revisionId,
+        submissionId: uuid7() as Id<'Submission'>,
+        submissionNo: 1,
+        kind: 'initial',
+        issuerId: null,
+        certificateNumberCiphertext: ENVELOPE,
+        issueDate: null,
+        expiryDate: null,
+        selfDeclared: null,
+        selfDeclarationNoteCiphertext: null,
+        contentSchemaVersion: 2,
+        contentHash: HASH,
+        numberIndexHmac: null,
+        submittedZone: 'Australia/Brisbane',
+        submittedAt: T1,
+        submittedByAccountId: uuid7() as Id<'Account'>,
+        documents: [
+          { id: own.id, requirementKey: null },
+          { id: file.id, requirementKey: 'licence' },
+        ],
+        answers: ANSWERS,
+        fromStatus: 'draft',
+        toStatus: 'in-review',
+        historyId: uuid7() as Id<'CertificationHistory'>,
+      };
+      return { typeId, revisionId, seller, id, draft, own, file, write };
+    }
+
+    const answersOf = (id: Id<'SellerCertification'>) =>
+      inUnit(() => repository.listAnswers(market, id));
+
+    it('stores one value per kind, replaces them with a save and keeps them without one', async () => {
+      const { seller, id, draft, revisionId } = await answered();
+      const stored = await inUnit(() => repository.findOwn(market, seller, id));
+      expect(stored!.draft.typeRevisionId).toBe(revisionId);
+      expect(await answersOf(id)).toEqual(ANSWERS);
+      expect(
+        (await inUnit(() => repository.listDocuments(market, id))).map((d) => d.requirementKey),
+      ).toEqual([null, 'licence']);
+
+      await inUnit(() => repository.saveDraft(market, id, 4, draft, T1));
+      expect(await answersOf(id)).toEqual(ANSWERS);
+      const next = [{ key: 'region', kind: 'choice', choice: 'south' }] as const;
+      await inUnit(() => repository.saveDraft(market, id, 5, { ...draft, answers: next }, T1));
+      expect(await answersOf(id)).toEqual(next);
+      await expect(
+        inUnit(() => repository.saveDraft(market, id, 5, { ...draft, answers: [] }, T1)),
+      ).rejects.toThrow(StaleAggregateError);
+      expect(await answersOf(id)).toEqual(next);
+      expect(await inUnit(() => repository.listAnswers(other, id), other)).toEqual([]);
+    });
+
+    it('writes the answers and the requirement of each file with the submission, for the review', async () => {
+      const { id, draft, file, write } = await answered();
+      await inUnit(() => repository.submit(market, write));
+      const { submission } = (await inUnit(() => reviews.snapshot(market, id)))!;
+      expect(submission!.requirements.map((r) => r.key)).toEqual(REQUIREMENTS.map(([key]) => key));
+      expect([...submission!.answers].sort((a, b) => (a.key < b.key ? -1 : 1))).toEqual(ANSWERS);
+      expect(submission!.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+
+      // Withdraw by edit replaces the draft's answers in the same unit; the submission's stay.
+      await inUnit(() =>
+        repository.withdraw(market, {
+          certificateId: id,
+          expectedVersion: 5,
+          submissionId: write.submissionId,
+          cause: 'edited',
+          draft: { ...draft, answers: [] },
+          accountId: uuid7() as Id<'Account'>,
+          decidedAt: T1,
+          fromStatus: 'in-review',
+          toStatus: 'draft',
+          historyId: uuid7() as Id<'CertificationHistory'>,
+        }),
+      );
+      expect(await answersOf(id)).toEqual([]);
+      const kept = await sql.query(
+        `SELECT 1 FROM certification.seller_submission_answers WHERE submission_id = $1`,
+        [write.submissionId],
+      );
+      expect(kept.rowCount).toBe(ANSWERS.length);
+
+      // Off the draft, the file is still read by its owner with what it answers.
+      await inUnit(() => repository.removeDocument(market, id, file.id, 6, T1));
+      await expect(
+        inUnit(() => repository.findDocumentForRead(market, write.sellerId, id, file.id)),
+      ).resolves.toMatchObject({ requirementKey: 'licence', submitted: true });
+    });
+
+    it('deletes the answers with a draft that was never submitted', async () => {
+      const { seller, id } = await answered();
+      await expect(inUnit(() => repository.deleteNeverSubmitted(market, seller, id))).resolves.toBe(
+        true,
+      );
+      expect(await answersOf(id)).toEqual([]);
+    });
+
+    it('keeps the submitted answers insert-only: 42501 for the application, 23001 for the owner', async () => {
+      const { write } = await answered();
+      await inUnit(() => repository.submit(market, write));
+      for (const statement of [
+        `UPDATE certification.seller_submission_answers SET choice_key = 'south' WHERE submission_id = $1 AND kind = 'choice'`,
+        `DELETE FROM certification.seller_submission_answers WHERE submission_id = $1`,
+      ]) {
+        expect(await sqlState(sql, statement, [write.submissionId])).toBe('42501');
+        expect(await sqlState(owner, statement, [write.submissionId])).toBe('23001');
+      }
+      expect(await sqlState(owner, `TRUNCATE certification.seller_submission_answers`)).toBe(
+        '23001',
+      );
+    });
+
+    it('refuses an answer that is not of its requirement, its kind or its choices', async () => {
+      const { typeId, revisionId, id, draft } = await answered();
+      await inUnit(() => repository.saveDraft(market, id, 4, { ...draft, answers: [] }, T1));
+      const { typeId: otherType, revisionId: otherRevision } = await type(market, REQUIREMENTS);
+      const add = (row: Record<string, unknown>) => {
+        const all: Record<string, unknown> = {
+          ...base(),
+          seller_certification_id: id,
+          type_id: typeId,
+          type_revision_id: revisionId,
+          ...row,
+        };
+        const columns = Object.keys(all);
+        return constraintOf(
+          `INSERT INTO certification.seller_certification_draft_answers (${columns.join(', ')})
+           VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(all),
+        );
+      };
+      const table = 'seller_certification_draft_answers';
+      const text = { kind: 'short-text', text_ciphertext: ENVELOPE };
+      for (const [row, constraint] of [
+        [{ requirement_key: 'other', ...text }, 'seller_draft_answers_requirement_fkey'],
+        [{ requirement_key: 'region', ...text }, 'seller_draft_answers_requirement_fkey'],
+        [
+          { requirement_key: 'region', kind: 'choice', choice_key: 'west' },
+          'seller_draft_answers_choice_fkey',
+        ],
+        [
+          { requirement_key: 'site', ...text, type_revision_id: otherRevision },
+          'seller_draft_answers_type_revision_fkey',
+        ],
+        [
+          {
+            requirement_key: 'site',
+            ...text,
+            type_id: otherType,
+            type_revision_id: otherRevision,
+          },
+          'seller_draft_answers_certificate_fkey',
+        ],
+        [{ requirement_key: 'licence', kind: 'file' }, `${table}_kind_check`],
+        [{ requirement_key: 'site', kind: 'short-text' }, `${table}_value_check`],
+        [
+          { requirement_key: 'hygiene', kind: 'confirmation', confirmed: false },
+          `${table}_value_check`,
+        ],
+        [{ requirement_key: 'site', ...text, choice_key: 'north' }, `${table}_value_check`],
+        [
+          { requirement_key: 'site', kind: 'short-text', text_ciphertext: 'North kitchen' },
+          `${table}_text_ciphertext_check`,
+        ],
+      ] as const) {
+        expect(await add(row)).toBe(constraint);
+      }
+    });
+
+    it("binds a submission's answers and files to its own type revision", async () => {
+      const { typeId, write, seller } = await answered();
+      await inUnit(() => repository.submit(market, write));
+      const { revisionId: foreign } = await type(market, REQUIREMENTS);
+      expect(
+        await constraintOf(
+          `INSERT INTO certification.seller_submission_answers
+             (market_id, tenant_id, submission_id, type_revision_id, requirement_key, kind, confirmed)
+           VALUES ($1, $2, $3, $4, 'hygiene', 'confirmation', true)`,
+          [market.marketId, market.tenantId, uuid7(), write.typeRevisionId],
+        ),
+      ).toBe('seller_submission_answers_submission_fkey');
+      const loose = documentOf(write.certificateId, seller, typeId, 5, { position: 9 });
+      await addDocument(loose);
+      const link = (revision: string | null, key: string | null) =>
+        constraintOf(
+          `INSERT INTO certification.seller_submission_documents
+             (market_id, tenant_id, submission_id, type_id, seller_id, document_id, position,
+              type_revision_id, requirement_key)
+           VALUES ($1, $2, $3, $4, $5, $6, 9, $7, $8)`,
+          [
+            market.marketId,
+            market.tenantId,
+            write.submissionId,
+            typeId,
+            seller,
+            loose.id,
+            revision,
+            key,
+          ],
+        );
+      expect(await link(foreign, 'licence')).toBe('seller_submission_documents_type_revision_fkey');
+      expect(await link(write.typeRevisionId, 'other')).toBe(
+        'seller_submission_documents_requirement_fkey',
+      );
+      expect(await link(write.typeRevisionId, null)).toBe(
+        'seller_submission_documents_requirement_check',
+      );
+    });
+
+    it('reads the requirements of a published revision only, of the type and the Market', async () => {
+      const { typeId, revisionId } = await answered();
+      const id = typeId as Id<'CertificationType'>;
+      const read = (revision: string, m = market) =>
+        inUnit(
+          () => catalog.requirementsOfRevision(m, id, revision as Id<'CertificationTypeRevision'>),
+          m,
+        );
+      const keys = REQUIREMENTS.map(([key]) => key);
+      expect((await inUnit(() => catalog.typeById(market, id)))!.requirements).toEqual(
+        await read(revisionId),
+      );
+      expect((await read(revisionId))!.map((r) => r.key)).toEqual(keys);
+      expect(await read(revisionId, other)).toBeNull();
+      expect(await read((await type(market, REQUIREMENTS)).revisionId)).toBeNull();
+      // A revision that waits for a second admin is not shown to a seller.
+      const waiting = uuid7();
+      await revision(waiting, typeId, 2, market, REQUIREMENTS);
+      const proposal = uuid7();
+      await insert('relaxation_proposals', {
+        id: proposal,
+        ...base(),
+        subject_kind: 'type-revision',
+        subject_id: typeId,
+        based_on_revision_id: revisionId,
+        proposed_revision_id: waiting,
+        state: 'pending',
+        proposer_account_id: uuid7(),
+        proposed_at: T0.toString(),
+        version: 1,
+        created_at: T0.toString(),
+      });
+      expect(await read(waiting)).toBeNull();
+      await sql.query(
+        `UPDATE certification.relaxation_proposals
+            SET state = 'approved', decided_by_account_id = $2, decided_at = $3, version = 2
+          WHERE id = $1`,
+        [proposal, uuid7(), T1.toString()],
+      );
+      expect((await read(waiting))!.map((r) => r.key)).toEqual(keys);
+    });
+  });
+
   describe('submit, withdraw and delete', () => {
     async function readyToSubmit() {
       const { typeId, revisionId } = await type();
@@ -759,7 +1088,8 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
         submittedZone: 'Australia/Brisbane',
         submittedAt: T1,
         submittedByAccountId: uuid7() as Id<'Account'>,
-        documentIds: [document.id],
+        documents: [{ id: document.id, requirementKey: null }],
+        answers: [],
         fromStatus: 'draft',
         toStatus: 'in-review',
         numberIndexHmac: null,

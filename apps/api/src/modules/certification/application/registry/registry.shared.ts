@@ -4,8 +4,18 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { SystemRequestRecorder } from '../../../system-requests';
-import { closeProposal, type ProposalAction } from '../../domain/registry';
+import type { StepUpProofConsumer } from '../../../../platform/authz';
+import { CERTIFICATION_TYPE_SELF_APPROVE_STEP_UP } from '../../contracts/step-up';
+import {
+  approvalMode,
+  closeProposal,
+  DEFAULT_TYPE_APPROVAL_RULE,
+  selfApprovalSubject,
+  type ProposalAction,
+  type TypeApprovalRule,
+} from '../../domain/registry';
 import { typeRevisionDiff, type TypeRevisionDiffEntry } from '../../domain/type-revision';
+import type { CatalogReferences } from '../ports/catalog-references';
 import type { ChangeReasonRead, RegistryCipher } from '../ports/registry-cipher';
 import type {
   CertificationRegistryRepository,
@@ -19,6 +29,8 @@ export interface RegistryDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly registry: CertificationRegistryRepository;
   readonly cipher: RegistryCipher;
+  /** Spends an admin's two-step code: a self-approval, and a change of the approval rule. */
+  readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;
@@ -34,6 +46,8 @@ export interface RegistryDependencies {
   readonly writableLocales?: (market: MarketContext) => readonly string[];
   /** The badge artwork keys a revision may name (configuration, FE-091). */
   readonly badgeArtworkKeys: readonly string[];
+  /** Which business activities a type may newly be limited to; asked outside any unit. */
+  readonly catalog: Pick<CatalogReferences, 'activeBusinessActivities'>;
 }
 
 export { reviewerOf as adminOf, reviewFailure as registryFailure } from '../review/review.shared';
@@ -90,6 +104,11 @@ export interface RelaxationProposalView {
     readonly reject: Allowed;
     readonly withdraw: Allowed;
   };
+  /**
+   * Set when the reader may approve their own proposal (the Market's rule is off): the action and
+   * subject to ask a two-step code for. The approval then also takes a reason. Null otherwise.
+   */
+  readonly selfApproval: { readonly actionKey: string; readonly subject: string } | null;
 }
 
 function allowedFor(proposal: StoredProposal, action: ProposalAction, actor: string): Allowed {
@@ -112,7 +131,10 @@ export async function proposalView(
     readonly based: StoredTypeRevision | null;
     readonly proposed: StoredTypeRevision | null;
   },
+  /** The Market's type approval rule; left out, the proposer never approves (H1). */
+  rule: TypeApprovalRule = DEFAULT_TYPE_APPROVAL_RULE,
 ): Promise<RelaxationProposalView> {
+  const approval = approvalMode(proposal, actorAccountId, rule);
   let reason: ChangeReasonRead | null = null;
   if (proposal.subject === 'type-revision' && revisions.proposed !== null) {
     const { proposed } = revisions;
@@ -151,10 +173,17 @@ export async function proposalView(
     decidedAt: proposal.decidedAt === null ? null : proposal.decidedAt.toString(),
     version: proposal.version,
     actions: {
-      approve: allowedFor(proposal, 'approve', actorAccountId),
+      approve: approval.ok ? { allowed: true } : { allowed: false, code: approval.error.code },
       reject: allowedFor(proposal, 'reject', actorAccountId),
       withdraw: allowedFor(proposal, 'withdraw', actorAccountId),
     },
+    selfApproval:
+      approval.ok && approval.value === 'single-admin'
+        ? {
+            actionKey: CERTIFICATION_TYPE_SELF_APPROVE_STEP_UP,
+            subject: selfApprovalSubject(proposal),
+          }
+        : null,
   };
 }
 

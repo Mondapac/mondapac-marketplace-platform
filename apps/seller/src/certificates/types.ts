@@ -11,6 +11,14 @@ export const CERTIFICATES_PATH = '/settings/certificates';
 export const certificatePath = (certificateId: string): string =>
   `${CERTIFICATES_PATH}/${certificateId}`;
 
+/** A draft's form with "My issuer isn't listed" already open ("Suggest an issuer"). */
+export const certificateSuggestIssuerPath = (certificateId: string): string =>
+  `${certificatePath(certificateId)}?suggest-issuer=1`;
+
+/** The type needs an issuer and none is approved: a certificate of it cannot be submitted yet. */
+export const lacksIssuer = (type: CertificateTypeOption): boolean =>
+  type.requiresIssuerRegistry && type.issuers.length === 0;
+
 /**
  * The form of a certificate that is no longer a draft (design 7.2): a correction, a renewal, a
  * replacement or an edit while it is under review. A draft's form is the certificate's own page.

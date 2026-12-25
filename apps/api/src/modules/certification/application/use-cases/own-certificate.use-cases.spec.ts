@@ -12,6 +12,7 @@ import {
   fakeCounterKeys,
   fakeIndexKeys,
   FakeCipher,
+  MemoryActivities,
   MemoryCertificates,
   MemoryCounters,
   MemoryOutbox,
@@ -26,9 +27,11 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import type { ApplicationLimits } from '../../domain/type-limits';
 import { MarketConfigExpiryPolicy } from '../../infrastructure/market-config-expiry-policy';
 import { CheckedInReviewPolicy } from '../../infrastructure/review-policy/checked-in-review-policy';
 import { SharpDocumentIntake } from '../../infrastructure/sharp-document-intake';
+import type { RequirementKind, TypeRequirement } from '../../domain/type-requirement';
 import type { CertificateFieldCipher } from '../ports/document-ports';
 import { ownerOf, type OwnCertificateDependencies } from '../own/own-certificate.shared';
 import { OwnCertificateCreate } from './own-certificate-create.use-case';
@@ -69,7 +72,17 @@ const png = (color: string): Promise<Buffer> =>
 describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
 
-  function rig(options: { draftQuotaBytes?: number; zone?: string | null } = {}) {
+  function rig(
+    options: {
+      draftQuotaBytes?: number;
+      zone?: string | null;
+      /** The zone of the seller's address, when it is not the store's. */
+      addressZone?: string;
+      limits?: Partial<ApplicationLimits>;
+      /** Limits of the self-declared type; they give it an expiry date. */
+      veganLimits?: Partial<ApplicationLimits>;
+    } = {},
+  ) {
     const clock = new FixedClock(T0);
     const ids = new SequenceIdGenerator(clock);
     const sellerId = ids.next<'Seller'>();
@@ -80,6 +93,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
     const vault = new MemoryVault();
     const outbox = new MemoryOutbox();
     const cipher = new FakeCipher();
+    const activities = new MemoryActivities();
 
     const halal = {
       typeId: ids.next<'CertificationType'>(),
@@ -96,7 +110,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         {
           key: 'site',
           kind: 'short-text' as const,
-          required: true,
+          required: false,
           locales: { en: { title: 'Name of the site', help: null } },
           choices: [],
         },
@@ -110,7 +124,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       verificationMode: 'SELF_DECLARATION' as const,
       requiresIssuerRegistry: false,
       requiresDocument: false,
-      requiresExpiry: false,
+      requiresExpiry: options.veganLimits !== undefined,
       names: { en: 'Vegan' },
       guides: {},
       requirements: [],
@@ -123,7 +137,9 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       revisionId: ids.next<'CertificationTypeRevision'>(),
     };
     for (const type of [halal, vegan, retired]) {
-      types.addType(market, type);
+      const limits =
+        type === halal ? options.limits : type === vegan ? options.veganLimits : undefined;
+      types.addType(market, limits === undefined ? type : { ...type, limits });
       certificates.typeCodes.set(type.typeId, type.code);
     }
     const activeIssuer = {
@@ -153,7 +169,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       counterKeys: fakeCounterKeys,
       indexKeys: fakeIndexKeys,
       zones: zonesOf({
-        [sellerId]: { zone, addressZone: zone },
+        [sellerId]: { zone, addressZone: options.addressZone ?? zone },
         [otherSeller]: { zone, addressZone: zone },
       }),
       outbox,
@@ -162,6 +178,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       draftQuotaBytes: options.draftQuotaBytes ?? 200 * 1024 * 1024,
       expiryPolicies: new MarketConfigExpiryPolicy(markets),
       reviewPolicies,
+      activities,
     };
 
     const contextOf = (
@@ -196,6 +213,8 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       sellerId,
       otherSeller,
       certificates,
+      types,
+      activities,
       counters,
       vault,
       outbox,
@@ -660,7 +679,8 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       });
       expect(submission!.write.certificateNumberCiphertext).toMatch(/^v1\./);
       expect(submission!.write.contentHash).toMatch(/^hmac-sha256:[0-9a-f]{64}$/);
-      expect(submission!.write.documentIds).toHaveLength(1);
+      expect(submission!.write.documents).toHaveLength(1);
+      expect(submission!.write.answers).toEqual([]);
       const root = r.certificates.certificates.get(certificateId)!;
       expect(root.status).toBe('in-review');
       expect(root.pendingSubmissionId).toBe(submission!.write.submissionId);
@@ -827,6 +847,390 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       });
       expect(r.certificates.submissions).toHaveLength(0);
       expect(r.outbox.events).toHaveLength(0);
+    });
+  });
+
+  describe("answers to the type's requirements (build brief 1.3)", () => {
+    const asked = (
+      key: string,
+      kind: RequirementKind,
+      overrides: Partial<TypeRequirement> = {},
+    ): TypeRequirement => ({
+      key,
+      kind,
+      required: true,
+      locales: { en: { title: key, help: null } },
+      choices:
+        kind === 'choice'
+          ? [
+              { key: 'north', labels: { en: 'North' } },
+              { key: 'south', labels: { en: 'South' } },
+            ]
+          : [],
+      ...overrides,
+    });
+    const ALL = [
+      asked('hygiene', 'confirmation'),
+      asked('site', 'short-text'),
+      asked('audited', 'date', { required: false }),
+      asked('region', 'choice'),
+      asked('licence', 'file'),
+    ];
+    const ANSWERS = {
+      hygiene: true,
+      site: 'North kitchen',
+      audited: '2026-05-31',
+      region: 'south',
+    };
+
+    /** Publishes a new revision of the halal type with these requirements; answers its id. */
+    function publish(r: Rig, requirements: readonly TypeRequirement[]) {
+      const revisionId = r.deps.ids.next<'CertificationTypeRevision'>();
+      r.types.addType(market, { ...r.halal, revisionId, requirements });
+      return revisionId;
+    }
+
+    /** A complete draft of a type that asks {@link ALL}, answered under its published revision. */
+    async function answered(r: Rig) {
+      const typeRevisionId = publish(r, ALL);
+      const certificateId = await completeHalal(r);
+      const save = (overrides: Record<string, unknown> = {}) =>
+        r.saveDraft.execute(r.contextOf(), {
+          certificateId,
+          draft: draftOf(r),
+          typeRevisionId,
+          answers: ANSWERS,
+          ...overrides,
+        });
+      await unwrap(save());
+      const file = await unwrap(
+        r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(await png('#112233')),
+          requirementKey: 'licence',
+        }),
+      );
+      return { certificateId, typeRevisionId, save, file };
+    }
+
+    const readOf = (r: Rig, certificateId: string) =>
+      unwrap(r.read.execute(r.contextOf(), { certificateId }));
+
+    it('keeps the answers with the revision seen, the text sealed, and gives them back', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save, file } = await answered(r);
+      const stored = r.certificates.certificates.get(certificateId)!;
+      expect(stored.draft.typeRevisionId).toBe(typeRevisionId);
+      expect(JSON.stringify(stored.answers)).not.toContain('North kitchen');
+      expect(await unwrap(save())).toMatchObject({ typeRevisionId, answers: ANSWERS });
+      const read = await readOf(r, certificateId);
+      expect(read.requirements).toEqual({
+        publishedRevisionId: typeRevisionId,
+        seenRevisionId: typeRevisionId,
+        changed: false,
+        changes: [],
+        items: ALL,
+        answers: ANSWERS,
+      });
+      expect(file.requirementKey).toBe('licence');
+      expect(read.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+    });
+
+    it('replaces every answer with a save, and keeps them when the form sends none', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      const plain = { typeRevisionId: undefined, answers: undefined };
+      expect((await unwrap(save(plain))).answers).toEqual(ANSWERS);
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual(ANSWERS);
+      await unwrap(save({ answers: { site: 'South kitchen' } }));
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual({
+        site: 'South kitchen',
+      });
+    });
+
+    it('refuses answers without their revision, a malformed answer and an unknown revision', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      const refused = (path: string, code: string) => ({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path, code }] },
+      });
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      expect(await save({ typeRevisionId: undefined })).toEqual(
+        refused('typeRevisionId', 'required'),
+      );
+      expect(await save({ answers: undefined })).toEqual(refused('answers', 'required'));
+      expect(await save({ typeRevisionId: 'x' })).toEqual(refused('typeRevisionId', 'format'));
+      expect(await save({ answers: { region: 'west' } })).toEqual(
+        refused('answers.region', 'unknown'),
+      );
+      // A revision of another type, and one that never existed.
+      for (const typeRevisionId of [
+        r.vegan.revisionId,
+        r.deps.ids.next<'CertificationTypeRevision'>(),
+      ]) {
+        expect(await save({ typeRevisionId })).toEqual(refused('typeRevisionId', 'unknown'));
+      }
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+    });
+
+    it('names the required requirements a submit misses, a file one included', async () => {
+      const r = rig();
+      publish(r, ALL);
+      const certificateId = await completeHalal(r);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: ['hygiene', 'site', 'region', 'licence'].map((key) => ({
+            path: `answers.${key}`,
+            code: 'required',
+          })),
+        },
+      });
+    });
+
+    it("does not count a requirement's file as the certificate's own", async () => {
+      const r = rig();
+      publish(r, [asked('licence', 'file')]);
+      const certificateId = await newHalal(r);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      await unwrap(
+        r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(PDF),
+          requirementKey: 'licence',
+        }),
+      );
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'documents', code: 'required' }],
+        },
+      });
+    });
+
+    it('freezes the answers and the files with their requirement, hashed as version 2', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId } = await answered(r);
+      const hash = jest.spyOn(r.deps.cipher, 'hash');
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { write } = r.certificates.submissions[0]!;
+      expect(write).toMatchObject({ typeRevisionId, contentSchemaVersion: 2 });
+      expect(write.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+      expect(write.answers.map((a) => a.key)).toEqual(['hygiene', 'site', 'audited', 'region']);
+      const text = write.answers.find((a) => a.key === 'site')!;
+      if (text.kind !== 'short-text') throw new Error('the site is a text');
+      // Sealed again for the submission: a copy of the draft's ciphertext would not open.
+      expect(
+        await r.deps.cipher.open(market, r.sellerId, 'submission-answer-text', text.textCiphertext),
+      ).toEqual({ ok: true, value: 'North kitchen' });
+      const hashed = JSON.parse(hash.mock.calls[0]![2]) as {
+        schemaVersion: number;
+        answers: { key: string; value: unknown }[];
+        documents: { requirementKey: string | null }[];
+      };
+      expect(hashed.schemaVersion).toBe(2);
+      expect(Object.fromEntries(hashed.answers.map((a) => [a.key, a.value]))).toEqual(ANSWERS);
+      expect(hashed.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+      // R18: no answer, no text and no file of one in the event.
+      expect(JSON.stringify(r.outbox.events)).not.toMatch(/North kitchen|answers|licence/);
+    });
+
+    it('refuses a submit after a new revision until the draft is saved with it (R8)', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save } = await answered(r);
+      const next = publish(r, [
+        ...ALL.filter((q) => q.key !== 'region'),
+        asked('storage', 'short-text'),
+      ]);
+      const submit = () => r.submit.execute(r.contextOf(), { certificateId });
+      const refused = { ok: false, error: { code: 'certificate.requirements-changed' } };
+      expect(await submit()).toEqual(refused);
+      const kept = Object.fromEntries(Object.entries(ANSWERS).filter(([key]) => key !== 'region'));
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        publishedRevisionId: next,
+        seenRevisionId: typeRevisionId,
+        changed: true,
+        changes: [
+          { key: 'storage', change: 'added' },
+          { key: 'region', change: 'removed' },
+        ],
+        answers: kept,
+      });
+      // A form still on the older revision saves the work, and the submit stays refused.
+      await unwrap(save());
+      expect(await submit()).toEqual(refused);
+      await unwrap(save({ typeRevisionId: next, answers: { ...kept, storage: 'Cold room' } }));
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        seenRevisionId: next,
+        changed: false,
+        changes: [],
+      });
+      await unwrap(submit());
+      expect(r.certificates.submissions[0]!.write.typeRevisionId).toBe(next);
+    });
+
+    it('refuses a submit when a revision is published between its read and its write', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      const zonesOfSeller = r.deps.zones.zonesOf.bind(r.deps.zones);
+      jest.spyOn(r.deps.zones, 'zonesOf').mockImplementation((context, sellers) => {
+        publish(r, ALL);
+        return zonesOfSeller(context, sellers);
+      });
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'certificate.requirements-changed' },
+      });
+      expect(r.certificates.submissions).toHaveLength(0);
+    });
+
+    it('takes a draft older than the requirements, only while the type asks none', async () => {
+      const r = rig();
+      publish(r, []);
+      const certificateId = await completeHalal(r);
+      const row = r.certificates.certificates.get(certificateId)!;
+      const older = () => {
+        row.draft = { ...row.draft, typeRevisionId: null };
+      };
+      older();
+      publish(r, ALL);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'certificate.requirements-changed' },
+      });
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        seenRevisionId: null,
+        changed: true,
+        changes: ALL.map(({ key }) => ({ key, change: 'added' })),
+      });
+      // A form that knows no requirements cannot say it has seen them.
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      expect(row.draft.typeRevisionId).toBeNull();
+
+      const none = publish(r, []);
+      expect((await readOf(r, certificateId)).requirements.changed).toBe(false);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      expect(row.draft.typeRevisionId).toBe(none);
+      older();
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('asks to take off a file whose requirement is gone, and drops none in silence', async () => {
+      const r = rig();
+      const { certificateId, save, file } = await answered(r);
+      const next = publish(r, [asked('site', 'short-text')]);
+      await unwrap(save({ typeRevisionId: next, answers: { site: 'North kitchen' } }));
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'answers.licence', code: 'not-asked' }],
+        },
+      });
+      await unwrap(r.remove.execute(r.contextOf(), { certificateId, documentId: file.documentId }));
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('takes 3 files on a requirement and only on a file one', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      const upload = (requirementKey: unknown) =>
+        r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF), requirementKey });
+      await unwrap(upload('licence'));
+      await unwrap(upload('licence'));
+      const held = r.vault.objects.size;
+      expect(await upload('licence')).toEqual({
+        ok: false,
+        error: { code: 'document.requirement-limit-reached' },
+      });
+      for (const [key, code] of [
+        ['site', 'unknown'],
+        ['other', 'unknown'],
+        ['Not A Key', 'format'],
+        [4, 'format'],
+      ]) {
+        expect(await upload(key)).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'requirementKey', code }] },
+        });
+      }
+      expect(r.vault.objects.size).toBe(held);
+      // The certificate's own files still have room.
+      await unwrap(upload(null));
+    });
+
+    it('counts a requirement file in the 10 of a certificate', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      for (let i = 2; i < 10; i += 1) {
+        await unwrap(r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF) }));
+      }
+      expect(
+        await r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(PDF),
+          requirementKey: 'licence',
+        }),
+      ).toEqual({ ok: false, error: { code: 'document.limit-reached' } });
+    });
+
+    it('withdraws a pending submission by a changed answer, never by the same ones', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      expect(await unwrap(save())).toMatchObject({ withdrawnSubmissionId: null, answers: ANSWERS });
+      // A newer revision with the same answers is no edit: the submission keeps its own.
+      const next = publish(r, ALL);
+      await unwrap(save({ typeRevisionId: next }));
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+
+      const changed = { answers: { ...ANSWERS, region: 'north' } };
+      expect(await save(changed)).toEqual({
+        ok: false,
+        error: { code: 'certificate.edit-withdraws-submission' },
+      });
+      const { submissionId } = r.certificates.submissions[0]!.write;
+      expect(await unwrap(save({ ...changed, withdrawPending: true }))).toMatchObject({
+        withdrawnSubmissionId: submissionId,
+        answers: changed.answers,
+      });
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual(changed.answers);
+    });
+
+    it('leaves a pending submission alone when a save sends no answers and the type asks none now', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      publish(r, []);
+      expect(
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) })),
+      ).toMatchObject({ withdrawnSubmissionId: null, answers: ANSWERS });
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+    });
+
+    it("keeps another seller's answers out of reach, and none open once the key is gone", async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save } = await answered(r);
+      const other = r.contextOf(r.otherSeller);
+      const missing = { ok: false, error: { code: 'certificate.not-found' } };
+      expect(await r.read.execute(other, { certificateId })).toEqual(missing);
+      expect(
+        await r.saveDraft.execute(other, {
+          certificateId,
+          draft: draftOf(r),
+          typeRevisionId,
+          answers: {},
+        }),
+      ).toEqual(missing);
+      (r.deps.cipher as FakeCipher).destroyed.add(r.sellerId);
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      expect(await save()).toEqual(denied);
+      expect(await r.read.execute(r.contextOf(), { certificateId })).toEqual(denied);
     });
   });
 
@@ -1326,6 +1730,189 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
     });
   });
 
+  describe('limits of the type (build brief 1.1b)', () => {
+    const FOOD = '01990000-0000-7000-8000-00000000b001' as Id<'BusinessActivity'>;
+    const TOOLS = '01990000-0000-7000-8000-00000000b002' as Id<'BusinessActivity'>;
+    /** T0 is 16 October 2026 in Brisbane. */
+    const submitWith = async (r: Rig, dates: { issueDate?: string | null; expiryDate: string }) => {
+      const certificateId = await newHalal(r);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r, dates) }));
+      await unwrap(r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF) }));
+      return {
+        certificateId,
+        result: await r.submit.execute(r.contextOf(), { certificateId }),
+      };
+    };
+
+    it('refuses a validity longer than the type allows, and takes the longest one', async () => {
+      const limits = { maxValidityMonths: 12 };
+      const over = rig({ limits });
+      const dates = { issueDate: '2026-01-01', expiryDate: '2027-01-02' };
+      expect((await submitWith(over, dates)).result).toEqual({
+        ok: false,
+        error: { code: 'certificate.validity-too-long', max: 12 },
+      });
+      expect(over.certificates.submissions).toEqual([]);
+      const exact = await submitWith(rig({ limits }), { ...dates, expiryDate: '2027-01-01' });
+      expect(exact.result.ok).toBe(true);
+    });
+
+    it('needs the issue date when the type limits the validity', async () => {
+      const dates = { issueDate: null, expiryDate: '2027-01-01' };
+      expect((await submitWith(rig({ limits: { maxValidityMonths: 12 } }), dates)).result).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'issueDate', code: 'required' }],
+        },
+      });
+      expect((await submitWith(rig(), dates)).result.ok).toBe(true);
+    });
+
+    it('refuses a certificate with fewer days left than the type asks', async () => {
+      const limits = { minDaysLeft: 30 };
+      expect((await submitWith(rig({ limits }), { expiryDate: '2026-11-14' })).result).toEqual({
+        ok: false,
+        error: { code: 'certificate.too-few-days-left', min: 30 },
+      });
+      expect((await submitWith(rig({ limits }), { expiryDate: '2026-11-15' })).result.ok).toBe(
+        true,
+      );
+    });
+
+    it('uses the stricter day when the store and its address are on different days', async () => {
+      const limits = { maxValidityMonths: 12, minDaysLeft: 30 };
+      // The day is 16 October in Brisbane and still 15 October in Honolulu.
+      for (const [zone, addressZone] of [
+        ['Australia/Brisbane', 'Pacific/Honolulu'],
+        ['Pacific/Honolulu', 'Australia/Brisbane'],
+      ] as const) {
+        const code = async (expiryDate: string) => {
+          const dates = { issueDate: '2026-10-16', expiryDate };
+          const { result } = await submitWith(rig({ limits, zone, addressZone }), dates);
+          return result.ok ? 'sent' : result.error.code;
+        };
+        // 30 days from the later day, 12 months from the earlier one.
+        expect(await code('2026-11-14')).toBe('certificate.too-few-days-left');
+        expect(await code('2026-11-15')).toBe('sent');
+        expect(await code('2027-10-15')).toBe('sent');
+        expect(await code('2027-10-16')).toBe('certificate.validity-too-long');
+      }
+    });
+
+    it('counts the validity of a self-declaration, which has no issue date, from today', async () => {
+      const send = async (expiryDate: string) => {
+        const r = rig({ veganLimits: { maxValidityMonths: 12 } });
+        const { certificateId } = await unwrap(
+          r.create.execute(r.contextOf(), { typeCode: 'vegan' }),
+        );
+        const draft = draftOf(r, {
+          issuerId: null,
+          issueDate: null,
+          selfDeclared: true,
+          expiryDate,
+        });
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft }));
+        return r.submit.execute(r.contextOf(), { certificateId });
+      };
+      expect((await send('2027-10-16')).ok).toBe(true);
+      expect(await send('2027-10-17')).toEqual({
+        ok: false,
+        error: { code: 'certificate.validity-too-long', max: 12 },
+      });
+    });
+
+    it('takes a first application only from a seller of an eligible activity', async () => {
+      const r = rig({ limits: { eligibleActivityIds: [FOOD] } });
+      const dates = { expiryDate: '2027-12-31' };
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      const { certificateId, result } = await submitWith(r, dates);
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'certificate.activity-not-eligible' },
+      });
+      // Not readable is a refusal, never a pass.
+      r.activities.held.set(r.sellerId, null);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(r.certificates.submissions).toEqual([]);
+      r.activities.held.set(r.sellerId, [TOOLS, FOOD]);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('does not read the activities of a seller for a type open to every seller', async () => {
+      const r = rig();
+      expect((await submitWith(r, { expiryDate: '2027-12-31' })).result.ok).toBe(true);
+      expect(r.activities.calls).toBe(0);
+    });
+
+    it('renews an approved certificate whatever the seller does now, within the date limits', async () => {
+      const r = rig({ limits: { eligibleActivityIds: [FOOD], minDaysLeft: 30 } });
+      r.activities.held.set(r.sellerId, [FOOD]);
+      const { certificateId } = await submitWith(r, { expiryDate: '2027-12-31' });
+      const root = r.certificates.certificates.get(certificateId)!;
+      r.certificates.decisions.set(root.pendingSubmissionId!, 'approved');
+      root.status = 'approved';
+      root.approvedSubmissionId = root.pendingSubmissionId;
+      root.pendingSubmissionId = null;
+      root.pendingKind = null;
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      const renew = async (expiryDate: string) => {
+        await unwrap(
+          r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r, { expiryDate }) }),
+        );
+        return r.submit.execute(r.contextOf(), { certificateId });
+      };
+      expect(await renew('2026-11-01')).toMatchObject({
+        error: { code: 'certificate.too-few-days-left' },
+      });
+      expect(await unwrap(renew('2028-12-31'))).toMatchObject({ kind: 'renewal' });
+    });
+
+    it('tells the seller the limits, the reminders and whether they can apply', async () => {
+      const r = rig({
+        limits: {
+          eligibleActivityIds: [FOOD],
+          maxValidityMonths: 12,
+          minDaysLeft: 30,
+          reminderDays: [60, 7],
+        },
+      });
+      const halal = async () => {
+        const { types } = await unwrap(r.options.execute(r.contextOf(), {}));
+        return types.find((t) => t.code === 'halal')!;
+      };
+      r.activities.held.set(r.sellerId, [FOOD]);
+      expect(await halal()).toMatchObject({
+        maxValidityMonths: 12,
+        minDaysLeft: 30,
+        reminderDays: [60, 7],
+        eligibleActivityIds: [FOOD],
+        eligibility: 'eligible',
+      });
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      expect((await halal()).eligibility).toBe('not-eligible');
+      r.activities.held.set(r.sellerId, null);
+      expect((await halal()).eligibility).toBe('unknown');
+
+      const plain = rig();
+      const { types } = await unwrap(plain.options.execute(plain.contextOf(), {}));
+      const thresholds = new MarketConfigExpiryPolicy(markets).policyFor(market);
+      expect(types.find((t) => t.code === 'halal')).toMatchObject({
+        maxValidityMonths: null,
+        minDaysLeft: null,
+        reminderDays: [...thresholds.warningThresholdsDays].sort((a, b) => b - a),
+        eligibleActivityIds: [],
+        eligibility: 'eligible',
+      });
+      // No expiry date, so nothing to be reminded of.
+      expect(types.find((t) => t.code === 'vegan')!.reminderDays).toEqual([]);
+      expect(plain.activities.calls).toBe(0);
+    });
+  });
+
   describe('status page facts (seller certificate pages, PR 1)', () => {
     const ZONE = 'Australia/Brisbane';
     const policy = () => reviewPolicies.policyFor(market);
@@ -1410,6 +1997,23 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         daysLeft: -1,
         bannerTone: 'critical',
       });
+    });
+
+    it('starts the expiring status on the reminder days of the type, not of the Market', async () => {
+      const r = rig();
+      r.certificates.reminderDays.set(r.halal.revisionId, [60, 5]);
+      // 30 Nov is 45 local days ahead: before the first day of the Market.
+      const { certificateId } = await submitted(r, '2026-11-30');
+      approve(r, certificateId, '2026-11-30');
+      const row = async () => (await unwrap(r.list.execute(r.contextOf(), {}))).certificates[0]!;
+      expect(await row()).toMatchObject({ status: 'approved-expiring', bannerTone: 'info' });
+      const detail = await unwrap(r.read.execute(r.contextOf(), { certificateId }));
+      expect(detail.certificate).toMatchObject({ status: 'approved-expiring', bannerTone: 'info' });
+      // 9 days left is past a day of the Market, not past the type's 5.
+      r.clock.advance(Temporal.Duration.from({ hours: 24 * 36 }));
+      expect(await row()).toMatchObject({ daysLeft: 9, bannerTone: 'info' });
+      r.clock.advance(Temporal.Duration.from({ hours: 24 * 5 }));
+      expect(await row()).toMatchObject({ daysLeft: 4, bannerTone: 'attention' });
     });
 
     it('gives no banner tone while a renewal waits, and keeps the certificate in force beside it', async () => {
@@ -1568,6 +2172,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         mediaTypes: ['image/jpeg', 'image/png', 'application/pdf'],
         maxBytes: 10 * 1024 * 1024,
         maxFiles: 10,
+        maxFilesPerRequirement: 3,
         maxPdfPages: 20,
         draftQuotaBytes: 200 * 1024 * 1024,
       });

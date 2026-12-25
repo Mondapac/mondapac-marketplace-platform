@@ -15,6 +15,8 @@ export interface ExpiryCandidate extends ExpiryFacts {
   /** The approved submission (the pointer). */
   readonly submissionId: Id<'Submission'>;
   readonly typeRevisionId: Id<'CertificationTypeRevision'>;
+  /** The reminder days of that revision; empty means the Market's thresholds. */
+  readonly reminderDays: readonly number[];
 }
 
 /** Where the next page of candidates starts: after this (boundary, id). */
@@ -65,6 +67,8 @@ export interface ExpiryNotice {
 }
 
 export interface SellerCertificateExpiryRepository {
+  /** The largest reminder day of any type revision of the Market; 0 when none has any. */
+  largestReminderDay(market: MarketContext): Promise<number>;
   /**
    * `approved` roots whose stored boundary is before `horizon`, ordered by (boundary, id), after
    * the cursor, at most `limit` rows (A9). Each kept row with its approved submission and the

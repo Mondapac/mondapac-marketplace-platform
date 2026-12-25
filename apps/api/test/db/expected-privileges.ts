@@ -296,13 +296,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // The eligible activities and extra review checks of a type revision: insert-only.
+    'certification.type_eligible_activities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_review_checks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],
     },
     'certification.relaxation_proposals': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'state', 'version'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'decision_mode',
+        'decision_reason_ciphertext',
+        'state',
+        'version',
+      ],
+    },
+    // The Market's rule "New certificate types need a second admin": written on its first change,
+    // never deleted.
+    'certification.type_approval_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['second_admin_required', 'updated_at', 'updated_by_account_id', 'version'],
     },
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
@@ -322,6 +338,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [],
     },
     'certification.seller_submission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The answers to a type's requirements: replaced on a draft, insert-only on a submission.
+    'certification.seller_certification_draft_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_submission_answers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_certification_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 4 (admin review): checks, scope readings and issuer confirmations are insert-only
     // (triggers); the two keyed indexes also get DELETE for erasure and for a removed draft file (L4).

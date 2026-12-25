@@ -8,7 +8,6 @@ import {
   invalid,
   ownerOf,
   storeFailure,
-  expiringWithinDaysOf,
   summaryOf,
   type OwnCertificateDependencies,
   type ValidationFailure,
@@ -120,7 +119,7 @@ export class OwnCertificatesList extends UseCase<
           stored,
           isDraftEditable(stored.status, stored.pendingSubmissionId),
           now,
-          expiringWithinDaysOf(expiry),
+          expiry,
         );
         return {
           ...summary,

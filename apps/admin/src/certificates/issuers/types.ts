@@ -10,6 +10,21 @@ export const CONFIRMED_BY_MAX = 120;
 export const REFERENCE_MAX = 300;
 export const REASON_MAX = 500;
 
+/** The issuers page with its filters in the address; a filter that is off is left out. */
+export function issuersPath(filters: {
+  readonly state?: string | null;
+  readonly type?: string | null;
+  readonly after?: string | null;
+}): string {
+  const query = new URLSearchParams();
+  for (const key of ['type', 'state', 'after'] as const) {
+    const value = filters[key];
+    if (value !== null && value !== undefined) query.set(key, value);
+  }
+  const text = query.toString();
+  return text === '' ? '/certificates/issuers' : `/certificates/issuers?${text}`;
+}
+
 export const ISSUER_STATES = ['proposed', 'active', 'closed-to-new', 'derecognised'] as const;
 export type IssuerState = (typeof ISSUER_STATES)[number];
 

@@ -111,7 +111,8 @@ export const SellerCertificationExpired = defineEvent({
 
 /**
  * A warning threshold of the approved submission was reached on the seller's local day (design
- * 8.6; CERT-14). `thresholdDays` is one of the Market's configured values. Consumer: own mail.
+ * 8.6; CERT-14). `thresholdDays` is one of the type revision's reminder days, or of the
+ * Market's configured values when it has none. Consumer: own mail.
  */
 export const SellerCertificationExpiryWarningDue = defineEvent({
   type: 'certification.seller-certification-expiry-warning-due.v1',
