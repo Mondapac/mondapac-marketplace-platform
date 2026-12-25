@@ -186,6 +186,59 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
   finished once: null also means "not copied yet". In `sourceOf` of an
   order the friend's invite goes between the partner code and the link, for the first order only.
 
+## A shop that brings a shop (PR 3.5)
+
+An approved shop draws an invite code; a new shop names it while it signs up; when the new shop has
+sold enough, both have earned what the admin's terms say. This PR decides **who has earned what**. It
+gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
+
+- **Switch**: Market config `marketing.sellerReferral.enabled`, off when absent (AU is off). It also
+  needs the Market's commission rate. Off, every route answers `marketing.unavailable`, but the
+  hourly check goes on with the shops that are in.
+- **Terms** (`seller_referral_terms`) are published as versions and never change. A referral finishes
+  on the version of the day it joined. `open: false` closes the program for new shops. Each side has
+  a rate (basis points, months, the most it saves), an amount off (months to use it), both or
+  neither; a rate is never above the Market's commission rate. `shopRateStart` says whether the new
+  shop's rate starts at its approval or at its goal; PR 3.6 reads it. Publishing always needs a fresh
+  two-step code (`marketing.seller-referral-terms.publish`).
+- **The code** (`seller_referral_links`) is 12 random symbols, one live code per shop. A new one ends
+  the old; who joined stays. It travels in a request body, so it is in no address and no log. Every
+  "no" is one answer: unknown, replaced, a shop that does not sell, a closed program.
+- **Joining** is possible before the new shop's first approval only, so a shop that sells can never
+  be claimed. The one source (`seller_sources`, ADR-0065) and the referral are written in one unit:
+  the first shop named stays. The caller sends the version of the terms it was shown.
+- **The goal** is what was delivered between the approval and the end of the goal days, less the refunds
+  the shop bore and lost chargebacks, and only once nobody can return it: the released sales of
+  commission-payouts (`COMMISSION_PAYOUTS_RELEASED_SALES_FACADE`). The days are calendar days of the
+  Market. When the time is over and something delivered in time still waits, the referral waits too,
+  and it ends 7 days late at the earliest, because a delivery can reach the ledger late.
+- **The two shops are compared** when the goal is reached (R16): the business identifier
+  (`SELLERS_BUSINESS_MATCH_FACADE`, the keyed index, never the number) and the bank account
+  (`PAYMENTS_ACCOUNT_MATCH_FACADE`, Stripe's fingerprint, read then and never stored). The same one
+  is `REJECTED`. What cannot be compared, or a shop that does not sell now, is `HELD` for an admin.
+  What cannot be read now decides nothing; the next run asks again. A held one is compared
+  every hour too: the same shop is rejected, a goal lost to refunds opens it again, and what became
+  known is decided. An admin can approve only within 24 hours of the last whole comparison.
+- **The yearly limit** counts the inviting shop's rewards in a calendar year of the Market; each
+  takes a numbered place under a unique key, so two at once never share one. Over the limit the new
+  shop still has its reward and the inviting shop has none (`referrerRewarded: false`).
+- **States**: `JOINED` (waits for the approval, at most 365 days), `RUNNING`, then `HELD`, `REACHED`,
+  `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes one that is not decided, with
+  a reason. A decided one never changes.
+- **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
+  and dates. Never the other shop's name or sales, and a held one looks like one on its way.
+- **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
+  loses nothing.
+- **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
+  (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
+- **For PR 3.6**: read the `REACHED` rows with their terms, and the `RUNNING` ones whose terms say
+  `APPROVAL`; a `REJECTED` or `EXPIRED` one ends that early rate. The two shops are
+  compared at the goal, so compare them before an early rate starts too. Commission is changed by
+  commission-payouts, not here. No event is published yet.
+- **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
+- **Deploy**: migration, then API and worker together. Before the switch goes on: PR 3.6, the pages,
+  and the owner's terms.
+
 ## Occasions
 
 The templates (name, when it usually falls in words, categories, weeks to prepare, suggested text)
@@ -199,7 +252,9 @@ Market's zone.
 ## Access
 
 `marketing.campaign.view` and `marketing.campaign.manage`, both platform and protected: a campaign
-shows platform budgets, so Support and Viewer do not get them. Every use case refuses an acting-as
+shows platform budgets, so Support and Viewer do not get them. The same holds for
+`marketing.seller-referral.view` and `.manage`. A shop's side is `marketing.own-seller-referral.manage`:
+the Seller Owner has it; other seller roles get it with the page (PR 3.8). Every use case refuses an acting-as
 session. No AI use, and no AI tool may be added that creates or plans a campaign (ADR-0019 R2, R4).
 
 ## Routes (`marketing/admin`)
@@ -209,7 +264,10 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`, `/:id/content`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
 (POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public: `campaign-links/counting` (GET) and
-`POST marketing/campaign-links/open`. All are `no-store`; logs hold codes only.
+`POST marketing/campaign-links/open`. For PR 3.5: `seller-referral-terms` (GET, POST),
+`seller-referrals/:id` (GET) and `/:id/decision` (POST); for shops `marketing/seller/referrals` (GET),
+`/referrals/link` (POST) and `marketing/seller/referral` (GET, POST: the shop's own); public
+`POST marketing/seller-referral-codes/open`. All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)
 
@@ -251,6 +309,11 @@ consent and `notifications` asks it before each mail. Switch: Market config
   of that answer is hidden, also those in no campaign and the fallback slide, so the top of the home
   page is empty until the next read. Before the switch goes on, connect an alert to the log line
   `storefront.campaign-display.unavailable`.
+- FE-20261225-seller-referral-default-roles, FE-20261225-seller-referral-buyer-check,
+  FE-20261225-seller-referral-own-link-history and FE-20261225-seller-referral-notices: what the shop
+  referral leaves for later.
+- Before PR 3.6 pays a reward: FE-20261225-seller-referral-reward-guards and
+  FE-20261225-seller-referral-platform-refunds. Before the switch: FE-20261225-seller-referral-check-alert.
 - FE-20261225-stop-copying-older-sources: end the copy job once no older row is left.
 - PR 4.2, part 2 (owner, 24 Dec 2026): a linked popup, slide or showcase shows only while a planned
   campaign that holds it runs, behind a Market switch that starts off.

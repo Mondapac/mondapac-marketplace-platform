@@ -30,6 +30,7 @@ import {
   loadCart,
   priceCart,
   readCustomerFacts,
+  withFirstOrderChecked,
   recordsInPlay,
   type LoadedCart,
 } from './quote-flow';
@@ -96,7 +97,7 @@ export async function redeem(
     return err({ code: 'validation.failed', fields: [{ path: 'orderId', code: 'format' }] });
   }
   // The per-customer counts are the order's customer's, never an account the request names apart.
-  const request: QuoteRequest = { ...input.request, customerAccountId: accountId.value };
+  const asked: QuoteRequest = { ...input.request, customerAccountId: accountId.value };
   if ((input.request?.customerAccountId ?? accountId.value) !== accountId.value) {
     return err({
       code: 'validation.failed',
@@ -118,27 +119,28 @@ export async function redeem(
   ) {
     return ok({ outcome: 'nothing' });
   }
-  const shape = checkQuoteShape(deps, context, request);
+  const shape = checkQuoteShape(deps, context, asked);
   if (shape.issues.length > 0) return err({ code: 'validation.failed', fields: shape.issues });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) {
     // Off since the order was priced: the order holds a discount promotions no longer give.
     if (switched.error.code === 'promotions.unavailable') return switched;
-    const bare = bareQuote(request, shape.currency);
+    const bare = bareQuote(asked, shape.currency);
     return bare.ok ? err({ code: 'promotions.quote-changed', quote: bare.value }) : bare;
   }
   const settings = switched.value;
   const now = deps.clock.now();
-  const code = request.code === null ? null : normaliseCode(request.code);
+  const code = asked.code === null ? null : normaliseCode(asked.code);
 
   // The customer's facts and the groups of the goods come from other modules, so they are read
   // before the unit opens; which of them are needed follows from the live promotions.
   const preview = await deps.unitOfWork.run(
     context.market,
-    async () => ok(await loadCart(deps, context, request, settings, now, code, true)),
+    async () => ok(await loadCart(deps, context, asked, settings, now, code, true)),
     { readOnly: true },
   );
   if (!preview.ok) return err({ code: 'promotions.unavailable' });
+  const request = await withFirstOrderChecked(deps, context, asked, preview.value);
   const customer = await readCustomerFacts(
     deps,
     context,

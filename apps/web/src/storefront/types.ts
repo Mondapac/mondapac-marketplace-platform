@@ -990,8 +990,10 @@ export interface PayRequest {
     >
   >;
   readonly discountCode: string | null;
-  /** The total the buyer saw on the Pay button. */
+  /** The whole total of the order the buyer saw (what the card pays is this less `credit`). */
   readonly total: Money;
+  /** The store credit the buyer chose to use, as shown; null pays all by card. */
+  readonly credit?: Money | null;
 }
 
 /**
@@ -1035,6 +1037,15 @@ export type PayAnswer =
    * or a discount moved): nothing was reserved or charged. The cart is read again.
    */
   | { readonly kind: 'total-changed'; readonly was: Money; readonly now: Money }
+  /**
+   * The store credit this order can use is not the one the buyer saw (null: none now): nothing was
+   * charged.
+   */
+  | { readonly kind: 'credit-changed'; readonly now: Money | null }
+  /** The sign-in details changed lately: no credit until then (null: the time is not known). */
+  | { readonly kind: 'credit-locked'; readonly until: string | null }
+  /** The buyer confirms with an emailed code before this credit is spent; nothing was charged. */
+  | { readonly kind: 'confirm-credit' }
   /** Pay again cannot fix it: the page says where to look (`cart` sends the buyer to the cart). */
   | { readonly kind: 'refused'; readonly reason: PayRefusal }
   /** The session ended: the buyer logs in again. */

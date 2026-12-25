@@ -191,6 +191,11 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
+  BUSINESS_MATCH_READER,
+  type BusinessMatchReader,
+} from '../application/ports/business-match.reader';
+import { PrismaBusinessMatchReader } from './prisma-business-match.reader';
+import {
   SELLING_FACTS_REPOSITORY,
   type SellingFactsRepository,
 } from '../application/ports/selling-facts.repository';
@@ -698,6 +703,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OfferReviewFlagsRepository =>
       new PrismaOfferReviewFlagsRepository(prisma),
+  },
+  {
+    provide: BUSINESS_MATCH_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BusinessMatchReader =>
+      new PrismaBusinessMatchReader(prisma),
   },
   {
     provide: SELLING_FACTS_REPOSITORY,

@@ -256,6 +256,13 @@ const envSchema = z.object({
   AGENTS_HMAC_KEY_K2: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   AGENTS_HMAC_KEY_K3: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   AGENTS_HMAC_CURRENT_VERSION: z.coerce.number().int().min(1).max(3).optional(),
+  // Marketing 3.2 (R22): the keys of the one-way marks of erased customers' addresses, one per
+  // version, and the version new marks use (else the highest set). Without a key no mark is made.
+  // Server secrets, never echoed; a key is retired only when no mark was made with it.
+  IDENTITY_EMAIL_MARK_HMAC_KEY_K1: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
+  IDENTITY_EMAIL_MARK_HMAC_KEY_K2: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
+  IDENTITY_EMAIL_MARK_HMAC_KEY_K3: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
+  IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION: z.coerce.number().int().min(1).max(3).optional(),
   // SHP-02/03: the marketplace's merchant API key at Mondapac Drive and the secret Drive signs its
   // status webhooks with, each as MARKET=value pairs separated by commas (each Market at most once
   // and only hosted ones). A Market without both has its real-time carrier off (sellers ship
@@ -732,6 +739,15 @@ export interface AppConfig {
     currentVersion: number | null;
   }>;
   /**
+   * The keys of the one-way marks of erased customers' addresses
+   * (`IDENTITY_EMAIL_MARK_HMAC_KEY_K<n>`; null version when none is set). Holds secrets: never log
+   * this object whole; read by identity's mark keys alone.
+   */
+  readonly emailMarkHmac: Readonly<{
+    keys: Readonly<Record<number, string>>;
+    currentVersion: number | null;
+  }>;
+  /**
    * Who may prove a client address, and with which keys (ADR-0037 decisions 4 and 5): from
    * `TRUSTED_BFF_CIDRS` and `CLIENT_ADDRESS_KEYS`. `null` when both are empty: the address is the
    * socket's. Holds secrets, which print as a marker only; read by `configureApp` alone.
@@ -850,37 +866,30 @@ function parseExternalAccountHmac(env: {
 }
 
 /**
- * The agents key ring as `{version: key}` and the current version, by the rules of
+ * The key ring `<name>_KEY_K<n>` as `{version: key}` and the current version, by the rules of
  * {@link parseExternalAccountHmac}: a named current version without a key, or two versions with
  * the same key, are refused at boot.
  */
-function parseAgentsHmac(env: {
-  readonly AGENTS_HMAC_KEY_K1?: string | undefined;
-  readonly AGENTS_HMAC_KEY_K2?: string | undefined;
-  readonly AGENTS_HMAC_KEY_K3?: string | undefined;
-  readonly AGENTS_HMAC_CURRENT_VERSION?: number | undefined;
-}): {
+function parseKeyRing(
+  name: string,
+  given: readonly [number, string | undefined][],
+  named: number | undefined,
+): {
   readonly value: { keys: Record<number, string>; currentVersion: number | null };
   readonly issues: string[];
 } {
   const issues: string[] = [];
   const keys: Record<number, string> = {};
-  const given: readonly [number, string | undefined][] = [
-    [1, env.AGENTS_HMAC_KEY_K1],
-    [2, env.AGENTS_HMAC_KEY_K2],
-    [3, env.AGENTS_HMAC_KEY_K3],
-  ];
   for (const [version, key] of given) {
     if (key === undefined) continue;
     if (Object.values(keys).includes(key)) {
-      issues.push(`AGENTS_HMAC_KEY_K${version}: must differ from the key of another version`);
+      issues.push(`${name}_KEY_K${version}: must differ from the key of another version`);
     }
     keys[version] = key;
   }
   const set = Object.keys(keys).map(Number);
-  const named = env.AGENTS_HMAC_CURRENT_VERSION;
   if (named !== undefined && keys[named] === undefined) {
-    issues.push(`AGENTS_HMAC_CURRENT_VERSION: no key is set for version ${named}`);
+    issues.push(`${name}_CURRENT_VERSION: no key is set for version ${named}`);
   }
   const currentVersion = named ?? (set.length === 0 ? null : Math.max(...set));
   return { value: { keys, currentVersion }, issues };
@@ -1303,9 +1312,29 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     : { value: { keys: {}, currentVersion: null }, issues: [] };
   issues.push(...externalAccountHmac.issues);
   const agentsHmac = parsed.success
-    ? parseAgentsHmac(parsed.data)
+    ? parseKeyRing(
+        'AGENTS_HMAC',
+        [
+          [1, parsed.data.AGENTS_HMAC_KEY_K1],
+          [2, parsed.data.AGENTS_HMAC_KEY_K2],
+          [3, parsed.data.AGENTS_HMAC_KEY_K3],
+        ],
+        parsed.data.AGENTS_HMAC_CURRENT_VERSION,
+      )
     : { value: { keys: {}, currentVersion: null }, issues: [] };
   issues.push(...agentsHmac.issues);
+  const emailMarkHmac = parsed.success
+    ? parseKeyRing(
+        'IDENTITY_EMAIL_MARK_HMAC',
+        [
+          [1, parsed.data.IDENTITY_EMAIL_MARK_HMAC_KEY_K1],
+          [2, parsed.data.IDENTITY_EMAIL_MARK_HMAC_KEY_K2],
+          [3, parsed.data.IDENTITY_EMAIL_MARK_HMAC_KEY_K3],
+        ],
+        parsed.data.IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION,
+      )
+    : { value: { keys: {}, currentVersion: null }, issues: [] };
+  issues.push(...emailMarkHmac.issues);
   const driveKeys = parsed.success
     ? parseMarketValues(
         parsed.data.MONDAPAC_DRIVE_API_KEY,
@@ -1515,6 +1544,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     stripeConnectWebhookSecrets: connectSecrets.secrets,
     externalAccountHmac: externalAccountHmac.value,
     agentsHmac: agentsHmac.value,
+    emailMarkHmac: emailMarkHmac.value,
     promotionsCodePepper: parsed.data.PROMOTIONS_CODE_PEPPER ?? null,
     assistantPreviewTokenKey: parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY ?? null,
     securityOnCallFile: parsed.data.SECURITY_ON_CALL_FILE ?? null,

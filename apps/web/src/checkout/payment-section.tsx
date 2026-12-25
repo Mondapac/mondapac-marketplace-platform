@@ -3,13 +3,14 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, type ReactNode, type RefObject } from 'react';
-import type { CartView } from '../cart/cart.ts';
+import type { CreditSplit } from '../cart/cart.ts';
 import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { CardSetup, Money, PayRefusal } from '../storefront/types.ts';
 import { Field } from './address-section.tsx';
+import { lockEnd } from './credit-box.tsx';
 import type { CardFieldsState } from './stripe-card.ts';
 
 // The Payment method section of the approved design (cart-a-teal): Stripe's fields on the page,
@@ -59,7 +60,16 @@ export type PayNotice =
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number | null }
   | { readonly kind: 'declined' }
   /** The card may have been charged: the buyer looks at their orders before paying again. */
-  | { readonly kind: 'checking'; readonly retryAfterSeconds: number | null }
+  | {
+      readonly kind: 'checking';
+      readonly retryAfterSeconds: number | null;
+      /** Store credit paid the whole order: no card is spoken of. */
+      readonly byCredit: boolean;
+    }
+  /** The store credit this order can use changed (null: none now). */
+  | { readonly kind: 'credit-changed'; readonly now: Money | null }
+  /** No store credit until then: the sign-in details changed lately. */
+  | { readonly kind: 'credit-locked'; readonly until: string | null }
   /** A unit of the cart was already paid for in that order; nothing was charged now. */
   | {
       readonly kind: 'already-ordered';
@@ -84,7 +94,9 @@ export interface CardForm {
 }
 
 export function PaymentSection({
-  view,
+  due,
+  split,
+  credit,
   card,
   notice,
   block,
@@ -92,7 +104,12 @@ export function PaymentSection({
   onPay,
   reasonId,
 }: {
-  readonly view: CartView;
+  /** What the card pays now. */
+  readonly due: Money;
+  /** Store credit is on: what it pays and what is left for the card. */
+  readonly split: CreditSplit | null;
+  /** The store credit switch with its code step; null when this buyer has none to use. */
+  readonly credit: ReactNode;
   readonly card: CardForm;
   readonly notice: PayNotice | null;
   readonly block: PayBlock;
@@ -102,6 +119,7 @@ export function PaymentSection({
 }) {
   const t = useTranslations('checkout');
   const heading = useId();
+  const byCredit = split?.card.amount === 0;
   return (
     <section className="cks" id="checkout-payment" aria-labelledby={heading}>
       <h2 id={heading} tabIndex={-1}>
@@ -111,17 +129,29 @@ export function PaymentSection({
       <p className="sr-only" role="status">
         {paying ? t('paying-card') : ''}
       </p>
-      <p className="legal ckl">
-        <Icon name="card" />
-        {t('method-card-note')}
-      </p>
-      <CardFields card={card} />
+      {credit}
+      {byCredit ? null : (
+        <>
+          <p className="legal ckl">
+            <Icon name="card" />
+            {t('method-card-note')}
+          </p>
+          <CardFields card={card} />
+        </>
+      )}
       <p className="legal ckl">
         <Icon name="info" />
-        {t('full-charge')}
+        {t(split === null ? 'full-charge' : byCredit ? 'credit.full-charge' : 'credit.part-charge')}
       </p>
       <div className="ckpm">
-        <PayButton view={view} block={block} paying={paying} onPay={onPay} reasonId={reasonId} />
+        <PayButton
+          due={due}
+          byCredit={byCredit}
+          block={block}
+          paying={paying}
+          onPay={onPay}
+          reasonId={reasonId}
+        />
         {block !== null && block !== 'stock' ? (
           <p className="legal" id={reasonId}>
             {t(`pay-block-${block}-above`)}
@@ -266,6 +296,18 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
                 minutes: Math.max(1, Math.ceil(notice.retryAfterSeconds / 60)),
               })}
         </p>
+      ) : notice.kind === 'credit-changed' ? (
+        <p>
+          {notice.now === null
+            ? t.rich('credit.notice-none', { b })
+            : t.rich('credit.notice-changed', { b, now: formatMoney(notice.now, locale) })}
+        </p>
+      ) : notice.kind === 'credit-locked' ? (
+        <p>
+          {notice.until === null
+            ? t.rich('credit.notice-locked', { b })
+            : t.rich('credit.notice-locked-until', { b, when: lockEnd(notice.until, locale) })}
+        </p>
       ) : notice.kind === 'declined' ? (
         <p>{t.rich('notice-declined', { b })}</p>
       ) : notice.kind === 'already-ordered' ? (
@@ -291,7 +333,7 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
         </>
       ) : notice.kind === 'checking' ? (
         <>
-          <p>{t.rich('notice-checking', { b })}</p>
+          <p>{t.rich(notice.byCredit ? 'credit.notice-checking' : 'notice-checking', { b })}</p>
           <span className="dwa">
             <Link className="btn ghost sm" href="/account/orders">
               {t('notice-checking-orders')}
@@ -306,14 +348,18 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
 }
 
 export function PayButton({
-  view,
+  due,
+  byCredit,
   block,
   paying,
   onPay,
   className,
   reasonId,
 }: {
-  readonly view: CartView;
+  /** What the card pays. */
+  readonly due: Money;
+  /** Store credit pays the whole order. */
+  readonly byCredit: boolean;
   readonly block: PayBlock;
   readonly paying: boolean;
   readonly onPay: () => void;
@@ -323,7 +369,7 @@ export function PayButton({
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
-  const amount = formatMoney(view.total, locale);
+  const amount = formatMoney(due, locale);
   return (
     <button
       className={className ? `btn wide ${className}` : 'btn wide'}
@@ -339,7 +385,7 @@ export function PayButton({
       ) : (
         <>
           <Icon name="lock" />
-          {t('pay-card', { amount })}
+          {byCredit ? t('credit.pay') : t('pay-card', { amount })}
         </>
       )}
     </button>

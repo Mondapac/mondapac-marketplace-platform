@@ -18,6 +18,16 @@ import {
   type PromotionsCampaignFacade,
   type PromotionsReferralFacade,
 } from '../../promotions';
+import {
+  COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  type CommissionPayoutsReleasedSalesFacade,
+} from '../../commission-payouts';
+import {
+  SELLERS_BUSINESS_MATCH_FACADE,
+  SELLERS_FACADE,
+  type SellersBusinessMatchFacade,
+  type SellersFacade,
+} from '../../sellers';
 import { STOREFRONT_CAMPAIGN_FACADE, type StorefrontCampaignFacade } from '../../storefront';
 import { CAMPAIGN_CONTENT, type CampaignContent } from '../application/ports/campaign-content';
 import { CAMPAIGN_OFFERS, type CampaignOffers } from '../application/ports/campaign-offers';
@@ -37,9 +47,30 @@ import {
 } from '../application/ports/occasion-dates.repository';
 import { EARLIER_SOURCES, type EarlierSources } from '../application/ports/earlier-sources';
 import { SOURCE_REPOSITORY, type SourceRepository } from '../application/ports/source.repository';
+import {
+  REFERRAL_BANK_ACCOUNTS,
+  REFERRAL_SALES,
+  REFERRAL_SHOPS,
+  type ReferralBankAccounts,
+  type ReferralSales,
+  type ReferralShops,
+} from '../application/ports/referral-facts';
+import {
+  REFERRAL_CODES,
+  SELLER_REFERRAL_REPOSITORY,
+  type ReferralCodes,
+  type SellerReferralRepository,
+} from '../application/ports/seller-referral.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
 import { PrismaCampaignLinkRepository } from './prisma-campaign-link.repository';
+import {
+  FacadeReferralSales,
+  FacadeReferralShops,
+  LateBoundReferralBankAccounts,
+} from './facade-referral-facts';
+import { PrismaSellerReferralRepository } from './prisma-seller-referral.repository';
+import { RandomReferralCodes } from './random-referral-codes';
 import { FacadeEarlierSources } from './facade-earlier-sources';
 import { PrismaCampaignRepository } from './prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
@@ -109,6 +140,29 @@ export const marketingProviders: readonly FactoryProvider[] = [
       invited: CustomersInvitedFacade,
       referrals: PromotionsReferralFacade,
     ): EarlierSources => new FacadeEarlierSources(checkout, invited, referrals),
+  },
+  {
+    provide: SELLER_REFERRAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerReferralRepository =>
+      new PrismaSellerReferralRepository(prisma),
+  },
+  { provide: REFERRAL_CODES, useFactory: (): ReferralCodes => new RandomReferralCodes() },
+  {
+    provide: REFERRAL_SHOPS,
+    inject: [SELLERS_FACADE, SELLERS_BUSINESS_MATCH_FACADE],
+    useFactory: (sellers: SellersFacade, businesses: SellersBusinessMatchFacade): ReferralShops =>
+      new FacadeReferralShops(sellers, businesses),
+  },
+  {
+    provide: REFERRAL_SALES,
+    inject: [COMMISSION_PAYOUTS_RELEASED_SALES_FACADE],
+    useFactory: (ledger: CommissionPayoutsReleasedSalesFacade): ReferralSales =>
+      new FacadeReferralSales(ledger),
+  },
+  {
+    provide: REFERRAL_BANK_ACCOUNTS,
+    useFactory: (): ReferralBankAccounts => new LateBoundReferralBankAccounts(),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
 ];

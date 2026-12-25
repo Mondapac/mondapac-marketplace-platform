@@ -20,6 +20,11 @@ export class MyWalletBody {
   @ApiProperty({ enum: [...WALLET_STATUSES] }) marketStatus!: string;
   @ApiProperty({ type: [ExpiringBody], description: 'Promo credit expiring soon, soonest first.' })
   expiringSoon!: ExpiringBody[];
+  @ApiProperty({
+    description:
+      'Whether checkout takes store credit in this Market. The wallet must also be active.',
+  })
+  spendsAtCheckout!: boolean;
 }
 
 class HistoryEntryBody {
@@ -121,6 +126,7 @@ export const myWalletBody = (view: MyWalletView): MyWalletBody => ({
     expiresAt: lot.expiresAt.toString(),
     amount: lot.amount.toString(),
   })),
+  spendsAtCheckout: view.spendsAtCheckout,
 });
 
 export const historyBody = (view: HistoryView): HistoryBody => ({
