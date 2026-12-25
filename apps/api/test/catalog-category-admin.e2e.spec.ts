@@ -1294,7 +1294,9 @@ describe.each(TEST_MARKETS)(
         enrolFactor();
         const session = adminSession(TAX_ADMIN, 54);
         const taxCategoryCode = await offeredCode(session);
-        const { 'x-csrf-token': _csrf, ...withoutCsrf } = session;
+        const withoutCsrf = Object.fromEntries(
+          Object.entries(session).filter(([header]) => header !== 'x-csrf-token'),
+        );
         const body = { treeVersion: 1, choice: 'tax-category', taxCategoryCode, reason: REASON };
         await http().post(taxPath(ROOT, '/drafts')).set(withoutCsrf).send(body).expect(403);
         await http()

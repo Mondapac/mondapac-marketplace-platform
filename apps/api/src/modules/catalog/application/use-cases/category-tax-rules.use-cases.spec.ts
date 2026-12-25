@@ -141,7 +141,7 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
       read: new CategoryTaxRuleRead(gate, deps),
       draft: new CategoryTaxRuleDraft(gate, deps),
       set: new CategoryTaxRuleSet(gate, deps),
-      history: new CategoryTaxRuleHistory(gate, deps as never),
+      history: new CategoryTaxRuleHistory(gate, deps),
       draftMove: new CategoryMoveTaxDraft(gate, deps),
     };
   };
