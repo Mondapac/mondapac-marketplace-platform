@@ -716,6 +716,7 @@ function optionsOf(
     const pickup = seller.pickupPostcode;
     const earliest = seller.earliestWindowStart ?? null;
     const openTimes = openTimesOf(seller.scheduledOpenTimes);
+    const collectFrom = seller.collectFrom ?? null;
     if (
       id === undefined ||
       zone === undefined ||
@@ -732,6 +733,10 @@ function optionsOf(
         (typeof earliest === 'string' && !Number.isNaN(Date.parse(earliest)))
       ) ||
       openTimes === undefined ||
+      !(
+        collectFrom === null ||
+        (typeof collectFrom === 'string' && !Number.isNaN(Date.parse(collectFrom)))
+      ) ||
       !Array.isArray(seller.methods)
     )
       return undefined;
@@ -745,6 +750,7 @@ function optionsOf(
       pickupPostcode: pickup,
       earliestWindowStart: earliest,
       scheduledOpenTimes: openTimes,
+      collectFrom,
       methods,
     };
   }

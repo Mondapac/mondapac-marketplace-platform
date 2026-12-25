@@ -1416,6 +1416,7 @@
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
+  { "name": "sellers.store-openings", "rule": "anonymous" },
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
   {

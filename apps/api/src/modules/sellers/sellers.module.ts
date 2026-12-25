@@ -196,6 +196,7 @@ import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.reposito
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
+import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
 import { STORE_OPEN_ORDERS } from './application/ports/store-open-orders';
 import { StoreClosingPreview } from './application/use-cases/store-closing-preview.use-case';
@@ -203,6 +204,7 @@ import { StoreClosingSave } from './application/use-cases/store-closing-save.use
 import { StoreStatusEnd } from './application/use-cases/store-status-end.use-case';
 import { StoreStatusRead } from './application/use-cases/store-status-read.use-case';
 import { StoreStatusSetShort } from './application/use-cases/store-status-set.use-case';
+import { StoreOpeningsController } from './presentation/store-openings.controller';
 import { StoreStatusController } from './presentation/store-status.controller';
 import { StoreHoursController } from './presentation/store-hours.controller';
 import { ORDER_ALERTS_REPOSITORY } from './application/ports/order-alerts.repository';
@@ -669,6 +671,7 @@ const REVIEW_DECISION_PORTS = {
     OrderAlertsController,
     StoreHoursController,
     StoreStatusController,
+    StoreOpeningsController,
     OwnZoneController,
     PublicStoreController,
     PublicStoreImageController,
@@ -920,6 +923,8 @@ const REVIEW_DECISION_PORTS = {
       contentFilter: true,
       localesPolicy: true,
     }),
+    // What a buyer sees of it, over HTTP through StoreOpeningsController.
+    useCaseProvider(StoreOpeningsRead, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.

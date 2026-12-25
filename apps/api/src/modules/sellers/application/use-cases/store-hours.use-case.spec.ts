@@ -37,6 +37,7 @@ import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repo
 import { StoreHoursRead } from './store-hours-read.use-case';
 import { StoreHoursSave } from './store-hours-save.use-case';
 import { StoreSchedulesSystem } from './store-schedules-system.use-case';
+import { STORE_OPENINGS_MAX, StoreOpeningsRead } from './store-openings.use-case';
 import { StoreSchedules } from './store-schedules.use-case';
 
 // A store's hours in memory (ADR-0064), in both Market fixtures. PostgreSQL, with two saves at
@@ -71,6 +72,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
   let read: StoreHoursRead;
   let save: StoreHoursSave;
   let schedules: StoreSchedules;
+  let openings: StoreOpeningsRead;
   let schedulesSystem: StoreSchedulesSystem;
   let me: Id<'Seller'>;
   let mine: CallContext;
@@ -140,6 +142,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     };
     read = new StoreHoursRead(gate, deps);
     schedules = new StoreSchedules(gate, deps);
+    openings = new StoreOpeningsRead(gate, deps);
     schedulesSystem = new StoreSchedulesSystem(gate, deps);
     save = new StoreHoursSave(gate, {
       ...deps,
@@ -361,6 +364,40 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       expect(await schedules.execute(mine, { sellerIds: many })).toMatchObject({
         error: { code: 'validation.failed' },
       });
+    });
+
+    it('tells buyers of the stores it knows, and of no other id', async () => {
+      marketHours = { ...MARKET_HOURS, enabled: true };
+      const unknown = ids.next<'Seller'>();
+      const visitor = testCallContext(market, 'anonymous', 'openings-anon-abcdef');
+      const answer = await openings.execute(visitor, { sellerIds: [unknown, me] });
+      if (!answer.ok) throw new Error(answer.error.code);
+      expect(answer.value).toMatchObject({ enabled: true, asOf: clock.now() });
+      expect(answer.value.stores.map(({ sellerId }) => sellerId)).toEqual([me]);
+      expect(answer.value.stores[0]).toMatchObject({ zone, week: MARKET_HOURS.week });
+    });
+
+    it('tells buyers nothing while store hours are off, without reading a store', async () => {
+      broken = true;
+      expect(await openings.execute(mine, { sellerIds: [me] })).toEqual({
+        ok: true,
+        value: { enabled: false, asOf: clock.now(), stores: [] },
+      });
+    });
+
+    it('refuses buyers no or too many ids, and answers unavailable when a read fails', async () => {
+      marketHours = { ...MARKET_HOURS, enabled: true };
+      const many = Array.from({ length: STORE_OPENINGS_MAX + 1 }, () => ids.next<'Seller'>());
+      for (const sellerIds of [[], many, ['x']]) {
+        expect(await openings.execute(mine, { sellerIds })).toMatchObject({
+          error: { code: 'validation.failed' },
+        });
+      }
+      broken = true;
+      const unavailable = { ok: false, error: { code: 'sellers.unavailable' } };
+      expect(await openings.execute(mine, { sellerIds: [me] })).toEqual(unavailable);
+      marketHours = null;
+      expect(await openings.execute(mine, { sellerIds: [me] })).toEqual(unavailable);
     });
 
     it("counts a store on the Market's week exactly as ordering counts today", async () => {

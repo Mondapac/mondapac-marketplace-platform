@@ -35,9 +35,9 @@ the domain design in `docs/design/domain/ordering.md`.
   Market file: when PR 1.7 moves the limits to the admin settings, it must change this read too.
 - **One read.** The port `StoreSchedules` asks `SellersFacade.storeSchedulesOf` once for the whole cart.
 - **Deploy order.** Any: the site reads a missing `scheduledOpenTimes` as no limit, and the switch is off.
-- **Later.** The words a buyer reads about hours, `collectFrom` and a store that takes no order now are
-  PR 1.6 (FE-20261224-checkout-store-hours-words). Choosing a pickup time is
-  FE-20261224-pickup-time-choice.
+- **What the buyer reads.** The site shows each store's hours and `collectFrom`, and says what to do when a store
+  offers no method (PR 1.6; `docs/modules/storefront/storefront.md`, "Store hours for the buyer").
+- **Later.** Choosing a pickup time is FE-20261224-pickup-time-choice.
 
 ## Deadlines by the store's own hours (ADR-0064 decisions 5 to 8; seller panel upgrade PR 1.3, 2026-12-24)
 
