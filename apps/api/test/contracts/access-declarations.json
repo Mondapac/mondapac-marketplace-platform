@@ -432,6 +432,11 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "commission-payouts.view-own-commission-rewards",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "commission-payouts.view-own-exclusive-commission",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"

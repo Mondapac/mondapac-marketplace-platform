@@ -19,6 +19,7 @@ import { callApi } from '../api/client.ts';
 import { formatInstant, known } from '../catalog/format.ts';
 import { CODE_LENGTH, useStepUpCodeLabels } from '../step-up/step-up.tsx';
 import { payoutProblemOf } from './errors.ts';
+import { payoutLinkTarget } from './stand-in-link.ts';
 import {
   CHANGE_KINDS,
   STATUSES,
@@ -88,7 +89,7 @@ export function PayoutAccountView({
       const url = stripeAddress(result.body);
       if (url === null) return { kind: 'problem', message: t('error.unavailable') };
       // Leave this page for Stripe; the address is not stored or logged. The dialog stays busy.
-      window.location.assign(url);
+      window.location.assign(payoutLinkTarget(url));
       return { kind: 'verified' };
     }
     if (result.failure.status === 401) {
