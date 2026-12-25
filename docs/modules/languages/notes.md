@@ -388,7 +388,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   languages 0.09 s. First sync of all keys 15 s, longest unit 0.4 s; 500 changed texts 5 s, longest
   unit 1.0 s; 6,400 changed texts 15 s; the daily run with nothing to do 4 s, nearly all of it the claim
   check, in steps of a tenth of a second. No new index: a page reads all keys of one language by design.
-- **Deploy**: migration `20261225190000`, then API and worker, then the job runs at the worker's start and
+- **Deploy**: migration `20261225178065`, then API and worker, then the job runs at the worker's start and
   fills `claim_word`. Until it has run, the claim filter keeps every row. An old node that syncs a page
   leaves a new key without facts, and a changed text with its old `claim_word`: the claim filter may then
   miss that key until the next worker start or daily run (saving and approving check the words

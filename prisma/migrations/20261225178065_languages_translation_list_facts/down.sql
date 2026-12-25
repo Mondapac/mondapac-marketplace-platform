@@ -1,4 +1,4 @@
--- Reverts 20261225190000_languages_translation_list_facts. Only facts the code can work out again
+-- Reverts 20261225178065_languages_translation_list_facts. Only facts the code can work out again
 -- are dropped; no key and no translation is touched.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
