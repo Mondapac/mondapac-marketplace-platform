@@ -106,6 +106,19 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   three keys, Order Fulfilment the view and the status. In an existing store they wait until its owner
   confirms "Update team access".
 
+## Sellers on the map (seller map PR 2, 2026-12-25)
+
+- **`SellersFacade.sellerMapSellers`**: every seller that is approved, suspended or waiting for its first approval, with
+  the postcode of the approved revision, or of the submitted one while it waits. A change under review moves nobody.
+  Registered without a submission, or rejected: not on the map. Keys `sellers.seller.view` here and
+  `identity.seller-access.view` in `identity`.
+- **`SellersFacade.openSellerMapPostcode`**: one postcode with names, 50 a page; also
+  `sellers.business-details.view`. Each page writes `sellers.seller-map.postcode-opened` (postcode and count, no id, no
+  name) in the unit that reads the names (ADR-0074 decision 7.3).
+- **Statuses** are defined once, in `domain/seller-map.ts`: `dashboard` applies them. Selling needs the orders of `reporting`,
+  which this module may not import, so the map-status filter of the Sellers list (PR 4) gets its seller ids from outside.
+- Both are contract only; `dashboard` serves them.
+
 ## Store breaks in bulk (seller map PR 3, 2026-12-25)
 
 - **Read.** `SellersFacade.storeBreaksOf(context, sellerIds)`, up to `MAX_BULK_SELLER_IDS` (5,000) ids in

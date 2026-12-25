@@ -929,3 +929,28 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
   Load a neighbour's file when its `box` meets the view.
 - **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.
+
+## Seller map: totals by level and an opened postcode (seller map PR 2, 2026-12-25)
+
+- **HTTP.** `POST dashboard/admin/seller-map/totals` `{period, from, to, region, area, activityId}` and
+  `POST dashboard/admin/seller-map/postcode` `{postcode, period, from, to, activityId, page}`. POST because a
+  postcode never enters a URL; nothing changes, and the CSRF token is needed. Closed bodies: a refusal names the
+  field, never what was typed. `period` is 30 days when absent. 404 `seller-map.not-available` in a Market without a map.
+- **Who is where.** `sellers` gives standing and postcode, `reporting` orders and GMV per seller, and the sums are
+  made here (`domain/seller-map-*.ts`), so one seller's place or sales leaves the API only with the key for it.
+- **Sums.** `total` = `rows` + `notOnMap`. `withoutCircle` is a figure of its own, not a term.
+  Opening a group never moves anyone: its total is its row one level up (tested with 5,000 sellers).
+- **No council known** (Australia until its boundaries are in): `settings.councilLabel` and `rowKind` are null and an
+  area has no rows. Its total, circles and remainder are complete without them.
+- **`selling`** says why Selling is null: `before-first-order`, `error` or `hidden`. Then show "Approved", never "Not selling".
+- **Money.** `shown`, `merged` (in `otherAreas`) or `withheld`; never a zero in place of the last two. It is of
+  every seller whatever the activity filter, suspended ones too, so the country's money is the GMV of the Sales page.
+  Sales of a seller that is no longer on the map are in the country's remainder.
+- **Postcodes** (needs `sellers.business-details.view`): of an area every postcode with a seller; above it only those
+  outside every area. One with no seller left by the filter stays listed, for its money.
+- **Opening a postcode** writes the audit row `sellers.seller-map.postcode-opened` for each page of 50, in the unit that reads
+  the names. No row, no names.
+- **Left for later.** "No product on sale" needs `catalog.product.view` as one more key, checked by `catalog`; null without it,
+  never zero. A group's `name` is null when its area was not named: show the code.
+- **Partial failure.** Orders or sales that fail or take over 3 s become `error`, and the counts stand. Without `sellers`: 503.
+- **Speed.** 5,000 sellers with seven revisions each and a year of sales: about 0.2 s a level. No new index.

@@ -2,6 +2,12 @@ import { Module } from '@nestjs/common';
 import type { Clock } from '@mondapac/shared-kernel';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { MarketMapFiles } from '../../platform/market-config/market-map-files';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../platform/market-config/service-area-reader';
 import {
   CATALOG_BRAND_READ,
   CATALOG_INDEX_FACADE,
@@ -97,6 +103,10 @@ import {
   ViewAdminKpis,
   type AdminKpisDependencies,
 } from './application/use-cases/view-admin-kpis.use-case';
+import { SELLER_MAP_SOURCE, type SellerMapSource } from './application/ports/seller-map-source';
+import { SELLER_MAP_TIMEOUT_MS } from './application/seller-map-flow';
+import { OpenMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
+import { ViewSellerMapTotals } from './application/use-cases/view-seller-map-totals.use-case';
 import { ViewSellerTasks } from './application/use-cases/view-seller-tasks.use-case';
 import { WorkQueueCache } from './application/work-queue-cache';
 import { WORK_QUEUE_TIMEOUT_MS } from './application/work-queue-flow';
@@ -106,7 +116,9 @@ import {
   type WorkQueueSource,
 } from './application/work-queue-source';
 import { IdentityViewerPermissions } from './infrastructure/identity-viewer-permissions';
+import { MarketSellerMapSource } from './infrastructure/market-seller-map-source';
 import { AdminDashboardController } from './presentation/admin-dashboard.controller';
+import { SellerMapController } from './presentation/seller-map.controller';
 import { SellerDashboardController } from './presentation/seller-dashboard.controller';
 
 /** The age limit of a failed payment, webhook or payout (design section 2: every item over 1 hour). */
@@ -483,7 +495,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     ReportingModule,
     SearchModule,
   ],
-  controllers: [AdminDashboardController, SellerDashboardController],
+  controllers: [AdminDashboardController, SellerMapController, SellerDashboardController],
   providers: [
     {
       provide: VIEWER_PERMISSIONS,
@@ -584,6 +596,29 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         return new ViewAdminKpis(gate, deps);
       },
     },
+    {
+      provide: SELLER_MAP_SOURCE,
+      inject: [MarketRegistry, MarketMapFiles, SERVICE_AREA_READER],
+      useFactory: (markets: MarketRegistry, files: MarketMapFiles, areas: ServiceAreaReader) =>
+        new MarketSellerMapSource(markets, files, areas),
+    },
+    ...[ViewSellerMapTotals, OpenMapPostcode].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        SELLER_MAP_SOURCE,
+        SELLERS_FACADE,
+        REPORTING_KPI_FACADE,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        source: SellerMapSource,
+        sellers: SellersFacade,
+        reporting: ReportingKpiFacade,
+      ) => new type(gate, { viewer, source, sellers, reporting, timeoutMs: SELLER_MAP_TIMEOUT_MS }),
+    })),
     { provide: WorkQueueCache, useFactory: () => new WorkQueueCache() },
     ...[ViewAdminWorkQueue, ViewSellerTasks].map((type) => ({
       provide: type,

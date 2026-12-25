@@ -531,3 +531,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
   with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
   the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.
+
+## Access states of all sellers (seller map PR 2, 2026-12-25)
+
+- `SellerAccessContract.sellerAccessStates`: id, state and since when, of every registered seller of the Market that is
+  not rejected. Key `identity.seller-access.view`, checked again in the read. No name or address. For `sellers` only.

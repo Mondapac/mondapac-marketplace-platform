@@ -13,6 +13,7 @@ import type { NotifyAccessReviewers } from '../application/use-cases/notify-acce
 import type { SellerAccessOf } from '../application/use-cases/seller-access-of.use-case';
 import type { SellerAccessOfSystem } from '../application/use-cases/seller-access-of-system.use-case';
 import type { SellerAccountSummaries } from '../application/use-cases/seller-account-summaries.use-case';
+import type { SellerAccessStates } from '../application/use-cases/seller-access-states.use-case';
 import type { SellerIdsByState } from '../application/use-cases/seller-ids-by-state.use-case';
 import type {
   AccessDecisionByBasis,
@@ -28,6 +29,7 @@ import type {
   SellerAccessDecisionOutcome,
   SellerAccessDecisionRefusal,
   SellerAccessState,
+  SellerAccessStateEntry,
   SellerAccessSummary,
   SellerAccountSummary,
   SellerIdsByStatePage,
@@ -42,6 +44,7 @@ export interface SellerAccessContractUseCases {
   readonly sellerAccessOfSystem: SellerAccessOfSystem;
   readonly sellerAccountSummaries: SellerAccountSummaries;
   readonly sellerIdsByState: SellerIdsByState;
+  readonly sellerAccessStates: SellerAccessStates;
   readonly listRegisteredSellers: ListRegisteredSellers;
   readonly notifyAccessReviewers: NotifyAccessReviewers;
   readonly approveSellerAccess: ApproveSellerAccess;
@@ -94,6 +97,12 @@ export class SellerAccessContractImplementation implements SellerAccessContract 
       ...query,
       reapplyLimitReached: query.reapplyLimitReached ?? null,
     });
+  }
+
+  sellerAccessStates(
+    context: CallContext,
+  ): Promise<Result<readonly SellerAccessStateEntry[], AccessDenied>> {
+    return this.useCases.sellerAccessStates.execute(context, {});
   }
 
   async ownAccessOf(context: CallContext): Promise<Result<SellerOwnAccess, AccessDenied>> {

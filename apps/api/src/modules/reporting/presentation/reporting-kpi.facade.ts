@@ -31,6 +31,8 @@ import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/v
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
+import type { ViewMarketplaceSellerOrders } from '../application/use-cases/view-marketplace-seller-orders.use-case';
+import type { ViewMarketplaceSellerSales } from '../application/use-cases/view-marketplace-seller-sales.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
 
 /** The one-figure reads of the "Analytics highlights" (analytics section, PR 1). */
@@ -41,6 +43,12 @@ export interface HighlightReads {
   readonly topCategory: ViewMarketplaceTopCategory;
   readonly deliveryResult: ViewMarketplaceDeliveryResult;
   readonly paidOrders: ViewMarketplacePaidOrders;
+}
+
+/** The bulk reads per seller of the seller map (ADR-0074). */
+export interface PerSellerReads {
+  readonly orders: ViewMarketplaceSellerOrders;
+  readonly sales: ViewMarketplaceSellerSales;
 }
 
 /** The two reads of the net revenue figure (net revenue, PR 3.1). */
@@ -79,6 +87,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly highlights: HighlightReads,
     private readonly netRevenueReads: NetRevenueReads,
     private readonly marketing: MarketingSections,
+    private readonly perSeller: PerSellerReads,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -93,6 +102,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     const today = marketDayOf(this.days.clock.now(), this.days.zone.zoneOf(context.market));
     const resolved = resolvePeriodRequest(period, today);
     return resolved.ok ? resolved : err({ code: 'validation.failed', fields: resolved.error });
+  }
+
+  marketplaceSellerOrders(context: CallContext, input: KpiPeriodInput) {
+    return this.perSeller.orders.execute(context, input);
+  }
+
+  marketplaceSellerSales(context: CallContext, input: KpiPeriodInput) {
+    return this.perSeller.sales.execute(context, input);
   }
 
   marketplaceOrderStatus(context: CallContext, input: KpiPeriodInput) {

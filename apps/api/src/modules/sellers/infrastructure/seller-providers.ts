@@ -270,6 +270,8 @@ import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-po
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
+import { PrismaSellerMapReader } from './prisma-seller-map.reader';
+import { SELLER_MAP_READER, type SellerMapReader } from '../application/ports/seller-map.reader';
 import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
 import {
@@ -303,11 +305,17 @@ import {
   type SellerAccessReader,
 } from '../application/ports/seller-access-reader';
 import {
+  SELLER_ACCESS_STATE_SOURCE,
   SELLER_ACCOUNT_DIRECTORY,
+  type SellerAccessStateSource,
   type SellerAccountDirectory,
 } from '../application/ports/seller-account-directory';
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
-import { IdentitySellerAccess, IdentitySellerAccountDirectory } from './identity-seller-access';
+import {
+  IdentitySellerAccess,
+  IdentitySellerAccessStates,
+  IdentitySellerAccountDirectory,
+} from './identity-seller-access';
 import { IdentityTeamMemberLabels } from './identity-team-member-labels';
 import {
   TEAM_MEMBER_LABEL_SOURCE,
@@ -525,6 +533,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
       new IdentitySellerAccountDirectory(identity),
   },
   {
+    provide: SELLER_ACCESS_STATE_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerAccessStateSource =>
+      new IdentitySellerAccessStates(identity),
+  },
+  {
     // Hassan L4: the Seller Owner's address and the Market's mail sender, for the AI switch-on mail.
     provide: SELLER_OWNER_CONTACT,
     inject: [IDENTITY_FACADE],
@@ -740,6 +754,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): StoreProfileRepository =>
       new PrismaStoreProfileRepository(prisma),
+  },
+  {
+    provide: SELLER_MAP_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerMapReader => new PrismaSellerMapReader(prisma),
   },
   {
     provide: ADMIN_STORE_NAMES_READER,

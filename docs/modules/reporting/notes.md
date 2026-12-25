@@ -1382,3 +1382,10 @@ without that key gets `null` from the server for that half; one that fails leave
 - **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
+
+## Sales of every seller, for the seller map (seller map PR 2, 2026-12-25)
+
+- `marketplaceSellerOrders` (key `ordering.order.view`): paid orders by seller in the period, without money, and whether
+  the Market has ever had a paid order. `marketplaceSellerSales` (key `commission-payouts.settlement.view`): goods with GST
+  before refunds, by seller, the GMV of the Sales page.
+- Contract only. One seller's money: a caller answers sums only, under the small-group rule of ADR-0074 decision 7.1.

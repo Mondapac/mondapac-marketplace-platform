@@ -2,6 +2,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
+import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
   PublishedStore,
@@ -171,6 +172,33 @@ export interface SellersFacade {
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<
     Result<readonly AdminSellerName[], AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * Every seller on the Market's seller map (ADR-0074 decision 6), unpaged, with its standing and
+   * postcode, and the names of the service areas; `activityId` only marks who carries the activity.
+   * For the totals `dashboard` works out. Needs `sellers.seller.view` and, checked by `identity`,
+   * `identity.seller-access.view`. The caller never answers one seller's postcode without
+   * `sellers.business-details.view` (decision 7) and never logs one. Not exposed over HTTP.
+   */
+  sellerMapSellers(
+    context: CallContext,
+    query: { readonly activityId: string | null },
+  ): Promise<
+    Result<SellerMapSellersAnswer, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * The sellers of one postcode, and one page of at most {@link SELLER_MAP_PAGE_SIZE} of them with
+   * names (ADR-0074 decision 7): also needs `sellers.business-details.view`. Every answer writes one
+   * audit row with the postcode and the number of names; when it cannot be written the answer is
+   * `sellers.unavailable`. Not exposed over HTTP.
+   */
+  openSellerMapPostcode(
+    context: CallContext,
+    query: { readonly postcode: string; readonly activityId: string | null; readonly page: number },
+  ): Promise<
+    Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
 
   /**

@@ -41,6 +41,9 @@ import type { SellerApprovedCultures } from '../application/use-cases/seller-app
 import type { SellerApprovedCulturesSystem } from '../application/use-cases/seller-approved-cultures-system.use-case';
 import type { SellingEligibility } from '../application/use-cases/selling-eligibility.use-case';
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
+import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
+import type { OpenSellerMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
+import type { SellerMapSellers } from '../application/use-cases/seller-map-sellers.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
 import type { SearchStoreNames } from '../application/use-cases/search-store-names.use-case';
 import type { PhoneNotificationsOnSystem } from '../application/use-cases/phone-notifications-on-system.use-case';
@@ -84,6 +87,8 @@ export interface SellersFacadeUseCases {
   readonly sellerSummariesSystem: SellerSummariesSystem;
   readonly searchStoreNames: SearchStoreNames;
   readonly adminSellerNames: AdminSellerNames;
+  readonly sellerMapSellers: SellerMapSellers;
+  readonly openSellerMapPostcode: OpenSellerMapPostcode;
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
   readonly draftingEligibility: DraftingEligibilityOwn;
@@ -153,6 +158,24 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.sellerSummariesSystem
         : this.useCases.sellerSummaries;
     return useCase.execute(context, { sellerIds });
+  }
+
+  sellerMapSellers(
+    context: CallContext,
+    query: { readonly activityId: string | null },
+  ): Promise<
+    Result<SellerMapSellersAnswer, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.sellerMapSellers.execute(context, query);
+  }
+
+  openSellerMapPostcode(
+    context: CallContext,
+    query: { readonly postcode: string; readonly activityId: string | null; readonly page: number },
+  ): Promise<
+    Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.openSellerMapPostcode.execute(context, query);
   }
 
   adminSellerNames(

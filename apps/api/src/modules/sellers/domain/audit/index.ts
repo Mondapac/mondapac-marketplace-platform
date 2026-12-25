@@ -542,6 +542,20 @@ export const ActivityChangeRequestsExported = defineAuditAction({
   },
 });
 
+/**
+ * An admin opened a postcode on the seller map and got the names of its shops (ADR-0074 decision
+ * 7.3): the postcode and how many names, one row per answer. The one named exception to "no
+ * personal data in the audit log" (platform.md 3.3): so it holds no seller id and no store name, and
+ * its target is a fixed code.
+ */
+export const SellerMapPostcodeOpened = defineAuditAction({
+  action: 'sellers.seller-map.postcode-opened',
+  targetType: 'sellers.seller-map',
+  targetId: auditField.enumOf(['seller-map'] as const),
+  actors: ['authenticated'],
+  after: { postcode: auditField.postcode(), sellerCount: auditField.integer() },
+});
+
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
@@ -568,6 +582,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ActivityChangeRequested,
   ActivityChangeRequestClosed,
   ActivityChangeRequestsExported,
+  SellerMapPostcodeOpened,
   CulturesAttachedAtSignup,
   ServiceAreaNamesChanged,
   ServiceAreaSeeded,

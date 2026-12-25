@@ -169,6 +169,7 @@ import { ADMIN_ACCOUNT_READER } from './application/ports/admin-account-reader';
 import { adminAccountReaderProvider } from './infrastructure/admin-team/prisma-admin-account-reader';
 import { ListSellerAccounts } from './application/use-cases/list-seller-accounts.use-case';
 import { SellerAccountSummaries } from './application/use-cases/seller-account-summaries.use-case';
+import { SellerAccessStates } from './application/use-cases/seller-access-states.use-case';
 import { SellerIdsByState } from './application/use-cases/seller-ids-by-state.use-case';
 import { SELLER_ACCOUNT_READER } from './application/ports/seller-account-reader';
 import { sellerAccountReaderProvider } from './infrastructure/sellers/prisma-seller-account-reader';
@@ -2494,6 +2495,13 @@ function useCaseProvider<D, U>(
       policy: true,
     }),
     // Sellers slice 6b: the admin part of R-6, ids by state and counts (contract below).
+    useCaseProvider(SellerAccessStates, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccounts: true,
+    }),
     useCaseProvider(SellerIdsByState, {
       unitOfWork: true,
       accounts: true,
@@ -2825,6 +2833,7 @@ function useCaseProvider<D, U>(
         SellerAccessOfSystem,
         SellerAccountSummaries,
         SellerIdsByState,
+        SellerAccessStates,
         ListRegisteredSellers,
         NotifyAccessReviewers,
         ApproveSellerAccess,
@@ -2840,6 +2849,7 @@ function useCaseProvider<D, U>(
         sellerAccessOfSystem: SellerAccessOfSystem,
         sellerAccountSummaries: SellerAccountSummaries,
         sellerIdsByState: SellerIdsByState,
+        sellerAccessStates: SellerAccessStates,
         listRegisteredSellers: ListRegisteredSellers,
         notifyAccessReviewers: NotifyAccessReviewers,
         approveSellerAccess: ApproveSellerAccess,
@@ -2855,6 +2865,7 @@ function useCaseProvider<D, U>(
           sellerAccessOfSystem,
           sellerAccountSummaries,
           sellerIdsByState,
+          sellerAccessStates,
           listRegisteredSellers,
           notifyAccessReviewers,
           approveSellerAccess,
