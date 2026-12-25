@@ -2,6 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
+import { CAMPAIGN_VIEW_PERMISSION } from '../../../../../src/content/campaign-dates/content-campaigns.ts';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { PopupEditor } from '../../../../../src/content/popups/popup-editor.tsx';
 import {
@@ -69,6 +70,7 @@ export default async function PopupPage({
           csrfToken={csrfToken}
           zone={localZone(timezone, marketTimezone)}
           canTranslate={permissionKeys.includes(POPUP_TRANSLATE_PERMISSION)}
+          canOpenCampaigns={permissionKeys.includes(CAMPAIGN_VIEW_PERMISSION)}
           pictures={pictureAccessOf(permissionKeys, marketId)}
           startReview={review === '1'}
         />

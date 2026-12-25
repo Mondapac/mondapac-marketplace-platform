@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { IssuerState } from '../../domain/issuer';
+import type { IssuerContactKind } from '../../domain/issuer-contact';
 import type {
   LiveTypeStatus,
   ProposalState,
@@ -136,6 +137,14 @@ export interface IssuerStateWrite {
   readonly changedAt: Temporal.Instant;
 }
 
+/** A registered contact of an issuer (data design 3.7); its value is never rewritten. */
+export interface StoredIssuerContact {
+  readonly id: Id<'IssuerContactChannel'>;
+  readonly kind: IssuerContactKind;
+  readonly value: string;
+  readonly createdAt: Temporal.Instant;
+}
+
 export interface CertificationRegistryRepository {
   /**
    * The types of the Market by code (a Market has a handful): live and proposed ones, then, only
@@ -267,6 +276,30 @@ export interface CertificationRegistryRepository {
   ): Promise<'issuer.name-taken' | 'issuer.accreditation-taken' | null>;
   /** Writes a state change under the version; a moved version throws stale. */
   setIssuerState(market: MarketContext, write: IssuerStateWrite): Promise<void>;
+  /** The contacts of an issuer in use, oldest first; a retired one is not among them. */
+  issuerContacts(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+  ): Promise<readonly StoredIssuerContact[]>;
+  addIssuerContact(
+    market: MarketContext,
+    contact: StoredIssuerContact & { readonly issuerId: Id<'Issuer'> },
+  ): Promise<void>;
+  /** Takes a contact out of use, once; one that is not in use throws stale. */
+  retireIssuerContact(
+    market: MarketContext,
+    write: {
+      readonly issuerId: Id<'Issuer'>;
+      readonly contactId: Id<'IssuerContactChannel'>;
+      readonly retiredAt: Temporal.Instant;
+    },
+  ): Promise<void>;
+  /** Moves the issuer's version for a change of its contacts; a moved version throws stale. */
+  bumpIssuerVersion(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+    expectedVersion: number,
+  ): Promise<void>;
   /** Approved seller certificates whose approved submission names the issuer (brief s12). */
   approvedCertificateCount(market: MarketContext, issuerId: Id<'Issuer'>): Promise<number>;
   /**

@@ -19,6 +19,12 @@ export interface CodeTryCounters {
   giveBack(subject: string): Promise<void>;
 }
 
+/**
+ * What is being guessed. Discount codes share one allowance, wherever they are typed; the codes of a
+ * friend's invite have one of their own, so a mistyped invite never closes the box of the cart.
+ */
+export type CodeTryKind = 'discount-code' | 'friend-code';
+
 export type CodeTry =
   | { readonly kind: 'throttled'; readonly retryAfterSeconds: number }
   /** `settle` must be called once the answer is known: only a wrong code stays counted. */
@@ -38,9 +44,10 @@ export async function openCodeTry(
     /** The client origin; one that is not known shares a single count (never no limit). */
     readonly origin: string | null;
   },
+  kind: CodeTryKind = 'discount-code',
 ): Promise<CodeTry> {
-  const account = `discount-code:${who.marketId}:${who.accountId}`;
-  const origin = `discount-code-origin:${who.marketId}:${who.origin ?? 'unknown'}`;
+  const account = `${kind}:${who.marketId}:${who.accountId}`;
+  const origin = `${kind}-origin:${who.marketId}:${who.origin ?? 'unknown'}`;
   const byAccount = await counters.count(account);
   // An account over its limit does not use up the allowance of the others at its address.
   if (byAccount.count > CODE_TRIES_PER_ACCOUNT) {

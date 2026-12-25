@@ -540,7 +540,7 @@ export function PinnedSection() {
   if (tools === null || tools.pinnedEntries.length === 0) return null;
   return (
     <div className="mb-2 flex flex-col gap-1 border-b border-line pb-3">
-      <p className="px-3 pt-1 text-xs font-semibold uppercase tracking-wide text-fg-muted group-data-[rail=true]/rail:sr-only">
+      <p className="px-3 pt-1 text-xs font-semibold uppercase tracking-wide rtl:tracking-normal text-fg-muted group-data-[rail=true]/rail:sr-only">
         {tools.labels.pinned}
       </p>
       {/* No aria-current here: the page's own menu item carries it, once. */}

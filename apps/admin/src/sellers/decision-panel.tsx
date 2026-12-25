@@ -1,7 +1,7 @@
 'use client';
 
 import { ActionRow, Banner, Button, Card, Select, TextField, toast } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
@@ -11,7 +11,7 @@ import {
   type TickGroup,
 } from '../business-activities/checklist-ticks.tsx';
 import { decisionProblemOf, type DecisionProblem } from './decision-errors.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import type { ReviewRegister } from './review-types.ts';
 
 const OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
@@ -63,7 +63,7 @@ export function DecisionPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
-  const locale = useLocale();
+  const instant = useInstant();
   const router = useRouter();
   const [step, setStep] = useState<Step>('idle');
   const [reason, setReason] = useState('');
@@ -211,7 +211,7 @@ export function DecisionPanel({
               ? t('sellers.decision.check.none')
               : t('sellers.decision.check.recorded', {
                   outcome: t(`sellers.decision.check.outcome.${check.observedOutcome}`),
-                  when: formatInstant(check.recordedAt, locale),
+                  when: instant(check.recordedAt),
                 })}
           </p>
           <p className="text-sm text-fg-muted">{t('sellers.decision.check.help')}</p>

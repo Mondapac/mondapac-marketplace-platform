@@ -342,6 +342,9 @@ as `<url>?token=<token>`. A Market without both sends no marketing mail (persona
 `emailKinds.enabled`: whether a customer chooses the kinds of marketing email in Settings (offers,
 news, cart reminders, review invitations; read by `legal`). Off (AU) or absent, there is one choice
 for all; the kinds a customer already chose are respected either way (marketing plan PR 5.1).
+`customerPush.enabled`: whether a customer can turn marketing notifications on for a phone or computer
+(marketing plan PR 5.5). Off (AU) or absent, no device is added or confirmed; turning one off always
+works. The server also needs its Web Push keys (`WEB_PUSH_VAPID_*`).
 `marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
 in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
 a Market without this section sends no marketing mail at all (marketing plan PR 5.3).

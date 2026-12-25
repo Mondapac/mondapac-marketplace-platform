@@ -2,6 +2,7 @@ import { Banner } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
 import { ExpertApproval, IssuerActions } from './issuer-actions.tsx';
+import { IssuerContacts } from './issuer-contacts.tsx';
 import { ProposalCard } from './issuer-lifecycle.tsx';
 import { IssuerStateBadge } from './state-badge.tsx';
 import type { IssuerDetail } from './types.ts';
@@ -13,6 +14,8 @@ const DONE_NOTICES: ReadonlySet<string> = new Set([
   'approved',
   'rejected',
   'withdrawn',
+  'contact-added',
+  'contact-removed',
 ]);
 
 /** The page of one issuer: details, the expert approval and, for an editor, what can be done. */
@@ -112,6 +115,19 @@ export function IssuerDetailView({
           </div>
         ))}
       </dl>
+      {issuer.contacts === undefined ? null : (
+        <IssuerContacts
+          issuer={{
+            issuerId: issuer.issuerId,
+            version: issuer.version,
+            displayName: issuer.displayName,
+            state: issuer.state,
+          }}
+          contacts={issuer.contacts}
+          canEdit={canEdit}
+          csrfToken={csrfToken}
+        />
+      )}
     </div>
   );
 }

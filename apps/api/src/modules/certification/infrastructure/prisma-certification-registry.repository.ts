@@ -11,6 +11,7 @@ import type {
   NewProposedType,
   NewTypeRevision,
   StoredIssuer,
+  StoredIssuerContact,
   StoredProposal,
   StoredType,
   StoredTypeApprovalRule,
@@ -18,6 +19,7 @@ import type {
   TypeListRow,
 } from '../application/ports/registry.repository';
 import type { IssuerState } from '../domain/issuer';
+import { isIssuerContactKind } from '../domain/issuer-contact';
 import {
   LIVE_TYPE_STATUSES,
   TYPE_STATUSES,
@@ -667,6 +669,72 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       },
     });
     if (count !== 1) throw new StaleAggregateError('issuer', write.id);
+  }
+
+  async issuerContacts(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+  ): Promise<readonly StoredIssuerContact[]> {
+    const rows = await this.prisma.tx(market).certificationIssuerContactChannel.findMany({
+      where: { marketId: market.marketId, issuerId, retiredAt: null },
+      select: { id: true, kind: true, value: true, createdAt: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => {
+      if (!isIssuerContactKind(row.kind)) throw new Error('issuer contact has an invalid kind');
+      return {
+        id: row.id as Id<'IssuerContactChannel'>,
+        kind: row.kind,
+        value: row.value,
+        createdAt: toInstant(row.createdAt),
+      };
+    });
+  }
+
+  async addIssuerContact(
+    market: MarketContext,
+    contact: Parameters<CertificationRegistryRepository['addIssuerContact']>[1],
+  ): Promise<void> {
+    await this.prisma.tx(market).certificationIssuerContactChannel.create({
+      data: {
+        id: contact.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        issuerId: contact.issuerId,
+        kind: contact.kind,
+        value: contact.value,
+        createdAt: toDate(contact.createdAt),
+      },
+      select: { id: true },
+    });
+  }
+
+  async retireIssuerContact(
+    market: MarketContext,
+    write: Parameters<CertificationRegistryRepository['retireIssuerContact']>[1],
+  ): Promise<void> {
+    const { count } = await this.prisma.tx(market).certificationIssuerContactChannel.updateMany({
+      where: {
+        marketId: market.marketId,
+        issuerId: write.issuerId,
+        id: write.contactId,
+        retiredAt: null,
+      },
+      data: { retiredAt: toDate(write.retiredAt) },
+    });
+    if (count !== 1) throw new StaleAggregateError('issuer-contact', write.contactId);
+  }
+
+  async bumpIssuerVersion(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+    expectedVersion: number,
+  ): Promise<void> {
+    const { count } = await this.prisma.tx(market).certificationIssuer.updateMany({
+      where: { marketId: market.marketId, id: issuerId, version: expectedVersion },
+      data: { version: expectedVersion + 1 },
+    });
+    if (count !== 1) throw new StaleAggregateError('issuer', issuerId);
   }
 
   async approvedCertificateCount(market: MarketContext, issuerId: Id<'Issuer'>): Promise<number> {

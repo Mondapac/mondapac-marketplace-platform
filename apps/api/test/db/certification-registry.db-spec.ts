@@ -720,6 +720,51 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     );
   });
 
+  it('adds and retires the contacts of an issuer under its version, per Market', async () => {
+    const { typeId } = await type();
+    const issuerId = await issuer(typeId, 'Contact Certifiers');
+    const contact = (value: string, createdAt = T0) => ({
+      id: uuid7() as Id<'IssuerContactChannel'>,
+      issuerId,
+      kind: 'web-page' as const,
+      value,
+      createdAt,
+    });
+    const first = contact('https://certifier.example/a');
+    const second = contact('https://certifier.example/b', T1);
+    await inUnit(async () => {
+      await registry.addIssuerContact(market, second);
+      await registry.addIssuerContact(market, first);
+      await registry.bumpIssuerVersion(market, issuerId, 1);
+    });
+    const stored = ({ id, kind, value, createdAt }: typeof first) => ({
+      id,
+      kind,
+      value,
+      createdAt,
+    });
+    expect(await read(() => registry.issuerContacts(market, issuerId))).toEqual([
+      stored(first),
+      stored(second),
+    ]);
+    expect(await read(() => registry.issuer(market, issuerId))).toMatchObject({
+      state: 'proposed',
+      version: 2,
+    });
+    expect(await read(() => registry.issuerContacts(other, issuerId), other)).toEqual([]);
+    await expect(
+      inUnit(() => registry.bumpIssuerVersion(market, issuerId, 1)),
+    ).rejects.toBeInstanceOf(StaleAggregateError);
+
+    const retire = () =>
+      inUnit(() =>
+        registry.retireIssuerContact(market, { issuerId, contactId: first.id, retiredAt: T1 }),
+      );
+    await retire();
+    expect(await read(() => registry.issuerContacts(market, issuerId))).toEqual([stored(second)]);
+    await expect(retire()).rejects.toBeInstanceOf(StaleAggregateError);
+  });
+
   it('counts approved certificates per issuer and lists their sellers by page', async () => {
     const { typeId, revisionId } = await type();
     const issuerId = await issuer(typeId);

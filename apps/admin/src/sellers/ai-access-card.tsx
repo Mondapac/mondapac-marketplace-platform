@@ -1,10 +1,10 @@
 'use client';
 
 import { Banner, Card, Switch } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { aiAccessPath, type AiAccessRead } from './ai-access-types.ts';
 
 type Outcome =
@@ -32,7 +32,7 @@ export function AiAccessCard({
   readonly canView: boolean;
 }) {
   const t = useTranslations('sellers.ai-access');
-  const locale = useLocale();
+  const instant = useInstant();
   const [enabled, setEnabled] = useState(initial?.enabled ?? false);
   const [changedAt, setChangedAt] = useState(initial?.changedAt ?? null);
   const [pending, setPending] = useState(false);
@@ -94,7 +94,7 @@ export function AiAccessCard({
             <p className="m-0 text-sm text-fg-muted">
               {changedAt === null
                 ? t('never-changed')
-                : t('last-changed', { when: formatInstant(changedAt, locale) })}
+                : t('last-changed', { when: instant(changedAt) })}
             </p>
           </>
         )}

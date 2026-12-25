@@ -282,9 +282,12 @@ model MarketingCampaignEmail {
   marketId              String                            @map("market_id") @db.VarChar(8)
   tenantId              String                            @map("tenant_id")
   campaignId            String                            @map("campaign_id") @db.Uuid
+  /// email, or push for a notification on the customer's devices (PR 5.5); never changes.
+  channel               String                            @default("email")
   /// offers or news: the kind of mail the customer agreed to.
   kind                  String
-  /// By language: subject, heading, 1 to 4 paragraphs and the button; the application checks it.
+  /// By language: subject, heading, 1 to 4 paragraphs and the button of an email; title and body of
+  /// a push. The application checks it.
   texts                 Json                              @db.JsonB
   /// The campaign's link the button opens.
   linkId                String                            @map("link_id") @db.Uuid

@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SellerPicker, shortId, useSellerNames } from '../customers/seller-names.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { formatMinor } from '../wallet/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { promotionsProblemOf } from './errors.ts';
@@ -106,6 +106,7 @@ export function PromotionsSettingsPanel({
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  const instant = useInstant();
   const chrome = useSettingsChrome();
   const guarded = useGuardedCall();
   const [saved, setSaved] = useState<MarketSwitch>(initial);
@@ -499,7 +500,7 @@ export function PromotionsSettingsPanel({
     saved.updatedAt === null
       ? undefined
       : {
-          text: t(`${P}.last-changed`, { when: formatInstant(saved.updatedAt, locale) }),
+          text: t(`${P}.last-changed`, { when: instant(saved.updatedAt) }),
           dateTime: saved.updatedAt,
         };
 

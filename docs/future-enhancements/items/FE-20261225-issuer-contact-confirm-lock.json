@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-issuer-contact-confirm-lock",
+  "area": "admin",
+  "title": "Lock the issuer while a confirmation is recorded",
+  "desc": "Recording a confirmation checks that the contact is in use without locking the issuer, so a removal committed in the same moment leaves a confirmation through a removed contact. Take the certification.share-issuer lock and read the contact again before the insert; the same for product_issuer_confirmations when it is built.",
+  "src": "PR of issuer contacts (Hassan)",
+  "date": "2026-12-25",
+  "trig": "With the next change of the confirmation use case",
+  "prio": "پایین",
+  "status": "موکول"
+}

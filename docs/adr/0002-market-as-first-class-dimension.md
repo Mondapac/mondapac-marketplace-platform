@@ -5,6 +5,7 @@
 **Depends on:** ADR-0001 (extension-point registry)
 **Amended by:** ADR-0005 — `Market.timezone` is only a fallback default; time zones come from sellers, locations and addresses.
 **Amended by:** ADR-0057 — a Market's buyer languages and their state live in the `languages` module (database), not in `config/markets/`; texts are keyed by bare language codes (`en`, `fa`, `ar`), and a region tag is built only for `Intl` formatting.
+**Amended by:** ADR-0068 — guests get the Market's default language (English for Australia) unless the storefront language picker is switched on and they choose another published language; addresses still carry no language.
 
 ## Context
 MondaPac plans to expand from Australia into New Zealand, Malaysia, EU countries, and the

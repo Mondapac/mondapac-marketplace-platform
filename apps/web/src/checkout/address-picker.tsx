@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { SavedAddress } from '../storefront/types.ts';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 
 // The checkout's address picker for a buyer with saved addresses: the chosen address as one card,
 // and a dialog (a bottom sheet on a phone) to change it. The search shows from SEARCH_FROM
@@ -62,7 +62,7 @@ export function AddressCard({
             {name}
             {isDefault ? <span className="badge">{t('default')}</span> : null}
           </b>
-          <span>{line}</span>
+          <span>{isolate(line, locale)}</span>
           <span>{ltr(phone, locale)}</span>
         </div>
         <button className="btn ghost small" type="button" ref={changeRef} onClick={onChange}>
@@ -234,7 +234,7 @@ export function AddressDialog({
                         {recipientName(a)}
                         {a.isDefault ? <span className="badge">{t('default')}</span> : null}
                       </b>
-                      <span>{savedLine(a)}</span>
+                      <span>{isolate(savedLine(a), locale)}</span>
                       <span>{ltr(a.phone, locale)}</span>
                     </label>
                   ))}

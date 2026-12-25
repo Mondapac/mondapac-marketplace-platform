@@ -7,6 +7,7 @@ import {
   isEmailKind,
   KIND_WORDINGS,
   kindsOf,
+  PUSH_CHOICE,
   SINGLE_CHOICE,
   type ConsentSource,
   type ConsentWording,
@@ -47,7 +48,12 @@ export interface EmailPreferencesView {
  */
 export type EmailPreferencesInput = Readonly<Record<string, unknown>>;
 
+/** What a customer says about notifications on their devices. */
+export type PushConsentInput =
+  { readonly granted: true; readonly wording: unknown } | { readonly granted: false };
+
 const EMAIL: MarketingChannel = 'email';
+const PUSH: MarketingChannel = 'push';
 
 /** One row per account and channel: a first write and a concurrent one must not both insert. */
 const SERIAL = { isolation: 'serializable' } as const;
@@ -94,10 +100,11 @@ async function change(
   deps: LegalDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
+  channel: MarketingChannel,
   source: ConsentSource,
   choose: (held: readonly EmailKind[]) => Choice | null,
 ): Promise<{ readonly record: MarketingConsentRecord | null; readonly changed: boolean }> {
-  const before = await deps.consents.find(context.market, accountId, EMAIL);
+  const before = await deps.consents.find(context.market, accountId, channel);
   const held = kindsOf(before);
   const choice = choose(held);
   const granted = choice !== null && choice.kinds.length > 0;
@@ -111,7 +118,7 @@ async function change(
   const record: MarketingConsentRecord = {
     id: before?.id ?? deps.ids.next<'MarketingConsent'>(),
     accountId,
-    channel: EMAIL,
+    channel,
     granted,
     source,
     ...agreed,
@@ -122,7 +129,7 @@ async function change(
   await deps.consents.record(context.market, record, {
     id: changeId,
     accountId,
-    channel: EMAIL,
+    channel,
     granted,
     source,
     ...agreed,
@@ -134,7 +141,7 @@ async function change(
       aggregateId: changeId,
       aggregateVersion: 1,
       occurredAt: now,
-      payload: { accountId, channel: EMAIL },
+      payload: { accountId, channel },
     }),
   ]);
   return { record, changed: true };
@@ -245,7 +252,7 @@ export async function setEmailPreferences(
   return deps.unitOfWork.run<EmailPreferencesView, EmailPreferencesFailure>(
     context.market,
     async () => {
-      const { record } = await change(deps, context, accountId, source, choose);
+      const { record } = await change(deps, context, accountId, EMAIL, source, choose);
       return ok(viewOf(deps, context, record));
     },
     SERIAL,
@@ -253,29 +260,31 @@ export async function setEmailPreferences(
 }
 
 /**
- * Whether a marketing email of this kind may be sent to this customer account now (system actor
- * only: the marketing sends are jobs). False when the account never agreed to the kind or withdrew.
- * The kinds a customer chose count whether or not the Market still offers the choice.
+ * Whether marketing of this kind may be sent to this customer account on this channel now (system
+ * actor only: the marketing sends are jobs). False when the account never agreed to the kind or
+ * withdrew. The channels never stand in for each other. The kinds a customer chose count whether
+ * or not the Market still offers the choice.
  */
-export async function marketingEmailConsentOf(
+export async function marketingConsentOf(
   deps: LegalDependencies,
   context: CallContext,
+  channel: MarketingChannel,
   input: { readonly accountId: Id<'Account'>; readonly kind: EmailKind },
 ): Promise<Result<{ readonly granted: boolean }, never>> {
   return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
     context.market,
     async () => {
-      const record = await deps.consents.find(context.market, input.accountId, EMAIL);
+      const record = await deps.consents.find(context.market, input.accountId, channel);
       return ok({ granted: kindsOf(record).includes(input.kind) });
     },
     { readOnly: true },
   );
 }
 
-/** The most accounts one page of {@link marketingEmailAudience} reads. */
+/** The most accounts one page of {@link marketingAudience} reads. */
 export const MAX_AUDIENCE_PAGE = 500;
 
-export interface MarketingEmailAudiencePage {
+export interface MarketingAudiencePage {
   /** The accounts of this page that agreed to the kind, by id; may be empty before the end. */
   readonly accountIds: readonly Id<'Account'>[];
   /** Where the next page starts; null at the end. */
@@ -283,23 +292,24 @@ export interface MarketingEmailAudiencePage {
 }
 
 /**
- * One page of the customer accounts that agree now to marketing email of a kind, by the same rule
- * as {@link marketingEmailConsentOf}. Ids only. The send still asks for each account again.
+ * One page of the customer accounts that agree now to marketing of a kind on a channel, by the same
+ * rule as {@link marketingConsentOf}. Ids only. The send still asks for each account again.
  */
-export async function marketingEmailAudience(
+export async function marketingAudience(
   deps: LegalDependencies,
   context: CallContext,
+  channel: MarketingChannel,
   input: {
     readonly kind: EmailKind;
     readonly after: Id<'Account'> | null;
     readonly limit: number;
   },
-): Promise<Result<MarketingEmailAudiencePage, never>> {
+): Promise<Result<MarketingAudiencePage, never>> {
   const limit = Math.min(Math.max(Math.trunc(input.limit), 1), MAX_AUDIENCE_PAGE);
-  return deps.unitOfWork.run<MarketingEmailAudiencePage, never>(
+  return deps.unitOfWork.run<MarketingAudiencePage, never>(
     context.market,
     async () => {
-      const rows = await deps.consents.grantedPage(context.market, EMAIL, input.after, limit);
+      const rows = await deps.consents.grantedPage(context.market, channel, input.after, limit);
       return ok({
         accountIds: rows
           .filter((row) => kindsOf(row).includes(input.kind))
@@ -328,10 +338,58 @@ export async function withdrawMarketingEmailByLink(
         deps,
         context,
         input.accountId,
+        EMAIL,
         'unsubscribe-link',
         () => null,
       );
       return ok({ withdrawn: changed });
+    },
+    SERIAL,
+  );
+}
+
+// Notifications on a phone or computer (marketing plan PR 5.5). One consent for the account, given
+// with the switch of any of its devices; notifications keeps the devices and calls these.
+
+/** Whether the signed-in customer agreed to marketing notifications on their devices. */
+export async function viewPushConsent(
+  deps: LegalDependencies,
+  context: CallContext,
+): Promise<Result<{ readonly granted: boolean }, { readonly code: 'access.denied' }>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
+    context.market,
+    async () => {
+      const record = await deps.consents.find(context.market, accountId, PUSH);
+      return ok({ granted: record?.granted === true });
+    },
+    { readOnly: true },
+  );
+}
+
+/**
+ * The signed-in customer agrees to marketing notifications, or takes that back. Agreeing names the
+ * version of the words that were shown; any other version is refused, so a page of an old release
+ * never records words the customer did not read.
+ */
+export async function setPushConsent(
+  deps: LegalDependencies,
+  context: CallContext,
+  input: PushConsentInput,
+): Promise<Result<{ readonly granted: boolean }, EmailPreferencesFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  if (input.granted && input.wording !== PUSH_CHOICE.wording) {
+    return err({ code: 'validation.failed', fields: [{ path: 'wording', code: 'one-of' }] });
+  }
+  return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
+    context.market,
+    async () => {
+      await change(deps, context, accountId, PUSH, 'account', () =>
+        input.granted ? PUSH_CHOICE : null,
+      );
+      return ok({ granted: input.granted });
     },
     SERIAL,
   );
