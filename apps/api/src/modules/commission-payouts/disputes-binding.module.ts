@@ -5,6 +5,7 @@ import { PAYMENTS_FACADE, PaymentsModule, type PaymentsFacade } from '../payment
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
+import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
 import { SyncDispute } from './application/use-cases/sync-dispute.use-case';
 import { CommissionPayoutsModule } from './commission-payouts.module';
 import type {
@@ -16,6 +17,7 @@ import { OrderingOrderPaymentLookup } from './infrastructure/ordering-order-paym
 import { PaymentsFacadePayouts } from './infrastructure/payments-payouts';
 import { PaymentsDisputeSource } from './infrastructure/payments-dispute-source';
 import { disputeSubscriptions } from './presentation/subscribers/dispute.subscriptions';
+import { rewardSubscriptions } from './presentation/subscribers/reward.subscriptions';
 import { transferSubscriptions } from './presentation/subscribers/transfer.subscriptions';
 
 /**
@@ -32,6 +34,12 @@ import { transferSubscriptions } from './presentation/subscribers/transfer.subsc
   providers: [
     registerSubscriptionsFrom('commission-payouts', [SyncDispute], (sync: SyncDispute) =>
       disputeSubscriptions(sync),
+    ),
+    // Marketing plan PR 3.6: a cancelled order gives back the commission rewards it held.
+    registerSubscriptionsFrom(
+      'commission-payouts',
+      [ReleaseCancelledRewards],
+      (release: ReleaseCancelledRewards) => rewardSubscriptions(release),
     ),
     // Package 6d: payments' transfer-changed event settles the payout it belongs to.
     registerSubscriptionsFrom(

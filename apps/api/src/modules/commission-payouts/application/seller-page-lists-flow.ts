@@ -355,6 +355,7 @@ const ledgerView = (entry: LedgerEntry): LedgerEntryView => ({
   amount: entry.amount.amount,
   rateBps: entry.rateBps,
   baseAmount: entry.baseAmount,
+  rewardAmount: entry.rewardAmount ?? null,
   sourceId: entry.sourceId,
   occurredAt: entry.occurredAt,
   recordedAt: entry.recordedAt,
@@ -473,6 +474,7 @@ const LEDGER_HEADERS: Readonly<Record<LedgerExportColumn, readonly string[]>> = 
   'order-line': ['Order line ID'],
   rate: ['Rate (bps)'],
   base: ['Base'],
+  reward: ['Reward'],
   source: ['Source ID'],
   'entry-id': ['Entry ID'],
 };
@@ -487,6 +489,10 @@ function ledgerCell(column: LedgerExportColumn, entry: LedgerEntry): ExportCell 
       return entry.rateBps === null ? null : String(entry.rateBps);
     case 'base':
       return entry.baseAmount === null ? null : decimalOf(entry.baseAmount, entry.amount.currency);
+    case 'reward':
+      return entry.rewardAmount == null
+        ? null
+        : decimalOf(entry.rewardAmount, entry.amount.currency);
     case 'source':
       return entry.sourceId;
     case 'entry-id':

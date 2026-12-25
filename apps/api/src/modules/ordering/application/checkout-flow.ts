@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { SellerZones } from './ports/seller-zones';
 import type { StoreSchedules } from './ports/store-schedules';
 import { prepMinutesOf, readCartStoreHours, storeTakes } from './store-hours-flow';
@@ -12,7 +13,11 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import type { CartCheckoutFacade } from '../../cart';
-import type { CommissionPayoutsFacade, ExclusiveBuyer } from '../../commission-payouts';
+import type {
+  CommissionPayoutsFacade,
+  CommissionPayoutsRewardsFacade,
+  ExclusiveBuyer,
+} from '../../commission-payouts';
 import type { CustomersCheckoutFacade } from '../../customers';
 import type {
   CodeRefusalReason,
@@ -58,7 +63,7 @@ import {
   secondsUntilSettled,
   unconfirmedCardIntents,
 } from '../domain/card-payment';
-import { NO_DISCOUNT } from '../domain/discounts';
+import { ledgerLineAmount, NO_DISCOUNT } from '../domain/discounts';
 import { splitCredit } from '../domain/store-credit';
 import {
   checkCreditSpend,
@@ -93,6 +98,8 @@ import type { OrderReferenceSource } from './ports/order-reference-source';
 import type { RefundRepository } from './ports/refund.repository';
 import type { ShipToCipher } from './ports/ship-to-cipher';
 
+const logger = new Logger('OrderingCheckout');
+
 export interface OrderingDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly orders: OrderRepository;
@@ -107,6 +114,11 @@ export interface OrderingDependencies {
   readonly inventory: InventoryOrderingPort;
   readonly shipping: ShippingFacade;
   readonly commission: CommissionPayoutsFacade;
+  /** The commission rewards an order holds from the moment it is stored (marketing 3.6). */
+  readonly commissionRewards: Pick<
+    CommissionPayoutsRewardsFacade,
+    'holdCommissionRewards' | 'staleRewardHolds' | 'settleRewardHolds'
+  >;
   readonly tax: TaxFacade;
   /** The product's tax category of each Offer bought (catalog's published revision). */
   readonly taxCategories: OrderTaxCategories;
@@ -1165,6 +1177,8 @@ export async function placeOrder<T>(
     }
   }
 
+  await holdCommissionRewards(deps, context, order, discounts.rewards);
+
   // The credit is held last before the card: from here only the card can still say no.
   if (spent.amount > 0n) {
     const hold = await holdCheckoutCredit(deps, context, order, credit?.withoutPromo !== false);
@@ -1245,6 +1259,54 @@ export async function placeOrder<T>(
     campaignLink: typeof input?.campaignLink === 'string' ? input.campaignLink : null,
   });
   return ok({ order: linked.value, payBy, answer: charged.value.answer });
+}
+
+/**
+ * Holds the commission rewards the prices counted with. Never a reason to refuse the order: with
+ * nothing held, or less, the seller's commission is simply higher, and the event of a cancelled order
+ * or the sweep gives back what is held.
+ */
+async function holdCommissionRewards(
+  deps: OrderingDependencies,
+  context: CallContext,
+  order: OrderState,
+  quoted: ReadonlyMap<string, bigint>,
+): Promise<void> {
+  const expected = [...quoted.values()].reduce((sum, amount) => sum + amount, 0n);
+  if (expected === 0n) return;
+  const fields = { orderId: order.id, marketId: context.market.marketId };
+  try {
+    const held = await deps.commissionRewards.holdCommissionRewards(context, {
+      orderId: order.id,
+      sellerOrders: order.sellerOrders.map((sellerOrder) => ({
+        sellerOrderId: sellerOrder.id,
+        sellerId: sellerOrder.sellerId,
+        lines: order.lines
+          .filter((line) => line.sellerOrderId === sellerOrder.id)
+          .map((line) => ({
+            orderLineId: line.id,
+            lineAmount: ledgerLineAmount(line),
+            taxInclusive: line.taxInclusive,
+            taxRateBps: line.taxRateBps,
+            commissionRateBps: line.commissionRateBps!,
+            quotedReward: quoted.get(lineKeyOf(line)) ?? 0n,
+          })),
+      })),
+    });
+    if (held.ok && held.value.heldMinor >= expected) return;
+    logger.warn({
+      msg: held.ok ? 'ordering.commission-rewards-short' : 'ordering.commission-rewards-not-held',
+      ...fields,
+      ...(held.ok ? {} : { code: held.error.code }),
+    });
+  } catch (error) {
+    // The kind of error alone: a full lock queue is normal, anything else is a fault to look at.
+    logger.warn({
+      msg: 'ordering.commission-rewards-not-held',
+      ...fields,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 }
 
 /** Why the buyer's credit cannot be spent now. */
