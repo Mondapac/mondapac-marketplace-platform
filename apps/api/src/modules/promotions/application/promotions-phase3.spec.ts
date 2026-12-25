@@ -2039,18 +2039,43 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       const clear = { address: 'different', phone: 'different', card: 'different' } as const;
       const nothing = { address: 'unknown', phone: 'unknown', card: 'unknown' } as const;
 
+      const statusOf = () => [...p3.referrals.rows.values()][0]!.status;
+
       it('refuses a referral paid with the referrer own card, whatever else is known', async () => {
         await applyAs(NEWBIE);
         p3.referralSignals.matches = { ...nothing, card: 'same' };
+        const answer = await qualify(deliverOrder(1, NEWBIE, 5000n));
+        expect(credits()).toHaveLength(0);
+        // A test-mode run decides nothing: two test orders share the test card.
+        expect(answer).toEqual({
+          ok: true,
+          value: { outcome: confirmed ? 'rejected' : 'pending' },
+        });
+        expect([...p3.referrals.rows.values()][0]).toMatchObject(
+          confirmed
+            ? { status: 'REJECTED', rejectReason: 'SAME_PAYMENT' }
+            : { status: 'PENDING', rejectReason: null },
+        );
+      });
+
+      it('neither compares nor decides a referral the program would not pay for', async () => {
+        await applyAs(NEWBIE);
+        p3.referralSignals.matches = { ...clear, card: 'same' };
+        change('REFERRAL', { minSpendMinor: 9000n });
         expect(await qualify(deliverOrder(1, NEWBIE, 5000n))).toEqual({
           ok: true,
-          value: { outcome: 'rejected' },
+          value: { outcome: 'pending' },
         });
+        expect([p3.referralSignals.calls, statusOf()]).toEqual([0, 'PENDING']);
+        if (!confirmed) return;
+        // Nothing left in the budget: refused as such, not held for a person who could not pay it.
+        change('REFERRAL', { minSpendMinor: null, budgetMinor: 1n });
+        p3.referralSignals.matches = nothing;
+        expect((await qualify(deliverOrder(2, NEWBIE, 5000n))).ok).toBe(true);
         expect([...p3.referrals.rows.values()][0]).toMatchObject({
           status: 'REJECTED',
-          rejectReason: 'SAME_PAYMENT',
+          rejectReason: 'BUDGET_EXHAUSTED',
         });
-        expect(credits()).toHaveLength(0);
       });
 
       it.each([

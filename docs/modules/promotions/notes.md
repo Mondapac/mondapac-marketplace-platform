@@ -237,9 +237,12 @@ handled without reading anything.
 
 - The module that owns the data compares it, and only `same`, `different` or `unknown` comes out.
   `ordering.compareOrderContact`: the address and phone of the referred customer's qualifying order against
-  the referrer's newest 20 paid orders (opened in memory; the match is generous about spelling).
+  the referrer's newest 20 paid orders (opened in memory). The match is generous: spelling, a missing or added
+  unit and a country code do not hide a match, since it only leads to a person.
   `payments.compareOrderCard`: Stripe's card fingerprint of the same order against the referrer's newest 10
-  payments, read from Stripe at that moment and never stored. Nothing is answered about whom or what matched.
+  payments, read from Stripe at that moment (6 s for the whole check) and never stored. "Different" needs every
+  one of them to be readable; one that is not makes the answer "unknown". Older orders are not looked at: a
+  referrer could push a card out of view with ten paid orders, which costs more than the reward (accepted). Nothing is answered about whom or what matched.
 - One card for both is `REJECTED`, `SAME_PAYMENT`. A shared address or phone may be a family, so it is `HELD`;
   so is anything unknown: a referrer who never ordered, a pickup or purged address, an erased account, Stripe out
   of reach, or a card behind Apple Pay or Google Pay (its fingerprint is not the card's: it can prove "same",
@@ -248,7 +251,15 @@ handled without reading anything.
   `PHONE_UNKNOWN`, `CARD_UNKNOWN`). It does not expire and no later order decides it: a person releases or
   refuses it (marketing 3.3, which checks the caps and the budget again: a hold reserves nothing). The referrer
   sees it as pending. A referral that would not be paid anyway (program paused, under the minimum spend, test
-  mode, cap reached) is never held.
+  mode, cap or budget reached) is never held, refused for its card, or compared at all where that is known first.
+- **Before a program goes live:** marketing 3.3 is merged (without it nobody can decide a held referral), and
+  FE-20261225-referral-compare-referred-accounts is decided (several new accounts that share a card or address
+  with each other, not with the referrer, are not noticed).
+- **For 3.3:** `decide` moves PENDING rows only, so a held one needs its own method. Check the source, the
+  accounts, refunds, caps and budget again, under the promotion's lock. Make the release safe to repeat: no job
+  finishes a referral credit left PENDING. Say what happens to a hold whose program ended (Mohammad: pay if it was
+  live at `held_at`). A refusal by a person needs its own reject reason. A held referral still counts as pending
+  after its window, so decide it before then. Offer "compare again" for a hold made while Stripe was down.
 - Migration `20261225168200_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,

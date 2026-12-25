@@ -23,12 +23,16 @@ describe('matchContacts', () => {
     ['the same text', '14 Sample Street', null],
     ['an abbreviation and other case', '14 SAMPLE st.', null],
     ['no street type', '14 Sample', null],
+    ['a unit only one of them names', 'Unit 1, 14 Sample Street', null],
+    ['a level on the second line', '14 Sample Street', 'Level 1'],
   ])('reads one address from %s', (_name, line1, line2) => {
     expect(address({ line1, line2 }, {})).toBe('same');
     expect(address({}, { line1, line2 })).toBe('same');
   });
 
-  it('reads a unit written on either line', () => {
+  it('tells two units of one building apart, and reads a unit written on either line', () => {
+    expect(address({ line1: '2/14 Sample St' }, { line1: '3/14 Sample St' })).toBe('different');
+    expect(address({ postcode: '94105' }, { postcode: '94105-1234' })).toBe('same');
     expect(address({ line1: '2/14 Sample Rd' }, { line1: '14 Sample Road', line2: 'Unit 2' })).toBe(
       'same',
     );
@@ -37,7 +41,6 @@ describe('matchContacts', () => {
   it.each([
     ['another number', { line1: '15 Sample Street' }],
     ['another street', { line1: '14 Other Street' }],
-    ['another unit', { line1: '3/14 Sample Street' }],
     ['another postcode', { postcode: '4001' }],
     ['another country', { countryCode: 'ZZ' }],
   ])('tells %s apart', (_name, other) => {
@@ -49,13 +52,17 @@ describe('matchContacts', () => {
       matchContacts(contact({ phone: a }), [contact({ phone: b })]).phone;
     expect(phone('0400 000 001', '+61400000001')).toBe('same');
     expect(phone('0400000001', '0400000002')).toBe('different');
-    expect(phone('001', '+61400000001')).toBe('different');
+    expect(phone('+610400000001', '+61400000001')).toBe('same');
+    expect(phone('001', '+61400000001')).toBe('unknown');
   });
 
   it('matches any of several contacts, and knows nothing without one', () => {
     const far = contact({ line1: '1 Elsewhere Lane', phone: '0400000009' });
     expect(matchContacts(contact(), [far, contact()])).toEqual({ address: 'same', phone: 'same' });
     expect(matchContacts(contact(), [far])).toEqual({ address: 'different', phone: 'different' });
+    // One that could not be read: a match still counts, and no match proves nothing.
+    expect(matchContacts(contact(), [null, contact()]).address).toBe('same');
+    expect(matchContacts(contact(), [null, far]).address).toBe('unknown');
     const unknown = { address: 'unknown', phone: 'unknown' };
     expect(matchContacts(contact(), [])).toEqual(unknown);
     expect(matchContacts(null, [contact()])).toEqual(unknown);

@@ -1,7 +1,11 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeIntentReader, FakeOrderingFacade } from '../../../../test/support/payments-fakes';
-import { compareOrderCard, MAX_COMPARED_PAYMENTS } from './card-comparison-flow';
+import {
+  compareOrderCard,
+  COMPARISON_DEADLINE_MS,
+  MAX_COMPARED_PAYMENTS,
+} from './card-comparison-flow';
 import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 
 // The card of a referred buyer's order against the referrer's own payments (marketing 3.2, R16).
@@ -74,6 +78,18 @@ describe.each(['AU', 'ZZ'])('compareOrderCard in market %s', (code) => {
       metadataMarketId: 'QQ',
     });
     expect(await compare('pi_order', 'pi_1')).toEqual(ok('unknown'));
+  });
+
+  it('gives up on a slow Stripe before the event handler runs out of time', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.spyOn(reader, 'readPaymentIntent').mockReturnValue(new Promise(() => undefined));
+      const answer = compare('pi_order', 'pi_1');
+      await jest.advanceTimersByTimeAsync(COMPARISON_DEADLINE_MS);
+      expect(await answer).toEqual(ok('unknown'));
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('reads a bounded number of payments, and passes on what ordering refuses', async () => {

@@ -1,11 +1,19 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { CardComparisonFailure, CardComparisonRequest, CardMatch } from '../contracts';
+import type { ComparablePayments } from '../../ordering';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 
 /** How many of the other account's payments are read from Stripe: its newest distinct ones. */
 export const MAX_COMPARED_PAYMENTS = 10;
+/** Read together, so that a check never takes much of the rate live payments need. */
+const READ_TOGETHER = 5;
+/**
+ * The whole check has this long: it runs inside an event handler, whose budget is 20 s. What Stripe
+ * has not answered by then is unknown.
+ */
+export const COMPARISON_DEADLINE_MS = 6_000;
 
 /**
  * Whether an order was paid with a card the other account paid with (R16). Stripe's fingerprint of
@@ -20,9 +28,25 @@ export async function compareOrderCard(
 ): Promise<Result<CardMatch, CardComparisonFailure>> {
   const refs = await deps.ordering.comparablePayments(context, request);
   if (!refs.ok) return refs;
-  const { order, otherAccount } = refs.value;
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<CardMatch>((resolve) => {
+    timer = setTimeout(() => resolve('unknown'), COMPARISON_DEADLINE_MS);
+  });
+  try {
+    return ok(await Promise.race([matchCards(deps, context, request, refs.value), deadline]));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function matchCards(
+  deps: Pick<PaymentsDependencies, 'reader'>,
+  context: CallContext,
+  request: CardComparisonRequest,
+  { order, otherAccount }: ComparablePayments,
+): Promise<CardMatch> {
   const others = [...new Set(otherAccount)].slice(0, MAX_COMPARED_PAYMENTS);
-  if (order === null || others.length === 0) return ok('unknown');
+  if (order === null || others.length === 0) return 'unknown';
 
   const cardOf = async (ref: string) => {
     const read = await deps.reader.readPaymentIntent(ref);
@@ -30,11 +54,15 @@ export async function compareOrderCard(
   };
   const one = await cardOf(order);
   if (one === null || one.metadataOrderId !== request.orderId || one.cardFingerprint === null) {
-    return ok('unknown');
+    return 'unknown';
   }
-  const cards = await Promise.all(others.map(cardOf));
-  if (cards.some((card) => card?.cardFingerprint === one.cardFingerprint)) return ok('same');
   const plain = (card: PaymentIntentSnapshot | null) =>
     card !== null && card.cardFingerprint !== null && !card.cardIsWallet;
-  return ok(plain(one) && cards.every(plain) ? 'different' : 'unknown');
+  let allPlain = plain(one);
+  for (let from = 0; from < others.length; from += READ_TOGETHER) {
+    const cards = await Promise.all(others.slice(from, from + READ_TOGETHER).map(cardOf));
+    if (cards.some((card) => card?.cardFingerprint === one.cardFingerprint)) return 'same';
+    allPlain &&= cards.every(plain);
+  }
+  return allPlain ? 'different' : 'unknown';
 }

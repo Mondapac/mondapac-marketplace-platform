@@ -11,8 +11,8 @@ export interface ContactMatches {
   readonly phone: ContactMatch;
 }
 
-/** The fewest digits two numbers must share at their end to be one number. */
-const PHONE_MIN_DIGITS = 8;
+/** The last digits that tell two numbers apart, without a country code or a trunk zero. */
+const PHONE_COMPARED_DIGITS = 8;
 
 const fold = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const letterOrDigit = (value: string) => fold(value).replace(/[^\p{L}\p{N}]/gu, '');
@@ -28,40 +28,60 @@ function abbreviates(short: string, long: string): boolean {
   }
   return true;
 }
+const contains = (a: string, b: string) =>
+  a.length <= b.length ? b.startsWith(a) : a.startsWith(b);
 const sameWord = (a: string, b: string) =>
   a.length <= b.length ? abbreviates(a, b) : abbreviates(b, a);
 
-/** One street address: the same numbers, and every word of the shorter one is in the other. */
+/**
+ * One street address: the numbers and the words of the shorter one are all in the other, so a unit
+ * or level somebody left out or made up still reads as the same place; two units do not.
+ */
 function sameAddress(a: ShipTo, b: ShipTo): boolean {
   if (a.countryCode !== b.countryCode) return false;
-  if (letterOrDigit(a.postcode) !== letterOrDigit(b.postcode)) return false;
+  // Some countries extend a postcode ("94105-1234"); the short form is the same area.
+  if (!contains(letterOrDigit(a.postcode), letterOrDigit(b.postcode))) return false;
   const parts = ({ line1, line2 }: ShipTo) => {
     const street = fold(`${line1} ${line2 ?? ''}`);
     return {
-      numbers: [...new Set(street.match(/\p{N}+/gu) ?? [])].sort().join(' '),
+      numbers: new Set(street.match(/\p{N}+/gu) ?? []),
       words: street.match(/\p{L}+/gu) ?? [],
     };
   };
   const [left, right] = [parts(a), parts(b)];
-  if (left.numbers !== right.numbers) return false;
+  const [some, all] =
+    left.numbers.size <= right.numbers.size
+      ? [left.numbers, right.numbers]
+      : [right.numbers, left.numbers];
+  if (some.size === 0 && all.size > 0) return false;
+  if (![...some].every((number) => all.has(number))) return false;
   const [fewer, more] =
     left.words.length <= right.words.length ? [left.words, right.words] : [right.words, left.words];
   if (fewer.length === 0) return more.length === 0;
   return fewer.every((word) => more.some((other) => sameWord(word, other)));
 }
 
-/** One phone number, written with or without its country code. */
-function samePhone(a: string, b: string): boolean {
-  const digits = (value: string) => value.replace(/\D/g, '').replace(/^0+/, '');
-  const [left, right] = [digits(a), digits(b)];
-  const [short, long] = left.length <= right.length ? [left, right] : [right, left];
-  return short.length >= PHONE_MIN_DIGITS && long.endsWith(short);
+/** One phone number, whatever stands before its last digits; null when one is too short to tell. */
+function samePhone(a: string, b: string): boolean | null {
+  const [left, right] = [a, b].map((value) => value.replace(/\D/g, ''));
+  if (left!.length < PHONE_COMPARED_DIGITS || right!.length < PHONE_COMPARED_DIGITS) return null;
+  return left!.slice(-PHONE_COMPARED_DIGITS) === right!.slice(-PHONE_COMPARED_DIGITS);
 }
 
-/** `one` against each of `others`: `same` on any match, `unknown` when nothing can be compared. */
-export function matchContacts(one: ShipTo | null, others: readonly ShipTo[]): ContactMatches {
+/**
+ * `one` against each of `others`, where null is a contact that could not be read: `same` on any
+ * match, `different` only when every one was compared, `unknown` otherwise.
+ */
+export function matchContacts(
+  one: ShipTo | null,
+  others: readonly (ShipTo | null)[],
+): ContactMatches {
   if (one === null || others.length === 0) return { address: 'unknown', phone: 'unknown' };
-  const answer = (same: (other: ShipTo) => boolean) => (others.some(same) ? 'same' : 'different');
+  const answer = (same: (other: ShipTo) => boolean | null): ContactMatch => {
+    const answers = others.map((other) => (other === null ? null : same(other)));
+    if (answers.includes(true)) return 'same';
+    return answers.includes(null) ? 'unknown' : 'different';
+  };
   return {
     address: answer((other) => sameAddress(one, other)),
     phone: answer((other) => samePhone(one.phone, other.phone)),

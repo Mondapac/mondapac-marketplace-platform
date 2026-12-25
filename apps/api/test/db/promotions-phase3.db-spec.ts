@@ -777,6 +777,26 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       expect(await update(row.id, `status = 'QUALIFIED', decided_at = $3`, [at])).toBe('allowed');
     });
 
+    it('is refused with a reason, and keeps the order it was held at', async () => {
+      const row = {
+        ...newReferral(),
+        status: 'HELD',
+        held_at: at,
+        hold_reasons: ['ADDRESS_UNKNOWN'],
+        qualifying_order_id: ids.next<'Order'>(),
+        qualifying_seller_order_id: ids.next<'SellerOrder'>(),
+      };
+      await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
+      const refuse = `status = 'REJECTED', reject_reason = 'SAME_HOUSEHOLD', decided_at = $3`;
+      expect(
+        await update(row.id, `${refuse}, qualifying_seller_order_id = $4`, [
+          at,
+          ids.next<'SellerOrder'>(),
+        ]),
+      ).toBe(RESTRICT);
+      expect(await update(row.id, refuse, [at])).toBe('allowed');
+    });
+
     it('refuses a hold without a known reason, an instant or an order', async () => {
       const held = {
         status: 'HELD',

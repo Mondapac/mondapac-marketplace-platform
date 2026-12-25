@@ -51,8 +51,8 @@ async function ordersToCompare(
 
 /**
  * Whether an order went to a contact the other account's orders went to too. Addresses are opened
- * outside the unit and stay in memory here; one that is gone (retention, an erased account) is not
- * compared.
+ * outside the unit and stay in memory here; one that is gone (retention, an erased account) leaves
+ * the answer unknown unless another one matches.
  */
 export async function compareOrderContact(
   deps: ComparisonDependencies,
@@ -72,13 +72,7 @@ export async function compareOrderContact(
   };
   const one = await open(read.value.order);
   if (one === null) return ok(matchContacts(null, []));
-  const others = await Promise.all(read.value.others.map(open));
-  return ok(
-    matchContacts(
-      one,
-      others.flatMap((other) => (other === null ? [] : [other])),
-    ),
-  );
+  return ok(matchContacts(one, await Promise.all(read.value.others.map(open))));
 }
 
 /** The PaymentIntents `payments` compares: the order's and the other account's newest ones. */
