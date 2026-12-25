@@ -5,6 +5,7 @@ import { DiscountCostCard } from '../dashboard/kpi-phase2.tsx';
 import type { KpiSectionName } from '../dashboard/kpi-types.ts';
 import { PROMOTIONS_SETTINGS_VIEW } from '../promotions-settings/types.ts';
 import { PROMOTIONS_VIEW } from '../promotions/types.ts';
+import { CampaignLinkSalesCard } from './campaign-link-sales.tsx';
 import { CouponsCard } from './coupons.tsx';
 import { NewBuyersCard } from './new-buyers.tsx';
 import { RunningDiscountsCard } from './running-discounts.tsx';
@@ -15,11 +16,12 @@ export const MARKETING_SECTIONS = [
   'new-buyers',
   'running-discounts',
   'coupons',
+  'campaign-link-sales',
 ] as const satisfies readonly KpiSectionName[];
 
 /**
- * The cards of Analytics > Marketing. They all have the page's two keys; a link shows only with the
- * key of the page it opens.
+ * The cards of Analytics > Marketing. They all have the page's two keys, the sales by campaign link
+ * also the campaigns key; a link shows only with the key of the page it opens.
  */
 export function MarketingCards({
   permissionKeys,
@@ -30,15 +32,26 @@ export function MarketingCards({
   /** The IANA zone the page shows dates in. */
   readonly zone: string;
 }) {
+  // Three cards in the first row from 1280 px; two, and no hole, without the campaigns key.
+  const top = {
+    span: 6,
+    tabletSpan: 12,
+    ...(cards.allowed.campaignLinks ? { className: 'xl:col-span-4' } : {}),
+  } as const;
   const canOpenPromotions = permissionKeys.includes(PROMOTIONS_VIEW);
   return (
     <>
-      <GridItem span={6} tabletSpan={12}>
+      <GridItem {...top}>
         <DiscountCostCard {...cards} canOpenPromotions={canOpenPromotions} />
       </GridItem>
-      <GridItem span={6} tabletSpan={12}>
+      <GridItem {...top}>
         <NewBuyersCard {...cards} canOpenCustomers={permissionKeys.includes(CUSTOMERS_VIEW)} />
       </GridItem>
+      {cards.allowed.campaignLinks ? (
+        <GridItem span={12} className="xl:col-span-4">
+          <CampaignLinkSalesCard source={cards.source} allowed={cards.allowed} />
+        </GridItem>
+      ) : null}
       <GridItem span={12}>
         <RunningDiscountsCard
           source={cards.source}

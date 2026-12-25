@@ -1078,8 +1078,8 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - The admin page leaves the column, the filter and the export column out for an admin without the
   key. The customer's page has the wallet tile ("Wallet off" when it is) and the Club card.
 - The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
-- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
-  `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
+- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`. An index for "Has credit" was
+  measured and refused: see "Database design" in the wallet notes.
 
 ## A customer's last order per store (marketing plan PR 2.4, 2026-12-25)
 
@@ -1151,7 +1151,11 @@ group is described in docs/modules/promotions/notes.md.
 - **Deploy.** An older API node shows a group with conditions as a manual one with no members, and its
   discount reaches nobody. Keep the mixed time short.
 - Not built (register): `FE-20261225-audience-groups-in-popups`,
-  `FE-20261225-rule-groups-on-customer-page`, `FE-20261225-audience-member-pages`,
+  `FE-20261225-rule-groups-on-customer-page`,
   `FE-20261225-category-not-for-audiences`, `FE-20261225-reconcile-resume-cursor`,
   `FE-20261225-group-discount-needs-limit`. Consent, the
   weekly limit, quiet hours and the hold-out of campaign mail are PR 5.3.
+- **Who of a page is in a group** (PR 5.3): `CUSTOMER_GROUP_AUDIENCE_FACADE.groupMembersAmong` (rule
+  `system`) narrows at most 500 given customers to the members, with the group's version. marketing
+  pages the customers who agreed to an email and asks this for each page, so no list of a group's
+  members is needed.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-results-comparison",
+  "area": "admin",
+  "title": "Compare a campaign with ordinary days",
+  "desc": "Show the average order and new buyers of a campaign beside the same figures of the Market for the days before it, so an admin sees whether the goal was reached. Also measure the goals New sellers and Sales of a category, which the results do not measure today.",
+  "src": "Marketing PR 4.4",
+  "date": "2026-12-25",
+  "trig": "After the first campaigns with results",
+  "prio": "متوسط",
+  "status": "موکول"
+}

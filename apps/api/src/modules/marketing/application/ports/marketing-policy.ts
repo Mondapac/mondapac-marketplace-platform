@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Occasion } from '../../domain/occasion';
 
 /** The Market's marketing settings (Market config `marketing`). */
@@ -13,10 +13,27 @@ export interface MarketingSettings {
   readonly campaignDisplay: boolean;
   /** Whether campaign links are counted and tied to orders; off, a link only opens its page. */
   readonly campaignLinks: boolean;
+  /** The emails of campaigns; null when the Market configures none (they are off). */
+  readonly campaignEmails: CampaignEmailSettings | null;
   /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
   readonly sellerReferral: boolean;
   /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
   readonly commissionRateBps: number | null;
+}
+
+/** The Market's rules for campaign emails (Market config `marketing.campaignEmails`). */
+export interface CampaignEmailSettings {
+  /** `test` counts and mails only the test accounts. */
+  readonly mode: 'off' | 'test' | 'live';
+  readonly testAccountIds: readonly Id<'Account'>[];
+  /** More recipients than this need a second person. */
+  readonly approvalAbove: number;
+  /** The part of the recipients that gets nothing, in basis points, to compare with. */
+  readonly holdOutBps: number;
+  /** The buyer site the button opens, scheme and host. */
+  readonly linkOrigin: string;
+  /** How long one run may send for this Market, so all Markets fit in one run of the job. */
+  readonly runBudgetMs: number;
 }
 
 export interface MarketingPolicy {

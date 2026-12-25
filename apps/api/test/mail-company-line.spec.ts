@@ -8,8 +8,11 @@ import {
 } from '../src/platform/mail/layout/company-details';
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import { renderHtml, renderPlainText } from '../src/platform/mail/layout/render-mail';
-import { mailLayoutSettings } from '../src/platform/mail/layout/laid-out-mail-transport';
-import type { MailMessage } from '../src/platform/mail/mail-transport';
+import {
+  mailLayoutSettings,
+  mailSenderIdentity,
+} from '../src/platform/mail/layout/laid-out-mail-transport';
+import type { MailMessage, MailSendError } from '../src/platform/mail/mail-transport';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './support/test-config';
@@ -138,6 +141,45 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
     }
   });
 });
+
+describe.each(TEST_MARKET_IDS.map(String))(
+  'the sender of a marketing mail in market %s',
+  (code) => {
+    const message = { ...messageIn(code), family: 'marketing' as const };
+    const market = contextOf(message);
+    afterEach(() => jest.restoreAllMocks());
+    const both = async (read: () => Promise<MailCompanyDetails | null>) => {
+      const refused = await mailLayoutSettings(markets, message, {
+        details: { read },
+        marketOf: contextOf,
+      }).then(
+        (settings) => settings.companyLine,
+        (error: unknown) => (error as MailSendError).code,
+      );
+      return [await mailSenderIdentity(markets, { read }).isIdentified(market), refused];
+    };
+
+    it('is identified by Business details with a name, a number and an address, and shown so', async () => {
+      const [identified, line] = await both(() => Promise.resolve(DETAILS));
+      expect(identified).toBe(true);
+      expect(line).toContain('MONDA PAC PTY LTD · ');
+      expect(line).toContain(code === 'AU' ? 'ABN 66 703 524 752' : 'ZBN 6670 3524 752');
+      expect(line).toContain('Clontarf QLD 4019');
+    });
+
+    it('refuses the mail while a part is missing or unreadable; the configured line never counts', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      for (const read of [
+        () => Promise.resolve(null),
+        () => Promise.resolve({ ...DETAILS, businessNumber: null }),
+        () => Promise.resolve({ ...DETAILS, address: null }),
+        () => Promise.reject(new Error('down')),
+      ]) {
+        expect(await both(read)).toEqual([false, 'mail.transport-unconfigured']);
+      }
+    });
+  },
+);
 
 describe('the built line in the laid-out mail', () => {
   it('is escaped in the HTML part and unchanged in the plain text', () => {

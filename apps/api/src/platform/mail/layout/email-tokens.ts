@@ -57,6 +57,8 @@ export const EMAIL_FAMILY: Readonly<
 export const MARKETING_TOPIC_LABEL = {
   cart: 'Your cart',
   order: 'Your order',
+  offers: 'Offers',
+  news: 'News',
 } as const;
 export type MarketingTopic = keyof typeof MARKETING_TOPIC_LABEL;
 

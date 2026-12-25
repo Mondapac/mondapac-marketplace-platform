@@ -11,6 +11,7 @@ import {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLER_ROLE_EDIT } from '../../contracts/permissions';
 import { TeamAccessConfirmedAudit } from '../../domain/audit';
+import type { RoleSeed } from '../ports/role-seed';
 import type { RoleRepository } from '../ports/seller-team.repository';
 import type { TeamAccessRepository } from '../ports/team-access.repository';
 import {
@@ -39,6 +40,7 @@ export interface ConfirmTeamAccessUpdateDependencies extends SellerActingDepende
   readonly roles: Pick<RoleRepository, 'sellerRoles'>;
   readonly teamAccess: TeamAccessRepository;
   readonly permissions: Pick<SealedPermissionCatalogue, 'get'>;
+  readonly seed: RoleSeed;
   readonly audit: AuditWriter;
   readonly clock: Clock;
 }
@@ -93,7 +95,7 @@ export class ConfirmTeamAccessUpdate extends UseCase<
         const reached = await this.deps.teamAccess.revisionOf(market, sellerId);
         if (input.revision <= reached) return ok({ code: 'team-access.already-confirmed' });
         const roles = await this.deps.roles.sellerRoles(market, sellerId);
-        const pending = pendingTeamAccess(roles, reached, this.deps.permissions);
+        const pending = pendingTeamAccess(roles, reached, this.deps.permissions, this.deps.seed);
         if (pending === null || pending.revision !== input.revision) {
           return err({ code: 'team-access.changed' });
         }

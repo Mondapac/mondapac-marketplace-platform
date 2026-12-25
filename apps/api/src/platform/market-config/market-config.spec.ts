@@ -2843,6 +2843,9 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     });
     expect(all?.customerGroup).toEqual({ defaultReturningDays: 60 });
     expect(all?.referral).toMatchObject({ maxRewardMinor: 2000, codeLength: 12 });
+    expect(all?.referral?.costCheck).toBeUndefined();
+    const costCheck = { exampleOrderMinor: 8000, paymentFeeBps: 165, paymentFeeFixedMinor: 30 };
+    expect(load({ referral: { ...REFERRAL, costCheck } })?.referral?.costCheck).toEqual(costCheck);
     expect(all?.cashback).toEqual(CASHBACK);
   });
 
@@ -2873,6 +2876,19 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     ['a zero rewarded-referrals limit', { referral: { ...REFERRAL, maxRewardedPerReferrer: 0 } }],
     ['a zero qualifying window', { referral: { ...REFERRAL, qualifyWithinDays: 0 } }],
     ['an unknown referral key', { referral: { ...REFERRAL, bonus: 1 } }],
+    [
+      'a cost check without its example order',
+      { referral: { ...REFERRAL, costCheck: { paymentFeeBps: 165, paymentFeeFixedMinor: 30 } } },
+    ],
+    [
+      'a card fee above 100 percent in the cost check',
+      {
+        referral: {
+          ...REFERRAL,
+          costCheck: { exampleOrderMinor: 8000, paymentFeeBps: 10001, paymentFeeFixedMinor: 30 },
+        },
+      },
+    ],
     ['a cashback above 100 percent', { cashback: { ...CASHBACK, maxBps: 10001 } }],
     ['a zero cashback cap', { cashback: { ...CASHBACK, maxCapMinor: 0 } }],
     ['an unknown cashback key', { cashback: { ...CASHBACK, rate: 1 } }],
@@ -2941,9 +2957,13 @@ describe('store credit at checkout (marketing 3.1)', () => {
     adminRequestExpiryDays: 7,
     expiringSoonDays: 30,
   };
-  const load = (spendAtCheckout?: object) =>
+  const load = (spendAtCheckout?: object, identity: unknown = VALID.identity) =>
     loadMarketConfigs(
-      [directoryWith({ 'QQ.json': { ...VALID, wallet: { ...WALLET, spendAtCheckout } } })],
+      [
+        directoryWith({
+          'QQ.json': { ...VALID, identity, wallet: { ...WALLET, spendAtCheckout } },
+        }),
+      ],
       [QQ],
     );
 
@@ -2955,10 +2975,7 @@ describe('store credit at checkout (marketing 3.1)', () => {
   });
 
   it.each([
-    [
-      'switched on before its safeguards are built',
-      { enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 },
-    ],
+    ['switched on', { enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 }],
     ['a zero card minimum', { enabled: false, minimumCardMinor: 0, confirmAboveMinor: 20000 }],
     ['no card minimum', { enabled: false, confirmAboveMinor: 20000 }],
     ['no confirmation limit', { enabled: false, minimumCardMinor: 50 }],
@@ -2966,6 +2983,28 @@ describe('store credit at checkout (marketing 3.1)', () => {
     ['an unknown key', { enabled: false, minimumCardMinor: 50, confirmAboveMinor: 20000, x: 1 }],
   ])('refuses %s', (_name, value) => {
     expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+
+  it('refuses the switch before a full try, with everything else in place', () => {
+    const au = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(testMarketId('AU'))!;
+    const identity = JSON.parse(
+      JSON.stringify({
+        ...IDENTITY,
+        challenges: au.identity.challenges,
+        emailCode: au.identity.emailCode,
+        creditConfirmation: {
+          enabled: true,
+          lifetimeMinutes: 1440,
+          freshMinutes: 10,
+          lockHours: 48,
+        },
+      }),
+    ) as unknown;
+    const rules = { minimumCardMinor: 50, confirmAboveMinor: 20000 };
+    expect(() => load({ ...rules, enabled: false }, identity)).not.toThrow();
+    expect(() => load({ ...rules, enabled: true }, identity)).toThrow(
+      /before a full try with Stripe/,
+    );
   });
 
   it("refuses the switch without the buyer's confirmation, whatever else stops it", () => {
@@ -2979,5 +3018,56 @@ describe('marketIntlLocale (ADR-0057 decision 3)', () => {
   it("formats with the default language and the Market's code as region", () => {
     expect(marketIntlLocale({ code: testMarketId('AU'), defaultLocale: 'en' })).toBe('en-AU');
     expect(marketIntlLocale({ code: testMarketId('ZZ'), defaultLocale: 'ja' })).toBe('ja-ZZ');
+  });
+});
+
+describe('the emails of campaigns (marketing PR 5.3)', () => {
+  const load = (config: unknown) =>
+    loadMarketConfigs([directoryWith({ 'QQ.json': config })], [testMarketId('QQ')]).get(
+      testMarketId('QQ'),
+    )!;
+  const campaignEmails = {
+    mode: 'live',
+    approvalAbove: 1000,
+    holdOutBps: 500,
+    linkOrigin: 'https://shop.qq.test',
+  };
+  const withEmails = (change: object, extra: object = {}) => ({
+    ...VALID,
+    ...extra,
+    marketing: {
+      budgetStepUpMinor: 1,
+      occasions: [],
+      campaignEmails: { ...campaignEmails, ...change },
+    },
+  });
+
+  it('are off for Australia', () => {
+    const [au] = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, [testMarketId('AU')]).values();
+    expect(au!.marketing!.campaignEmails).toMatchObject({ mode: 'off' });
+  });
+
+  it('take a mode, the limits and the origin of the buyer site', () => {
+    expect(load(withEmails({})).marketing!.campaignEmails).toEqual(campaignEmails);
+  });
+
+  it.each([
+    ['another mode', { mode: 'on' }],
+    ['no approval limit', { approvalAbove: 0 }],
+    ['more than half held out', { holdOutBps: 5001 }],
+    ['a page in place of an origin', { linkOrigin: 'https://shop.qq.test/go' }],
+    ['a test account that is no id', { testAccountIds: ['me@qq.test'] }],
+  ])('refuse %s', (_case, change) => {
+    expect(() => load(withEmails(change))).toThrow(InvalidMarketConfigError);
+  });
+
+  it('refuse an origin the mails of the Market may not link to', () => {
+    const mailLayout = {
+      html: false,
+      assetBaseUrl: 'https://shop.qq.test/email',
+      linkOrigins: ['https://shop.qq.test'],
+    };
+    const elsewhere = withEmails({ linkOrigin: 'https://elsewhere.test' }, { mailLayout });
+    expect(() => load(elsewhere)).toThrow(/elsewhere\.test/);
   });
 });

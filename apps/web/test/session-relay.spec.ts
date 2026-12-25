@@ -106,6 +106,12 @@ describe('storefront session relay: what may cross', () => {
     expect(isSessionPathAllowed('POST', ['orders', 'checkout'])).toBe(false);
     expect(isSessionPathAllowed('POST', ['orders', 'pay'])).toBe(true);
     expect(isSessionPathAllowed('GET', ['orders', 'pay'])).toBe(false);
+    // The code before store credit is spent: ask and check, POST only.
+    const confirmation = ['identity', 'customer', 'credit-confirmation'];
+    expect(isSessionPathAllowed('POST', confirmation)).toBe(true);
+    expect(isSessionPathAllowed('POST', [...confirmation, 'verify'])).toBe(true);
+    expect(isSessionPathAllowed('GET', confirmation)).toBe(false);
+    expect(isSessionPathAllowed('POST', [...confirmation, 'verify', 'x'])).toBe(false);
     // The checkout summary (BUG-054): POST only.
     expect(isSessionPathAllowed('POST', ['orders', 'summary'])).toBe(true);
     expect(isSessionPathAllowed('GET', ['orders', 'summary'])).toBe(false);

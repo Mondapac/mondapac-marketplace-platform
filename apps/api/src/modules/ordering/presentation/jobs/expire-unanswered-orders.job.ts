@@ -31,6 +31,11 @@ export function expireUnansweredOrdersJob(expire: ExpireUnansweredOrders): JobDe
       if (held > 0) {
         logger.warn({ msg: 'ordering.acceptance-expiry.refunds-off', ...fields, held });
       }
+      // Orders whose seller cannot answer: nothing is cancelled and the admins get an alert.
+      const unreadable = result.value.heldUnreadable ?? 0;
+      if (unreadable > 0) {
+        logger.warn({ msg: 'ordering.acceptance-expiry.unreadable', ...fields, held: unreadable });
+      }
       const { expired, answered } = result.value;
       if (expired > 0 || answered > 0) {
         logger.log({ msg: EXPIRE_UNANSWERED_ORDERS_JOB, ...fields, expired, answered });

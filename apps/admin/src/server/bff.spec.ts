@@ -7972,6 +7972,72 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
   });
 });
 
+describe('relay of the buyer referral reward and its referrals (marketing plan PR 3.3)', () => {
+  const id = '01990000-0000-7000-8000-0000000000a1';
+  const program = 'promotions/admin/referral-program';
+  const list = 'promotions/admin/referrals';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', program],
+    ['GET', `${program}/versions?before=21`],
+    ['GET', `${program}/options`],
+    ['POST', `${program}/preview`],
+    ['POST', `${program}/publish`],
+    ['POST', `${program}/turn-off`],
+    [
+      'GET',
+      `${list}?view=review&q=${id}&reason=SAME_ADDRESS%2CSAME_PHONE&refusal=NOT_GENUINE&customer=${id}&sort=held&direction=asc&page=2&pageSize=25&paging=pages`,
+    ],
+    ['GET', `${list}/counts?reason=BUDGET_USED&customer=${id}`],
+    ['GET', `${list}/export?format=xlsx&columns=people%2Ccost&ids=${id}%2C${id}`],
+    ['POST', `${list}/${id}/check`],
+    ['POST', `${list}/${id}/release`],
+    ['POST', `${list}/${id}/refuse`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${program}/versions?before=all`,
+    `${list}?customer=someone`,
+    `${list}?view=secret`,
+    `${list}?reason=SAME_CARD`,
+    `${list}/counts?refusal=`,
+    `${list}/export?format=csv&columns=email`,
+    `${list}/export?format=csv&ids=all`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['PUT', program],
+    ['GET', `${program}/publish`],
+    ['POST', list],
+    ['GET', `${list}/${id}`],
+    ['DELETE', `${list}/${id}`],
+    ['POST', `${list}/all/release`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
 describe('relay of the review queue of seller promotions (marketing plan PR 0.5)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const list = 'promotions/admin/reviews/list';
@@ -8067,12 +8133,20 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
     ['GET', `${one}/links`],
+    ['GET', `reporting/admin/campaigns/${id}`],
     ['POST', `${one}/links`],
     ['POST', `${one}/partners`],
     ['PATCH', `marketing/admin/campaign-links/${id}`],
     ['DELETE', `marketing/admin/campaign-links/${id}?expectedVersion=1`],
     ['PATCH', `marketing/admin/campaign-partners/${id}`],
     ['DELETE', `marketing/admin/campaign-partners/${id}?expectedVersion=1`],
+    ['GET', `${one}/emails`],
+    ['POST', `${one}/emails`],
+    ['PATCH', `marketing/admin/campaign-emails/${id}`],
+    ['DELETE', `marketing/admin/campaign-emails/${id}?expectedVersion=1`],
+    ...['count', 'sample', 'schedule', 'unschedule', 'approve', 'stop'].map(
+      (step): [string, string] => ['POST', `marketing/admin/campaign-emails/${id}/${step}`],
+    ),
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8096,7 +8170,11 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', one],
     ['POST', `${one}/pause`],
     ['GET', `${one}/partners`],
+    ['GET', 'reporting/admin/campaigns'],
+    ['POST', `reporting/admin/campaigns/${id}`],
     ['GET', `marketing/admin/campaign-links/${id}`],
+    ['GET', `marketing/admin/campaign-emails/${id}`],
+    ['POST', `marketing/admin/campaign-emails/${id}/send`],
     // The buyer site's own server calls this one, never the panel.
     ['POST', 'marketing/campaign-links/open'],
     ['POST', 'marketing/admin/campaigns/all/end'],

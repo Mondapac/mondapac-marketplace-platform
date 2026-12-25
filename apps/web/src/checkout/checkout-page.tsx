@@ -4,7 +4,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
+import {
+  cartKey,
+  viewCart,
+  type CartView,
+  type CreditSplit,
+  type DeliveryChoice,
+} from '../cart/cart.ts';
 import { codeForPay, codeToSend } from '../cart/discount-code.ts';
 import { useServerSummary } from '../cart/cart-pricing.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
@@ -43,7 +49,9 @@ import { payOrder } from './actions.ts';
 import { orderBody, payLive } from './live-pay.ts';
 import { useCheckoutSummary, withGoodsSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
+import { forgetWallet } from '../account/wallet-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
+import { CreditBox, CreditConfirm } from './credit-box.tsx';
 import { firstFieldToFix, revealField } from './focus-error.ts';
 import {
   legalLinks,
@@ -194,6 +202,34 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         : goods !== null
           ? withGoodsSummary(priced, goods)
           : priced;
+  // Store credit (marketing plan PR 3.1): off until the buyer switches it on. While the amounts are
+  // asked again (Pay waits then) the last answer stays, so the box and the card fields do not blink.
+  const [useCredit, setUseCredit] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [creditConfirmed, setCreditConfirmed] = useState(false);
+  const lastCredit = useRef<api.CheckoutCredit | null>(null);
+  if (summary.state.kind !== 'loading') lastCredit.current = answered?.credit ?? null;
+  const credit = customer === null ? null : lastCredit.current;
+  const creditOn =
+    useCredit && credit !== null && credit.lockedUntil === null && credit.usable.amount > 0;
+  const split: CreditSplit | null = creditOn
+    ? { used: credit.usable, card: credit.cardAmount }
+    : null;
+  /** What the card pays: the whole total without credit. */
+  const due = split?.card ?? view?.total ?? null;
+  const byCredit = split?.card.amount === 0;
+  // Signed out: the next account on this page starts with the switch off and no confirmation.
+  useEffect(() => {
+    if (customer !== null) return;
+    setUseCredit(false);
+    setAsking(false);
+    setCreditConfirmed(false);
+  }, [customer]);
+  const switchCredit = (on: boolean) => {
+    setUseCredit(on);
+    setAsking(false);
+    setNotice(null);
+  };
   const [cardName, setCardName] = useState('');
   const [nameError, setNameError] = useState(false);
   const [notice, setNotice] = useState<PayNotice | null>(null);
@@ -207,8 +243,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     const timer = window.setTimeout(() => setCheckingHold(null), checkingHold);
     return () => window.clearTimeout(timer);
   }, [checkingHold]);
-  const stripeKey = customer && source.card.kind === 'stripe' ? source.card : null;
-  const stripeCard = useStripeCard(stripeKey, view?.total ?? null);
+  // No card fields for an order the credit pays in full.
+  const stripeKey = customer && source.card.kind === 'stripe' && !byCredit ? source.card : null;
+  const stripeCard = useStripeCard(stripeKey, due);
 
   // Back from a store page opened from the summary: the prices are asked again (the summary does
   // that on every visit), and if the total moved meanwhile the buyer is told once.
@@ -287,6 +324,14 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
                     ? 'card'
                     : null;
 
+  /** The sign-in details changed lately: the credit goes off and the card stays open. */
+  const creditLocked = (until: string | null) => {
+    setAsking(false);
+    setUseCredit(false);
+    summary.reload();
+    setNotice({ kind: 'credit-locked', until });
+  };
+
   /** What Pay found: the order is placed, Stripe's page opens, or the page says what changed. */
   const settle = (answer: PayAnswer) => {
     if (answer.kind === 'paid') {
@@ -300,7 +345,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         address: addressLine,
         discountCode: paidCode,
         notes,
+        credit: split,
       });
+      // The credit page and the Rewards page read the new balance.
+      if (split !== null) forgetWallet();
       clearCart();
       router.push('/checkout/confirmation');
       return;
@@ -339,6 +387,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       return;
     } else if (answer.kind === 'signed-out') {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
+      setAsking(false);
       setCustomer(null);
       setLoginOpen(true);
       setNotice(answer);
@@ -353,6 +402,18 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // next Pay goes without it at the total shown.
       summary.reload();
       setNotice(answer);
+    } else if (answer.kind === 'confirm-credit') {
+      // The step says what to do and takes the focus itself.
+      setCreditConfirmed(false);
+      setAsking(true);
+      return;
+    } else if (answer.kind === 'credit-changed') {
+      summary.reload();
+      setAsking(false);
+      if (answer.now === null) setUseCredit(false);
+      setNotice(answer);
+    } else if (answer.kind === 'credit-locked') {
+      creditLocked(answer.until);
     } else if (answer.kind === 'already-ordered') {
       // Paid already in that order: the cart is read again (the clear may have happened since).
       if (live) void refreshCart();
@@ -365,22 +426,32 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           ? CHECKING_HOLD_MS
           : Math.min(answer.retryAfterSeconds * 1000, CHECKING_HOLD_MS),
       );
-      setNotice(answer);
+      setNotice({ ...answer, byCredit });
     } else setNotice(answer);
     document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();
   };
 
-  const pay = async () => {
+  /** `confirmed`: the emailed code was right just now (the state is only seen on the next render). */
+  const pay = async (confirmed = creditConfirmed) => {
     if (paying || payingNow.current) return;
     if (block === null && quoteAddress !== null) {
       let token: string | null = null;
-      if (source.card.kind === 'stripe') {
-        if (!stripeCard.wallet && cardName.trim() === '') {
-          setNameError(true);
-          const nameField = document.querySelector<HTMLElement>('#checkout-payment .cfm input');
-          if (nameField) revealField(nameField);
-          return;
-        }
+      if (stripeKey !== null && !stripeCard.wallet && cardName.trim() === '') {
+        setNameError(true);
+        const nameField = document.querySelector<HTMLElement>('#checkout-payment .cfm input');
+        if (nameField) revealField(nameField);
+        return;
+      }
+      // The code comes before the card's token: a token is single use and lives a short time.
+      if (creditOn && credit.needsConfirmation && !confirmed) {
+        setNotice(null);
+        setAsking(true);
+        const step = document.querySelector('.ckcf');
+        // Open already: back to the boxes, or to its title while no code was sent.
+        (step?.querySelector('input') ?? step?.querySelector('h3'))?.focus();
+        return;
+      }
+      if (stripeKey !== null) {
         setBusy(true);
         const made = await stripeCard.tokenize(stripeCard.wallet ? null : cardName.trim());
         if (made.kind !== 'token') {
@@ -404,6 +475,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         delivery: payDelivery(choices),
         discountCode: paidCode,
         total: view.total,
+        credit: split?.used ?? null,
       };
       const answer = live
         ? payLive(request, notes, {
@@ -506,7 +578,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           </button>
         </div>
       )}
-      <SummaryDisclosure view={view} />
+      <SummaryDisclosure view={view} credit={split} />
       <div className="ckdc" inert={paying}>
         <DiscountBox
           folded
@@ -534,7 +606,52 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             <DeliverySection view={view} states={states} onRetry={retry} />
           </div>
           <PaymentSection
-            view={view}
+            due={due ?? view.total}
+            split={split}
+            credit={
+              credit === null ? null : (
+                <>
+                  <CreditBox
+                    credit={credit}
+                    on={creditOn}
+                    onSwitch={switchCredit}
+                    busy={paying || summary.state.kind === 'loading'}
+                    confirmed={creditConfirmed && !paying}
+                  />
+                  {asking && creditOn ? (
+                    <CreditConfirm
+                      email={customer.email}
+                      submitLabel={
+                        stripeKey !== null && stripeCard.wallet
+                          ? t('credit.confirm')
+                          : byCredit
+                            ? t('credit.confirm-pay-credit')
+                            : t('credit.confirm-pay', { amount: formatMoney(due!, locale) })
+                      }
+                      order={JSON.stringify([summaryOrder, cartKey(cart), view.total, split])}
+                      blocked={block !== null || paying}
+                      onConfirmed={(same) => {
+                        setAsking(false);
+                        setCreditConfirmed(true);
+                        document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();
+                        // Never another amount than the pressed button had: the buyer presses Pay
+                        // then. Apple Pay and Google Pay open only from the buyer's own press too.
+                        if (same && (stripeKey === null || !stripeCard.wallet)) void pay(true);
+                      }}
+                      onLocked={(until) => {
+                        creditLocked(until);
+                        document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();
+                      }}
+                      onSignedOut={() => settle({ kind: 'signed-out' })}
+                      onCancel={() => {
+                        switchCredit(false);
+                        document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();
+                      }}
+                    />
+                  ) : null}
+                </>
+              )
+            }
             card={{
               setup: source.card,
               target: stripeCard.target,
@@ -568,9 +685,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
                 coupons={answered?.coupons ?? null}
               />
             </div>
-            <SummaryTotals view={view} deliveryLoading={ready === 'loading'} progress />
-            <PayButton
+            <SummaryTotals
               view={view}
+              deliveryLoading={ready === 'loading'}
+              progress
+              credit={answered === null ? null : split}
+            />
+            <PayButton
+              due={due ?? view.total}
+              byCredit={byCredit}
               block={block}
               paying={paying}
               onPay={() => void pay()}
@@ -586,7 +709,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         </div>
       </div>
       <PayBar
-        view={view}
+        due={due ?? view.total}
+        byCredit={byCredit}
         block={block}
         paying={paying}
         onPay={() => void pay()}
@@ -601,7 +725,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
  * which opens the same summary the guest sees. A button with aria-expanded and aria-controls, not
  * a native disclosure, so the state is the page's own and the label can carry the count.
  */
-function SummaryDisclosure({ view }: { readonly view: CartView }) {
+function SummaryDisclosure({
+  view,
+  credit,
+}: {
+  readonly view: CartView;
+  readonly credit: CreditSplit | null;
+}) {
   const t = useTranslations('checkout');
   const locale = useLocale();
   // Folded, until the buyer opens it; open from the start when a line has a use-by or best-before
@@ -632,7 +762,7 @@ function SummaryDisclosure({ view }: { readonly view: CartView }) {
         </span>
       </button>
       <div className="cs" id={panel} hidden={!open}>
-        <MiniSummary view={view} discount={false} heading={false} />
+        <MiniSummary view={view} discount={false} heading={false} credit={credit} />
       </div>
     </div>
   );
@@ -640,13 +770,15 @@ function SummaryDisclosure({ view }: { readonly view: CartView }) {
 
 /** The sticky Pay bar of phone and tablet: the same Pay button (one action, `pay`), always in reach. */
 function PayBar({
-  view,
+  due,
+  byCredit,
   block,
   paying,
   onPay,
   reasonId,
 }: {
-  readonly view: CartView;
+  readonly due: Money;
+  readonly byCredit: boolean;
   readonly block: PayBlock;
   readonly paying: boolean;
   readonly onPay: () => void;
@@ -658,7 +790,14 @@ function PayBar({
       {block !== null && block !== 'stock' ? (
         <small id={reasonId}>{t(`pay-block-${block}`)}</small>
       ) : null}
-      <PayButton view={view} block={block} paying={paying} onPay={onPay} reasonId={reasonId} />
+      <PayButton
+        due={due}
+        byCredit={byCredit}
+        block={block}
+        paying={paying}
+        onPay={onPay}
+        reasonId={reasonId}
+      />
       <small className="legal">{t.rich('agree-order', legalLinks)}</small>
     </div>
   );
@@ -675,8 +814,10 @@ function MiniSummary({
   discount = true,
   heading = true,
   signedIn = true,
+  credit = null,
 }: {
   readonly view: CartView;
+  readonly credit?: CreditSplit | null;
   /** False for the guest, who has no delivery step yet. */
   readonly signedIn?: boolean;
   readonly discount?: boolean;
@@ -689,7 +830,7 @@ function MiniSummary({
       {heading ? <h2>{t('summary')}</h2> : null}
       <SellerGroups view={view} delivery={signedIn} photos={false} />
       {discount ? <DiscountBox /> : null}
-      <SummaryTotals view={view} progress={signedIn} />
+      <SummaryTotals view={view} progress={signedIn} credit={credit} />
       <TrustLines sellerCount={view.groups.length} />
     </>
   );

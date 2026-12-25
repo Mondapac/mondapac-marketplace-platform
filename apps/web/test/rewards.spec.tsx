@@ -134,6 +134,9 @@ beforeEach(() => {
     [MINE]: mine([]),
     [WALLET]: { status: 404, body: { code: 'wallet.disabled' } },
     [CLUB]: { status: 404, body: { code: 'memberships.club-closed' } },
+    // The invites have their own spec (invite-friends.spec.tsx).
+    'GET promotions/referral/me': { status: 404, body: { code: 'promotions.not-found' } },
+    'GET promotions/referral/invite': { status: 200, body: { canJoin: false, invite: null } },
   };
   forgetCsrfToken();
   forgetReviewsOpen();
@@ -231,9 +234,10 @@ describe('the next step', () => {
     held: money(0),
     status: 'active',
     expiringSoon: [{ amount: money(500), expiresAt: '2026-12-26T10:00:00Z' }],
+    spendsAtCheckout: true,
   };
   const step = (over: Partial<Parameters<typeof nextStepOf>[0]>) =>
-    nextStepOf({ coupons: [], wallet: null, creditSpends: true, now, timeZone: zone, ...over });
+    nextStepOf({ coupons: [], wallet: null, now, timeZone: zone, ...over });
 
   it('counts the days on the calendar of the Market', () => {
     expect(daysLeft('2026-12-25T13:45:00Z', now, zone)).toBe(0);
@@ -261,7 +265,7 @@ describe('the next step', () => {
   });
 
   it('never advises credit that checkout does not take, or that is paused', () => {
-    expect(step({ wallet: credit, creditSpends: false })).toBeNull();
+    expect(step({ wallet: { ...credit, spendsAtCheckout: false } })).toBeNull();
     expect(step({ wallet: { ...credit, status: 'paused' } })).toBeNull();
   });
 });
@@ -292,6 +296,19 @@ describe('the page', () => {
     );
     expect(document.body.textContent).not.toMatch(/point|invite|coming soon|saved this year/i);
     expect(screen.queryByText('Mondapac Club')).toBeNull();
+  });
+
+  it('stops saying that credit cannot be used once the API says that checkout takes it', async () => {
+    answers[MINE] = mine([]);
+    answers[WALLET] = wallet({
+      spendsAtCheckout: true,
+      expiringSoon: [{ amount: '500', expiresAt: inDays(3) }],
+    });
+    await draw();
+    const card = await screen.findByRole('region', { name: 'Your rewards' });
+    expect(card.textContent).toContain('A$12.50');
+    expect(card.textContent).not.toContain('You can’t use store credit at checkout yet.');
+    expect(screen.getByText('Use A$5.00 of store credit', { exact: false })).toBeTruthy();
   });
 
   it('while the club is on: the level in words beside the medal, the way to the next one, the benefits', async () => {
@@ -664,13 +681,14 @@ describe('the code box', () => {
 });
 
 describe('the menu', () => {
-  it('marks Rewards on the club and store credit pages too, and leads back to the account', () => {
+  it('marks Rewards on the club, store credit and invite pages too, and leads back to the account', () => {
     let current: string | undefined;
     const Current = () => {
       current = useAccountCurrent();
       return null;
     };
-    for (const path of ['/account/rewards', '/account/club', '/account/credit']) {
+    for (const page of ['rewards', 'club', 'credit', 'invite']) {
+      const path = `/account/${page}`;
       pathname = path;
       render(<Current />);
       expect(current).toBe('/account/rewards');

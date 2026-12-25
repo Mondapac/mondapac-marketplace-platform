@@ -74,6 +74,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.promotions.promotions',
   'admin.promotions.reviews',
   'admin.promotions.coupons',
+  'admin.promotions.referrals',
   'seller.promotions.promotions',
   'admin.marketing.campaigns',
 ] as const;

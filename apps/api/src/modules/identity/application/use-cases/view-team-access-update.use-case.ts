@@ -9,6 +9,7 @@ import {
 } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLER_ROLE_EDIT } from '../../contracts/permissions';
+import type { RoleSeed } from '../ports/role-seed';
 import type { RoleRepository, SellerMembershipRepository } from '../ports/seller-team.repository';
 import type { TeamAccessRepository } from '../ports/team-access.repository';
 import {
@@ -39,6 +40,7 @@ export interface ViewTeamAccessUpdateDependencies extends SellerActingDependenci
   readonly roles: Pick<RoleRepository, 'sellerRoles'>;
   readonly teamAccess: Pick<TeamAccessRepository, 'revisionOf'>;
   readonly permissions: Pick<SealedPermissionCatalogue, 'get'>;
+  readonly seed: RoleSeed;
 }
 
 /**
@@ -87,7 +89,7 @@ export class ViewTeamAccessUpdate extends UseCase<
         if (acting === null) return err({ code: 'access.denied' });
         const reached = await this.deps.teamAccess.revisionOf(market, sellerId);
         const roles = await this.deps.roles.sellerRoles(market, sellerId);
-        const pending = pendingTeamAccess(roles, reached, this.deps.permissions);
+        const pending = pendingTeamAccess(roles, reached, this.deps.permissions, this.deps.seed);
         if (pending === null) return ok({ pending: null });
         const members = await this.deps.memberships.activeMembersOf(market, sellerId);
         const holders = new Map<Id<'Role'>, number>();

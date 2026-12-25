@@ -166,7 +166,8 @@
       "maxRewardedPerReferrer": 10,
       "qualifyWithinDays": 30,
       "codeLength": 12,
-      "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+      "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+      "costCheck": { "exampleOrderMinor": 8000, "paymentFeeBps": 165, "paymentFeeFixedMinor": 30 }
     },
     "cashback": { "maxBps": 1000, "maxCapMinor": 5000, "sellerMinBps": 100 },
     "apologyCoupons": { "perOrderMinor": 2000, "monthlyPerStaffMinor": 20000 },
@@ -180,6 +181,12 @@
   },
   "marketing": {
     "budgetStepUpMinor": 200000,
+    "campaignEmails": {
+      "mode": "off",
+      "approvalAbove": 1000,
+      "holdOutBps": 500,
+      "linkOrigin": "https://storefront.au.mondapac.test"
+    },
     "occasions": [
       {
         "key": "lunar-new-year",
@@ -256,6 +263,7 @@
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
     "emailKinds": { "enabled": false },
+    "marketingMail": { "quietFrom": "20:00", "quietUntil": "09:00" },
     "cartReminders": {
       "mode": "test",
       "cartPage": "https://storefront.au.mondapac.test/cart"

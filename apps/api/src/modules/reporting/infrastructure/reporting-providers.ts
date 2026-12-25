@@ -59,7 +59,12 @@ import {
   type MarketingReader,
 } from '../application/ports/discount-use-store';
 import { PrismaDiscountUseStore } from './prisma-discount-use-store';
+import { PrismaCampaignReportReader } from './prisma-campaign-report-reader';
 import { PrismaMarketingReader } from './prisma-marketing-reader';
+import {
+  CAMPAIGN_REPORT_READER,
+  type CampaignReportReader,
+} from '../application/ports/campaign-report-reader';
 import {
   DELIVERY_COST_STORE,
   type DeliveryCostStore,
@@ -119,6 +124,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: MARKETING_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketingReader => new PrismaMarketingReader(prisma),
+  },
+  {
+    provide: CAMPAIGN_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CampaignReportReader =>
+      new PrismaCampaignReportReader(prisma),
   },
   {
     provide: DELIVERY_COST_STORE,

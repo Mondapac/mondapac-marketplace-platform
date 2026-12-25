@@ -85,6 +85,9 @@ export const PAYOUT_TERMS_MAX_HOLD_DAYS = 60;
 
 export const PAYOUT_TERMS_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 
+/** A time of day, `HH:mm` (24 hour clock). */
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
 /** Payout terms of a Market (package 6b): when, how long to hold, the minimum and the approval. */
 const payoutTermsSchema = z
   .strictObject({
@@ -94,7 +97,7 @@ const payoutTermsSchema = z
       .max(7)
       .refine((days) => new Set(days).size === days.length, 'must not repeat a weekday'),
     /** HH:mm in the seller's own zone (24 hour clock). */
-    localTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    localTime: clockTime,
     holdDaysCarrier: z
       .number()
       .int()
@@ -885,6 +888,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly marketing?:
+      { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
   context: z.RefinementCtx,
 ): void {
@@ -908,6 +913,9 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...(market.marketing?.campaignEmails === undefined
+      ? []
+      : [market.marketing.campaignEmails.linkOrigin]),
   ];
   for (const page of pages) {
     const origin = hostOf(page)?.origin;
@@ -2211,8 +2219,9 @@ const marketSchema = z
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
      * hours needs a recent confirmation of the buyer (AU 20000). Absent means off. `enabled: true`
-     * needs `identity.creditConfirmation` switched on, and is refused at start-up until the
-     * linked-shop rule (FE-20261225-wallet-promo-credit-linked-shop) is built.
+     * needs `identity.creditConfirmation` switched on, and is refused at start-up until
+     * everything is deployed and tried in full with Stripe in test mode. That try runs on a branch
+     * that lifts the refusal; the pull request that switches a Market on removes it.
      */
     wallet: z
       .strictObject({
@@ -2226,7 +2235,7 @@ const marketSchema = z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
               message:
-                'Store credit at checkout cannot be switched on before the linked-shop rule is built',
+                'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
             confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
@@ -2377,7 +2386,9 @@ const marketSchema = z
      * most rewarded referrals one referrer may have under one promotion, `qualifyWithinDays` the
      * days a new customer has, from applying a code, to get a qualifying order delivered, and
      * `codeLength` and `alphabet` (upper-case letters and digits, each once; at least 60 bits) of
-     * a referral code. `cashback` (absent means the Market has no cashback): `maxBps` the most of
+     * a referral code; its `costCheck` (marketing PR 3.3; absent means the cost check says nothing of
+     * the pay-back) is the example order of the admin's cost check and the card fee on it: a share
+     * and a fixed part. `cashback` (absent means the Market has no cashback): `maxBps` the most of
      * the goods paid that a promotion may credit and `maxCapMinor` the most one order may be
      * credited; `sellerMinBps` (absent means none) the least a seller's own cashback for its
      * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
@@ -2438,6 +2449,13 @@ const marketSchema = z
               .string()
               .regex(/^[A-Z0-9]{16,36}$/, 'upper-case letters and digits, 16 to 36 of them')
               .refine((value) => new Set(value).size === value.length, 'each character once'),
+            costCheck: z
+              .strictObject({
+                exampleOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+                paymentFeeBps: z.number().int().min(0).max(10000),
+                paymentFeeFixedMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+              })
+              .optional(),
           })
           .refine(
             (value) => value.codeLength * Math.log2(value.alphabet.length) >= 60,
@@ -2499,6 +2517,12 @@ const marketSchema = z
      * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
      * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
      * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
+     * `campaignEmails` (PR 5.3): the emails of campaigns. `mode`: `off` (or no section) sends
+     * nothing, and drafts can still be written; `test` counts and mails only `testAccountIds`
+     * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
+     * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
+     * points, that gets nothing. `linkOrigin`: the buyer site the button opens, one of
+     * `mailLayout.linkOrigins`.
      * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
      * link, code or terms are offered, and referrals that exist finish on their own terms.
      */
@@ -2507,6 +2531,17 @@ const marketSchema = z
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         campaignDisplay: z.boolean().optional(),
         campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
+        campaignEmails: z
+          .strictObject({
+            mode: z.enum(['off', 'test', 'live']),
+            testAccountIds: z.array(z.uuid()).max(50).optional(),
+            approvalAbove: z.number().int().min(1).max(1_000_000),
+            holdOutBps: z.number().int().min(0).max(5000),
+            linkOrigin: pageUrl.refine((value) => hostOf(value)?.origin === value, {
+              message: 'must be an origin (scheme://host[:port]) without a path',
+            }),
+          })
+          .optional(),
         sellerReferral: z.strictObject({ enabled: z.boolean() }).optional(),
         occasions: z
           .array(
@@ -2588,6 +2623,18 @@ const marketSchema = z
          * already chose are respected either way.
          */
         emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
+        /**
+         * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
+         * Market's time zone; the window may pass midnight. No marketing mail leaves from
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         */
+        marketingMail: z
+          .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
+          .refine((hours) => hours.quietFrom !== hours.quietUntil, {
+            message: 'quietFrom and quietUntil must differ',
+            path: ['quietUntil'],
+          })
+          .optional(),
         /**
          * The abandoned-cart email (personalization 1c): a marketing mail to a signed-in customer
          * with consent whose cart has lines and sat idle about 4 hours, and again about 24 hours.

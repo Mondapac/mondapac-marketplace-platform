@@ -2,10 +2,10 @@
   "id": "FE-20261224-marketing-friend-invite-source",
   "area": "admin",
   "title": "A friend's invite as the source of an order",
-  "desc": "sourceOf in marketing gives an order one source: the partner code, then the campaign link. The plan puts a friend's invite between the two, for a first order only. Marketing knows no invite claims yet, so add the fact to marketing.order_sources when the referral claims exist.",
+  "desc": "sourceOf in marketing gives an order one source: the partner code, then the campaign link. The plan puts a friend's invite between the two, for a first order only. marketing.account_sources knows the friend since PR 3.2, but marketing.order_sources does not say who bought. Store with the row, when checkout records it, that a friend brought the buyer (true or false, no account id), then let the results of a campaign (reporting, which knows a buyer's first order) take such an order from the link. Until then a link gets it. Done in marketing PR 4.5, part 1.",
   "src": "Marketing PR 4.3, docs/modules/marketing/notes.md",
   "date": "2026-12-24",
-  "trig": "Marketing PR 3.2 (buyer referral claims)",
+  "trig": "Before campaign link counting is switched on for a Market",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

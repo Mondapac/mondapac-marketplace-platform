@@ -84,14 +84,20 @@ export function forgetReviewsOpen(): void {
   openRead = null;
 }
 
+const UNDER_REWARDS: ReadonlySet<string> = new Set([
+  '/account/club',
+  '/account/credit',
+  '/account/invite',
+]);
+
 /**
- * The menu entry of the current page: an order's details belong to Orders, and the club's page and
- * Store credit, which have no entry of their own, to Rewards.
+ * The menu entry of the current page: an order's details belong to Orders, and the club's page,
+ * Store credit and Invite friends, which have no entry of their own, to Rewards.
  */
 export function useAccountCurrent(): string | undefined {
   const path = usePathname();
   if (path.startsWith('/account/orders')) return '/account/orders';
-  if (path === '/account/club' || path === '/account/credit') return '/account/rewards';
+  if (UNDER_REWARDS.has(path)) return '/account/rewards';
   return ACCOUNT_NAV.find((n) => n.href === path)?.href;
 }
 

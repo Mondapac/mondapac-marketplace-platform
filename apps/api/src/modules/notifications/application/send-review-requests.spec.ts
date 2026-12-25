@@ -6,6 +6,10 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import {
+  MemoryMarketingMailSlots,
+  NEVER_QUIET,
+} from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -19,6 +23,7 @@ import type { OrderingFacade } from '../../ordering';
 import type { ReviewsFacade, SellerOrderReviewState } from '../../reviews';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
+import type { QuietHours } from '../domain/marketing-mail-limits';
 import type { ReviewRequestSettings } from './ports/notifications-policy';
 import type {
   ReviewRequest,
@@ -60,6 +65,9 @@ class FakeLegal implements LegalFacade {
           kind === 'review-requests' && this.granted.has(`${context.market.marketId}|${accountId}`),
       }),
     );
+  }
+  marketingEmailAudience() {
+    return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
   }
   withdrawMarketingEmailByLink() {
     return Promise.resolve(ok({ withdrawn: false }));
@@ -142,7 +150,10 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
   let reviewsDown: boolean;
   let sent: MailMessage[];
   let failSend: boolean;
+  let identified: boolean;
+  let afterSend: () => void;
   let clock: FixedClock;
+  let quiet: QuietHours | null;
   let send: SendReviewRequests;
   let record: RecordReviewRequest;
   let facts: Map<
@@ -170,11 +181,15 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     reviewsDown = false;
     sent = [];
     failSend = false;
+    identified = true;
+    afterSend = () => undefined;
     clock = new FixedClock(DELIVERED);
+    quiet = NEVER_QUIET;
     facts = new Map();
     asked = [];
     const policy = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
       reviewRequests: () => settings,
+      marketingQuietHours: () => quiet,
     });
     const reviews = {
       sellerOrderReviewState: (
@@ -207,6 +222,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
         send: (message: MailMessage) => {
           if (failSend) return Promise.reject(new MailSendError('mail.transport-refused'));
           sent.push(message);
+          afterSend();
           return Promise.resolve();
         },
       },
@@ -215,6 +231,8 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       reviews,
       requests,
       clock,
+      slots: new MemoryMarketingMailSlots(),
+      sender: { isIdentified: () => Promise.resolve(identified) },
     };
     send = new SendReviewRequests(gate, deps);
     const ordering = {
@@ -387,6 +405,46 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     settings = { mode: 'test', reviewsPage, testAccountIds: [BOB] };
     await runAt(49);
     expect(sent.map((mail) => mail.to)).toEqual([`${BOB}@customer.example`]);
+  });
+
+  it('takes no stage in quiet hours, so the mail goes when they end', async () => {
+    await delivered(1);
+    quiet = null;
+    expect(await runAt(49)).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 0 } },
+    });
+    expect(asked).toEqual([]);
+    quiet = NEVER_QUIET;
+    expect(await runAt(62)).toMatchObject({
+      ok: true,
+      value: { held: null, outcomes: { sent: 1 } },
+    });
+  });
+
+  it('stops where quiet hours begin or the sender goes missing during a run', async () => {
+    for (const n of [1, 2, 3]) {
+      legal.granted.add(`${code}|${id(0xc0 + n)}`);
+      await delivered(n, id(0xc0 + n));
+    }
+    afterSend = () => {
+      quiet = null;
+    };
+    expect(await runAt(49)).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 1 } },
+    });
+    quiet = NEVER_QUIET;
+    afterSend = () => {
+      identified = false;
+    };
+    expect(await runAt(50)).toMatchObject({
+      ok: true,
+      value: { held: 'sender-unconfigured', outcomes: { sent: 1 } },
+    });
+    identified = true;
+    await runAt(51);
+    expect(sent).toHaveLength(3);
   });
 
   it('ends the run at the first failure, and a failed send is not repeated', async () => {

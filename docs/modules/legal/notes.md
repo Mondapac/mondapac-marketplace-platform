@@ -37,15 +37,17 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 ## Before the first real marketing send
 
 - The deployed notifications stack secret (the local stand-in refuses production; K1, Kazem).
-- The footer's sender identification: add the business name, ABN and postal address once the
-  owner gives them; today it names the Market's mail sender and support address.
+- The footer's sender identification: built (footer management phase 4; marketing PR 5.3). The
+  company's details are known and stand in `config/markets/AU.json`; no marketing mail leaves until
+  they are also filled in at Settings › General › Business details
+  (docs/modules/notifications/marketing-mail-limits.md).
 - Account deletion (customers package 5) deletes the account's consent rows with the account; the
   history may be kept as the proof of consent for as long as the law asks (decide then).
 
 ## Review follow-ups (PR #407: Hassan GO, Mojtaba approved)
 
 - Before package 1c (first sender): the footer's business name, ABN and postal address (Spam Act
-  s17); the real mail transport carries the two `List-Unsubscribe` headers under DKIM; the
+  s17; built, see above); the real mail transport carries the two `List-Unsubscribe` headers under DKIM; the
   storefront unsubscribe page keeps the link's token out of the `Referer` of other sites and posts
   same-origin (built in marketing PR 5.1, below).
 - `source: sign-up` is what the client says. Later: accept it only shortly after sign-up (or let
@@ -114,8 +116,10 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 
 ### Before the first real send (marketing PR 5.3)
 
-- A `legal` read that lists the accounts holding a kind, with its index; at most two marketing mails a
-  week and none from 20:00 to 09:00 in the customer's zone.
+- Built: at most two marketing mails a week and none from 20:00 to 09:00 in the Market's zone
+  (docs/modules/notifications/marketing-mail-limits.md), and `marketingEmailAudience` (rule `system`),
+  which pages the accounts that agree to a kind now, by account id on the unique key of
+  `marketing_consents`. Ids only; the send asks for each account's consent again.
 - While the switch is off, a customer who only ticked the sign-up box sees the one switch on, and its
   text also names cart reminders and review invitations, which that consent does not cover. Nobody
   gets a mail without consent, but the text says too much: switch the kinds on before the send, or

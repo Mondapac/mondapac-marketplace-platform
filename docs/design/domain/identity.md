@@ -431,6 +431,9 @@ rows of the default seller roles are shared by every store of the Market, so a k
   A list that grew since answers `team-access.changed` (409) and writes nothing; a second
   confirmation writes nothing. Audit: `identity.role.additions-seeded` (the seed) and
   `identity.team-access.confirmed` (the owner).
+- Nothing is offered or accepted until every default seller role is stored at the `seedVersion` of the
+  build (`pendingTeamAccess`): each role is seeded in its own transaction, and a revision confirmed
+  while one role is late would give its members keys the owner never read. The next seed run cures it.
 - A build that does not declare a waiting key offers nothing, and an older API node reads only
   `role_permissions`: during a rolling deploy or a rollback members hold less, never more. A panel
   older than a waiting key hides the whole card, so deploy the panel with or before the API.

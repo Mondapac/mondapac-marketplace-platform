@@ -48,4 +48,15 @@ export class FacadeStoreSchedules implements StoreSchedules {
     }
     return hours;
   }
+
+  async unreadableOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>> {
+    const read = await this.sellers.storeSchedulesOf(context, sellerIds).catch(() => null);
+    if (read === null || !read.ok) return new Set(sellerIds);
+    return new Set(
+      sellerIds.filter((id) => (read.value.get(id)?.kind ?? 'unreadable') === 'unreadable'),
+    );
+  }
 }

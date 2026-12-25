@@ -3,6 +3,7 @@ import { APOLOGY_DECLINE_REASONS, APOLOGY_LIMITS, APOLOGY_REASONS } from './apol
 import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
+import { REFERRAL_FINDINGS, REFERRAL_HOLD_REASONS, REFERRAL_REFUSAL_REASONS } from './credit';
 import { PACK_DATE_KINDS } from './pack-date';
 import {
   CREATABLE_TYPES,
@@ -34,6 +35,8 @@ export const PROMOTIONS_SETTINGS_TARGET = 'promotions.market-settings';
 export const PROMOTION_TARGET = 'promotions.promotion';
 export const COUPON_TARGET = 'promotions.coupon';
 export const APOLOGY_TARGET = 'promotions.apology-coupon';
+export const REFERRAL_PROGRAM_TARGET = 'promotions.referral-program';
+export const REFERRAL_TARGET = 'promotions.referral';
 export const PROMOTION_REVIEW_TARGET = 'promotions.promotion-review';
 export const FIRST_ORDER_SETTINGS_TARGET = 'promotions.first-order-settings';
 export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
@@ -334,6 +337,90 @@ export const ApologyDeclined = defineAuditAction({
   },
 });
 
+const referralReward = {
+  credit: auditField.optional(auditField.money()),
+  coupon: auditField.optional(auditField.money()),
+  couponPromotionId: auditField.optional(auditField.id()),
+  couponDays: auditField.optional(auditField.integer()),
+};
+const referralTerms = {
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  testMode: auditField.boolean(),
+  minFirstOrder: auditField.optional(auditField.money()),
+  qualifyWithinDays: auditField.integer(),
+  maxRewardedPerReferrer: auditField.integer(),
+  monthlyBudget: auditField.money(),
+  referrerCredit: referralReward.credit,
+  referrerCoupon: referralReward.coupon,
+  referrerCouponPromotionId: referralReward.couponPromotionId,
+  referrerCouponDays: referralReward.couponDays,
+  refereeCredit: referralReward.credit,
+  refereeCoupon: referralReward.coupon,
+  refereeCouponPromotionId: referralReward.couponPromotionId,
+  refereeCouponDays: referralReward.couponDays,
+};
+
+/** An admin published a version of the buyer referral reward; `before` is the version it replaces. */
+export const ReferralProgramPublished = defineAuditAction({
+  action: 'promotions.referral-program.published',
+  targetType: REFERRAL_PROGRAM_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.optional(auditField.integer()) },
+  after: { ...referralTerms, ...stepUp },
+});
+
+const heldReferral = {
+  heldFor: auditField.listOf(
+    auditField.enumOf(codesOf(REFERRAL_HOLD_REASONS)),
+    REFERRAL_HOLD_REASONS.length,
+  ),
+  orderId: auditField.id(),
+};
+
+/** An admin wants a held referral released; the worker checks it once more before it pays. */
+export const ReferralReleaseRequested = defineAuditAction({
+  action: 'promotions.referral.release-requested',
+  targetType: REFERRAL_TARGET,
+  actors: ['authenticated'],
+  after: heldReferral,
+});
+
+/** The worker released a held referral an admin wanted released, and reserved its rewards. */
+export const ReferralReleased = defineAuditAction({
+  action: 'promotions.referral.released',
+  targetType: REFERRAL_TARGET,
+  actors: ['system'],
+  after: {
+    ...heldReferral,
+    requestedBy: auditField.id(),
+    /** What both sides may get in all. */
+    total: auditField.optional(auditField.money()),
+  },
+});
+
+/** The worker did not release it: `findings` says why, and it waits for a person again. */
+export const ReferralReleaseStopped = defineAuditAction({
+  action: 'promotions.referral.release-stopped',
+  targetType: REFERRAL_TARGET,
+  actors: ['system'],
+  after: {
+    requestedBy: auditField.id(),
+    findings: auditField.listOf(
+      auditField.enumOf(codesOf(REFERRAL_FINDINGS)),
+      REFERRAL_FINDINGS.length,
+    ),
+  },
+});
+
+/** An admin refused a held referral: nobody is rewarded for it. */
+export const ReferralRefused = defineAuditAction({
+  action: 'promotions.referral.refused',
+  targetType: REFERRAL_TARGET,
+  actors: ['authenticated'],
+  after: { ...heldReferral, reason: auditField.enumOf(codesOf(REFERRAL_REFUSAL_REASONS)) },
+});
+
 export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionsStatusChanged,
   PromotionCreated,
@@ -349,6 +436,11 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   ApologyRequested,
   ApologyApproved,
   ApologyDeclined,
+  ReferralProgramPublished,
+  ReferralReleaseRequested,
+  ReferralReleased,
+  ReferralReleaseStopped,
+  ReferralRefused,
   CoFundingOptInChanged,
   PromotionReviewDecided,
   FirstOrderSettingsChanged,
