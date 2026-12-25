@@ -1,4 +1,4 @@
--- Reverses 20261225200400_shipping_courier_invoice_gst. Never run this against production after
+-- Reverses 20261225185960_shipping_courier_invoice_gst. Never run this against production after
 -- launch: the GST entered from the paper and "no GST" are lost. The GST of the lines stays.
 SET lock_timeout = '5s';
 
