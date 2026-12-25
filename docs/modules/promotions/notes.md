@@ -810,7 +810,7 @@ of the offer, for a seller's own discount only (see "Offers page" below).
 ## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
 
 Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
-platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
+platform's money, so no Market pays them before `gstRulingConfirmed`.
 
 - **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
   `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
@@ -836,9 +836,14 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 - **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
   group code's discount to everybody. Create no group code and no code for several uses until every
   API and worker node runs this version. Before going back to the earlier version, pause those codes
-  first. `down.sql` refuses while any of them exists.
-- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
-  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
+  first. `down.sql` refuses while any of them exists. The panel sends the new fields with every batch, so
+  release the admin panel after the API and the workers, and take it back before them.
+- **In the admin panel** (2026-12-25). The form of a discount code and of unique codes has the switch "Only
+  for one customer group" under Who can use it; turned off, no `segment` is sent and the code is for
+  everybody. The test cart then asks whether its customer is in the group. "Generate codes" asks for the
+  codes, the orders per code and, above one order, the orders per customer with the same code. It says in
+  words what they allow, and when the promotion's own `maxTotalUses` or `maxUsesPerCustomer` is tighter
+  (the total counts the codes made before). What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts codes, not uses.
 
 ## Personal coupons (marketing phase 1, PR 1.2, 2026-12-25)
 

@@ -30786,7 +30786,8 @@
         "good": [
           "A promotion with a budget stops on its own when the budget is used up. From 80% it is marked “running low” and counted at the top.",
           "New promotion opens a form with a test cart: try the discount there before you save it.",
-          "The codes of a single-use promotion can be downloaded only once, when they are made.",
+          "Unique codes can be downloaded only once, when they are made.",
+          "A code can be for one customer group: turn that on under Who can use it.",
           "Test marks a promotion the platform pays for: it stays in test mode until the GST ruling is in.",
           "A seller can pause its own promotion, but cannot resume one that Mondapac paused.",
           "Promotions are never deleted, because orders keep a record of the discount they got."
@@ -31386,8 +31387,11 @@
           },
           {
             "label": "Codes",
-            "text": "How many single-use codes were made, used and are left.",
-            "points": ["The codes themselves are shown only once, when they are made."],
+            "text": "How many unique codes were made and used, and how many uses are left.",
+            "points": [
+              "The codes themselves are shown only once, when they are made.",
+              "When you generate codes, you say how many orders each code is good for. That cannot be changed later."
+            ],
             "related": []
           },
           {
@@ -34906,7 +34910,7 @@
       "MULTI_BUY": "Multi-buy",
       "BUNDLE": "Bundle",
       "FLASH_SALE": "Flash sale",
-      "BATCH_CODE": "Single-use codes",
+      "BATCH_CODE": "Unique codes",
       "CUSTOMER_GROUP": "Customer group",
       "STORE_FOLLOWER": "Store followers",
       "REFERRAL": "Referral",
@@ -35200,7 +35204,9 @@
       "multi-buy": "{count} for {price}.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
-      "batch-code": "{discount} the cart with a single-use code.",
+      "code-group": "{discount} the cart with the code {code}, only for the customers of one customer group.",
+      "batch-code": "{discount} the cart with one of the unique codes.",
+      "batch-code-group": "{discount} the cart with one of the unique codes, only for the customers of one customer group.",
       "segment": {
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
@@ -35248,11 +35254,11 @@
       }
     },
     "codes": {
-      "title": "Single-use codes",
+      "title": "Unique codes",
       "loading": "Loading the codes",
       "failed": "The codes could not be loaded.",
       "made": "Made",
-      "used": "Used",
+      "used": "Codes used",
       "left": "Uses left",
       "most": "Most for one promotion",
       "generate": "Generate codes…",
@@ -35260,22 +35266,38 @@
       "full": "This promotion holds as many codes as the market allows.",
       "none": "No codes yet. Generate them and hand them out.",
       "dialog": {
-        "title": "Generate single-use codes",
+        "title": "Generate codes",
         "body": "You get the new codes once, as a CSV file. They cannot be shown again, so keep the file safe.",
         "label": "How many codes",
         "help": "Up to {max, number} now.",
+        "uses": {
+          "label": "Orders per code",
+          "help": "How many orders each code is good for, up to {max, number}."
+        },
+        "per-customer": {
+          "label": "Orders per customer with the same code",
+          "help": "At most the number of orders per code."
+        },
+        "summary": {
+          "one": "{count, plural, one {# code, good} other {# codes, each good}} for one order.",
+          "several": "{count, plural, one {# code, good} other {# codes, each good}} for {uses, number} orders, at most {each, number} by the same customer. That is up to {total, number} orders.",
+          "fixed": "You can’t change this after the codes are made.",
+          "total-limit": "Not all of these orders can get the discount: this promotion stops after {limit, plural, one {# order} other {# orders}}, over all its codes. To allow more, raise “Total uses” in the promotion.",
+          "customer-limit": "Each customer gets the discount on {limit, plural, one {# order} other {# orders}} at most, over all the codes of this promotion. To allow more, raise “Uses per customer” in the promotion."
+        },
         "action": "Generate and download",
         "done": "{count, plural, one {# code was made and downloaded.} other {# codes were made and downloaded.}}",
         "error": {
           "count": "Enter a whole number from 1 to {max, number}.",
-          "too-many": "That is more codes than this promotion can hold. Enter a smaller number."
+          "too-many": "That is more codes than this promotion can hold. Enter a smaller number.",
+          "uses": "Enter a whole number from 1 to {max, number}."
         },
         "problem": {
           "network": "The connection failed. Check the number of codes made on this tab before you try again.",
           "denied": "You do not have permission to do this, or you are signed in as a seller.",
           "disabled": "Promotions were switched off in this market. No code was made.",
           "changed": "This promotion changed while you were looking. Reload to see the latest.",
-          "unavailable": "Single-use codes are not set up in this market yet. No code was made.",
+          "unavailable": "Unique codes are not set up in this market yet. No code was made.",
           "generic": "Something went wrong. Check the number of codes made on this tab before you try again."
         }
       }
@@ -35389,7 +35411,7 @@
         "CART_DISCOUNT": "Money off the cart on its own, with no code.",
         "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
         "GIFT_WITH_PURCHASE": "Spend a set amount at one store and get one of its products free.",
-        "BATCH_CODE": "Many unique codes, each good for one order.",
+        "BATCH_CODE": "Many different codes to hand out, each good for one or more orders.",
         "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
         "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
         "FREE_SHIPPING": "Free or cheaper delivery from a minimum spend.",
@@ -35422,7 +35444,7 @@
         "label": "Code",
         "help": "4 to 32 capital letters, digits or hyphens. Buyers type it in the cart."
       },
-      "batch": "You generate the codes after you create the promotion, on its Codes tab.",
+      "batch": "You generate the codes after you create the promotion, on its Codes tab. There you also say how many orders each code is good for.",
       "discount": "Discount",
       "kind": {
         "label": "Kind of discount"
@@ -35464,6 +35486,10 @@
           "DELIVERY_ZONE": "Customers in chosen delivery zones",
           "MANUAL_GROUP": "A customer group"
         }
+      },
+      "group-only": {
+        "label": "Only for one customer group",
+        "help": "Anyone else who types the code sees “This code does not work”."
       },
       "group": {
         "label": "Customer group",
@@ -35524,7 +35550,9 @@
         "help": "The sale stops when this many units are sold."
       },
       "total-uses": "Total uses",
+      "total-uses-help-codes": "All the codes of this promotion together.",
       "uses-per-customer": "Uses per customer",
+      "uses-per-customer-help-codes": "All the codes one customer uses, together.",
       "step-up": "A budget above {amount} of platform money asks for a fresh sign-in code when you save.",
       "combine": {
         "label": "Combine with other discounts",
@@ -35948,7 +35976,7 @@
       },
       "help": {
         "CART_CODE": "A word such as SPRING15 that anyone, or one customer group, can type in the cart.",
-        "BATCH_CODE": "Codes to print or hand out, each for one or more uses. You also give coupons to single customers from this kind."
+        "BATCH_CODE": "Unique codes to print or hand out, each good for one or more orders. You also give coupons to single customers from this kind."
       }
     },
     "cancel": {
