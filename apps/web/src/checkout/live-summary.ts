@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiResult, CheckoutSummary, OrderRequestBody } from '../account/customer-api.ts';
 import type { CartView } from '../cart/cart.ts';
+import type { Money } from '../storefront/types.ts';
 
 // The checkout summary of the server (BUG-054). The cart does not know the discounts promotions
 // gives (a seller's 10% off, a code); only the server prices them, when it prices Pay. So once
 // the address and every delivery are chosen, the page asks the server what Pay would charge now
 // and shows that: the discount line and the total are the server's, and the total goes back as
-// Pay's expected total. After a "total changed" refusal the page asks again, so the next Pay is
+// Pay's expected total. Until then the goods alone are asked for, as in the cart, so a coupon chosen
+// there does not leave the total. After a "total changed" refusal the page asks again, so the next Pay is
 // sent with the total of now and goes through.
 
 /** The view with the server's figures: its discount, tax and total replace the page's own. */
@@ -31,6 +33,29 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
       summary.sellerFreeDelivery?.filter((entry) =>
         view.groups.some((group) => group.seller.id === entry.sellerId),
       ) ?? null,
+  };
+}
+
+/**
+ * The view while a delivery is still to choose, with the server's figures of the goods alone (what the
+ * cart showed): a coupon taken there is still off the total here. Each delivery chosen so far is added
+ * at its price; what a promotion takes off delivery is only known once every one is chosen.
+ */
+export function withGoodsSummary(view: CartView, goods: CheckoutSummary): CartView {
+  if (goods.total.currency !== view.total.currency) return view;
+  const priced = withSummary(view, goods);
+  const deliveryTax = view.groups.reduce((sum, g) => sum + (g.delivery?.tax.amount ?? 0), 0);
+  const plus = (money: Money, amount: number): Money => ({
+    ...money,
+    amount: money.amount + amount,
+  });
+  return {
+    ...priced,
+    total: plus(priced.total, view.delivery.amount),
+    includedTax: priced.includedTax && plus(priced.includedTax, deliveryTax),
+    // Progress to free delivery depends on the address, which the goods were priced without.
+    freeDelivery: view.freeDelivery,
+    sellerFreeDelivery: view.sellerFreeDelivery,
   };
 }
 

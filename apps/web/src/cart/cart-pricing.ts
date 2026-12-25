@@ -49,8 +49,16 @@ export function useCartTotal(): { readonly count: number; readonly total: Money 
     : own;
 }
 
-/** The server's summary of the cart now (null: none asked for, not answered yet, or failed). */
-function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | null {
+/**
+ * The server's summary of the goods in the cart now (null: not answered yet, or failed). While not
+ * `active` nothing is asked; the last answer stands as long as it is about this cart and code.
+ * `delay`: how long the cart must stay unchanged first; none where its quantities cannot change.
+ */
+export function useServerSummary(
+  active: boolean,
+  hasCart: boolean,
+  delay = CART_PRICE_DELAY_MS,
+): CheckoutSummary | null {
   const { cart, customer, live, deliverTo, discount, noteCodeAnswer, notePriceFailed } = useStore();
   // The Deliver-to postcode only tells the server which delivery zone's free-delivery card to
   // answer; a new location asks again.
@@ -58,7 +66,8 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
   const code = codeToSend(discount);
   const question = `${cartKey(cart)}|${postcode ?? ''}`;
   const key = `${question}|${code ?? ''}`;
-  const ask = active && live && customer !== null && hasCart;
+  const priced = live && customer !== null && hasCart;
+  const ask = active && priced;
   const [answer, setAnswer] = useState<{
     readonly key: string;
     readonly summary: CheckoutSummary;
@@ -84,12 +93,12 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
           if (current) notePriceFailed();
         },
       );
-    }, CART_PRICE_DELAY_MS);
+    }, delay);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [ask, key, question, postcode, code, noteCodeAnswer, notePriceFailed]);
+  }, [ask, key, question, postcode, code, delay, noteCodeAnswer, notePriceFailed]);
   // An answer to other quantities is not this cart's: the view is then the cart's own.
-  return ask && answer !== null && answer.key === key ? answer.summary : null;
+  return priced && answer !== null && answer.key === key ? answer.summary : null;
 }
