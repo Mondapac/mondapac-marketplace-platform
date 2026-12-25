@@ -1,3 +1,4 @@
+import type { OpenSellerOrder } from '../../domain/open-between';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   Fulfilment,
@@ -428,6 +429,16 @@ export interface OrderRepository {
       readonly limit: number;
     },
   ): Promise<readonly DeliveredPaidGoods[]>;
+
+  /**
+   * The paid seller orders of one seller that are still to ship: not cancelled, not refunded in
+   * full. Oldest payment first, at most `limit`. References and times only.
+   */
+  openOrdersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly OpenSellerOrder[]>;
 
   /**
    * The seller health feed: when the seller's orders were paid in `[from, to)` and which were

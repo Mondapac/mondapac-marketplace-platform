@@ -145,6 +145,8 @@ import {
 } from '../application/ports/store-hours.repository';
 import { MarketConfigStoreHoursLimits } from './market-config-store-hours-limits';
 import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
+import { STORE_OPEN_ORDERS } from '../application/ports/store-open-orders';
+import { LateBoundStoreOpenOrders } from './late-bound-store-open-orders';
 import { SettingsMarketHours } from './settings-market-hours';
 import { PrismaOrderAlertsRepository } from './prisma-order-alerts.repository';
 import { SettingsPlatformOrderAlerts } from './settings-platform-order-alerts';
@@ -671,6 +673,7 @@ export const sellerProviders: readonly FactoryProvider[] = [
     useFactory: (markets: MarketRegistry): StoreHoursLimitsPolicy =>
       new MarketConfigStoreHoursLimits(markets),
   },
+  { provide: STORE_OPEN_ORDERS, useFactory: () => new LateBoundStoreOpenOrders() },
   {
     // The Market's business hours and acceptance minutes of the admin Settings (ADR-0064).
     provide: MARKET_HOURS_SOURCE,

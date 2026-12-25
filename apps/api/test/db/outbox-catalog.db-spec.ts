@@ -542,6 +542,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_pending_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'pending'::text)",
   'sellers.business_file_revisions_market_id_kind_created_at_pending_idx':
     "CREATE INDEX business_file_revisions_market_id_kind_created_at_pending_idx ON sellers.business_file_revisions USING btree (market_id, kind, created_at, id) WHERE (status = 'pending'::text)",
+  // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
+  'sellers.store_status_periods_market_id_seller_id_closed_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_closed_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind = 'closed'::text))",
+  'sellers.store_status_periods_market_id_seller_id_short_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_short_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind <> 'closed'::text))",
   'sellers.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'sellers.seller_business_activities_one_main_key':

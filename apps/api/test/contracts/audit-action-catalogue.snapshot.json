@@ -7095,6 +7095,38 @@
     }
   },
   {
+    "action": "sellers.store-status.set",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "replacedId": "optional(id)"
+    },
+    "after": {
+      "periodId": "id",
+      "kind": "enumOf(busy|paused|closed)",
+      "startsAt": "optional(instant)",
+      "until": "optional(instant)",
+      "extraMinutes": "optional(integer)",
+      "reason": "optional(enumOf(too-many-orders|short-staffed|out-of-stock|equipment|other))",
+      "firstDate": "optional(integer)",
+      "lastDate": "optional(integer)",
+      "hasMessage": "optional(boolean)",
+      "confirmedOrders": "optional(integer)"
+    }
+  },
+  {
+    "action": "sellers.store-status.ended",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "periodId": "id",
+      "kind": "enumOf(busy|paused|closed)"
+    },
+    "after": null
+  },
+  {
     "action": "settings.admin-alerts-urgent.changed",
     "targetType": "settings.market-setting",
     "targetId": "enumOf(admin-alerts-urgent)",
