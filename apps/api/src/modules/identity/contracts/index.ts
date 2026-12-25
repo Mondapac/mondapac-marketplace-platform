@@ -22,6 +22,9 @@ export {
   AccountEmailVerified,
   AccountEnabled,
   CustomerAccountRegistered,
+  // Consumed by notifications: the admins' notice of the hourly cap of mailed codes.
+  EMAIL_CODE_CAP_SHARES,
+  EmailCodeCapAlerted,
   IDENTITY_EVENTS,
   SellerAccessApproved,
   // Consumed by notifications' seller notices (package 4) and by search's index (P-D).
@@ -30,6 +33,7 @@ export {
   SellerAccessSuspended,
   SellerRegistered,
 } from '../domain/events';
+export { CODE_CAP_LEVELS } from '../domain/email-sign-in-code';
 export { IDENTITY_AUDIT_ACTIONS } from '../domain/audit';
 // The coarse device of a request (`chrome.android`), kept with a member's phone (Web Push).
 export { deviceOf, parseDeviceCode, type DeviceCode } from '../domain/device';

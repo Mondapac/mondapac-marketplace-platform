@@ -575,8 +575,10 @@ const identitySchema = z
      * between two codes for one address (45). `signUpWindowMinutes`: how long a correct code for a
      * new address stays good for the "Welcome" step (30). `failedThrottle`: wrong codes per address
      * across codes, at most 10 in a window of at least 24 hours, then a lock of at least 24 hours.
-     * `hourlyCap`: codes mailed per Market per hour, all addresses together. Absent: no sign-in
-     * code in the Market (its routes fail closed).
+     * `hourlyCap`: codes mailed per Market per hour, all addresses together.
+     * `popupSharePercent`: the part of it that codes asked for in the sign-up popup may use; at most
+     * 80, so log-in and checkout always keep codes of their own. Absent: no sign-in code in the
+     * Market (its routes fail closed).
      */
     emailCode: z
       .strictObject({
@@ -596,6 +598,7 @@ const identitySchema = z
             .max(7 * 24 * 60),
         }),
         hourlyCap: z.number().int().min(1).max(1_000_000),
+        popupSharePercent: z.number().int().min(1).max(80),
       })
       .optional(),
     /**
