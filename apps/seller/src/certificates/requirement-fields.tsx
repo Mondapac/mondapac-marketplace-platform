@@ -236,7 +236,12 @@ function Confirmation({
   const t = useTranslations();
   const field = useSettingField();
   return (
-    <span className="inline-flex items-center gap-2">
+    // The row's label names the box; this one makes its words part of the target.
+    <label
+      className={`flex min-h-(--mp-size-control-sm) items-center gap-2 text-sm max-lg:min-h-11 ${
+        field.disabled ? 'cursor-not-allowed text-fg-muted' : 'cursor-pointer text-fg'
+      }`}
+    >
       <input
         id={field.id}
         type="checkbox"
@@ -244,14 +249,12 @@ function Confirmation({
         disabled={field.disabled}
         checked={checked}
         onChange={(event) => onAnswer(event.target.checked)}
-        className={`size-5 rounded-sm accent-accent disabled:cursor-not-allowed disabled:outline-1 disabled:outline-line-control ${
+        className={`size-5 shrink-0 rounded-sm accent-accent disabled:cursor-not-allowed disabled:outline-1 disabled:outline-line-control ${
           field.changed ? 'outline-2 outline-offset-2 outline-attention-solid' : ''
         }`}
       />
-      <span aria-hidden="true" className="text-sm text-fg-secondary">
-        {t('certification.form.requirements.confirm')}
-      </span>
-    </span>
+      <span aria-hidden="true">{t('certification.form.requirements.confirm')}</span>
+    </label>
   );
 }
 

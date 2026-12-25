@@ -19,7 +19,7 @@ import {
 } from '@mondapac/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { DocumentsCard, WITHDRAW_QUERY } from './documents-card.tsx';
 import { formatDay, formatInstantTime } from './format.ts';
@@ -187,6 +187,14 @@ export function CertificateForm({
   const [withdrawAsk, setWithdrawAsk] = useState<((yes: boolean) => void) | null>(null);
   const busy = useRef(false);
   const cancelDelete = useRef<HTMLButtonElement>(null);
+  /** Raised when an edit withdrew the submission and the requirements had changed meanwhile. */
+  const [changedSignal, setChangedSignal] = useState(0);
+  const changedBanner = useRef<HTMLDivElement>(null);
+  // The message is new and at the top of a long form, away from the control just used: the focus
+  // goes there, in the commit that adds it.
+  useLayoutEffect(() => {
+    if (changedSignal > 0) changedBanner.current?.focus();
+  }, [changedSignal]);
   const cancelWithdraw = useRef<HTMLButtonElement>(null);
   const viewOnlyId = useId();
 
@@ -272,8 +280,10 @@ export function CertificateForm({
       'GET',
       `certification/seller/certificates/${detail.certificate.certificateId}`,
     );
-    if (read.ok) setCertificate(read.body.certificate);
-    else router.refresh();
+    if (read.ok) {
+      setCertificate(read.body.certificate);
+      setChangedSignal((n) => n + 1);
+    } else router.refresh();
   }, [detail.certificate.certificateId, router]);
 
   /** Saves the draft; true when it is saved (or nothing changed). */
@@ -309,7 +319,10 @@ export function CertificateForm({
         const stored = result.body.answers ?? answers;
         setSavedAnswers(stored);
         setAnswers(stored);
-        setSeenRevision(detail.requirements.publishedRevisionId);
+        // Under review the form does not say what changed. This save ended that: the message shows
+        // now, and only the next save, made with it on the page, counts as having seen it.
+        if (withdraw) setChangedSignal((n) => n + 1);
+        else setSeenRevision(detail.requirements.publishedRevisionId);
       }
       // "Draft saved" shows beside the button (a status region), so no toast repeats it.
       setSavedOnce(true);
@@ -480,11 +493,14 @@ export function CertificateForm({
       </Banner>
     ) : null,
     outdated && detail.requirements !== undefined ? (
-      <RequirementsChangedBanner
+      <div
         key="requirements"
-        state={detail.requirements}
-        typeCode={certificate.typeCode}
-      />
+        ref={changedBanner}
+        tabIndex={-1}
+        className="scroll-mt-24 outline-none"
+      >
+        <RequirementsChangedBanner state={detail.requirements} typeCode={certificate.typeCode} />
+      </div>
     ) : null,
     certificate.status === 'draft-issuer-not-listed' ? (
       <Banner key="issuer-request" tone="info">
@@ -756,6 +772,12 @@ export function CertificateForm({
             <SettingRow
               id="certificate-issueDate"
               label={t('certification.form.issue-date.label')}
+              // The API needs it only to check the longest validity of the type.
+              optionalLabel={
+                type !== undefined && (type.maxValidityMonths ?? null) === null
+                  ? t('certification.form.requirements.optional')
+                  : undefined
+              }
               error={fieldError('issueDate')}
               changed={changed('issueDate')}
               disabled={!editable}

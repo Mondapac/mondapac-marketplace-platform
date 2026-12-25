@@ -304,8 +304,8 @@ without any.
   type's requirements; self-declared types have their own line, since no certificate is needed.
 - **Dates:** the list and the page name the issue date only when the type has a longest validity; the
   form still shows the field for every type, and there the API doesn't need it.
-- **A refused start** moves the focus to its message at the top. The Review page's submit does not
-  yet: FE-20261225-certificate-review-refusal-focus.
+- **A refused start** moves the focus to its message at the top. So does the Review page's
+  submit since PR 1.5 (FE-20261225-certificate-review-refusal-focus).
 - Texts of the Market keep their language (`marketText` gives the locale for `lang`).
 - Not built: Covers (phase 4), business licences and the badge or licence filter (phase 3), "My
   certificate isn't listed" (PR 2.1). The requirements inside the form came with PR 1.5 (below). Later:
@@ -391,6 +391,10 @@ Seller panel only: no API change, route, permission or migration. It uses the AP
   which carry a "New" or "Changed" badge, and how many are gone. A save records that the seller saw
   them. Files of a requirement that is gone are in "Files no longer needed" and must be removed. The
   review page blocks the submit until then and sends the seller back to the form.
+- **Changed during a review:** a submission under review keeps its own requirements, so the form says
+  nothing. When an edit or a file withdraws it, the banner appears and takes the focus; only the
+  next save counts as seen in the panel. The API counts the withdrawing save already, so after a
+  reload the banner is gone.
 - **A renewal** opens with the earlier answers that still fit; the banner names what is new.
 - The review page and the status page list the answers with the other details.
 - Not built, on purpose: the banner has no date (FE-20261224-certificate-requirements-changed-date);

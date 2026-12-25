@@ -14,7 +14,7 @@ import {
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { zonePlace } from './certificate-form.tsx';
 import { DocumentList } from './document-list.tsx';
@@ -80,6 +80,14 @@ export function CertificateReview({
   const [refusedAsChanged, setRefusedAsChanged] = useState(false);
   const [problem, setProblem] = useState<CertificateProblem | null>(null);
   const busy = useRef(false);
+  const notices = useRef<HTMLDivElement>(null);
+
+  // Submit is at the end of the page and its refusal is at the top: the focus goes there, which
+  // also scrolls to it. A layout effect moves it in the commit that adds the message.
+  useLayoutEffect(() => {
+    if (problem !== null || refusedAsChanged) notices.current?.focus();
+  }, [problem, refusedAsChanged]);
+
   const { certificate, draft } = detail;
   const id = certificate.certificateId;
   const formPath = formPathOf(certificate);
@@ -265,24 +273,20 @@ export function CertificateReview({
     <SettingsPage
       title={t('certification.review.title')}
       banner={
-        <div className="flex flex-col gap-3">
+        <div ref={notices} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-3 outline-none">
           <Banner tone="info">{t('certification.review.banner')}</Banner>
           {outdated ? (
-            <div aria-live="polite">
-              <Banner tone="attention" title={t('certification.form.requirements-changed.title')}>
-                <p>{t('certification.error.requirements-changed')}</p>
-                <p className="mt-2">
-                  <Link href={formPath} className="font-medium underline underline-offset-2">
-                    {t('certification.review.changed.action')}
-                  </Link>
-                </p>
-              </Banner>
-            </div>
+            <Banner tone="attention" title={t('certification.form.requirements-changed.title')}>
+              <p>{t('certification.error.requirements-changed')}</p>
+              <p className="mt-2">
+                <Link href={formPath} className="font-medium underline underline-offset-2">
+                  {t('certification.review.changed.action')}
+                </Link>
+              </p>
+            </Banner>
           ) : null}
           {problem === null ? null : (
-            <div aria-live="polite">
-              <Banner tone="critical">{t(problem.key, { ...problem.values, type: name })}</Banner>
-            </div>
+            <Banner tone="critical">{t(problem.key, { ...problem.values, type: name })}</Banner>
           )}
         </div>
       }

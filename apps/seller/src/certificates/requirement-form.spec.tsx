@@ -145,12 +145,12 @@ const detail = (
 });
 const answered = { mixed: 'no', promise: true } as const;
 
-const form = (value: CertificateDetail, canManage = true) =>
+const form = (value: CertificateDetail, canManage = true, of: CertificateTypeOption = type) =>
   render(
     wrap(
       <CertificateForm
         detail={value}
-        type={type}
+        type={of}
         canManage={canManage}
         zone="Australia/Brisbane"
         limits={limits}
@@ -339,6 +339,22 @@ describe('the requirements in the form', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'No' }).disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Site name (optional)').disabled).toBe(true);
     expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe('small rules of the fields', () => {
+  it('ticks a confirmation by its words too', () => {
+    form(detail());
+    fireEvent.click(screen.getByText('I confirm this'));
+    expect(screen.getByLabelText<HTMLInputElement>(/You keep the original/).checked).toBe(true);
+  });
+
+  it('marks the issue date as optional unless the validity is limited', () => {
+    form(detail());
+    expect(screen.getByLabelText('Issue date (optional)')).toBeTruthy();
+    cleanup();
+    form(detail(), true, { ...type, maxValidityMonths: 12 });
+    expect(screen.getByLabelText('Issue date')).toBeTruthy();
   });
 });
 
@@ -542,6 +558,42 @@ describe('when the requirements change', () => {
     expect(screen.queryByText('Files no longer needed')).toBeNull();
   });
 
+  it('says so once a save has withdrawn the submission, until the next save', async () => {
+    form(
+      detail(
+        { ...changed, answers: answered },
+        {
+          certificate: summary({ status: 'awaiting-review', deletable: false, withdrawable: true }),
+        },
+      ),
+    );
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        certificate: summary(),
+        draft: { ...detail().draft, certificateNumber: 'NUM-0043' },
+        typeRevisionId: R2,
+        answers: answered,
+        withdrawnSubmissionId: D2,
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Certificate number'), {
+      target: { value: 'NUM-0043' },
+    });
+    press('Save draft');
+    press('Save and withdraw');
+    const title = await screen.findByText('The requirements have changed');
+    expect(call.mock.calls[0]![1]).toContain('withdraw');
+    expect(document.activeElement?.contains(title)).toBe(true);
+    expect(screen.getByText('New')).toBeTruthy();
+
+    press('Review');
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('The requirements have changed')).toBeNull();
+  });
+
   it('shows them in a renewal, beside the certificate that stays valid', () => {
     form(
       detail(
@@ -582,6 +634,16 @@ describe('when the requirements change', () => {
     expect(await screen.findByText('Check the changed requirements first.')).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+    const title = screen.getByText('The requirements have changed');
+    expect(document.activeElement?.contains(title)).toBe(true);
+  });
+
+  it('moves the focus to any other refusal of Submit', async () => {
+    review(detail({ answers: answered }));
+    call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+    press('Submit for review');
+    const message = await screen.findByText(/This certificate has changed/);
+    expect(document.activeElement?.contains(message)).toBe(true);
   });
 });
 
