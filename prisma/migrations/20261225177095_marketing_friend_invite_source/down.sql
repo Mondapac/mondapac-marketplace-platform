@@ -1,4 +1,4 @@
--- Reverses 20261225175950_marketing_friend_invite_source. The orders that came from an invite alone
+-- Reverses 20261225177095_marketing_friend_invite_source. The orders that came from an invite alone
 -- have no place in the older table and are deleted; the others lose only the yes or no.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
