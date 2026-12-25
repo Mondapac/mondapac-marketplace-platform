@@ -8077,6 +8077,50 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
   });
 });
 
+describe('relay of the points program (marketing plan PR 6.2)', () => {
+  const program = 'loyalty/admin/program';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', program],
+    ['GET', `${program}/versions?before=21`],
+    ['POST', `${program}/preview`],
+    ['POST', `${program}/publish`],
+    ['POST', `${program}/cancel`],
+    ['PUT', `${program}/name`],
+  ])('passes %s %s', async (method, target) => {
+    const { status, address } = await send(method, target);
+    expect(status).toBe(200);
+    expect(address).toMatch(new RegExp(`/${target.replace('?', '[?]')}$`));
+  });
+
+  it('refuses a page of versions it cannot read', async () => {
+    expect((await send('GET', `${program}/versions?before=x`)).address).toBeUndefined();
+  });
+
+  it.each([
+    ['PUT', program],
+    ['DELETE', `${program}/versions`],
+    ['POST', `${program}/name`],
+    ['GET', `${program}/publish`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
 describe('relay of the buyer referral reward and its referrals (marketing plan PR 3.3)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const program = 'promotions/admin/referral-program';
