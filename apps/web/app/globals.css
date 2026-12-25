@@ -2866,6 +2866,31 @@ html[data-tile-bg] .tile .photo {
   color: var(--sf-slate);
   overflow-wrap: anywhere;
 }
+/* The date on the pack of what a near-expiry sale sells: with the price and on a cart line. Doubled,
+   so that the `b` and `small` rules of the price blocks it stands in do not take it. */
+.packd {
+  display: block;
+  color: var(--sf-warn-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+}
+.packd.packd b {
+  display: block;
+  font: inherit;
+  font-weight: 700;
+}
+.packd.packd small {
+  display: block;
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: inherit;
+}
+.opr .packd {
+  text-align: end;
+}
+.dn .packd {
+  grid-column: 1 / -1;
+}
 .pc .low {
   font-size: calc(12px * var(--fs));
   line-height: calc(16px * var(--fs));
@@ -14189,6 +14214,165 @@ button.login {
   margin-block-end: 12px;
   color: var(--sf-slate);
 }
+.offers-filters {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.offers-filters .act a {
+  min-height: 44px;
+}
+.offers-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.offers-group > p {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  font-weight: 600;
+}
+.offers-stores {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+.offers-stores:hover {
+  text-decoration: underline;
+}
+.offers-stores .ico {
+  width: 16px;
+  height: 16px;
+}
+.offers-items {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+/* The stores' own offers as lines (marketing plan PR 2.6) */
+.ofls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ofls-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.ofls-head h2,
+.offers-h2,
+.offers-items h2 {
+  font-size: calc(20px * var(--fs));
+  line-height: 1.25;
+  font-weight: 800;
+}
+.ofls-head p {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.ofls ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ofl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  background: var(--sf-white);
+  overflow-wrap: anywhere;
+}
+.ofl h3 {
+  font-size: calc(17px * var(--fs));
+  line-height: 1.3;
+  font-weight: 800;
+}
+.ofl-goods a {
+  color: inherit;
+}
+/* On a phone each product is a line of its own, tall enough for a finger. */
+@media (max-width: 699.98px) {
+  .ofl-goods > span {
+    display: block;
+  }
+  .ofl-goods a {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 4px;
+    min-height: 44px;
+  }
+  .ofl-dot {
+    display: none;
+  }
+}
+.ofl-limits {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.ofl-store {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  margin-block: auto -8px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ofl-store:hover {
+  text-decoration: underline;
+}
+.ofl-store .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.ofls summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.ofls summary::-webkit-details-marker {
+  display: none;
+}
+.ofls summary .ico {
+  width: 18px;
+  height: 18px;
+}
+.ofls details[open] summary {
+  margin-block-end: 8px;
+}
+.ofls details[open] summary .ico {
+  transform: rotate(180deg);
+}
+.ofls-less,
+.ofls details[open] .ofls-more {
+  display: none;
+}
+.ofls details[open] .ofls-less {
+  display: inline;
+}
 .br-sech {
   display: flex;
   flex-wrap: wrap;
@@ -15040,6 +15224,41 @@ button.login {
 }
 .sfb.on i::after {
   background: var(--sf-teal);
+}
+/* One seller's gift with purchase under its name: given, earned, or for a bigger cart. */
+.sgift {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 0 4px;
+  font-size: calc(13px * var(--fs));
+  color: var(--sf-warn-ink-strong);
+}
+.cg > .sgift {
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.sgift.on {
+  color: var(--sf-teal);
+}
+.sgift .ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+.sgift p,
+.sgift div {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sgift small {
+  font-size: inherit;
+  color: var(--sf-slate);
 }
 /* A delivery the seller's own threshold made free: the fee struck through, then "Free". */
 .sgf dd s {

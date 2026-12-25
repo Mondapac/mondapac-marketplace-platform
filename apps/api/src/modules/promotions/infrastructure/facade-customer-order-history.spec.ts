@@ -8,6 +8,7 @@ import {
 import type { CustomersCheckoutFacade, CustomersReadFacade } from '../../customers';
 import {
   FacadeCustomerGroupMembership,
+  FacadeCustomerOrderHistory,
   FacadeExclusiveCustomers,
 } from './facade-customer-order-history';
 
@@ -56,13 +57,18 @@ describe.each(['AU', 'ZZ'])('the customer facts of a quote in market %s', (code)
   const isOwnGroupMember = jest.fn();
   const exclusiveSellerOf = jest.fn();
   const ownExclusiveSeller = jest.fn();
+  const lastOrdersWithSellers = jest.fn();
+  const ownLastOrdersWithSellers = jest.fn();
   const read = {
+    lastOrdersWithSellers,
+    ownLastOrdersWithSellers,
     isGroupMember,
     isOwnGroupMember,
     exclusiveSellerOf,
   } as unknown as CustomersReadFacade;
   const checkout = { ownExclusiveSeller } as unknown as CustomersCheckoutFacade;
   const membership = new FacadeCustomerGroupMembership(read);
+  const history = new FacadeCustomerOrderHistory(read);
   const exclusive = new FacadeExclusiveCustomers(read, checkout);
 
   beforeEach(() => {
@@ -118,5 +124,26 @@ describe.each(['AU', 'ZZ'])('the customer facts of a quote in market %s', (code)
       known: true,
       value: null,
     });
+  });
+
+  it('reads the last order from each shop of the buyer, for the quote and at checkout', async () => {
+    const answer = new Map([[SELLER, null]]);
+    lastOrdersWithSellers.mockResolvedValue(ok(answer));
+    ownLastOrdersWithSellers.mockResolvedValue(ok(answer));
+    const known = { known: true, value: answer };
+    expect(await history.lastOrdersWith(system, BUYER, [SELLER])).toEqual(known);
+    expect(lastOrdersWithSellers).toHaveBeenCalledWith(system, BUYER, [SELLER]);
+    expect(ownLastOrdersWithSellers).not.toHaveBeenCalled();
+    expect(await history.lastOrdersWith(buyer, BUYER, [SELLER])).toEqual(known);
+    expect(ownLastOrdersWithSellers).toHaveBeenCalledWith(buyer, [SELLER]);
+  });
+
+  it('keeps an unread shop history unknown, never "new here"', async () => {
+    lastOrdersWithSellers.mockResolvedValue(err({ code: 'customers.unavailable' }));
+    expect(await history.lastOrdersWith(system, BUYER, [SELLER])).toEqual(UNKNOWN);
+    for (const [, context] of strangers) {
+      expect(await history.lastOrdersWith(context, BUYER, [SELLER])).toEqual(UNKNOWN);
+    }
+    expect(ownLastOrdersWithSellers).not.toHaveBeenCalled();
   });
 });

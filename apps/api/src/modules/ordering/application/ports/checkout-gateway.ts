@@ -59,12 +59,13 @@ export interface CheckoutGateway {
  * A PaymentIntent's state, narrowed to what ordering decides on:
  * - `unpaid`: no money held or taken yet (`requires_payment_method`, `requires_confirmation`,
  *   `requires_action`): it can be cancelled without touching any money;
- * - `money-moving`: the card holds the money, it is being taken, or it was taken
- *   (`requires_capture`, `processing`, `succeeded`), and any state Stripe adds later: never
- *   cancelled by an expiry, left to the payment events;
+ * - `money-moving`: the card holds the money or it is being taken (`requires_capture`,
+ *   `processing`), and any state Stripe adds later: never cancelled by an expiry, left to the
+ *   payment events;
+ * - `taken`: the money was taken (`succeeded`); never cancelled either;
  * - `cancelled`: Stripe's `canceled`.
  */
-export type PaymentIntentState = 'unpaid' | 'money-moving' | 'cancelled';
+export type PaymentIntentState = 'unpaid' | 'money-moving' | 'taken' | 'cancelled';
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {

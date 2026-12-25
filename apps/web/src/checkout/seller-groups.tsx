@@ -2,9 +2,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId } from 'react';
 import { sellerFreeOf, type CartGroup, type CartView } from '../cart/cart.ts';
-import { ItemThumb, SellerFreeBar } from '../cart/cart-parts.tsx';
+import { ItemThumb, SellerFreeBar, SellerGift } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { sellerHref } from '../storefront/links.ts';
@@ -63,6 +64,7 @@ export function SellerGroups({
               />
             ) : null}
             {many && own !== undefined ? <SellerFreeBar free={own} /> : null}
+            <SellerGift view={view} sellerId={g.seller.id} />
             <ul className="sgl">
               {g.lines.map((l) => (
                 <li key={l.id} className={photos ? 'ph' : undefined}>
@@ -76,6 +78,7 @@ export function SellerGroups({
                     {photos ? (
                       <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
                     ) : null}
+                    <CartLinePackDate view={view} line={l} />
                   </div>
                   <span className="num">{money(l.total)}</span>
                 </li>

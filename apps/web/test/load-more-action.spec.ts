@@ -83,8 +83,15 @@ describe('loadMoreProducts for the brand, store and offers lists', () => {
     expect(state.calls).toEqual([
       { brand: ['acme', 2, 24] },
       { store: ['kedron-farms', 3, 36] },
-      { offers: [2, 24] },
+      { offers: [2, 24, {}] },
     ]);
+  });
+
+  it('keeps the filters of the Offers page, and drops a value that is no filter', async () => {
+    const scope = { offers: true };
+    const query = 'category=meat&area=north&store=Not%20A%20Slug&sort=name';
+    expect(await loadMoreProducts({ scope, query, page: 2, pageSize: 24 })).not.toBeNull();
+    expect(state.calls).toEqual([{ offers: [2, 24, { category: 'meat', area: 'north' }] }]);
   });
 
   it('keeps the same cap and size bounds as a category', async () => {

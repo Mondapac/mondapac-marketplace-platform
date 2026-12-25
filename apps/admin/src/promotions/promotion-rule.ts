@@ -9,6 +9,8 @@ export interface RuleWords {
   readonly percent: (bps: number) => string;
   /** The hours and weekdays, with whose clock they are on. */
   readonly hours: (hours: WeeklyHours) => string;
+  /** A calendar date (`YYYY-MM-DD`). */
+  readonly day: (date: string) => string;
 }
 
 const isWhole = (reward: Reward): boolean => reward.kind === 'PERCENT' && reward.bps === 10_000;
@@ -79,6 +81,13 @@ export function ruleSentences(promotion: PromotionTerms, words: RuleWords): read
       ];
     case 'CASHBACK':
       return [t('cashback', { percent: percent(reward.bps ?? 0) })];
+    case 'GIFT_WITH_PURCHASE':
+      return [
+        t('gift', {
+          spend: money(promotion.minSpendMinor ?? '0'),
+          count: promotion.getQty ?? 0,
+        }),
+      ];
     default:
       return [t('cart', { discount })];
   }
@@ -94,7 +103,12 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   const { t, money, percent } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });
+  const packDate = promotion.flash?.packDate ?? null;
+  if (packDate !== null) add(packDate.kind, words.day(packDate.date));
   if (promotion.hours !== null) add('hours', words.hours(promotion.hours));
+  if (promotion.type === 'GIFT_WITH_PURCHASE') {
+    add('gift-price', money(promotion.reward.amountMinor ?? '0'));
+  }
   if (promotion.minSpendMinor !== null) add('min-spend', money(promotion.minSpendMinor));
   if (promotion.capMinor !== null) add('cap', money(promotion.capMinor));
   if (promotion.maxPerOrderMinor !== null) add('max-per-order', money(promotion.maxPerOrderMinor));

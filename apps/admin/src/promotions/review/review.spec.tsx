@@ -60,6 +60,7 @@ const promotion = (n: string, name: string): ReviewRow['promotion'] => ({
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,

@@ -94,6 +94,8 @@ describe.each(['AU', 'ZZ'] as const)('the customer refunds super list in market 
       sellerId: id<'Seller'>(0x51),
       currency,
       gross: 1000n,
+      credit: 0n,
+      cardSettledAt: null,
       tax: 91n,
       shipping: null,
       reason: 'damaged',

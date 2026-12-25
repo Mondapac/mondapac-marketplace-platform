@@ -19,12 +19,45 @@ import {
   type BestsellerItem,
   type ShelfFailure,
 } from '../application/use-cases/list-bestsellers.use-case';
+import { ListOffers, type OfferLine } from '../application/use-cases/list-offers.use-case';
 import { ListSpecials } from '../application/use-cases/list-specials.use-case';
 import { cardSaleBody } from './card-sale-body';
-import { BestsellersPageBody, SpecialsPageBody } from './search.dto';
-import { fail, shelfRequestOf } from './shelf-request';
+import {
+  BestsellersPageBody,
+  OffersPageBody,
+  SpecialsPageBody,
+  type OfferLineBody,
+} from './search.dto';
+import { fail, offersRequestOf, shelfRequestOf } from './shelf-request';
 
 const money = (value: Money) => ({ amount: value.amount.toString(), currency: value.currency });
+
+const orNull = (value: Money | null) => (value === null ? null : money(value));
+
+/** An offer line, field by field: the public words of the offer and nothing else of it. */
+const offerLineBody = ({ store, words, productCount, products }: OfferLine): OfferLineBody => ({
+  store: store.slug,
+  storeName: store.name,
+  kind: words.kind,
+  reward: {
+    kind: words.reward.kind,
+    bps: words.reward.kind === 'percent' ? words.reward.bps : null,
+    amount: words.reward.kind === 'fixed' ? money(words.reward.amount) : null,
+  },
+  cap: orNull(words.cap),
+  minSpend: orNull(words.minSpend),
+  buyQty: words.buyQty,
+  getQty: words.getQty,
+  groupQty: words.groupQty,
+  maxShareBps: words.maxShareBps,
+  limitedUnits: words.limitedUnits,
+  usesPerCustomer: words.usesPerCustomer,
+  timesPerOrder: words.timesPerOrder,
+  combinable: words.combinable,
+  endsAt: words.endsAt?.toString() ?? null,
+  productCount,
+  products: products.map(({ productId, name, quantity }) => ({ productId, name, quantity })),
+});
 
 /** The card facts of an item, field by field: nothing a source might add later is passed on. */
 const cardFactsOf = ({
@@ -58,6 +91,7 @@ export class ShelfController {
   constructor(
     private readonly bestsellers: ListBestsellers,
     private readonly specials: ListSpecials,
+    private readonly offers: ListOffers,
   ) {}
 
   @Get('bestsellers')
@@ -152,6 +186,62 @@ export class ShelfController {
         specialEndsAt: item.specialEndsAt.toString(),
         ...cardFactsOf(item),
       })),
+    };
+  }
+
+  /** In the `public-search` rate-limit class, like the specials shelf: a page prices its products. */
+  @Get('offers')
+  @RateLimit('public-search')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Every live offer (public)',
+    description:
+      'No session needed. The products that cost less now, by a special price or by a sale every ' +
+      'buyer gets without a code, the stores taking turns; and on the first page the offers of ' +
+      'stores that are no price of one product (`storeOffers`). `category` covers the categories ' +
+      "below it, `area` is the code of the store's own area and `store` its address. The counts of " +
+      '`facets` are those of each choice with the other filters as they are. Nothing says which ' +
+      "promotion makes a price, and the platform's own offers are not listed.",
+  })
+  @ApiQuery({ name: 'category', required: false, description: 'A platform category id.' })
+  @ApiQuery({ name: 'area', required: false, description: 'A service area code.' })
+  @ApiQuery({ name: 'store', required: false, description: 'A store address (slug).' })
+  @ApiQuery({ name: 'limit', required: false, description: '1 to 24, default 12.' })
+  @ApiQuery({ name: 'page', required: false, description: '1 to 100, default 1.' })
+  @ApiOkResponse({ type: OffersPageBody })
+  @ApiBadRequestResponse({ description: 'validation.failed (details.fields)' })
+  @ApiTooManyRequestsResponse({ description: 'request.throttled' })
+  @ApiServiceUnavailableResponse({ description: 'search.unavailable' })
+  async listOffers(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+  ): Promise<OffersPageBody> {
+    const page = this.answer(context, await this.offers.execute(context, offersRequestOf(query)));
+    return {
+      items: page.items.map((item) => ({
+        offerId: item.offerId,
+        productId: item.productId,
+        sellerId: item.sellerId,
+        name: item.name,
+        shortText: item.shortText,
+        categoryIds: [...item.categoryIds],
+        primaryImage: item.primaryImage,
+        variantId: item.variantId,
+        price: money(item.price),
+        taxInclusive: item.taxInclusive,
+        regularPrice: orNull(item.regularPrice),
+        sale: cardSaleBody(item.sale),
+        specialEndsAt: item.specialEndsAt?.toString() ?? null,
+        ...cardFactsOf(item),
+      })),
+      hasMore: page.hasMore,
+      total: page.total,
+      facets: {
+        categories: page.facets.categories.map(({ id, count }) => ({ id, count })),
+        areas: page.facets.areas.map(({ code, name, count }) => ({ code, name, count })),
+      },
+      storeOffers: page.storeOffers.map(offerLineBody),
+      timeZone: page.timeZone,
     };
   }
 

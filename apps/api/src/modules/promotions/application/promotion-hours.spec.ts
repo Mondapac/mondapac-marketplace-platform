@@ -13,6 +13,7 @@ import {
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeStepUp,
   MemoryBatchCodes,
@@ -127,6 +128,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3,
       stepUp: new FakeStepUp(() => now),
       audit: {
