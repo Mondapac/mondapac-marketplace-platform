@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-marketing-menu-icons",
+  "area": "seller",
+  "title": "One icon per page in the Marketing menus",
+  "desc": "In the seller menu Exclusive perks and Reviews share the star icon; give Exclusive perks an icon of its own (the icon set has no gift yet). In the admin menu Campaigns still has the tag icon, while the seller menu uses flag; use the same one in both.",
+  "src": "PR 2312 (Reza)",
+  "date": "2026-12-24",
+  "trig": "Next PR that changes the menu icons, at the latest with Refer a seller (marketing 3.8)",
+  "prio": "پایین",
+  "status": "موکول"
+}

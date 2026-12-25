@@ -452,6 +452,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'volume',
       ],
     },
+    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
+    'sellers.store_hours': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
+    },
+    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    'sellers.store_status_periods': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id'],
+    },
+    'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_day_periods': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.store_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },

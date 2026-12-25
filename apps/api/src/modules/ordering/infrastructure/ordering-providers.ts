@@ -154,6 +154,8 @@ import { FacadePickupAddresses } from './facade-pickup-addresses';
 import { PICKUP_ADDRESSES, type PickupAddresses } from '../application/ports/pickup-addresses';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
+import { FacadeStoreSchedules } from './facade-store-schedules';
+import { STORE_SCHEDULES, type StoreSchedules } from '../application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -310,6 +312,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE, MARKET_ZONES],
     useFactory: (sellers: SellersFacade, zones: MarketZones): SellerZones =>
       new FacadeSellerZones(sellers, zones),
+  },
+  /** The stores' own opening hours at checkout (ADR-0064), behind the Market's switch. */
+  {
+    provide: STORE_SCHEDULES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): StoreSchedules => new FacadeStoreSchedules(sellers),
   },
   /** Where the buyer collects a paid pickup part (read from sellers, never kept here). */
   {

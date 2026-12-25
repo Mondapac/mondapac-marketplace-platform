@@ -22,7 +22,11 @@ import {
 import { ORDER_STAGES, type OrderStageCounts } from '../domain/fulfilment-stage';
 import { orderStageWhere } from './fulfilment-stage-where';
 import { readyDeadlineOf } from '../domain/acceptance';
-import { isOrderReferenceCode } from '../domain/order-reference';
+import {
+  formatSellerOrderReference,
+  isOrderReferenceCode,
+  type OrderReferenceCode,
+} from '../domain/order-reference';
 import type {
   CancelKind,
   CancelReason,
@@ -1274,6 +1278,50 @@ export class PrismaOrderRepository implements OrderRepository {
             },
           ],
     );
+  }
+
+  async openOrdersOfSeller(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        paidAt: { not: null },
+        fulfilment: 'to-ship',
+        cancelledAt: null,
+        refundedInFull: false,
+      },
+      select: {
+        position: true,
+        deliveryMethod: true,
+        deliveryWindowStart: true,
+        deliveryWindowEnd: true,
+        paidAt: true,
+        acceptBy: true,
+        acceptedAt: true,
+        readyAt: true,
+        readyPrepMinutes: true,
+        order: { select: { reference: true } },
+      },
+      orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    const at = (date: Date | null) => (date === null ? null : toInstant(date));
+    return rows.map((row) => ({
+      reference: formatSellerOrderReference(
+        row.order.reference as OrderReferenceCode,
+        row.position,
+      ),
+      deliveryMethod: row.deliveryMethod as DeliveryMethod,
+      deliveryWindow:
+        row.deliveryWindowStart === null || row.deliveryWindowEnd === null
+          ? null
+          : { start: toInstant(row.deliveryWindowStart), end: toInstant(row.deliveryWindowEnd) },
+      paidAt: toInstant(row.paidAt!),
+      acceptBy: at(row.acceptBy),
+      acceptedAt: at(row.acceptedAt),
+      readyAt: at(row.readyAt),
+      readyPrepMinutes: row.readyPrepMinutes,
+    }));
   }
 
   async sellerHealthRows(

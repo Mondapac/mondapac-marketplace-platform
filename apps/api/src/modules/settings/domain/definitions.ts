@@ -166,6 +166,15 @@ export const ORDER_READY_GRACE_HOURS_CODE = 'order-ready-grace-hours';
  */
 export const ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE = 'order-acceptance-reminder-minutes';
 
+/**
+ * Whether checkout and the order deadlines follow each store's own opening hours and status
+ * (ADR-0064 decision 10). Off means exactly the Market's business hours, as before. Not in
+ * {@link ORDER_ACCEPTANCE_CODES}: no page shows or saves it until the seller panel upgrade PR 1.7,
+ * which also checks that every node runs the version that stores the deadlines (PR 1.3).
+ */
+export const ORDER_ACCEPTANCE_STORE_HOURS_CODE = 'order-acceptance-store-hours';
+export const ORDER_ACCEPTANCE_STORE_HOURS_VALUES = ['off', 'on'] as const;
+
 /** Ascending distinct ISO weekdays, such as `1,2,3,4,5,6`. */
 const BUSINESS_DAYS_VALUE = /^(?=[1-7](,[1-7])*$)(?!.*(\d).*\2)1?,?2?,?3?,?4?,?5?,?6?,?7?$/;
 /** A local time of day, `00:00` to `23:59`. */
@@ -2219,6 +2228,14 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '10',
     // Never acted on: ordering reads these strictly.
     safeValue: '10',
+  },
+  {
+    code: ORDER_ACCEPTANCE_STORE_HOURS_CODE,
+    label: "Follow each store's opening hours",
+    values: ORDER_ACCEPTANCE_STORE_HOURS_VALUES,
+    defaultValue: 'off',
+    // Never acted on: ordering reads this strictly, like the settings above.
+    safeValue: 'off',
   },
   {
     code: MONTHLY_REVENUE_TARGET_CODE,

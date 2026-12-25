@@ -34,6 +34,11 @@ export interface AcceptanceRules {
    * 0 is off. Always below the acceptance times (the admin page checks it).
    */
   readonly reminderMinutes: number;
+  /**
+   * The Market's switch of ADR-0064 decision 10: orders follow each store's own opening hours and
+   * status (`store-hours.ts`). Off: every store follows `businessHours`, as this file does.
+   */
+  readonly storeHoursEnabled: boolean;
 }
 
 /** Opening hours in the seller's zone: ISO weekdays (1 Monday .. 7 Sunday), local `HH:MM`. */
