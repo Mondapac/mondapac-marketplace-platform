@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
@@ -10,6 +11,7 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 
 import { callApi } from '../api/client.ts';
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { languageProblemOf } from './errors.ts';
 import { LanguagePanel } from './language-panel.tsx';
 import { LanguagesPanel } from './languages-panel.tsx';
@@ -530,6 +532,31 @@ describe('LanguagePanel', () => {
     await waitFor(() => expect(screen.getByText('Every check is done.')).toBeTruthy());
   });
 
+  it("writes the times of the checks in the admin's zone, on the server as in the browser", () => {
+    // The zone of the machine that renders must not show: a day that differs breaks the hydration.
+    const late = '2026-11-20T22:03:00Z';
+    const html = renderToString(
+      wrap(
+        <PanelZoneProvider zone="Australia/Brisbane">
+          <LanguagePanel
+            initial={persian}
+            initialGate={gateOf({
+              legalPages: [
+                { page: 'terms', status: 'not-signed', versionNo: 1, publishedAt: late },
+              ],
+              nativeReview: { signedAt: late, byYou: false },
+            })}
+            history={[]}
+            csrfToken="csrf"
+            canManage
+          />
+        </PanelZoneProvider>,
+      ),
+    );
+    expect(html).toContain('Version 1, 21 Nov 2026, 8:03 am AEST');
+    expect(html.match(/21 Nov 2026, 8:03 am AEST/gu)).toHaveLength(2);
+  });
+
   it('lists the four legal pages with one sign-off for the site', () => {
     const show = (over: Partial<LanguageGate>, canManage = true) =>
       render(
@@ -548,7 +575,7 @@ describe('LanguagePanel', () => {
       expect(screen.getByText(page)).toBeTruthy();
     }
     expect(screen.getByText('English changed')).toBeTruthy();
-    expect(screen.getAllByText(/^Version 3, .*2026$/u)).toHaveLength(4);
+    expect(screen.getAllByText('Version 3, 20 Nov 2026, 1:00 am UTC')).toHaveLength(4);
     expect(screen.getByText(/^Signed by Sara Ahmadi, .*2026$/u)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Download approval' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Add sign-off' })).toHaveLength(1);
