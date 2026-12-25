@@ -432,6 +432,11 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "commission-payouts.view-own-commission-rewards",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "commission-payouts.view-own-exclusive-commission",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -989,6 +994,11 @@
   { "name": "marketing.view-content-times", "rule": "anonymous" },
   { "name": "marketing.view-content-times-system", "rule": "system" },
   { "name": "marketing.view-link-counting", "rule": "anonymous" },
+  {
+    "name": "marketing.view-own-referral-program",
+    "rule": "permissions",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "marketing.view-own-referral-progress",
     "rule": "permissions",

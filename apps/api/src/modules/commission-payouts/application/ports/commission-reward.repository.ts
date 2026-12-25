@@ -40,6 +40,13 @@ export interface CommissionRewardRepository {
     now: Temporal.Instant,
   ): Promise<void>;
   bySource(market: MarketContext, source: RewardSource): Promise<readonly CommissionReward[]>;
+  /** The rewards of one seller that these sources of a kind gave it, by id. */
+  ofSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    kind: RewardSourceKind,
+    sourceIds: readonly Id[],
+  ): Promise<readonly CommissionReward[]>;
   /** The end of the seller's last lower-rate period that is not cancelled. */
   lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>): Promise<Temporal.Instant | null>;
   /**

@@ -15,6 +15,7 @@ import { ListShopReferrals } from '../src/modules/marketing/application/use-case
 import { OpenReferralCode } from '../src/modules/marketing/application/use-cases/open-referral-code.use-case';
 import { PreviewReferralTerms } from '../src/modules/marketing/application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from '../src/modules/marketing/application/use-cases/publish-referral-terms.use-case';
+import { ViewOwnReferralProgram } from '../src/modules/marketing/application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferralProgress } from '../src/modules/marketing/application/use-cases/view-own-referral-progress.use-case';
 import { ViewOwnReferrals } from '../src/modules/marketing/application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from '../src/modules/marketing/application/use-cases/view-referral-terms.use-case';
@@ -152,6 +153,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
     ['own', ViewOwnReferrals],
     ['draw', DrawOwnReferralLink],
     ['progress', ViewOwnReferralProgress],
+    ['program', ViewOwnReferralProgram],
     ['join', JoinByReferralCode],
     ['open', OpenReferralCode],
   ] as const;
@@ -362,7 +364,19 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
       progress: 'on-the-way',
       joinedAt: START,
       goalEndsAt: null,
-      rewarded: false,
+      rewarded: true,
+    };
+    const reward = {
+      kind: 'AMOUNT',
+      rateBps: null,
+      currency: 'AUD',
+    };
+    const sentReward = {
+      ...reward,
+      capMinor: '7500',
+      usedMinor: '3140',
+      startsAt: START.toString(),
+      endsAt: START.toString(),
     };
     next = ok({
       terms: TERMS,
@@ -374,14 +388,34 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
         createdAt: START,
       },
       // A field the use case would add one day does not reach the answer.
-      referrals: [{ ...referral, sellerId: NEW_SHOP, countedMinor: 5n }],
-      total: 1,
+      referrals: [
+        {
+          ...referral,
+          sellerId: NEW_SHOP,
+          countedMinor: 5n,
+          rewards: [
+            {
+              ...reward,
+              capMinor: 7500n,
+              usedMinor: 3140n,
+              startsAt: START,
+              endsAt: START,
+              sourceId: REFERRAL,
+            },
+          ],
+        },
+        { ...referral, number: 2, rewards: null },
+      ],
+      total: 2,
     });
     const body = {
       terms: OFFER,
       code: CODE,
-      referrals: [{ ...referral, joinedAt: START.toString() }],
-      total: 1,
+      referrals: [
+        { ...referral, joinedAt: START.toString(), rewards: [sentReward] },
+        { ...referral, number: 2, joinedAt: START.toString(), rewards: null },
+      ],
+      total: 2,
     };
     const shown = await call('get', `${SELLER}/referrals`);
     const drawn = await call('post', `${SELLER}/referrals/link`);
@@ -398,6 +432,11 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
     });
     next = err({ code: 'marketing.referrals-closed' });
     expect((await call('post', `${SELLER}/referrals/link`)).status).toBe(409);
+
+    next = ok({ shown: true, total: 9 });
+    const program = await call('get', `${SELLER}/referral-program`);
+    expect([program.status, program.body]).toEqual([200, { shown: true }]);
+    expect(program.headers['cache-control']).toBe('no-store');
   });
 
   it('lets the new shop join and follow its own referral', async () => {
@@ -409,6 +448,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
       goalEndsAt: null,
       countedMinor: 0n,
       countedAt: null,
+      rewards: [],
       terms: TERMS,
     });
     const body = {
@@ -417,6 +457,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
       goalEndsAt: null,
       countedMinor: '0',
       countedAt: null,
+      rewards: [],
       terms: OFFER,
     };
     expect((await call('get', `${SELLER}/referral`)).body).toEqual({ referral: body });
