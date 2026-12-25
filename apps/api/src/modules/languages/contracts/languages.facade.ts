@@ -25,8 +25,8 @@ export interface LanguagesFacade {
     language: string,
   ): Promise<TranslationCatalogue | null>;
   /**
-   * Makes the `page` keys under `prefix` (`page.<page>.`, or `legal.<page>.` for a legal page,
-   * whose every translation then needs a second person) exactly `texts`: what the published page
+   * Makes the `page` keys under `prefix` (`page.<page>.`; a legal page has
+   * none, it is English in every language) exactly `texts`: what the published page
    * shows now. Nothing is deleted; the same texts again change nothing. Rule `system`: storefront's
    * subscriber, after a page is published. Never throws for a refusal: it answers its code.
    */

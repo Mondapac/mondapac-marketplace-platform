@@ -102,6 +102,14 @@ describe('buildManifest', () => {
     }
   });
 
+  it('refuses a key that starts like a key of a legal page', () => {
+    expect(() => buildManifest({ ...sources, site: { legal: { terms: 'x' } } })).toThrow(
+      'starts like a key of a legal page',
+    );
+    const panels = { ...sources.panels, admin: { legal: { title: 'x' } } };
+    expect(() => buildManifest({ ...sources, panels })).not.toThrow();
+  });
+
   it('still refuses a list in the site messages', () => {
     expect(() => buildManifest({ ...sources, site: { steps: ['x'] } })).toThrow('not a text');
   });
