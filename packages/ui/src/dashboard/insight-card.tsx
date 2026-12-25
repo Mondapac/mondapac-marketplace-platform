@@ -27,7 +27,7 @@ export function InsightTableView({ table }: { readonly table: InsightTable }) {
             <th
               key={column.id}
               scope="col"
-              className={`py-1.5 font-medium ${column.align === 'end' ? 'text-end' : 'text-start'}`}
+              className={`py-1.5 font-medium ${column.align === 'end' ? 'text-end rtl:text-start' : 'text-start'}`}
             >
               {column.header}
             </th>
@@ -42,7 +42,7 @@ export function InsightTableView({ table }: { readonly table: InsightTable }) {
               return (
                 <td
                   key={column?.id ?? i}
-                  className={`py-1.5 ${column?.align === 'end' ? 'text-end tabular-nums' : 'text-start'}`}
+                  className={`py-1.5 ${column?.align === 'end' ? 'text-end rtl:text-start tabular-nums' : 'text-start'}`}
                 >
                   {cell}
                 </td>

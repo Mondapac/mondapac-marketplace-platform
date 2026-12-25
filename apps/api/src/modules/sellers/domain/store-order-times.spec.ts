@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { deliverySpans, nextWorkingDayEnd } from './store-order-times';
+import { deliverySpans, isWeekKeptBetween, nextWorkingDayEnd } from './store-order-times';
 import type { SpecialDay, StoreSchedule, WeeklyPeriod } from './store-schedule';
 
 // Both test Markets' zones, and Sydney for the clock change.
@@ -139,17 +139,29 @@ describe.each([BRISBANE, KUALA_LUMPUR])('the time a scheduled window may use (%s
     });
   });
 
-  describe("of a store on the Market's week", () => {
-    const market = (over: Partial<StoreSchedule> = {}) => schedule({ weekOf: 'market', ...over });
+  it("is the open time of the Market's week for a store without hours of its own", () => {
+    const own = schedule({ specialDays: [special('2027-01-05')] });
+    const market = schedule({ ...own, weekOf: 'market' });
+    for (const [from, to] of [
+      ['2027-01-04T12:00', '2027-01-07T10:00'],
+      ['2027-01-09T00:00', '2027-01-10T23:00'],
+    ] as const) {
+      expect(spans(market, from, to)).toEqual(spans(own, from, to));
+    }
+    expect(spans(market, '2027-01-04T12:00', '2027-01-07T10:00')).toEqual([
+      '01-04T12:00/01-04T17:00',
+      '01-06T09:00/01-06T17:00',
+      '01-07T09:00/01-07T10:00',
+    ]);
+  });
 
-    it('is all of it: that week limits no window today', () => {
-      expect(spans(market(), '2027-01-08T12:00', '2027-01-11T10:00')).toEqual([
-        '01-08T12:00/01-11T10:00',
-      ]);
-    });
+  describe('is left as the week has it', () => {
+    const kept = (store: StoreSchedule, from: string, to: string) =>
+      isWeekKeptBetween(store, at(from), at(to));
 
-    it('is not touched by busy time', () => {
-      const busy = market({
+    it('without a special day or status, also on a weekend and while busy', () => {
+      expect(kept(schedule(), '2027-01-08T12:00', '2027-01-11T10:00')).toBe(true);
+      const busy = schedule({
         shortStatus: {
           kind: 'busy',
           startsAt: at('2027-01-08T12:00'),
@@ -157,39 +169,36 @@ describe.each([BRISBANE, KUALA_LUMPUR])('the time a scheduled window may use (%s
           extraMinutes: 30,
         },
       });
-      expect(spans(busy, '2027-01-08T12:00', '2027-01-11T10:00')).toEqual([
-        '01-08T12:00/01-11T10:00',
-      ]);
+      expect(kept(busy, '2027-01-08T12:00', '2027-01-11T10:00')).toBe(true);
+      expect(kept(schedule(), '2027-01-08T12:00', '2027-01-08T12:00')).toBe(true);
     });
 
-    it('gives way only where its own special day speaks', () => {
-      const store = market({
+    it('except where a special day closes, not inside its opening times', () => {
+      const store = schedule({
         specialDays: [
           special('2027-01-05'),
           special('2027-01-07', [{ startMinute: 600, lengthMinutes: 120 }]),
         ],
       });
-      expect(spans(store, '2027-01-04T12:00', '2027-01-09T00:00')).toEqual([
-        '01-04T12:00/01-05T00:00',
-        '01-06T00:00/01-07T00:00',
-        '01-07T10:00/01-07T12:00',
-        '01-08T00:00/01-09T00:00',
-      ]);
+      expect(kept(store, '2027-01-04T12:00', '2027-01-05T00:00')).toBe(true);
+      expect(kept(store, '2027-01-04T12:00', '2027-01-05T00:01')).toBe(false);
+      expect(kept(store, '2027-01-06T00:00', '2027-01-07T00:00')).toBe(true);
+      expect(kept(store, '2027-01-07T10:00', '2027-01-07T12:00')).toBe(true);
+      expect(kept(store, '2027-01-07T10:00', '2027-01-07T12:01')).toBe(false);
     });
 
-    it('gives way to a pause, and to a closing from the instant it was made', () => {
-      const paused = market({
+    it('except in a pause, and in a closing from the instant it was made', () => {
+      const paused = schedule({
         shortStatus: {
           kind: 'paused',
           startsAt: at('2027-01-04T15:00'),
           until: at('2027-01-04T18:00'),
         },
       });
-      expect(spans(paused, '2027-01-04T12:00', '2027-01-05T00:00')).toEqual([
-        '01-04T12:00/01-04T15:00',
-        '01-04T18:00/01-05T00:00',
-      ]);
-      const closed = market({
+      expect(kept(paused, '2027-01-04T12:00', '2027-01-04T15:00')).toBe(true);
+      expect(kept(paused, '2027-01-04T12:00', '2027-01-04T15:01')).toBe(false);
+      expect(kept(paused, '2027-01-04T18:00', '2027-01-05T00:00')).toBe(true);
+      const closed = schedule({
         closedDays: {
           firstDate: date('2027-01-04'),
           lastDate: date('2027-01-05'),
@@ -197,10 +206,9 @@ describe.each([BRISBANE, KUALA_LUMPUR])('the time a scheduled window may use (%s
           message: null,
         },
       });
-      expect(spans(closed, '2027-01-04T12:00', '2027-01-07T00:00')).toEqual([
-        '01-04T12:00/01-04T15:00',
-        '01-06T00:00/01-07T00:00',
-      ]);
+      expect(kept(closed, '2027-01-04T12:00', '2027-01-04T15:00')).toBe(true);
+      expect(kept(closed, '2027-01-04T12:00', '2027-01-06T00:00')).toBe(false);
+      expect(kept(closed, '2027-01-06T00:00', '2027-01-07T00:00')).toBe(true);
     });
   });
 

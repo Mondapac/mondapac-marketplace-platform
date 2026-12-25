@@ -65,3 +65,23 @@ export function isQuietTime(now: Temporal.Instant, timezone: string, quiet: Quie
     ? afterStart && beforeEnd
     : afterStart || beforeEnd;
 }
+
+/**
+ * When the next quiet hours of a place in `timezone` begin after `now`; null for a window that
+ * never is. On a day whose start is skipped by a clock change it is the first instant after.
+ */
+export function nextQuietStart(
+  now: Temporal.Instant,
+  timezone: string,
+  quiet: QuietHours,
+): Temporal.Instant | null {
+  if (quiet.from === quiet.until) return null;
+  const local = now.toZonedDateTimeISO(timezone);
+  const from = Temporal.PlainTime.from(quiet.from);
+  const today = local.withPlainTime(from);
+  const next =
+    Temporal.ZonedDateTime.compare(today, local) > 0
+      ? today
+      : local.add({ days: 1 }).withPlainTime(from);
+  return next.toInstant();
+}

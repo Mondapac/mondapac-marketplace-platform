@@ -10,6 +10,8 @@ import type { LegalDependencies } from './application/legal-dependencies';
 import { CONSENT_POLICY } from './application/ports/consent-policy';
 import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-consent.repository';
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
+import { MarketingPushConsentOf } from './application/use-cases/marketing-push-consent-of.use-case';
+import { ReadMarketingPushAudience } from './application/use-cases/read-marketing-push-audience.use-case';
 import { ReadNewMarketingEmailAgreements } from './application/use-cases/read-new-marketing-email-agreements.use-case';
 import { ReadMarketingEmailAudience } from './application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
@@ -79,6 +81,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       // Marketing plan PR 5.5: notifications on the customer's devices.
       ViewPushConsent,
       SetPushConsent,
+      MarketingPushConsentOf,
+      ReadMarketingPushAudience,
       // Customers management phase 2b: the admin's reads of one customer's consent.
       AdminCustomerConsent,
       AdminCustomerConsentHistory,
@@ -92,6 +96,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadNewMarketingEmailAgreements,
         ViewPushConsent,
         SetPushConsent,
+        MarketingPushConsentOf,
+        ReadMarketingPushAudience,
       ],
       useFactory: (
         marketingEmailConsentOf: MarketingEmailConsentOf,
@@ -100,6 +106,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         readNewMarketingEmailAgreements: ReadNewMarketingEmailAgreements,
         viewPushConsent: ViewPushConsent,
         setPushConsent: SetPushConsent,
+        marketingPushConsentOf: MarketingPushConsentOf,
+        readMarketingPushAudience: ReadMarketingPushAudience,
       ) =>
         new LegalFacadeImplementation({
           marketingEmailConsentOf,
@@ -108,6 +116,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           readNewMarketingEmailAgreements,
           viewPushConsent,
           setPushConsent,
+          marketingPushConsentOf,
+          readMarketingPushAudience,
         }),
     },
     {

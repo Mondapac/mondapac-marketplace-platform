@@ -136,6 +136,11 @@ import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { FacadeCustomerAccounts } from './facade-customer-accounts';
 import { BoundApologyOrders } from './bound-apology-orders';
 import { PrismaApologyRepository } from './prisma-apology.repository';
+import { PrismaGiftCouponRepository } from './prisma-gift-coupon.repository';
+import {
+  GIFT_COUPON_REPOSITORY,
+  type GiftCouponRepository,
+} from '../application/ports/gift-coupon.repository';
 import { PrismaCouponFiguresReader } from './prisma-coupon-figures.reader';
 import { PrismaCouponListReader } from './prisma-coupon-list.reader';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
@@ -262,6 +267,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: APOLOGY_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ApologyRepository => new PrismaApologyRepository(prisma),
+  },
+  {
+    provide: GIFT_COUPON_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): GiftCouponRepository =>
+      new PrismaGiftCouponRepository(prisma),
   },
   // Bound to ordering's facade by `PromotionsOrderEventsModule` (ordering imports promotions).
   { provide: APOLOGY_ORDERS, useFactory: () => new BoundApologyOrders() },

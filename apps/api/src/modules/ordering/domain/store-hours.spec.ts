@@ -23,12 +23,12 @@ const compare = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.c
 const MANUAL = { ...TEST_ACCEPTANCE_RULES, enabled: true, storeHoursEnabled: true };
 const AUTOMATIC = { ...MANUAL, enabled: false };
 
-/** A store open in `open` (hours from T); `free` are the delivery spans, by default the same. */
+/** A store open in `open` (hours from T); `kept` is the time no own special day or status closes. */
 const store = (
   open: readonly (readonly [number, number])[],
   over: {
     weekOf?: 'store' | 'market';
-    free?: readonly (readonly [number, number])[];
+    kept?: readonly (readonly [number, number])[];
     extra?: number;
   } = {},
 ): StoreHours => {
@@ -56,12 +56,16 @@ const store = (
       return null;
     },
     deliverySpans: (from, to) =>
-      spansOf(over.free ?? open)
+      spansOf(open)
         .map(({ start, end }) => ({
           start: compare(start, from) > 0 ? start : from,
           end: compare(end, to) < 0 ? end : to,
         }))
         .filter(({ start, end }) => compare(start, end) < 0),
+    isWeekKeptBetween: (from, to) =>
+      spansOf(over.kept ?? always).some(
+        ({ start, end }) => compare(start, from) <= 0 && compare(end, to) >= 0,
+      ),
     // Every span here is one working day.
     nextWorkingDayEnd: (after) =>
       spans.find(({ start }) => start.toString().slice(0, 10) > after.toString().slice(0, 10))
@@ -83,20 +87,20 @@ const only = (method: 'instant' | 'same_day' | 'pickup') => ({ method, window: n
 
 describe('fast methods', () => {
   it.each([MANUAL, AUTOMATIC])('are open while the store is, not at the closing', (rules) => {
-    expect(fastMethodsOpenBy(rules, day, h(8.99))).toBe(false);
-    expect(fastMethodsOpenBy(rules, day, h(9))).toBe(true);
-    expect(fastMethodsOpenBy(rules, day, h(17))).toBe(false);
+    expect(fastMethodsOpenBy(day, h(8.99))).toBe(false);
+    expect(fastMethodsOpenBy(day, h(9))).toBe(true);
+    expect(fastMethodsOpenBy(day, h(17))).toBe(false);
     for (const method of ['instant', 'same_day'] as const) {
       expect(storeHoursRefusalOf(rules, day, only(method), h(10), 7)).toBeNull();
       expect(storeHoursRefusalOf(rules, day, only(method), h(17), 7)).toBe('store-closed');
     }
   });
 
-  it("follow the Market's week only under Manual, a store's own closing always", () => {
-    const night = store([[9, 17]], { weekOf: 'market', free: [[-1000, 30]] });
-    expect(fastMethodsOpenBy(MANUAL, night, h(20))).toBe(false);
-    expect(fastMethodsOpenBy(AUTOMATIC, night, h(20))).toBe(true);
-    expect(fastMethodsOpenBy(AUTOMATIC, night, h(30))).toBe(false);
+  it("follow the Market's week like a week of the store's own, whatever the acceptance", () => {
+    const night = store([[9, 17]], { weekOf: 'market', kept: always });
+    expect(fastMethodsOpenBy(night, h(16))).toBe(true);
+    expect(fastMethodsOpenBy(night, h(20))).toBe(false);
+    expect(storeHoursRefusalOf(AUTOMATIC, night, only('instant'), h(20), 7)).toBe('store-closed');
   });
 });
 
@@ -133,8 +137,16 @@ describe('scheduled windows', () => {
     );
   });
 
+  it("lie inside the Market's week for a store without hours of its own", () => {
+    const plain = store([[9, 17]], { weekOf: 'market', kept: always });
+    expect(storeHoursRefusalOf(AUTOMATIC, plain, window(15, 17), h(10), 7)).toBeNull();
+    expect(storeHoursRefusalOf(AUTOMATIC, plain, window(16, 18), h(10), 7)).toBe(
+      'window-outside-hours',
+    );
+  });
+
   it('are refused when no acceptance deadline can be worked out, or none was given', () => {
-    const short = store([[9, 10]], { free: always });
+    const short = store([[9, 10]]);
     expect(earliestWindowStartBy(MANUAL, short, h(9))).toBeUndefined();
     expect(storeHoursRefusalOf(MANUAL, short, window(20, 22), h(9), 7)).toBe(
       'window-before-acceptance',
@@ -175,13 +187,10 @@ describe('the time a pickup can be collected from', () => {
     expect(collectFromBy(day, h(40.5), 60)).toBeNull();
   });
 
-  it("says nothing for a plain store on the Market's week", () => {
-    const hours = [[9, 17]] as const;
-    expect(collectFromBy(store(hours, { weekOf: 'market', free: always }), h(2), 60)).toBeNull();
-    const closing = store(hours, { weekOf: 'market', free: [[5, 100]] });
-    expect(collectFromBy(closing, h(2), 60)).toEqual(h(10));
-    const busy = store(hours, { weekOf: 'market', free: always, extra: 15 });
-    expect(collectFromBy(busy, h(10), 60)).toEqual(h(11.25));
+  it("is told for a store on the Market's week too", () => {
+    const plain = store([[9, 17]], { weekOf: 'market', kept: always });
+    expect(collectFromBy(plain, h(2), 60)).toEqual(h(10));
+    expect(collectFromBy(plain, h(10), 60)).toEqual(h(11));
   });
 });
 
@@ -213,10 +222,10 @@ describe('the end of the grace of an automatic cancel', () => {
       [9, 17],
       [57, 65],
     ] as const;
-    expect(graceEndBy(store(hours, { weekOf: 'market', free: always }), h(10), 24)).toEqual(h(34));
+    expect(graceEndBy(store(hours, { weekOf: 'market', kept: always }), h(10), 24)).toEqual(h(34));
     const closed = store(hours, {
       weekOf: 'market',
-      free: [
+      kept: [
         [-1000, 24],
         [48, 1000],
       ],

@@ -109,6 +109,10 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   hours: '30 hours',
   state: 'on',
   version: '7',
+  language: 'en',
+  title: 'Fresh dates are here',
+  body: 'From shops near you, until Thursday.',
+  pageUrl: 'https://www.mondapac.com.au/go/fresh-dates',
 };
 
 function notificationSamples(): Sample[] {

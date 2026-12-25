@@ -666,7 +666,7 @@ export async function loadCart(
     coupon === null
       ? live
       : live.map((record) =>
-          record.id === coupon.promotionId ? withCouponAmount(record, coupon.amountMinor) : record,
+          record.id === coupon.promotionId ? withCouponAmount(record, coupon) : record,
         );
   const ids = records.map((record) => record.id);
   const usage = await deps.promotions.usageOf(context.market, ids);

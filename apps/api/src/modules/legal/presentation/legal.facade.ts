@@ -1,5 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { MarketingEmailConsentOf } from '../application/use-cases/marketing-email-consent-of.use-case';
+import type { MarketingPushConsentOf } from '../application/use-cases/marketing-push-consent-of.use-case';
+import type { ReadMarketingPushAudience } from '../application/use-cases/read-marketing-push-audience.use-case';
 import type { ReadMarketingEmailAudience } from '../application/use-cases/read-marketing-email-audience.use-case';
 import type { ReadNewMarketingEmailAgreements } from '../application/use-cases/read-new-marketing-email-agreements.use-case';
 import type { SetPushConsent } from '../application/use-cases/set-push-consent.use-case';
@@ -12,6 +14,8 @@ import type { EmailKind } from '../domain/marketing-consent';
 export interface LegalFacadeUseCases {
   readonly marketingEmailConsentOf: MarketingEmailConsentOf;
   readonly readMarketingEmailAudience: ReadMarketingEmailAudience;
+  readonly marketingPushConsentOf: MarketingPushConsentOf;
+  readonly readMarketingPushAudience: ReadMarketingPushAudience;
   readonly withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink;
   readonly readNewMarketingEmailAgreements: ReadNewMarketingEmailAgreements;
   readonly viewPushConsent: ViewPushConsent;
@@ -56,5 +60,16 @@ export class LegalFacadeImplementation implements LegalFacade {
     consent: Parameters<LegalFacade['setOwnPushConsent']>[1],
   ) {
     return this.useCases.setPushConsent.execute(context, consent);
+  }
+
+  marketingPushConsentOf(context: CallContext, accountId: Id<'Account'>, kind: EmailKind) {
+    return this.useCases.marketingPushConsentOf.execute(context, { accountId, kind });
+  }
+
+  marketingPushAudience(
+    context: CallContext,
+    page: Parameters<LegalFacade['marketingPushAudience']>[1],
+  ) {
+    return this.useCases.readMarketingPushAudience.execute(context, page);
   }
 }

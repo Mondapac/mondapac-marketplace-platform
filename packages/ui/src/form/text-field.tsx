@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { inputRowDirection } from './input-direction.ts';
 
 export interface TextFieldProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -90,6 +91,7 @@ export function TextField({
         </label>
       )}
       <div
+        {...inputRowDirection(type, prefix)}
         className={
           prefix && framedPrefix
             ? [
@@ -101,17 +103,11 @@ export function TextField({
         }
       >
         {prefix && framedPrefix ? (
-          <span
-            dir="ltr"
-            className="flex h-(--mp-size-control) items-center border-e border-line bg-subtle px-3 text-fg-muted"
-          >
+          <span className="flex h-(--mp-size-control) items-center border-e border-line bg-subtle px-3 text-fg-muted">
             {prefix}
           </span>
         ) : prefix ? (
-          <span
-            dir="ltr"
-            className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted"
-          >
+          <span className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted">
             {prefix}
           </span>
         ) : null}

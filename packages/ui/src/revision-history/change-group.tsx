@@ -78,7 +78,7 @@ export function ChangeGroup({
   return (
     <section aria-label={heading} className="mt-4 first:mt-0">
       {heading === undefined ? null : (
-        <h4 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+        <h4 className="mb-2 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
           {heading}
         </h4>
       )}
@@ -144,7 +144,10 @@ export function ChangeGroup({
       {count > shown.length ? (
         <div className="mt-2">
           <Button variant="link" size="sm" onClick={onShowAll}>
-            {labels.showAll(count)} →
+            {labels.showAll(count)}{' '}
+            <span aria-hidden="true" className="inline-block rtl:-scale-x-100">
+              →
+            </span>
           </Button>
         </div>
       ) : null}

@@ -7,6 +7,7 @@ carries this text.
 **Supersedes:** ADR-0044 decision 4 (opening hours are restaurant data, never in core).
 **Amends:** SEL-28 in [`docs/features/01-sellers.md`](../features/01-sellers.md) (a seller without
 hours follows the Market's hours, not "always open").
+**Amended by:** ADR-0069 (decision 5: at checkout the Market's week counts as the store's own).
 **Relates to:** ADR-0005 (time zones), ADR-0001 (no vertical in core), ADR-0003 (Market scope),
 ADR-0008 (module contracts), ADR-0018 (authorization), ADR-0044 decisions 3 and 5.
 
@@ -67,7 +68,7 @@ Open minutes are therefore the minutes of the hours, without paused and closed t
   payment arrives, the order is still accepted.
 
 ### 5. A seller without hours: day one changes nothing
-A seller with no weekly hours follows the Market's hours, and `sellers` resolves this once for all
+*(Superseded by ADR-0069, 2026-12-25, for what checkout offers; the deadlines stand.)* A seller with no weekly hours follows the Market's hours, and `sellers` resolves this once for all
 readers. The answer says whose week it is (`store` or `market`). For a `market` week `ordering` keeps
 exactly today's rules: the fast methods and the acceptance clock follow the Market's hours, scheduled
 windows are not limited to them, and the grace of decision 6 is calendar time. Only time that a

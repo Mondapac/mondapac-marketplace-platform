@@ -191,7 +191,7 @@ export function ActivityCardSkeleton({
                 <th
                   key={column.id}
                   scope="col"
-                  className={`px-4 py-3 font-medium ${column.align === 'end' ? 'text-end' : ''}`}
+                  className={`px-4 py-3 font-medium ${column.align === 'end' ? 'text-end rtl:text-start' : ''}`}
                 >
                   {column.header}
                 </th>
