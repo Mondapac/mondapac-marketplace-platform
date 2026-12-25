@@ -32,6 +32,7 @@ const strategy = (patch: Partial<TaxStrategy> = {}): TaxStrategy => ({
 });
 const data = (patch: Partial<TaxStrategyList> = {}): TaxStrategyList => ({
   builtInRateBps: 1000,
+  builtInCategoryRatesBps: { taxable: 1000, gst_free: 0 },
   activeStrategyId: null,
   categoryCodes: ['taxable', 'gst_free'],
   categories: [
@@ -99,12 +100,32 @@ function typeName(name: string) {
 }
 
 describe('TaxPanel', () => {
-  it('shows the built-in rate when no strategy is in force, and the strategies', () => {
+  it('shows the built-in rates when no strategy is in force, and the strategies', () => {
     mount(data());
-    expect(screen.getByText('Built-in rate')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Back to built-in rate' })).toBeNull();
+    expect(screen.getByText('Built-in rates')).toBeTruthy();
+    // A tax-free category is never shown as taxed at the default rate.
+    expect(
+      screen.getByText('Taxable: 10 %, GST-free: 0 %. Delivery and anything else: 10 %'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to built-in rates' })).toBeNull();
     const row = screen.getByRole('row', { name: /GST 10/ });
     expect(within(row).getByText('Not active')).toBeTruthy();
+  });
+
+  it('names the built-in rates beside the strategy in force', () => {
+    const active = strategy({ active: true });
+    mount(data({ activeStrategyId: active.id, strategies: [active] }));
+    expect(
+      screen.getByText(
+        '10 % · Built-in rates when none is active: Taxable: 10 %, GST-free: 0 %. Delivery and anything else: 10 %',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows the one rate of an older API, which names no rate per category', () => {
+    mount(data({ builtInCategoryRatesBps: undefined }));
+    expect(screen.getByText('Built-in rates').parentElement?.textContent).toContain('10 %');
+    expect(screen.queryByText(/GST-free/)).toBeNull();
   });
 
   it('shows the empty state without strategies', () => {
@@ -125,7 +146,7 @@ describe('TaxPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions for GST 10' }));
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit…']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Back to built-in rate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to built-in rates' })).toBeTruthy();
   });
 
   it('adds a flat-rate strategy as basis points and reads the list again', async () => {
@@ -243,12 +264,17 @@ describe('TaxPanel', () => {
     );
   });
 
-  it('puts the Market back on the built-in rate with a null id', async () => {
+  it('puts the Market back on the built-in rates with a null id', async () => {
     call.mockResolvedValue(ok(data()));
     const active = strategy({ active: true });
     mount(data({ activeStrategyId: active.id, strategies: [active] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to built-in rate' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Use built-in rate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to built-in rates' }));
+    expect(
+      screen.getByText(
+        /new orders only\. Taxable: 10 %, GST-free: 0 %\. Delivery and anything else: 10 %\. The tax/,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use built-in rates' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'POST',

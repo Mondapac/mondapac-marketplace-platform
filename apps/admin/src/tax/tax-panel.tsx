@@ -12,6 +12,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { useTaxCategoryOptions } from '../shared/tax-category-options.ts';
 import { ConfirmDialog, type ConfirmAction } from './confirm-dialog.tsx';
 import { StrategyDialog } from './strategy-dialog.tsx';
 import { percentOf, TAX_STRATEGIES_PATH, type TaxStrategy, type TaxStrategyList } from './types.ts';
@@ -46,6 +47,17 @@ export function TaxPanel({
   }
 
   const inForce = list.strategies.find((strategy) => strategy.id === list.activeStrategyId);
+  const categories = useTaxCategoryOptions(
+    list.categories ?? list.categoryCodes.map((code) => ({ code, labelKey: '' })),
+  );
+  const ownRates = categories.flatMap(({ value, label }) => {
+    const bps = list.builtInCategoryRatesBps?.[value];
+    return bps === undefined ? [] : [`${label}: ${percentOf(bps)}`];
+  });
+  const builtInRates =
+    ownRates.length === 0
+      ? percentOf(list.builtInRateBps)
+      : t('built-in-rates', { rates: ownRates.join(', '), rate: percentOf(list.builtInRateBps) });
   const rateOf = (strategy: TaxStrategy) =>
     strategy.kind === 'flat-rate'
       ? percentOf(strategy.rateBps ?? 0)
@@ -66,8 +78,8 @@ export function TaxPanel({
               </div>
               <div className="text-sm text-fg-muted">
                 {inForce === undefined
-                  ? percentOf(list.builtInRateBps)
-                  : `${rateOf(inForce)} · ${t('built-in-note', { rate: percentOf(list.builtInRateBps) })}`}
+                  ? builtInRates
+                  : `${rateOf(inForce)} · ${t('built-in-note', { rate: builtInRates })}`}
               </div>
             </div>
             {canManage ? (
@@ -198,7 +210,7 @@ export function TaxPanel({
       {open?.kind === 'confirm' ? (
         <ConfirmDialog
           action={open.action}
-          builtInRateBps={list.builtInRateBps}
+          builtInRates={builtInRates}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
           onChanged={() => void reload()}
