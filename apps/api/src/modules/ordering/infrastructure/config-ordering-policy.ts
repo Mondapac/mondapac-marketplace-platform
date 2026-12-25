@@ -1,7 +1,7 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import type { OrderingPolicy } from '../application/ports/ordering-policy';
+import type { OrderingPolicy, StoreCreditRules } from '../application/ports/ordering-policy';
 import type { AcceptanceRules } from '../domain/acceptance';
 
 /** How long a new order waits for its card payment: 30 minutes. */
@@ -62,10 +62,13 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
     return this.markets.get(market.marketId).tax?.refundCredit?.enabled === true;
   }
 
-  storeCredit(market: MarketContext): { readonly minimumCardMinor: bigint } | null {
+  storeCredit(market: MarketContext): StoreCreditRules | null {
     const spend = this.markets.get(market.marketId).wallet?.spendAtCheckout;
     if (spend?.enabled !== true || !this.refundsEnabled(market)) return null;
-    return { minimumCardMinor: BigInt(spend.minimumCardMinor) };
+    return {
+      minimumCardMinor: BigInt(spend.minimumCardMinor),
+      confirmAboveMinor: BigInt(spend.confirmAboveMinor),
+    };
   }
 
   currency(market: MarketContext): string {

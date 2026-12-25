@@ -1,9 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { money, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Money } from '@mondapac/shared-kernel';
+import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Money } from '@mondapac/shared-kernel';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { creditOf, type OrderState } from '../domain/order';
 import { usableCredit } from '../domain/store-credit';
+import type { CreditSpendCheck, IdentityFacade } from '../../identity';
 import type { WalletFacade } from '../../wallet';
+import type { OrderRepository } from './ports/order.repository';
 import type { OrderingPolicy } from './ports/ordering-policy';
 
 // Store credit at checkout (marketing 3.1b part 3), as the buyer's own session: what they could use,
@@ -60,6 +63,62 @@ export async function readCheckoutCredit(
     ),
     held,
   };
+}
+
+interface CreditSpendDependencies {
+  readonly policy: Pick<OrderingPolicy, 'storeCredit'>;
+  readonly identity: Pick<IdentityFacade, 'creditSpendCheck'>;
+  readonly orders: Pick<OrderRepository, 'creditSpentSince'>;
+  readonly unitOfWork: Pick<UnitOfWork, 'run'>;
+  readonly clock: Pick<Clock, 'now'>;
+}
+
+/** The credit of one account's orders is added up over this long for the Market's limit. */
+const SPENT_WITHIN = Temporal.Duration.from({ hours: 24 });
+
+/**
+ * Whether the buyer may spend `amount` of their credit now (marketing 3.1e): identity answers it
+ * from their session's confirmation and the last change of their sign-in details; ordering only adds
+ * up the credit of the last 24 hours, so that several orders do not pass the Market's limit.
+ * `unavailable` when either could not be read: the caller refuses the credit, never allows it.
+ */
+export async function checkCreditSpend(
+  deps: CreditSpendDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  amount: Money,
+): Promise<CreditSpendCheck | 'unavailable'> {
+  const { market } = context;
+  const rules = deps.policy.storeCredit(market);
+  if (rules === null) return 'unavailable';
+  try {
+    const spent = await deps.unitOfWork.run<bigint, never>(
+      market,
+      async () =>
+        ok(
+          await deps.orders.creditSpentSince(
+            market,
+            accountId,
+            deps.clock.now().subtract(SPENT_WITHIN),
+          ),
+        ),
+      { readOnly: true },
+    );
+    if (spent.ok) {
+      const checked = await deps.identity.creditSpendCheck(context, {
+        aboveLimit: spent.value + amount.amount > rules.confirmAboveMinor,
+      });
+      if (checked.ok) return checked.value;
+    }
+  } catch {
+    // Reported below with every other missing answer.
+  }
+  logger.warn({
+    msg: 'ordering.checkout-credit.spend-check-unavailable',
+    marketId: market.marketId,
+    correlationId: context.correlationId,
+  });
+  return 'unavailable';
 }
 
 /**

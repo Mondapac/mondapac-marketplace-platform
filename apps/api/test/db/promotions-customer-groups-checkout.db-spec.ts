@@ -77,6 +77,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
@@ -366,6 +367,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       audit: NO_AUDIT,
       gateway: new FakeGateway(),
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,

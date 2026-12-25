@@ -177,6 +177,22 @@ export class CheckoutCreditView {
       "Set aside for the customer's orders that are not paid yet; part of no figure above.",
   })
   held!: MoneyView;
+  @ApiProperty({
+    enum: ['needed', 'not-needed'],
+    description:
+      'Whether Pay would ask for a confirmation code before it spends usable. The answer of Pay is ' +
+      'the one that counts.',
+  })
+  confirmation!: 'needed' | 'not-needed';
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'The sign-in details changed lately: Pay refuses store credit until then. Null when it is ' +
+      'not locked.',
+  })
+  lockedUntil!: string | null;
 }
 
 export class CouponRewardView {

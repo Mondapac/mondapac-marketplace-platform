@@ -2203,9 +2203,10 @@ const marketSchema = z
      * it at runtime (`wallet.market_settings`), off by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
      * credit does not cover the whole order, the card pays at least this much, because the payment
-     * provider refuses a smaller charge (AU 50). Absent means off. `enabled: true` is refused at
-     * start-up until the buyer's fresh confirmation (3.1e) and the linked-shop rule
-     * (FE-20261225-wallet-promo-credit-linked-shop) are built.
+     * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
+     * hours needs a recent confirmation of the buyer (AU 20000). Absent means off. `enabled: true`
+     * needs `identity.creditConfirmation` switched on, and is refused at start-up until the
+     * linked-shop rule (FE-20261225-wallet-promo-credit-linked-shop) is built.
      */
     wallet: z
       .strictObject({
@@ -2219,9 +2220,10 @@ const marketSchema = z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
               message:
-                'Store credit at checkout cannot be switched on before the buyer confirmation and the linked-shop rule are built',
+                'Store credit at checkout cannot be switched on before the linked-shop rule is built',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
           })
           .optional(),
       })
@@ -2725,6 +2727,19 @@ const marketSchema = z
           path: ['shipping', 'postcodeRegions', region],
         });
       }
+    }
+  })
+  .superRefine((market, context) => {
+    // Every payment with store credit asks identity first: without its rules none could go on.
+    if (
+      market.wallet?.spendAtCheckout?.enabled === true &&
+      market.identity.creditConfirmation?.enabled !== true
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'wallet.spendAtCheckout needs identity.creditConfirmation switched on',
+        path: ['wallet', 'spendAtCheckout', 'enabled'],
+      });
     }
   })
   .superRefine((market, context) => {
