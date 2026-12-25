@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { heldKeys } from '../../../platform/list-query';
 import {
   APOLOGY_DECLINE_REASONS,
@@ -19,6 +19,7 @@ import {
   ApologyRequested,
   auditCode,
 } from '../domain/audit';
+import { perUseOf } from '../domain/gift-coupon';
 import { instantOf, type PromotionRecord } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import {
@@ -39,7 +40,8 @@ import { locked, spendPlatformFundingProof } from './shared';
 
 // Apology coupons (marketing phase 1, PR 1.4; plan R9): an admin gives the customer of a paid order
 // a fixed amount off a later one. The Market sets what one order may be given in all, whoever gives
-// it, and what one admin may give in a calendar month of the Market's zone. Within both the coupon
+// it, and what one admin may give in a calendar month of the Market's zone, the gift coupons
+// (gift-coupon-flow.ts) in the same sum. Within both the coupon
 // is given at once; above either one the apology waits, with no coupon, for a second admin.
 //
 // The limits hold under a lock: the unit locks the admin's month and the order before it counts, so
@@ -146,6 +148,7 @@ const termsOf = (
   issueKey: `apology:${apology.id}`,
   maxUses: 1,
   amountMinor: apology.amountMinor,
+  capMinor: null,
   endsAt: apology.endsAt,
 });
 
@@ -166,8 +169,21 @@ const auditOf = (
 const isPlatformPaid = (promotion: PromotionRecord): boolean =>
   promotion.funding === 'PLATFORM' && promotion.ownerSellerId === null;
 
+/** What one admin gave in the month, apologies and gifts together. Inside the caller's unit. */
+export async function usedByAdminInMonth(
+  deps: Pick<PromotionsDependencies, 'apologies' | 'gifts'>,
+  market: MarketContext,
+  adminId: Id<'Account'>,
+  localMonth: string,
+): Promise<bigint> {
+  return (
+    (await deps.apologies.usedInMonth(market, adminId, localMonth)) +
+    (await deps.gifts.usedInMonth(market, adminId, localMonth))
+  );
+}
+
 /** The customer is active and not the admin who acts. */
-async function customerRefusal(
+export async function customerRefusal(
   deps: PromotionsDependencies,
   context: CallContext,
   customerAccountId: Id<'Account'>,
@@ -268,7 +284,7 @@ export async function giveApology(
     const overLimit = overLimitOf({
       amount: wish.amountMinor,
       usedOnOrder: await deps.apologies.usedOnOrder(market, wish.orderId),
-      usedInMonth: await deps.apologies.usedInMonth(market, adminId, localMonth),
+      usedInMonth: await usedByAdminInMonth(deps, market, adminId, localMonth),
       limits,
     });
     const base = {
@@ -508,6 +524,8 @@ export interface CouponPromotionOption {
   readonly id: Id<'Promotion'>;
   readonly name: string;
   readonly reward: PromotionRecord['reward'];
+  /** The most one use of its coupon can take off; null when nothing bounds it. */
+  readonly perUseMinor: bigint | null;
   readonly currency: string;
   readonly endsAt: Temporal.Instant | null;
   readonly testMode: boolean;
@@ -543,30 +561,16 @@ export async function optionsOf(
       // The newest first; the read has them oldest first.
       .slice(-OPTIONS_MAX)
       .reverse()
-      .map(({ id, name, reward, currency, endsAt, testMode }) => ({
-        id,
-        name,
-        reward,
-        currency,
-        endsAt,
-        testMode,
+      .map((one) => ({
+        id: one.id,
+        name: one.name,
+        reward: one.reward,
+        perUseMinor: perUseOf(one),
+        currency: one.currency,
+        endsAt: one.endsAt,
+        testMode: one.testMode,
       })),
   };
-}
-
-/** What the "Give a coupon" form offers. */
-export async function viewCouponOptions(
-  deps: PromotionsDependencies,
-  context: CallContext,
-): Promise<Result<CouponOptions, PromotionsFailure>> {
-  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
-  const switched = await activeSettings(deps, context);
-  if (!switched.ok) return switched;
-  return deps.unitOfWork.run<CouponOptions, PromotionsFailure>(
-    context.market,
-    async () => ok(await optionsOf(deps, context, switched.value, () => true)),
-    { readOnly: true },
-  );
 }
 
 export interface ApologyOptions extends CouponOptions {
@@ -598,7 +602,7 @@ export async function viewApologyOptions(
       return ok({
         ...options,
         limits,
-        usedInMonthMinor: await deps.apologies.usedInMonth(context.market, adminId, month),
+        usedInMonthMinor: await usedByAdminInMonth(deps, context.market, adminId, month),
       });
     },
     { readOnly: true },

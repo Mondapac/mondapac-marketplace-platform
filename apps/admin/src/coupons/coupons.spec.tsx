@@ -18,11 +18,15 @@ import { BulkCancelDialog } from './cancel-coupon.tsx';
 import { CouponsView, type CouponGates } from './coupons-view.tsx';
 import { CustomerCouponsCard } from './customer-coupons-card.tsx';
 import {
+  APOLOGY_APPROVE,
   APOLOGY_GIVE,
+  approvesOf,
+  GIFT_APPROVE,
   givesOf,
   type Coupon,
   type CouponRow,
   type PendingApology,
+  type PendingGift,
 } from './types.ts';
 
 /** The orders list as the API names it: its rows are `orders`, not `items`. */
@@ -95,7 +99,6 @@ const ROWS = [
 ];
 const PENDING: PendingApology = {
   id: id('e1'),
-  status: 'PENDING',
   overLimit: 'ORDER',
   customerAccountId: CUSTOMER,
   orderId: ORDER,
@@ -108,6 +111,19 @@ const PENDING: PendingApology = {
   requestedByName: 'Maryam',
   isOwnRequest: false,
 };
+const PENDING_GIFT: PendingGift = {
+  id: id('e5'),
+  overLimit: 'CUSTOMER',
+  customerAccountId: CUSTOMER,
+  valueMinor: '6000',
+  maxUses: 3,
+  currency: 'AUD',
+  note: 'Prize of the spring draw',
+  requestedAt: '2026-12-24T00:00:00Z',
+  promotionName: 'Welcome back',
+  requestedByName: 'Maryam',
+  isOwnRequest: false,
+};
 const OPTIONS = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
@@ -117,11 +133,19 @@ const OPTIONS = {
       id: id('91'),
       name: 'Sorry',
       reward: { kind: 'FIXED', bps: null, amountMinor: '3000' },
+      perUseMinor: '3000',
       currency: 'AUD',
       endsAt: ENDS,
       testMode: false,
     },
   ],
+};
+/** Roomy, for the tests that are not about the limits of a gift. */
+const GIFTS = {
+  ...OPTIONS,
+  perCustomerMonthlyMinor: '100000',
+  monthlyMinor: '200000',
+  usedInMonthMinor: '0',
 };
 const LIMITS = {
   ...OPTIONS,
@@ -140,8 +164,9 @@ const reply = {
   rows: ROWS as readonly CouponRow[],
   coupons: [] as readonly Coupon[],
   pending: [] as readonly PendingApology[],
+  pendingGifts: [] as readonly PendingGift[],
   testModeOnly: false,
-  options: OPTIONS as object,
+  options: GIFTS as object,
   limits: LIMITS as object,
   command: (() => ok({})) as (path: string, body: unknown) => Answer,
 };
@@ -159,7 +184,7 @@ const wrap = (node: React.ReactNode) =>
 const GATES: CouponGates = {
   manager: true,
   gives: ['gift', 'apology'],
-  approver: true,
+  approves: ['gift', 'apology'],
   customers: true,
   orders: true,
 };
@@ -211,8 +236,9 @@ beforeEach(() => {
     rows: ROWS,
     coupons: [],
     pending: [],
+    pendingGifts: [],
     testModeOnly: false,
-    options: OPTIONS,
+    options: GIFTS,
     limits: LIMITS,
     command: () => ok({}),
   });
@@ -231,7 +257,8 @@ beforeEach(() => {
       if (path.endsWith('coupon-options')) return ok(reply.options);
       if (path.endsWith('apology-coupons/options')) return ok(reply.limits);
       if (path.endsWith('/pending')) {
-        return ok({ items: reply.pending, total: reply.pending.length });
+        const items = path.includes('gift') ? reply.pendingGifts : reply.pending;
+        return ok({ items, total: items.length });
       }
       if (path.startsWith('ordering/')) {
         return ok({
@@ -303,8 +330,8 @@ describe('the Coupons list', () => {
     ).toBe(`/customers/${CUSTOMER}`);
   });
 
-  it('shows a viewer no cost, no command, no button and never asks for the waiting apologies', async () => {
-    page({ manager: false, gives: [], approver: false, customers: false, orders: false });
+  it('shows a viewer no cost, no command, no button and never asks for the coupons that wait', async () => {
+    page({ manager: false, gives: [], approves: [], customers: false, orders: false });
     expect(await screen.findByText('Family card')).toBeTruthy();
     const heads = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     expect(heads).not.toContain('Cost so far');
@@ -499,6 +526,45 @@ describe('giving a coupon', () => {
     ]);
   });
 
+  it('says beforehand that a gift above a limit needs a second admin, and asks what it is for', async () => {
+    reply.options = {
+      ...GIFTS,
+      perCustomerMonthlyMinor: '4000',
+      monthlyMinor: '20000',
+      usedInMonthMinor: '18000',
+    };
+    reply.command = () => ok({ status: 'PENDING', coupon: null });
+    card(['gift']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Give a coupon' }));
+    await pick(/^Promotion/, /Sorry/);
+    // The whole amount of the promotion, for one order.
+    expect(await screen.findByText(/^Above your limit for this month/)).toBeTruthy();
+    expect(screen.getByText(/^It can cost up to \$30\.00\./)).toBeTruthy();
+    type(/^A smaller amount/, '20');
+    expect(await screen.findByText(/^The customer gets the coupon at once/)).toBeTruthy();
+    // Every order counts.
+    type(/^Number of orders/, '3');
+    expect(await screen.findByText(/^Above the monthly limit for one customer/)).toBeTruthy();
+    expect(screen.getByText(/^It can cost up to \$60\.00\./)).toBeTruthy();
+    await submit('Give coupon');
+    expect(await screen.findByText(/^Say what it is for\./)).toBeTruthy();
+    expect(commands()).toHaveLength(0);
+    type(/^Note/, ' Prize ');
+    await submit('Give coupon');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(commands()[0]?.[2]).toMatchObject({ amountMinor: '2000', maxUses: 3, note: 'Prize' });
+  });
+
+  it('asks for the note when only the API knows that the gift is above a limit', async () => {
+    reply.command = () =>
+      no(400, 'validation.failed', { fields: [{ path: 'note', code: 'required' }] });
+    card(['gift']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Give a coupon' }));
+    await pick(/^Promotion/, /Sorry/);
+    await submit('Give coupon');
+    expect(await screen.findByText(/^Say what it is for\./)).toBeTruthy();
+  });
+
   it.each([
     [
       'promotions.tax-ruling-pending',
@@ -530,7 +596,7 @@ describe('giving a coupon', () => {
   });
 
   it('says what is missing when no promotion can give a coupon', async () => {
-    reply.options = { ...OPTIONS, testModeOnly: true, promotions: [] };
+    reply.options = { ...GIFTS, testModeOnly: true, promotions: [] };
     card(['gift']);
     fireEvent.click(await screen.findByRole('button', { name: 'Give a coupon' }));
     expect(await screen.findByText(/under New coupons, in test mode/)).toBeTruthy();
@@ -543,6 +609,8 @@ describe('giving a coupon', () => {
     expect(givesOf(new Set(['promotions.promotion.manage']))).toEqual(['gift']);
     expect(givesOf(new Set([APOLOGY_GIVE]))).toEqual([]);
     expect(givesOf(new Set([APOLOGY_GIVE, 'ordering.order.view']))).toEqual(['apology']);
+    expect(approvesOf(new Set([GIFT_APPROVE]))).toEqual(['gift']);
+    expect(approvesOf(new Set([APOLOGY_APPROVE]))).toEqual(['apology']);
   });
 });
 
@@ -593,6 +661,48 @@ describe('apologies that wait for a second admin', () => {
     const before = reads('pending').length;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(reads('pending').length).toBeGreaterThan(before));
+  });
+});
+
+describe('gifts that wait for a second admin', () => {
+  it('shows what each is worth, for whom and why, and declines one with a reason', async () => {
+    reply.pendingGifts = [
+      PENDING_GIFT,
+      { ...PENDING_GIFT, id: id('e6'), customerAccountId: null, isOwnRequest: true },
+    ];
+    page({ approves: ['gift'] });
+    expect(
+      await screen.findByRole('heading', { name: '2 gift coupons wait for a second admin' }),
+    ).toBeTruthy();
+    expect(reads('pending')).toEqual(['promotions/admin/gift-coupons/pending']);
+    expect(screen.getAllByText('Prize of the spring draw')).toHaveLength(2);
+    expect(screen.getAllByText('3 orders')).toHaveLength(2);
+    expect(screen.getAllByText('Monthly limit for one customer')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Customer' }).getAttribute('href')).toBe(
+      `/customers/${CUSTOMER}`,
+    );
+    expect(screen.getByText('One customer')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Decline $60.00 from Welcome back, asked by Maryam' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Decline a gift coupon of up to $60.00?',
+    });
+    expect(dialog.textContent).toContain('From the promotion Welcome back, for 3 orders');
+    fireEvent.change(within(dialog).getByLabelText('Why are you declining?'), {
+      target: { value: 'WRONG_CUSTOMER' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Decline' }));
+    await waitFor(() =>
+      expect(commands()).toEqual([
+        [
+          'POST',
+          `promotions/admin/gift-coupons/${id('e5')}/decline`,
+          { reason: 'WRONG_CUSTOMER' },
+          'csrf-1',
+        ],
+      ]),
+    );
   });
 });
 

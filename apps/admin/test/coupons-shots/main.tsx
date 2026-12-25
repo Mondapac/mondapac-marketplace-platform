@@ -4,7 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { CouponsView } from '../../src/coupons/coupons-view.tsx';
 import { CustomerCouponsCard } from '../../src/coupons/customer-coupons-card.tsx';
-import type { Coupon, CouponRow, PendingApology } from '../../src/coupons/types.ts';
+import type { Coupon, CouponRow, PendingApology, PendingGift } from '../../src/coupons/types.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'list';
 const viewer = scenario === 'viewer';
@@ -79,7 +79,6 @@ const ROWS: readonly CouponRow[] = [
 const PENDING: readonly PendingApology[] = [
   {
     id: id(801),
-    status: 'PENDING',
     overLimit: 'ORDER',
     customerAccountId: id(700),
     orderId: id(901),
@@ -94,7 +93,6 @@ const PENDING: readonly PendingApology[] = [
   },
   {
     id: id(802),
-    status: 'PENDING',
     overLimit: 'MONTH',
     customerAccountId: id(701),
     orderId: id(902),
@@ -106,6 +104,21 @@ const PENDING: readonly PendingApology[] = [
     promotionName: 'Sorry from Mondapac',
     requestedByName: 'You',
     isOwnRequest: true,
+  },
+];
+const PENDING_GIFTS: readonly PendingGift[] = [
+  {
+    id: id(811),
+    overLimit: 'CUSTOMER',
+    customerAccountId: id(700),
+    valueMinor: '3000',
+    maxUses: 3,
+    currency: 'AUD',
+    note: 'Winner of the spring draw on Instagram.',
+    requestedAt: '2026-10-28T03:00:00Z',
+    promotionName: 'Welcome back',
+    requestedByName: 'Maryam Hosseini',
+    isOwnRequest: false,
   },
 ];
 const coupon = (n: number, patch: Partial<Coupon>): Coupon => ({
@@ -133,6 +146,7 @@ const OPTIONS = {
       id: id(104),
       name: 'Sorry from Mondapac',
       reward: fixed('5000'),
+      perUseMinor: '5000',
       currency: 'AUD',
       endsAt: '2030-11-30T13:59:00Z',
       testMode: ruling,
@@ -157,7 +171,16 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     items: scenario === 'list' ? PENDING : [],
     total: scenario === 'list' ? PENDING.length : 0,
   },
-  'promotions/admin/coupon-options': OPTIONS,
+  'promotions/admin/gift-coupons/pending': {
+    items: scenario === 'list' ? PENDING_GIFTS : [],
+    total: scenario === 'list' ? PENDING_GIFTS.length : 0,
+  },
+  'promotions/admin/coupon-options': {
+    ...OPTIONS,
+    perCustomerMonthlyMinor: '2000',
+    monthlyMinor: '20000',
+    usedInMonthMinor: '6500',
+  },
   'promotions/admin/apology-coupons/options': {
     ...OPTIONS,
     perOrderMinor: '2000',
@@ -183,7 +206,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     ],
   },
   'ordering/admin/orders': {
-    items: [
+    orders: [
       {
         orderId: id(901),
         reference: 'MP-7K3D-9QXA',
@@ -223,7 +246,7 @@ createRoot(document.getElementById('root')!).render(
           gates={{
             manager: !viewer,
             gives: viewer ? [] : ['gift', 'apology'],
-            approver: !viewer,
+            approves: viewer ? [] : ['gift', 'apology'],
             customers: !viewer,
             orders: !viewer,
           }}

@@ -1,6 +1,6 @@
 // What the panel reads of the coupon routes (apps/api promotions, marketing plan PR 1.4): the
 // Coupons super list with its counts, the two forms that give a coupon, one customer's coupons and
-// the apologies that wait for a second admin. Amounts are digit strings of minor units with their own
+// the gifts and apologies that wait for a second admin. Amounts are digit strings of minor units with their own
 // currency; instants are ISO strings.
 import { PROMOTIONS_MANAGE, type Reward } from '../promotions/types.ts';
 
@@ -9,11 +9,20 @@ export const APOLOGY_GIVE = 'promotions.apology-coupon.give';
 /** Approves or declines another admin's apology above a limit (protected). */
 export const APOLOGY_APPROVE = 'promotions.apology-coupon.approve';
 
+/** Approves or declines another admin's gift above a limit (protected). */
+export const GIFT_APPROVE = 'promotions.gift-coupon.approve';
+
 export type GiveKind = 'gift' | 'apology';
 /** What an admin may give to a customer; an apology also reads that customer's orders. */
 export const givesOf = (keys: { has(key: string): boolean }): readonly GiveKind[] => [
   ...(keys.has(PROMOTIONS_MANAGE) ? (['gift'] as const) : []),
   ...(keys.has(APOLOGY_GIVE) && keys.has('ordering.order.view') ? (['apology'] as const) : []),
+];
+
+/** The coupons above a limit that an admin may decide on. */
+export const approvesOf = (keys: { has(key: string): boolean }): readonly GiveKind[] => [
+  ...(keys.has(GIFT_APPROVE) ? (['gift'] as const) : []),
+  ...(keys.has(APOLOGY_APPROVE) ? (['apology'] as const) : []),
 ];
 
 export const COUPONS_HREF = '/coupons';
@@ -90,14 +99,12 @@ export const APOLOGY_REASONS = [
   'OTHER',
 ] as const;
 export type ApologyReason = (typeof APOLOGY_REASONS)[number];
-export const DECLINE_REASONS = [
-  'NOT_JUSTIFIED',
-  'AMOUNT_TOO_HIGH',
-  'DUPLICATE',
-  'WRONG_ORDER',
-  'OTHER',
-] as const;
-export const APOLOGY_NOTE_MAX = 500;
+/** Why a second admin declines each kind. */
+export const DECLINE_REASONS = {
+  apology: ['NOT_JUSTIFIED', 'AMOUNT_TOO_HIGH', 'DUPLICATE', 'WRONG_ORDER', 'OTHER'],
+  gift: ['NOT_JUSTIFIED', 'AMOUNT_TOO_HIGH', 'DUPLICATE', 'WRONG_CUSTOMER', 'OTHER'],
+} as const satisfies Record<GiveKind, readonly string[]>;
+export const COUPON_NOTE_MAX = 500;
 export const COUPON_USES_MAX = 1000;
 
 /** A promotion a coupon can come from. */
@@ -105,6 +112,8 @@ export interface CouponPromotion {
   readonly id: string;
   readonly name: string;
   readonly reward: Reward;
+  /** The most one use can take off; null when nothing bounds it. */
+  readonly perUseMinor: string | null;
   readonly currency: string;
   readonly endsAt: string | null;
   readonly testMode: boolean;
@@ -115,11 +124,18 @@ export interface CouponOptions {
   readonly testModeOnly: boolean;
   readonly promotions: readonly CouponPromotion[];
 }
-export interface ApologyOptions extends CouponOptions {
-  /** What one order may be given in all, and one admin in a calendar month. */
-  readonly perOrderMinor: string;
+/** What an admin may give in a calendar month, gifts and apologies together, and has given. */
+interface OwnMonth extends CouponOptions {
   readonly monthlyMinor: string;
   readonly usedInMonthMinor: string;
+}
+export interface GiftOptions extends OwnMonth {
+  /** What one customer may be given in a calendar month, whoever gives it. */
+  readonly perCustomerMonthlyMinor: string;
+}
+export interface ApologyOptions extends OwnMonth {
+  /** What one order may be given in all. */
+  readonly perOrderMinor: string;
 }
 
 /** One coupon of a customer (GET promotions/admin/customers/:id/coupons). */
@@ -139,29 +155,32 @@ export interface Coupon {
   readonly grantedAt: string;
 }
 
-export interface Apology {
+/** A gift or an apology that waits for a second admin. */
+interface Waiting {
   readonly id: string;
-  readonly status: 'GIVEN' | 'PENDING' | 'APPROVED' | 'DECLINED' | 'CLOSED';
-  /** The limit it passed. */
-  readonly overLimit: 'ORDER' | 'MONTH' | null;
   /** Null for an admin who may not see customers. */
   readonly customerAccountId: string | null;
-  readonly orderId: string;
-  readonly amountMinor: string;
   readonly currency: string;
-  readonly reason: ApologyReason;
   readonly note: string | null;
   readonly requestedAt: string;
-}
-export interface PendingApology extends Apology {
   readonly promotionName: string | null;
   readonly requestedByName: string | null;
   readonly isOwnRequest: boolean;
 }
-export interface PendingApologies {
-  readonly items: readonly PendingApology[];
-  readonly total: number;
+export interface PendingApology extends Waiting {
+  /** The limit it passed. */
+  readonly overLimit: 'ORDER' | 'MONTH' | null;
+  readonly orderId: string;
+  readonly amountMinor: string;
+  readonly reason: ApologyReason;
 }
+export interface PendingGift extends Waiting {
+  readonly overLimit: 'CUSTOMER' | 'MONTH' | null;
+  /** The most it can cost: every use at its full value. */
+  readonly valueMinor: string;
+  readonly maxUses: number;
+}
+export type PendingCoupon = PendingGift | PendingApology;
 
 /** What the cancel dialog needs to know of a personal coupon. */
 export interface CouponTarget {

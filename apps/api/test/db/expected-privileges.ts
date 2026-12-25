@@ -1165,6 +1165,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'status',
       ],
     },
+    // The gift coupons of the admins: the same life as an apology.
+    'promotions.promotion_gift_coupons': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
     'promotions.promotion_apology_locks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['locked_at'],

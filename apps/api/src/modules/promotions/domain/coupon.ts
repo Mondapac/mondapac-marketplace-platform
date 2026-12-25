@@ -26,6 +26,8 @@ export interface CouponRecord {
   readonly issueKey: string;
   /** Takes this much off instead of the promotion's fixed amount. */
   readonly amountMinor: bigint | null;
+  /** The most one use takes off, whatever its promotion becomes; null for the promotion's cap alone. */
+  readonly capMinor: bigint | null;
   readonly testMode: boolean;
   readonly endsAt: Temporal.Instant | null;
   readonly grantedAt: Temporal.Instant;
@@ -97,11 +99,25 @@ export function couponIdOf(code: string): Id<'Coupon'> | null {
  */
 export const couponCodeText = (id: Id<'Coupon'>): string => `coupon-grant|${id}`;
 
-/** The promotion as this coupon gives it: with the coupon's own amount, when it has one. */
-export const withCouponAmount = (
+/**
+ * The promotion as this coupon gives it: with the coupon's own amount, when it has one, and never
+ * more than the coupon's own cap, also after the promotion was edited.
+ */
+export function withCouponAmount(
   promotion: PromotionRecord,
-  amountMinor: bigint | null,
-): PromotionRecord =>
-  amountMinor === null
+  own: Pick<CouponRecord, 'amountMinor' | 'capMinor'>,
+): PromotionRecord {
+  if (own.amountMinor !== null) {
+    return { ...promotion, reward: { kind: 'FIXED', amount: own.amountMinor } };
+  }
+  const cap = own.capMinor;
+  if (cap === null) return promotion;
+  if (promotion.reward.kind === 'FIXED') {
+    return promotion.reward.amount <= cap
+      ? promotion
+      : { ...promotion, reward: { kind: 'FIXED', amount: cap } };
+  }
+  return promotion.capMinor !== null && promotion.capMinor <= cap
     ? promotion
-    : { ...promotion, reward: { kind: 'FIXED', amount: amountMinor } };
+    : { ...promotion, capMinor: cap };
+}
