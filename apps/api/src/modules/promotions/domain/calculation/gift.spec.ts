@@ -385,6 +385,35 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
       expect(offers({ lines, promotions: [nine, gift()] })).toHaveLength(1);
     });
 
+    it('does not call a gift free that makes another discount smaller', () => {
+      const lines = [RICE];
+      const first = promo({
+        id: 'first',
+        type: 'FIRST_ORDER',
+        layer: 'PLATFORM_CART',
+        platformShareBps: 10000,
+        sellerId: null,
+        firstOrderOnly: true,
+        reward: { kind: 'FIXED', amount: 1000n },
+      });
+      // The commission pays for the gift and only a part of the first-order discount.
+      const both = { lines, promotions: [platformGift(), first], isFirstOrder: true };
+      expect(offers({ ...both, orderCommission: 1200n })).toEqual([]);
+      expect(offers({ ...both, orderCommission: 2000n })).toHaveLength(1);
+
+      // The line cap of 60 % leaves less room for the half-price offer.
+      const half = promo({
+        id: 'half',
+        layer: 'PLATFORM_CART',
+        sellerId: null,
+        reward: { kind: 'PERCENT', bps: 5000 },
+      });
+      const dear = gift({ reward: { kind: 'FIXED', amount: 3000n } }, { maxUnitPrice: 3000n });
+      const rules = { lineDiscountCapBps: 6000 };
+      expect(offers({ lines, promotions: [dear, half], rules })).toEqual([]);
+      expect(offers({ lines, promotions: [dear], rules })).toHaveLength(1);
+    });
+
     it('does not call a gift free that a buy X get Y would take into its pool', () => {
       const pool = promo({
         id: 'pool',

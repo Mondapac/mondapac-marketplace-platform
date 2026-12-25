@@ -29,17 +29,18 @@ export async function giftsOnSale(
   context: CallContext,
   offers: readonly CalculatedGift[],
 ): Promise<readonly CalculatedGift[]> {
-  const kept = await Promise.all(
-    offers.map(async (offer) => {
-      if (offer.state === 'given') return true;
-      const productId = offer.productId as Id<'Product'>;
-      const sold = await deps.sellerCatalogue.sellsProducts(
-        context,
-        offer.sellerId as Id<'Seller'>,
-        [productId],
-      );
-      return sold?.has(productId) === true;
-    }),
-  );
-  return offers.filter((_, index) => kept[index]);
+  const kept: CalculatedGift[] = [];
+  // One store after the other: a quote must not take many connections at once.
+  for (const offer of offers) {
+    const productId = offer.productId as Id<'Product'>;
+    const sold =
+      offer.state === 'given' ||
+      (
+        await deps.sellerCatalogue.sellsProducts(context, offer.sellerId as Id<'Seller'>, [
+          productId,
+        ])
+      )?.has(productId) === true;
+    if (sold) kept.push(offer);
+  }
+  return kept;
 }

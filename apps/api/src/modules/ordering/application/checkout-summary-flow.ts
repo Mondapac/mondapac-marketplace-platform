@@ -236,6 +236,7 @@ export async function summariseCheckout(
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
     keepsRefusedCode: true,
+    giftHints: true,
     goodsOnly,
     precheck(_total, seen) {
       priced = seen;

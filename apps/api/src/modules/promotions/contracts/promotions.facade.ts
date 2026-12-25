@@ -151,6 +151,11 @@ export interface QuoteRequest {
   readonly testMode: boolean;
   /** The commission of the order: the platform's share of its discounts is capped by it. */
   readonly orderCommission: Money;
+  /**
+   * Also answer the gifts with purchase ({@link CartQuote.giftOffers}): more reads and a few more
+   * calculations, so only a page that shows them asks. Absent is no: the list is then empty.
+   */
+  readonly giftHints?: boolean;
 }
 
 /** The calculation, and whether promotions were on (off: no discount was looked for). */

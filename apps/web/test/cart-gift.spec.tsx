@@ -81,7 +81,7 @@ describe('the gift of a store in the cart', () => {
   it('is earned: a link opens its product page at this store', () => {
     const store = cartWith([gift({ state: 'earned', units: 2 })]);
     expect(store.getByText('You can have 2 × Medjool dates 500 g for free')).toBeTruthy();
-    expect(store.getByText('Free up to a price of A$12.00 each.')).toBeTruthy();
+    expect(store.getByText('Free only if each one costs A$12.00 or less.')).toBeTruthy();
     const link = store.getByRole('link', { name: 'View and add the gift' });
     expect(link.getAttribute('href')).toBe(`/p/medjool-dates-500-g-${DATES}?s=${KEDRON}`);
   });

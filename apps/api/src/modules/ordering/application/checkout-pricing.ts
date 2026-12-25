@@ -69,6 +69,8 @@ export interface PricingInput {
   readonly code: string | null;
   /** From ordering's own history only: the account has no paid order in the Market. */
   readonly isFirstOrder: boolean;
+  /** Whether to ask what the buyer is told about gifts; absent is no. */
+  readonly giftHints?: boolean;
 }
 
 /** The discounts of the order, as quoted, and the request they were quoted with. */
@@ -201,7 +203,10 @@ export async function quoteDiscounts(
       testMode: false,
       orderCommission: money(commission, plan.currency),
     };
-    const quoted = await deps.promotions.quote(context, request);
+    const quoted = await deps.promotions.quote(
+      context,
+      input.giftHints === true ? { ...request, giftHints: true } : request,
+    );
     if (!quoted.ok) {
       return err(
         quoted.error.code === 'access.denied'

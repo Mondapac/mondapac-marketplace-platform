@@ -189,6 +189,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
         customerAccountId: CUSTOMER,
         testMode: false,
         orderCommission: money(100_000n, currency),
+        giftHints: true,
         ...extra,
       },
       false,
@@ -382,6 +383,15 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
         catalogue.sells = sells;
         expect((await ask({ code: null, lines })).giftOffers).toEqual([]);
       }
+    });
+
+    it('tells gifts only when asked, and never fails a cart over them', async () => {
+      await gift();
+      const lines = [line(1, 5000n)];
+      expect((await ask({ code: null, lines, giftHints: false })).giftOffers).toEqual([]);
+      const catalogue = deps.sellerCatalogue as FakeSellerCatalogue;
+      catalogue.sellsProducts = () => Promise.reject(new Error('catalog unreachable'));
+      expect((await ask({ code: null, lines })).giftOffers).toEqual([]);
     });
 
     it('sees the offers that only the gift itself would meet', async () => {

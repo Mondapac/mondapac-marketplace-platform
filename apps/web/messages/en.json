@@ -1562,7 +1562,7 @@
     "gift-add": "View and add the gift",
     "gift-spend-more": "{units, plural, one {Add {amount} from this seller to get {name} free} other {Add {amount} from this seller to get # × {name} free}}",
     "gift-spend-more-selected": "{units, plural, one {Add {amount} of selected products from this seller to get {name} free} other {Add {amount} of selected products from this seller to get # × {name} free}}",
-    "gift-price-note": "{units, plural, one {Free up to a price of {amount}.} other {Free up to a price of {amount} each.}}",
+    "gift-price-note": "{units, plural, one {Free only if it costs {amount} or less.} other {Free only if each one costs {amount} or less.}}",
     "shop-more": "Shop more",
     "shop-more-from": "Shop more from {seller}",
     "add-amount": "Add {amount}",

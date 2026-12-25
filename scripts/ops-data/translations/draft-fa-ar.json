@@ -1824,8 +1824,8 @@
       ],
       [
         "cart.gift-price-note",
-        "c3d67a25493c",
-        "{units, plural, one {تا قیمت {amount} رایگان است.} other {هر عدد تا قیمت {amount} رایگان است.}}"
+        "8e744590a995",
+        "{units, plural, one {فقط اگر قیمت آن {amount} یا کمتر باشد رایگان است.} other {فقط اگر قیمت هر عدد {amount} یا کمتر باشد رایگان است.}}"
       ],
       [
         "cart.gift-spend-more-selected",
@@ -5796,8 +5796,8 @@
       ],
       [
         "cart.gift-price-note",
-        "c3d67a25493c",
-        "{units, plural, one {مجانًا حتى سعر {amount}.} two {كل واحدة مجانًا حتى سعر {amount}.} few {كل واحدة مجانًا حتى سعر {amount}.} many {كل واحدة مجانًا حتى سعر {amount}.} other {كل واحدة مجانًا حتى سعر {amount}.}}"
+        "8e744590a995",
+        "{units, plural, one {الهدية مجانية فقط إذا كان سعرها {amount} أو أقل.} two {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} few {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} many {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} other {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.}}"
       ],
       [
         "cart.gift-spend-more-selected",

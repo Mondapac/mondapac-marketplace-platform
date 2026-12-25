@@ -807,13 +807,20 @@ export async function quote(
       codePromotionId,
       new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
     ),
-    giftOffers: await giftHints(deps, context, request, settings, now, !strict, priced.value, {
-      loaded: cart,
-      sold,
-      customer,
-      goods,
-      code,
-    }),
+    giftOffers:
+      request.giftHints !== true
+        ? []
+        : await giftHints(deps, context, request, settings, now, !strict, priced.value, {
+            loaded: cart,
+            sold,
+            customer,
+            goods,
+            code,
+          }).catch((error: unknown) => {
+            // A hint helps the buyer; it never fails a cart that is priced.
+            logger.warn({ msg: 'promotions.quote.gift-hints-failed', err: error });
+            return [];
+          }),
   });
 }
 

@@ -13,7 +13,7 @@ import type {
 // earned and only has to be added, and how much more to spend for one. "Earned" is never worked out
 // here: the calculation is run again with the gift in the cart at the highest price it may have,
 // and the gift is earned when that run gives every unit that was added and keeps every other
-// discount. Whether it is in stock is not known here.
+// discount, so that the buyer pays no more. Whether it is in stock is not known here.
 
 export type GiftState = 'given' | 'earned' | 'spend-more';
 
@@ -36,12 +36,14 @@ const MAX_GIFTS = 20;
 /** The id of the line that stands for the gift; a cart that uses it itself gets no hint. */
 const EXTRA_LINE = '~gift';
 
+/** The cart as it is priced now. */
+type Priced = Pick<CalculationOutput, 'gifts' | 'applied' | 'totals'>;
 type Calculate = (input: CalculationInput) => Result<CalculationOutput, CalculationError>;
 
 /** At most one gift per store: the one given, else the dearest earned, else the nearest. */
 export function giftOffersOf(
   input: CalculationInput,
-  priced: Pick<CalculationOutput, 'gifts' | 'applied'>,
+  priced: Priced,
   calculate: Calculate,
 ): GiftOffer[] {
   const offers = new Map<string, { offer: GiftOffer; value: bigint }>();
@@ -63,11 +65,10 @@ export function giftOffersOf(
     });
   }
   const sellers = new Set(input.lines.map((line) => line.sellerId));
-  const applied = new Set(priced.applied.map(({ promotionId }) => promotionId));
   for (const { promotion, sellerId } of candidatesOf(input.promotions, sellers)) {
     const known = offers.get(sellerId);
     if (known?.offer.state === 'given') continue;
-    const found = lookAhead(input, promotion, sellerId, applied, calculate);
+    const found = lookAhead(input, promotion, sellerId, priced, calculate);
     if (found !== null && (known === undefined || isBetter(found, known))) {
       offers.set(sellerId, found);
     }
@@ -121,8 +122,7 @@ function lookAhead(
   input: CalculationInput,
   promotion: CalculationPromotion,
   sellerId: string,
-  /** The promotions that take something off the cart as it is. */
-  applied: ReadonlySet<string>,
+  priced: Priced,
   calculate: Calculate,
 ): Found | null {
   const terms = promotion.gift!;
@@ -133,7 +133,7 @@ function lookAhead(
     const gift = output.ok
       ? output.value.gifts.find(({ promotionId }) => promotionId === promotion.id)
       : undefined;
-    return output.ok && gift !== undefined ? { ...gift, applied: output.value.applied } : null;
+    return output.ok && gift !== undefined ? { ...gift, run: output.value } : null;
   };
   const there = input.lines.filter((line) => isGiftUnit(line, terms, sellerId));
   const extra: CartLine = {
@@ -157,9 +157,10 @@ function lookAhead(
       units = added.units;
       continue;
     }
-    // A gift that takes the place of another discount is not free.
-    const kept = new Set(added.applied.map(({ promotionId }) => promotionId));
-    if ([...applied].some((id) => !kept.has(id))) return null;
+    // A gift that takes the place of another discount, or a part of it, is not free.
+    const kept = new Set(added.run.applied.map(({ promotionId }) => promotionId));
+    if (priced.applied.some(({ promotionId }) => !kept.has(promotionId))) return null;
+    if (added.run.totals.payable > priced.totals.payable) return null;
     return { offer: { ...base, state: 'earned', units, remaining: null }, value: added.amount };
   }
   if (promotion.minSpend === null) return null;
