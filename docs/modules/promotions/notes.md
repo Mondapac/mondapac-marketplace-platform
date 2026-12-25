@@ -902,7 +902,12 @@ site page yet.
   customer group can be added by its members only.
 - **What the owner is told.** As for a coupon: the real reason, never `not-usable`. A family card that
   others have used up is `ended`. Refusals while adding: a reason for a public code that ended or that the
-  customer has used up, `not-usable` for all the rest.
+  customer has used up, `own-limit-reached` when an order of their own holds the generated code, and
+  `not-usable` for all the rest.
+- **Checked when added, and again in the cart.** A customer who leaves the group later, or whose code's
+  promotion is outside its hours, keeps the code: the cart then answers `no-saving`. The list leaves out
+  what is paused or outside its hours, but does not ask about the group: a former member still sees
+  `ready`, so the site shows the cart's answer when it is used.
 - **The limit on trying codes** is the cart's own count (`openCodeTry`), so this route gives no second
   allowance.
 - **Account deletion** removes the rows. A tied one stays, with the account id only, so that the code ends

@@ -172,6 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       combinable: true,
       code: null,
       startsAt: T0.subtract(DAY),
+      hours: null,
       endsAt: null,
       testMode: !gstRulingConfirmed,
       specialCampaign: false,
@@ -727,6 +728,27 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect((await mine())[0]?.state).toBe('ended');
       expect(await refusal('FAMILY222', id<'Account'>(0xc4))).toEqual(NOT_USABLE);
       expect(await add('FAMILY222', id<'Account'>(0xc4))).toEqual(REFUSED);
+    });
+
+    it('leaves the list while its promotion is outside its hours, and the cart says it saves nothing', async () => {
+      await generated('ONLYONE22');
+      const own = await added('ONLYONE22');
+      // T0 is a Sunday at 10:00 UTC.
+      const hours = { weekdays: [7], fromMinute: 11 * 60, untilMinute: 12 * 60, timeZone: 'UTC' };
+      await sellers({ hours });
+      expect(await mine()).toEqual([]);
+      expect(await refusal(own.use)).toEqual({ reason: 'no-saving', remaining: null });
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      expect(await mine()).toEqual([own]);
+    });
+
+    it('tells a customer whose own order holds the code so, and counts no wrong try', async () => {
+      const hash = await generated('ONLYONE22');
+      coupons.codes.take(hash, 'order-1', OWNER);
+      expect(await add('ONLYONE22')).toEqual(ok({ coupon: null, refusal: 'own-limit-reached' }));
+      expect(wrongTries()).toBe(0);
+      expect(await add('ONLYONE22', OTHER)).toEqual(REFUSED);
+      expect(wrongTries(OTHER)).toBe(1);
     });
 
     it('adds a code of a group for its members only', async () => {

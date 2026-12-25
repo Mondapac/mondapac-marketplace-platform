@@ -93,6 +93,7 @@ async function addCode(
         code,
         promotion: promotion !== null && CODE_TYPES.includes(promotion.type) ? promotion : null,
         own: await deps.savedCodes.findOwn(market, accountId, code),
+        ownUses: isGenerated ? await deps.batchCodes.accountUses(market, hash, accountId) : 0,
         usage: await deps.promotions.usageOf(market, ids),
         customerUses: await deps.redemptions.customerUses(market, accountId, ids),
       });
@@ -100,7 +101,7 @@ async function addCode(
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'promotions.unavailable' });
-  const { code, promotion, own, usage, customerUses } = read.value;
+  const { code, promotion, own, ownUses, usage, customerUses } = read.value;
   if (promotion === null) return ok(refused('not-usable'));
 
   if (own === null) {
@@ -132,7 +133,10 @@ async function addCode(
         customerAccountId: accountId,
         promotionId: promotion.id,
       });
-      if (outcome === 'taken') return ok(refused('not-usable'));
+      // An order of their own holds the last use: they know the code, so this is no guess.
+      if (outcome === 'taken') {
+        return ok(refused(ownUses > 0 ? 'own-limit-reached' : 'not-usable'));
+      }
     }
     const row = await deps.savedCodes.findOwn(market, accountId, code);
     const coupon = row === null ? null : await shownOf(deps, context, settings, row, now);

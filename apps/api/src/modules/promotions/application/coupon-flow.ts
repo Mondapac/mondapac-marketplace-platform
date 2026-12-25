@@ -25,6 +25,7 @@ import {
   savedCodeStateOf,
   type SavedCodeRecord,
 } from '../domain/saved-code';
+import { isOpenAt } from '../domain/promotion-hours';
 import { adminAccountId, checkoutCustomerOf } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -437,7 +438,7 @@ export async function listMyCoupons(
 /**
  * One customer's coupons and added codes as they see them, newest first, inside the caller's unit.
  * One of a test is never shown, and one that is ready but whose promotion cannot be used now (paused,
- * not started, the tax ruling open) is left out until it can. One whose promotion has spent its
+ * not started, outside its hours, the tax ruling open) is left out until it can. One whose promotion has spent its
  * budget or its uses is `ended`, as the cart says too.
  */
 export async function myCouponsOf(
@@ -505,6 +506,7 @@ export async function myCouponsOf(
     const isUsable =
       promotion.status === 'ACTIVE' &&
       promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
+      isOpenAt(promotion.hours, now) &&
       (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
     if (state === 'ready' && !isUsable) return [];
     return [
