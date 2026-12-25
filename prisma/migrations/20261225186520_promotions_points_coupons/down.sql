@@ -1,7 +1,8 @@
--- Reverses 20261225186510_promotions_points_coupons. It refuses while a coupon or the promotion made for
+-- Reverses 20261225186520_promotions_points_coupons. It refuses while a coupon or the promotion made for
 -- points is stored: the older code would give the coupon without its minimum spend, and a free delivery
 -- as money off the goods. A rollback of the code alone pauses that promotion and leaves this in place.
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 -- Before the look, so that nothing is stored between the look and the change.
 LOCK TABLE "promotions"."promotions", "promotions"."promotion_coupon_grants" IN ACCESS EXCLUSIVE MODE;
@@ -19,6 +20,7 @@ BEGIN
 END $$;
 
 ALTER TABLE "promotions"."promotion_coupon_grants"
+  DROP CONSTRAINT "promotion_coupon_grants_points_check",
   DROP CONSTRAINT "promotion_coupon_grants_free_delivery_check",
   DROP CONSTRAINT "promotion_coupon_grants_min_spend_check",
   DROP COLUMN "free_delivery",

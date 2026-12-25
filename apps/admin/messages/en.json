@@ -37393,7 +37393,7 @@
       },
       "kind-help": {
         "COUPON": "Money off one order.",
-        "FREE_DELIVERY": "No delivery fee on one order.",
+        "FREE_DELIVERY": "The delivery fee of one store in one order.",
         "STORE_CREDIT": "Money in the buyer’s wallet, for any order.",
         "PLAN": "A higher plan for some months. After that the buyer goes back to their own."
       },
@@ -37499,8 +37499,8 @@
       "any-amount": "Any amount",
       "from": "From {amount}",
       "coupon": "{amount} off orders of {least} or more",
-      "delivery": "Free delivery",
-      "delivery-over": "Free delivery on orders of {least} or more",
+      "delivery": "Free delivery from one store",
+      "delivery-over": "Free delivery from one store on orders of {least} or more",
       "credit": "{amount} store credit",
       "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
       "a-reward": "A reward",

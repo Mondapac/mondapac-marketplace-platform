@@ -44,9 +44,7 @@ const minorOrNull = (value: bigint | null): string | null =>
 
 export class RewardBody {
   @ApiProperty({
-    enum: ['PERCENT', 'FIXED', 'FREE_DELIVERY'],
-    description:
-      'FREE_DELIVERY: one delivery charge of the order; only a personal coupon gives it.',
+    enum: ['PERCENT', 'FIXED'],
   })
   kind!: string;
   @ApiProperty({
@@ -218,7 +216,6 @@ class PromotionCommonBody {
       "referrer's. CASHBACK: `reward` is the percent of the goods paid.",
   })
   refereeRewardMinor!: string | null;
-
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }

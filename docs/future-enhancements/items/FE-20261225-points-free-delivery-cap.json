@@ -5,7 +5,7 @@
   "desc": "A free delivery made from points takes one whole delivery charge off, whatever it costs, for a fixed number of points. Give the reward an optional highest amount (kept on the coupon as cap_minor, which its CHECK forbids today) and say it to the buyer before they take the points.",
   "src": "Marketing PR 6.3 B; docs/modules/promotions/notes.md, Coupons made from points",
   "date": "2026-12-25",
-  "trig": "Before loyalty.enabled in a Market where a delivery can cost much more than the points of the reward are worth",
-  "prio": "پایین",
+  "trig": "Before loyalty.enabled is turned on in any Market",
+  "prio": "بالا",
   "status": "موکول"
 }

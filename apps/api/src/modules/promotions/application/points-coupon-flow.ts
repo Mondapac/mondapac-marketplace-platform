@@ -85,18 +85,36 @@ export async function makePointsCoupon(
   if (accountId === null) return err(invalid('accountId', 'value'));
   const { market } = context;
 
-  const before = await deps.unitOfWork.run<CouponRecord | null, PromotionsFailure>(
-    market,
-    async () => ok(await deps.coupons.findByIssueKey(market, 'POINTS', redemptionId)),
-    { readOnly: true },
-  );
+  const find = () =>
+    deps.unitOfWork.run<CouponRecord | null, PromotionsFailure>(
+      market,
+      async () => ok(await deps.coupons.findByIssueKey(market, 'POINTS', redemptionId)),
+      { readOnly: true },
+    );
+  const answerFor = (coupon: CouponRecord) =>
+    coupon.customerAccountId === accountId
+      ? given(deps, context, accountId, coupon.id)
+      : Promise.resolve(err(invalid('accountId', 'mismatch')));
+  const before = await find();
   if (!before.ok) return before;
-  if (before.value !== null) {
-    return before.value.customerAccountId === accountId
-      ? given(deps, context, accountId, before.value.id)
-      : err(invalid('accountId', 'mismatch'));
-  }
+  if (before.value !== null) return answerFor(before.value);
 
+  const answer = await tryToMake(deps, context, input, accountId, redemptionId);
+  if (!answer.ok || answer.value.outcome === 'made') return answer;
+  // An earlier try that was slow may have made it since: then the coupon is the answer, not the refusal.
+  const since = await find();
+  if (!since.ok) return since;
+  return since.value === null ? answer : answerFor(since.value);
+}
+
+async function tryToMake(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: MakePointsCouponInput,
+  accountId: Id<'Account'>,
+  redemptionId: Id<'PointsRedemption'>,
+): Promise<Result<MakePointsCouponAnswer, PromotionsFailure>> {
+  const { market } = context;
   const { gift, days, requestedAt, currency } = input;
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return refuseWhenOff(switched.error);
@@ -194,6 +212,8 @@ async function makeCarrier(
     name: CARRIER_NAME,
     funding: 'PLATFORM',
     startsAt: now.toString(),
+    // The buyer paid for the amount with points, so the order's commission does not cut it.
+    specialCampaign: true,
     // Never given: a coupon has its own. The least there is, should one ever have none.
     reward: { kind: 'FIXED', amountMinor: '1' },
   });

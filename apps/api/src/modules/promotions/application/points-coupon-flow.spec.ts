@@ -39,6 +39,7 @@ import { couponReference } from '../domain/coupon';
 import { summaryOf } from '../domain/redemption';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { generateBatchCodes } from './batch-code-flow';
+import { campaignOffers, stopCampaignOffers } from './campaign-offers-flow';
 import { listMyCoupons } from './coupon-flow';
 import { couponOffers } from './coupon-offers-flow';
 import { giveGiftCoupon } from './gift-coupon-flow';
@@ -329,6 +330,56 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
       reason: 'minimum-spend',
       remaining: 1800n,
     });
+  });
+
+  it('takes the whole amount off, also when the commission of the order is smaller', async () => {
+    const answer = await priced({
+      ...cart(await made()),
+      orderCommission: money(300n, currency),
+    });
+    expect(summaryOf(answer)).toMatchObject({ applied: [{ amount: 1500n, platformShare: 1500n }] });
+  });
+
+  it('answers the coupon, not a refusal, when a slow earlier try made it meanwhile', async () => {
+    const coupon = await made();
+    setting.row = { status: 'disabled' } as unknown as MemoryPromotionsSetting['row'];
+    jest.spyOn(coupons, 'findByIssueKey').mockResolvedValueOnce(null);
+    expect(await made()).toBe(coupon);
+  });
+
+  it('waits for a delivery in a cart that has none yet, and says first what the goods still need', async () => {
+    const ask = async (minSpendMinor: bigint, redemptionId: string) => {
+      const request = {
+        ...cart(await made({ gift: { ...DELIVERY, minSpendMinor }, redemptionId })),
+      };
+      const answer = await priced({ ...request, shipping: [] });
+      const offers = await couponOffers(deps, as('customer', OWNER), OWNER, {
+        ...request,
+        shipping: [],
+      });
+      if (!offers.ok) throw new Error(JSON.stringify(offers.error));
+      const listed = offers.value.find((one) => one.use === request.code);
+      return { chosen: answer.codeRefusal, listed: listed?.outcome };
+    };
+    expect(await ask(0n, id(0x81))).toEqual({
+      chosen: { reason: 'delivery-not-chosen', remaining: null },
+      listed: { usable: false, reason: 'delivery-not-chosen', remaining: null },
+    });
+    expect(await ask(5000n, id(0x82))).toEqual({
+      chosen: { reason: 'minimum-spend', remaining: 600n },
+      listed: { usable: false, reason: 'minimum-spend', remaining: money(600n, currency) },
+    });
+  });
+
+  it('cannot be held or stopped by a marketing campaign', async () => {
+    await made();
+    const promotionIds = [carrier().id];
+    const campaignId = id<'Campaign'>(0xca);
+    const described = await campaignOffers(deps, admin, { promotionIds });
+    expect(described).toMatchObject({ ok: true, value: [{ platformKept: true }] });
+    const stopped = await stopCampaignOffers(deps, system, { promotionIds, campaignId });
+    expect(stopped).toEqual(ok({ stopped: 0 }));
+    expect(carrier().status).toBe('ACTIVE');
   });
 
   it('pays one delivery of the order, and is free again when the order is cancelled', async () => {

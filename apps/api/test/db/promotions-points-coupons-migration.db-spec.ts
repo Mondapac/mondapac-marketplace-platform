@@ -3,11 +3,11 @@ import { Client } from 'pg';
 import { applyMigrationsBefore, migrationSql } from './migration-support';
 import { migrationDatabaseUrl } from './test-database';
 
-// Migration 20261225186510_promotions_points_coupons on rows that exist already: they pass its CHECKs
+// Migration 20261225186520_promotions_points_coupons on rows that exist already: they pass its CHECKs
 // unchanged, its down brings the old shape back, and it does not go down over a coupon made from
 // points, which the older code would give wrongly. The spec has a database of its own.
 
-const MIGRATION = '20261225186510_promotions_points_coupons';
+const MIGRATION = '20261225186520_promotions_points_coupons';
 
 describe('promotions points coupons migration (database integration)', () => {
   const name = `pointscoupons_${randomUUID().replaceAll('-', '').slice(0, 12)}`;

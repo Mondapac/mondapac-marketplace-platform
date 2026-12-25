@@ -9,6 +9,8 @@ import { Client } from 'pg';
 import type { PromotionsPolicy } from '../../src/modules/promotions/application/ports/promotions-policy';
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { MakePointsCoupon } from '../../src/modules/promotions/application/use-cases/make-points-coupon.use-case';
+import { PausePromotion } from '../../src/modules/promotions/application/use-cases/pause-promotion.use-case';
+import { ResumePromotion } from '../../src/modules/promotions/application/use-cases/resume-promotion.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { quote } from '../../src/modules/promotions/application/quote-flow';
 import {
@@ -245,6 +247,20 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
     expect((await place(ids.next<'Order'>())).refusal).toBeNull();
   });
 
+  it('can be paused by an admin, which refuses new ones, and resumed', async () => {
+    const buyer = ids.next<'Account'>();
+    await make(buyer, ids.next<'LoyaltyRedemption'>(), DELIVERY);
+    const [promotionId] = await carriers();
+    const change = async (type: typeof PausePromotion | typeof ResumePromotion) => {
+      const done = await new type(gate, deps).execute(admin, { promotionId: promotionId! });
+      expect(done.ok).toBe(true);
+    };
+    await change(PausePromotion);
+    await expect(make(buyer, ids.next<'LoyaltyRedemption'>(), AMOUNT)).rejects.toThrow('refused');
+    await change(ResumePromotion);
+    expect(await make(buyer, ids.next<'LoyaltyRedemption'>(), AMOUNT)).toBeTruthy();
+  });
+
   it('keeps what the promotion is for and what a coupon gives as they were made', async () => {
     const couponId = await make(ids.next(), ids.next<'LoyaltyRedemption'>(), DELIVERY);
     const [carrier] = await carriers();
@@ -277,7 +293,12 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
           [JSON.stringify({ id: ids.next(), ...values }), id],
         ),
       );
-    for (const values of [{ amount_minor: 5 }, { cap_minor: 5 }, { min_spend_minor: 0 }]) {
+    for (const values of [
+      { amount_minor: 5 },
+      { cap_minor: 5 },
+      { min_spend_minor: 0 },
+      { free_delivery: false },
+    ]) {
       expect([values, await copy('promotion_coupon_grants', couponId, values)]).toEqual([
         values,
         CHECK,

@@ -1263,6 +1263,7 @@ const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 
@@ -1277,7 +1278,8 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   return {
     status: 'refused',
     reason: CODE_REFUSALS.has(value.reason)
-      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      ? (value.reason as
+          'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'too-many-attempts')
       : 'not-usable',
   };
 }
@@ -1286,6 +1288,7 @@ const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'held',
 ]);
 
@@ -1328,7 +1331,8 @@ function couponsOf(value: unknown): readonly CartCoupon[] {
             : {
                 status: 'refused',
                 reason: COUPON_REFUSALS.has(reason)
-                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  ? (reason as
+                      'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'held')
                   : 'not-usable',
               },
       },

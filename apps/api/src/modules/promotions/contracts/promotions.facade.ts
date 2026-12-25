@@ -251,6 +251,8 @@ export const CODE_REFUSAL_REASONS = [
   'minimum-spend',
   /** It is valid, and takes nothing off this cart (other products, or a better offer won). */
   'no-saving',
+  /** It pays for a delivery, and the cart was priced without one: none is chosen yet. */
+  'delivery-not-chosen',
 ] as const;
 export type CodeRefusalReason = (typeof CODE_REFUSAL_REASONS)[number];
 

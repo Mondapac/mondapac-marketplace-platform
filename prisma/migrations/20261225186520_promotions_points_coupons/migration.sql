@@ -3,6 +3,7 @@
 -- which nobody made. The new columns are null or false on every stored row, so nothing is rewritten; the
 -- new CHECKs hold the old ones, so every stored row passes. Both tables are small and are scanned once.
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 ALTER TABLE "promotions"."promotions"
   ADD COLUMN "system_purpose" TEXT,
@@ -36,6 +37,10 @@ ALTER TABLE "promotions"."promotion_coupon_grants"
   ADD CONSTRAINT "promotion_coupon_grants_min_spend_check" CHECK ("min_spend_minor" >= 1),
   ADD CONSTRAINT "promotion_coupon_grants_free_delivery_check" CHECK (
     NOT "free_delivery" OR ("amount_minor" IS NULL AND "cap_minor" IS NULL)
+  ),
+  -- What its promotion gives is next to nothing, so a coupon for points says itself what it is worth.
+  ADD CONSTRAINT "promotion_coupon_grants_points_check" CHECK (
+    "source" <> 'POINTS' OR "free_delivery" OR "amount_minor" IS NOT NULL
   );
 
 -- No new grants: the application role inserts whole rows into both tables and has no UPDATE on the new

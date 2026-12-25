@@ -237,7 +237,9 @@ async function readCodes(deps: CouponListDependencies, context: CallContext): Pr
   const promotions = await deps.couponList.codePromotions(context.market);
   const generated = await deps.couponList.generatedCodes(
     context.market,
-    promotions.filter((one) => one.record.type === 'BATCH_CODE').map((one) => one.record.id),
+    promotions
+      .filter(({ record }) => record.type === 'BATCH_CODE' && record.systemPurpose == null)
+      .map((one) => one.record.id),
   );
   const statusOf = new Map(promotions.map((one) => [one.record.id, promotionStatusOf(one, now)]));
   return {

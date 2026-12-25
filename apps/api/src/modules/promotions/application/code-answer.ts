@@ -41,6 +41,7 @@ export interface RefusedCode {
       readonly sellerId: string;
       readonly productId: string;
     }[];
+    readonly shipping: readonly unknown[];
   };
   /** Whether the promotion is for this product (its products, categories, brands, collections). */
   covers(record: PromotionRecord, productId: string): boolean;
@@ -77,13 +78,16 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
   ) {
     return refuse('own-limit-reached');
   }
+  // Before a delivery is chosen a coupon for one takes nothing off, whatever the goods.
+  const isWaiting = record.oneDelivery === true && input.request.shipping.length === 0;
   if (record.minSpendMinor !== null) {
     const free = input.withoutMinimum(record);
-    if (free !== null && free.code === 'APPLIED') {
+    if (free !== null && (free.code === 'APPLIED' || isWaiting)) {
       const left = record.minSpendMinor - eligibleGoods(input, record, free);
       if (left > 0n) return { reason: 'minimum-spend', remaining: left };
     }
   }
+  if (isWaiting) return refuse('delivery-not-chosen');
   return refuse('no-saving');
 }
 

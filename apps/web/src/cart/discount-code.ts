@@ -16,6 +16,7 @@ export const isCouponReference = (code: string | null | undefined): boolean =>
 const MAY_STILL_WORK: ReadonlySet<string> = new Set([
   'minimum-spend',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 

@@ -2514,6 +2514,67 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       expect(pay(800n)).toEqual(['first']);
     });
 
+    it('saves as much as the best of trying it on each delivery in turn', () => {
+      let seed = 7;
+      const next = (max: number) => (seed = (seed * 48_271) % 2_147_483_647) % max;
+      for (let round = 0; round < 60; round += 1) {
+        const shipping = ['a', 'b', 'c', 'd'].map((name) =>
+          charge(name, BigInt(200 + next(9) * 100), 's1'),
+        );
+        const offers = [
+          offer({ maxPerOrder: BigInt(300 + next(12) * 100) }),
+          offer({ id: 'b-offer', reward: { kind: 'PERCENT', bps: 5000 } }),
+          offer({
+            id: 'c-offer',
+            reward: { kind: 'FIXED', amount: 400n },
+            budgetRemaining: BigInt(100 + next(9) * 100),
+          }),
+        ].slice(next(3));
+        const saved = (promotions: CalculationPromotion[], charges = shipping) =>
+          use({ promotions, shipping: charges }).shipping.reduce(
+            (sum, { discount }) => sum + discount,
+            0n,
+          );
+        const tried = shipping.map(
+          (one) =>
+            one.amount +
+            saved(
+              offers,
+              shipping.filter((other) => other !== one),
+            ),
+        );
+        const best = [saved(offers), ...tried].reduce((x, y) => (y > x ? y : x));
+        expect(saved([...offers, coupon])).toBe(best);
+      }
+    });
+
+    it('changes nothing of an order it pays nothing for', () => {
+      // The first-order discount takes the goods under the amount of the free delivery. A coupon that
+      // is not used must not bring that delivery back by keeping the first-order discount away.
+      const first = promo({
+        id: 'first',
+        type: 'FIRST_ORDER',
+        layer: 'PLATFORM_CART',
+        platformShareBps: 10_000,
+        reward: { kind: 'FIXED', amount: 800n },
+        firstOrderOnly: true,
+      });
+      const order = {
+        lines: [line('l1', 's1', 5200n)],
+        shipping: [charge('a', 1000n, 's1')],
+        isFirstOrder: true,
+        orderCommission: 100_000n,
+      };
+      const offers = [first, offer({ minSpend: 5000n })];
+      const without = run(market, { ...order, promotions: offers });
+      expect(without.totals.payable).toBe(5400n);
+      for (const minSpend of [null, 9000n]) {
+        const out = use({ ...order, promotions: [...offers, { ...coupon, minSpend }] });
+        expect(out.code).not.toBe('APPLIED');
+        expect(out.totals).toEqual(without.totals);
+      }
+    });
+
     it('gives the same answer whatever the order of the input', () => {
       const promotions = [offer({ maxPerOrder: 900n }), coupon];
       const shipping = [charge('a', 700n, 's1'), charge('b', 700n, 's2'), charge('c', 200n, 's1')];

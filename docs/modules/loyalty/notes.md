@@ -181,8 +181,10 @@ does.
 module. Owners check the topic of their own reward too, after the key.
 
 **Before `loyalty.enabled`:** the stop button, the shared card, an alert on `job.failed` and on the two
-`loyalty.reward-made-after-*` lines, and the daily check of the sums
-(FE-20261225-points-stop-button, FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check).
+`loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
+cost, and what a paused or cancelled coupon gives back (FE-20261225-points-stop-button,
+FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
+FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused).
 
 ## An erased buyer (R22)
 

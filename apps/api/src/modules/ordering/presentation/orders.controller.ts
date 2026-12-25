@@ -381,7 +381,7 @@ export class OrdersController {
       'ordering.delivery-method-unavailable (details.methodSellerIds: the seller does not offer ' +
       'the chosen method), ordering.pickup-unavailable (details.methodSellerIds: the seller has ' +
       'no approved pickup address), ordering.discount-code-not-applied (details.reason: ' +
-      'not-usable, ended, own-limit-reached, minimum-spend or no-saving, as in the summary; ' +
+      'not-usable, ended, own-limit-reached, minimum-spend, no-saving or delivery-not-chosen, as in the summary; ' +
       'details.remaining: what is still to add for minimum-spend, else null), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
   })
   @ApiTooManyRequestsResponse({

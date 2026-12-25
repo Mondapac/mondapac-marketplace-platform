@@ -139,10 +139,10 @@ function byEnd(a: Entry, b: Entry): number {
 const savingOf = (offer: CouponOffer): bigint =>
   offer.outcome.usable ? offer.outcome.saving.amount : 0n;
 
-/** Those that save, then those that a bigger cart makes work, then the rest. */
+/** Those that save, then those that a bigger cart or a delivery makes work, then the rest. */
 function rankOf({ outcome }: CouponOffer): number {
   if (outcome.usable) return 0;
-  return outcome.reason === 'minimum-spend' ? 1 : 2;
+  return outcome.reason === 'minimum-spend' || outcome.reason === 'delivery-not-chosen' ? 1 : 2;
 }
 
 /** The loaded cart as if the customer had entered it. Only what is good for real orders comes here. */

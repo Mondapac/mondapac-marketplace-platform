@@ -956,7 +956,7 @@ own. The panel pages came with 1.4.
 
 ## Coupons made from points (marketing PR 6.3 B, 2026-12-25)
 
-Migration `20261225186510_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
+Migration `20261225186520_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
 there is no route, no permission and no AI tool. Nothing is made while promotions are off, while
 `gstRulingConfirmed` is false, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
 coupon takes off).
@@ -968,21 +968,29 @@ coupon takes off).
   is free already it is not used. In the calculation it is a code of the SHIPPING layer (`oneCharge`), so
   it still takes the one code of the order, and it does not stack with the first-order discount (the
   larger applies). The platform pays it; like every free delivery it is outside the commission cap.
+  A coupon that pays for nothing changes nothing. While no delivery is chosen (the cart) the answer is
+  `delivery-not-chosen`, or `minimum-spend` when the goods are below its minimum.
   Buyers and admins read "Free delivery", never "100% off".
+- **The whole amount.** The buyer paid with points, so the amount is not cut to the order's commission
+  (`special_campaign` on the promotion; asked of the owner on 2026-12-25). The part of a line a discount may
+  take still holds, so a minimum spend close to the amount cuts it (FE-20261225-points-coupon-line-cap).
 - **The promotion behind them.** A coupon needs one, so the platform keeps one per Market, "Points
   rewards" (`system_purpose = POINTS_REWARD`, made with the first coupon, no author and no budget: the
   points and the limits of the loyalty program are the limit). An admin can pause and resume it and
   change nothing else. **Pausing is the emergency stop:** no new coupon is made (the points go back), and
-  the ones buyers hold do not work until it is resumed. No person can give a coupon of it or make codes
-  for it.
+  the ones buyers hold do not work until it is resumed; their end dates do not move. No person can give a
+  coupon of it or make codes for it, and no marketing campaign can hold it. Cancelling one coupon gives no
+  points back (FE-20261225-points-coupon-cancel-paused).
 - **Once per redemption.** The redemption id is the coupon's key and is looked up first, so a repeat
   answers the coupon it made, whatever changed since. A refusal is given only when nothing was made;
   everything unclear is an error, and loyalty asks again.
 - **Erased buyers.** After the commit the account is looked up; an erased one keeps no open coupon.
 - **Deploy.** Migration, then API and workers together, then site and admin panel, all before
-  `loyalty.enabled`. An older API node gives such a coupon 1 minor unit off the goods and no minimum; an
-  older site leaves a free delivery out of the lists. `down.sql` refuses while such a coupon or the
-  promotion exists.
+  `loyalty.enabled`. An older API node gives such a coupon 1 minor unit off the goods, without its
+  minimum, and **uses it up**; an older site leaves a free delivery out of the lists.
+- **Rollback of the code.** Press the stop of the points (`loyalty/admin/program/redemption`) and wait until
+  no redemption is HELD, pause "Points rewards", wait until no unpaid order holds such a coupon, then roll
+  back. `down.sql` refuses while such a coupon or the promotion exists.
 
 ## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
 
