@@ -4,6 +4,7 @@ import type { ConditionTree, ConditionUse } from '../version-content';
 import type { Purchases } from './conditions';
 import {
   decideMembership,
+  monthsEnd,
   periodEnd,
   progressOf,
   questionKey,
@@ -405,5 +406,37 @@ describe('properties over many random buyers', () => {
       };
       expect(rankWith(more)).toBeGreaterThanOrEqual(rankWith(less));
     }
+  });
+});
+
+describe('the end of whole months', () => {
+  it.each([
+    ['a day in a month', '2027-01-10T02:00:00Z', 1, 'Australia/Brisbane', '2027-02-10T14:00:00Z'],
+    [
+      'the last day of a long month',
+      '2027-01-31T02:00:00Z',
+      1,
+      'Australia/Brisbane',
+      '2027-02-28T14:00:00Z',
+    ],
+    ['a leap year', '2028-01-31T02:00:00Z', 1, 'Australia/Brisbane', '2028-02-29T14:00:00Z'],
+    ['midnight itself', '2027-01-09T14:00:00Z', 1, 'Australia/Brisbane', '2027-02-09T14:00:00Z'],
+    [
+      'midnight of a day the month lacks',
+      '2027-01-30T14:00:00Z',
+      1,
+      'Australia/Brisbane',
+      '2027-02-28T14:00:00Z',
+    ],
+    ['a year', '2027-01-10T02:00:00Z', 12, 'Australia/Brisbane', '2028-01-10T14:00:00Z'],
+    [
+      'a clock change in between',
+      '2027-03-20T02:00:00Z',
+      1,
+      'Australia/Sydney',
+      '2027-04-20T14:00:00Z',
+    ],
+  ])('%s', (_name, start, months, zone, end) => {
+    expect(monthsEnd(at(start), months, zone).toString()).toBe(end);
   });
 });

@@ -2,13 +2,16 @@ import { HttpException, type Logger } from '@nestjs/common';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import type { RedeemFailure } from '../application/use-cases/redeem-points.use-case';
 import type { ProgramFailure } from '../application/use-cases/view-program.use-case';
 
 // The error format `{ statusCode, code, details? }` of the loyalty routes, their closed input and the
 // status of each refusal. A log line holds codes only, never the name of the points.
 
+type Failure = ProgramFailure | RedeemFailure;
+
 const STATUS: Readonly<
-  Record<Exclude<ProgramFailure['code'], keyof typeof ACCESS_DENIED_STATUS>, number>
+  Record<Exclude<Failure['code'], keyof typeof ACCESS_DENIED_STATUS>, number>
 > = {
   'validation.failed': 400,
   'second-factor.required': 403,
@@ -19,6 +22,14 @@ const STATUS: Readonly<
   'loyalty.not-scheduled': 409,
   'loyalty.loss-notice-off': 409,
   'loyalty.unavailable': 503,
+  'loyalty.disabled': 404,
+  'loyalty.redemption-not-found': 404,
+  'loyalty.redemption-stopped': 409,
+  'loyalty.reward-not-available': 409,
+  'loyalty.limit-reached': 409,
+  'loyalty.not-enough-points': 409,
+  'loyalty.too-many-redemptions': 429,
+  'idempotency.key-reused': 409,
 };
 
 const fail = (status: number, code: string, details?: object): HttpException =>
@@ -58,7 +69,7 @@ export function settle<T>(
   logger: Logger,
   msg: string,
   { market, correlationId }: CallContext,
-  result: Result<T, ProgramFailure>,
+  result: Result<T, Failure>,
 ): T {
   const outcome = result.ok ? 'ok' : result.error.code;
   logger.log({ msg, outcome, marketId: market.marketId, correlationId });
@@ -67,5 +78,6 @@ export function settle<T>(
   const status = { ...ACCESS_DENIED_STATUS, ...STATUS }[error.code];
   if ('fields' in error) throw fail(status, error.code, { fields: error.fields });
   if ('actionKey' in error) throw fail(status, error.code, { actionKey: error.actionKey });
+  if ('limit' in error) throw fail(status, error.code, { limit: error.limit });
   throw fail(status, error.code);
 }

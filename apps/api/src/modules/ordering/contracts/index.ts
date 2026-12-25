@@ -119,7 +119,9 @@ export {
   type OrderingCourierInvoiceFacade,
 } from './ordering-courier-invoice.facade';
 export {
+  type BuyerOrdersRequest,
   MAX_PURCHASE_IDS,
+  type MoneyOnItsWayBack,
   ORDERING_PURCHASES_FACADE,
   type OrderingPurchasesFacade,
   type Purchase,

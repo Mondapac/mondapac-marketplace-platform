@@ -164,13 +164,26 @@ export function parseRewards(stored: unknown): readonly Reward[] | null {
   return issues.length > 0 || named.length !== rewards.length ? null : named;
 }
 
-/** A reward as plain JSON, amounts as digits: what is stored, and what `readRewards` reads. */
-export const rewardJson = ({ benefit, ...reward }: RewardDraft) => ({
-  ...reward,
-  ...(Object.fromEntries(
+/** What a reward gives as plain JSON, amounts as digits. */
+export const benefitJson = (benefit: RewardBenefit) =>
+  Object.fromEntries(
     Object.entries(benefit).map(([key, value]: [string, unknown]) => [
       key,
       typeof value === 'bigint' ? String(value) : value,
     ]),
-  ) as { kind: RewardKind } & Record<string, string | number | null>),
+  ) as { kind: RewardKind } & Record<string, string | number | null>;
+
+/** A stored benefit, or null when it is not what this code understands. */
+export function parseBenefit(stored: unknown): RewardBenefit | null {
+  if (!isObject(stored)) return null;
+  const issues: FieldIssue[] = [];
+  // Read as a whole reward: `points` and `on` belong to the reward around it.
+  const reward = readReward({ ...stored, on: true, points: 1 }, 'benefit', issues);
+  return issues.length > 0 || reward === null ? null : reward.benefit;
+}
+
+/** A reward as plain JSON: what is stored, and what `readRewards` reads. */
+export const rewardJson = ({ benefit, ...reward }: RewardDraft) => ({
+  ...reward,
+  ...benefitJson(benefit),
 });

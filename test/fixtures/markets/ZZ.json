@@ -634,6 +634,19 @@
       "https://api.zz.test"
     ]
   },
+  "sellerMap": {
+    "countryName": { "en": "Zedland", "ja": "ゼッドランド" },
+    "regions": {
+      "label": { "en": "Province", "ja": "州" },
+      "names": {
+        "ZA": { "en": "Zed Alpha" },
+        "ZB": { "en": "Zed Beta" }
+      }
+    },
+    "councilLabel": { "en": "District", "ja": "区" },
+    "postcodeLabel": { "en": "ZIP code" },
+    "coverage": { "unit": "mi", "near": 3, "far": 8 }
+  },
   "aiRouting": {
     "dataResidency": "in-market-region",
     "regions": ["ap-southeast-2"]

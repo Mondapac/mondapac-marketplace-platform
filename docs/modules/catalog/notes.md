@@ -1424,6 +1424,13 @@ FE-20261222-related-products-picked-follow-match.
 - The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
 - Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.
 
+## Active Offers per seller in bulk (seller map PR 3, 2026-12-25)
+
+- `CatalogSellerOffersFacade.activeOfferCounts(context, sellerIds)` (token `CATALOG_SELLER_OFFERS_FACADE`), up to 5,000 ids: the number of listed Offers of each seller, 0 for none. A seller has one open Offer per product, so it is also the number of products on sale. Rule `sellers.seller.view`; contract only, no HTTP route. For the admin seller map, composed in `dashboard`.
+- Listed is catalog's own state: published without an off-sale cause. Stock, price, culture, switched-off Variants and whether the seller may sell now are not read; the caller joins the seller's status.
+- One grouped count. Measured with 500,000 Offers of 5,000 sellers: about 0.15 s for all of them, 10 ms for 100, so no new index.
+- Future item: FE-20261225-active-offer-count-switched-off-variants.
+
 ## Product drafts before approval (ADR-0071 decision 2; seller sign-up PR 3.1b, 2026-12-25)
 
 - **Who.** A seller whose application waits for a decision, when `SellersFacade.draftingEligibility`

@@ -584,3 +584,12 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   validation. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
+- `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller
+  map. `countryName`, `postcodeLabel` and the optional `councilLabel` are texts per language (`en`
+  required). `regions` (`label` and `names`, one name per region code) is present exactly when
+  `shipping.postcodeRegions` is, and names the same regions, or the Market fails validation.
+  `coverage` is `unit` (`km` or `mi`) with two whole distances, `near` less than `far`.
+  `mapboxEnabled` (default **false**) lets the page show the Mapbox street map, which sends the
+  admin's IP address and the viewed area to Mapbox: a new Market turns it on only after its legal
+  check is recorded. Absent section: the Market has no seller map. A change of
+  `shipping.postcodeRegions` also needs `node scripts/market-map/build-market-map.mjs <MARKET>`.

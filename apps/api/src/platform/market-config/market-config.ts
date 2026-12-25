@@ -13,6 +13,7 @@ import {
 import type { MarketId, Population } from '@mondapac/shared-kernel';
 import { z } from 'zod';
 import { postcodeRegionsSchema } from './postcode-regions';
+import { regionNameIssues, sellerMapSchema } from './seller-map-config';
 
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const TIME_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
@@ -2859,6 +2860,11 @@ const marketSchema = z
     certification: certificationSchema.optional(),
     /** Owned by `shipping`: the real-time carrier (SHP-02/03). Absent: sellers ship themselves. */
     shipping: shippingSchema.optional(),
+    /**
+     * Owned by `dashboard`: the admin panel's seller map (ADR-0074; `seller-map-config.ts`). Absent:
+     * the Market has no seller map.
+     */
+    sellerMap: sellerMapSchema.optional(),
     /** Read by `platform/ai`: residency. Absent: no route is usable (AI off). */
     aiRouting: aiRoutingSchema.optional(),
     /**
@@ -2874,6 +2880,13 @@ const marketSchema = z
   })
   .superRefine(checkOriginsAgainstLinkTargets)
   .superRefine(checkMailLinkOrigins)
+  .superRefine((market, context) => {
+    // Every region a postcode can fall in has a name on the seller map, and no other has.
+    if (market.sellerMap === undefined) return;
+    for (const message of regionNameIssues(market.sellerMap, market.shipping?.postcodeRegions)) {
+      context.addIssue({ code: 'custom', message, path: ['sellerMap', 'regions'] });
+    }
+  })
   .superRefine((market, context) => {
     // A postcode's region must be one the Market's customer addresses know.
     const table = market.shipping?.postcodeRegions;

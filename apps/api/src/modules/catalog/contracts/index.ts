@@ -5,6 +5,7 @@ export * from './catalog-index.facade';
 export * from './catalog-assistant.facade';
 export * from './catalog-seller-assistant.facade';
 export * from './catalog-activities.facade';
+export * from './catalog-seller-offers.facade';
 export * from './catalog-cultures.facade';
 export * from './catalog-filters.facade';
 export * from './catalog-fixed-lists';

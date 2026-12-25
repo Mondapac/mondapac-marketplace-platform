@@ -7,10 +7,14 @@ import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
 import { POINTS_REPOSITORY, type PointsRepository } from '../application/ports/points.repository';
 import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
+import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
+import { REWARD_MAKERS } from '../application/ports/reward-makers';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
 import { LateBoundProgramPeers } from './late-bound-program-peers';
+import { LateBoundRewardMakers } from './late-bound-reward-makers';
 import { PrismaPointsRepository } from './prisma-points.repository';
 import { PrismaProgramRepository } from './prisma-program.repository';
+import { PrismaRedemptionRepository } from './prisma-redemption.repository';
 
 /** The adapters of `LoyaltyModule`. */
 export const loyaltyInfrastructure: readonly FactoryProvider[] = [
@@ -30,5 +34,11 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry) => new ConfigLoyaltyPolicy(markets),
   },
+  {
+    provide: REDEMPTION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaRedemptionRepository(prisma),
+  },
+  { provide: REWARD_MAKERS, useFactory: () => new LateBoundRewardMakers() },
   { provide: PROGRAM_PEERS, useFactory: () => new LateBoundProgramPeers() },
 ];
