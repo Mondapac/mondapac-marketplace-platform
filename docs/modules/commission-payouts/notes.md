@@ -318,3 +318,10 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
 - **Release:** migrations, then every API and worker node, then both panels. All of them run this version
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
+
+## Money to sellers for the dashboard (dashboard plan PR 3, 2026-12-25)
+
+`commission-payouts.view-money-to-sellers` (key `commission-payouts.payout.view`, platform admins only) gives totals:
+on their way, paid in the last 7 days, and the next payout run. Meaning and limits: docs/modules/dashboard/notes.md,
+"Money to sellers and Next 7 days". "Paid in" uses `state_changed_at`, which is right only because `paid` is final:
+a new state after `paid` must keep the moment of payment somewhere else first.

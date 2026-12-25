@@ -23,7 +23,8 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { PrismaService } from '../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { IdentityModule } from '../identity';
@@ -45,7 +46,7 @@ import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { DELIVERY_ZONES } from './application/ports/delivery-zones';
-import { MARKETING_POLICY } from './application/ports/marketing-policy';
+import { MARKETING_POLICY, type MarketingPolicy } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { EARLIER_SOURCES } from './application/ports/earlier-sources';
 import { SOURCE_REPOSITORY } from './application/ports/source.repository';
@@ -108,6 +109,12 @@ import { DecideSellerReferral } from './application/use-cases/decide-seller-refe
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
 import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import {
+  CAMPAIGNS_AHEAD_READER,
+  type CampaignsAheadReader,
+} from './application/ports/campaigns-ahead.reader';
+import { ListCampaignsAhead } from './application/use-cases/list-campaigns-ahead.use-case';
+import { PrismaCampaignsAheadReader } from './infrastructure/prisma-campaigns-ahead.reader';
 import { CountShopReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from './application/use-cases/count-shop-referrals.use-case';
 import { ExportShopReferrals } from './application/use-cases/export-shop-referrals.use-case';
@@ -378,20 +385,43 @@ function sourceUseCaseProvider<U>(
         new MarketingOrderSourceFacadeImplementation(record),
     },
     {
+      provide: CAMPAIGNS_AHEAD_READER,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new PrismaCampaignsAheadReader(prisma),
+    },
+    {
+      provide: ListCampaignsAhead,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGNS_AHEAD_READER, MARKETING_POLICY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: CampaignsAheadReader,
+        policy: MarketingPolicy,
+      ) => new ListCampaignsAhead(gate, { unitOfWork, counts, policy }),
+    },
+    {
       provide: MARKETING_REPORT_FACADE,
       inject: [
         ViewCampaignForReport,
         ViewOrderSourcesForReport,
         CountShopReferralsToReview,
         ViewShopReferralFigures,
+        ListCampaignsAhead,
       ],
       useFactory: (
         view: ViewCampaignForReport,
         orderSources: ViewOrderSourcesForReport,
         heldReferrals: CountShopReferralsToReview,
         shopReferrals: ViewShopReferralFigures,
+        ahead: ListCampaignsAhead,
       ) =>
-        new MarketingReportFacadeImplementation(view, orderSources, heldReferrals, shopReferrals),
+        new MarketingReportFacadeImplementation(
+          view,
+          orderSources,
+          heldReferrals,
+          shopReferrals,
+          ahead,
+        ),
     },
     {
       provide: CheckCampaignBudgets,

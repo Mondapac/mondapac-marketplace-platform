@@ -929,3 +929,26 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
   Load a neighbour's file when its `box` meets the view.
 - **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.
+
+## Money to sellers and Next 7 days: `GET dashboard/admin/ahead` (dashboard plan PR 3, 2026-12-25)
+
+API only; the two cards come with PR 4. The existing cards and reads are untouched, and this one takes no `period`.
+
+- **`moneyToSellers`** (key `commission-payouts.payout.view`), from `commissionPayouts.moneyToSellers`, in the Market
+  currency only: `onItsWay` (the Payouts list's Sending view, `PAYOUT_VIEW_STATES.sending`), `paid` (became paid in the
+  7 × 24 hours before now) and `nextRun`: the earliest payout slot of any shop, its Market day and the shops with a slot
+  on the rest of that day. A shop counts even when it will have nothing to be paid; the amount is not known before the
+  run, so none is sent. Null when no slot is worked out. Payouts that wait for approval or are on hold are queues.
+- **`nextDays`**: from now to the end of the seventh Market day, today included. Each owner is asked only behind its key:
+  `marketing.campaignsAhead` (`marketing.campaign.view`), `promotions.promotionsAhead` (`promotions.promotion.view`),
+  `certification.certificatesEnding` (`certification.seller-certificate.view`, one row a Market day with a count).
+- **An end at midnight belongs to the day before**: `at` is the true instant, `day` the Market day to show. A start or a
+  send exactly at the end of the window is out, an end there is in (`platform/work-queue/coming-up.ts`).
+- **Seven rows and `more`.** Each owner answers its first seven and its total, so the merged seven are the right ones.
+- **Failures.** One owner that fails or is late (1.5 s) sets `incomplete` and the rest stands: the panel says that some
+  could not be loaded. All of them failing is `status: error`. A section with no key is null.
+- **No cache.** The page asks once when it opens. Measured on 250,000 payouts, 5,000 shops, 6,000 campaigns and emails,
+  120,000 promotions and 30,000 certificates: every query under 10 ms but `paid`, 76 ms, which reads every paid payout
+  of the Market (`FE-20261225-paid-payouts-index`).
+- **No personal data.** No person, seller, bank detail or coupon code; names are those the admins gave a campaign or
+  promotion. Coupons given to one customer are left out for that reason.

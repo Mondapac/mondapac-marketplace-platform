@@ -380,6 +380,12 @@ consent and `notifications` asks it before each mail. Switch: Market config
 `news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email". The emails of a
 campaign: docs/modules/marketing/campaign-emails.md.
 
+## Campaigns of the dashboard's Next 7 days (dashboard plan PR 3)
+
+`marketing.list-campaigns-ahead` (key `marketing.campaign.view`, platform admins only) lists `PLANNED` campaigns that
+start or end in a window, and their `SCHEDULED` emails and notifications by `send_at`, under the campaign's name and id.
+An email that waits for a second person is not listed: nothing goes out yet. See docs/modules/dashboard/notes.md.
+
 ## Later
 
 - FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.

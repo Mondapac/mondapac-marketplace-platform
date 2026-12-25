@@ -6,7 +6,12 @@ import type { CountDisputesDue } from '../application/use-cases/count-disputes-d
 import type { CountSellerDisputesNeedingReply } from '../application/use-cases/count-seller-disputes-needing-reply.use-case';
 import type { CountSellerPayoutHolds } from '../application/use-cases/count-seller-payout-holds.use-case';
 import type { CountDisputesOpened } from '../application/use-cases/count-disputes-opened.use-case';
-import type { CommissionPayoutsWorkQueueFacade, DisputesOpenedQuery } from '../contracts';
+import type { ViewMoneyToSellers } from '../application/use-cases/view-money-to-sellers.use-case';
+import type {
+  CommissionPayoutsWorkQueueFacade,
+  DisputesOpenedQuery,
+  MoneyToSellersQuery,
+} from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to each use case, so the gate runs. */
 export class CommissionPayoutsWorkQueueFacadeImplementation implements CommissionPayoutsWorkQueueFacade {
@@ -17,7 +22,12 @@ export class CommissionPayoutsWorkQueueFacadeImplementation implements Commissio
     private readonly sellerDisputesUseCase: CountSellerDisputesNeedingReply,
     private readonly sellerHoldsUseCase: CountSellerPayoutHolds,
     private readonly disputesOpenedUseCase: CountDisputesOpened,
+    private readonly moneyToSellersUseCase: ViewMoneyToSellers,
   ) {}
+
+  moneyToSellers(context: CallContext, query: MoneyToSellersQuery) {
+    return this.moneyToSellersUseCase.execute(context, query);
+  }
 
   disputesOpened(context: CallContext, query: DisputesOpenedQuery) {
     return this.disputesOpenedUseCase.execute(context, query);

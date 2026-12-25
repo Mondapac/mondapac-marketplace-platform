@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import type { Clock } from '@mondapac/shared-kernel';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
 import {
   CATALOG_BRAND_READ,
   CATALOG_INDEX_FACADE,
@@ -88,6 +89,7 @@ import {
 import { REPORTING_KPI_FACADE, ReportingModule, type ReportingKpiFacade } from '../reporting';
 import { SEARCH_SUPPLY_FACADE, SearchModule, type SearchSupplyFacade } from '../search';
 import { VIEWER_PERMISSIONS, type ViewerPermissions } from './application/ports/viewer-permissions';
+import { ViewAdminAhead } from './application/use-cases/view-admin-ahead.use-case';
 import {
   ViewAdminWorkQueue,
   type DashboardDependencies,
@@ -583,6 +585,39 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         };
         return new ViewAdminKpis(gate, deps);
       },
+    },
+    {
+      provide: ViewAdminAhead,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
+        MARKETING_REPORT_FACADE,
+        PROMOTIONS_REPORTING_FACADE,
+        CERTIFICATION_WORK_QUEUE_FACADE,
+        CLOCK,
+        MarketRegistry,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        payouts: CommissionPayoutsWorkQueueFacade,
+        marketing: MarketingReportFacade,
+        promotions: PromotionsReportingFacade,
+        certification: CertificationWorkQueueFacade,
+        clock: Clock,
+        markets: MarketRegistry,
+      ) =>
+        new ViewAdminAhead(gate, {
+          viewer,
+          payouts,
+          marketing,
+          promotions,
+          certification,
+          clock,
+          zoneOf: (market) => markets.get(market.marketId).timezone,
+          timeoutMs: KPI_TIMEOUT_MS,
+        }),
     },
     { provide: WorkQueueCache, useFactory: () => new WorkQueueCache() },
     ...[ViewAdminWorkQueue, ViewSellerTasks].map((type) => ({

@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ComingUp, ComingUpQuery } from '../../../platform/work-queue/coming-up';
 import type {
   WorkQueueCount,
   WorkQueueCountQuery,
@@ -230,6 +231,25 @@ export interface ReferralFigures {
   readonly held: number | null;
 }
 
+export const PROMOTION_AHEAD_KINDS = [
+  'promotion-starts',
+  'promotion-ends',
+  'coupon-starts',
+  'coupon-ends',
+] as const;
+
+/**
+ * A promotion of the platform that starts or ends soon (dashboard plan PR 3); a coupon is one used
+ * with a code. The code itself is never here.
+ */
+export interface PromotionAhead {
+  readonly kind: (typeof PROMOTION_AHEAD_KINDS)[number];
+  readonly ends: boolean;
+  readonly at: Temporal.Instant;
+  readonly promotionId: Id<'Promotion'>;
+  readonly name: string;
+}
+
 /**
  * What `reporting` reads of promotions for the dashboards (dashboards v2, phase 2) and for Net
  * revenue. Each method is one use case with its own rule; the caller's `CallContext` passes through
@@ -367,6 +387,16 @@ export interface PromotionsReportingFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /**
+   * The platform's live promotions and coupon codes that start or end in the window, for the
+   * dashboard's "Next 7 days". Key `promotions.promotion.view`, platform admins only. None while
+   * promotions are off; none in test mode.
+   */
+  promotionsAhead(
+    context: CallContext,
+    query: ComingUpQuery,
+  ): Promise<Result<ComingUp<PromotionAhead>, AccessDenied>>;
 }
 
 /**
