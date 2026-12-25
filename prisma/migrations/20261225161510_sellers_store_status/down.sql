@@ -1,4 +1,4 @@
--- Reverses 20261225143110_sellers_store_status. Drops every busy time, pause and closing, past ones
+-- Reverses 20261225161510_sellers_store_status. Drops every busy time, pause and closing, past ones
 -- too: a store closed for days is open again. Turn ordering's store hours switch off first (ADR-0064).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
