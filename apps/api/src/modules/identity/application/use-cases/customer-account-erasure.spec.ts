@@ -1,5 +1,5 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
