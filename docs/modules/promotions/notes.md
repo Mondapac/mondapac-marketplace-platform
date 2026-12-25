@@ -267,8 +267,8 @@ handled without reading anything.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,
 out of scope: nothing is reversed today), a sweep that retries credits left PENDING (the delivery retry and the
-dead-letter alert cover them for now), listing a customer's own credits (the wallet history shows them), and any
-panel or buyer UI.
+dead-letter alert cover them for now) and listing a customer's own credits (the wallet history shows them). The
+panel came with marketing PR 3.3 and the buyer site with PR 3.4 ("Invite friends on the buyer site" below).
 
 ## Phase 3 review fixes (PR #601)
 
@@ -1062,6 +1062,43 @@ PENDING (the older worker cannot mark them rewarded and retries) and may run out
 **Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
 FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
 (`testMode` of `GET promotions/referral/me`) to buyers.
+
+## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
+
+No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
+
+- **Pages.** `/account/invite` (link, code, QR code, own counts, terms, a box for a friend's code, the invite the
+  buyer came by), a card, a reminder and the last "best next step" on `/account/rewards`, and
+  `/invite/friend/<code>`, the page a link opens. That page is `noindex`, sends no referrer and is reported to
+  analytics as `/invite` only.
+- **Reads.** `GET /promotions/referral-offer` (public, takes no code: whether a code exists is answered to
+  nobody), `GET /promotions/referral/me` (now also `earnedMinor`, the credit granted and coupons given for
+  friends, and `couponMinSpendMinor`) and `GET /promotions/referral/invite` (`canJoin`, and the invite the
+  customer came by: `waiting`, `rewarded` or `ended`).
+- **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
+  `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
+  (`gstRulingConfirmed`); the site then shows nothing.
+- **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
+  sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
+  so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being
+  checked (which the page says of every invite), never why. `canJoin` leaves out the earlier account of R22 on
+  purpose. A signed-in buyer who had one can still infer it for themselves: `apply` answers `not-eligible`
+  before it looks at the code. No friend is named, and the platform writes to no friend: the
+  buyer shares the link.
+- **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
+  "on your account" when the buyer has an invite.
+- **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
+  link that leaves the site, and theirs holds the code.
+- **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
+  the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
+  that still end as `CAP_REACHED`.
+- **One invitation at a time.** The code of a friend's link and the token of a store's link share one place (a
+  first-party cookie for a day; the link opened last wins, as an account has one source, ADR-0065). It is
+  cleared at sign-out, after use and by "Not now". Nothing is used without a click.
+- **Deploy** the API before the site; an older API leaves "We can't show your invites" on Rewards.
+- **Before a real program:** the wallet is on when a reward is store credit (buyers cannot see or spend it
+  otherwise), and `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` and `PROMOTIONS_CODE_PEPPER` are set on the API and the
+  worker. Without the first every friend is refused, without the second there are no codes.
 
 ## Codes in the customer's account (marketing phase 1, PR 1.2 part 2, 2026-12-25)
 

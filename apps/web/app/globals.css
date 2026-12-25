@@ -10278,6 +10278,12 @@ button.login {
   border: 1.5px solid var(--sf-teal);
   color: var(--sf-teal);
 }
+.ivp-enter > div {
+  flex-wrap: wrap;
+}
+.ivp-enter input {
+  flex: 1 1 180px;
+}
 .ac-card p.rw-err {
   color: var(--sf-error);
   text-align: start;
@@ -10430,6 +10436,166 @@ button.login {
 }
 @media (min-width: 900px) {
   .rw-top:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Invite friends (marketing plan PR 3.4): the invite link's page, the share box and the counts. */
+.invf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.invf-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 22px;
+  border-radius: var(--sf-radius-hero);
+  background: var(--sf-mist-soft);
+}
+.invf-hero h1 {
+  font-size: calc(26px * var(--fs));
+  line-height: calc(34px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.invf-hero .invf-lead {
+  font-size: calc(18px * var(--fs));
+  line-height: calc(26px * var(--fs));
+}
+.invf-ic {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--sf-teal);
+  color: var(--sf-white);
+}
+.invf-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-inline-start: 22px;
+}
+.invf-steps .invf-terms {
+  display: block;
+  color: var(--sf-slate);
+}
+.inv-join .ac-note:focus,
+.ivp-got h2:focus,
+.ivp-give:focus,
+#ivp-card-h:focus,
+#ivp-off-h:focus {
+  outline: none;
+}
+.ivp-give {
+  overflow-wrap: anywhere;
+}
+.ac-card p.ivp-text {
+  text-align: start;
+  hyphens: manual;
+}
+.invs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.invs-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+}
+.invs-main label {
+  font-weight: 700;
+}
+.invs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invs-row input {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--sf-field-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.ac-card p.invs-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  text-align: start;
+}
+.invs-code b {
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+.invs-code .lnk,
+.invs-qr .lnk {
+  min-height: 44px;
+}
+.invs-qr {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+}
+.ivp-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.ivp-counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.ivp-counts dt {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.ivp-counts dd {
+  margin: 0;
+  font-size: calc(22px * var(--fs));
+  line-height: calc(30px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.ivp-gets {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.ivp-gets dt {
+  color: var(--sf-slate);
+}
+.ivp-gets dd {
+  display: grid;
+  margin: 0;
+}
+.ivp-gets dd span {
+  color: var(--sf-slate);
+}
+@media (min-width: 700px) {
+  .invs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ivp-counts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ivp-gets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

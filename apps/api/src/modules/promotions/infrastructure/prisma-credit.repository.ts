@@ -280,6 +280,24 @@ export class PrismaCreditRepository implements CreditRepository {
     });
   }
 
+  async referrerCreditTotal(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ): Promise<bigint> {
+    const sum = await this.prisma.tx(market).promotionsCreditIssuance.aggregate({
+      where: {
+        marketId: market.marketId,
+        promotionId,
+        recipientAccountId: referrerAccountId,
+        kind: 'REFERRER_REWARD',
+        status: 'GRANTED',
+      },
+      _sum: { amountMinor: true },
+    });
+    return sum._sum.amountMinor ?? 0n;
+  }
+
   async creditedForOrder(
     market: MarketContext,
     orderId: Id<'Order'>,
