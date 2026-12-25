@@ -12,6 +12,7 @@ import {
   NOT_COLLECTED_REASON,
   CUSTOMER_CANCELLED_REASON,
   SELLER_REJECTED_REASON,
+  isRefundable,
   shippingGross,
   type RefundRequest,
   type RefundTarget,
@@ -115,15 +116,7 @@ export function planCancel(
       }[];
     }
   | { readonly ok: false; readonly error: CancelRefusal } {
-  if (
-    parts.length === 0 ||
-    parts.some(
-      ({ target }) =>
-        target.orderStatus !== 'confirmed' ||
-        target.paymentState !== 'captured' ||
-        target.paymentIntentId === null,
-    )
-  ) {
+  if (parts.length === 0 || !parts.every(({ target }) => isRefundable(target))) {
     return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
   }
   if (!parts.every(notStarted)) return { ok: false, error: { code: 'ordering.cancel-too-late' } };
@@ -198,11 +191,7 @@ export function planPartCancel(
   | { readonly ok: true; readonly request: RefundRequest | null }
   | { readonly ok: false; readonly error: PartCancelRefusal } {
   const { target } = part;
-  if (
-    target.orderStatus !== 'confirmed' ||
-    target.paymentState !== 'captured' ||
-    target.paymentIntentId === null
-  ) {
+  if (!isRefundable(target)) {
     return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
   }
   if (part.cancelled) return { ok: false, error: { code: 'ordering.seller-order-cancelled' } };

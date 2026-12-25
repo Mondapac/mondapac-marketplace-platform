@@ -1,5 +1,5 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -10,6 +10,7 @@ import type { OrderingDependencies } from '../../src/modules/ordering/applicatio
 import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-cases/checkout-summary.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
 import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
+import { ConfirmCreditOrder } from '../../src/modules/ordering/application/use-cases/confirm-credit-order.use-case';
 import { SettleCancelledCredit } from '../../src/modules/ordering/application/use-cases/settle-cancelled-credit.use-case';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import type { WalletDependencies } from '../../src/modules/wallet/application/wallet-dependencies';
@@ -179,6 +180,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     // A ciphertext the order store accepts.
     const shipTo = new FakeShipToCipher();
     shipTo.seal = () => Promise.resolve(ok(`v1.ship-to-of-${accountId}`));
+    const inventory = new FakeInventory();
+    const events: PendingEvent[] = [];
     const deps: OrderingDependencies = {
       unitOfWork: db.unitOfWork,
       orders,
@@ -197,14 +200,19 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       cart,
       customers,
       shipTo,
-      inventory: new FakeInventory(),
+      inventory,
       shipping,
       commission: new FakeCommission(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
       promotions: new FakePromotions(),
-      outbox: { append: () => Promise.resolve() },
+      outbox: {
+        append: (_context, appended) => {
+          events.push(...appended);
+          return Promise.resolve();
+        },
+      },
       ids,
       clock,
       labels: new FakeLabels(),
@@ -219,14 +227,16 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     const context = as('customer', accountId);
     return {
       gateway,
+      inventory,
+      events,
       summary: async () => {
         const read = await new CheckoutSummaryOf(gate, deps).execute(context, { addressId });
         if (!read.ok) throw new Error(read.error.code);
         return read.value;
       },
-      pay: (expected: bigint) =>
+      pay: (expected: bigint, confirmationToken: string | null = 'ctoken_test_1') =>
         new PayByCard(gate, deps).execute(context, {
-          confirmationToken: 'ctoken_test_1',
+          confirmationToken,
           addressId,
           expectedTotal: sent(TOTAL),
           useCredit: true,
@@ -241,6 +251,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
           captured: false,
           attempt: 1,
         }),
+      confirmCovered: (orderId: Id<'Order'>) =>
+        new ConfirmCreditOrder(gate, deps).execute(system, { orderId, attempt: 1 }),
       settleCancelled: (orderId: Id<'Order'>) =>
         new SettleCancelledCredit(gate, deps).execute(system, { orderId }),
       balance: async () => {
@@ -282,6 +294,43 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
     expect(await buyer.balance()).toEqual([0n, 0n]);
     expect((await buyer.stored())[0]!.status).toBe('confirmed');
+  });
+
+  it('pays a whole order with credit: no card, one event, and the money is taken once', async () => {
+    const buyer = await buyerWith(TOTAL + 500n);
+    expect((await buyer.summary()).credit?.usable).toEqual(amount(TOTAL));
+    const paid = await buyer.pay(TOTAL, null);
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    const { orderId } = paid.value;
+    expect(await buyer.stored()).toEqual([
+      { id: orderId, status: 'pending-payment', credit: '4000', parts: ['3000', '1000'] },
+    ]);
+    expect(await buyer.balance()).toEqual([500n, TOTAL]);
+    expect(buyer.events.map((event) => event.type)).toEqual([
+      'ordering.order-covered-by-credit.v1',
+    ]);
+
+    // The event and the worker may meet on it.
+    const answers = await Promise.all([
+      buyer.confirmCovered(orderId),
+      buyer.confirmCovered(orderId),
+    ]);
+    expect(answers).toContainEqual(ok('confirmed'));
+    expect(await buyer.confirmCovered(orderId)).toEqual(ok('already-confirmed'));
+    expect((await buyer.stored())[0]!.status).toBe('confirmed');
+    expect(await buyer.balance()).toEqual([500n, 0n]);
+    expect(buyer.gateway.cardPayments).toEqual([]);
+    expect(buyer.gateway.captured).toEqual([]);
+  });
+
+  it('gives all of it back when the stock of a whole order is gone', async () => {
+    const buyer = await buyerWith(TOTAL);
+    const paid = await buyer.pay(TOTAL, null);
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    buyer.inventory.commitFails = { code: 'inventory.reservation.not-found' };
+    expect(await buyer.confirmCovered(paid.value.orderId)).toEqual(ok('voided'));
+    expect(await buyer.settleCancelled(paid.value.orderId)).toEqual(ok('released'));
+    expect(await buyer.balance()).toEqual([TOTAL, 0n]);
   });
 
   it('gives the credit back at once when the card is declined, once, and it can be used again', async () => {

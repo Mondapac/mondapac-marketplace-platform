@@ -981,6 +981,7 @@
   { "name": "ordering.captured-payments", "rule": "system" },
   { "name": "ordering.checkout-summary", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.checkouts-started", "rule": "system" },
+  { "name": "ordering.confirm-credit-order", "rule": "system" },
   { "name": "ordering.confirm-payment", "rule": "system" },
   { "name": "ordering.count-own-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {

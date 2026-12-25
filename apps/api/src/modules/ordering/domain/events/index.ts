@@ -49,6 +49,32 @@ export function orderCancelledEvent(
 }
 
 /**
+ * Store credit covers a whole order and is held for it (marketing 3.1c): there is no card, so no
+ * payment event of Stripe will confirm the order. Once per order, in the unit that marks it
+ * authorised. The order id only. Ordering's own subscriber confirms it.
+ */
+export const OrderCoveredByCredit = defineEvent({
+  type: 'ordering.order-covered-by-credit.v1',
+  aggregateType: 'order',
+  payload: {
+    orderId: eventField.id(),
+  },
+});
+
+/** The {@link OrderCoveredByCredit} of an order just saved authorised (`version` is the saved one). */
+export function orderCoveredByCreditEvent(
+  order: { readonly id: Id<'Order'>; readonly version: number },
+  occurredAt: Temporal.Instant,
+): PendingEvent {
+  return OrderCoveredByCredit.record({
+    aggregateId: order.id,
+    aggregateVersion: order.version,
+    occurredAt,
+    payload: { orderId: order.id },
+  });
+}
+
+/**
  * A seller recorded the shipment of its part of a paid order (Phase 6 package 3), once per
  * seller order, in the unit that records it. Ids only: no carrier, tracking number, email or
  * address reaches the event; `notifications` reads them at send time to mail the customer.
@@ -264,6 +290,7 @@ export const OrderPaymentStuck = defineEvent({
 export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
   OrderCancelled,
+  OrderCoveredByCredit,
   OrderShipped,
   SellerOrderAccepted,
   SellerOrderAcceptanceDueSoon,

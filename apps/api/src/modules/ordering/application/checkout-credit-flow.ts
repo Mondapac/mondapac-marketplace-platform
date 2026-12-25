@@ -52,12 +52,12 @@ export async function readCheckoutCredit(
   if (read.value === null) return null;
   const { spendable, held } = read.value;
   if (spendable.currency !== total.currency) return 'unreadable';
-  // An order wholly paid by credit has no card payment to confirm it: until that is built (3.1c) the
-  // card always pays its minimum.
-  const most = spendable.amount < total.amount ? spendable.amount : total.amount - 1n;
   return {
     available: spendable,
-    usable: money(usableCredit(most, total.amount, rules.minimumCardMinor), total.currency),
+    usable: money(
+      usableCredit(spendable.amount, total.amount, rules.minimumCardMinor),
+      total.currency,
+    ),
     held,
   };
 }

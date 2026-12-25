@@ -540,7 +540,7 @@ built. It also needs `tax.refundCredit.enabled`, or a refund could not give the 
   buyer saw), both required then: the card never pays more than the buyer agreed to. Another credit
   amount now is `409 ordering.credit-changed` with `details.credit`, before anything is reserved.
 - `usable` is the balance up to the total, lowered so the card pays at least `minimumCardMinor` (AU 50).
-  Until 3.1c the card always pays that minimum, also when the credit covers the whole order.
+  Credit for the whole total leaves the card nothing (next section).
 - The credit is split over the seller orders by their totals (largest remainder, the earlier position
   first) and frozen on both.
 - The hold is the last step before the card: `ordering:<orderId>:credit-hold`, until three hours after
@@ -553,5 +553,27 @@ built. It also needs `tax.refundCredit.enabled`, or a refund could not give the 
 - `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
   store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
   not charged.
-- Not built yet: the site (3.1d), the credit on the order page, document and admin order page, and the
-  reports (credit spent is money in; the card fee is only on the card's part).
+- Not built yet: the site (3.1d), and the credit on the order page, document and admin order page.
+
+## Store credit in ordering: an order credit pays in full (marketing 3.1c, 25 Dec 2026)
+
+Behind the same switch, off. No card, no Stripe call, no ConfirmationToken.
+
+- `POST /orders/pay` with `useCredit` and `expectedCredit` equal to `expectedTotal`. The answer is
+  `authorised` without a client secret, as for a card that holds the money: the site polls the order.
+- Checkout holds the credit, then marks the order `authorised` without a PaymentIntent and writes
+  `ordering.order-covered-by-credit.v1` in the same unit. `ordering.confirm-credit-order` runs the
+  steps of a card payment on it as the system: stock, credit, confirmed. The buyer's own session never
+  takes the credit. `ordering.finish-credit-orders` looks at the order ten minutes later all the same.
+- Stock gone, hold expired or wallet stopped: the order is cancelled and its event gives the credit back.
+  A store without an acceptance deadline cancels it too, also when the credit was taken: it goes back
+  whole.
+- `orders_captured_source_check`: a captured order has a PaymentIntent, or credit for its whole total.
+  So every captured order can be refunded, and the deadline jobs no longer look at the PaymentIntent.
+- Refunds, cancels and deadline cancels of such an order are credit only, by the worker.
+- Reports: totals, commission and seller share do not change, so credit spent counts as money in. The
+  Stripe fee of such an order is known to be none: its `payments.fee_reads` row is `read` without a
+  reference (`withoutCard` of `orderPaymentRef` and `capturedPayments`), not `failed` (unknown).
+- Migrations 20261225166200 and 166210 (CHECKs, NOT VALID), 166250 and 166260 (validate them). Their
+  downs refuse while such an order exists.
+- Deploy the API and the worker together before the switch: an older worker does not know the event.

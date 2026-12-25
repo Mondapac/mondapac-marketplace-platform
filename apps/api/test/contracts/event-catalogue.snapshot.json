@@ -1152,6 +1152,13 @@
     }
   },
   {
+    "type": "ordering.order-covered-by-credit.v1",
+    "aggregateType": "order",
+    "fields": {
+      "orderId": "id"
+    }
+  },
+  {
     "type": "ordering.seller-order-accepted.v1",
     "aggregateType": "seller-order",
     "fields": {
