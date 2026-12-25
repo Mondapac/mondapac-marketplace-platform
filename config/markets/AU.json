@@ -171,6 +171,7 @@
     },
     "cashback": { "maxBps": 1000, "maxCapMinor": 5000, "sellerMinBps": 100 },
     "apologyCoupons": { "perOrderMinor": 2000, "monthlyPerStaffMinor": 20000 },
+    "giftCoupons": { "perCustomerMonthlyMinor": 2000 },
     "firstOrder": {
       "enabled": true,
       "kind": "FIXED",
@@ -183,6 +184,7 @@
     "budgetStepUpMinor": 200000,
     "campaignEmails": {
       "mode": "off",
+      "pushMode": "off",
       "approvalAbove": 1000,
       "holdOutBps": 500,
       "linkOrigin": "https://storefront.au.mondapac.test"

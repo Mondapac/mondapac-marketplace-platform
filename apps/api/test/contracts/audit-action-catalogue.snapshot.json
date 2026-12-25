@@ -1546,6 +1546,28 @@
     }
   },
   {
+    "action": "certification.issuer.contact-added",
+    "targetType": "certification.issuer",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "contactId": "id",
+      "kind": "enumOf(email-domain|phone|web-page)"
+    }
+  },
+  {
+    "action": "certification.issuer.contact-retired",
+    "targetType": "certification.issuer",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "contactId": "id",
+      "kind": "enumOf(email-domain|phone|web-page)"
+    }
+  },
+  {
     "action": "certification.issuer.created",
     "targetType": "certification.issuer",
     "targetId": "id",
@@ -3356,6 +3378,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3375,6 +3398,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3391,6 +3415,7 @@
     "before": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3408,6 +3433,7 @@
     "before": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3418,6 +3444,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -3459,6 +3486,7 @@
     "after": {
       "audience": "optional(integer)",
       "campaignId": "id",
+      "channel": "optional(enumOf(email|push))",
       "contentVersion": "integer",
       "groupId": "optional(id)",
       "kind": "enumOf(offers|news)",
@@ -4761,6 +4789,7 @@
     "before": null,
     "after": {
       "amount": "optional(money)",
+      "cap": "optional(money)",
       "customerAccountId": "id",
       "endsAt": "optional(instant)",
       "maxUses": "integer",
@@ -4825,6 +4854,66 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "threshold": "optional(money)"
+    }
+  },
+  {
+    "action": "promotions.gift-coupon.approved",
+    "targetType": "promotions.gift-coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "couponId": "id",
+      "customerAccountId": "id",
+      "maxUses": "integer",
+      "promotionId": "id",
+      "requestedBy": "id",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "value": "money"
+    }
+  },
+  {
+    "action": "promotions.gift-coupon.declined",
+    "targetType": "promotions.gift-coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "customerAccountId": "id",
+      "declineReason": "enumOf(not-justified|amount-too-high|duplicate|wrong-customer|other)",
+      "maxUses": "integer",
+      "promotionId": "id",
+      "requestedBy": "id",
+      "value": "money"
+    }
+  },
+  {
+    "action": "promotions.gift-coupon.given",
+    "targetType": "promotions.gift-coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "couponId": "id",
+      "customerAccountId": "id",
+      "maxUses": "integer",
+      "promotionId": "id",
+      "value": "money"
+    }
+  },
+  {
+    "action": "promotions.gift-coupon.requested",
+    "targetType": "promotions.gift-coupon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "customerAccountId": "id",
+      "maxUses": "integer",
+      "overLimit": "enumOf(customer|month)",
+      "promotionId": "id",
+      "value": "money"
     }
   },
   {

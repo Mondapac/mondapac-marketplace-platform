@@ -94,7 +94,14 @@ export interface CostCheck {
   readonly couponEndsSoon: readonly Side[];
 }
 
-export const REFERRAL_STATUSES = ['PENDING', 'HELD', 'QUALIFIED', 'REJECTED', 'EXPIRED'] as const;
+export const REFERRAL_STATUSES = [
+  'PENDING',
+  'WAITING',
+  'HELD',
+  'QUALIFIED',
+  'REJECTED',
+  'EXPIRED',
+] as const;
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
 
 export const HOLD_REASONS = [
@@ -165,6 +172,8 @@ export interface ReferralRow {
   } | null;
   readonly orderId: string | null;
   readonly heldAt: string | null;
+  /** When a WAITING one, whose order can still be returned, is decided; null for every other. */
+  readonly dueAt: string | null;
   readonly holdReasons: readonly HoldReason[];
   /** An admin released it and the worker is on it. */
   readonly releaseRequestedAt: string | null;

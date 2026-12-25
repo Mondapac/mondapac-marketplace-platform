@@ -10,6 +10,7 @@ import {
 } from './campaign';
 import {
   CAMPAIGN_EMAIL_HALTS,
+  CAMPAIGN_EMAIL_CHANNELS,
   CAMPAIGN_EMAIL_KINDS,
   CAMPAIGN_EMAIL_STATUSES,
   type CampaignEmailRecord,
@@ -202,6 +203,7 @@ const emailStatus = auditField.enumOf(codesOf(CAMPAIGN_EMAIL_STATUSES));
 const emailTerms = {
   campaignId: auditField.id(),
   status: emailStatus,
+  channel: auditField.optional(auditField.enumOf(CAMPAIGN_EMAIL_CHANNELS)),
   kind: auditField.enumOf(CAMPAIGN_EMAIL_KINDS),
   contentVersion: auditField.integer(),
   languages: auditField.integer(),
@@ -296,6 +298,7 @@ export const CampaignEmailMoved = defineAuditAction({
 export const auditEmailOf = (email: CampaignEmailRecord) => ({
   campaignId: email.campaignId,
   status: auditCode(email.status),
+  channel: email.channel,
   kind: email.kind,
   contentVersion: email.contentVersion,
   languages: Object.keys(email.texts).length,

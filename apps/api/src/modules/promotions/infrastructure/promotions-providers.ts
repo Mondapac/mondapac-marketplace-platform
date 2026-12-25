@@ -104,6 +104,11 @@ import {
 } from '../application/ports/settings.repository';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
+import {
+  REWARD_HISTORY_READER,
+  type RewardHistoryReader,
+} from '../application/ports/reward-history.reader';
+import { PrismaRewardHistoryReader } from './prisma-reward-history.reader';
 import { PrismaCreditRepository } from './prisma-credit.repository';
 import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
@@ -131,6 +136,11 @@ import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { FacadeCustomerAccounts } from './facade-customer-accounts';
 import { BoundApologyOrders } from './bound-apology-orders';
 import { PrismaApologyRepository } from './prisma-apology.repository';
+import { PrismaGiftCouponRepository } from './prisma-gift-coupon.repository';
+import {
+  GIFT_COUPON_REPOSITORY,
+  type GiftCouponRepository,
+} from '../application/ports/gift-coupon.repository';
 import { PrismaCouponFiguresReader } from './prisma-coupon-figures.reader';
 import { PrismaCouponListReader } from './prisma-coupon-list.reader';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
@@ -258,6 +268,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ApologyRepository => new PrismaApologyRepository(prisma),
   },
+  {
+    provide: GIFT_COUPON_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): GiftCouponRepository =>
+      new PrismaGiftCouponRepository(prisma),
+  },
   // Bound to ordering's facade by `PromotionsOrderEventsModule` (ordering imports promotions).
   { provide: APOLOGY_ORDERS, useFactory: () => new BoundApologyOrders() },
   {
@@ -375,6 +391,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditRepository => new PrismaCreditRepository(prisma),
+  },
+  {
+    provide: REWARD_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): RewardHistoryReader =>
+      new PrismaRewardHistoryReader(prisma),
   },
   {
     provide: DISCOUNT_USE_READER,

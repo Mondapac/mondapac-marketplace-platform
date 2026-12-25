@@ -3,6 +3,8 @@ import { generateRequestDetails } from 'web-push';
 import type { PushTransport } from '../application/ports/push-devices';
 import {
   pushEndpointOf,
+  type CampaignPushMessage,
+  type PushDelivery,
   type PushMessage,
   type PushOutcome,
   type PushSubscriptionData,
@@ -28,6 +30,12 @@ export const PUSH_TTL_SECONDS = 30 * 60;
 
 /** A newer notification replaces an undelivered older one: the count in it is the current one. */
 export const PUSH_TOPIC = 'orders';
+
+const ORDER_DELIVERY: PushDelivery = {
+  ttlSeconds: PUSH_TTL_SECONDS,
+  topic: PUSH_TOPIC,
+  urgency: 'high',
+};
 
 export interface VapidSettings {
   readonly publicKey: string;
@@ -55,7 +63,11 @@ export class WebPushTransport implements PushTransport {
     return this.vapid?.publicKey ?? null;
   }
 
-  async send(subscription: PushSubscriptionData, message: PushMessage): Promise<PushOutcome> {
+  async send(
+    subscription: PushSubscriptionData,
+    message: PushMessage | CampaignPushMessage,
+    delivery: PushDelivery = ORDER_DELIVERY,
+  ): Promise<PushOutcome> {
     if (this.vapid === null) return 'refused';
     const endpoint = pushEndpointOf(subscription.endpoint);
     if (endpoint === null) return 'gone';
@@ -68,9 +80,9 @@ export class WebPushTransport implements PushTransport {
         JSON.stringify(message),
         {
           vapidDetails: { ...this.vapid },
-          TTL: PUSH_TTL_SECONDS,
-          urgency: 'high',
-          topic: PUSH_TOPIC,
+          TTL: delivery.ttlSeconds,
+          urgency: delivery.urgency,
+          topic: delivery.topic,
           contentEncoding: 'aes128gcm',
         },
       );

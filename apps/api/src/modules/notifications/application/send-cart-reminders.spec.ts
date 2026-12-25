@@ -61,6 +61,12 @@ class FakeLegal implements LegalFacade {
   marketingEmailAudience() {
     return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
   }
+  marketingPushConsentOf() {
+    return Promise.resolve(ok({ granted: false }));
+  }
+  marketingPushAudience() {
+    return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
+  }
   ownPushConsent() {
     return Promise.resolve(ok({ granted: false }));
   }

@@ -74,6 +74,7 @@ const row = (n: number, patch: Partial<ReferralRow>): ReferralRow => ({
       },
   orderId: `0190a000-0000-7000-8000-d${String(n * 7919 + 40961).padStart(11, '0')}`,
   heldAt: null,
+  dueAt: null,
   holdReasons: [],
   releaseRequestedAt: null,
   lastCheck: null,
@@ -115,6 +116,7 @@ const HELD: readonly ReferralRow[] = [
 const ALL: readonly ReferralRow[] = [
   HELD[0]!,
   row(4, { orderId: null }),
+  row(8, { status: 'WAITING', dueAt: '2026-11-03T02:00:00Z' }),
   row(5, {
     status: 'QUALIFIED',
     decidedAt: '2026-10-25T02:00:00Z',

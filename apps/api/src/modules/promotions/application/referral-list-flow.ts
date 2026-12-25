@@ -57,6 +57,7 @@ import type { ReferralListDependencies } from './promotions-dependencies';
 export const REFERRAL_LIST_VIEWS = [
   'all',
   'waiting',
+  'return-period',
   'review',
   'rewarded',
   'refused',
@@ -66,6 +67,7 @@ export type ReferralListView = (typeof REFERRAL_LIST_VIEWS)[number];
 const VIEW_STATUS: Readonly<Record<ReferralListView, ReferralStatus | null>> = {
   all: null,
   waiting: 'PENDING',
+  'return-period': 'WAITING',
   review: 'HELD',
   rewarded: 'QUALIFIED',
   refused: 'REJECTED',
@@ -129,6 +131,8 @@ export interface ReferralListRow {
   } | null;
   readonly orderId: Id<'Order'> | null;
   readonly heldAt: Temporal.Instant | null;
+  /** When the return period of the order of a WAITING one ends, or it is looked at again. */
+  readonly dueAt: Temporal.Instant | null;
   readonly holdReasons: readonly ReferralHoldReason[];
   /** An admin asked for its release and the worker has not answered yet. */
   readonly releaseRequestedAt: Temporal.Instant | null;
@@ -204,6 +208,7 @@ async function rowsOf(
       : null,
     orderId: one.qualifyingOrderId,
     heldAt: one.heldAt,
+    dueAt: one.dueAt,
     holdReasons: one.holdReasons ?? [],
     releaseRequestedAt: one.releaseRequest?.at ?? null,
     lastCheck: one.lastCheck,
@@ -306,6 +311,7 @@ export async function countReferralList(
       const counts: Record<ReferralListView, number> = {
         all: 0,
         waiting: 0,
+        'return-period': 0,
         review: 0,
         rewarded: 0,
         refused: 0,
@@ -336,6 +342,7 @@ const HEADERS: Readonly<Record<ReferralExportColumn, readonly string[]>> = {
 };
 const STATUS_LABELS: Readonly<Record<ReferralStatus, string>> = {
   PENDING: 'Waiting for first order',
+  WAITING: 'Return period',
   HELD: 'Needs review',
   QUALIFIED: 'Rewarded',
   REJECTED: 'Refused',

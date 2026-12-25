@@ -140,7 +140,7 @@ export interface ReferralCodeRecord {
   readonly createdAt: Temporal.Instant;
 }
 
-/** What happens to a waiting referral. `costMinor`: null under a program without published terms. */
+/** What happens to an undecided referral. `costMinor`: null under a program without published terms. */
 export type ReferralDecision =
   | {
       readonly status: 'QUALIFIED';
@@ -182,13 +182,34 @@ export interface ReferralRepository {
   ): Promise<readonly ReferralRecord[]>;
   /** `duplicate`: the customer was referred already. */
   insert(market: MarketContext, record: ReferralRecord): Promise<'inserted' | 'duplicate'>;
-  /** Moves a PENDING referral on: to a person, or to its decision; false when it was not PENDING. */
+  /**
+   * Moves a referral on from `from`: to a person, or to its decision; false when it is not in that
+   * status any more. One refused out of WAITING keeps its order.
+   */
   decide(
     market: MarketContext,
     id: Id<'Referral'>,
     decision: ReferralDecision,
     at: Temporal.Instant,
+    from: 'PENDING' | 'WAITING',
   ): Promise<boolean>;
+  /** A PENDING referral waits for the return period of its order; false when it is not PENDING. */
+  startWaiting(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    order: { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> },
+    dueAt: Temporal.Instant,
+  ): Promise<boolean>;
+  /** The WAITING referrals to look at now, who is due longest first. */
+  listDue(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]>;
+  /** A WAITING referral is looked at again later. */
+  postpone(market: MarketContext, id: Id<'Referral'>, until: Temporal.Instant): Promise<boolean>;
+  /** The order of a WAITING referral was returned: it is PENDING again, for the friend's next order. */
+  reopen(market: MarketContext, id: Id<'Referral'>): Promise<boolean>;
   find(market: MarketContext, id: Id<'Referral'>): Promise<ReferralRecord | null>;
   /**
    * An admin wants a HELD referral released, having seen its last look (`seenCheckAt`; null: there was
