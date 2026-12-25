@@ -33,6 +33,9 @@ import {
   TrustLines,
   groupAnchor,
 } from './cart-parts.tsx';
+import { StoreStatus } from '../store-hours/store-hours-view.tsx';
+import type { StoreHours } from '../store-hours/store-hours.ts';
+import { useStoreHours } from '../store-hours/use-store-hours.ts';
 
 // The cart page of the approved design: one card per seller (delivery window, minimum-order
 // progress, lines, flat delivery fee) and a sticky order summary beside it from 1000px; under
@@ -55,6 +58,7 @@ export function CartPage() {
   const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
   const food = useCartFoodCheck(view);
+  const hours = useStoreHours(view?.groups.map((g) => g.seller.id) ?? []);
 
   // The drawer's Checkout of a blocked cart lands here with the seller's anchor.
   useEffect(() => {
@@ -129,6 +133,7 @@ export function CartPage() {
               notice={notice}
               food={food}
               free={sellerFreeOf(view, group.seller.id)}
+              hours={hours[group.seller.id.toLowerCase()]}
             />
           ))}
           <UnavailableLines />
@@ -207,6 +212,7 @@ function SellerGroup({
   notice,
   food,
   free,
+  hours,
 }: {
   readonly view: CartView;
   readonly group: CartGroup;
@@ -215,6 +221,8 @@ function SellerGroup({
   readonly food: CartFoodCheck;
   /** The per-seller mode: this seller's progress to free delivery, if the server sent one. */
   readonly free?: FreeDelivery | undefined;
+  /** When the store is open, once it is known. */
+  readonly hours?: StoreHours | undefined;
 }) {
   const t = useTranslations('cart');
   const locale = useLocale();
@@ -228,6 +236,7 @@ function SellerGroup({
         <SellerLogo logo={seller.logo} />
         <div>
           <h2 id={heading}>{seller.name}</h2>
+          <StoreStatus hours={hours} ahead />
         </div>
         <ShopMore group={group} />
       </header>

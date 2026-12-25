@@ -60,6 +60,14 @@ describe('the checked-in review policies', () => {
       },
     ],
     [
+      "a check that looks like a type's own",
+      {
+        checks: [{ ...ZZ_REVIEW_POLICY.checks[0]!, code: 'type-check-premises' }],
+        reasons: [],
+        issuerRequestReasons: [],
+      },
+    ],
+    [
       'a reason for an unknown check',
       {
         checks: ZZ_REVIEW_POLICY.checks,

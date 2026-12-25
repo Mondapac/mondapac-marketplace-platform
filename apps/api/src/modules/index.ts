@@ -10,6 +10,7 @@ import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
+import { SellerStoreStatusModule } from './sellers/seller-store-status.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
 import { CertificationModule } from './certification';
@@ -91,7 +92,8 @@ export const CORE_MODULES = [
  * `CustomersReadModelsModule` keeps the customers read models from identity's and ordering's events.
  * `CustomersSectionsModule` binds the customer page's sections to the modules that own their data.
  * `SellerHealthModule` binds the three health feeds (ordering, reviews, commission-payouts) to the
- * sellers nightly run. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
+ * sellers nightly run. `SellerStoreStatusModule` binds the open orders a store confirms before it
+ * closes for days to ordering. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
  * and ordering, which reach commission-payouts. `PromotionsOrderEventsModule` subscribes promotions
  * to ordering's events (ordering imports promotions). `MembershipsOrderEventsModule` feeds the buyer
  * club's order counting from ordering the same way. `LanguagesGateBindingModule` binds catalog's and
@@ -102,6 +104,7 @@ export const CORE_MODULES = [
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
   SellerHealthModule,
+  SellerStoreStatusModule,
   CustomersAccountDeletionModule,
   CustomersReadModelsModule,
   CustomersSectionsModule,

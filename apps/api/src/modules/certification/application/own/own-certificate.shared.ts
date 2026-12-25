@@ -25,15 +25,16 @@ import type {
   DocumentVault,
 } from '../ports/document-ports';
 import type { RateCounterKeys, RateCounterRepository } from '../ports/rate-counters';
-import type { ExpiryPolicy } from '../../domain/expiry';
+import { policyWithReminders, type ExpiryPolicy } from '../../domain/expiry';
 import type { ExpiryPolicyProvider } from '../ports/expiry.repository';
 import type { CertificateIndexKeys, ReviewPolicyProvider } from '../ports/review.ports';
+import type { SellerActivitiesSource } from '../ports/seller-activities.source';
 import type { SellerZonesSource } from '../ports/claim-facts.ports';
 import type {
   SellerCertificateRepository,
   StoredCertificate,
   StoredDocument,
-  StoredDraft,
+  DraftWrite,
 } from '../ports/seller-certificate.repository';
 
 /** The ports the own-certificate use cases share; each takes the whole object and uses its part. */
@@ -49,6 +50,8 @@ export interface OwnCertificateDependencies {
   /** The keyed indexes of the reviewer's duplicate hint (design 10.2). */
   readonly indexKeys: CertificateIndexKeys;
   readonly zones: SellerZonesSource;
+  /** The seller's business activities, for a type only some activities can apply for. */
+  readonly activities: SellerActivitiesSource;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -102,6 +105,12 @@ export function ownerOf(context: CallContext, options: { write: boolean }): Owne
 export function parseCertificateId(raw: unknown): Id<'SellerCertification'> | null {
   if (typeof raw !== 'string') return null;
   const parsed = parseId<'SellerCertification'>(raw);
+  return parsed.ok ? parsed.value : null;
+}
+
+export function parseTypeRevisionId(raw: unknown): Id<'CertificationTypeRevision'> | null {
+  if (typeof raw !== 'string') return null;
+  const parsed = parseId<'CertificationTypeRevision'>(raw);
   return parsed.ok ? parsed.value : null;
 }
 
@@ -189,21 +198,24 @@ export interface DocumentView {
   readonly byteSize: number;
   readonly pageCount: number | null;
   readonly createdAt: string;
+  /** The `file` requirement the file answers; null for a file of the certificate itself. */
+  readonly requirementKey: string | null;
 }
 
 /**
- * Days before the boundary at which the seller's status becomes `approved-expiring`: the Market's
- * first (largest) warning threshold (design 3.3, 5.1). A Market without thresholds has none.
+ * Days before the boundary at which the seller's status becomes `approved-expiring`: the first
+ * (largest) warning threshold of the policy (design 3.3, 5.1). One without thresholds has none.
  */
-export function expiringWithinDaysOf(policy: ExpiryPolicy): number {
+function expiringWithinDaysOf(policy: ExpiryPolicy): number {
   return policy.warningThresholdsDays.length === 0 ? 0 : Math.max(...policy.warningThresholdsDays);
 }
 
+/** The summary of a record; its own type's reminder days win over the Market's policy. */
 export function summaryOf(
   stored: StoredCertificate,
   editable: boolean,
   now: Temporal.Instant,
-  expiringWithinDays: number,
+  marketPolicy: ExpiryPolicy,
 ): CertificateSummary {
   const status = sellerStatusOf(
     {
@@ -217,7 +229,7 @@ export function summaryOf(
       latestOutcome: stored.latestOutcome,
     },
     now,
-    expiringWithinDays,
+    expiringWithinDaysOf(policyWithReminders(marketPolicy, stored.approvedReminderDays)),
   );
   return {
     certificateId: stored.id,
@@ -241,6 +253,7 @@ export function documentViewOf(document: StoredDocument): DocumentView {
     byteSize: document.byteSize,
     pageCount: document.pageCount,
     createdAt: document.createdAt.toString(),
+    requirementKey: document.requirementKey,
   };
 }
 
@@ -302,7 +315,7 @@ export async function withdrawForEdit(
   owner: Owner,
   stored: StoredCertificate,
   now: Temporal.Instant,
-  draft?: StoredDraft,
+  draft?: DraftWrite,
 ): Promise<number> {
   const submissionId = stored.pendingSubmissionId;
   if (submissionId === null) throw new Error('withdraw by edit: nothing is pending');

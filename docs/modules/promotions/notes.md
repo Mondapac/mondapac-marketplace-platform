@@ -15,7 +15,7 @@ refund or panel work is in this package.
   every role); only the target list and the zone thresholds may be deleted.
 - A pure calculation (`domain/calculation`), tested first, with no Market lookup and no I/O.
 - 25 use cases (admin, seller, a system quote for other modules, an anonymous was-price check).
-- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPriceEligible` (rule `anonymous`).
+- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
   amount, free-shipping default, new-seller days, prior-approval threshold, was-price window,
@@ -72,7 +72,7 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
-- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+- On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
   seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
@@ -378,6 +378,18 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
+- **`promotions.redemption_seller_shares`** (marketing PR 0.8, migration
+  `20261225141050_promotions_redemption_seller_shares`): what each discount of the order took from each
+  seller's part of it (amount, seller and platform share, goods or delivery). One row per discount and seller;
+  an order holds one seller order per seller, so the two name it. Written in the redeeming unit, right after
+  the redemptions, from the allocations the price engine already calculated (`sellerSharesOf`), so the rows of
+  a discount add up to its redemption. When a part names no seller (a delivery charge of the whole order) the
+  discount gets no rows at all and a warning `promotions.redemption-not-split`; the checkout goes on and the
+  report says "not known". Insert-only for every role (trigger, grants SELECT and INSERT). It has no status of
+  its own: whether the discount still stands is the redemption's. Orders redeemed before the table have no
+  rows and are not filled in here. No index led by the promotion: promotions reads the rows by order only, and
+  the per-discount figures are read from reporting's own table (part 2 of 0.8, `discountUsesOfOrders` below).
+  Deploy: run the migration before the new API version; the API writes the table at every redeemed discount.
 - **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
   used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
   CHECK keeps them at zero or above).
@@ -618,6 +630,32 @@ instant. Near local midnight the outbox delay can move an order's discount to th
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
 
+## What Analytics > Marketing reads (marketing plan PR 0.8, 2026-12-24)
+
+Five more methods of `PROMOTIONS_REPORTING_FACADE` (`application/discount-use-flow.ts`), each one use
+case and one read-only unit. None of them returns a customer or a code.
+
+- `discountedOrders` (`promotions.discounted-orders`, rule `system`): the ids of the orders with
+  discounts that were paid, or cancelled after it, in a window, by order id, at most 100 a page. It
+  reads the head rows through `redemptions_confirmed_idx` and `redemptions_released_idx`
+  (`(market_id, released_at) WHERE released_at IS NOT NULL AND confirmed_at IS NOT NULL`, migration
+  `20261225141400_promotions_redemptions_released_index`, CONCURRENTLY, alone in its file; a failed
+  build is recovered as described above for the confirmed index).
+- `discountUsesOfOrders` (`promotions.discount-uses-of-orders`, rule `system`): every discount those
+  orders took, with its payer shares, whether the order gave it back, and its part per seller.
+  `sellers: null` means "not recorded" (redeemed before `redemption_seller_shares`), never "none".
+- `runningDiscounts` (`promotions.list-running-discounts`, keys `commission-payouts.settlement.view`
+  and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
+  buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
+  credits are left out. The first-order discount and free delivery are "Market settings": keys
+  `first-order` and `free-shipping`, no name, and there only once `gstRulingConfirmed` is true, as at
+  checkout. The first-order budget is the current month's; free delivery has none, and all its zones
+  are one row. With promotions off nothing runs.
+- `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
+  admin work queue. The first is the open review entries; the second the same promotions as the list's
+  budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
+  Both are empty while promotions are off.
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
@@ -682,7 +720,8 @@ store list. It lists only what any buyer gets without doing anything: live, auto
 customer group, follower or credit type, no delivery-zone limit, not in test mode, uses, budget and
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
-a reward, a budget or a funding split.
+a name, a budget or a funding split. Since marketing plan PR 2.6 it carries `terms`, the public words
+of the offer, for a seller's own discount only (see "Offers page" below).
 
 ## Admin Promotions list and page (marketing plan PR 0.3, 2026-12-24)
 
@@ -801,6 +840,186 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 - **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
   codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
 
+## Personal coupons (marketing phase 1, PR 1.2, 2026-12-25)
+
+Migration `20261225163000_promotions_coupon_grants`: a new table only. This PR owns the personal coupon
+for the membership plan too: its packs (membership 3.4) add source `PACK` rows here, no table of their
+own. The panel pages came with 1.4.
+
+- **What it is.** A generated code that is one customer's from the start and that nobody sees or types.
+  Giving one adds a row to `promotion_batch_codes` (with `max_uses`) and one to
+  `promotion_coupon_grants` (customer, source, own end, own amount). The BATCH_CODE promotion alone says
+  what it takes off; there is no second calculation and still one code per order.
+- **Using it.** The cart sends the coupon's `use` text (`COUPON-<id>`) as its `code`, to the summary and
+  to Pay. It is not a secret: for any other account it is a code that does not exist. It is longer than a
+  public code may be, so the two never meet.
+- **State.** `ready`, `held` (an unpaid order has it), `used`, `ended`, `cancelled` is worked out from the
+  use rows and the dates, never stored. A failed payment and a whole refusal by the seller give the use
+  back through the release every code has, once, and with the same end. A buyer's return does not.
+- **What the owner is told** (Hassan, review of 0.1). The owner gets the real reason (`minimum-spend`,
+  `ended`, `own-limit-reached`, `no-saving`), never `not-usable`, so the attempt limit does not count the
+  try. Everybody else gets `not-usable`, the same as for an unknown text, and it counts.
+- **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
+  answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
+  `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
+  and cancelling need `promotions.promotion.manage`. The panel calls them since 1.4 (see above).
+  These routes give source `GIFT` only; `APOLOGY` has its own, with an order and limits.
+- **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
+  `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
+  is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
+  real when its promotion leaves test mode.
+- **Fresh two-step code.** When one coupon can cost the platform more than `platformBudgetStepUp` (its
+  uses times its amount or cap, within the budget).
+- **An own amount is a promise.** A coupon given with its own amount keeps it when an admin later lowers
+  the promotion's amount or makes it a percentage; the promotion's budget and caps still hold. To stop
+  such coupons, pause the promotion or cancel them.
+- **A promotion for a customer group cannot give coupons**: the coupon already has its customer.
+- **Codes added by the customer** have their own section below.
+- **Account deletion** (R22). `PROMOTIONS_PRIVACY_FACADE.forgetBuyer` cancels the open coupons
+  (`ACCOUNT_DELETED`) after the memberships step. The rows stay, with the account id only.
+- **For the next PRs.** Packs, points and invites call `grantCouponInUnit` with a key per coupon and one
+  `sourceRef`. `maxUsesPerCustomer` of the promotion counts over all its coupons, so leave it empty for a
+  promotion that gives the same customer several.
+- **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
+  is given twice. `down.sql` refuses while a coupon exists.
+
+## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
+
+Migration `20261225163600_promotions_apologies`: two new tables and one unique index on
+`promotion_coupon_grants`. Admin panel: Marketing > Coupons (`/coupons`) and a Coupons card on the
+customer's Overview, code in `apps/admin/src/coupons`.
+
+- **The list** (`GET promotions/admin/coupons/list`, `/counts`, `/export`; saved-filter key
+  `admin.promotions.coupons`) puts two things in one order: the platform's code promotions (CART_CODE,
+  BATCH_CODE) and the personal coupons. A seller's codes are on the Promotions page only. The
+  promotions are read whole, because an admin makes them by hand; the coupons are read by page.
+- **No sort by end**: an open coupon ends with its promotion, which the database cannot order by here:
+  `FE-20261225-coupons-sort-by-end`.
+- **Cost** needs `promotions.promotion.manage`. The cost of a set of codes holds the coupons that were
+  given from the same promotion. The customer's id and the filter `customer` need
+  `customers.customers.view`; without it a row only says that it is one customer's.
+- **An apology** (R9) is a coupon with source `APOLOGY` for a paid order of that customer, with an
+  amount, a reason and a note for admins. Only a promotion with a fixed amount can give one, and its
+  amount is the most. Permission `promotions.apology-coupon.give`, and `ordering.order.view` because the
+  order is read as the admin.
+- **Limits.** Market config `promotions.apologyCoupons`: `perOrderMinor` for all apologies of one order,
+  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone. Exactly at the limit is
+  within it. What counts: given, waiting and approved ones; not a declined one, nor one whose coupon was
+  cancelled before use. Both sums are taken under a row lock (`promotion_apology_locks`: the order, and
+  the admin's month), so two at once cannot both pass. A Market without the limits gives no apology.
+- **Above a limit** the request is `PENDING` and the customer has nothing yet. Another admin with
+  `promotions.apology-coupon.approve` approves it, behind a fresh two-step code, or declines it with a
+  reason. Nobody decides on their own (use case and CHECK). A request does not expire and cannot be
+  taken back by who asked: `FE-20261225-apology-request-withdraw`.
+- **Never to oneself.** Neither a gift nor an apology goes to the customer account of the admin who gives
+  or approves it (`promotions.own-account`): identity compares the sign-in emails
+  (`identity.customer-account-is-own`).
+- **Tax ruling.** While `gstRulingConfirmed` is false both forms offer test promotions only and say why;
+  the server answers `promotions.tax-ruling-pending` for any other.
+- **Audit**: apology given, asked for, approved and declined, with ids and amounts and the reason, never
+  the note. An account deletion closes the requests that wait and blanks the notes.
+- **Cancelling** locks the coupon's code row, as a checkout does, before it reads the uses: a coupon
+  that a checkout is taking at that moment is not given back to the limits. The audit row says the
+  source, and the order of an apology.
+- **Who sees what.** A waiting apology says whose it is only with `customers.customers.view`; the answer
+  to a decision never does. Who may decide always reads the order's id, the reason and the note.
+- **What the limits do not cover.** They are for the source `APOLOGY`. An admin with
+  `promotions.promotion.manage` can give a gift coupon with no order and no second admin, within the
+  promotion's own budget rules (PR 1.2). The own-account check compares emails, so a second address
+  passes it: it is a deterrent, and the audit log is the control.
+- **Deploy and rollback.** API and worker first, then the panel: an older worker does not blank the notes
+  of a deleted account. After a rollback of the application, and once this
+  version runs again, the accounts that were deleted meanwhile need `promotions.forget-coupon-owner`
+  once more (safe to repeat; the older version of it leaves the apologies alone). No command runs it for
+  an operator: it is a system use case behind `PromotionsPrivacyFacade`, so it takes a small script.
+  `down.sql` refuses while there is
+  an apology, because the limits would start from zero again.
+
+## Codes in the customer's account (marketing phase 1, PR 1.2 part 2, 2026-12-25)
+
+Migration `20261225163500_promotions_saved_codes`: a new table only. `POST promotions/coupons` with
+`{ code }` adds a code; `GET promotions/coupons/mine` lists it beside the coupons (`kind: 'code'`). No
+site page yet.
+
+- **What a row is.** A note in the customer's list, unique per Market, account and code. It takes no use
+  and holds nothing back. A public code is kept as text; a generated one as its hash only, so its text
+  cannot be shown again.
+- **Using it.** The cart sends the item's `use`: the text of a public code, or `SAVED-<id>`, which works
+  for that account only.
+- **A single-use code is tied to the account that adds it** (`exclusive`, a unique index over the hash).
+  For every other account the summary, Pay and adding it then answer exactly as for a code that does not
+  exist, and the try counts. Adding locks the code's row as a redemption does: when an order holds the
+  code already, it cannot be added.
+- **A code for several orders** (a family card) and a public code stay good for everybody. A code of a
+  customer group can be added by its members only.
+- **What the owner is told.** As for a coupon: the real reason, never `not-usable`. A family card that
+  others have used up is `ended`. Refusals while adding: a reason for a public code that ended or that the
+  customer has used up, `own-limit-reached` when an order of their own holds the generated code, and
+  `not-usable` for all the rest.
+- **Checked when added, and again in the cart.** A customer who leaves the group later, or whose code's
+  promotion is outside its hours, keeps the code: the cart then answers `no-saving`. The list leaves out
+  what is paused or outside its hours, but does not ask about the group: a former member still sees
+  `ready`, so the site shows the cart's answer when it is used.
+- **The limit on trying codes** is the cart's own count (`openCodeTry`), so this route gives no second
+  allowance.
+- **Account deletion** removes the rows. A tied one stays, with the account id only, so that the code ends
+  with the account and nobody else can take it.
+- **Deploy and rollback.** An API node without this version does not know that a code is tied, so until all
+  nodes run it a tied code still works for whoever types it. `down.sql` refuses while a code is tied.
+## Choosing a coupon in the cart and at checkout (marketing phase 1, PR 1.3, 2026-12-25)
+
+- **What the buyer sees.** "Your coupons" above the discount code box, in the cart and at checkout: what
+  each coupon saves on this cart, the biggest saving first, with Use. A coupon that cannot be used now
+  says why in one line and has no button. Nothing is chosen for the buyer. A coupon takes the place of a
+  typed code and the other way round: one of either per order.
+- **Where the savings come from.** The facade method `couponOffers`, use case
+  `promotions.list-coupon-offers` (own resources, customers only, never a controller or an AI tool). It
+  reads the cart once and prices it once per coupon with the same `priceCart` as the quote and the
+  redemption. The saving is what more comes off than with no code. At most 50 coupons, those that end
+  first; used, cancelled, ended, paused and test coupons are left out.
+- **Added codes too.** The codes a customer added to their account (PR 1.2, part 2) are in the same list:
+  a public one with its text, a generated one by its reference (`SAVED-<id>`).
+- **Where the page gets them.** Every `POST orders/summary` answers `coupons` (`null` when they could not
+  be read: the summary still answers). The site asks no summary per coupon: summaries have a limit per
+  buyer and ask the couriers too. Pay is unchanged and checks the coupon again.
+- **Its name.** The page names a coupon by what it gives ("A$5.00 off") and never shows its reference
+  (`COUPON-<id>`, `SAVED-<id>`): not in the chip, the total lines, the refusal at Pay or the confirmation.
+- **Known limits.** A coupon with a platform share is priced with the commission the order
+  had with the code sent beside it, so a cap by commission can differ a little; the summary asked with the coupon is what counts. A cart
+  below a seller's minimum order gets no summary, so no coupons either
+  (FE-20261130-cart-discount-below-minimum-and-line-discounts).
+- **While `gstRulingConfirmed` is false** what the platform pays for is for tests only, so buyers see no
+  coupon of it; a code paid by a seller can show.
+- **Deploy.** The API before the site. An older API sends no `coupons` and the site then shows no list.
+
+## The Rewards page (marketing phase 1, PR 1.5, 2026-12-25)
+
+`/account/rewards` on the buyer site (`apps/web/src/account/rewards`): the club level while the club is on,
+store credit, coupons and added codes with the code box, and one next step. No migration, no permission.
+
+- **What it reads.** `GET promotions/coupons/mine`, `GET wallet/me` and `GET memberships/me/club`, each on its
+  own: one that fails says so and is tried again alone, and an unknown number is never a zero. A part that is
+  off, or not built yet (points, invites, savings, history), is not on the page.
+- **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
+  `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
+- **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
+  ruling confirmed, enough of the month's budget left for all of it, no earlier order of theirs holding it (an unpaid one
+  does), and the customer known to have never ordered. Anything that cannot be read is `null`. It is automatic, so it is never listed as a coupon.
+- **Add** takes no use of the code. The added coupon stands first; a refusal is written under the box and the
+  code stays in it. A code added before that is used up or ended is refused in words too. **Use** chooses the coupon for the next order (it takes the place of the one before) and
+  goes to the cart, or with an empty cart to the coupon's shop, else to `/offers`.
+- **The next step** has the first rule only: what ends first within seven days. The page picks it from the
+  answers above (`next-step.ts`; FE-20261225-rewards-next-step-server).
+- **Store credit at checkout.** `CREDIT_SPENDS_AT_CHECKOUT` (`apps/web/src/account/wallet-api.ts`) is false until
+  PR 3.1. Turning it on removes the line "You can't use store credit at checkout yet." and lets the next step
+  advise credit that ends soon.
+- **The menu.** Rewards has the place of Mondapac Club, with the club on or off. `/account/club` and
+  `/account/credit` keep their addresses and mark Rewards in the menu.
+- **While `gstRulingConfirmed` is false** a buyer sees only coupons that a seller pays for, and no first-order
+  discount.
+- **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
+  cannot show the coupons.
+
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 
 - A promotion is for any product, or for one kind of goods: products, categories (50 at most),
@@ -852,12 +1071,12 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
-- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+- Seller panel: Marketing > Discounts (`/discounts`), a super list, one page per discount, and one
   form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
   While promotions are off in the Market the page says so.
 - Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
   CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
-  Settings > Exclusive perks.
+  Marketing > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
   `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
@@ -874,7 +1093,7 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
-- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+- Seller panel: Marketing > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
   (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
   Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
 - It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
@@ -901,6 +1120,23 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
+
+## The Marketing menu group of the seller panel (seller panel upgrade PR 0.5, 2026-12-24)
+
+- Seller menu, after Catalogue: Discounts (`/discounts`), Campaigns (`/campaigns`), Invite customers
+  (`/invite-customers`) and Exclusive perks (`/exclusive-perks`). Code: `apps/seller/src/nav.ts`; the
+  last two pages share the gate `src/server/marketing-page.tsx`. Refer a seller joins the group with
+  marketing 3.8. No key, API route or migration changed.
+- Invite customers and Exclusive perks were Settings pages. `/settings/invite-customers` and
+  `/settings/exclusive-perks` redirect for good (308, `settingsRedirects` in
+  `apps/seller/next.config.ts`), the query string kept. Settings has no Customers group any more, so a
+  member who holds only the keys of these two pages no longer sees Settings.
+- Two or more visible items show as a group, one shows flat: a member with only
+  `commission-payouts.earnings.view` gets Exclusive perks alone, with an intro about the lower
+  commission only.
+- A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
+  the menu entry and is kept in the browser. The member pins the page again.
+- Deferred: FE-20261224-seller-perks-intro-by-commission-rule, FE-20261224-seller-marketing-menu-icons.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
@@ -933,7 +1169,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Codes, several items, minimum spend, groups and followers** are never a price.
 - **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
   currency shows the price without a sale; the page never fails for it.
-- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+- **Struck-through price:** promotions' was-price rule (`wasPricesEligible`, one question for a page) decides, as for specials.
   `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
   its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
   window has no struck-through price. A record is exact only since its last change (`updatedAt`);
@@ -1008,9 +1244,12 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   their minimum on the goods as before the spread.
 - **Checkout.** The summary has `gifts[]` per store: `given`, `earned` (add it and it is free) or
   `spend-more` with `remaining`. `earned` is the same engine run once more with the gift at its
-  highest price, never a second rule: every added unit must be free and every other discount must
-  stay. A gift that its store no longer sells is not named. The commission loop keeps the last quote that the commission
-  covers, so an all-or-nothing flip cannot block Pay.
+  highest price, never a second rule: every added unit must be free, every other discount must stay
+  and the buyer must pay no more. `spend-more` is said only when the same holds for the cart with
+  that much more in it. A gift that its store no longer sells is not named. The hints are worked
+  out only when a quote asks for them (`giftHints`, the summary alone); when they fail the list is
+  empty and the quote stands. The commission loop keeps the last quote that the commission covers,
+  so an all-or-nothing flip cannot block Pay.
 - **Seller limits.** The headline share is `gift / (minimum + gift)`: above 70 % refused, above 50 %
   or from a new seller it waits for approval.
 - **Known limits.** What is left of the budget may be less than one gift while the page still says
@@ -1025,6 +1264,27 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
   back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an
   ended one.
+
+## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
+
+- **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the
+  reward, the cap, the largest share of a price the cart lets it take (`maxShareBps`: a fixed amount, and
+  a "buy X get Y" whose percent is above it, see below), the minimum spend, the
+  quantities (each product of a bundle with its own), the limits per customer and per order, whether
+  the units are limited, whether it combines, and its end (with hours: the first close, when sooner). It is `null` for a platform discount, for one the seller does not pay, and for
+  a sale that `salePrices` already tells as the price of the product. Never an id, a name, a budget, a
+  number of uses or who pays.
+- **"Buy 2, get 1 free" over different items:** the cart holds each line to the seller's share. Three of
+  one item give one free; a cheaper item on a line of its own is discounted up to the share only
+  (70% in Australia). The site says so beside the offer; whether the group should share the limit
+  instead is FE-20261225-buy-get-share-over-group.
+- **`saleScopes`** (`promotions.list-sale-scopes`, rule `anonymous`, in process only) answers where a
+  sale told as a price may apply, without the used-up ones (sellers, and products, categories or brands), so that search can look
+  for the goods. It is only a hint: `salePrices` alone decides whether a unit has a sale and what it is.
+- **`wasPricesEligible`** takes up to 200 prices in one question and reads each source once.
+- Everything stays behind the Market switch: with promotions off the page lists special prices only.
+- The page is described in docs/modules/search/search.md "Offers page" and
+  docs/modules/storefront/storefront.md "Offers page".
 
 ## New or returning customers of a store, and the near-expiry sale (marketing plan PR 2.4, 2026-12-25)
 

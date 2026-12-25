@@ -8,6 +8,7 @@ import {
 } from '../application/use-cases/list-campaigns.use-case';
 import type { CampaignFormOptions } from '../application/use-cases/view-campaign-form-options.use-case';
 import type {
+  CampaignContentItem,
   CampaignDetails,
   CampaignPart,
 } from '../application/use-cases/view-campaign.use-case';
@@ -20,6 +21,7 @@ import {
   type CampaignRecord,
   type CampaignState,
 } from '../domain/campaign';
+import { CONTENT_ISSUES, CONTENT_KINDS } from '../domain/content';
 import type { CalendarOccasion, Occasion } from '../domain/occasion';
 import { OFFER_ISSUES } from '../domain/readiness';
 
@@ -73,6 +75,20 @@ export class CampaignVersionRequest {
 export class CampaignPromotionsRequest extends CampaignVersionRequest {
   @ApiProperty({ type: [String], description: 'All promotions of the campaign; at most 50.' })
   promotionIds!: string[];
+}
+export class CampaignContentRefBody {
+  @ApiProperty({ enum: [...CONTENT_KINDS] }) kind!: string;
+  @ApiProperty({ format: 'uuid', description: 'For a SLIDE, the slider that holds it.' })
+  id!: string;
+  @ApiProperty({ nullable: true, required: false, type: String, format: 'uuid' })
+  slideId?: string | null;
+}
+export class CampaignContentRequest extends CampaignVersionRequest {
+  @ApiProperty({
+    type: [CampaignContentRefBody],
+    description: 'All site content of the campaign; at most 50.',
+  })
+  content!: CampaignContentRefBody[];
 }
 export class OccasionDatesRequest {
   @ApiProperty({ format: 'date' }) startsOn!: string;
@@ -212,9 +228,59 @@ export class CampaignPartsBody {
   @ApiProperty({ nullable: true, type: Number }) notReady!: number | null;
   @ApiProperty({ type: [CampaignPartBody] }) items!: CampaignPartBody[];
 }
+export class CampaignContentFactsBody {
+  @ApiProperty({ description: 'Of the page, popup or showcase, or of the slider.' }) name!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "A page's address or a slide's words.",
+  })
+  detail!: string | null;
+  @ApiProperty({
+    enum: ['draft', 'pending', 'scheduled', 'live', 'ended', 'paused', 'archived'],
+  })
+  status!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) startsAt!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) endsAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: [String],
+    description: 'Delivery zones of a popup, empty for all; null: it cannot be limited to zones.',
+  })
+  areas!: readonly string[] | null;
+}
+export class CampaignContentItemBody {
+  @ApiProperty({ enum: [...CONTENT_KINDS] }) kind!: string;
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'uuid' }) slideId!: string | null;
+  @ApiProperty({
+    enum: ['read', 'denied', 'unavailable'],
+    description: 'read, or why it is not shown: no key to read its kind, or an outage.',
+  })
+  state!: string;
+  @ApiProperty({
+    nullable: true,
+    type: CampaignContentFactsBody,
+    description: 'Null: not read, or (issue `missing`) it does not exist any more.',
+  })
+  content!: CampaignContentFactsBody | null;
+  @ApiProperty({ enum: [...CONTENT_ISSUES], isArray: true, description: 'Empty: ready.' })
+  issues!: readonly string[];
+}
+export class CampaignContentBody {
+  @ApiProperty({ description: 'How many of those that were read are not ready.' })
+  notReady!: number;
+  @ApiProperty({
+    description:
+      'The Market shows popups, slides and showcases only while a planned campaign that holds them runs.',
+  })
+  byCampaignDates!: boolean;
+  @ApiProperty({ type: [CampaignContentItemBody] }) items!: CampaignContentItemBody[];
+}
 export class CampaignDetailsBody extends CampaignBody {
   @ApiProperty({ nullable: true, type: String }) occasionName!: string | null;
   @ApiProperty({ type: CampaignPartsBody }) offers!: CampaignPartsBody;
+  @ApiProperty({ type: CampaignContentBody }) content!: CampaignContentBody;
 }
 
 const partBody = ({
@@ -245,8 +311,26 @@ const partBody = ({
   countedMinor: countedMinor.toString(),
   issues,
 });
+const contentItemBody = (item: CampaignContentItem): CampaignContentItemBody => ({
+  kind: item.kind,
+  id: item.id,
+  slideId: item.slideId,
+  state: item.state,
+  content:
+    item.content === null
+      ? null
+      : {
+          name: item.content.name,
+          detail: item.content.detail,
+          status: item.content.status,
+          startsAt: item.content.startsAt?.toString() ?? null,
+          endsAt: item.content.endsAt?.toString() ?? null,
+          areas: item.content.areas,
+        },
+  issues: item.issues,
+});
 export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBody {
-  const { parts } = details;
+  const { parts, content } = details;
   return {
     ...campaignBody(details.campaign, details.state),
     occasionName: details.occasion?.name ?? null,
@@ -264,6 +348,11 @@ export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBo
             notReady: null,
             items: [],
           },
+    content: {
+      notReady: content.notReady,
+      byCampaignDates: content.byCampaignDates,
+      items: content.items.map(contentItemBody),
+    },
   };
 }
 

@@ -14,6 +14,8 @@ import {
   type NetFiguresInput,
 } from '../ledger-kpi-flow';
 
+export type { NetFiguresFailure, NetFiguresInput } from '../ledger-kpi-flow';
+
 /**
  * The query as it came, as the KPI strip's (`ViewSellerKpisInput`): a preset `period`
  * (`today`, `7d`, `30d`, `month`; default the strip's {@link DEFAULT_PERIOD}) that the use case

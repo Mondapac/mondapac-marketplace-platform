@@ -2,6 +2,7 @@ import { HttpException, type Logger } from '@nestjs/common';
 import type { CallContext, Money } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import type { CouponOffer } from '../../promotions';
 import type { CodeAnswer } from '../application/use-cases/checkout-summary.use-case';
 
 // The parts of an ordering route that every route shares: the error format
@@ -97,6 +98,23 @@ export function closedBody(
 export const moneyBody = (value: Money) => ({
   amount: value.amount.toString(),
   currency: value.currency,
+});
+
+/** One of the customer's coupons in the checkout summary. */
+export const couponOfferBody = ({ reward, outcome, ...offer }: CouponOffer) => ({
+  use: offer.use,
+  code: offer.code,
+  reward:
+    reward.kind === 'percent'
+      ? { kind: reward.kind, bps: reward.bps, amount: null }
+      : { kind: reward.kind, bps: null, amount: moneyBody(reward.amount) },
+  cap: offer.cap === null ? null : moneyBody(offer.cap),
+  endsAt: offer.endsAt?.toString() ?? null,
+  timeZone: offer.timeZone,
+  limitedItems: offer.limitedItems,
+  saving: outcome.usable ? moneyBody(outcome.saving) : null,
+  reason: outcome.usable ? null : outcome.reason,
+  remaining: outcome.usable || outcome.remaining === null ? null : moneyBody(outcome.remaining),
 });
 
 const DETAILS = [

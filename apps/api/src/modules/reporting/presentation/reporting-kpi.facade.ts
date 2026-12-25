@@ -6,10 +6,9 @@ import type { ViewMarketplaceFinanceKpis } from '../application/use-cases/view-m
 import type { ViewMarketplaceTopCategories } from '../application/use-cases/view-marketplace-top-categories.use-case';
 import type { ViewMarketplaceTopSellers } from '../application/use-cases/view-marketplace-top-sellers.use-case';
 import type { ViewMarketplaceOperationsKpis } from '../application/use-cases/view-marketplace-operations-kpis.use-case';
-import type {
-  NetFiguresInput,
-  ViewMarketplaceNetRevenue,
-} from '../application/use-cases/view-marketplace-net-revenue.use-case';
+import type { NetFiguresInput } from '../application/use-cases/view-seller-net-earnings.use-case';
+import type { ViewMarketplaceNetRevenueBreakdown } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import type { ViewMarketplaceCommission } from '../application/use-cases/view-marketplace-commission.use-case';
 import type { ViewSellerNetEarnings } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { ViewMarketplaceOrderStatus } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { ViewMarketplaceOrdersByState } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
@@ -23,6 +22,8 @@ import type { ViewMarketplaceDeliveryResult } from '../application/use-cases/vie
 import type { ViewMarketplacePaidOrders } from '../application/use-cases/view-marketplace-paid-orders.use-case';
 import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
+import type { ViewMarketplaceNewBuyers } from '../application/use-cases/view-marketplace-new-buyers.use-case';
+import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
@@ -38,6 +39,18 @@ export interface HighlightReads {
   readonly paidOrders: ViewMarketplacePaidOrders;
 }
 
+/** The two reads of the net revenue figure (net revenue, PR 3.1). */
+export interface NetRevenueReads {
+  readonly breakdown: ViewMarketplaceNetRevenueBreakdown;
+  readonly commission: ViewMarketplaceCommission;
+}
+
+/** The two sections of Analytics > Marketing beside the discount cost (marketing plan PR 0.8). */
+export interface MarketingSections {
+  readonly newBuyers: ViewMarketplaceNewBuyers;
+  readonly runningDiscounts: ViewMarketplaceRunningDiscounts;
+}
+
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
 export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
   constructor(
@@ -45,7 +58,6 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly finance: ViewMarketplaceFinanceKpis,
     private readonly topSellers: ViewMarketplaceTopSellers,
     private readonly topCategories: ViewMarketplaceTopCategories,
-    private readonly netRevenue: ViewMarketplaceNetRevenue,
     private readonly netEarnings: ViewSellerNetEarnings,
     private readonly orderStatus: ViewMarketplaceOrderStatus,
     private readonly ordersByState: ViewMarketplaceOrdersByState,
@@ -57,6 +69,8 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly abandonedCarts: ViewMarketplaceAbandonedCarts,
     private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
     private readonly highlights: HighlightReads,
+    private readonly netRevenueReads: NetRevenueReads,
+    private readonly marketing: MarketingSections,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -105,6 +119,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     return this.discountCost.execute(context, input);
   }
 
+  marketplaceNewBuyers(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.newBuyers.execute(context, input);
+  }
+
+  marketplaceRunningDiscounts(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.runningDiscounts.execute(context, input);
+  }
+
   marketplaceDeliveryCosts(context: CallContext, input: KpiPeriodInput) {
     return this.deliveryCosts.execute(context, input);
   }
@@ -149,8 +171,12 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     return this.highlights.paidOrders.execute(context, input);
   }
 
-  marketplaceNetRevenue(context: CallContext, input: NetFiguresInput) {
-    return this.netRevenue.execute(context, input);
+  marketplaceNetRevenueBreakdown(context: CallContext, input: KpiPeriodInput) {
+    return this.netRevenueReads.breakdown.execute(context, input);
+  }
+
+  marketplaceCommission(context: CallContext, input: KpiPeriodInput) {
+    return this.netRevenueReads.commission.execute(context, input);
   }
 
   sellerNetEarnings(context: CallContext, input: NetFiguresInput) {

@@ -1,6 +1,14 @@
 'use server';
 
 import { cookies, headers } from 'next/headers';
+import {
+  CAMPAIGN_COOKIE,
+  CAMPAIGN_COOKIE_OPTIONS,
+  CAMPAIGN_MAX_AGE_SECONDS,
+  isLinkSlug,
+  rememberedLink,
+} from '../campaign-link/campaign-link.ts';
+import { loadLinkCounting } from '../campaign-link/link-counting.ts';
 import { analyticsIdOf } from '../analytics/ga4-config.ts';
 import { loadSiteSeo } from '../seo/seo-settings.ts';
 import {
@@ -17,25 +25,46 @@ import {
  * that carries the consent header (src/storefront/engagement.ts). Without Analytics the Google
  * cookies (`_ga`, `_ga_*`) go in the same response; the tag sets them host-only
  * (src/analytics/ga4.tsx), so expiring them here removes them. Analytics is kept off where the
- * Market has no measurement ID: there is nothing to agree to.
+ * Market has no measurement ID: there is nothing to agree to. The same holds for campaign links
+ * where the Market counts none. Agreeing to them keeps the link the buyer came by (`link`, from the
+ * page's memory; the API checks it at checkout); refusing removes one kept before.
  */
-export async function saveConsent(personalization: boolean, analytics: boolean): Promise<void> {
-  if (typeof personalization !== 'boolean' || typeof analytics !== 'boolean') {
+export async function saveConsent(
+  personalization: boolean,
+  analytics: boolean,
+  campaigns = false,
+  link: string | null = null,
+): Promise<void> {
+  if ([personalization, analytics, campaigns].some((choice) => typeof choice !== 'boolean')) {
     throw new TypeError('consent');
   }
-  const [jar, incoming, site] = await Promise.all([cookies(), headers(), loadSiteSeo()]);
+  const [jar, incoming, site, counting] = await Promise.all([
+    cookies(),
+    headers(),
+    loadSiteSeo(),
+    loadLinkCounting(),
+  ]);
   const analyticsOn = analytics && analyticsIdOf(site, incoming.get('host')) !== null;
-  jar.set(CONSENT_COOKIE, consentValue({ personalization, analytics: analyticsOn }), {
+  const choice = { personalization, analytics: analyticsOn, ...(counting ? { campaigns } : {}) };
+  jar.set(CONSENT_COOKIE, consentValue(choice), {
     path: '/',
     maxAge: CONSENT_MAX_AGE_SECONDS,
     sameSite: 'lax',
     secure: true,
     httpOnly: true,
   });
+  const campaignsOn = counting && campaigns;
+  if (campaignsOn && isLinkSlug(link) && incoming.get('sec-gpc') !== '1') {
+    jar.set(CAMPAIGN_COOKIE, rememberedLink(link, Date.now()), {
+      ...CAMPAIGN_COOKIE_OPTIONS,
+      maxAge: CAMPAIGN_MAX_AGE_SECONDS,
+    });
+  }
   for (const { name } of jar.getAll()) {
     const goes =
       (!personalization && name.startsWith(ENGAGEMENT_COOKIE_PREFIX)) ||
-      (!analyticsOn && isAnalyticsCookie(name));
+      (!analyticsOn && isAnalyticsCookie(name)) ||
+      (!campaignsOn && name === CAMPAIGN_COOKIE);
     if (goes)
       jar.set(name, '', { path: '/', maxAge: 0, sameSite: 'lax', secure: true, httpOnly: true });
   }

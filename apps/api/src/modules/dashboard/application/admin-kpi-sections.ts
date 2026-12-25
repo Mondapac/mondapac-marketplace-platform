@@ -34,7 +34,17 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'shopping-funnel': [ORDERING_ORDER_VIEW.key],
   'zero-result-searches': [CATALOG_PRODUCT_VIEW.key],
   'discount-cost': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'new-buyers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'running-discounts': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
+  // Every part of net revenue: seller ledger, delivery costs and promotion spend together. Read only
+  // by name, like `commission`, which is what is left for a viewer without all three keys.
+  'net-revenue': [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    REPORTING_DELIVERY_REPORT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+  ],
+  commission: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   'abandoned-carts': [ORDERING_ORDER_VIEW.key],
   reviews: [REVIEWS_SETTINGS_VIEW.key],
   'top-sellers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
@@ -65,9 +75,12 @@ export const ADMIN_KPI_SECTIONS = Object.keys(
   ADMIN_KPI_SECTION_KEYS,
 ) as readonly AdminKpiSectionName[];
 
-/** True for the highlights, which are read only when asked for by name. */
 export const isHighlightSection = (name: AdminKpiSectionName): boolean =>
   name.startsWith('highlight-');
+
+/** The sections a call without `sections` leaves out: the highlights and the net revenue figure. */
+export const isReadOnlyByName = (name: AdminKpiSectionName): boolean =>
+  name === 'net-revenue' || name === 'commission' || isHighlightSection(name);
 
 /** Why a `sections` list is refused (the `details.fields` shape of a 400). */
 export interface SectionsRefusal {
@@ -80,7 +93,7 @@ const isSectionName = (name: string): name is AdminKpiSectionName =>
 
 /**
  * The `sections` query: a comma list of {@link ADMIN_KPI_SECTIONS}. Left out: null, every section
- * but the highlights.
+ * but those read only by name ({@link isReadOnlyByName}).
  * Refused, with one code: not one text (`format`, the parameter given twice), an empty name
  * (`required`), a name not in the set (`enum`), a name given twice (`duplicate`).
  */

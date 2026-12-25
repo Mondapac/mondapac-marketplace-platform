@@ -1086,3 +1086,9 @@ It reads `customers.seller_customers`. "Never" is only said when it is known: wi
 or while the newest order of the customer is not in the per-seller rows yet, the answer is
 `customers.customer-unknown` and promotions gives no discount for it. When both read models are behind,
 a just confirmed first order still reads as "never".
+
+## Invite customers in the seller menu (seller panel upgrade PR 0.5, 2026-12-24)
+
+The page moved from Settings to the menu group Marketing: `/invite-customers`, for
+`customers.seller-invite-link.manage` as before. `/settings/invite-customers` redirects to it. The
+group is described in docs/modules/promotions/notes.md.

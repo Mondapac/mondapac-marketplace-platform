@@ -18,6 +18,15 @@ export const CLOSES_CODE = 'order-acceptance-closes';
 export const GRACE_CODE = 'order-ready-grace-hours';
 export const REMINDER_CODE = 'order-acceptance-reminder-minutes';
 
+/** The stores' own opening hours and status (ADR-0064): the Market's switch, and its limits. */
+export const STORE_HOURS_CODE = 'order-acceptance-store-hours';
+export const PAUSE_HOURS_CODE = 'store-hours-pause-max-hours';
+export const BUSY_STEPS_CODE = 'store-hours-busy-steps';
+export const CLOSED_DAYS_CODE = 'store-hours-closed-days-max';
+export const PICKUP_DAYS_CODE = 'store-hours-pickup-days-ahead';
+export const PERIODS_CODE = 'store-hours-periods-per-day';
+export const SPECIAL_DAYS_CODE = 'store-hours-special-days';
+
 export const MODE_VALUES = ['manual', 'automatic'] as const;
 /** ISO weekdays, Monday 1 to Sunday 7, in the order the page lists them. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -28,7 +37,12 @@ export type NumberCode =
   | typeof FAST_TARGET_CODE
   | typeof BUSINESS_TARGET_CODE
   | typeof GRACE_CODE
-  | typeof REMINDER_CODE;
+  | typeof REMINDER_CODE
+  | typeof PAUSE_HOURS_CODE
+  | typeof CLOSED_DAYS_CODE
+  | typeof PICKUP_DAYS_CODE
+  | typeof PERIODS_CODE
+  | typeof SPECIAL_DAYS_CODE;
 export type TargetCode = typeof FAST_TARGET_CODE | typeof BUSINESS_TARGET_CODE;
 /** Each target and the acceptance time it may not exceed. */
 export const TARGET_TIMES: Readonly<Record<TargetCode, typeof FAST_CODE | typeof BUSINESS_CODE>> = {
@@ -45,7 +59,16 @@ export const NUMBER_BOUNDS: Readonly<Record<NumberCode, { min: number; max: numb
   [BUSINESS_TARGET_CODE]: { min: 1, max: 2880 },
   [GRACE_CODE]: { min: 1, max: 168 },
   [REMINDER_CODE]: { min: 0, max: 1439 },
+  [PAUSE_HOURS_CODE]: { min: 1, max: 168 },
+  [CLOSED_DAYS_CODE]: { min: 1, max: 46 },
+  [PICKUP_DAYS_CODE]: { min: 7, max: 30 },
+  [PERIODS_CODE]: { min: 1, max: 12 },
+  [SPECIAL_DAYS_CODE]: { min: 1, max: 100 },
 };
+/** The extra minutes a busy store chooses from: how many of them, and the bounds of each. */
+export const BUSY_STEPS_BOUNDS = { count: 6, min: 5, max: 240 } as const;
+/** Special days times hours a day may not pass this, as the API checks. */
+export const SPECIAL_PERIODS_MAX = 256;
 
 export const NUMBER_CODES = Object.keys(NUMBER_BOUNDS) as readonly NumberCode[];
 export const TIME_CODES: readonly TimeCode[] = [OPENS_CODE, CLOSES_CODE];
@@ -75,6 +98,13 @@ const DEFAULTS: Readonly<Record<string, string>> = {
   [CLOSES_CODE]: '18:00',
   [GRACE_CODE]: '24',
   [REMINDER_CODE]: '10',
+  [STORE_HOURS_CODE]: 'off',
+  [PAUSE_HOURS_CODE]: '72',
+  [BUSY_STEPS_CODE]: '15,30,45',
+  [CLOSED_DAYS_CODE]: '30',
+  [PICKUP_DAYS_CODE]: '7',
+  [PERIODS_CODE]: '4',
+  [SPECIAL_DAYS_CODE]: '60',
 };
 
 /** One row of an answer, or its launch default when the API did not name it. */
@@ -96,6 +126,25 @@ export function numberValueOf(code: NumberCode, typed: string): string | null {
   const value = Number(text);
   const { min, max } = NUMBER_BOUNDS[code];
   return value >= min && value <= max ? text : null;
+}
+
+/**
+ * The busy minutes typed in the page ("15, 30, 45") as the API stores them: whole numbers in their
+ * bounds, smallest first, comma-separated; null otherwise.
+ */
+export function busyStepsValueOf(typed: string): string | null {
+  const steps = typed.split(',').map((step) => step.trim());
+  const { count, min, max } = BUSY_STEPS_BOUNDS;
+  const fine =
+    steps.length <= count &&
+    steps.every((step) => /^[1-9][0-9]{0,2}$/.test(step)) &&
+    steps.every(
+      (step, index) =>
+        Number(step) >= min &&
+        Number(step) <= max &&
+        (index === 0 || Number(step) > Number(steps[index - 1])),
+    );
+  return fine ? steps.join(',') : null;
 }
 
 /** A local time as the API stores it (`HH:MM`, 00:00 to 23:59); null otherwise. */

@@ -30,6 +30,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -38,6 +39,7 @@ import {
   NO_REFUNDS,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
@@ -128,6 +130,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: new PrismaOutboxWriterFactory(
         modelMap,
@@ -143,6 +146,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -215,6 +219,8 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
         acceptedAt: null,
         acceptBy: null,
         acceptTargetAt: null,
+        readyDeadlineAt: null,
+        collectDeadlineAt: null,
         cancelKind: null,
         rejectReason: null,
         deliveryAttention: null,
@@ -258,6 +264,8 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
   ) => store(target, orderOf(target, accountId, sellerIds));
   const confirm = (order: OrderState, target: MarketContext = market) =>
     new ConfirmPayment(gate, deps).execute(systemOf(target), {
+      captured: false,
+      attempt: 1,
       orderId: order.id,
       paymentIntentId: `pi_${order.id}`,
       card: { methodType: 'card', brand: 'visa' },

@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { portalHostOf } from './portal-host.ts';
@@ -17,10 +18,13 @@ import { Icon, type IconName } from '../icon/icon.tsx';
 /** Gap between the menu and its trigger, and the least space kept to the viewport edge. */
 const GAP = 4;
 const EDGE = 8;
+const WIDTH = { default: 'w-64', narrow: 'w-44', wide: 'w-80' } as const;
 
 export interface MenuItem {
   readonly id: string;
   readonly label: string;
+  /** A second, smaller line under the label: what the choice does. */
+  readonly help?: string;
   /** A disabled item stays visible; `reason` says why and is read with it. */
   readonly disabled?: boolean;
   readonly reason?: string;
@@ -39,15 +43,18 @@ export interface MenuProps {
   readonly icon?: IconName;
   /** Pointer hint on the trigger, such as the current choice. */
   readonly title?: string;
-  /** `narrow` suits a few short labels, such as a choose-one menu. */
-  readonly width?: 'default' | 'narrow';
+  /** `narrow` suits a few short labels, such as a choose-one menu; `wide` items with a `help` line. */
+  readonly width?: 'default' | 'narrow' | 'wide';
   /**
    * Which edge of the trigger the menu lines up with: `end` (the default) suits a trigger at the
    * end of a row; `start` suits one at the start of a block, such as under a photo tile.
    */
   readonly align?: 'end' | 'start';
-  /** A visible name on the trigger, with a chevron, in place of the icon-only square. */
-  readonly text?: string;
+  /**
+   * A visible name on the trigger, with a chevron, in place of the icon-only square. A node is for
+   * a name with a part that shows only where there is room, or a coloured dot before it.
+   */
+  readonly text?: ReactNode;
   /** With `text`: the menu's choice is on show; the trigger gets the accent border and a heavier name. */
   readonly active?: boolean;
 }
@@ -154,7 +161,13 @@ export function Menu({
   };
 
   return (
-    <div className="inline-block">
+    <div
+      className={
+        text === undefined || typeof text === 'string'
+          ? 'inline-block'
+          : 'inline-block max-w-full min-w-0'
+      }
+    >
       <button
         ref={trigger}
         type="button"
@@ -173,7 +186,7 @@ export function Menu({
         className={
           text === undefined
             ? 'inline-flex h-(--mp-size-control) w-(--mp-size-control) items-center justify-center rounded-md border border-line-control bg-surface text-fg hover:bg-muted'
-            : `inline-flex h-(--mp-size-control) max-w-56 items-center justify-center gap-1.5 rounded-md border bg-surface px-3 text-sm text-fg hover:bg-muted ${active ? 'border-accent border-2 font-medium' : 'border-line-control'}`
+            : `inline-flex h-(--mp-size-control) ${typeof text === 'string' ? 'max-w-56' : 'max-w-full'} items-center justify-center gap-1.5 rounded-md border bg-surface px-3 text-sm text-fg hover:bg-muted ${active ? 'border-accent border-2 font-medium' : 'border-line-control'}`
         }
       >
         {text === undefined ? (
@@ -203,7 +216,7 @@ export function Menu({
                 ...place,
                 visibility: place === null ? 'hidden' : 'visible',
               }}
-              className={`z-50 ${width === 'narrow' ? 'w-44' : 'w-64'} max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-lg`}
+              className={`z-50 ${WIDTH[width]} max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-lg`}
             >
               {items.map((item) => (
                 <button
@@ -246,6 +259,10 @@ export function Menu({
                   )}
                   {item.disabled === true && item.reason !== undefined ? (
                     <span className="mt-0.5 block text-xs font-normal">{item.reason}</span>
+                  ) : item.help !== undefined ? (
+                    <span className="mt-0.5 block pe-8 text-xs font-normal text-fg-muted">
+                      {item.help}
+                    </span>
                   ) : null}
                 </button>
               ))}

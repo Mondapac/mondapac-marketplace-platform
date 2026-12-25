@@ -7,6 +7,7 @@ import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SETUP_ROOT } from '../../../../src/setup/steps.ts';
 import { InviteMemberButton } from '../../../../src/team/invite-member-button.tsx';
+import { TeamAccessUpdate } from '../../../../src/team/team-access-update.tsx';
 import { TeamTable } from '../../../../src/team/team-table.tsx';
 import {
   ROLE_VIEW_PERMISSION,
@@ -74,6 +75,7 @@ export default async function TeamPageRoute({
       <div className="mb-4">
         <SettingsTitle>{title}</SettingsTitle>
       </div>
+      <TeamAccessUpdate session={session} className="mb-4" />
       {result.kind === 'ok' ? (
         <>
           {canInvite && roles !== undefined ? (

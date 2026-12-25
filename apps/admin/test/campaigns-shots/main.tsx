@@ -6,8 +6,10 @@ import '../../app/globals.css';
 import { CampaignCalendar } from '../../src/marketing/campaign-calendar.tsx';
 import { CampaignFormPage } from '../../src/marketing/campaign-form-page.tsx';
 import { campaignFormOf, fromOccasion } from '../../src/marketing/campaign-form.ts';
+import type { CampaignContentItem } from '../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
+import type { CampaignLinks } from '../../src/marketing/link-types.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -125,17 +127,87 @@ const PARTS: readonly CampaignPart[] = [
     issues: ['test-mode'],
   },
 ];
+const piece = (
+  kind: CampaignContentItem['kind'],
+  n: number,
+  patch: Partial<NonNullable<CampaignContentItem['content']>>,
+  issues: CampaignContentItem['issues'] = [],
+): CampaignContentItem => ({
+  kind,
+  id: id(n),
+  slideId: kind === 'SLIDE' ? id(n + 100) : null,
+  state: 'read',
+  content: {
+    name: '',
+    detail: null,
+    status: 'live',
+    startsAt: '2027-02-07T14:00:00Z',
+    endsAt: '2027-03-09T14:00:00Z',
+    areas: null,
+    ...patch,
+  },
+  issues,
+});
+const SITE: readonly CampaignContentItem[] = [
+  piece('PAGE', 21, { name: 'Ramadan 2027', detail: '/l/ramadan', startsAt: null, endsAt: null }),
+  piece('POPUP', 22, { name: 'Iftar boxes, 15% off', status: 'pending' }, ['waiting-approval']),
+  piece('SLIDE', 23, { name: 'Home hero', detail: 'Everything for your iftar table' }),
+  piece(
+    'SHOWCASE',
+    24,
+    { name: 'Dates and dried fruit', endsAt: '2027-02-28T14:00:00Z', status: 'draft' },
+    ['not-published', 'outside-dates', 'not-on-page'],
+  ),
+];
+const LOCAL_SITE: readonly CampaignContentItem[] = [
+  piece(
+    'POPUP',
+    25,
+    {
+      name: 'Now in Logan',
+      status: 'scheduled',
+      startsAt: '2027-01-04T14:00:00Z',
+      endsAt: '2027-01-18T14:00:00Z',
+      areas: [],
+    },
+    ['outside-zones'],
+  ),
+  { ...piece('SHOWCASE', 26, {}), state: 'denied', content: null },
+];
+const DRAFT_SITE: readonly CampaignContentItem[] = [
+  piece(
+    'POPUP',
+    28,
+    { name: 'Spring baskets', status: 'draft', startsAt: '2027-08-31T14:00:00Z', endsAt: null },
+    ['not-published'],
+  ),
+];
 const detail = (
   from: CampaignRow,
   items: readonly CampaignPart[],
   notReady: number,
+  site: readonly CampaignContentItem[] = [],
 ): CampaignDetail => ({
   ...from,
   offers: { state: 'read', count: items.length, notReady, items },
+  content: {
+    notReady: site.filter((one) => one.issues.length > 0).length,
+    byCampaignDates: scenario.startsWith('dates'),
+    items: site,
+  },
 });
 const PAGES: Readonly<Record<string, CampaignDetail>> = {
-  page: detail(running, PARTS, 2),
-  draft: detail(ROWS[2]!, [], 0),
+  page: detail(running, PARTS, 2, SITE),
+  refused: detail(running, PARTS, 2, SITE),
+  dates: detail(running, PARTS, 2, SITE),
+  'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
+  draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
+  local: detail(
+    { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
+    [],
+    0,
+    LOCAL_SITE,
+  ),
   ended: detail(ROWS[3]!, PARTS.slice(0, 1), 0),
 };
 
@@ -183,6 +255,50 @@ const CALENDAR: MarketingCalendar = {
   ],
 };
 
+const link = (n: number, slug: string, label: string, path: string, opens: number) => ({
+  id: id(n),
+  slug,
+  label,
+  path,
+  active: n !== 23,
+  version: 1,
+  createdAt: '2027-01-20T02:00:00Z',
+  opens,
+});
+const LINKS: CampaignLinks = {
+  counting: true,
+  links: [
+    link(21, 'ramadan-bio', 'Instagram bio', '/offers', 1204),
+    link(22, 'ramadan-flyer', 'Flyer in Sunnybank shops', '/c/dates-and-dried-fruit', 86),
+    link(23, 'ramadan-2027-newsletter', 'Newsletter of January', '/', 0),
+  ],
+  offersState: 'read',
+  partners: [
+    {
+      id: id(31),
+      promotionId: id(14),
+      name: 'Brisbane iftar guide',
+      version: 1,
+      createdAt: '2027-01-20T02:00:00Z',
+      inCampaign: true,
+      code: 'IFTAR10',
+      promotionName: 'Iftar guide 10% off',
+      promotionStatus: 'ACTIVE',
+    },
+    {
+      id: id(32),
+      promotionId: id(15),
+      name: 'Home cook in Logan',
+      version: 1,
+      createdAt: '2027-01-21T02:00:00Z',
+      inCampaign: false,
+      code: 'COOK5',
+      promotionName: 'Cook 5% off',
+      promotionStatus: 'PAUSED',
+    },
+  ],
+};
+
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
 const ANSWERS: Readonly<Record<string, unknown>> = {
@@ -204,10 +320,60 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     },
   },
   'lists/admin/saved-filters': { items: [] },
+  [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
+  [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
+  'storefront/admin/link-pages': {
+    items: [
+      {
+        ref: `landing-page:${id(21)}`,
+        kind: 'landing-page',
+        key: id(21),
+        title: 'Ramadan 2027',
+        path: '/l/ramadan',
+        live: true,
+      },
+    ],
+    total: 1,
+  },
+  'storefront/admin/popups': {
+    items: [
+      { id: id(22), internalName: 'Iftar boxes, 15% off', status: 'pending' },
+      { id: id(27), internalName: 'Eid gifts', status: 'live' },
+    ],
+    total: 2,
+  },
+  'storefront/admin/sliders/slide-choices': {
+    items: ['Everything for your iftar table', 'Free delivery in the evening', null].map(
+      (words, index) => ({
+        sliderId: id(23),
+        sliderName: 'Home hero',
+        slideId: id(123 + index),
+        position: index + 1,
+        words,
+      }),
+    ),
+  },
 };
-globalThis.fetch = (input: RequestInfo | URL) => {
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
+  if (init?.method === 'POST') {
+    const fields = [{ path: 'slug', code: 'format' }];
+    const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
+    return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
+  }
+  // The popup just added was archived by someone else.
+  if (scenario === 'refused' && init?.method === 'PUT') {
+    const details = { fields: [{ path: 'content.2', code: 'archived' }] };
+    const failure = { code: 'validation.failed', details };
+    return Promise.resolve(
+      new Response(JSON.stringify(failure), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
   return Promise.resolve(
     new Response(JSON.stringify(ANSWERS[path] ?? { items: [], total: 0 }), {
       headers: { 'content-type': 'application/json' },
@@ -221,8 +387,14 @@ function content() {
     return (
       <CampaignPage
         initial={page}
-        gates={{ manage: true, promotions: true, zones: false }}
+        gates={{
+          manage: true,
+          promotions: true,
+          zones: false,
+          content: { PAGE: scenario !== 'local', POPUP: true, SLIDE: true, SHOWCASE: true },
+        }}
         csrfToken="tok"
+        siteOrigin="https://www.example.test"
         zone={zone}
       />
     );

@@ -472,6 +472,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX seller_orders_market_id_fallback_over_cap_idx ON ordering.seller_orders USING btree (market_id, paid_at) WHERE (fallback_over_cap_at IS NOT NULL)',
   'ordering.seller_orders_market_id_pickup_ready_open_idx':
     "CREATE INDEX seller_orders_market_id_pickup_ready_open_idx ON ordering.seller_orders USING btree (market_id, ready_at) WHERE ((delivery_method = 'pickup'::text) AND (ready_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The same two jobs on the stored deadlines (ADR-0064, seller panel upgrade PR 1.3).
+  'ordering.seller_orders_market_id_ready_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  'ordering.seller_orders_market_id_collect_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -537,6 +542,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX business_file_revisions_market_id_seller_id_pending_key ON sellers.business_file_revisions USING btree (market_id, seller_id) WHERE (status = 'pending'::text)",
   'sellers.business_file_revisions_market_id_kind_created_at_pending_idx':
     "CREATE INDEX business_file_revisions_market_id_kind_created_at_pending_idx ON sellers.business_file_revisions USING btree (market_id, kind, created_at, id) WHERE (status = 'pending'::text)",
+  // ADR-0064 (docs/design/data/sellers.md 3.15): one open busy time or pause and one open closing.
+  'sellers.store_status_periods_market_id_seller_id_closed_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_closed_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind = 'closed'::text))",
+  'sellers.store_status_periods_market_id_seller_id_short_key':
+    "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_short_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind <> 'closed'::text))",
   'sellers.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'sellers.seller_business_activities_one_main_key':
@@ -704,9 +714,15 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: a promotion has at most one open review entry (a unique key over open rows only).
   'promotions.promotion_reviews_one_open_idx':
     "CREATE UNIQUE INDEX promotion_reviews_one_open_idx ON promotions.promotion_reviews USING btree (market_id, promotion_id) WHERE (status = 'OPEN'::text)",
+  // Promotions: the apology coupons that wait for a second admin, longest wait first.
+  'promotions.promotion_apologies_pending_idx':
+    "CREATE INDEX promotion_apologies_pending_idx ON promotions.promotion_apologies USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",
   // Promotions: the uses of one generated code that an account holds (its limit per account).
   'promotions.promotion_code_uses_account_live_idx':
     "CREATE INDEX promotion_code_uses_account_live_idx ON promotions.promotion_code_uses USING btree (market_id, code_hash, customer_account_id) WHERE (status <> 'RELEASED'::text)",
+  // Promotions: a single-use code added to an account is that account's alone.
+  'promotions.promotion_saved_codes_exclusive_key':
+    'CREATE UNIQUE INDEX promotion_saved_codes_exclusive_key ON promotions.promotion_saved_codes USING btree (market_id, code_hash) WHERE exclusive',
   // Promotions T2: the redemption counts read over the rows that hold, the open reservations of the
   // sweep, and the backstop of one live first-order discount per customer.
   'promotions.redemptions_confirmed_idx':
@@ -717,6 +733,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_first_order_month_idx ON promotions.redemptions USING btree (market_id, budget_month, amount_minor) WHERE ((kind = 'FIRST_ORDER'::text) AND (status <> 'RELEASED'::text))",
   'promotions.redemptions_first_order_once_idx':
     "CREATE UNIQUE INDEX redemptions_first_order_once_idx ON promotions.redemptions USING btree (market_id, customer_account_id) WHERE ((kind = 'FIRST_ORDER'::text) AND (status <> 'RELEASED'::text))",
+  // Marketing plan PR 0.8: the paid orders cancelled in a window, for reporting's sync.
+  'promotions.redemptions_released_idx':
+    'CREATE INDEX redemptions_released_idx ON promotions.redemptions USING btree (market_id, released_at) WHERE ((released_at IS NOT NULL) AND (confirmed_at IS NOT NULL))',
   'promotions.redemptions_reserved_idx':
     "CREATE INDEX redemptions_reserved_idx ON promotions.redemptions USING btree (market_id, reserved_at, id) WHERE (status = 'RESERVED'::text)",
   'promotions.redemptions_units_live_idx':

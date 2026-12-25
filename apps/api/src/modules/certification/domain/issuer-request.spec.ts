@@ -6,6 +6,7 @@ import {
   parseTypedIssuerName,
   type IssuerRequestState,
 } from './issuer-request';
+import { NO_TYPE_LIMITS } from './type-limits';
 import type { TypeSettings } from './seller-certificate';
 
 const TYPE = '01990000-0000-7000-8000-00000000c101' as Id<'CertificationType'>;
@@ -21,6 +22,7 @@ const type = (over: Partial<TypeSettings> = {}): TypeSettings => ({
   requiresIssuerRegistry: true,
   requiresDocument: true,
   requiresExpiry: true,
+  limits: NO_TYPE_LIMITS,
   ...over,
 });
 

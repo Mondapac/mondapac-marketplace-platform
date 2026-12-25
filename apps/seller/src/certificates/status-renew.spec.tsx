@@ -255,12 +255,12 @@ describe('the expiry banner and the dashboard alert', () => {
     render(
       wrap(
         <CertificatesList
+          activities={{ held: [], names: {}, canAskForChange: false }}
           list={{ certificates: [soon], nextAfterId: null }}
           options={{ types: [docType] }}
           account="approved"
           canManage
           zone="Australia/Brisbane"
-          csrfToken="csrf"
         />,
       ),
     );

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-certificate-withdrawing-save-not-seen",
+  "area": "seller",
+  "title": "Do not count the save that withdraws a certificate submission as having seen new requirements",
+  "desc": "While a submission is under review the form does not say that the requirements changed. The save that withdraws it sends the published revision, so the API records it as seen: the panel shows the message until the next save, but after a page reload it is gone. Let the API keep the earlier seen revision for a withdrawing save, without losing the answers to new requirements.",
+  "src": "Certificates build PR 1.5, QA review by Sajad (docs/modules/certification/notes.md, The form with the type's requirements)",
+  "date": "2026-12-25",
+  "trig": "A seller submits an old answer to a changed requirement after withdrawing, or the certificate draft save API is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

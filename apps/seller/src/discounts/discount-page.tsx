@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { formatDay, formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
+import { EXCLUSIVE_PERKS_HREF } from '../customers/types.ts';
 import { DiscountConfirmDialog } from './discount-dialogs.tsx';
 import { BudgetBar, DiscountStatusBadge } from './discount-labels.tsx';
 import { ruleRows, ruleSentence, type RuleWords } from './discount-rule.ts';
@@ -25,7 +26,6 @@ import { canDuplicate, canEdit, isFormType } from './form/discount-form.ts';
 import { useOwnProductNames } from './own-products.ts';
 import {
   DISCOUNTS_HREF,
-  EXCLUSIVE_PERKS_HREF,
   canPause,
   canResume,
   discountPath,

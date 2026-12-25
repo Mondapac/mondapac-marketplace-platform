@@ -346,7 +346,7 @@ export class AdminDisputesController {
   }
 }
 
-/** The signed-in seller's own disputed seller orders (D8): no reason, no evidence, no provider id. */
+/** The signed-in seller's own disputed seller orders (D8, R20): a reason category at most. */
 @ApiTags('commission-payouts')
 @RoutePopulation('seller')
 @ReadsSession()
@@ -361,7 +361,9 @@ export class SellerDisputesController {
     summary: "The seller's disputed seller orders",
     description:
       'The seller orders a payment dispute holds or held: since when, whether the hold is open, and ' +
-      'what was recovered from the seller once decided. No reason, evidence date, provider id or buyer data.',
+      'what was recovered from the seller once decided. While open, and with ' +
+      "commission-payouts.earnings.view: a reason category of our own list and the seller's own " +
+      "deadline. Never the bank's reason code or date, a provider id or buyer data.",
   })
   @ApiOkResponse({ type: OwnDisputesBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

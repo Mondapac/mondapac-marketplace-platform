@@ -11,12 +11,15 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { CertificateRequirements } from './certificate-requirements.tsx';
 import { CertificateForm, draftBody, zonePlace } from './certificate-form.tsx';
 import { CertificatesList } from './certificates-list.tsx';
 import { certificateProblemOf } from './errors.ts';
 import { blocksNewOfType, rowActionKey, sortForList, statusLook } from './status.ts';
 import {
+  marketText,
   typeName,
+  type CertificateActivities,
   type CertificateDetail,
   type CertificateSummary,
   type CertificateTypeOption,
@@ -54,6 +57,15 @@ const selfType: CertificateTypeOption = {
   issuers: [],
 };
 
+const noActivities: CertificateActivities = { held: [], names: {}, canAskForChange: false };
+const BUTCHER = '0190a000-0000-7000-8000-0000000000d1';
+const BAKERY = '0190a000-0000-7000-8000-0000000000d2';
+const butcher: CertificateActivities = {
+  held: ['Butcher'],
+  names: { [BUTCHER]: 'Butcher', [BAKERY]: 'Bakery' },
+  canAskForChange: true,
+};
+
 const summary = (over: Partial<CertificateSummary> = {}): CertificateSummary => ({
   certificateId: A,
   typeCode: 'type-one',
@@ -84,6 +96,8 @@ const detail = (over: Partial<CertificateSummary> = {}): CertificateDetail => ({
 beforeEach(() => {
   vi.clearAllMocks();
   call.mockReset();
+  // jsdom does not lay out, so it has no scrollIntoView.
+  Element.prototype.scrollIntoView = vi.fn();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -172,8 +186,28 @@ describe('certificate refusals', () => {
     ).toEqual({ expiryDate: 'certification.form.error.before-issue-date' });
   });
 
+  it('names the limit a submit broke, with its number', () => {
+    expect(
+      certificateProblemOf({
+        status: 422,
+        code: 'certificate.validity-too-long',
+        details: { max: 12 },
+      }),
+    ).toMatchObject({ key: 'certification.error.limit-of-type.validity', values: { max: 12 } });
+    expect(
+      certificateProblemOf({
+        status: 422,
+        code: 'certificate.too-few-days-left',
+        details: { min: 14 },
+      }),
+    ).toMatchObject({ key: 'certification.error.limit-of-type.days-left', values: { min: 14 } });
+  });
+
   it('has a message for every key it can name', () => {
     const codes = [
+      'certificate.validity-too-long',
+      'certificate.too-few-days-left',
+      'certificate.activity-not-eligible',
       'type.inactive',
       'certificate.exists',
       'certificate.expired',
@@ -214,21 +248,29 @@ describe('typeName and the zone line', () => {
     expect(typeName({ en: 'EN name' }, 'x', 'en-NZ')).toBe('EN name');
     expect(typeName({ ms: 'Nama' }, 'x', 'en-AU')).toBe('Nama');
     expect(typeName({}, 'code-only', 'en-AU')).toBe('code-only');
+    expect(marketText({ ar: 'A', en: 'E' }, 'en-NZ')).toEqual({ locale: 'en', text: 'E' });
+    expect(marketText({}, 'en-AU')).toBeNull();
     expect(zonePlace('America/Los_Angeles')).toBe('Los Angeles');
   });
 });
 
 describe('CertificatesList', () => {
-  const mount = (rows: CertificateSummary[], canManage = true, types = [docType, selfType]) =>
+  const mount = (
+    rows: CertificateSummary[],
+    canManage = true,
+    types: readonly CertificateTypeOption[] = [docType, selfType],
+    more: { activities?: CertificateActivities; startOpen?: boolean } = {},
+  ) =>
     render(
       wrap(
         <CertificatesList
+          activities={more.activities ?? noActivities}
+          startOpen={more.startOpen ?? false}
           list={{ certificates: rows, nextAfterId: null }}
           options={{ types }}
           account="approved"
           canManage={canManage}
           zone="Australia/Brisbane"
-          csrfToken="csrf"
         />,
       ),
     );
@@ -278,31 +320,204 @@ describe('CertificatesList', () => {
     expect(reason && document.getElementById(reason)?.textContent).toContain(
       'You can view certificates but not change them. Ask your shop owner.',
     );
+    const available = screen.getByRole('heading', { name: 'Available to you' });
     fireEvent.click(add);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).not.toBe(available);
+    // What a certificate asks for can still be read.
+    expect(screen.getByRole('link', { name: 'See requirements: Sample One' })).toBeTruthy();
   });
 
   it('says so when no type is open, and Add does nothing', () => {
     mount([], true, []);
     const add = screen.getByRole('button', { name: 'Add a certificate' });
     expect(add.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText('No certificate types are open for new certificates.')).toBeTruthy();
+    const why = screen.getByText('No certificate types are open for new certificates.');
+    expect(add.getAttribute('aria-describedby')).toBe(why.id);
   });
 
-  it('starts a draft of the chosen type and opens its form', async () => {
-    call.mockResolvedValueOnce({ ok: true, status: 201, body: summary({ certificateId: C }) });
+  const available = () =>
+    within(screen.getByRole('region', { name: 'Available to you' }))
+      .queryAllByRole('link')
+      .map((link) => link.getAttribute('aria-label'));
+  const typeOf = (code: string, name: string, over: Partial<CertificateTypeOption> = {}) => ({
+    ...docType,
+    code,
+    names: { en: name },
+    ...over,
+  });
+
+  it('lists what can be applied for, and Add goes there', () => {
     mount([summary({ certificateId: B, typeCode: 'type-two', status: 'awaiting-review' })]);
+    // The type with an open certificate is in the seller's own list, not in this one.
+    expect(available()).toEqual(['See requirements: Sample One']);
+    const link = screen.getByRole('link', { name: 'See requirements: Sample One' });
+    expect(link.getAttribute('href')).toBe('/settings/certificates/requirements/type-one');
+    expect(link.closest('li')?.textContent).toContain(
+      'Issuer, certificate number, expiry date, a scan or photo of the certificate.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add a certificate' });
-    // The type with an open certificate is not a choice; the dialog links to it instead.
-    expect(within(dialog).queryByRole('radio', { name: /Sample Two/ })).toBeNull();
-    expect(within(dialog).getByRole('link', { name: 'Open it' }).getAttribute('href')).toBe(
-      `/settings/certificates/${B}`,
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Available to you' }));
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('names the dates the requirements page asks for: the issue date only with a longest validity', () => {
+    mount([], true, [
+      typeOf('a', 'Limited', { maxValidityMonths: 12 }),
+      typeOf('b', 'Dated'),
+      typeOf('c', 'Undated', { requiresExpiry: false }),
+    ]);
+    const line = (name: string) =>
+      screen.getByRole('link', { name: `See requirements: ${name}` }).closest('li')?.textContent;
+    expect(line('Limited')).toContain('certificate number, issue and expiry dates, a scan');
+    expect(line('Dated')).toContain('certificate number, expiry date, a scan');
+    expect(line('Undated')).toContain('certificate number, a scan');
+  });
+
+  it('opens at the list for "Add a certificate" of a declined one, whose type is open again', () => {
+    mount([summary({ status: 'declined' })], true, [docType], { startOpen: true });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Available to you' }));
+    expect(available()).toEqual(['See requirements: Sample One']);
+  });
+
+  it("leaves out the types of other activities, and names the seller's own", () => {
+    mount(
+      [],
+      true,
+      [
+        typeOf('a', 'Meat', { eligibleActivityIds: [BUTCHER], eligibility: 'eligible' }),
+        typeOf('b', 'Bread', { eligibleActivityIds: [BAKERY], eligibility: 'not-eligible' }),
+        typeOf('c', 'Unread', { eligibleActivityIds: [BAKERY], eligibility: 'unknown' }),
+      ],
+      { activities: butcher },
     );
-    expect(dialog.textContent).toContain(
-      'Issuer, certificate number, issue and expiry dates, a scan or photo of the certificate.',
+    expect(available()).toEqual(['See requirements: Meat', 'See requirements: Unread']);
+    expect(screen.getByText('Based on your business activity: Butcher')).toBeTruthy();
+  });
+
+  it('says when nothing is left to apply for', () => {
+    mount([summary()], true, [docType]);
+    expect(screen.getByText('There are no other certificates for you right now.')).toBeTruthy();
+    cleanup();
+    mount([], true, [
+      typeOf('b', 'Bread', { eligibleActivityIds: [BAKERY], eligibility: 'not-eligible' }),
+    ]);
+    expect(
+      screen.getByText('There are no other certificates for your activity right now.'),
+    ).toBeTruthy();
+  });
+
+  it('puts a type without an issuer last, with its state in words, but not a self-declared one', () => {
+    mount([], true, [typeOf('c', 'Sample Three', { issuers: [] }), selfType, docType]);
+    expect(available()).toEqual([
+      'See requirements: Sample Two',
+      'See requirements: Sample One',
+      'See requirements: Sample Three',
+    ]);
+    expect(screen.getByText('No issuer yet').closest('li')?.textContent).toContain('Sample Three');
+  });
+
+  it('has a search once the list is long, which finds by name', () => {
+    mount([]);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    cleanup();
+    const many = Array.from({ length: 8 }, (_, n) => typeOf(`t-${n}`, `Kind ${n}`));
+    mount([], true, many);
+    const search = screen.getByRole('searchbox', { name: 'Search certificates' });
+    fireEvent.change(search, { target: { value: ' kind 3' } });
+    expect(available()).toEqual(['See requirements: Kind 3']);
+    expect(screen.getByRole('status').textContent).toBe('1 certificate');
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.getByText('No certificate matches your search.')).toBeTruthy();
+  });
+});
+
+describe('CertificateRequirements', () => {
+  const mount = (
+    over: Partial<CertificateTypeOption> = {},
+    more: {
+      existing?: CertificateSummary;
+      activities?: CertificateActivities;
+      canManage?: boolean;
+    } = {},
+  ) =>
+    render(
+      wrap(
+        <CertificateRequirements
+          type={{ ...docType, ...over }}
+          existing={more.existing ?? null}
+          activities={more.activities ?? noActivities}
+          canManage={more.canManage ?? true}
+          csrfToken="csrf"
+        />,
+      ),
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
+  const region = (name: string) => screen.getByRole('region', { name });
+  const needs = () =>
+    within(region('What you need'))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('reads what the type always asks for, its limits and its own requirements, in order', () => {
+    mount({
+      guides: { 'fa-IR': 'other', 'en-AU': 'Line one\nLine two' },
+      minDaysLeft: 14,
+      maxValidityMonths: 12,
+      requirements: [
+        {
+          key: 'mixed',
+          kind: 'choice',
+          required: true,
+          locales: { en: { title: 'Do you handle other goods?', help: 'Think of storage.' } },
+          choices: [
+            { key: 'y', labels: { en: 'Yes' } },
+            { key: 'n', labels: { en: 'No' } },
+          ],
+        },
+        {
+          key: 'list',
+          kind: 'file',
+          required: false,
+          locales: { en: { title: 'Supplier list', help: null } },
+          choices: [],
+        },
+      ],
+    });
+    expect(needs()).toEqual([
+      'IssuerOne of the accepted issuers below.Required',
+      'CertificateEvery page, in your business name. Add a PDF or photos.Required',
+      'Certificate numberRequired',
+      'Issue dateRequired',
+      'Expiry dateAt least 14 days away when you apply.The certificate can be valid for 12 months at most.Required',
+      'Do you handle other goods?Think of storage.Yes / NoRequired',
+      'Supplier listOptional',
+    ]);
+    const guide = within(region('Before you apply')).getByText(/Line one/);
+    expect(guide.getAttribute('lang')).toBe('en-AU');
+    expect(region('Accepted issuers').textContent).toContain('Sample Certifier');
+    expect(region('After approval').textContent).toContain(
+      'You choose which offers show the badge.',
+    );
+    expect(screen.queryByRole('region', { name: 'Who can apply' })).toBeNull();
+  });
+
+  it('reads a type of an older API, without any condition', () => {
+    mount();
+    expect(needs()).toHaveLength(4);
+    expect(screen.queryByRole('region', { name: 'Before you apply' })).toBeNull();
+  });
+
+  it('asks a self-declared type for the statement only, and says how it will show', () => {
+    mount(selfType);
+    expect(needs()).toEqual(['Your own statement that you meet the requirementsRequired']);
+    expect(screen.queryByRole('region', { name: 'Accepted issuers' })).toBeNull();
+    expect(region('After approval').textContent).toContain("a seller's claim, not a certificate");
+    expect(screen.getByRole('button', { name: 'Start application' })).toBeTruthy();
+  });
+
+  it('starts a draft of the type and opens its form', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 201, body: summary({ certificateId: C }) });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Start application' }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/settings/certificates/${C}`));
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -312,15 +527,164 @@ describe('CertificatesList', () => {
     );
   });
 
-  it('shows a refusal in words and refreshes the list behind it', async () => {
+  it('starts on the issuer request when the issuer is not in the list', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 201, body: summary({ certificateId: C }) });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: "My issuer isn't listed" }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(`/settings/certificates/${C}?suggest-issuer=1`),
+    );
+  });
+
+  it('offers no Start without an issuer, but the way to suggest one', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 201, body: summary({ certificateId: C }) });
+    mount({ issuers: [] });
+    expect(screen.getByText('No issuer yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start application' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest an issuer' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(`/settings/certificates/${C}?suggest-issuer=1`),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'certification/seller/certificates',
+      { typeCode: 'type-one' },
+      'csrf',
+    );
+  });
+
+  it('says who can apply, and offers no Start to a seller of another activity', () => {
+    mount(
+      { eligibleActivityIds: [BUTCHER, BAKERY], eligibility: 'eligible' },
+      { activities: butcher },
+    );
+    expect(region('Who can apply').textContent).toContain('Butcher or Bakery');
+    cleanup();
+    mount({ eligibleActivityIds: [BAKERY], eligibility: 'not-eligible' }, { activities: butcher });
+    expect(
+      screen.getByText(
+        'This certificate is for stores with one of these activities: Bakery. Your activity: Butcher.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Ask to change your business activity' })
+        .getAttribute('href'),
+    ).toBe('/settings/store-profile?request=business-activity');
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    // The names could not be read: the refusal still stands, in general words.
+    mount({ eligibleActivityIds: [BAKERY], eligibility: 'not-eligible' });
+    expect(
+      screen.getByText(
+        'Only stores with certain business activities can apply for this certificate.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('lets a seller start when the activity could not be checked, and says so', () => {
+    mount({ eligibleActivityIds: [BAKERY], eligibility: 'unknown' });
+    expect(screen.getByText(/We couldn't check your business activity just now/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start application' })).toBeTruthy();
+  });
+
+  it('links to the certificate the seller already has, whatever its type now allows', () => {
+    mount(
+      { eligibility: 'not-eligible', issuers: [] },
+      { existing: summary({ certificateId: B, status: 'approved' }) },
+    );
+    expect(screen.getByText('You already have a Sample One certificate')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open it' }).getAttribute('href')).toBe(
+      `/settings/certificates/${B}`,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Not for your business activity')).toBeNull();
+  });
+
+  it('is view only without the manage key: Start stays focusable and says why', () => {
+    mount({}, { canManage: false });
+    const start = screen.getByRole('button', { name: 'Start application' });
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    const reason = start.getAttribute('aria-describedby');
+    expect(reason && document.getElementById(reason)?.textContent).toContain('Ask your shop owner');
+    fireEvent.click(start);
+    expect(call).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: "My issuer isn't listed" })).toBeNull();
+  });
+
+  it('moves the focus to the refusal, which is far from the button, each time', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'x' } });
+    mount();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const start = screen.getByRole('button', { name: 'Start application' });
+      start.focus();
+      fireEvent.click(start);
+      await waitFor(() => {
+        expect(document.activeElement).not.toBe(start);
+        expect(document.activeElement?.textContent).toContain('again');
+      });
+    }
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a refusal in words and reads the page again', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'certificate.exists' } });
-    mount([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const view = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Start application' }));
     expect(
       await screen.findByText('You already have a Sample One certificate. Open it.'),
     ).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
+    // The page read again knows the certificate: one message with the link, not two.
+    view.rerender(
+      wrap(
+        <CertificateRequirements
+          type={docType}
+          existing={summary({ certificateId: B })}
+          activities={noActivities}
+          canManage
+          csrfToken="csrf"
+        />,
+      ),
+    );
+    expect(screen.queryByText('You already have a Sample One certificate. Open it.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open it' })).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('You already have a Sample One');
+  });
+});
+
+describe('CertificateForm, opened by "Suggest an issuer"', () => {
+  const page = (
+    over: Partial<CertificateSummary> = {},
+    type: CertificateTypeOption = { ...docType, issuers: [] },
+  ) =>
+    render(
+      wrap(
+        <CertificateForm
+          detail={detail(over)}
+          type={type}
+          canManage
+          zone="Australia/Brisbane"
+          csrfToken="csrf"
+          suggestIssuer
+        />,
+      ),
+    );
+
+  it('opens the issuer request at once, and only once: the address forgets it', () => {
+    window.history.replaceState(null, '', `/settings/certificates/${A}?suggest-issuer=1`);
+    page();
+    expect(screen.getByRole('dialog', { name: "My issuer isn't listed" })).toBeTruthy();
+    expect(window.location.search).toBe('');
+    expect(window.location.pathname).toBe(`/settings/certificates/${A}`);
+  });
+
+  it('does not ask again while the request is being checked, or for a self-declared type', () => {
+    page({ status: 'draft-issuer-not-listed' });
+    expect(screen.queryByRole('dialog', { name: "My issuer isn't listed" })).toBeNull();
+    cleanup();
+    page({}, selfType);
+    expect(screen.queryByRole('dialog', { name: "My issuer isn't listed" })).toBeNull();
   });
 });
 

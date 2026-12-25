@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_SELLER_CERTIFICATE_REVIEW } from '../../contracts/permissions';
 import { ReviewCheckRecorded } from '../../domain/audit';
-import { CHECK_RESULTS, checkCodesFor, type CheckResult } from '../../domain/review';
+import { CHECK_RESULTS, submissionChecksFor, type CheckResult } from '../../domain/review';
 import { parseCertificateId } from '../own/own-certificate.shared';
 import {
   invalid,
@@ -39,8 +39,8 @@ export type SellerCertificateRecordCheckFailure =
 
 /**
  * `seller-certificate.record-check` (certification design 3.2 rule 3; AC 22): the reviewer records
- * the result (`done`, `problem`, `not-applicable`) of one check of the Market's list for the
- * pending submission. A re-recording adds a new row and the latest row per code counts; every row
+ * the result (`done`, `problem`, `not-applicable`) of one check of the pending
+ * submission: the Market's list and the extra checks of its own type revision. A re-recording adds a new row and the latest row per code counts; every row
  * is audited (`certification.review-check.recorded`, M6). The check must be one the submission's
  * verification mode carries. Recording changes no version: only a decision or a confirmation
  * does. Rule: key `certification.seller-certificate.review`, the admin population, not acting-as.
@@ -96,7 +96,11 @@ export class SellerCertificateRecordCheck extends UseCase<
           if (!snapshot.pending || snapshot.submission.id !== submissionId) {
             return err({ code: 'review.not-current-submission' } as const);
           }
-          const known = checkCodesFor(policy, snapshot.submission.verificationMode);
+          const known = submissionChecksFor(
+            policy,
+            snapshot.submission.verificationMode,
+            snapshot.submission.typeChecks,
+          );
           if (!known.some((check) => check.code === checkCode)) {
             return invalid('checkCode', 'unknown');
           }

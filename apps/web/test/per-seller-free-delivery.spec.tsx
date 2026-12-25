@@ -133,6 +133,7 @@ describe('per-seller card and bars in the checkout summary', () => {
       packDates: [],
       code: null,
       codesOn: false,
+      coupons: [],
       sellerFreeDelivery: [entry(kedron, 6000, 1310), entry(paddington, 2000, 0)],
       items: base.items,
       // Off the goods 0, off the delivery 12.90 (Paddington's free delivery).
@@ -187,6 +188,7 @@ describe('per-seller card and bars in the checkout summary', () => {
       packDates: [],
       code: null,
       codesOn: false,
+      coupons: [],
       sellerFreeDelivery: [entry(kedron, 3000, 700), entry('someone-else', 2000, 0)],
       items: base.items,
       discount: base.discount,

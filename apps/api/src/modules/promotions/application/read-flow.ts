@@ -1,5 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { MAX_WAS_PRICE_ASKS } from '../contracts/promotions.facade';
 import { displayStatusOf } from '../domain/display-status';
 import { isCreditType, PROMOTION_STATUSES, type PromotionRecord } from '../domain/promotion';
 import type { ReviewRejection } from '../domain/review-rejection';
@@ -8,7 +9,7 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionFilter, UsageRecord } from './ports/promotion.repository';
 import type { PromotionListDependencies, PromotionsDependencies } from './promotions-dependencies';
-import { soldLongEnoughAt } from './was-price-flow';
+import { soldLongEnoughAt, type WasPriceQuestion } from './was-price-flow';
 import {
   ownViewOf,
   promotionViewOf,
@@ -214,54 +215,58 @@ export async function viewOne(
 }
 
 /**
- * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price (the
- * was-price rule): decided from the unit's price history less the days it was on sale, never from what a seller types. Unknown
- * history is "not eligible".
+ * For each ask, in their order, whether the priced unit (an Offer's Variant) may show a
+ * struck-through earlier price (the was-price rule): decided from the unit's price history less the
+ * days it was on sale, never from what a seller types. Unknown history is "not eligible".
  */
 export async function checkWasPrice(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: {
-    readonly offerId: string;
-    readonly variantId: string;
-    readonly sellerId: string;
-    readonly productId: string;
-    readonly price: { readonly amountMinor: bigint; readonly currency: string };
-  },
-): Promise<Result<{ readonly eligible: boolean }, PromotionsFailure>> {
+  asks: readonly WasPriceAskInput[],
+): Promise<Result<readonly boolean[], PromotionsFailure>> {
+  if (!Array.isArray(asks) || asks.length > MAX_WAS_PRICE_ASKS) {
+    return err({ code: 'validation.failed', fields: [{ path: 'asks', code: 'size' }] });
+  }
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
   const settings = switched.value;
-  const offerId = parseId<'Offer'>(input.offerId);
-  if (!offerId.ok) {
-    return err({ code: 'validation.failed', fields: [{ path: 'offerId', code: 'value' }] });
+  const refused = (path: string) =>
+    err<PromotionsFailure>({ code: 'validation.failed', fields: [{ path, code: 'value' }] });
+  const questions: WasPriceQuestion[] = [];
+  const asked: number[] = [];
+  for (const [index, { price, ...ids }] of (asks as readonly WasPriceAskInput[]).entries()) {
+    const offerId = parseId<'Offer'>(ids.offerId);
+    if (!offerId.ok) return refused('offerId');
+    const variantId = parseId<'Variant'>(ids.variantId);
+    if (!variantId.ok) return refused('variantId');
+    const sellerId = parseId<'Seller'>(ids.sellerId);
+    if (!sellerId.ok) return refused('sellerId');
+    const productId = parseId<'Product'>(ids.productId);
+    if (!productId.ok) return refused('productId');
+    // A price that cannot be an earlier price is a no for this ask only, not for the whole list.
+    if (price.currency !== settings.currency || price.amountMinor < 1n) continue;
+    asked.push(index);
+    questions.push({
+      unit: {
+        offerId: offerId.value,
+        variantId: variantId.value,
+        sellerId: sellerId.value,
+        productId: productId.value,
+      },
+      price: { amount: price.amountMinor, currency: price.currency },
+    });
   }
-  const variantId = parseId<'Variant'>(input.variantId);
-  if (!variantId.ok) {
-    return err({ code: 'validation.failed', fields: [{ path: 'variantId', code: 'value' }] });
-  }
-  const sellerId = parseId<'Seller'>(input.sellerId);
-  if (!sellerId.ok) {
-    return err({ code: 'validation.failed', fields: [{ path: 'sellerId', code: 'value' }] });
-  }
-  const productId = parseId<'Product'>(input.productId);
-  if (!productId.ok) {
-    return err({ code: 'validation.failed', fields: [{ path: 'productId', code: 'value' }] });
-  }
-  if (input.price.currency !== settings.currency || input.price.amountMinor < 1n) {
-    return err({ code: 'validation.failed', fields: [{ path: 'price', code: 'value' }] });
-  }
-  const eligible = await soldLongEnoughAt(
-    deps,
-    context,
-    settings,
-    {
-      offerId: offerId.value,
-      variantId: variantId.value,
-      sellerId: sellerId.value,
-      productId: productId.value,
-    },
-    { amount: input.price.amountMinor, currency: input.price.currency },
-  );
-  return ok({ eligible });
+  const allowed = await soldLongEnoughAt(deps, context, settings, questions);
+  const eligible = asks.map(() => false);
+  asked.forEach((index, at) => (eligible[index] = allowed[at] === true));
+  return ok(eligible);
+}
+
+/** One was-price question as the facade hands it over, not yet checked. */
+export interface WasPriceAskInput {
+  readonly offerId: string;
+  readonly variantId: string;
+  readonly sellerId: string;
+  readonly productId: string;
+  readonly price: { readonly amountMinor: bigint; readonly currency: string };
 }

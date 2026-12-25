@@ -18,7 +18,14 @@ export function ClubBadge({
 }
 
 /** The way to the next level, or to keeping this one. */
-function ClubBar({ measure }: { readonly measure: ClubMeasure }) {
+export function ClubBar({
+  measure,
+  plain = false,
+}: {
+  readonly measure: ClubMeasure;
+  /** The bar alone, without the amounts below it. */
+  readonly plain?: boolean;
+}) {
   const t = useTranslations('account.club');
   const { mark } = measure;
   return (
@@ -35,12 +42,14 @@ function ClubBar({ measure }: { readonly measure: ClubMeasure }) {
         <i style={{ inlineSize: `${measure.percent}%` }} />
         {mark === null ? null : <b style={{ insetInlineStart: `${mark.percent}%` }} />}
       </div>
-      <div className="club-scale" aria-hidden="true">
-        {/* The room left goes to both sides of the mark's label as the mark divides the bar. */}
-        <span style={{ flexGrow: mark?.percent ?? 1 }}>{measure.start}</span>
-        {mark === null ? null : <span>{mark.label}</span>}
-        <span style={{ flexGrow: mark === null ? 0 : 100 - mark.percent }}>{measure.end}</span>
-      </div>
+      {plain ? null : (
+        <div className="club-scale" aria-hidden="true">
+          {/* The room left goes to both sides of the mark's label as the mark divides the bar. */}
+          <span style={{ flexGrow: mark?.percent ?? 1 }}>{measure.start}</span>
+          {mark === null ? null : <span>{mark.label}</span>}
+          <span style={{ flexGrow: mark === null ? 0 : 100 - mark.percent }}>{measure.end}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import type { OfferHit } from '../domain/offer-document';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
 import { FacadeSpecialPrices, PRICE_PART } from '../infrastructure/facade-special-prices';
 import type { ProductSpecialsDependencies } from './product-specials-dependencies';
-import type { UnitSpecial } from './ports/special-prices';
+import type { PricedNow, UnitSpecial } from './ports/special-prices';
 import { DescribeProductSpecials } from './use-cases/describe-product-specials.use-case';
 
 // Slider PR 1.5: the lowest special a buyer can get on a product now, for a slide that follows it.
@@ -55,9 +55,13 @@ describe.each([
   let hidden: Set<Id<'Offer'>>;
   let units: Map<Id<'Offer'>, Id<'Variant'>[]>;
   let specials: Map<string, UnitSpecial> | null;
-  let priced: Set<string>;
+  let priced: Map<string, PricedNow>;
   let wasAllowed: boolean | 'throw';
   let wasAsked: string[];
+  const pricedAt = (keys: readonly string[]) =>
+    new Map(
+      keys.map((one): [string, PricedNow] => [one, { price: money(1000n), taxInclusive: true }]),
+    );
   let deps: ProductSpecialsDependencies;
 
   beforeEach(() => {
@@ -69,7 +73,7 @@ describe.each([
       [offer(3), [variant(4)]],
     ]);
     specials = new Map();
-    priced = new Set([key(1, 1), key(1, 2), key(2, 3), key(3, 4)]);
+    priced = pricedAt([key(1, 1), key(1, 2), key(2, 3), key(3, 4)]);
     wasAllowed = true;
     wasAsked = [];
     deps = {
@@ -92,11 +96,12 @@ describe.each([
         specials: () => Promise.resolve(specials === null ? null : { specials, priced }),
       },
       wasPrice: {
-        eligible: (_c, unit) => {
-          wasAsked.push(`${unit.offerId}/${unit.variantId}`);
-          return wasAllowed === 'throw'
+        eligible: (_c, asks) => {
+          wasAsked.push(...asks.map((unit) => `${unit.offerId}/${unit.variantId}`));
+          const allowed = wasAllowed;
+          return allowed === 'throw'
             ? Promise.reject(new Error('down'))
-            : Promise.resolve(wasAllowed);
+            : Promise.resolve(asks.map(() => allowed));
         },
       },
       policy: new ConfigSearchPolicy(markets),
@@ -169,7 +174,7 @@ describe.each([
   it('writes no was price unless the rule says yes, and never one at or below the special', async () => {
     units.set(offer(1), [variant(1)]);
     documents = [hit(1, DATES)];
-    priced = new Set([key(1, 1)]);
+    priced = pricedAt([key(1, 1)]);
     specials!.set(key(1, 1), special(1200n, 1500n));
     wasAllowed = false;
     let answer = await run([DATES]);
@@ -238,7 +243,7 @@ describe('special prices read in parts (Mohammad, PR 1.5 must 7)', () => {
     const prices = new FacadeSpecialPrices(pricing as never);
     expect(await prices.specials(context, keys)).toEqual({
       specials: new Map(),
-      priced: new Set(),
+      priced: new Map(),
     });
     expect(sizes).toEqual([200, 200, 1]);
     sizes.length = 0;

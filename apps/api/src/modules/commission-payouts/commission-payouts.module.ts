@@ -53,6 +53,7 @@ import {
   PAYOUT_POLICY,
   PAYOUT_PREREQUISITES,
   SELLER_PAYOUT_ACCESS,
+  type SellerPayoutAccess,
 } from './application/ports/payout-gateways';
 import { PAYOUT_REPOSITORY } from './application/ports/payout.repository';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
@@ -103,7 +104,7 @@ import {
   SellerDisputesController,
 } from './presentation/dispute.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
-import { COMMISSION_POLICY } from './application/ports/commission-policy';
+import { COMMISSION_POLICY, type CommissionPolicy } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
 import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.repository';
@@ -211,6 +212,8 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['source', DISPUTE_SOURCE],
   ['orders', ORDER_PAYMENT_LOOKUP],
   ['sellerNames', SELLER_NAMES],
+  ['policy', COMMISSION_POLICY],
+  ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],
   ['securityEvents', SECURITY_EVENTS],
   ['authorisation', AUTHORISATION_CHECK],
@@ -471,7 +474,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountFailedPayouts,
       CountPayoutHolds,
       CountDisputesDue,
-      CountSellerDisputesNeedingReply,
       CountSellerPayoutHolds,
       CountDisputesOpened,
     ].map((type) => ({
@@ -483,6 +485,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         counts: CommissionPayoutsWorkQueueCountReader,
       ) => new type(gate, { unitOfWork, counts }),
     })),
+    {
+      provide: CountSellerDisputesNeedingReply,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER,
+        COMMISSION_POLICY,
+        SELLER_PAYOUT_ACCESS,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: CommissionPayoutsWorkQueueCountReader,
+        policy: CommissionPolicy,
+        access: SellerPayoutAccess,
+      ) => new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, policy, access }),
+    },
     {
       provide: COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
       inject: [

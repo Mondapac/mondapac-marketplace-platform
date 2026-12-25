@@ -442,6 +442,8 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     promotionId: id(1),
     total: 500,
     used: 120,
+    uses: 130,
+    maxUses: 1000,
     maxPerPromotion: 10000,
     maxPerBatch: 1000,
   },

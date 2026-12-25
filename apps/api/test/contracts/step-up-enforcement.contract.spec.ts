@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as ASSISTANT_STEP_UP from '../../src/modules/assistant/contracts/step-up';
 import { BLOG_STEP_UP_ACTIONS } from '../../src/modules/blog/contracts/step-up';
 import { CATALOG_STEP_UP_ACTIONS } from '../../src/modules/catalog/contracts/step-up';
+import { CERTIFICATION_STEP_UP_ACTIONS } from '../../src/modules/certification/contracts/step-up';
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../../src/modules/commission-payouts/contracts/step-up';
 import { CUSTOMERS_STEP_UP_ACTIONS } from '../../src/modules/customers/contracts/step-up';
 import * as IDENTITY_STEP_UP from '../../src/modules/identity/contracts/step-up';
@@ -27,6 +28,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
+  'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
+  'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
@@ -75,6 +78,7 @@ describe('step-up enforcement contract', () => {
     ...ASSISTANT_STEP_UP.ASSISTANT_STEP_UP_ACTIONS,
     ...BLOG_STEP_UP_ACTIONS,
     ...CATALOG_STEP_UP_ACTIONS,
+    ...CERTIFICATION_STEP_UP_ACTIONS,
     ...COMMISSION_PAYOUTS_STEP_UP_ACTIONS,
     ...CUSTOMERS_STEP_UP_ACTIONS,
     ...IDENTITY_STEP_UP.IDENTITY_STEP_UP_ACTIONS,

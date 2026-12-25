@@ -11,17 +11,20 @@ import type {
   PeriodRequest,
   ResolvedPeriod,
 } from '../domain/period';
+import type { NetRevenueBreakdownAnswer } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import type { MarketplaceCommissionAnswer } from '../application/use-cases/view-marketplace-commission.use-case';
 import type {
   NetFiguresFailure,
   NetFiguresInput,
-} from '../application/use-cases/view-marketplace-net-revenue.use-case';
-import type { NetRevenueAnswer } from '../application/use-cases/view-marketplace-net-revenue.use-case';
-import type { SellerNetEarningsAnswer } from '../application/use-cases/view-seller-net-earnings.use-case';
+  SellerNetEarningsAnswer,
+} from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { OrdersByStateAnswer } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
 import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
+import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
+import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { DeliveryCostsAnswer } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
@@ -32,7 +35,6 @@ import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketp
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
-import type { FinanceNet } from '../application/use-cases/view-marketplace-finance-kpis.use-case';
 
 export type {
   FinanceKpis,
@@ -70,24 +72,14 @@ export interface KpiPeriodInput {
 export type { DayRange } from '../domain/period';
 export type {
   LedgerBackfillState,
-  LedgerComponent,
   LedgerMatchDay,
   LedgerReadiness,
   LedgerReadinessReason,
-  NetRevenue,
-  NetRevenueComponent,
-  NetRevenueTotal,
-  NotAvailableReason,
   SellerNetEarnings,
 } from '../domain/ledger';
-export {
-  NET_REVENUE_COMPONENTS,
-  READINESS_DAYS,
-  READINESS_MIN_MATCHED_SELLER_ORDERS,
-} from '../domain/ledger';
-export type { NetFiguresFailure, NetFiguresInput, NetRevenueAnswer, SellerNetEarningsAnswer };
+export { READINESS_DAYS, READINESS_MIN_MATCHED_SELLER_ORDERS } from '../domain/ledger';
+export type { NetFiguresFailure, NetFiguresInput, SellerNetEarningsAnswer };
 export type {
-  FinanceNet,
   MarketplaceReviewsAnswer,
   MonthlyTargetAnswer,
   OrderStatusAnswer,
@@ -98,7 +90,12 @@ export type { MarketReviews } from '../domain/reviews';
 export type { ZeroResultSearchesAnswer };
 export type { ZeroResultQuery, ZeroResultSearches } from '../domain/zero-result-searches';
 export type { FunnelStep, ShoppingFunnel } from '../domain/engagement';
+export type { NetRevenueBreakdownAnswer, MarketplaceCommissionAnswer };
+export type { RangeNetRevenue } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figure';
+export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
+export type { NewBuyersAnswer, RunningDiscountsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -112,11 +109,13 @@ export type {
 export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
 export type { Delta } from '../domain/period';
 export type { AbandonedCarts } from '../domain/abandoned-carts';
+export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
+export type { RunningFigures } from '../domain/running-discounts';
 export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/discount-cost';
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
 export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
-export type { OrderStatusCounts, SameDayShare, TakeRate } from '../domain/admin-health';
+export type { OrderStatusCounts, SameDayShare } from '../domain/admin-health';
 export type { InstantWindow } from '../domain/period';
 
 /**
@@ -222,6 +221,26 @@ export interface ReportingKpiFacade {
   ): Promise<Result<DiscountCostAnswer, KpiFailure>>;
 
   /**
+   * The buyers whose first order was paid in the period (marketing plan PR 0.8): first against
+   * repeat seller orders, how many of an earlier group bought again within 30 days, and what the
+   * Market's first-order discount did. The keys of {@link marketplaceDiscountCost}, platform admin
+   * only.
+   */
+  marketplaceNewBuyers(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<NewBuyersAnswer, KpiFailure>>;
+
+  /**
+   * How many discounts run now, and the five of them that sold the most in the period, with their
+   * budget and end (marketing plan PR 0.8). The same keys.
+   */
+  marketplaceRunningDiscounts(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<RunningDiscountsAnswer, KpiFailure>>;
+
+  /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the
    * totals of the courier deliveries of the orders paid in its Market days whose cost can be told,
    * how many are not in them yet, and whether the older deliveries are all in. Key
@@ -298,16 +317,30 @@ export interface ReportingKpiFacade {
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
 
   /**
-   * Mondapac's net revenue of a range of Market days, without GST, with the "matching ledger"
-   * readiness (FE-066): `netRevenue` is null until it is ready, a component with no source is
-   * `not-available`, never 0, and `total` has an amount only when every component has one
-   * (`partial` lists the missing ones instead). Key `commission-payouts.settlement.view`, platform admin only.
-   * The range follows the custom range rules (`parsePeriodQuery`).
+   * Mondapac's net revenue of the orders paid in the period and of the period before (net revenue,
+   * PR 3.1), before GST on Mondapac's own fees and costs: the seven parts, their total, the take rate
+   * over the GMV of the counted orders, how many orders count and why the others do not, the credits
+   * given without an order, and how many delivery costs are estimates. `withheld`, with its reason
+   * and no amount, until the Market's three histories are loaded and its ledger is ready, and while
+   * under 80% of the orders or of their GMV counts. Keys `commission-payouts.settlement.view`,
+   * `reporting.delivery-report.view` and `promotions.promotion.manage`, all three: without one
+   * nothing is answered. Platform admin only.
    */
-  marketplaceNetRevenue(
+  marketplaceNetRevenueBreakdown(
     context: CallContext,
-    input: NetFiguresInput,
-  ): Promise<Result<NetRevenueAnswer, NetFiguresFailure>>;
+    input: KpiPeriodInput,
+  ): Promise<Result<NetRevenueBreakdownAnswer, KpiFailure>>;
+
+  /**
+   * The commission alone of the same periods, after what refunds gave back, withheld for the same
+   * reasons; what a viewer without all three keys above may see. Of every order whose commission is
+   * known, so it can differ from the breakdown's row. Key `commission-payouts.settlement.view`,
+   * platform admin only.
+   */
+  marketplaceCommission(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<MarketplaceCommissionAnswer, KpiFailure>>;
 
   /**
    * The session seller's own net earnings of a range of Market days, without GST; null until the

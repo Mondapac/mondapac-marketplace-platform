@@ -444,7 +444,7 @@ describe('the page of one discount', () => {
   it('sends an exclusive perk to its own settings page', () => {
     page(detail({ type: 'CASHBACK', code: null }));
     expect(screen.getByRole('link', { name: 'Open Exclusive perks' }).getAttribute('href')).toBe(
-      '/settings/exclusive-perks',
+      '/exclusive-perks',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();

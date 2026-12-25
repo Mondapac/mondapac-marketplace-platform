@@ -494,7 +494,12 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       )}
       <SummaryDisclosure view={view} />
       <div className="ckdc" inert={paying}>
-        <DiscountBox startOpen answer={answered?.code ?? null} />
+        <DiscountBox
+          folded
+          startOpen
+          answer={answered?.code ?? null}
+          coupons={answered?.coupons ?? null}
+        />
       </div>
       <div className="cgrid">
         <div className="cklist">
@@ -543,7 +548,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             </div>
             <ItemList view={view} />
             <div className="ckwait" inert={paying}>
-              <DiscountBox startOpen answer={answered?.code ?? null} />
+              <DiscountBox
+                startOpen
+                answer={answered?.code ?? null}
+                coupons={answered?.coupons ?? null}
+              />
             </div>
             <SummaryTotals view={view} deliveryLoading={ready === 'loading'} progress />
             <PayButton

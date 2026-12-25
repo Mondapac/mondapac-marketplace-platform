@@ -68,6 +68,90 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   field the web shows no tab.
 - **Later.** FE-20261223-storefront-store-certificate-details: certifier and expiry on this tab.
 
+## Opening hours and special days (ADR-0064; seller panel upgrade PR 1.1a, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-hours` (`sellers.store-hours.view`) and `PUT /sellers/store-hours`
+  (`sellers.store-hours.manage`): `{ expectedVersion, week | null, specialDays }`, whole. `week: null`
+  follows the Market's hours; an empty week is refused. The answer carries the Market's week and the limits.
+- **What a save refuses.** Periods that overlap (also over midnight, from Sunday into Monday, and a
+  special day against its neighbours), closed special days in a row over `closedDaysMax` (weekly days off
+  between them count), and hours in which the Market's acceptance minutes do not fit into the 60-day
+  walk from every possible payment time. A label passes the claim check and the content filter.
+- **For other modules.** `SellersFacade.storeSchedulesOf(context, sellerIds)`, up to 100 ids: each id has
+  a schedule, `unreadable` or `no-approved-seller`. Read a schedule only with the functions the contract
+  exports: `isStoreOpenAt`, `nextOpeningAt`, `addOpenMinutes`, `openSpans`, `storeStateAt`. On the Market's
+  week they answer exactly as ordering's own functions do (tested).
+- **Effect on orders.** Checkout reads the schedules behind the Market's switch, off by default (PR 1.2;
+  `docs/modules/ordering/notes.md`). For it the contract also exports `deliverySpans`: the time a
+  scheduled window may lie in. On the Market's week that is everything except what the store's own
+  special days, closed days and pause cover. The deadlines after payment (PR 1.3) also use
+  `nextWorkingDayEnd`: when the first later local date on which the store opens ends.
+  `sellers.storeHours.pickupDaysAheadMax` of the Market file
+  is how many local days ahead a closed store may open and still take a pickup.
+- **Limits** are admin settings of the Market (Settings › Orders › Order acceptance, PR 1.7), read by the port
+  `StoreHoursLimitsPolicy` through `SettingsFacade.storeHoursLimits`; `sellers.storeHours` of the Market
+  file is only their initial value. `daysAheadMax` stays in the Market file. Unreadable limits refuse
+  the save, never guess. A new limit counts from the store's next save; nothing stored is cut.
+- **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
+- **Panel page (PR 1.4).** Settings › Store › Opening hours, `apps/seller/src/store-hours`. Own hours
+  off sends `week: null`; special days in a row with the same hours and name are one row. The GET also
+  carries `enabled` (the Market's switch, `order-acceptance-store-hours` of settings) and `calendar`
+  (`sellers.specialDayCalendar` of the Market file: published holidays of the store's zone, and
+  occasions by name). While the switch is off the panel's server takes both keys out of the session
+  (`src/server/store-hours-switch.ts`, kept for a minute per Market), so menu, hub, search and page are
+  gone together; the API still answers. "Close for days" on the page is `store-hours/closing`: it saves at
+  once, apart from the page's save bar, and Close works only for the orders of the last preview.
+- **Not built here.** A change history for the page (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
+  (FE-20261224-store-hours-default-roles).
+
+## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
+
+- **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key
+  `sellers.seller.view`, admins only): the switch, zone, week and Market week, special days ahead, status now,
+  closing, and `pauses` of the last 30 days. A seller without an approved file is `file.not-found`.
+- **Pauses** (`domain/store-pauses.ts`): the 30 days end now and count only time that has passed. `minutes` is
+  clock time; `openMinutes` is the part inside opening hours, by today's week, because old weeks are not
+  kept; a closing for days takes nothing off it. Busy time is not a pause. `more` says that the read stopped at its row limit and the totals are a minimum.
+- **Panel.** The "Opening hours" card on Selling & delivery (`apps/admin/src/sellers/store-hours-card.tsx`), read
+  only, on the store's clock, and shown with the switch off too, with a note. No card without an approved file.
+
+## Status of the store: busy, paused, closed for days (ADR-0064; seller panel upgrade PR 1.1b, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-status` (every member; decision 10) and, with
+  `sellers.store-status.manage`, `POST /sellers/store-status/busy`, `/pause`, `/end`, `/closing/preview`
+  and `/closing`. Each change answers the new status. `changesAt` says when to read again.
+- **Busy and pause** run from now for `minutes`, or with `minutes: null` until `latestShortEnd`: the first
+  opening on a later local date, at most `pauseMaxMinutes`. One takes the place of the other; the row it
+  replaced stays as history. Both are refused while the store is closed (`store-status.closed-now`).
+- **End** names the row that was shown. A row that passed or was replaced answers `conflict.stale`, so
+  nobody ends a pause that a colleague has just set.
+- **Closing** is local dates. From today it begins at once, ends a busy time or pause, and only its last
+  date can change later; a planned one can be replaced. The limit counts closed special days beside it
+  and, for a longer closing, its first day.
+- **Confirmation.** The preview lists the open orders that touch the closed time and gives a
+  `confirmation` over the dates, their references and the closing it replaces. A save whose list differs answers
+  `store-status.orders-changed`. No order is cancelled. An order paid between the check and the commit
+  is not in the list; it stays a normal order that the seller must handle.
+- **Orders come from ordering** through the port `STORE_OPEN_ORDERS`, bound by `SellerStoreStatusModule`
+  outside the module because ordering imports sellers. Not bound or failing: `sellers.unavailable`, and
+  the store is not closed.
+- **A save in the middle of a read.** One read of the hours is several statements. A special day without
+  its periods is read again, and after three tries the read fails, so an open day never passes for a closed one.
+- **What is public.** The closing message (claim check, content filter). The pause reason is for Mondapac:
+  the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
+- **For the panel's control (PR 1.5).** The answer also has `enabled`, the Market's switch of store
+  hours, and `openTimes`, the open time ahead as if no busy time or pause ran, up to the first stretch
+  that ends after `latestShortEnd`. From these the panel says when buyers find the store open again.
+- **Panel control (PR 1.5).** `apps/seller/src/store-status`: Taking orders, Busy, Paused and Closed for
+  days, in the top bar of every page (a row of its own on phones) and on the Counter screen. While the
+  switch is off, or cannot be read, the panel server draws nothing (`storeStatusShown`). Members
+  without `sellers.store-status.manage` see the status only. One answer serves the whole tab: read
+  again at `changesAt`, every minute while visible and on focus; after 3 minutes without an answer it
+  is no longer shown. The texts say that orders the store already has keep their deadlines, and that
+  only new orders get the busy minutes. The words buyers read are those of the store page (PR 1.6).
+- **Audit.** `sellers.store-status.set` and `.ended`; the message is only counted, never copied. A status
+  that runs out by itself writes nothing.
+
 ## The pickup address for the buyer (seller panel upgrade 0.2, 2026-12-24)
 
 Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the shop's full address.
@@ -76,9 +160,22 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   `sellers.buyer-pickup-address`: a signed-in customer only. It gives the operating address of the
   seller's **approved** revision and nothing else (no phone, no legal name). A pending change shows
   only after it is approved. It is the same decrypting read as `carrierPickup`.
+- **Later.** FE-20261225-pickup-address-single-caller-guard and FE-20261225-pickup-address-card-retry.
 - **Audit.** One `sellers.pickup-address.read-by-buyer` row per read, naming the customer, the seller,
   the revision and the seller order, never the address. When the row is refused nothing is returned.
 - **Who may see it.** sellers does not know orders, so the caller must first find the seller order
   among the customer's own paid pickups. Ordering's `ViewPickupAddresses` is the only caller; its rules
   are in `docs/design/domain/ordering.md`.
 - **Privacy.** The address may be a home. It is never in an event, a log, a mail, a cache or a model.
+
+## Public openings of a store (ADR-0064; seller panel upgrade PR 1.6, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-openings?sellerIds=a,b` (use case `sellers.store-openings`, anonymous, 1 to 20
+  ids, `no-store`). Switch off: `{ enabled: false, stores: [] }`, and no schedule is read. A store that is not
+  approved, or whose schedule cannot be read, is left out; a failed read of all is 503.
+- **What it says.** The store's zone, status, `openNow`, `closesAt`, `opensAt`, `changesAt`, the busy minutes, the
+  week, the special days of the next 28 days and the closed days. The first and last closed
+  day are given ahead, so a buyer can plan; the store's message only once the closed days have begun. No reason, name of a member or audit data.
+- **Cost.** `domain/store-opening.ts` walks 4 days, then 10, then 61 only when nothing was found, because the full
+  60-day walk costs about 17 ms a store and most stores open within 4 days.
+- The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".

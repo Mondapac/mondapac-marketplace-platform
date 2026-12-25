@@ -29,6 +29,10 @@ import { RegistryMarketZone } from './registry-market-zone';
 import { LedgerRecorder } from '../application/ledger-recorder';
 import { LEDGER_FACT_STORE, type LedgerFactStore } from '../application/ports/ledger-fact-store';
 import { LEDGER_KPI_READER, type LedgerKpiReader } from '../application/ports/ledger-kpi-reader';
+import {
+  NET_REVENUE_KPI_READER,
+  type NetRevenueKpiReader,
+} from '../application/ports/net-revenue-kpi-reader';
 import { DeliveryCostRecorder } from '../application/delivery-cost-recorder';
 import {
   OrderNetRevenueRecorder,
@@ -49,6 +53,14 @@ import {
   type CourierInvoiceStore,
 } from '../application/ports/courier-invoice-store';
 import {
+  DISCOUNT_USE_STORE,
+  MARKETING_READER,
+  type DiscountUseStore,
+  type MarketingReader,
+} from '../application/ports/discount-use-store';
+import { PrismaDiscountUseStore } from './prisma-discount-use-store';
+import { PrismaMarketingReader } from './prisma-marketing-reader';
+import {
   DELIVERY_COST_STORE,
   type DeliveryCostStore,
 } from '../application/ports/delivery-cost-store';
@@ -66,6 +78,7 @@ import { PrismaCourierInvoiceStore } from './prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from './prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
+import { PrismaNetRevenueKpiReader } from './prisma-net-revenue-kpi-reader';
 import { ENGAGEMENT_STORE, type EngagementStore } from '../application/ports/engagement-store';
 import { PrismaEngagementStore } from './prisma-engagement-store';
 import { SEARCH_STORE, type SearchStore } from '../application/ports/search-store';
@@ -95,6 +108,17 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): CourierInvoiceStore =>
       new PrismaCourierInvoiceStore(prisma, () => clock.now()),
+  },
+  {
+    provide: DISCOUNT_USE_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): DiscountUseStore =>
+      new PrismaDiscountUseStore(prisma, () => clock.now()),
+  },
+  {
+    provide: MARKETING_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketingReader => new PrismaMarketingReader(prisma),
   },
   {
     provide: DELIVERY_COST_STORE,
@@ -190,6 +214,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: LEDGER_KPI_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): LedgerKpiReader => new PrismaLedgerKpiReader(prisma),
+  },
+  {
+    provide: NET_REVENUE_KPI_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): NetRevenueKpiReader =>
+      new PrismaNetRevenueKpiReader(prisma),
   },
   {
     provide: LedgerRecorder,

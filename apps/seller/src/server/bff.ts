@@ -19,6 +19,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The team list (query: `after`) and the roles the team screens offer.
     'identity/seller/team',
     'identity/seller/roles',
+    // "Update team access": what the shop's ready-made roles would gain (the owner only).
+    'identity/seller/team-access-update',
     'sellers/my-file',
     'sellers/own-zone',
     // The seller's own health (Performance page): the card, the trend and the Refresh state.
@@ -36,6 +38,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // How the shop rings for a new order, and its history (query: `after`, `limit`).
     'sellers/store-settings/order-alerts',
     'sellers/store-settings/order-alerts/history',
+    // The store's opening hours and special days (ADR-0064): read again after a stale save.
+    'sellers/store-hours',
+    // What the store is doing now: open, busy, paused or closed for days (ADR-0064).
+    'sellers/store-status',
     // The store's business activities and its change requests (sellers, business activities v2).
     'sellers/own-activity-requests',
     // The seller's reviews (query: `cursor`), read again for "Show more".
@@ -184,9 +190,19 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/store-settings/handled-allergens',
     // How the shop rings for a new order (panel sound, phase 1): key sellers.store-settings.edit.
     'sellers/store-settings/order-alerts',
+    // The opening hours and special days, whole (ADR-0064): key sellers.store-hours.manage.
+    'sellers/store-hours',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
+    // Close the store for days, after the open orders of those days; end a closing or a pause
+    // (ADR-0064): key sellers.store-status.manage.
+    'sellers/store-status/closing/preview',
+    'sellers/store-status/closing',
+    'sellers/store-status/end',
+    // The store status control (PR 1.5): busy, or a short pause, from now.
+    'sellers/store-status/busy',
+    'sellers/store-status/pause',
     // Read a food label photo into a draft of the Food facts card (DA3 part 5b; photo-sized body).
     'catalog/seller/food-facts/label-read',
     // Propose the seller's own brand (catalog brand package; brands v2 phase 4 shows it): name,
@@ -244,6 +260,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/seller/second-factor/reset/confirm',
     'identity/seller/sign-out',
     'identity/seller/team/invitations',
+    // The owner's one confirmation of "Update team access"; body `{revision}`.
+    'identity/seller/team-access-update',
     // A code for one guarded action (`second-factor.required`); the panel then repeats the request.
     'identity/seller/step-up/verify',
     // Anonymous: the one-time token of the invitation link is in the body.

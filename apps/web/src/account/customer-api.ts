@@ -1,7 +1,9 @@
 import { isPaletteCode, type Palette, type TextSize } from '../preferences/preferences.ts';
+import { isTimeZone } from '../format/instant.ts';
 import type {
   CheckoutCustomer,
   DeliveryMethod,
+  CartCoupon,
   DiscountCodeAnswer,
   CartGift,
   LinePackDate,
@@ -10,6 +12,7 @@ import type {
   MethodOption,
   MethodPrice,
   MethodReason,
+  OpenTime,
   Money,
   PickupCode,
   SavedAddress,
@@ -684,6 +687,22 @@ function optionOf(json: unknown): MethodOption | undefined {
   return { method, available: json.available, reason, price };
 }
 
+/** The open times of an answer; an API before PR 1.2 of the store hours sends none: no limit. */
+function openTimesOf(json: unknown): readonly OpenTime[] | null | undefined {
+  if (json === null || json === undefined) return null;
+  if (!Array.isArray(json)) return undefined;
+  const times: OpenTime[] = [];
+  for (const time of json as unknown[]) {
+    if (!isRecord(time)) return undefined;
+    const start = text(time.start);
+    const end = text(time.end);
+    if (start === undefined || Number.isNaN(Date.parse(start))) return undefined;
+    if (end === undefined || Number.isNaN(Date.parse(end))) return undefined;
+    times.push({ start, end });
+  }
+  return times;
+}
+
 function optionsOf(
   json: Record<string, unknown>,
 ): Record<string, SellerDeliveryOptions> | undefined {
@@ -701,6 +720,8 @@ function optionsOf(
     const minutes = seller.scheduledWindowMinutes;
     const pickup = seller.pickupPostcode;
     const earliest = seller.earliestWindowStart ?? null;
+    const openTimes = openTimesOf(seller.scheduledOpenTimes);
+    const collectFrom = seller.collectFrom ?? null;
     if (
       id === undefined ||
       zone === undefined ||
@@ -716,6 +737,11 @@ function optionsOf(
         earliest === null ||
         (typeof earliest === 'string' && !Number.isNaN(Date.parse(earliest)))
       ) ||
+      openTimes === undefined ||
+      !(
+        collectFrom === null ||
+        (typeof collectFrom === 'string' && !Number.isNaN(Date.parse(collectFrom)))
+      ) ||
       !Array.isArray(seller.methods)
     )
       return undefined;
@@ -728,6 +754,8 @@ function optionsOf(
       scheduledWindowMinutes: minutes,
       pickupPostcode: pickup,
       earliestWindowStart: earliest,
+      scheduledOpenTimes: openTimes,
+      collectFrom,
       methods,
     };
   }
@@ -988,6 +1016,8 @@ export interface CheckoutSummary {
   readonly code: DiscountCodeAnswer | null;
   /** Discount codes can work in this Market now: the code box shows only then. */
   readonly codesOn: boolean;
+  /** This buyer's coupons against this cart, in the order to show them; empty when not read. */
+  readonly coupons: readonly CartCoupon[];
   readonly delivery: Money;
   /** All the tax of the order. */
   readonly tax: Money;
@@ -1103,6 +1133,59 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   };
 }
 
+const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
+  'ended',
+  'own-limit-reached',
+  'no-saving',
+  'held',
+]);
+
+function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
+  if (!isRecord(value)) return null;
+  if (value.kind === 'fixed') {
+    const amount = moneyOf(value.amount);
+    return amount ? { kind: 'fixed', amount } : null;
+  }
+  const { bps } = value;
+  return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
+    ? { kind: 'percent', percent: bps / 100 }
+    : null;
+}
+
+/** The coupons in the server's order; an entry this page cannot read is left out. */
+function couponsOf(value: unknown): readonly CartCoupon[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).flatMap((entry): CartCoupon[] => {
+    if (!isRecord(entry) || typeof entry.use !== 'string' || !isTimeZone(entry.timeZone)) return [];
+    const reward = couponRewardOf(entry.reward);
+    if (reward === null) return [];
+    const { endsAt, reason } = entry;
+    const saving = moneyOf(entry.saving);
+    const remaining = moneyOf(entry.remaining);
+    return [
+      {
+        use: entry.use,
+        code: typeof entry.code === 'string' ? entry.code : null,
+        reward,
+        cap: moneyOf(entry.cap) ?? null,
+        endsAt: typeof endsAt === 'string' && !Number.isNaN(Date.parse(endsAt)) ? endsAt : null,
+        timeZone: entry.timeZone,
+        limitedItems: entry.limitedItems === true,
+        outcome: saving
+          ? { status: 'usable', saving }
+          : reason === 'minimum-spend' && remaining
+            ? { status: 'refused', reason, remaining }
+            : {
+                status: 'refused',
+                reason: COUPON_REFUSALS.has(reason)
+                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  : 'not-usable',
+              },
+      },
+    ];
+  });
+}
+
 function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | undefined {
   const items = moneyOf(json.items);
   const itemDiscount = moneyOf(json.itemDiscount);
@@ -1131,6 +1214,7 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     packDates: linePackDatesOf(json.lines),
     code: codeAnswerOf(json.code),
     codesOn: json.discountCodes === true,
+    coupons: couponsOf(json.coupons),
     delivery,
     tax,
     total,

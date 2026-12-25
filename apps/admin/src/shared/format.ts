@@ -114,11 +114,21 @@ export function shortInstantInZone(
 }
 
 /** A day in an IANA zone without the time ("27 Oct"); a zone this runtime does not know reads in UTC. */
-export function shortDateInZone(iso: string | null, locale: string, zone: string): string {
+export function shortDateInZone(
+  iso: string | null,
+  locale: string,
+  zone: string,
+  /** Adds the year when it is not this year on the zone's clock. */
+  otherYear = false,
+): string {
   if (iso === null) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '-';
-  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+  const options: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    ...(otherYear && yearIn(date, zone) !== yearIn(new Date(), zone) ? { year: 'numeric' } : {}),
+  };
   try {
     return dateFormat(locale, { ...options, timeZone: zone }).format(date);
   } catch {

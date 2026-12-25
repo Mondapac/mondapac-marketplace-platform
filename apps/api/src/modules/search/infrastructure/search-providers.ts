@@ -79,6 +79,11 @@ import { WAS_PRICE_CHECK, type WasPriceCheck } from '../application/ports/was-pr
 import { SPECIAL_PRICES, type SpecialPrices } from '../application/ports/special-prices';
 import { FacadeSpecialPrices } from './facade-special-prices';
 import { SALE_PRICES, type SalePrices } from '../application/ports/sale-prices';
+import {
+  OFFER_CANDIDATES_READER,
+  type OfferCandidatesReader,
+} from '../application/ports/offer-candidates.reader';
+import { PrismaOfferCandidatesReader } from './prisma-offer-candidates.reader';
 import { FacadeSalePrices } from './facade-sale-prices';
 import { FacadeWasPriceCheck } from './facade-was-price-check';
 import {
@@ -303,6 +308,12 @@ export const searchProviders: readonly FactoryProvider[] = [
     provide: SALE_PRICES,
     inject: [PROMOTIONS_FACADE],
     useFactory: (promotions: PromotionsFacade): SalePrices => new FacadeSalePrices(promotions),
+  },
+  {
+    provide: OFFER_CANDIDATES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferCandidatesReader =>
+      new PrismaOfferCandidatesReader(prisma),
   },
   {
     provide: WAS_PRICE_CHECK,

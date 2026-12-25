@@ -4,6 +4,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   approvalBoundary,
   daysLeftAt,
+  policyWithReminders,
   renewalSubmitBy,
   type ExpiryPolicy,
 } from '../../domain/expiry';
@@ -120,7 +121,7 @@ function inForceSubmission(
 }
 
 /**
- * The banner tone from the Market's warning thresholds (seller pages design 5.1): from the first
+ * The banner tone from the certificate's warning thresholds (seller pages design 5.1): from the first
  * (largest) threshold `info`, from any later threshold `attention`, the last day and after expiry
  * `critical`. A threshold of N days starts N - 1 whole days before the last day (`warningStart`).
  * Only `approved-expiring` and `expired` show the banner: with a renewal pending or sent back the
@@ -170,7 +171,11 @@ export function listExtrasOf(
     validUntil: expiryDate.toString(),
     renewalSubmitBy: renewalSubmitBy(expiryDate, expiry.renewalSubmitByDays).toString(),
     daysLeft,
-    bannerTone: bannerToneOf(status, daysLeft, expiry.warningThresholdsDays),
+    bannerTone: bannerToneOf(
+      status,
+      daysLeft,
+      policyWithReminders(expiry, stored.approvedReminderDays).warningThresholdsDays,
+    ),
   };
 }
 

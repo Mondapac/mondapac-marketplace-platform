@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { Lot, LotSource, Take } from '../../domain/lots';
+import type { CapturedTake, GiveBack, Lot, LotSource, Take } from '../../domain/lots';
 
 export type InternalAccountKind =
   'promo_expense' | 'refund_clearing' | 'order_clearing' | 'holds' | 'breakage_income';
@@ -12,6 +12,7 @@ export type JournalKind =
   | 'release'
   | 'expire'
   | 'clawback'
+  | 'return'
   | 'reverse';
 
 export interface WalletAccountRecord {
@@ -36,7 +37,7 @@ export interface JournalRecord {
 export interface NewJournal {
   readonly id: Id<'WalletJournal'>;
   readonly kind: JournalKind;
-  /** The hold of a hold, capture or release journal; null otherwise. */
+  /** The hold of a hold, capture, release or return journal; null otherwise. */
   readonly holdId: Id<'WalletHold'> | null;
   /** The lot an `expire` or `clawback` journal takes credit from; null for every other kind. */
   readonly lotId: Id<'WalletLot'> | null;
@@ -113,6 +114,13 @@ export interface ReconcileMismatch {
   readonly subject: string;
   readonly expected: bigint;
   readonly actual: bigint;
+}
+
+/** What one page of the journal check read: its last journal (null: none was left) and its faults. */
+export interface JournalCheckPage {
+  readonly last: Id<'WalletJournal'> | null;
+  readonly read: number;
+  readonly mismatches: readonly ReconcileMismatch[];
 }
 
 /**
@@ -214,6 +222,16 @@ export interface WalletRepository {
     now: Temporal.Instant,
   ): Promise<void>;
 
+  /** What a captured hold took from each lot, with what earlier returns gave back of it. */
+  capturedTakes(market: MarketContext, holdId: Id<'WalletHold'>): Promise<readonly CapturedTake[]>;
+  /** Writes what a `return` journal gives back, lot by lot; before the lots are raised. */
+  addReturns(
+    market: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
+  ): Promise<void>;
+
   history(
     market: MarketContext,
     walletAccountId: Id<'WalletAccount'>,
@@ -228,11 +246,21 @@ export interface WalletRepository {
   ): Promise<readonly Lot[]>;
 
   /**
-   * Read-only. The mismatches between postings, lots, holds and the cached balances (empty when
-   * the books agree): per wallet, postings = available = lots and held holds = held; every journal
-   * sums to zero; the `holds` account = all held holds. The base of the nightly reconciliation.
+   * The accounts whose books disagree, read in one snapshot (empty when they agree): per wallet,
+   * postings = available = lots and held holds = held; the `holds` account = all held holds. At most
+   * `limit`. Reads only, in a read-write unit (a named statement).
    */
-  reconcile(market: MarketContext): Promise<readonly ReconcileMismatch[]>;
+  balanceMismatches(market: MarketContext, limit: number): Promise<readonly ReconcileMismatch[]>;
+  /**
+   * The next `page` journals after `after` (null: from the first), in id order, and those of them
+   * whose legs do not sum to zero, at most `limit`. Reads only, in a read-write unit.
+   */
+  unbalancedJournals(
+    market: MarketContext,
+    after: Id<'WalletJournal'> | null,
+    page: number,
+    limit: number,
+  ): Promise<JournalCheckPage>;
 
   dueLots(market: MarketContext, now: Temporal.Instant, limit: number): Promise<readonly DueLot[]>;
   dueHolds(

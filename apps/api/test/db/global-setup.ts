@@ -60,6 +60,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'INVENTORY');
   await createCopy(name, 'AUDIT');
   await createCopy(name, 'ADMIN_TEAM');
+  await createCopy(name, 'PEOPLE_REVIEW');
+  await createCopy(name, 'ROLE_EDITOR');
   await createCopy(name, 'CERTIFICATION');
   await createCopy(name, 'CATALOG_CLAIMS');
   await createCopy(name, 'CLAIM_FACTS');
@@ -70,6 +72,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'CERT_CLAIMS_CORE');
   await createCopy(name, 'STORE_PROFILE');
   await createCopy(name, 'CERTIFIED_CATEGORIES');
+  await createCopy(name, 'DASHBOARD_SELLER_TASKS');
+  await createCopy(name, 'REVIEWS_CORE');
   await createCopy(name, 'WALLET_SWITCH');
   await createCopy(name, 'WALLET_CREDIT');
   await createCopy(name, 'ORDERING_REFUNDS');
@@ -78,6 +82,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PAYOUT_RUN');
   await createCopy(name, 'SELLERS_LIST');
   await createCopy(name, 'ORDERING_ORDERS');
+  await createCopy(name, 'ORDERING_REPORTING_READS');
+  await createCopy(name, 'ORDERING_SHIPMENTS');
   await createCopy(name, 'DASHBOARD_PAYMENTS_QUEUE');
   await createCopy(name, 'SEARCH_DOCUMENTS');
   await createCopy(name, 'SEARCH_FILTERS');
@@ -122,6 +128,10 @@ export default async function globalSetup(): Promise<void> {
  *   as the owner and resets it between cases, so no other file's audit rows live there;
  * - `admin_team`: admin-roles.db-spec.ts counts every active Platform Administrator of a Market
  *   (HF8), so no other file's admin accounts live there;
+ * - `people_review`, `role_editor`: the db-spec of that name changes roles and accounts in SERIALIZABLE
+ *   units. On these small tables the predicate locks cover whole relations or pages, so the units of
+ *   other identity files met them as false conflicts and used up the four attempts (40001, which a
+ *   caller sees as 409 `conflict.retry`). Each keeps its own copy, so only its own units meet.
  * - `certification`: certification-published-types-reader.db-spec.ts reads every type of a
  *   Market, so no other file's types (drafts without terms or pointer) live there;
  * - `claim_facts`: certification-claim-facts-reader.db-spec.ts seeds types without a published
@@ -144,6 +154,12 @@ export default async function globalSetup(): Promise<void> {
  *   events, so no other file's vocabulary or outbox rows live there.
  * - `certified_categories`: certification-certified-categories.db-spec.ts reads the policy rows of
  *   whole Markets, so no other file's policies live there;
+ * - `dashboard_seller_tasks`: dashboard-seller-tasks.db-spec.ts compares the held and reported review
+ *   counts of a whole Market before and after making its own reviews, while the reviews db-specs hold
+ *   and report reviews in the same Market, so none of theirs lives there.
+ * - `reviews_core`: reviews-core.db-spec.ts compares the published review counts of a whole Market
+ *   around the real time before and after its own reviews, while the other reviews db-specs publish
+ *   reviews at the real time too, so none of theirs lives there.
  * - `wallet_switch`: admin-step-up.db-spec.ts moves each Market's wallet switch through the admin
  *   step-up, so the switch of wallet-ledger.db-spec.ts never changes under it.
  * - `wallet_credit`: wallet-admin-credit.db-spec.ts moves each Market's wallet switch (active,
@@ -166,6 +182,12 @@ export default async function globalSetup(): Promise<void> {
  *   Markets (its own and the other fixture) before and after inserting its own orders, and other
  *   files (pickup codes, paid outbox, offer pairs, storefront reads) insert and confirm orders in
  *   both Markets in parallel, so no other file's order lives there.
+ * - `ordering_reporting_reads`: ordering-reporting-reads.db-spec.ts pages every captured payment of a
+ *   Market in a window by order id and expects exact pages. The document, refund and shipment list
+ *   specs start from the same fixed time and move their own clocks on, so their paid orders fell in
+ *   the window with a later id and joined the last page. No other file's order lives there.
+ * - `ordering_shipments`: ordering-shipment-list.db-spec.ts compares the Needs action count of a whole
+ *   Market before and after one cancellation, so no other file flags a seller order between the two.
  * - `dashboard_payments_queue`: dashboard-payments-queue-counts.db-spec.ts counts whole-Market work
  *   queues (restricted accounts, holds, disputes, failed webhooks and payouts) and expects exact
  *   overdue numbers, while other files seed old rows in the same tables, so none live there.
@@ -221,6 +243,8 @@ async function createCopy(
     | 'INVENTORY'
     | 'AUDIT'
     | 'ADMIN_TEAM'
+    | 'PEOPLE_REVIEW'
+    | 'ROLE_EDITOR'
     | 'CERTIFICATION'
     | 'CATALOG_CLAIMS'
     | 'CLAIM_FACTS'
@@ -231,6 +255,8 @@ async function createCopy(
     | 'CERT_CLAIMS_CORE'
     | 'STORE_PROFILE'
     | 'CERTIFIED_CATEGORIES'
+    | 'DASHBOARD_SELLER_TASKS'
+    | 'REVIEWS_CORE'
     | 'WALLET_SWITCH'
     | 'WALLET_CREDIT'
     | 'ORDERING_REFUNDS'
@@ -239,6 +265,8 @@ async function createCopy(
     | 'PAYOUT_RUN'
     | 'SELLERS_LIST'
     | 'ORDERING_ORDERS'
+    | 'ORDERING_REPORTING_READS'
+    | 'ORDERING_SHIPMENTS'
     | 'DASHBOARD_PAYMENTS_QUEUE'
     | 'SEARCH_DOCUMENTS'
     | 'SEARCH_FILTERS'

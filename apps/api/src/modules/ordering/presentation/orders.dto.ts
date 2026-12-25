@@ -153,6 +153,54 @@ export class DiscountCodeAnswerView {
   retryAfterSeconds!: number | null;
 }
 
+export class CouponRewardView {
+  @ApiProperty({ enum: ['percent', 'fixed'] }) kind!: 'percent' | 'fixed';
+  @ApiProperty({ type: Number, nullable: true, description: 'percent only: 1000 is 10%.' })
+  bps!: number | null;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'fixed only.' })
+  amount!: MoneyView | null;
+}
+
+/** One of the customer's own coupons in the summary (marketing PR 1.3). */
+export class SummaryCouponView {
+  @ApiProperty({ description: 'Send it as `code` to use the coupon: one code per order.' })
+  use!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The text of a public code the customer added to their account; else null.',
+  })
+  code!: string | null;
+  @ApiProperty({ type: CouponRewardView }) reward!: CouponRewardView;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'The most it takes off.' })
+  cap!: MoneyView | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) endsAt!: string | null;
+  @ApiProperty({ description: "The Market's IANA zone, for writing the end date." })
+  timeZone!: string;
+  @ApiProperty({ description: 'Good for some products or shops only.' }) limitedItems!: boolean;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      'How much more comes off this cart with the coupon than with no code; null when it cannot ' +
+      'be used now.',
+  })
+  saving!: MoneyView | null;
+  @ApiProperty({
+    type: String,
+    enum: [...CODE_REFUSAL_REASONS.filter((reason) => reason !== 'not-usable'), 'held'],
+    nullable: true,
+    description: 'Why it cannot be used now (held: an unpaid order has it); null when it can.',
+  })
+  reason!: string | null;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description: 'minimum-spend only: what is still to add.',
+  })
+  remaining!: MoneyView | null;
+}
+
 export class CheckoutSummaryView {
   @ApiProperty({
     type: MoneyView,
@@ -214,6 +262,15 @@ export class CheckoutSummaryView {
     description: 'Whether discount codes can work in this Market now (promotions are on).',
   })
   discountCodes!: boolean;
+  @ApiProperty({
+    type: [SummaryCouponView],
+    nullable: true,
+    description:
+      "The customer's own coupons and added codes against this cart, the biggest saving first, then those that " +
+      'cannot be used with the reason. At most 50; used, cancelled and ended ones are left out. ' +
+      'Null when they could not be read.',
+  })
+  coupons!: SummaryCouponView[] | null;
 }
 
 export class CheckoutSummaryRequest {
@@ -1395,6 +1452,11 @@ export class DeliveryMethodOptionBody {
   price!: DeliveryPriceBody | null;
 }
 
+export class OpenTimeBody {
+  @ApiProperty({ format: 'date-time' }) start!: string;
+  @ApiProperty({ format: 'date-time' }) end!: string;
+}
+
 export class SellerDeliveryOptionsBody {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ description: "The seller's IANA zone: same-day and scheduled use its clock." })
@@ -1420,6 +1482,23 @@ export class SellerDeliveryOptionsBody {
       'acceptance time before the window opens; null: no limit (acceptance is Automatic).',
   })
   earliestWindowStart!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: [OpenTimeBody],
+    description:
+      'The stretches of time a scheduled window must lie whole inside, from now to the last day on ' +
+      "offer (the store's opening hours, without its pauses and closed days); null: no limit.",
+  })
+  scheduledOpenTimes!: OpenTimeBody[] | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'From when a pickup order placed now can be collected, by the opening hours, the preparation ' +
+      'time and the status of the store: an estimate, not a promise; null: nothing to say.',
+  })
+  collectFrom!: string | null;
   @ApiProperty({ type: [DeliveryMethodOptionBody] }) methods!: DeliveryMethodOptionBody[];
 }
 
@@ -1451,8 +1530,12 @@ export const deliveryQuotesBody = (
     scheduledWindowMinutes: seller.availability.scheduledWindowMinutes,
     pickupPostcode: seller.pickupPostcode,
     earliestWindowStart: seller.earliestWindowStart,
+    scheduledOpenTimes:
+      seller.scheduledOpenTimes?.map(({ start, end }) => ({ start, end })) ?? null,
+    collectFrom: seller.collectFrom,
     // A method the Market switched off, or a fast method outside the seller's business hours while
-    // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer.
+    // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer; neither is
+    // what the store's own hours or status close (ADR-0064).
     methods: seller.availability.methods
       .filter(
         (entry) => entry.reason !== 'platform-off' && entry.reason !== 'outside-business-hours',

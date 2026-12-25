@@ -36,6 +36,9 @@ import { CreateOwnPromotion } from '../../src/modules/promotions/application/use
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { DescribeOffer } from '../../src/modules/promotions/application/use-cases/describe-offer.use-case';
 import { GenerateBatchCodes } from '../../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
+import { GrantCoupon } from '../../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { ListMyCoupons } from '../../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
+import { SaveCode } from '../../src/modules/promotions/application/use-cases/save-code.use-case';
 import { ListStaleRedemptions } from '../../src/modules/promotions/application/use-cases/list-stale-redemptions.use-case';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { QuoteOwnDiscounts } from '../../src/modules/promotions/application/use-cases/quote-own-discounts.use-case';
@@ -52,6 +55,8 @@ import {
   FacadeExclusiveCustomers,
 } from '../../src/modules/promotions/infrastructure/facade-customer-order-history';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
+import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-saved-code.repository';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -84,6 +89,7 @@ import {
   FakeSellerZones,
   FakeShipping,
   FakeShipToCipher,
+  FakeStoreSchedules,
   FakeTax,
   FakeTaxCategories,
   MemoryOrders,
@@ -91,6 +97,7 @@ import {
   NO_AUDIT,
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
@@ -169,6 +176,11 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
 
   const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
     new type(gate, deps);
+  const makeMyCoupons = () =>
+    new ListMyCoupons(gate, {
+      ...deps,
+      publicStores: { storesOf: () => Promise.resolve(new Map()) },
+    });
   const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
     const result = await db.unitOfWork.run(market, async () => ok(await work()));
     if (!result.ok) throw new Error('unit failed');
@@ -239,6 +251,8 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
+      coupons: new PrismaCouponRepository(db.service),
+      savedCodes: new PrismaSavedCodeRepository(db.service),
       groupMembership: new FacadeCustomerGroupMembership(read),
       orderHistory: new FacadeCustomerOrderHistory(read),
       exclusiveCustomers: new FacadeExclusiveCustomers(read, checkout),
@@ -357,6 +371,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),
         make(RedeemDiscounts),
@@ -376,6 +391,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       sellerZones,
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -609,6 +625,64 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       const ruling = own.settings(market)!.rules.gstRulingConfirmed;
       for (const one of entered) {
         expect(await answerTo(member, one)).toEqual(ruling ? 1000n : NOT_USABLE);
+      }
+    });
+  });
+
+  describe('coupons and added codes (marketing phase 1, PR 1.2)', () => {
+    /** 10.00 off by code only, with one single-use code. */
+    const codePromotion = async () => {
+      const made = await make(CreatePromotion).execute(admin, {
+        type: 'BATCH_CODE',
+        name: 'Letter codes',
+        funding: 'PLATFORM',
+        startsAt: T0.subtract({ hours: 24 }).toString(),
+        budgetMinor: '100000',
+        testMode: false,
+        reward: { kind: 'FIXED', amountMinor: '1000' },
+      });
+      if (!made.ok) throw new Error('create failed');
+      const promotionId = made.value.id;
+      const generated = await make(GenerateBatchCodes).execute(admin, { promotionId, count: 1 });
+      if (!generated.ok) throw new Error('generate failed');
+      return { promotionId, text: generated.value.codes[0]! };
+    };
+    const mine = async (accountId: Id<'Account'>) => {
+      const list = await makeMyCoupons().execute(as('customer', accountId), {});
+      if (!list.ok) throw new Error('list failed');
+      return list.value.coupons;
+    };
+
+    it('are taken by the summary and by Pay for their owner, and unknown to everybody else', async () => {
+      const [first, second, other] = [await buyer(), await buyer(), await buyer()];
+      const { promotionId, text } = await codePromotion();
+      const saved = await make(SaveCode).execute(as('customer', first), { code: text });
+      expect(saved).toMatchObject({ ok: true, value: { refusal: null } });
+      const granted = await make(GrantCoupon).execute(admin, {
+        promotionId,
+        customerAccountId: second,
+        issueKey: `gift:${second}`,
+      });
+      expect(granted.ok).toBe(true);
+
+      for (const owner of [first, second]) {
+        const { use } = (await mine(owner))[0]!;
+        const stranger = checkoutOf(other);
+        const unknown = await stranger.summary('NOSUCHCODE22');
+        expect(unknown.code).toEqual({ status: 'refused', reason: 'not-usable', remaining: null });
+        for (const entered of owner === first ? [use, text] : [use]) {
+          expect(await stranger.summary(entered)).toEqual(unknown);
+          expect(await stranger.pay(entered)).toEqual(await stranger.pay('NOSUCHCODE22'));
+        }
+        const checkout = checkoutOf(owner);
+        expect(await checkout.summary(use)).toMatchObject({
+          itemDiscount: { amount: 1000n },
+          code: { status: 'applied' },
+        });
+        const paid = await checkout.pay(use);
+        if (!paid.ok) throw new Error(`pay failed: ${JSON.stringify(paid.error)}`);
+        expect(checkout.orders.rows.get(paid.value.orderId)!.lines[0]!.discountAmount).toBe(1000n);
+        expect((await mine(owner))[0]).toMatchObject({ state: 'held', uses: 1 });
       }
     });
   });

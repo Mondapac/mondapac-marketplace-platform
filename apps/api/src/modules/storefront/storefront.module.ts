@@ -171,6 +171,7 @@ import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
+import { CAMPAIGN_DISPLAY } from './application/ports/campaign-display';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { BRAND_CONTENT_USES, type BrandContentUsesRegistry } from '../catalog';
 import { MoveStorefrontBrandReferences } from './application/use-cases/move-brand-references.use-case';
@@ -257,6 +258,11 @@ import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case
 import { ViewHandPickedProducts } from './application/use-cases/view-hand-picked-products.use-case';
 import { ViewHandPickedProductsSystem } from './application/use-cases/view-hand-picked-products-system.use-case';
 import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
+import { DescribeCampaignPages } from './application/use-cases/describe-campaign-pages.use-case';
+import { DescribeCampaignPopups } from './application/use-cases/describe-campaign-popups.use-case';
+import { DescribeCampaignShowcases } from './application/use-cases/describe-campaign-showcases.use-case';
+import { DescribeCampaignSlides } from './application/use-cases/describe-campaign-slides.use-case';
+import { ListStorefrontSlideChoices } from './application/use-cases/list-slide-choices.use-case';
 import { ViewLivePopup } from './application/use-cases/view-live-popup.use-case';
 import { ViewLiveSlides } from './application/use-cases/view-live-slides.use-case';
 import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
@@ -305,7 +311,7 @@ import { UpdateStorefrontShowcaseDraft } from './application/use-cases/update-sh
 import { ViewStorefrontShowcase } from './application/use-cases/view-showcase.use-case';
 import { AdminShowcaseController } from './presentation/admin-showcase.controller';
 import { AdminPopupController } from './presentation/admin-popup.controller';
-import { STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
+import { STOREFRONT_CAMPAIGN_FACADE, STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
 import { STOREFRONT_AUDIT_ACTIONS } from './domain/audit';
 import { storefrontProviders } from './infrastructure/storefront-providers';
 import { AdminSlideController } from './presentation/admin-slide.controller';
@@ -322,6 +328,7 @@ import {
   PublicPopupPreviewController,
 } from './presentation/popup-preview.controller';
 import { PublicStorefrontController } from './presentation/public-storefront.controller';
+import { StorefrontCampaignFacadeImplementation } from './presentation/storefront-campaign.facade';
 import { StorefrontFacadeImplementation } from './presentation/storefront.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: StorefrontDependencies) => U;
@@ -342,6 +349,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['targets', SLIDE_TARGETS],
   ['areas', SERVICE_AREA_READER],
   ['offers', POPUP_OFFERS],
+  ['campaignDisplay', CAMPAIGN_DISPLAY],
   ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
@@ -960,6 +968,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewHandPickedProductsSystem,
       ViewLiveSlides,
       ViewLivePopup,
+      DescribeCampaignPages,
+      DescribeCampaignPopups,
+      DescribeCampaignShowcases,
+      DescribeCampaignSlides,
+      ListStorefrontSlideChoices,
       LiveShowcasesToCheck,
       RecordShowcaseHealth,
       ListStorefrontSlideImages,
@@ -1259,7 +1272,29 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           livePopup,
         }),
     },
+    {
+      provide: STOREFRONT_CAMPAIGN_FACADE,
+      inject: [
+        DescribeCampaignPages,
+        DescribeCampaignPopups,
+        DescribeCampaignSlides,
+        DescribeCampaignShowcases,
+      ],
+      useFactory: (
+        PAGE: DescribeCampaignPages,
+        POPUP: DescribeCampaignPopups,
+        SLIDE: DescribeCampaignSlides,
+        SHOWCASE: DescribeCampaignShowcases,
+      ) => new StorefrontCampaignFacadeImplementation({ PAGE, POPUP, SLIDE, SHOWCASE }),
+    },
   ],
-  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS, POPUP_STATS],
+  exports: [
+    STOREFRONT_FACADE,
+    STOREFRONT_CAMPAIGN_FACADE,
+    CAMPAIGN_DISPLAY,
+    POPUP_OFFERS,
+    SITE_OFFERS,
+    POPUP_STATS,
+  ],
 })
 export class StorefrontModule {}

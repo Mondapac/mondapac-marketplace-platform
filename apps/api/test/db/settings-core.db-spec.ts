@@ -600,7 +600,11 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
           return SPENT.consume(context, action);
         },
       };
-      const useCase = new ChangeOrderAcceptanceSettings(gate, { ...deps, stepUp: slow });
+      const useCase = new ChangeOrderAcceptanceSettings(
+        gate,
+        { ...deps, stepUp: slow },
+        () => () => undefined,
+      );
       const first = useCase.execute(admin('settings-db-hours-1'), {
         changes: [{ code: 'order-acceptance-opens', value: '17:00', expectedVersion: 0 }],
       });

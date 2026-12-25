@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-pickup-address-single-caller-guard",
+  "area": "orders",
+  "title": "قاعده یا تست: فقط ordering نشانی حضوری را می‌خواند",
+  "desc": "تست یا قاعدهٔ مرزی کوچکی که FacadePickupAddresses در ordering را تنها فراخوان SellersFacade.buyerPickupAddress نگه دارد، چون sellers خودش سفارش را بررسی نمی‌کند.",
+  "src": "PR 2325 (حسن)",
+  "date": "2026-12-25",
+  "trig": "پیش از هر استفادهٔ تازه از نشانی حضوری",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -11,6 +11,7 @@ import type {
   HistoryRow,
   HoldRecord,
   InternalAccountKind,
+  JournalCheckPage,
   JournalKind,
   JournalRecord,
   NewJournal,
@@ -18,7 +19,7 @@ import type {
   WalletAccountRecord,
   WalletRepository,
 } from '../application/ports/wallet.repository';
-import type { Lot, LotSource, Take } from '../domain/lots';
+import type { CapturedTake, GiveBack, Lot, LotSource, Take } from '../domain/lots';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -406,6 +407,37 @@ export class PrismaWalletRepository implements WalletRepository {
     });
   }
 
+  async capturedTakes(market: MarketContext, holdId: Id<'WalletHold'>) {
+    const rows = await this.prisma.tx(market).walletHoldLot.findMany({
+      where: { marketId: market.marketId, holdId },
+      include: { lot: true, returns: { select: { amountMinor: true } } },
+    });
+    return rows.map((row): CapturedTake => ({
+      lot: toLot(row.lot),
+      taken: row.amountMinor,
+      returned: row.returns.reduce((sum, { amountMinor }) => sum + amountMinor, 0n),
+    }));
+  }
+
+  async addReturns(
+    market: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
+  ) {
+    await this.prisma.tx(market).walletHoldReturn.createMany({
+      data: parts.map((part) => ({
+        journalId,
+        holdId,
+        lotId: part.lotId,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        amountMinor: part.amount,
+        expired: part.expired,
+      })),
+    });
+  }
+
   async history(market: MarketContext, walletAccountId: Id<'WalletAccount'>, page: HistoryPage) {
     const tx = this.prisma.tx(market);
     const after = page.after;
@@ -493,99 +525,43 @@ export class PrismaWalletRepository implements WalletRepository {
     }));
   }
 
-  async reconcile(market: MarketContext) {
-    const tx = this.prisma.tx(market);
-    const marketId = market.marketId;
-    const sums = <K extends string>(
-      rows: readonly ({ [P in K]: string } & { _sum: Record<string, bigint | null> })[],
-      key: K,
-      field: string,
-    ) => new Map(rows.map((row) => [row[key], row._sum[field] ?? 0n]));
-    const [accounts, balances, postings, lots, held, unbalanced] = await Promise.all([
-      tx.walletAccount.findMany({
-        where: { marketId, kind: { in: ['credit_liability', 'holds'] } },
-      }),
-      tx.walletBalance.findMany({ where: { marketId } }),
-      tx.walletPosting.groupBy({
-        by: ['accountId'],
-        where: { marketId },
-        _sum: { amountMinor: true },
-      }),
-      tx.walletLot.groupBy({
-        by: ['walletAccountId'],
-        where: { marketId },
-        _sum: { remainingMinor: true },
-      }),
-      tx.walletHold.groupBy({
-        by: ['walletAccountId'],
-        where: { marketId, status: 'held' },
-        _sum: { amountMinor: true },
-      }),
-      tx.walletPosting.groupBy({
-        by: ['journalId'],
-        where: { marketId },
-        having: { amountMinor: { _sum: { not: 0n } } },
-        _sum: { amountMinor: true },
-      }),
-    ]);
-    const postingSum = sums(postings, 'accountId', 'amountMinor');
-    const lotSum = sums(lots, 'walletAccountId', 'remainingMinor');
-    const heldSum = sums(held, 'walletAccountId', 'amountMinor');
-    const balanceOf = new Map(balances.map((row) => [row.walletAccountId, row]));
-    const out: ReconcileMismatch[] = [];
-    for (const account of accounts) {
-      if (account.kind === 'holds') {
-        const total = [...heldSum.values()].reduce((a, b) => a + b, 0n);
-        const actual = postingSum.get(account.id) ?? 0n;
-        if (actual !== total) {
-          out.push({
-            check: 'holds-account-vs-held-holds',
-            subject: account.id,
-            expected: total,
-            actual,
-          });
-        }
-        continue;
-      }
-      const balance = balanceOf.get(account.id);
-      const available = balance?.availableMinor ?? 0n;
-      const heldMinor = balance?.heldMinor ?? 0n;
-      const posted = postingSum.get(account.id) ?? 0n;
-      const lotted = lotSum.get(account.id) ?? 0n;
-      const holding = heldSum.get(account.id) ?? 0n;
-      if (posted !== available) {
-        out.push({
-          check: 'postings-vs-available',
-          subject: account.id,
-          expected: available,
-          actual: posted,
-        });
-      }
-      if (lotted !== available) {
-        out.push({
-          check: 'lots-vs-available',
-          subject: account.id,
-          expected: available,
-          actual: lotted,
-        });
-      }
-      if (holding !== heldMinor) {
-        out.push({
-          check: 'held-holds-vs-held',
-          subject: account.id,
-          expected: heldMinor,
-          actual: holding,
-        });
-      }
-    }
-    for (const row of unbalanced) {
-      out.push({
-        check: 'journal-unbalanced',
-        subject: row.journalId,
-        expected: 0n,
-        actual: row._sum.amountMinor ?? 0n,
-      });
-    }
-    return out;
+  async balanceMismatches(market: MarketContext, limit: number) {
+    const rows = await this.prisma.namedQuery(market, 'wallet.balance-mismatches', { limit });
+    return rows.map(({ check, accountId, expected, actual }): ReconcileMismatch => ({
+      check,
+      subject: accountId,
+      expected,
+      actual,
+    }));
+  }
+
+  async unbalancedJournals(
+    market: MarketContext,
+    after: Id<'WalletJournal'> | null,
+    page: number,
+    limit: number,
+  ): Promise<JournalCheckPage> {
+    const rows = await this.prisma.namedQuery(market, 'wallet.unbalanced-journals', {
+      after: after ?? '00000000-0000-0000-0000-000000000000',
+      page,
+      limit,
+    });
+    const last = rows[0]?.lastId ?? null;
+    return {
+      last: last as Id<'WalletJournal'> | null,
+      read: rows[0]?.read ?? 0,
+      mismatches: rows.flatMap(({ journalId, total }) =>
+        journalId === null
+          ? []
+          : [
+              {
+                check: 'journal-unbalanced' as const,
+                subject: journalId,
+                expected: 0n,
+                actual: total,
+              },
+            ],
+      ),
+    };
   }
 }

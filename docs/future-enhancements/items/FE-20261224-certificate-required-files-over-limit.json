@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-certificate-required-files-over-limit",
+  "area": "admin",
+  "title": "Warn when a certificate type asks for more files than one application can hold",
+  "desc": "A certificate holds at most 10 files in all, and the certificate document is one of them. A type revision may have up to 12 requirements, so an admin can publish more than 9 required file requirements, which no seller can satisfy. Refuse or warn at save in the type form, using the same limits as the upload.",
+  "src": "Certificate structure PR 1.3 (seller answers)",
+  "date": "2026-12-24",
+  "trig": "Before an admin needs a type with many file requirements, or with the next change to the type form",
+  "prio": "پایین",
+  "status": "موکول"
+}

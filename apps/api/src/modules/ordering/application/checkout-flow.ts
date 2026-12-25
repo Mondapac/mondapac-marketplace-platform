@@ -1,5 +1,7 @@
 import type { SellerZones } from './ports/seller-zones';
-import { err, ok, money } from '@mondapac/shared-kernel';
+import type { StoreSchedules } from './ports/store-schedules';
+import { prepMinutesOf, readCartStoreHours, storeTakes } from './store-hours-flow';
+import { err, ok, money, parseId } from '@mondapac/shared-kernel';
 import type {
   CallContext,
   Clock,
@@ -15,6 +17,7 @@ import type { CustomersCheckoutFacade } from '../../customers';
 import type {
   CodeRefusalReason,
   CodeTry,
+  DiscountSummary,
   PromotionsFacade,
   RedeemFacadeFailure,
   RedeemRequest,
@@ -73,6 +76,7 @@ import type { PickupCodeRepository } from './ports/pickup-code.repository';
 import type { OrderLabels } from './ports/order-labels';
 import type { OrderTaxCategories } from './ports/order-tax-categories';
 import type { OrderProducts } from './ports/order-products';
+import type { OrderSources } from './ports/order-sources';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
 import type { OrderReferenceSource } from './ports/order-reference-source';
@@ -100,6 +104,8 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
+  /** Where the order came from, for marketing (advisory; never inside a unit). */
+  readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;
@@ -117,6 +123,8 @@ export interface OrderingDependencies {
   readonly pickupVault: PickupCodeVault;
   /** The zone each seller works in: the business clock of the acceptance deadline runs in it. */
   readonly sellerZones: SellerZones;
+  /** The stores' own hours and status, read only while the Market's switch is on (ADR-0064). */
+  readonly storeSchedules: StoreSchedules;
   /** The card payment attempts of one customer account per window (rate limit). */
   readonly attempts: PaymentAttemptLimits;
 }
@@ -292,6 +300,12 @@ export interface StartCheckoutInput {
    * The tries of a discount code are counted per origin too.
    */
   readonly clientOrigin?: string | null;
+  /**
+   * Set by the controller from a header, never read from the body: the campaign link the buyer
+   * site remembered for a buyer who agreed to it (marketing plan PR 4.3), unchecked. Statistics
+   * only: it changes nothing of the order.
+   */
+  readonly campaignLink?: string | null;
 }
 
 /** The seller's zone for the acceptance checks; null when it cannot be read (fail closed). */
@@ -527,6 +541,19 @@ export async function placeOrder<T>(
   // acceptance time would end. Unreadable settings refuse the checkout (no guess).
   const acceptanceRules = goodsOnly ? null : await deps.policy.acceptanceRules(context);
   if (!goodsOnly && acceptanceRules === null) return err({ code: 'ordering.check-unavailable' });
+  // With the Market's switch on, each store's own hours and status decide instead (ADR-0064), one
+  // read for the whole cart. The moment they are judged at is this one: a pause or a closing that
+  // begins before the payment arrives does not undo the order (decision 4).
+  const storeHours =
+    acceptanceRules?.storeHoursEnabled === true
+      ? await readCartStoreHours(
+          deps,
+          context,
+          acceptanceRules,
+          planned.plan.sellers.map((seller) => seller.sellerId),
+        )
+      : undefined;
+  if (storeHours === null) return err({ code: 'ordering.check-unavailable' });
   const checkedAt = deps.clock.now();
   for (const { sellerId } of goodsOnly ? [] : planned.plan.sellers) {
     const choice = choiceOf(sellerId);
@@ -534,16 +561,29 @@ export async function placeOrder<T>(
       refused.push(sellerId);
       continue;
     }
-    if (acceptanceRules !== null && acceptanceRules.enabled && choice.method !== 'pickup') {
+    if (storeHours !== undefined) {
+      if (!storeTakes(storeHours, sellerId, choice, checkedAt)) {
+        refused.push(sellerId);
+        continue;
+      }
+    } else if (acceptanceRules !== null && acceptanceRules.enabled && choice.method !== 'pickup') {
       const zone = await sellerZoneOf(deps, context, sellerId);
       if (zone === null || acceptanceRefusalOf(acceptanceRules, choice, checkedAt, zone) !== null) {
         refused.push(sellerId);
         continue;
       }
     }
+    const minutes = await deps.deliveryMethods.readyPrepMinutes(
+      context,
+      sellerId,
+      choice.method,
+      choice.window,
+    );
     prepMinutes.set(
       sellerId,
-      await deps.deliveryMethods.readyPrepMinutes(context, sellerId, choice.method, choice.window),
+      storeHours === undefined
+        ? minutes
+        : prepMinutesOf(storeHours, sellerId, choice.method, minutes, checkedAt),
     );
   }
   if (refused.length > 0) {
@@ -913,6 +953,8 @@ export async function placeOrder<T>(
       acceptedAt: null,
       acceptBy: null,
       acceptTargetAt: null,
+      readyDeadlineAt: null,
+      collectDeadlineAt: null,
       cancelKind: null,
       rejectReason: null,
       deliveryAttention: null,
@@ -1079,7 +1121,20 @@ export async function placeOrder<T>(
   }
 
   await supersedeOthers(deps, context, accountId, orderId);
+  await deps.orderSources.record(context, {
+    orderId,
+    promotionIds: promotionIdsOf(discounts.summary),
+    campaignLink: typeof input?.campaignLink === 'string' ? input.campaignLink : null,
+  });
   return ok({ order: linked.value, payBy, answer: charged.value.answer });
+}
+
+/** The promotions behind the discounts of an order, each once. */
+function promotionIdsOf(summary: DiscountSummary): readonly Id<'Promotion'>[] {
+  return [...new Set(summary.applied.map((one) => one.promotionId))].flatMap((raw) => {
+    const id = parseId<'Promotion'>(raw);
+    return id.ok ? [id.value] : [];
+  });
 }
 
 /**

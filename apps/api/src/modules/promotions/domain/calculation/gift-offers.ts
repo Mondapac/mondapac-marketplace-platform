@@ -13,7 +13,8 @@ import type {
 // earned and only has to be added, and how much more to spend for one. "Earned" is never worked out
 // here: the calculation is run again with the gift in the cart at the highest price it may have,
 // and the gift is earned when that run gives every unit that was added and keeps every other
-// discount, so that the buyer pays no more. Whether it is in stock is not known here.
+// discount, so that the buyer pays no more. "Spend more" is said only when the same holds for the
+// cart with that much more in it. Whether the gift is in stock is not known here.
 
 export type GiftState = 'given' | 'earned' | 'spend-more';
 
@@ -35,6 +36,8 @@ export interface GiftOffer {
 const MAX_GIFTS = 20;
 /** The id of the line that stands for the gift; a cart that uses it itself gets no hint. */
 const EXTRA_LINE = '~gift';
+/** The line, and the product, that stand for what the buyer still has to add. */
+const MORE_LINE = '~more';
 
 /** The cart as it is priced now. */
 type Priced = Pick<CalculationOutput, 'gifts' | 'applied' | 'totals'>;
@@ -126,60 +129,163 @@ function lookAhead(
   calculate: Calculate,
 ): Found | null {
   const terms = promotion.gift!;
-  const { productId, quantity } = terms;
-  const base = { ...termsOf(promotion, terms), sellerId, productId };
-  const given = (run: CalculationInput) => {
-    const output = calculate(run);
-    const gift = output.ok
-      ? output.value.gifts.find(({ promotionId }) => promotionId === promotion.id)
-      : undefined;
-    return output.ok && gift !== undefined ? { ...gift, run: output.value } : null;
+  const base = { ...termsOf(promotion, terms), sellerId, productId: terms.productId };
+  const earned = earnedOf(input, promotion, sellerId, priced, calculate);
+  if (earned === 'not-free') return null;
+  if (earned !== null) {
+    const { units, amount } = earned;
+    return { offer: { ...base, state: 'earned', units, remaining: null }, value: amount };
+  }
+  if (promotion.minSpend === null) return null;
+  const near = nearOf(input, promotion, sellerId, calculate);
+  if (near === null || near.spend >= promotion.minSpend) return null;
+  const remaining = promotion.minSpend - near.spend;
+  if (!isFreeAfter(input, promotion, sellerId, remaining, near.spend, calculate)) return null;
+  return {
+    offer: { ...base, state: 'spend-more', units: terms.quantity, remaining },
+    value: near.amount,
   };
-  const there = input.lines.filter((line) => isGiftUnit(line, terms, sellerId));
-  const extra: CartLine = {
+}
+
+/** The gift of this promotion in a run of the calculation, with the run; null when it gave none. */
+function givenBy(input: CalculationInput, promotion: CalculationPromotion, calculate: Calculate) {
+  const output = calculate(input);
+  if (!output.ok) return null;
+  const gift = output.value.gifts.find(({ promotionId }) => promotionId === promotion.id);
+  return gift === undefined ? null : { ...gift, run: output.value };
+}
+
+const giftLinesOf = (input: CalculationInput, terms: GiftTerms, sellerId: string) =>
+  input.lines.filter((line) => isGiftUnit(line, terms, sellerId));
+
+/** The line that stands for units of the gift the buyer has yet to add. */
+function extraLineOf(input: CalculationInput, terms: GiftTerms, sellerId: string): CartLine {
+  return {
     id: EXTRA_LINE,
     sellerId,
-    productId,
+    productId: terms.productId,
     // As dear as the ones in the cart, so the units there stay what they are: goods that count.
     unitPrice:
-      there.reduce<bigint | null>(
+      giftLinesOf(input, terms, sellerId).reduce<bigint | null>(
         (least, line) => (least === null || line.unitPrice < least ? line.unitPrice : least),
         null,
       ) ?? terms.maxUnitPrice,
-    quantity,
+    quantity: terms.quantity,
   };
+}
+
+/** Whether a run keeps every discount of the other and asks the buyer to pay no more. */
+const isNoDearer = (run: Priced, than: Priced): boolean => {
+  const kept = new Set(run.applied.map(({ promotionId }) => promotionId));
+  return (
+    than.applied.every(({ promotionId }) => kept.has(promotionId)) &&
+    run.totals.payable <= than.totals.payable
+  );
+};
+
+/**
+ * The units that may be added and are free. Null when the cart does not earn any; `not-free` when
+ * it does, and the gift would take the place of another discount or of a part of it.
+ */
+function earnedOf(
+  input: CalculationInput,
+  promotion: CalculationPromotion,
+  sellerId: string,
+  priced: Priced,
+  calculate: Calculate,
+): { readonly units: number; readonly amount: bigint } | 'not-free' | null {
+  const extra = extraLineOf(input, promotion.gift!, sellerId);
   // The most units that may be added and are all free: a unit that would only help to reach the
   // minimum would be paid. Fewer added never give more, so each run says how many to try next.
-  for (let units = quantity; units > 0;) {
-    const added = given({ ...input, lines: [...input.lines, { ...extra, quantity: units }] });
-    if (added === null) break;
+  for (let units = extra.quantity; units > 0;) {
+    const lines = [...input.lines, { ...extra, quantity: units }];
+    const added = givenBy({ ...input, lines }, promotion, calculate);
+    if (added === null) return null;
     if (added.units < units) {
       units = added.units;
       continue;
     }
-    // A gift that takes the place of another discount, or a part of it, is not free.
-    const kept = new Set(added.run.applied.map(({ promotionId }) => promotionId));
-    if (priced.applied.some(({ promotionId }) => !kept.has(promotionId))) return null;
-    if (added.run.totals.payable > priced.totals.payable) return null;
-    return { offer: { ...base, state: 'earned', units, remaining: null }, value: added.amount };
+    return isNoDearer(added.run, priced) ? { units, amount: added.amount } : 'not-free';
   }
-  if (promotion.minSpend === null) return null;
-  // How far the goods are: one unit of the gift with no minimum. A share of so small a cart says
-  // nothing about the cart that earns it, so those limits are left out of this run only.
-  const near = given({
+  return null;
+}
+
+/**
+ * How far the goods are: one unit of the gift with no minimum. A share of so small a cart says
+ * nothing about the cart that earns it, so those limits are left out of this run only.
+ */
+function nearOf(
+  input: CalculationInput,
+  promotion: CalculationPromotion,
+  sellerId: string,
+  calculate: Calculate,
+) {
+  const terms = promotion.gift!;
+  const inCart = giftLinesOf(input, terms, sellerId).length > 0;
+  const extra = extraLineOf(input, terms, sellerId);
+  return givenBy(
+    {
+      ...input,
+      lines: inCart ? input.lines : [...input.lines, { ...extra, quantity: 1 }],
+      promotions: input.promotions.map((other) =>
+        other.id === promotion.id
+          ? { ...other, minSpend: null, maxShareBps: null, gift: { ...terms, quantity: 1 } }
+          : other,
+      ),
+      rules: { ...input.rules, lineDiscountCapBps: 10000 },
+    },
+    promotion,
+    calculate,
+  );
+}
+
+/**
+ * Whether the gift is free once the buyer has added what is missing: the cart is calculated with
+ * goods of that worth in it, under every limit. The commission is that of the cart as it is, because
+ * what the added goods will earn is not known: a limit that follows it can still move a little.
+ */
+function isFreeAfter(
+  input: CalculationInput,
+  promotion: CalculationPromotion,
+  sellerId: string,
+  remaining: bigint,
+  spend: bigint,
+  calculate: Calculate,
+): boolean {
+  const listed = promotion.productIds;
+  const productId =
+    listed === null
+      ? MORE_LINE
+      : (input.lines.find((line) => line.sellerId === sellerId && listed.includes(line.productId))
+          ?.productId ?? listed[0]);
+  if (productId === undefined) return false;
+  const withMore = (unitPrice: bigint): CalculationInput => ({
     ...input,
-    lines: there.length > 0 ? input.lines : [...input.lines, { ...extra, quantity: 1 }],
-    promotions: input.promotions.map((other) =>
-      other.id === promotion.id
-        ? { ...other, minSpend: null, maxShareBps: null, gift: { ...terms, quantity: 1 } }
-        : other,
-    ),
-    rules: { ...input.rules, lineDiscountCapBps: 10000 },
+    lines: [...input.lines, { id: MORE_LINE, sellerId, productId, unitPrice, quantity: 1 }],
   });
-  if (near === null || near.spend >= promotion.minSpend) return null;
-  const remaining = promotion.minSpend - near.spend;
-  return {
-    offer: { ...base, state: 'spend-more', units: quantity, remaining },
-    value: near.amount,
-  };
+  // A sale on the goods that are added makes them count for less than their price. One less for the
+  // rounding of that discount, so the goods never end one minor unit short of the minimum.
+  const counted =
+    (nearOf(withMore(remaining), promotion, sellerId, calculate)?.spend ?? 0n) - spend;
+  if (counted <= 0n) return false;
+  const rate = counted > 1n ? counted - 1n : 1n;
+  const price = counted >= remaining ? remaining : (remaining * remaining + rate - 1n) / rate;
+  const more = withMore(price);
+  const now = calculate(more);
+  if (!now.ok) return false;
+  const gift = now.value.gifts.find(({ promotionId }) => promotionId === promotion.id);
+  if (gift === undefined) {
+    const earned = earnedOf(more, promotion, sellerId, now.value, calculate);
+    return earned !== null && earned !== 'not-free';
+  }
+  // The gift is in the cart already: it is free when the cart costs no more than without
+  // its free units and without this offer, which would else give the next unit in the cart.
+  const free = new Map(gift.lines.map(({ lineId, units }) => [lineId, units]));
+  const lines = more.lines.flatMap((line) => {
+    const quantity = line.quantity - (free.get(line.id) ?? 0);
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+  const promotions = more.promotions.filter(({ id }) => id !== promotion.id);
+  const without = calculate({ ...more, lines, promotions });
+  return without.ok && isNoDearer(now.value, without.value);
 }
