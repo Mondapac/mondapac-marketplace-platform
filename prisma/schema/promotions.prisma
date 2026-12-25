@@ -111,6 +111,7 @@ model PromotionsPromotion {
   batchCodes         PromotionsBatchCode[]
   savedCodes         PromotionsSavedCode[]
   apologies          PromotionsApology[]
+  giftCoupons          PromotionsGiftCoupon[]
   referrals          PromotionsReferral[]
   referralTerms      PromotionsReferralTerms[]  @relation("ReferralTermsProgram")
   referrerCoupons    PromotionsReferralTerms[]  @relation("ReferralTermsReferrerCoupon")
@@ -257,6 +258,8 @@ model PromotionsCouponGrant {
   issueKey             String              @map("issue_key")
   /// Takes this much off instead of the promotion's fixed amount; null for the promotion's reward.
   amountMinor          BigInt?             @map("amount_minor")
+  /// The most one use takes off, whatever its promotion is edited to later; null for no own cap.
+  capMinor             BigInt?             @map("cap_minor")
   /// Given while its promotion was in test mode: good for test orders only, for ever.
   testMode             Boolean             @map("test_mode")
   /// The coupon's own end; it never outlives its promotion. Null: only the promotion's end.
@@ -271,6 +274,8 @@ model PromotionsCouponGrant {
   code                 PromotionsBatchCode @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
   /// Set for an APOLOGY coupon: what it was given for, and who allowed it.
   apology              PromotionsApology?
+  /// Set for a GIFT coupon given since gifts have limits: who asked for it and who allowed it.
+  gift                 PromotionsGiftCoupon?
 
   @@unique([marketId, codeHash])
   @@unique([marketId, source, issueKey])
@@ -361,12 +366,61 @@ model PromotionsApology {
   @@schema("promotions")
 }
 
+/// A gift coupon an admin gave, or asked for above a limit: what it is worth, who gave it and who
+/// allowed it. What one customer, and one admin, were given in a month is summed here (an admin's
+/// month together with the apologies). Never deleted; decided once (trigger).
+model PromotionsGiftCoupon {
+  id                   String                 @id @db.Uuid
+  marketId             String                 @map("market_id") @db.VarChar(8)
+  tenantId             String                 @map("tenant_id")
+  promotionId          String                 @map("promotion_id") @db.Uuid
+  customerAccountId    String                 @map("customer_account_id") @db.Uuid
+  /// What one use takes off, of a promotion with a fixed amount; exactly one of the two is set (CHECK).
+  amountMinor          BigInt?                @map("amount_minor")
+  /// The most one use takes off, of a promotion with a percentage.
+  capMinor             BigInt?                @map("cap_minor")
+  maxUses              Int                    @map("max_uses")
+  /// One use times the uses (CHECK): what counts towards the limits.
+  valueMinor           BigInt                 @map("value_minor")
+  currency             String                 @db.VarChar(3)
+  /// For the admins only; may name the customer, so an account deletion blanks it.
+  note                 String?
+  endsAt               DateTime?              @map("ends_at") @db.Timestamptz(6)
+  issueKey             String                 @map("issue_key")
+  /// `YYYY-MM` in the Market's zone: the month whose limits it spends.
+  localMonth           String                 @map("local_month")
+  /// GIVEN, PENDING, APPROVED, DECLINED or CLOSED (CHECK).
+  status               String
+  /// CUSTOMER or MONTH, the limit it passed; null for GIVEN (CHECK).
+  overLimit            String?                @map("over_limit")
+  requestedByAccountId String                 @map("requested_by_account_id") @db.Uuid
+  requestedAt          DateTime               @map("requested_at") @db.Timestamptz(6)
+  /// Never the requester (CHECK).
+  decidedByAccountId   String?                @map("decided_by_account_id") @db.Uuid
+  decidedAt            DateTime?              @map("decided_at") @db.Timestamptz(6)
+  /// Set for DECLINED only (CHECK).
+  declineReason        String?                @map("decline_reason")
+  /// The coupon; set for GIVEN and APPROVED only (CHECK).
+  couponId             String?                @map("coupon_id") @db.Uuid
+  promotion            PromotionsPromotion    @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  coupon               PromotionsCouponGrant? @relation(fields: [marketId, couponId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, issueKey])
+  @@unique([marketId, couponId])
+  /// What one customer was given in a month, and the notes to blank when an account is deleted.
+  @@index([marketId, customerAccountId, localMonth])
+  /// What one admin gave in a month. The waiting ones have a partial index in the migration.
+  @@index([marketId, requestedByAccountId, localMonth])
+  @@map("promotion_gift_coupons")
+  @@schema("promotions")
+}
+
 /// What an apology locks before it counts against a limit: one row per order and one per admin and
 /// month, so two apologies that count together run one after the other. Holds nothing else.
 model PromotionsApologyLock {
   marketId String   @map("market_id") @db.VarChar(8)
   tenantId String   @map("tenant_id")
-  /// `order:<order id>` or `month:<account id>:<YYYY-MM>` (CHECK).
+  /// `order:<order id>`, `month:<admin id>:<YYYY-MM>` or `customer:<account id>:<YYYY-MM>` (CHECK).
   lockKey  String   @map("lock_key")
   lockedAt DateTime @map("locked_at") @db.Timestamptz(6)
 
@@ -605,7 +659,7 @@ model PromotionsReferral {
   termsId                     String?                  @map("terms_id") @db.Uuid
   referrerAccountId           String                   @map("referrer_account_id") @db.Uuid
   refereeAccountId            String                   @map("referee_account_id") @db.Uuid
-  /// PENDING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
+  /// PENDING, WAITING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
   status                      String
   /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED,
   /// OTHER_SOURCE, NOT_GENUINE or ORDER_RETURNED (CHECK); null otherwise.
@@ -631,7 +685,11 @@ model PromotionsReferral {
   /// The last look at a held referral and what it found; empty: nothing (CHECK).
   checkedAt                   DateTime?                @map("checked_at") @db.Timestamptz(6)
   checkReasons                String[]                 @default([]) @map("check_reasons")
-  /// The delivered seller order that qualified the referral, or that it was held at (ids only).
+  /// A WAITING referral is looked at again then: the end of the return period of its order, or later
+  /// (CHECK: set exactly while WAITING). Hand-written partial index referrals_due_idx on
+  /// (market_id, due_at, id) WHERE status = 'WAITING', for the job that decides them.
+  dueAt                       DateTime?                @map("due_at") @db.Timestamptz(6)
+  /// The delivered seller order that qualified the referral, or that it waits or was held for (ids only).
   /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.
   qualifyingOrderId           String?                  @map("qualifying_order_id") @db.Uuid

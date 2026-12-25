@@ -38,6 +38,7 @@ export interface ReferralRow {
   readonly releaseRequestedByAccountId: string | null;
   readonly checkedAt: Date | null;
   readonly checkReasons: readonly string[];
+  readonly dueAt: Date | null;
   readonly qualifyingOrderId: string | null;
   readonly qualifyingSellerOrderId: string | null;
 }
@@ -68,9 +69,12 @@ export const referralOf = (row: ReferralRow): ReferralRecord => ({
     row.checkedAt === null
       ? null
       : { at: fromDate(row.checkedAt), findings: row.checkReasons as ReferralFinding[] },
+  dueAt: row.dueAt === null ? null : fromDate(row.dueAt),
   qualifyingOrderId: row.qualifyingOrderId as Id<'Order'> | null,
   qualifyingSellerOrderId: row.qualifyingSellerOrderId as Id<'SellerOrder'> | null,
 });
+
+const NO_ORDER = { qualifyingOrderId: null, qualifyingSellerOrderId: null };
 
 /** {@link ReferralRepository} on `promotions.referral_codes` and `promotions.referrals`. */
 export class PrismaReferralRepository implements ReferralRepository {
@@ -194,23 +198,68 @@ export class PrismaReferralRepository implements ReferralRepository {
     id: Id<'Referral'>,
     decision: ReferralDecision,
     at: Temporal.Instant,
+    from: 'PENDING' | 'WAITING',
+  ): Promise<boolean> {
+    return this.changeOpen(market, id, from, {
+      status: decision.status,
+      dueAt: null,
+      ...(decision.status === 'HELD'
+        ? { heldAt: toDate(at), holdReasons: [...decision.reasons] }
+        : { decidedAt: toDate(at) }),
+      ...(decision.status === 'QUALIFIED' || decision.status === 'HELD'
+        ? {
+            qualifyingOrderId: decision.orderId,
+            qualifyingSellerOrderId: decision.sellerOrderId,
+          }
+        : {}),
+      ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
+      ...(decision.status === 'REJECTED' ? { rejectReason: decision.reason } : {}),
+      ...(decision.status === 'EXPIRED' ? NO_ORDER : {}),
+    });
+  }
+
+  startWaiting(
+    ...[market, id, order, dueAt]: Parameters<ReferralRepository['startWaiting']>
+  ): Promise<boolean> {
+    return this.changeOpen(market, id, 'PENDING', {
+      status: 'WAITING',
+      dueAt: toDate(dueAt),
+      qualifyingOrderId: order.orderId,
+      qualifyingSellerOrderId: order.sellerOrderId,
+    });
+  }
+
+  async listDue(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]> {
+    // Through referrals_due_idx.
+    const rows = await this.prisma.tx(market).promotionsReferral.findMany({
+      where: { marketId: market.marketId, status: 'WAITING', dueAt: { lte: toDate(now) } },
+      orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(referralOf);
+  }
+
+  postpone(market: MarketContext, id: Id<'Referral'>, until: Temporal.Instant): Promise<boolean> {
+    return this.changeOpen(market, id, 'WAITING', { dueAt: toDate(until) });
+  }
+
+  reopen(market: MarketContext, id: Id<'Referral'>): Promise<boolean> {
+    return this.changeOpen(market, id, 'WAITING', { status: 'PENDING', dueAt: null, ...NO_ORDER });
+  }
+
+  private async changeOpen(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    from: 'PENDING' | 'WAITING',
+    data: Prisma.PromotionsReferralUncheckedUpdateManyInput,
   ): Promise<boolean> {
     const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
-      where: { marketId: market.marketId, id, status: 'PENDING' },
-      data: {
-        status: decision.status,
-        ...(decision.status === 'HELD'
-          ? { heldAt: toDate(at), holdReasons: [...decision.reasons] }
-          : { decidedAt: toDate(at) }),
-        ...(decision.status === 'QUALIFIED' || decision.status === 'HELD'
-          ? {
-              qualifyingOrderId: decision.orderId,
-              qualifyingSellerOrderId: decision.sellerOrderId,
-            }
-          : {}),
-        ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
-        ...(decision.status === 'REJECTED' ? { rejectReason: decision.reason } : {}),
-      },
+      where: { marketId: market.marketId, id, status: from },
+      data,
     });
     return updated.count === 1;
   }

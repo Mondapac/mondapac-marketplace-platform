@@ -146,6 +146,7 @@ type AccountPage =
   | 'credit'
   | 'club'
   | 'rewards'
+  | 'rewards-history'
   | 'invite'
   | 'food'
   | 'delete';

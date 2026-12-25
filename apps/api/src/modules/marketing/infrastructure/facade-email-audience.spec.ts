@@ -13,27 +13,35 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value;
 };
-const [A, B] = [id<'Account'>(1), id<'Account'>(2)];
+const [A, B, C] = [id<'Account'>(1), id<'Account'>(2), id<'Account'>(3)];
 const GROUP = id<'CustomerGroup'>(9);
 
 describe('the audience of a campaign email', () => {
   const system = testCallContext(testMarketContext('ZZ', 'default'), 'system');
   let agreed: unknown;
+  let agreedToPush: unknown;
   let members: unknown;
   let asked: unknown[];
-  const page = (groupId: Id<'CustomerGroup'> | null) =>
+  let reachable: ReadonlySet<Id<'Account'>> | null;
+  const page = (groupId: Id<'CustomerGroup'> | null, channel: 'email' | 'push' = 'email') =>
     new FacadeEmailAudience(
-      { marketingEmailAudience: () => Promise.resolve(agreed) } as unknown as LegalFacade,
+      {
+        marketingEmailAudience: () => Promise.resolve(agreed),
+        marketingPushAudience: () => Promise.resolve(agreedToPush),
+      } as unknown as LegalFacade,
       {
         groupMembersAmong: (_context: unknown, input: unknown) => {
           asked.push(input);
           return Promise.resolve(members);
         },
       } as unknown as CustomerGroupAudienceFacade,
-    ).page(system, { kind: 'offers', groupId, after: null, limit: 2 });
+      { reachable: () => Promise.resolve(reachable) },
+    ).page(system, { channel, kind: 'offers', groupId, after: null, limit: 2 });
 
   beforeEach(() => {
     agreed = ok({ accountIds: [A, B], nextAfter: B });
+    agreedToPush = ok({ accountIds: [A, B, C], nextAfter: C });
+    reachable = new Set([B, C]);
     asked = [];
   });
 
@@ -53,6 +61,19 @@ describe('the audience of a campaign email', () => {
     expect(await page(GROUP)).toEqual({ accountIds: [], nextAfter: B, groupVersion: null });
     members = err({ code: 'customers.group-not-found' });
     expect(await page(GROUP)).toEqual({ accountIds: [], nextAfter: B, groupVersion: null });
+  });
+
+  it('is, for a notification, who agreed to those and has a device', async () => {
+    expect(await page(null, 'push')).toEqual({
+      accountIds: [B, C],
+      nextAfter: C,
+      groupVersion: null,
+    });
+    members = ok({ accountIds: [C], archived: false, version: 4 });
+    expect(await page(GROUP, 'push')).toEqual({ accountIds: [C], nextAfter: C, groupVersion: 4 });
+    expect(asked).toEqual([{ groupId: GROUP, accountIds: [B, C] }]);
+    reachable = null;
+    await expect(page(null, 'push')).rejects.toThrow('devices');
   });
 
   it('fails when one of the two reads is refused', async () => {

@@ -15,6 +15,7 @@ import type {
   NewProposedType,
   NewTypeRevision,
   StoredIssuer,
+  StoredIssuerContact,
   StoredProposal,
   StoredType,
   StoredTypeApprovalRule,
@@ -45,6 +46,10 @@ interface State {
   /** The type approval rule by Market; none is the default (a second admin is needed). */
   rules: Map<string, StoredTypeApprovalRule>;
   issuers: Map<string, Mutable<StoredIssuer> & { marketId: string; nameKey: string }>;
+  contacts: Map<
+    string,
+    StoredIssuerContact & { marketId: string; issuerId: string; retiredAt: Temporal.Instant | null }
+  >;
   /** Approved certificates by issuer id: the seller of each. */
   approved: Map<string, Id<'Seller'>[]>;
   platformSubjects: Map<string, Id>;
@@ -56,6 +61,7 @@ const copyState = (s: State): State => ({
   proposals: new Map([...s.proposals].map(([k, v]) => [k, { ...v }])),
   rules: new Map(s.rules),
   issuers: new Map([...s.issuers].map(([k, v]) => [k, { ...v }])),
+  contacts: new Map([...s.contacts].map(([k, v]) => [k, { ...v }])),
   approved: new Map([...s.approved].map(([k, v]) => [k, [...v]])),
   platformSubjects: new Map(s.platformSubjects),
 });
@@ -73,6 +79,7 @@ export class MemoryRegistry implements CertificationRegistryRepository {
     proposals: new Map(),
     rules: new Map(),
     issuers: new Map(),
+    contacts: new Map(),
     approved: new Map(),
     platformSubjects: new Map(),
   };
@@ -462,6 +469,55 @@ export class MemoryRegistry implements CertificationRegistryRepository {
     row.stateChangedAt = write.changedAt;
     row.stateChangedByKind = 'admin';
     row.stateChangedByAccountId = write.accountId;
+    row.version += 1;
+    return Promise.resolve();
+  }
+
+  issuerContacts(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+  ): Promise<readonly StoredIssuerContact[]> {
+    return Promise.resolve(
+      [...this.state.contacts.values()]
+        .filter((c) => c.marketId === market.marketId && c.issuerId === issuerId)
+        .filter((c) => c.retiredAt === null)
+        .map(({ id, kind, value, createdAt }) => ({ id, kind, value, createdAt })),
+    );
+  }
+
+  addIssuerContact(
+    market: MarketContext,
+    contact: StoredIssuerContact & { readonly issuerId: Id<'Issuer'> },
+  ): Promise<void> {
+    this.state.contacts.set(contact.id, {
+      ...contact,
+      marketId: market.marketId,
+      retiredAt: null,
+    });
+    return Promise.resolve();
+  }
+
+  retireIssuerContact(
+    market: MarketContext,
+    write: Parameters<CertificationRegistryRepository['retireIssuerContact']>[1],
+  ): Promise<void> {
+    const row = this.mine(market, this.state.contacts.get(write.contactId));
+    if (row === null || row.issuerId !== write.issuerId || row.retiredAt !== null) {
+      throw new StaleAggregateError('issuer-contact', write.contactId);
+    }
+    row.retiredAt = write.retiredAt;
+    return Promise.resolve();
+  }
+
+  bumpIssuerVersion(
+    market: MarketContext,
+    issuerId: Id<'Issuer'>,
+    expectedVersion: number,
+  ): Promise<void> {
+    const row = this.mine(market, this.state.issuers.get(issuerId));
+    if (row === null || row.version !== expectedVersion) {
+      throw new StaleAggregateError('issuer', issuerId);
+    }
     row.version += 1;
     return Promise.resolve();
   }

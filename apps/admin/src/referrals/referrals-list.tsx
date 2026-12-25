@@ -27,7 +27,7 @@ import {
 } from './types.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALL_VIEWS = ['all', 'waiting', 'rewarded', 'refused', 'expired'];
+const ALL_VIEWS = ['all', 'waiting', 'return-period', 'rewarded', 'refused', 'expired'];
 /** The queue is a page tab of its own. */
 const REVIEW = 'review';
 /** The words of the two lists. */

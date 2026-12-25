@@ -2,10 +2,10 @@
   "id": "FE-20261222-panel-language-names-data",
   "area": "admin",
   "title": "نام زبان‌ها در پنل‌ها از فهرست ثابت",
-  "desc": "نام زبان‌ها در پنل ادمین و فروشنده (مثل attributes/types.ts و product-form/edit-form.tsx) هنوز با Intl.DisplayNames ساخته می‌شود. در Node و Chromium برای en، fa، ar و en-AU یکسان بود؛ Safari و Firefox سنجیده نشده است. راه: یک فهرست ثابت در packages/ui، مثل نام کشورها.",
+  "desc": "نام زبان‌ها در پنل ادمین و فروشنده (مثل attributes/types.ts و product-form/edit-form.tsx، حدود ۱۵ جا) هنوز با Intl.DisplayNames ساخته می‌شود. در Node و Chromium برای زبان‌های امروز یکسان بود؛ Safari و Firefox سنجیده نشده است. فهرست ثابت از ADR-0068 آماده است (`@mondapac/ui/languages`)؛ مانده: هر صفحه نام را از platformLanguage بخواند.",
   "src": "PR 2087 (سجاد، QA)",
   "date": "2026-12-22",
-  "trig": "وقتی زبان تازه‌ای به فهرست زبان‌ها اضافه شود یا خطای hydration از نام زبان دیده شود",
+  "trig": "هنگام ترجمهٔ همان صفحهٔ پنل (بخش‌های ۱.۳ تا ۱.۶ طرح ترجمه) یا دیدن خطای hydration از نام زبان",
   "prio": "پایین",
   "status": "موکول"
 }

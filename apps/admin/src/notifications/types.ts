@@ -2,6 +2,7 @@
 // ids only: no seller, store or product names.
 
 import type { RingGroup } from '@mondapac/ui';
+import type { PlatformLanguageCode } from '@mondapac/ui/languages';
 import type { PushService } from '../alerts-settings/push-delivery-types.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
@@ -181,7 +182,7 @@ export interface AdminNoticeParams {
   readonly orderId?: string;
   readonly step?: 'refund' | 'payment';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
-  readonly language?: 'en' | 'fa' | 'ar';
+  readonly language?: PlatformLanguageCode;
 }
 
 export interface AdminNotice {

@@ -7963,10 +7963,13 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['GET', 'promotions/admin/coupon-options'],
     ['GET', 'promotions/admin/apology-coupons/options'],
     ['GET', 'promotions/admin/apology-coupons/pending'],
+    ['GET', 'promotions/admin/gift-coupons/pending'],
     ['GET', `promotions/admin/customers/${id}/coupons?limit=5&after=${id}`],
     ['POST', 'promotions/admin/apology-coupons'],
     ['POST', `promotions/admin/apology-coupons/${id}/approve`],
     ['POST', `promotions/admin/apology-coupons/${id}/decline`],
+    ['POST', `promotions/admin/gift-coupons/${id}/approve`],
+    ['POST', `promotions/admin/gift-coupons/${id}/decline`],
     ['POST', `promotions/admin/promotions/${id}/coupons`],
     ['POST', `promotions/admin/coupons/${id}/cancel`],
   ])('sends %s %s', async (method, target) => {
@@ -7995,6 +7998,8 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['GET', `promotions/admin/apology-coupons/${id}`],
     ['PUT', `promotions/admin/apology-coupons/${id}/approve`],
     ['POST', 'promotions/admin/apology-coupons/all/approve'],
+    ['POST', 'promotions/admin/gift-coupons'],
+    ['POST', 'promotions/admin/gift-coupons/all/decline'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

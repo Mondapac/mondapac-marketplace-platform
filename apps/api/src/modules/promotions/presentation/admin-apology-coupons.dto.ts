@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { ApologyView } from '../application/use-cases/give-apology-coupon.use-case';
 import type { PendingApologies } from '../application/use-cases/list-pending-apology-coupons.use-case';
 import type { ApologyOptions } from '../application/use-cases/view-apology-coupon-options.use-case';
-import type { CouponOptions } from '../application/use-cases/view-coupon-options.use-case';
+import type { CouponOptions } from '../application/use-cases/view-apology-coupon-options.use-case';
 import {
   APOLOGY_DECLINE_REASONS,
   APOLOGY_LIMITS,
@@ -102,6 +102,12 @@ export class CouponPromotionOptionBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: `The most one use can take off. Null when nothing bounds it. ${MINOR}`,
+  })
+  perUseMinor!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ nullable: true, type: String }) endsAt!: string | null;
   @ApiProperty({ description: 'Its coupons are good for test orders only.' }) testMode!: boolean;
@@ -121,9 +127,13 @@ export class CouponOptionsBody {
 export class ApologyCouponOptionsBody extends CouponOptionsBody {
   @ApiProperty({ description: `What one order may be given in all. ${MINOR}` })
   perOrderMinor!: string;
-  @ApiProperty({ description: `What one admin may give in a calendar month. ${MINOR}` })
+  @ApiProperty({
+    description: `What one admin may give in a calendar month, gifts included. ${MINOR}`,
+  })
   monthlyMinor!: string;
-  @ApiProperty({ description: `What the caller has given this month already. ${MINOR}` })
+  @ApiProperty({
+    description: `What the caller has given this month already, gifts included. ${MINOR}`,
+  })
   usedInMonthMinor!: string;
 }
 
@@ -174,6 +184,7 @@ export const couponOptionsBody = (view: CouponOptions): CouponOptionsBody => ({
     id: one.id,
     name: one.name,
     reward: rewardBody(one.reward),
+    perUseMinor: one.perUseMinor === null ? null : String(one.perUseMinor),
     currency: one.currency,
     endsAt: one.endsAt?.toString() ?? null,
     testMode: one.testMode,

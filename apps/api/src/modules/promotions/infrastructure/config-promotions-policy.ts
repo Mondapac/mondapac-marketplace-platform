@@ -72,6 +72,14 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
               perOrderMinor: BigInt(promotions.apologyCoupons.perOrderMinor),
               monthlyPerStaffMinor: BigInt(promotions.apologyCoupons.monthlyPerStaffMinor),
             },
+      giftLimits:
+        promotions.apologyCoupons === undefined || promotions.giftCoupons === undefined
+          ? null
+          : {
+              perCustomerMonthlyMinor: BigInt(promotions.giftCoupons.perCustomerMonthlyMinor),
+              // One month for all an admin gives.
+              monthlyPerStaffMinor: BigInt(promotions.apologyCoupons.monthlyPerStaffMinor),
+            },
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
       referralOrderMargin:

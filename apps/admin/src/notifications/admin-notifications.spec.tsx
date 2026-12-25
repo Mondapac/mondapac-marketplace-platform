@@ -657,7 +657,7 @@ describe('AdminNotifications language turned off notice', () => {
   it('names the language and, until the Languages page exists, only marks the row read', async () => {
     const items = [
       notice(NEW, { kind: 'admin.language-turned-off', params: { language: 'fa' } }),
-      notice(OLD, { kind: 'admin.language-turned-off', params: { language: 'ar' } }),
+      notice(OLD, { kind: 'admin.language-turned-off', params: { language: 'fil' } }),
     ];
     counts = [{ unread: 2, newest: items[0]! }];
     call.mockImplementation((method, path) =>
@@ -673,7 +673,27 @@ describe('AdminNotifications language turned off notice', () => {
       name: /Persian was turned off for buyers/,
     });
     expect(persian.closest('a')).toBeNull();
-    expect(screen.getByRole('button', { name: /Arabic was turned off for buyers/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Filipino was turned off for buyers/ })).toBeTruthy();
+  });
+
+  it('says "a buyer language" when the code is not in the registry', async () => {
+    const item = notice(NEW, {
+      kind: 'admin.language-turned-off',
+      params: { language: 'xx' as never },
+    });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    expect(
+      await screen.findByRole('button', { name: /A buyer language was turned off for buyers/ }),
+    ).toBeTruthy();
   });
 
   it('shows the bell to an admin who manages languages', () => {

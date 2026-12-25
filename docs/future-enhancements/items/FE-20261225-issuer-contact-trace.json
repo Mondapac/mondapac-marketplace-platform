@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-issuer-contact-trace",
+  "area": "admin",
+  "title": "Show removed issuer contacts and the confirmations that used them",
+  "desc": "After a wrong contact is removed, no screen shows its value or which certificates were confirmed through it. Return retired contacts with their dates to holders of certification.issuer.edit, add the channel id to the confirmation audit, show the number of confirmations in the Remove dialog, and build the way to retract a confirmation (Q-C5).",
+  "src": "PR of issuer contacts (Hassan)",
+  "date": "2026-12-25",
+  "trig": "Before reviewers confirm certificates at volume",
+  "prio": "متوسط",
+  "status": "موکول"
+}

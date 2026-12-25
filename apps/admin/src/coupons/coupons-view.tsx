@@ -10,7 +10,7 @@ import { BulkCancelDialog, CancelCouponDialog } from './cancel-coupon.tsx';
 import { CouponsList, type CouponDialog } from './coupons-list.tsx';
 import { GiveCouponDialog } from './give-coupon-dialog.tsx';
 import { NewCoupons } from './new-coupons.tsx';
-import { PendingApologies } from './pending-apologies.tsx';
+import { PendingCoupons } from './pending-coupons.tsx';
 import { COUPONS_HREF, type CouponCounts, type GiveKind } from './types.ts';
 
 /** What the admin may do here; the API decides on every call. */
@@ -19,14 +19,14 @@ export interface CouponGates {
   readonly manager: boolean;
   /** What the admin may give to a customer found by name; empty without the customer list. */
   readonly gives: readonly GiveKind[];
-  /** Decides on apologies above a limit. */
-  readonly approver: boolean;
+  /** The coupons above a limit that the admin may decide on. */
+  readonly approves: readonly GiveKind[];
   readonly customers: boolean;
   readonly orders: boolean;
 }
 
 /**
- * The Coupons page: its header with the buttons, the note while the tax ruling is open, the apologies that
+ * The Coupons page: its header with the buttons, the note while the tax ruling is open, the coupons that
  * wait for a second admin and the list with its dialogs.
  */
 export function CouponsView({
@@ -100,8 +100,10 @@ export function CouponsView({
           </div>
         </Banner>
       )}
-      {gates.approver ? (
-        <PendingApologies
+      {gates.approves.map((kind) => (
+        <PendingCoupons
+          key={kind}
+          kind={kind}
           csrfToken={csrfToken}
           zone={zone}
           canOpenCustomers={gates.customers}
@@ -109,7 +111,7 @@ export function CouponsView({
           refreshKey={refresh}
           onDecided={reload}
         />
-      ) : null}
+      ))}
       <CouponsList
         paging={paging}
         accountId={accountId}

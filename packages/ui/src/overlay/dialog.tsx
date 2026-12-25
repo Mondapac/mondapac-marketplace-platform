@@ -164,7 +164,7 @@ export function Dialog({
     >
       {open ? (
         <>
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-lg font-semibold wrap-anywhere">
             {title}
           </h2>
           <div className="mt-2 text-fg-secondary">{children}</div>
