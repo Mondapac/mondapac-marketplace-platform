@@ -205,6 +205,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       legalPages,
       buyers: { count: () => Promise.resolve(buyers) },
       defaults,
+      manifest: { current: () => manifest },
       audit,
       ids,
       clock,
@@ -279,6 +280,18 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       },
       { action: 'languages.native-review.signed' },
     ]);
+  });
+
+  it('waits for the running release to judge the stored texts with its claim words', async () => {
+    const claimWords = async () => ok(await view()).checks[3]?.done;
+    expect(await claimWords()).toBe(true);
+    manifest = manifestOf(200, SITE);
+    expect(await claimWords()).toBe(false);
+    ok(await sync());
+    expect(await claimWords()).toBe(true);
+    // A node of the release before may still answer beside the new one.
+    manifest = manifestOf(100, SITE);
+    expect(await claimWords()).toBe(true);
   });
 
   it('counts one sign-off for every language of the Market', async () => {

@@ -2,21 +2,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
-import {
-  COUPON_ENDS_SOON_DAYS,
-  PROMOTIONS_PROMOTION_MANAGE,
-  type ApologyCouponUse,
-} from '../../../promotions';
-import { couponUseOf, type ApologyTotals, type CouponUse } from '../../domain/coupons';
+import { COUPON_ENDS_SOON_DAYS, PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
+import { couponUseOf, type CouponUse } from '../../domain/coupons';
 import { windowOf, type ResolvedPeriod } from '../../domain/period';
 import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
-import { costTotals, type CostTotalsDependencies } from '../cost-totals';
-import {
-  marketingSection,
-  readRows,
-  type MarketingDependencies,
-  type MarketingScope,
-} from '../marketing-flow';
+import { costTotals, couponUseTotals, type CostTotalsDependencies } from '../cost-totals';
+import { marketingSection, type MarketingDependencies } from '../marketing-flow';
 
 export interface CouponsDependencies extends Omit<MarketingDependencies, 'sources'> {
   readonly sources: CostTotalsDependencies['sources'];
@@ -79,26 +70,13 @@ export class ViewMarketplaceCoupons extends UseCase<KpiInput, CouponsAnswer, Kpi
           current: current.codes,
           previous: previous.codes,
           counts,
-          apology: await this.apologyTotals(context, scope, apologyUses, recorded),
+          apology:
+            apologyUses === null
+              ? null
+              : await couponUseTotals(this.deps, context, scope, apologyUses, recorded),
           refundsCounted: recorded,
         }),
       });
     });
-  }
-
-  /** Counted from the same rows as the cost, so an apology is never more than the whole. */
-  private async apologyTotals(
-    context: CallContext,
-    { period, currency }: MarketingScope,
-    uses: readonly ApologyCouponUse[] | null,
-    recorded: boolean,
-  ): Promise<ApologyTotals> {
-    if (uses === null) return null;
-    if (recorded && uses.length > 0) {
-      return readRows(this.deps, context, (reader) =>
-        reader.costOfUses(context.market, currency, period.current, uses),
-      );
-    }
-    return { uses: uses.length, amount: uses.reduce((sum, use) => sum + use.amount, 0n) };
   }
 }

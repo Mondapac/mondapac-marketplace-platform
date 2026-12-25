@@ -6,10 +6,12 @@ import {
   KPI_MONEY_PERMISSION,
   KPI_ORDERS_PERMISSION,
   KPI_CAMPAIGNS_PERMISSION,
+  KPI_FRIEND_REFERRALS_PERMISSION,
   KPI_PROMOTIONS_PERMISSION,
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
   KPI_TARGET_PERMISSION,
+  KPI_SHOP_REFERRALS_PERMISSION,
   SELLER_ACCESS_PERMISSION,
 } from '../dashboard/kpi-types.ts';
 
@@ -122,6 +124,12 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       coupons: { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
       'campaign-link-sales': {
         allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_CAMPAIGNS_PERMISSION],
+      },
+      'friend-referrals': {
+        allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_FRIEND_REFERRALS_PERMISSION],
+      },
+      'shop-referrals': {
+        allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_SHOP_REFERRALS_PERMISSION],
       },
     },
     highlight: 'discount-cost',

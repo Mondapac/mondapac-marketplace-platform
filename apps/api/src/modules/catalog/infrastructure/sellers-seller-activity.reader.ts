@@ -35,6 +35,17 @@ export class SellersSellerActivityReader
     }
   }
 
+  async requestedActivityIds(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], SellerActivityUnavailable>> {
+    try {
+      const answer = await this.sellers.requestedBusinessActivities(context);
+      return answer.ok ? ok(answer.value) : err({ code: 'access.unavailable' });
+    } catch {
+      return err({ code: 'access.unavailable' });
+    }
+  }
+
   /** The same read for an admin's Offer review (`sellerBusinessActivitiesForReview`). */
   async reviewActivityIdsOf(
     context: CallContext,

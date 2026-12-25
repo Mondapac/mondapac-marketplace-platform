@@ -18,6 +18,7 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from '../../../../../test/support/pricing-fakes';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -56,7 +57,7 @@ describe.each(['AU', 'ZZ'] as const)('R4 first-price reference in market %s', (c
   });
   afterEach(() => jest.restoreAllMocks());
 
-  function setup() {
+  function setup(standing: 'approved' | 'drafting' = 'approved') {
     const clock = new FixedClock(T0);
     const ids = new SequenceIdGenerator(clock);
     const unitOfWork = new FakeUnitOfWork();
@@ -66,6 +67,7 @@ describe.each(['AU', 'ZZ'] as const)('R4 first-price reference in market %s', (c
     const outbox = new RecordingOutbox();
     const reference = new InMemoryFirstPriceReference(series);
     const useCase = new SetRegularPrice(gate, {
+      drafting: draftingAnswers(standing),
       unitOfWork,
       series,
       throttles: new InMemoryRefusalThrottles(),
@@ -113,7 +115,8 @@ describe.each(['AU', 'ZZ'] as const)('R4 first-price reference in market %s', (c
         productId,
         deleted: false,
         priceableVariantIds: [variantId],
-        liveVariantIds: opts.live === false ? [] : [variantId],
+        liveVariantIds: opts.live === false || standing === 'drafting' ? [] : [variantId],
+        neverPublished: standing === 'drafting',
       });
       if (opts.eligible !== false) reference.eligible.add(sellerId);
       if (opts.price !== undefined) {
@@ -181,6 +184,21 @@ describe.each(['AU', 'ZZ'] as const)('R4 first-price reference in market %s', (c
 
   const checkedRows = (audit: RecordingAuditWriter) =>
     audit.rows.filter((r) => r.action === 'pricing.first-price.checked');
+
+  it('records the check of a price set before the approval, and tells no admin list (ADR-0071)', async () => {
+    const t = setup('drafting');
+    const output = valueOf(await t.seller().price(90_000n));
+
+    expect(output.status).toBe('accepted');
+    expect(t.reference.checks).toMatchObject([
+      { recordId: output.recordId, outcome: 'no-reference', postReviewReason: 'no-reference' },
+    ]);
+    // Not sent, and the audit says so.
+    expect(checkedRows(t.audit).map((row) => row.after)).toMatchObject([{ postReview: false }]);
+    expect(t.outbox.events.map((event) => event.type)).toEqual([
+      'pricing.effective-price-changed.v1',
+    ]);
+  });
 
   it('accepts a first price with fewer than 3 businesses and sends the Offer to post-publication review', async () => {
     const t = setup();

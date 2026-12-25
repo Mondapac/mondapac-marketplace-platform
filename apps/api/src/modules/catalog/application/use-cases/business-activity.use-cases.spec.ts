@@ -213,6 +213,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       policy,
       treeReader,
       sellerActivities: {
+        requestedActivityIds: () => Promise.resolve({ ok: true as const, value: [] }),
         activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
         moveOff: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
         usageOf: (_c, ids) => {

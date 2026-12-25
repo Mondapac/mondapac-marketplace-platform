@@ -318,8 +318,8 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
   Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
-  a native reader's check of that list, and only in a change that judges every stored row of that language again: claim words are looked at
-  when a row is saved, so rows saved before stay `reviewed` although they hold one.
+  a native reader's check of that list. The worker of that release judges every stored row of the
+  language again (see "Claim words judged again").
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
 - `fil` has three letters. `apps/api/test/language-codes.spec.ts` reads the patterns that stand
@@ -688,3 +688,31 @@ there: the picker and the guest's cookie follow the published list. See
   stands. To go back for good, export `site_legal_sign_offs`, run `down.sql` and publish each legal page again.
   The old sign-offs (`languages.legal_sign_offs`) are kept and not read;
   FE-20261225-drop-translated-legal-sign-offs removes them.
+
+## Claim words judged again (translation plan 0.7, ADR-0068 decision 1)
+- **Why:** claim words are looked at when a text is saved or approved. A longer list, or a language whose
+  `claimWordsCovered` turns `true`, says nothing about the texts that are live already.
+- **What it does** (`application/claim-rejudge-flow.ts`): after every key sync, so at each worker start and daily, every
+  Reviewed text of the site, its mails and its pages is judged again in each covered language, also one
+  that the Market has removed. A text goes back when it is sensitive now and has no approver, or when it makes a
+  claim that its English does not make, whoever approved it (`judgeReviewed`). English is shown meanwhile.
+  - A person's text becomes Needs approval. With a new claim it cannot be approved as it stands: it has to be written
+    again, as with a new save.
+  - An AI text that one person had approved becomes a draft again: with a new claim (doubt `new-claim`), and when
+    its key has joined the texts that need two people or that only people translate.
+  - Panel texts stay: there a new claim word is a warning that the list works out each time.
+- **The record:** a history row `rejudge` by `system`, an audit row `languages.translation.taken-back`, and the log line
+  `languages.stored-claims-judged` with the counts.
+- **The publish gate waits:** "Claim words" is done only when the running release has judged every text
+  (`translation_release.claims_release`). So it is open for a moment after each deployment, and stays open when
+  the job fails. A save or an approval on a node of an older release takes the note back, so the gate closes until the
+  next run; one during a run makes that run start again (`older_saves`), and after three
+  such runs the log warns `languages.stored-claims-not-noted`. A language that is published stays published.
+- **To turn a language on:** the native reader's check (claim-words.md), the flag in
+  `domain/supported-languages.ts`, the generator. Nothing else: the worker of that release does the judging.
+- **Deploy:** migration `20261225186000`, then API and worker. A node of the release before judges a save with its own
+  lists, so when the last old node is gone, restart one worker (as for the key sync). Do it before a
+  language is published for the first time after a change of the lists.
+- **Rollback:** the older image runs on the new column and rows. An image from before 0.7 does not take the note
+  back: before the newer image runs again, `UPDATE languages.translation_release SET claims_release = NULL`. `down.sql` refuses once a text was taken back,
+  because the history is never deleted.

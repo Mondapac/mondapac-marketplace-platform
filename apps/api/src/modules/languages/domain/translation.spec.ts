@@ -3,6 +3,7 @@ import {
   CATALOGUE_KINDS,
   hasNewClaim,
   isPanelKind,
+  judgeReviewed,
   judgeSave,
   KEY_KINDS,
   keyFacts,
@@ -97,6 +98,69 @@ describe('judging a save', () => {
       hasNewClaim({ language: 'ms', kind: 'admin', english, text });
     expect(warns('Order confirmed', 'Pesanan disahkan')).toBe(false);
     expect(warns('Product', 'Produk disahkan')).toBe(true);
+  });
+
+  describe('of a text that is live already', () => {
+    const AI = { model: 'm', run: 'r', doubts: ['length'], note: null } as const;
+    const again = (
+      english: string,
+      text: string,
+      row: {
+        key?: string;
+        kind?: (typeof KEY_KINDS)[number];
+        ai?: typeof AI;
+        approved?: true;
+      } = {},
+    ) =>
+      judgeReviewed(
+        { key: row.key ?? 'home.meat', kind: row.kind ?? 'site', english },
+        {
+          language: 'fa',
+          text,
+          ai: row.ai ?? null,
+          approvedByAccountId: row.approved ? 'someone' : null,
+        },
+      );
+    const WAITS = { status: 'needs-approval', ai: null };
+
+    it('keeps an ordinary text, and a claim of the English that a second person approved', () => {
+      expect(again('Fresh meat', 'گوشت تازه')).toBeNull();
+      expect(again('Halal meat', 'گوشت حلال', { approved: true })).toBeNull();
+      expect(again('Halal meat', 'گوشت حلال', { approved: true, ai: AI })).toBeNull();
+    });
+
+    it('takes back a claim nobody else approved, and a new claim whoever approved it', () => {
+      expect(again('Halal meat', 'گوشت حلال')).toEqual(WAITS);
+      expect(again('Halal meat', 'گوشت تازه')).toEqual(WAITS);
+      expect(again(...NEW_CLAIM)).toEqual(WAITS);
+      expect(again(...NEW_CLAIM, { approved: true })).toEqual(WAITS);
+      expect(again('Hello', 'سلام', { key: 'legal.terms.a', kind: 'page' })).toEqual(WAITS);
+    });
+
+    it('makes an approved AI text with a new claim a draft with that doubt', () => {
+      expect(again(...NEW_CLAIM, { approved: true, ai: AI })).toEqual({
+        status: 'draft',
+        ai: { ...AI, doubts: ['length', 'new-claim'] },
+      });
+    });
+
+    it('sends an AI text back whose key needs two people, or people only, by now', () => {
+      const back = { status: 'draft', ai: AI };
+      expect(again('Hello', 'سلام', { key: 'consent.title', approved: true, ai: AI })).toEqual(
+        back,
+      );
+      expect(again('Halal', 'حلال', { approved: true, ai: AI })).toEqual(back);
+      expect(again('Hello', 'سلام', { approved: true, ai: AI })).toBeNull();
+    });
+
+    it('leaves panel texts live, where a new claim word is a warning', () => {
+      expect(again(...NEW_CLAIM, { kind: 'admin', key: 'admin-panel.catalog.meat' })).toBeNull();
+    });
+
+    it('answers nothing when the claim check cannot run', () => {
+      checkFails = true;
+      expect(() => again('Fresh meat', 'گوشت تازه')).toThrow();
+    });
   });
 
   it('still refuses every save, a panel text too, when the claim check cannot run', () => {

@@ -14,7 +14,7 @@ const unavailable = (cause: string): SourceUnavailable => ({
   cause,
 });
 
-/** A row of a kind reporting does not know is refused (the facade answers only the four). */
+/** A row of a kind reporting does not know is refused (the facade answers only its own list). */
 const toSource = (entry: LedgerReportEntry): LedgerSourceEntry => {
   if (!isLedgerFactKind(entry.kind)) throw new RangeError('reporting: unknown ledger kind');
   return {

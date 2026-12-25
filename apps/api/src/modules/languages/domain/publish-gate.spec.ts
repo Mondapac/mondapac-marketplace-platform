@@ -12,6 +12,7 @@ const base = (over: Partial<GateInput> = {}): GateInput => ({
     { list: 'tags', total: 0, translated: 0 },
   ],
   claimWordsCovered: true,
+  claimsJudged: true,
   legalEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
   signedEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
   nativeReviewSigned: true,
@@ -54,13 +55,16 @@ describe('evaluateGate', () => {
     expect(evaluateGate(base({ expectedLists: [] })).checks[2]?.done).toBe(false);
   });
 
-  it('needs the claim words covered', () => {
-    expect(evaluateGate(base({ claimWordsCovered: false })).checks[3]).toEqual({
-      id: 'claim-words',
-      done: false,
-      progress: null,
-    });
-  });
+  it.each([{ claimWordsCovered: false }, { claimsJudged: false }])(
+    'needs the claim words covered, and every stored text judged with them (%j)',
+    (missing) => {
+      expect(evaluateGate(base(missing)).checks[3]).toEqual({
+        id: 'claim-words',
+        done: false,
+        progress: null,
+      });
+    },
+  );
 
   it('voids the legal sign-off when one page changed, and asks for English first', () => {
     const answer = evaluateGate(

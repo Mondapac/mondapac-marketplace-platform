@@ -4,6 +4,7 @@ import { OwnPlatformProductSearch } from '../application/use-cases/own-platform-
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -49,6 +50,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { OwnProductAddSizes } from '../application/use-cases/own-product-add-sizes.use-case';
 import { OwnProductCreate } from '../application/use-cases/own-product-create.use-case';
+import { OwnProductDelete } from '../application/use-cases/own-product-delete.use-case';
 import { OwnProductOptions as OwnProductOptionsUseCase } from '../application/use-cases/own-product-options.use-case';
 import { OwnProductSaveDraft } from '../application/use-cases/own-product-save-draft.use-case';
 import { OwnProductSetOwnBrand } from '../application/use-cases/own-product-set-own-brand.use-case';
@@ -89,6 +91,7 @@ import {
 } from './platform-product.dto';
 import {
   OwnProductCreated,
+  OwnProductDeleted,
   OwnProductCreateRequest,
   OwnProductOwnBrandRequest,
   OwnProductOwnBrandSet,
@@ -105,6 +108,8 @@ import { writeChunks } from './write-chunks';
 export const OWN_PRODUCT_STATUS: Readonly<Record<string, number>> = Object.freeze({
   ...PLATFORM_PRODUCT_STATUS,
   'seller.not-eligible': 403,
+  // A seller that is not approved yet holds as many products as its Market allows (ADR-0071).
+  'product.before-approval-limit': 409,
   'setting.product-creation-off': 422,
   'type.not-allowed': 422,
   'offer.sku-taken': 409,
@@ -197,6 +202,7 @@ export class OwnProductController {
   constructor(
     private readonly createProduct: OwnProductCreate,
     private readonly saveDraft: OwnProductSaveDraft,
+    private readonly deleteProduct: OwnProductDelete,
     private readonly submitProduct: OwnProductSubmit,
     private readonly listProducts: OwnProductsList,
     private readonly exportProducts: OwnProductsExport,
@@ -549,7 +555,8 @@ export class OwnProductController {
   @ApiOperation({
     summary: 'Create a draft product of the seller',
     description:
-      'Needs catalog.own-product.edit and a seller who may sell. The request names the type and ' +
+      'Needs catalog.own-product.edit and a seller who may sell, or one that may prepare its store ' +
+      'before approval (up to the Market’s number of products). The request names the type and ' +
       'the Offer form (sellerSku, conditionCode, description); the product is SELLER, owned by ' +
       'the session seller, in the Market default family, with a fresh product code, and the ' +
       "seller's draft Offer is made with it. The type must be one the seller may sell.",
@@ -562,6 +569,12 @@ export class OwnProductController {
   @ApiForbiddenResponse({
     type: ApiErrorBody,
     description: 'access.denied, request.csrf or seller.not-eligible',
+  })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'offer.sku-taken, or product.before-approval-limit (details.max): a seller that is not ' +
+      'approved yet holds as many products as its Market allows',
   })
   @ApiUnprocessableEntityResponse({
     type: ApiErrorBody,
@@ -606,13 +619,46 @@ export class OwnProductController {
     return this.settle('catalog.own-product-create', context, outcome);
   }
 
+  @Delete(':productId')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Delete an own product that was never submitted',
+    description:
+      'Needs catalog.own-product.edit and a seller that is approved or may prepare its store before ' +
+      'approval. The product, its draft Offer and its photos leave; the product code is not used ' +
+      'again and the SKU is free. A product that was ever submitted is product.not-a-draft. ' +
+      'Another seller’s product, a PLATFORM product, a deleted one and an unknown id are one ' +
+      'byte-identical product.not-found.',
+  })
+  @ApiParam(PRODUCT_PARAM)
+  @ApiHeader(CSRF)
+  @ApiOkResponse({ type: OwnProductDeleted })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or seller.not-eligible',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'product.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'product.not-a-draft or conflict.stale' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async remove(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+  ): Promise<OwnProductDeleted> {
+    const result = await this.deleteProduct.execute(context, { productId });
+    const outcome = result.ok ? result.value : refusal(result.error, response, context);
+    return this.settle('catalog.own-product-delete', context, outcome);
+  }
+
   @Put(':productId/draft')
   @HttpCode(200)
   @ReadsSession()
   @ApiOperation({
     summary: 'Save the working copy of an own product (autosave included)',
     description:
-      'Needs catalog.own-product.edit and a seller who may sell. Replaces the draft. A text ' +
+      'Needs catalog.own-product.edit and a seller who may sell, or one that may prepare its store ' +
+      'before approval. Replaces the draft. A text ' +
       'that holds a certification-like claim or a hidden character, or that cannot be ' +
       'checked, is not written: it keeps its last saved value and is listed in refusedFields. ' +
       'A product of another seller, a PLATFORM product and an unknown id are product.not-found. ' +

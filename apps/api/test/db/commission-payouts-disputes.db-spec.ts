@@ -39,6 +39,7 @@ import { AllowingStepUp } from '../support/commission-payouts-fakes';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKETS } from '../support/test-config';
 import { eventContext } from './outbox-support';
+import { insertCommissionTaxRows } from './commission-tax-rows';
 import {
   createPersistence,
   marketOf,
@@ -1015,6 +1016,43 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
           error: { code: 'commission-payouts.dispute.amount-out-of-range' },
         });
         expect(await debitsOf(soA)).toEqual(['600']);
+      });
+
+      it('caps the recovery at the share left after the commission and the tax on it', async () => {
+        const orderId = ids.next<'Order'>();
+        const disputeId = ids.next<'Dispute'>();
+        intents.set(orderId, 'pi_c5');
+        const soA = await paid(ids.next<'Seller'>(), orderId);
+        const rows = await value(market, () => ledger.listSellerOrder(market, soA));
+        const commission = rows.find((row) => row.kind === 'commission')!;
+        const taxed: LedgerEntry = {
+          ...commission,
+          id: ids.next<'LedgerEntry'>(),
+          kind: 'commission-tax',
+          amount: money(15n, currency),
+          rateBps: 1000,
+          baseAmount: 150n,
+        };
+        await insertCommissionTaxRows(sql, market, [
+          taxed,
+          {
+            ...taxed,
+            id: ids.next<'LedgerEntry'>(),
+            kind: 'refund-commission-tax',
+            amount: money(5n, currency),
+            baseAmount: 50n,
+            sourceId: ids.next<'Refund'>(),
+          },
+        ]);
+        publish(disputeId, orderId, lostState());
+        await changed(disputeId, orderId);
+        // 1000 - 150 - 15 + 5
+        expect(await decide(disputeId, soA, 'seller', '841')).toMatchObject({
+          ok: false,
+          error: { code: 'commission-payouts.dispute.amount-out-of-range' },
+        });
+        expect(await decide(disputeId, soA, 'seller', '840')).toMatchObject({ ok: true });
+        expect(await debitsOf(soA)).toEqual(['840']);
       });
 
       it('a seller order with nothing left to recover refuses a seller bearer and lets the platform bear it', async () => {

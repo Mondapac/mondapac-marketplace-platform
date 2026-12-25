@@ -53,6 +53,7 @@ import { SharpImageProcessor } from '../../src/modules/catalog/infrastructure/sh
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 
 // Photo studio phase 1a on PostgreSQL, for both Market fixtures: the private master of a photo, the
 // versioned settings and the job queue. The settings rows this file writes are all `enabled = false`
@@ -122,6 +123,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
   let studioOn: boolean;
   let upload: OwnProductImageUpload;
   let importUpload: OwnProductImageUpload;
+  let draftingUpload: OwnProductImageUpload;
   let remove: OwnProductImageDelete;
   let takeDown: ProductImageTakeDown;
   let sweepFiles: SweepOrphanImageFiles;
@@ -245,6 +247,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       ...common,
       imageProcessor: new SharpImageProcessor(),
       eligibility: { isEligible: () => Promise.resolve(true) },
+      drafting: draftingAnswers(),
       save,
       clock,
       ids,
@@ -252,7 +255,12 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     };
     upload = new OwnProductImageUpload(gate, uploadDeps);
     importUpload = new OwnProductImageUpload(gate, { ...uploadDeps, studioPriority: 1 });
-    remove = new OwnProductImageDelete(gate, common);
+    draftingUpload = new OwnProductImageUpload(gate, {
+      ...uploadDeps,
+      eligibility: { isEligible: () => Promise.resolve(false) },
+      drafting: draftingAnswers('drafting'),
+    });
+    remove = new OwnProductImageDelete(gate, { ...common, drafting: draftingAnswers() });
     takeDown = new ProductImageTakeDown(gate, {
       unitOfWork: persistence.unitOfWork,
       images,
@@ -331,6 +339,24 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     expect([...store.objects.keys()].some((key) => key.endsWith(`${view.imageId}/master`))).toBe(
       false,
     );
+  });
+
+  // ADR-0071 decision 2: the studio is part of the seller's plan, which starts with the approval.
+  it('keeps the master of a photo of a seller that waits for approval, and queues no job', async () => {
+    const product = await newProduct();
+    const view = await uploaded(product.state.id, draftingUpload);
+    expect(await masterRows(view.imageId)).toHaveLength(1);
+    expect(await jobsOf(view.imageId)).toEqual([]);
+
+    // The submit asks for exactly these: a photo with a job of its own is not checked again.
+    const checked = await uploaded(product.state.id);
+    expect(await jobsOf(checked.imageId)).toHaveLength(1);
+    const both = [view.imageId, checked.imageId];
+    const unchecked = (imageIds: readonly string[], productId = product.state.id) =>
+      inUnit(() => studio.photosWithoutJob(market, productId, imageIds));
+    expect(await unchecked(both)).toEqual([view.imageId]);
+    expect(await unchecked([checked.imageId])).toEqual([]);
+    expect(await unchecked(both, uuid7() as Id<'Product'>)).toEqual([]);
   });
 
   it('stores a private metadata-free master and queues one job in the unit of the photo', async () => {
@@ -471,6 +497,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       objectStore: store,
       imageProcessor: failing,
       eligibility: { isEligible: () => Promise.resolve(true) },
+      drafting: draftingAnswers(),
       save: { reserveSaves: () => Promise.resolve(null) },
       clock,
       ids: { next: <K extends string>() => uuid7() as Id<K> },

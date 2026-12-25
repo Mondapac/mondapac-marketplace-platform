@@ -28,7 +28,13 @@ import {
   parseRateBps,
 } from '../domain/commission';
 import { reversedAmount } from '../domain/reversal';
-import { netBySellerOrder, savingsOf, type LedgerEntry, type LedgerKind } from '../domain/ledger';
+import {
+  assertWritable,
+  netBySellerOrder,
+  savingsOf,
+  type LedgerEntry,
+  type LedgerKind,
+} from '../domain/ledger';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import type { MemoryDisputeDecisions } from '../../../../test/support/commission-payouts-fakes';
 import { FakeSellerNames } from '../../../../test/support/commission-payouts-dispute-fakes';
@@ -139,6 +145,7 @@ class MemoryLedger implements LedgerRepository {
     return Promise.resolve(netBySellerOrder(this.rows, sellerId, currency));
   }
   append(_m: MarketContext, entries: readonly LedgerEntry[]) {
+    assertWritable(entries);
     let count = 0;
     for (const entry of entries) {
       const clash = this.rows.some(

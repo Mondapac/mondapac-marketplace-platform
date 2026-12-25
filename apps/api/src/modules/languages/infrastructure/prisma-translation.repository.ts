@@ -14,7 +14,9 @@ import type {
   CatalogueKey,
   KeySyncState,
   RecordedRelease,
+  ReviewedPageQuery,
   StatusCounts,
+  StoredText,
   TranslationChange,
   TranslationFilePart,
   TranslationFileQuery,
@@ -221,15 +223,23 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async syncState(market: MarketContext): Promise<KeySyncState> {
     const row = await this.prisma.tx(market).languagesTranslationRelease.findFirst({
       where: { marketId: market.marketId },
-      select: { release: true, manifestHash: true, syncingRelease: true },
+      select: {
+        release: true,
+        manifestHash: true,
+        syncingRelease: true,
+        claimsRelease: true,
+        olderSaves: true,
+      },
     });
-    if (row === null) return { recorded: null, syncing: null };
+    if (row === null) return { recorded: null, syncing: null, claimsJudged: null, olderSaves: 0 };
     return {
       recorded:
         row.manifestHash === NO_HASH
           ? null
           : { release: Number(row.release), hash: row.manifestHash },
       syncing: row.syncingRelease === null ? null : Number(row.syncingRelease),
+      claimsJudged: row.claimsRelease === null ? null : Number(row.claimsRelease),
+      olderSaves: row.olderSaves,
     };
   }
 
@@ -268,6 +278,48 @@ export class PrismaTranslationRepository implements TranslationRepository {
       },
     });
     if (recorded.count !== 1) throw new Error('languages.record-release: no sync was started');
+  }
+
+  async recordClaimsJudged(
+    market: MarketContext,
+    release: number,
+    olderSaves: number,
+  ): Promise<boolean> {
+    const recorded = await this.prisma.tx(market).languagesTranslationRelease.updateMany({
+      where: { marketId: market.marketId, release: BigInt(release), olderSaves },
+      data: { claimsRelease: BigInt(release) },
+    });
+    return recorded.count === 1;
+  }
+
+  async noteOlderSave(market: MarketContext, release: number): Promise<void> {
+    const newer = { gt: BigInt(release) };
+    await this.prisma.tx(market).languagesTranslationRelease.updateMany({
+      where: { marketId: market.marketId, OR: [{ release: newer }, { syncingRelease: newer }] },
+      data: { claimsRelease: null, olderSaves: { increment: 1 } },
+    });
+  }
+
+  async reviewedPage(
+    market: MarketContext,
+    { language, kinds, after, limit }: ReviewedPageQuery,
+  ): Promise<readonly StoredText[]> {
+    const { marketId } = market;
+    const from = after === null ? {} : { key: { gt: after } };
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId,
+        language,
+        status: 'reviewed',
+        ...from,
+        // The bound on both sides: the plan may start from either table.
+        translationKey: { marketId, state: 'active', kind: { in: [...kinds] }, ...from },
+      },
+      include: { translationKey: { select: KEY_COLUMNS } },
+      orderBy: { key: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({ key: keyOf(row.translationKey), row: recordOf(row) }));
   }
 
   async cataloguePage(
@@ -1161,7 +1213,8 @@ export class PrismaTranslationRepository implements TranslationRepository {
         status: revision.status,
         englishFingerprint: revision.englishFingerprint,
         changedAt: toDate(revision.changedAt),
-        changedByKind: revision.ai === null ? 'person' : 'ai',
+        changedByKind:
+          revision.action === 'rejudge' ? 'system' : revision.ai === null ? 'person' : 'ai',
         changedByAccountId: revision.changedBy,
         aiModel: revision.ai?.model ?? null,
         aiRun: revision.ai?.run ?? null,

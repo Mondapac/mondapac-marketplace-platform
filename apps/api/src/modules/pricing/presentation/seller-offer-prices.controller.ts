@@ -43,13 +43,15 @@ export class SellerOfferPricesController {
   @ReadsSession()
   @ApiOperation({
     summary: 'Read the prices of one own Offer, per Variant',
-    description: 'Needs pricing.price.view and a seller who may sell.',
+    description:
+      'Needs pricing.price.view and a seller who may sell, or one that waits for its approval, ' +
+      'for an own draft product.',
   })
   @ApiParam({ name: 'offerId', format: 'uuid' })
   @ApiOkResponse({ type: OfferPricesBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or access.seller-not-approved' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or seller.not-eligible' })
   @ApiNotFoundResponse({ ...ERROR, description: 'pricing.offer-not-found' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async view(
@@ -70,6 +72,7 @@ export class SellerOfferPricesController {
       if (error.code === 'validation.failed') {
         throw fail(400, error.code, { fields: error.fields });
       }
+      if (error.code === 'seller.not-eligible') throw fail(403, error.code);
       if (error.code === 'pricing.offer-not-found') throw fail(404, error.code);
       const status = ACCESS_DENIED_STATUS[error.code];
       throw fail(status ?? 500, status === undefined ? 'internal' : error.code);

@@ -33,6 +33,7 @@ function VariantRow({
   canEdit,
   csrfToken,
   zone,
+  specials,
 }: {
   readonly offerId: string;
   readonly number: number;
@@ -41,6 +42,7 @@ function VariantRow({
   readonly canEdit: boolean;
   readonly csrfToken: string;
   readonly zone: string;
+  readonly specials: boolean;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -148,7 +150,7 @@ function VariantRow({
             }}
           />
         )}
-        {variant.seriesVersion === null && variant.special === null ? null : (
+        {!specials || (variant.seriesVersion === null && variant.special === null) ? null : (
           <SpecialPrice
             offerId={offerId}
             variant={variant}
@@ -177,6 +179,7 @@ export function OfferPrices({
   canEdit,
   csrfToken,
   zone = FALLBACK_ZONE,
+  specials = true,
 }: {
   readonly offerId: string;
   readonly view: OfferPricesView;
@@ -184,6 +187,8 @@ export function OfferPrices({
   readonly csrfToken: string;
   /** The seller's IANA zone; UTC when it could not be read. */
   readonly zone?: string;
+  /** Special prices start with the seller's approval. */
+  readonly specials?: boolean;
 }) {
   const t = useTranslations();
   if (view.variants.length === 0) {
@@ -206,6 +211,7 @@ export function OfferPrices({
           canEdit={canEdit}
           csrfToken={csrfToken}
           zone={zone}
+          specials={specials}
         />
       ))}
     </PriceBarForm>

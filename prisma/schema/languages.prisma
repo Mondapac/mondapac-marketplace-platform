@@ -193,6 +193,12 @@ model LanguagesTranslationRelease {
   /// The release whose batched sync started last; above `release` while it is under way. Only that
   /// release's worker writes keys.
   syncingRelease BigInt?  @map("syncing_release")
+  /// The release whose claim words last judged every Reviewed text of the Market; null: none yet. The
+  /// publish gate waits until it is the running release.
+  claimsRelease  BigInt?  @map("claims_release")
+  /// Site texts saved by a node of an older release than this one: a run that judges the texts sees
+  /// that one came in meanwhile.
+  olderSaves     Int      @default(0) @map("older_saves")
 
   @@map("translation_release")
   @@schema("languages")
@@ -249,13 +255,13 @@ model LanguagesTranslationRevision {
   language           String   @db.VarChar(3)
   key                String   @db.VarChar(200)
   version            Int
-  /// `save`, `approve` (CHECK).
+  /// `save`, `approve`, or `rejudge`: a release found a claim word in a live text (CHECK).
   action             String   @db.VarChar(8)
   text               String
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  /// `person` or `ai` (CHECK), as on the translation.
+  /// `person` or `ai`, as on the translation; `system` for a `rejudge` (CHECK).
   changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
   changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
   aiModel            String?  @map("ai_model") @db.VarChar(64)

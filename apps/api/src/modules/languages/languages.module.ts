@@ -211,6 +211,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['buyers', BUYER_LANGUAGE_COUNTER],
   ['legalPages', LEGAL_PAGES_READER],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],

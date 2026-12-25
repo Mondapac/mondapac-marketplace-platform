@@ -14,7 +14,9 @@ import type { ThrottleRule } from './throttle';
  *   for the "Welcome" step that creates the account (30).
  * - `failedThrottle`: wrong codes per address across codes (10 in 24 hours, then a 24-hour lock).
  * - `hourlyCap`: codes mailed per Market per hour, all addresses together (the global cap against
- *   mail bombing through many origins); above it no code is mailed and an alert is logged.
+ *   mail bombing through many origins); above it no code is mailed and the admins are told.
+ * - `popupSharePercent`: the part of `hourlyCap` that codes asked for in the sign-up popup may use
+ *   (40), so the popup can never use up the codes that log-in and checkout need.
  */
 export interface EmailCodePolicy {
   readonly challenge: ChallengePolicy;
@@ -22,6 +24,34 @@ export interface EmailCodePolicy {
   readonly signUpWindowMinutes: number;
   readonly failedThrottle: ThrottleRule;
   readonly hourlyCap: number;
+  readonly popupSharePercent: number;
+}
+
+/**
+ * Where on the buyer site a code was asked for (guest sign-up PR 0.1): a closed list. The browser
+ * says it, so it can be false: it only separates the honest load of the popup from the rest, and
+ * never loosens a limit. It is neither stored nor put in an event.
+ */
+export const EMAIL_CODE_SOURCES = ['popup', 'cart', 'checkout', 'follow', 'other'] as const;
+export type EmailCodeSource = (typeof EMAIL_CODE_SOURCES)[number];
+
+export const isEmailCodeSource = (value: unknown): value is EmailCodeSource =>
+  (EMAIL_CODE_SOURCES as readonly unknown[]).includes(value);
+
+/** The codes an hour the sign-up popup may use: whole codes, rounded down. */
+export const popupHourlyCap = (policy: EmailCodePolicy): number =>
+  Math.floor((policy.hourlyCap * policy.popupSharePercent) / 100);
+
+/** How full an hourly cap is when the admins are told: half, 80%, or a first refused request. */
+export const CODE_CAP_LEVELS = ['half', 'most', 'reached'] as const;
+export type CodeCapLevel = (typeof CODE_CAP_LEVELS)[number];
+
+/** The level the counter arrives at with this attempt; null at every other number. */
+export function codeCapLevelAt(attempts: number, limit: number): CodeCapLevel | null {
+  if (attempts === limit + 1) return 'reached';
+  if (attempts === Math.ceil((limit * 80) / 100)) return 'most';
+  if (attempts === Math.ceil(limit / 2)) return 'half';
+  return null;
 }
 
 /** The code is six decimal digits (design v3 section 3). */

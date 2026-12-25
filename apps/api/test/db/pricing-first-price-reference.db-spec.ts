@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import type {
   ReferenceBusinesses,
@@ -105,6 +106,7 @@ describe.each(TEST_MARKETS)(
       events.register('pricing', PRICING_EVENTS);
       events.seal();
       return new SetRegularPrice(gate, {
+        drafting: draftingAnswers(),
         unitOfWork: persistence.unitOfWork,
         series,
         throttles: new PrismaWriteRefusalThrottleRepository(persistence.service),

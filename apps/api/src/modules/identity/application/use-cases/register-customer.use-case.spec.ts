@@ -22,6 +22,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { TransactionConflictError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../../../platform/unit-of-work/unit-of-work';
 import { Account, type AccountState } from '../../domain/account';
+import type { ThrottleReservation } from '../../domain/throttle';
 import { OneTimeLink, type LinkPurpose, type OneTimeLinkState } from '../../domain/one-time-link';
 import type { PasswordRules } from '../../domain/password-policy';
 import type { AccountAddRefused, AccountRepository } from '../ports/account.repository';
@@ -276,8 +277,11 @@ class FakeThrottles implements ThrottleRepository {
     );
   }
 
-  release(): never {
-    throw new Error('sign-up never releases');
+  /** The kinds given back: only the address's, when the origin's limit refuses the mail. */
+  readonly released: string[] = [];
+  release(_market: MarketContext, reservations: readonly ThrottleReservation[]) {
+    this.released.push(...reservations.map((reservation) => reservation.kind));
+    return Promise.resolve();
   }
 
   block(): never {

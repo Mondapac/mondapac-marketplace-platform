@@ -76,6 +76,7 @@ describe.each(TEST_MARKETS)('Add sizes service in market %s (database)', (code) 
     taxCategoryCodes: () => ['t1'],
     locales: () => ({ default: 'en', supported: ['en'] }),
     maxVariantsPerProduct: () => 10,
+    maxProductsBeforeApproval: () => 0,
     maxVariantAttributes: () => 2,
     productTypes: () => ['simple', 'configurable'],
     defaultFamily: () => 'default',

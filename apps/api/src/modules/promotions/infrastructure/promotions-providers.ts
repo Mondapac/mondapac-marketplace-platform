@@ -141,6 +141,11 @@ import {
   GIFT_COUPON_REPOSITORY,
   type GiftCouponRepository,
 } from '../application/ports/gift-coupon.repository';
+import {
+  REFERRAL_FIGURES_READER,
+  type ReferralFiguresReader,
+} from '../application/ports/referral-figures.reader';
+import { PrismaReferralFiguresReader } from './prisma-referral-figures.reader';
 import { PrismaCouponFiguresReader } from './prisma-coupon-figures.reader';
 import { PrismaCouponListReader } from './prisma-coupon-list.reader';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
@@ -257,6 +262,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CouponFiguresReader =>
       new PrismaCouponFiguresReader(prisma),
+  },
+  {
+    provide: REFERRAL_FIGURES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReferralFiguresReader =>
+      new PrismaReferralFiguresReader(prisma),
   },
   {
     provide: COUPON_LIST_READER,

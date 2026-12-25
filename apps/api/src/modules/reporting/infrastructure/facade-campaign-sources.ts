@@ -14,4 +14,8 @@ export class FacadeCampaignSources implements CampaignSources {
   orderSources(context: CallContext, window: InstantWindow) {
     return this.marketing.orderSourcesForReport(context, window);
   }
+
+  shopReferrals(context: CallContext, window: InstantWindow) {
+    return this.marketing.shopReferralFigures(context, window);
+  }
 }

@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -40,7 +41,7 @@ describe.each(['AU', 'ZZ'])('own-product.save-draft in market %s', (code) => {
       }),
     );
 
-  function rig(eligible = true) {
+  function rig(eligible = true, drafting: 'approved' | 'drafting' | 'closed' = 'closed') {
     const calls: unknown[] = [];
     const saveDraft = {
       execute: (_context: CallContext, input: unknown) => {
@@ -51,6 +52,7 @@ describe.each(['AU', 'ZZ'])('own-product.save-draft in market %s', (code) => {
     const useCase = new OwnProductSaveDraft(createUseCaseGate(markets, admitAll), {
       saveDraft,
       eligibility: { isEligible: () => Promise.resolve(eligible) },
+      drafting: draftingAnswers(drafting),
     });
     return { useCase, calls };
   }
@@ -83,6 +85,17 @@ describe.each(['AU', 'ZZ'])('own-product.save-draft in market %s', (code) => {
     });
     expect(calls).toHaveLength(0);
     expect(notEligible.calls).toHaveLength(0);
+  });
+
+  it('saves for a seller that drafts before approval, and for no other seller that may not sell', async () => {
+    const waiting = rig(false, 'drafting');
+    expect((await waiting.useCase.execute(contextOf('seller'), request())).ok).toBe(true);
+    expect(waiting.calls).toHaveLength(1);
+    // `approved` with a may-sell answer of no (a suspended or conflicted file) opens nothing.
+    const other = rig(false, 'approved');
+    expect(await other.useCase.execute(contextOf('seller'), request())).toMatchObject({
+      error: { code: 'seller.not-eligible' },
+    });
   });
 
   it('refuses a malformed product id, variant id and variant list', async () => {

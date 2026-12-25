@@ -49,6 +49,8 @@ export interface GateInput {
   readonly fixedLists: readonly FixedListCount[] | null;
   /** Whether the shared claim-word check reads this language's script and spellings. */
   readonly claimWordsCovered: boolean;
+  /** Whether the claim words of the running release judged every stored text (the worker's key sync). */
+  readonly claimsJudged: boolean;
   /** Null when the pages could not be read: the check is then not done. */
   readonly legalEnglish: LegalEnglish | null;
   /** What the Market's newest lawyer sign-off names; null when there is none. */
@@ -142,7 +144,7 @@ export function evaluateGate(input: GateInput): GateAnswer {
     { id: 'site-text', done: complete(site), progress: site },
     { id: 'buyer-emails', done: complete(emails), progress: emails },
     { id: 'fixed-lists', done: listsDone, progress: everyListCounted ? lists : null },
-    { id: 'claim-words', done: input.claimWordsCovered, progress: null },
+    { id: 'claim-words', done: input.claimWordsCovered && input.claimsJudged, progress: null },
     {
       id: 'legal-pages',
       done: legal.done === legal.total,

@@ -3360,6 +3360,19 @@
     }
   },
   {
+    "action": "languages.translation.taken-back",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": { "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)" },
+    "after": {
+      "author": "enumOf(person|ai)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "status": "enumOf(draft|reviewed|needs-approval|changed|obsolete)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "languages.translations.approved-in-bulk",
     "targetType": "languages.market-language",
     "targetId": "id",
@@ -8106,10 +8119,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|cancels-held|order-credit-stuck|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 22)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|cancels-held|order-credit-stuck|email-code-cap|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 23)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|cancels-held|order-credit-stuck|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 22)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|cancels-held|order-credit-stuck|email-code-cap|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 23)",
       "version": "integer"
     }
   }

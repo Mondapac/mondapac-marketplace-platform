@@ -32,6 +32,9 @@ import { SaveTranslation } from './use-cases/save-translation.use-case';
 import { ReadPageTexts } from './use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from './use-cases/read-reviewed-page-keys.use-case';
 import { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
+import { JUDGE_PAGE_TEXTS, TAKE_BACK_TEXTS } from './claim-rejudge-flow';
+import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
+import type { TranslationRecord } from './ports/translation.repository';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './use-cases/view-translation-coverage.use-case';
 
@@ -182,7 +185,8 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(ok(await sync())).toMatchObject({ outcome: 'up-to-date' });
       manifest = manifestOf(50, { header: { search: 'Look up' } });
       expect(ok(await sync())).toMatchObject({ outcome: 'up-to-date' });
-      expect(store.locks).toBe(before + 2);
+      // Every run takes it for the keys and for the judging of the stored texts.
+      expect(store.locks).toBe(before + 5);
       expect((await store.keys(market)).find((k) => k.key === 'header.search')?.english).toBe(
         'Search',
       );
@@ -219,6 +223,243 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     it('is a job of the system alone', async () => {
       const refused = await new SyncTranslationKeys(gate, deps).execute(admin(), {});
       expect(failure(refused)).toEqual({ code: 'access.denied' });
+    });
+  });
+
+  describe('claim words of the stored texts (judged again after every key sync)', () => {
+    /** A text that went live before the claim words found the claim in it. */
+    const storeLive = (language: string, key: string, text: string, extra = {}) => {
+      const rows = store.rows.get(market.marketId) ?? new Map<string, TranslationRecord>();
+      store.rows.set(market.marketId, rows);
+      rows.set(`${language}\u0000${key}`, {
+        id: id<'Translation'>(0x500 + rows.size),
+        language,
+        key,
+        text,
+        status: 'reviewed',
+        englishFingerprint: manifest.keys.find((entry) => entry.key === key)?.fingerprint ?? '',
+        sensitive: false,
+        version: 1,
+        authorAccountId: ADMIN,
+        ai: null,
+        approvedByAccountId: null,
+        createdAt: T0,
+        updatedAt: T0,
+        ...extra,
+      });
+    };
+    const judgedRelease = async () => (await store.syncState(market)).claimsJudged;
+
+    it('takes a claim back from buyers, with a history row and an audit row', async () => {
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      storeLive('fa', 'assistant.quick-halal', 'گوشت حلال');
+      storeLive('fa', 'footer.copyright', 'حق نشر');
+      ok(await sync());
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'needs-approval',
+        sensitive: true,
+        version: 2,
+        authorAccountId: ADMIN,
+      });
+      expect(ok(await catalogue('fa'))?.messages).toEqual({ 'footer.copyright': 'حق نشر' });
+      expect(ok(await version('fa'))?.version).toBe(1);
+      expect(
+        store.revisions.map(({ key, action, changedBy, version: at }) => [
+          key,
+          action,
+          changedBy,
+          at,
+        ]),
+      ).toEqual([
+        ['assistant.quick-halal', 'rejudge', null, 2],
+        ['header.search', 'rejudge', null, 2],
+      ]);
+      expect(audit.rows).toHaveLength(2);
+      expect(audit.rows[0]).toMatchObject({
+        action: 'languages.translation.taken-back',
+        before: { status: 'reviewed' },
+        after: { language: 'fa', status: 'needs-approval', version: 2, author: 'person' },
+      });
+      // The claim of the English needs its second person; the one it does not make, other words.
+      ok(await approve({ language: 'fa', key: 'assistant.quick-halal', expectedVersion: 2 }));
+      expect(
+        failure(await approve({ language: 'fa', key: 'header.search', expectedVersion: 2 })),
+      ).toMatchObject({ code: 'translations.rejected' });
+      // The next run finds nothing more.
+      ok(await sync());
+      expect(store.revisions.filter((row) => row.action === 'rejudge')).toHaveLength(2);
+    });
+
+    it('makes an approved AI text a draft again, which waits for its reader', async () => {
+      storeLive('fa', 'header.search', 'جستجوی حلال', {
+        authorAccountId: null,
+        ai: { model: 'm', run: 'r', doubts: [], note: null },
+        approvedByAccountId: OTHER,
+      });
+      ok(await sync());
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'draft',
+        approvedByAccountId: null,
+        ai: { model: 'm', doubts: ['new-claim'] },
+      });
+    });
+
+    it('judges the covered languages, also one that is not added now, and no other', async () => {
+      storeLive('ar', 'header.search', 'بحث حلال');
+      storeLive('ru', 'header.search', 'халяль');
+      ok(await sync());
+      expect((await store.find(market, 'ar', 'header.search'))?.status).toBe('needs-approval');
+      expect((await store.find(market, 'ru', 'header.search'))?.status).toBe('reviewed');
+    });
+
+    it('reads a language in pages and takes texts back in several units', async () => {
+      const bulk = Object.fromEntries(
+        Array.from({ length: JUDGE_PAGE_TEXTS + 1 }, (_, n) => [`t${n}`, `Text ${n}`]),
+      );
+      manifest = manifestOf(101, { ...SITE, bulk });
+      for (const key of Object.keys(bulk)) {
+        const claims = Number(key.slice(1)) % 2 === 0;
+        storeLive('fa', `bulk.${key}`, claims ? 'حلال' : 'متن');
+      }
+      ok(await sync());
+      const rows = await store.ofLanguage(market, 'fa');
+      const waiting = rows.filter((row) => row.status === 'needs-approval');
+      expect(waiting).toHaveLength(Math.floor(JUDGE_PAGE_TEXTS / 2) + 1);
+      expect(waiting.length).toBeGreaterThan(TAKE_BACK_TEXTS);
+    });
+
+    it('says for which release it is done, and not when a text could not be judged', async () => {
+      expect(await judgedRelease()).toBe(100);
+      manifest = manifestOf(101, SITE);
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      const update = store.update.bind(store);
+      store.update = () => Promise.resolve(false);
+      await expect(sync()).rejects.toThrow('a text moved under its key');
+      expect(await judgedRelease()).toBe(100);
+      store.update = update;
+      ok(await sync());
+      expect(await judgedRelease()).toBe(101);
+      // A worker of an older release judges nothing.
+      manifest = manifestOf(50, SITE);
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      ok(await sync());
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('reviewed');
+      expect(await judgedRelease()).toBe(101);
+    });
+
+    it('waits for a new run when a node of an older release saves or approves a text', async () => {
+      manifest = manifestOf(101, SITE);
+      ok(await sync());
+      // The running release's own save changes nothing.
+      ok(
+        await save({
+          language: 'fa',
+          key: 'assistant.quick-halal',
+          text: 'حلال',
+          expectedVersion: 0,
+        }),
+      );
+      expect(await judgedRelease()).toBe(101);
+      manifest = manifestOf(100, SITE);
+      ok(await approve({ language: 'fa', key: 'assistant.quick-halal', expectedVersion: 1 }));
+      expect(await judgedRelease()).toBeNull();
+      manifest = manifestOf(101, SITE);
+      ok(await sync());
+      expect(await judgedRelease()).toBe(101);
+      manifest = manifestOf(100, SITE);
+      ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 0 }));
+      expect(await judgedRelease()).toBeNull();
+    });
+
+    it('judges once more when a node of an older release saves during the run', async () => {
+      manifest = manifestOf(101, SITE);
+      const record = store.recordClaimsJudged.bind(store);
+      let tries = 0;
+      store.recordClaimsJudged = async (...args) => {
+        tries += 1;
+        if (tries === 1) {
+          // After the last page was read: the old lists let a claim through.
+          storeLive('fa', 'header.search', 'جستجوی حلال');
+          await store.noteOlderSave(market, 100);
+        }
+        return record(...args);
+      };
+      ok(await sync());
+      expect(tries).toBe(2);
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('needs-approval');
+      expect(await judgedRelease()).toBe(101);
+      // One that goes on saving keeps the gate closed.
+      store.recordClaimsJudged = async (...args) => {
+        await store.noteOlderSave(market, 100);
+        return record(...args);
+      };
+      ok(await sync());
+      expect(await judgedRelease()).toBeNull();
+    });
+
+    it('lets a person write a text that only people translate, also in the words of the draft', async () => {
+      manifest = manifestOf(101, { ...SITE, badge: { name: 'Halal' } });
+      storeLive('fa', 'badge.name', 'حلال', {
+        authorAccountId: null,
+        ai: { model: 'm', run: 'r', doubts: [], note: null },
+        approvedByAccountId: OTHER,
+      });
+      ok(await sync());
+      const own = { language: 'fa', key: 'badge.name', expectedVersion: 2 };
+      expect(failure(await approve(own))).toEqual({ code: 'translations.human-only' });
+      expect(ok(await save({ ...own, text: 'حلال' })).row.status).toBe('needs-approval');
+      expect(failure(await approve({ ...own, expectedVersion: 3 }, admin()))).toEqual({
+        code: 'translations.own-text',
+      });
+    });
+
+    it('notes nothing when a newer release starts between two batches', async () => {
+      const bulk = Object.fromEntries(
+        Array.from({ length: TAKE_BACK_TEXTS + 1 }, (_, n) => [`t${n}`, `Text ${n}`]),
+      );
+      manifest = manifestOf(101, { ...SITE, bulk });
+      for (const key of Object.keys(bulk)) storeLive('fa', `bulk.${key}`, 'حلال');
+      const update = store.update.bind(store);
+      store.update = async (...args) => {
+        await store.startSync(market, 102);
+        return update(...args);
+      };
+      ok(await sync());
+      expect(store.revisions).toHaveLength(TAKE_BACK_TEXTS);
+      expect(await judgedRelease()).toBeNull();
+    });
+
+    it('tries a batch again after a lock timeout, and gives up in the end', async () => {
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      const hold = store.holdKey.bind(store);
+      let failures = 2;
+      store.holdKey = (...args) => {
+        failures -= 1;
+        return failures >= 0
+          ? Promise.reject(new TransactionConflictError('55P03'))
+          : hold(...args);
+      };
+      ok(await sync());
+      expect((await store.find(market, 'fa', 'header.search'))?.status).toBe('needs-approval');
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      failures = 100;
+      await expect(sync()).rejects.toThrow(TransactionConflictError);
+    });
+
+    it('leaves a text alone that somebody saved after the page was read', async () => {
+      storeLive('fa', 'header.search', 'جستجوی حلال');
+      const hold = store.holdKey.bind(store);
+      store.holdKey = async (...args) => {
+        store.holdKey = hold;
+        ok(await save({ language: 'fa', key: 'header.search', text: 'جستجو', expectedVersion: 1 }));
+        return hold(...args);
+      };
+      ok(await sync());
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'reviewed',
+        text: 'جستجو',
+        version: 2,
+      });
     });
   });
 

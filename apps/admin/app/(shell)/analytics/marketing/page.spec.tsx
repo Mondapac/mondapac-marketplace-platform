@@ -100,7 +100,7 @@ describe('the Analytics > Marketing page', () => {
       expect(url.pathname).toBe('/dashboard/admin/kpis');
       expect(url.searchParams.get('period')).toBe('month');
       expect(url.searchParams.get('sections')).toBe(
-        'discount-cost,new-buyers,running-discounts,coupons,campaign-link-sales',
+        'discount-cost,new-buyers,running-discounts,coupons,campaign-link-sales,friend-referrals,shop-referrals',
       );
     },
   );

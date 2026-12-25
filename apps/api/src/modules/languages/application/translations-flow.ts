@@ -1,9 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { areaOf, fingerprintOf, isHumanOnlyText, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
-import { surfaceOfKey } from '../domain/surfaces';
+import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import { allowsKind, allowsLanguage } from '../domain/translator-scope';
 import type { AiDraftMarks } from '../domain/translation-list';
@@ -170,6 +170,24 @@ export interface SaveTarget {
 }
 
 /**
+ * Notes a save or an approval for the readers of a surface. This node judged the text with its own claim
+ * words. When a newer release judges the texts, or has done so (this node is of the release before, or
+ * came back with a rollback), that no longer covers all of them, and the publish gate waits for a new run.
+ */
+export async function noteTextChange(
+  deps: TranslationsDependencies,
+  market: MarketContext,
+  language: string,
+  surface: LanguageSurface,
+  now: Temporal.Instant,
+): Promise<void> {
+  await deps.translations.noteChange(market, language, surface, now, CATALOGUE_BATCH_WINDOW_MS);
+  if (surface === 'site') {
+    await deps.translations.noteOlderSave(market, deps.manifest.current().release);
+  }
+}
+
+/**
  * Writes one text inside the caller's open unit: the version check, the automatic checks (which
  * decide the status), the row with its revision, the audit row and, unless `noteChange` is false,
  * the catalogue change. A refusal writes nothing, so a caller that saves many texts in one unit
@@ -204,6 +222,8 @@ export async function writeText(
     ai === null &&
     existing !== null &&
     isAiDraft(existing) &&
+    // Nobody can approve the draft of a text that only people translate: a person writes it, in any words.
+    !isHumanOnlyText(key) &&
     sameWords(existing.text, request.text)
   ) {
     return err({ code: 'translations.ai-draft' });
@@ -287,13 +307,7 @@ export async function writeText(
     }),
   );
   if (request.noteChange !== false) {
-    await deps.translations.noteChange(
-      context.market,
-      target.language,
-      surfaceOfKey(key.key),
-      now,
-      CATALOGUE_BATCH_WINDOW_MS,
-    );
+    await noteTextChange(deps, context.market, target.language, surfaceOfKey(key.key), now);
   }
   return ok({ row: rowOf(target.language, key, record, adminId) });
 }
@@ -441,13 +455,7 @@ export async function approveTranslation(
         },
       }),
     );
-    await deps.translations.noteChange(
-      context.market,
-      target.language,
-      surfaceOfKey(key.key),
-      now,
-      CATALOGUE_BATCH_WINDOW_MS,
-    );
+    await noteTextChange(deps, context.market, target.language, surfaceOfKey(key.key), now);
     return ok({
       row: rowOf(
         target.language,

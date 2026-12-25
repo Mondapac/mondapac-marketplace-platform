@@ -18,6 +18,7 @@ import { simpleProductType } from '../../domain/product-types/simple';
 import type { StoredRevision } from '../../domain/stored-revision';
 import { FreezeRevision } from '../revisions/freeze-revision.service';
 import { SubmitProduct } from '../revisions/submit-product.service';
+import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import { Product } from '../../domain/product';
@@ -38,6 +39,11 @@ import {
   RecordingReevaluationRequests,
 } from '../../../../../test/support/catalog-tag-fakes';
 import type { OfferAddRefusal, OfferRepository } from '../ports/offer.repository';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  type StudioJobRequest,
+  type UncheckedPhotoQueue,
+} from '../ports/photo-studio.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { TopicBrief } from '../ports/topic.reader';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -46,6 +52,7 @@ import { OwnProductCreate } from './own-product-create.use-case';
 import { OwnProductSubmit, type OwnProductSubmitInput } from './own-product-submit.use-case';
 import type { AllowedProductTypes } from '../ports/allowed-product-types.reader';
 import { ALL_CATEGORIES_IN_SCOPE } from '../../../../../test/support/seller-scope-allow-all';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { fixedFamilyResolver } from '../../../../../test/support/family-resolver';
 
 // `own-product.create` and `own-product.submit` in memory (catalog design 4.2 row 1, 6; slice 6), on both Market
@@ -63,6 +70,7 @@ const FIXTURES = [
   { code: 'ZZ', locales: { default: 'zz', supported: ['zz', 'en'] }, tax: 'STD' },
 ] as const;
 const T0 = Temporal.Instant.from('2026-10-08T00:00:00Z');
+const UNCHECKED_PHOTO = '01990000-0000-7000-8000-00000000d0d0' as Id<'ProductImage'>;
 const HIT = { typeCode: 'type-a', span: { fromToken: 0, toToken: 0 } };
 
 describe.each(FIXTURES)(
@@ -154,6 +162,11 @@ describe.each(FIXTURES)(
         approvalRequired?: boolean;
         noSchema?: boolean;
         eligible?: boolean;
+        /** The drafting contract's answer (ADR-0071); `closed` unless a test opens it. */
+        drafting?: 'approved' | 'drafting' | 'closed';
+        /** How many products the seller holds that are not deleted. */
+        held?: number;
+        maxBeforeApproval?: number;
         allowed?: AllowedProductTypes | null;
         creationOn?: boolean | 'fault';
         reserve?: { code: 'request.throttled'; retryAfterSeconds: number } | null;
@@ -161,6 +174,8 @@ describe.each(FIXTURES)(
         offerRefusal?: OfferAddRefusal;
         /** The seller's Offer on the product (by product id at seed time). */
         offer?: (productId: Id<'Product'>) => OfferState;
+        /** The photo studio with one photo that never had a job: on or off. */
+        studio?: 'on' | 'off';
         offerTags?: OfferTagState[];
         refuse?: string;
         unavailable?: boolean;
@@ -234,6 +249,8 @@ describe.each(FIXTURES)(
       const products: ProductRepository = {
         findManyByIds: () => Promise.resolve([]),
         lockAtVersion: () => Promise.resolve(true),
+        lockSellerProducts: () => Promise.resolve(),
+        countOfSeller: () => Promise.resolve(0),
         nextProductCode: () => Promise.resolve('P00000001'),
         add: () => Promise.resolve(),
         findById: (_m, id) => {
@@ -286,6 +303,7 @@ describe.each(FIXTURES)(
           axisAdded: true,
         }),
         maxVariantsPerProduct: () => 100,
+        maxProductsBeforeApproval: () => options.maxBeforeApproval ?? 0,
         maxVariantAttributes: () => 2,
         units: () => [],
         maxCategoryDepth: () => 4,
@@ -355,12 +373,17 @@ describe.each(FIXTURES)(
         policy,
         handlerFor: (typeCode) => (typeCode === 'simple' ? simpleProductType : undefined),
         revisions: revisionRepo,
+        images: {
+          cleanIdsOf: (_m: MarketContext, _p: Id<'Product'>, imageIds: readonly string[]) =>
+            Promise.resolve(new Set(imageIds)),
+        } as unknown as ProductImageRepository,
         topics: {
           briefsOf: (_m, topicIds) =>
             Promise.resolve((options.topics ?? []).filter((brief) => topicIds.includes(brief.id))),
         },
       });
       const fanOut = new RecordingReevaluationRequests();
+      const studioJobs: StudioJobRequest[] = [];
       const submit = new SubmitProduct({
         unitOfWork,
         products,
@@ -374,6 +397,25 @@ describe.each(FIXTURES)(
         ids,
         offers: NO_OFFERS_ON_PRODUCT,
         requests: fanOut,
+        ...(options.studio === undefined
+          ? {}
+          : {
+              photoStudio: {
+                photosWithoutJob: (_m, _p, imageIds) =>
+                  Promise.resolve([UNCHECKED_PHOTO].filter((id) => imageIds.includes(id))),
+                currentSettings: () =>
+                  Promise.resolve({
+                    ...DEFAULT_STUDIO_SETTINGS,
+                    version: 7,
+                    enabled: options.studio === 'on',
+                  }),
+                enqueue: (_m, job) => {
+                  if (openUnits === 0) throw new Error('queued outside the submit unit');
+                  studioJobs.push(job);
+                  return Promise.resolve(true);
+                },
+              } satisfies UncheckedPhotoQueue,
+            }),
         ...(options.activityScope === 'unwired'
           ? {}
           : {
@@ -432,9 +474,15 @@ describe.each(FIXTURES)(
         },
       );
       const added: Product[] = [];
+      const locks: string[] = [];
       const createProducts: ProductRepository = {
         ...products,
         lockAtVersion: () => Promise.resolve(true),
+        lockSellerProducts: (_m, sellerId) => {
+          locks.push(sellerId);
+          return Promise.resolve();
+        },
+        countOfSeller: () => Promise.resolve(options.held ?? 0),
         nextProductCode: () => Promise.resolve('P00000007'),
         add: (_m, product) => {
           added.push(product);
@@ -462,6 +510,7 @@ describe.each(FIXTURES)(
         check,
         attributes,
         eligibility,
+        drafting: draftingAnswers(options.drafting ?? 'closed'),
         allowedTypes,
         save: { reserveSaves: () => Promise.resolve(options.reserve ?? null) },
         policy,
@@ -494,6 +543,7 @@ describe.each(FIXTURES)(
         useCase,
         create,
         added,
+        locks,
         addedOffers,
         stored,
         copies,
@@ -501,6 +551,7 @@ describe.each(FIXTURES)(
         matched,
         events,
         seed,
+        studioJobs,
         evaluator,
         savedOffers,
         ownOffer: () => ownOffer,
@@ -578,6 +629,31 @@ describe.each(FIXTURES)(
       expect(submitted.ok).toBe(true);
       expect(outside.revisions.size + down.revisions.size).toBe(0);
     });
+
+    // ADR-0071 decision 2: a photo uploaded before the approval was never checked by the studio.
+    it.each([
+      ['on', 1],
+      ['off', 0],
+    ] as const)(
+      'queues the unchecked photos of a submit while the studio is %s',
+      async (studio, jobs) => {
+        const r = rig(undefined, { studio });
+        const product = newProduct();
+        r.seed(product, draft({ imageIds: [UNCHECKED_PHOTO] }));
+        expect(
+          await r.useCase.execute(contextOf('seller'), request(product.state.id)),
+        ).toMatchObject({ ok: true });
+        expect(r.studioJobs).toHaveLength(jobs);
+        for (const job of r.studioJobs) {
+          expect(job).toMatchObject({
+            imageId: UNCHECKED_PHOTO,
+            productId: product.state.id,
+            settingsVersion: 7,
+            priority: 0,
+          });
+        }
+      },
+    );
 
     it('refuses a seller submit built without the activity scope, failing closed', async () => {
       const unwired = rig(undefined, { activityScope: 'unwired' });
@@ -1093,6 +1169,32 @@ describe.each(FIXTURES)(
           error: { code: 'request.throttled', retryAfterSeconds: 9 },
         });
         expect(throttled.r.added).toHaveLength(0);
+      });
+
+      it('lets a seller that drafts before approval create up to the cap (ADR-0071)', async () => {
+        const call = async (options: Parameters<typeof rig>[1]) => {
+          const r = rig(undefined, { eligible: false, ...options });
+          const result = await r.create.execute(contextOf('seller'), FORM);
+          return { code: result.ok ? 'created' : result.error, locks: r.locks, added: r.added };
+        };
+        const last = await call({ drafting: 'drafting', maxBeforeApproval: 2, held: 1 });
+        expect(last).toMatchObject({ code: 'created', locks: [SELLER] });
+        const full = await call({ drafting: 'drafting', maxBeforeApproval: 2, held: 2 });
+        expect(full.code).toEqual({ code: 'product.before-approval-limit', max: 2 });
+        expect(full.added).toHaveLength(0);
+        // A Market that sets no number allows none.
+        expect((await call({ drafting: 'drafting' })).code).toEqual({
+          code: 'product.before-approval-limit',
+          max: 0,
+        });
+        for (const drafting of ['closed', 'approved'] as const) {
+          const closed = await call({ drafting, maxBeforeApproval: 2 });
+          expect(closed.code).toEqual({ code: 'seller.not-eligible' });
+          expect(closed.added).toHaveLength(0);
+        }
+        // A seller who may sell is never counted.
+        const approved = await call({ eligible: true, held: 500, maxBeforeApproval: 2 });
+        expect(approved).toMatchObject({ code: 'created', locks: [] });
       });
 
       it('refuses an admin and a customer, and a body that is not an object with a type', async () => {

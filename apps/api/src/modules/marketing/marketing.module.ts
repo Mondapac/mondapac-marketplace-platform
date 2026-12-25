@@ -118,6 +118,7 @@ import { ViewOwnReferralProgress } from './application/use-cases/view-own-referr
 import { ViewOwnReferralProgram } from './application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferrals } from './application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from './application/use-cases/view-referral-terms.use-case';
+import { ViewShopReferralFigures } from './application/use-cases/view-shop-referral-figures.use-case';
 import { ViewSellerReferral } from './application/use-cases/view-seller-referral.use-case';
 import { CheckSellerReferrals } from './application/use-cases/check-seller-referrals.use-case';
 import type { SellerReferralDependencies } from './application/seller-referral-dependencies';
@@ -378,12 +379,19 @@ function sourceUseCaseProvider<U>(
     },
     {
       provide: MARKETING_REPORT_FACADE,
-      inject: [ViewCampaignForReport, ViewOrderSourcesForReport, CountShopReferralsToReview],
+      inject: [
+        ViewCampaignForReport,
+        ViewOrderSourcesForReport,
+        CountShopReferralsToReview,
+        ViewShopReferralFigures,
+      ],
       useFactory: (
         view: ViewCampaignForReport,
         orderSources: ViewOrderSourcesForReport,
         heldReferrals: CountShopReferralsToReview,
-      ) => new MarketingReportFacadeImplementation(view, orderSources, heldReferrals),
+        shopReferrals: ViewShopReferralFigures,
+      ) =>
+        new MarketingReportFacadeImplementation(view, orderSources, heldReferrals, shopReferrals),
     },
     {
       provide: CheckCampaignBudgets,
@@ -453,6 +461,7 @@ function sourceUseCaseProvider<U>(
     referralUseCaseProvider(ListShopReferrals),
     referralUseCaseProvider(CountShopReferrals),
     referralUseCaseProvider(CountShopReferralsToReview),
+    referralUseCaseProvider(ViewShopReferralFigures),
     referralUseCaseProvider(ExportShopReferrals),
     referralUseCaseProvider(PublishReferralTerms),
     referralUseCaseProvider(ViewSellerReferral),

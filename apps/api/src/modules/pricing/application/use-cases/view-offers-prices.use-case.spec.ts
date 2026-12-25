@@ -17,6 +17,7 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from '../../../../../test/support/pricing-fakes';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -55,6 +56,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-offers-prices in market %s', 
     const series = new InMemoryPriceSeries();
     const offers = new FakeOfferSellUnits();
     const write = new SetRegularPrice(gate, {
+      drafting: draftingAnswers(),
       unitOfWork,
       series,
       throttles: new InMemoryRefusalThrottles(),
@@ -67,7 +69,14 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-offers-prices in market %s', 
       ids,
     });
     const many = new ViewOffersPrices(gate, { unitOfWork, series, offers, policies, clock });
-    const one = new ViewOfferPrices(gate, { unitOfWork, series, offers, policies, clock });
+    const one = new ViewOfferPrices(gate, {
+      drafting: draftingAnswers(),
+      unitOfWork,
+      series,
+      offers,
+      policies,
+      clock,
+    });
     const contextOf = (seller: Id<'Seller'>): CallContext =>
       testCallContext(
         market,
