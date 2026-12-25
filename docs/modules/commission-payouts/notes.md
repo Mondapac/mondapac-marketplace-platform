@@ -311,6 +311,10 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
   touch Mondapac's net revenue or the readiness check.
 - **A refund does not reverse the tax yet**: `recordRefund` writes what it wrote. PR 3.4 writes the row and
   its reversal together.
+- **Left for PR 3.4:** `ORIGINAL_OF` in `recordRefund` (the cap of a reversal) needs the new pair; amount =
+  base × rate and "a tax row stands beside its commission" are the domain's to keep, the database checks
+  neither; the seller dashboard's help on net earnings should name the tax; the growth figures of
+  reporting's ledger tables double their commission part.
 - **Release:** migrations, then every API and worker node, then both panels. All of them run this version
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.

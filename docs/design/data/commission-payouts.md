@@ -307,7 +307,9 @@ Two kinds of `ledger_entries` the readers know and nothing writes yet. No new co
 
 The five CHECKs that name the kinds changed together, with the kind, base and amounts CHECKs of
 `reporting.ledger_entries` and `reporting.daily_ledger`: `NOT VALID` in the first migration, validated in the
-second. The down refuses while a row of either kind exists.
+second. The down refuses while a row of either kind exists. `standard_rate_bps`, `saved_amount` and
+`reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
+the rate nor the row to its commission: the writer (PR 3.4) must.
 
 ## 4. What is never stored
 

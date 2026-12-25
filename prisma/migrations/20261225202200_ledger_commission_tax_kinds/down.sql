@@ -1,7 +1,12 @@
 -- Reverses the commission tax kinds: the checks as 20261117150001, 20261025190000 and 20261123120000
 -- wrote them. A row of either kind would break them, so the down refuses while one exists.
+-- One transaction under a lock, so no row slips in between the check and the drop.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
+
+BEGIN;
+LOCK TABLE "commission_payouts"."ledger_entries", "reporting"."ledger_entries",
+  "reporting"."daily_ledger" IN ACCESS EXCLUSIVE MODE;
 
 DO $$
 BEGIN
@@ -11,7 +16,7 @@ BEGIN
                 WHERE "kind" IN ('commission-tax', 'refund-commission-tax'))
      OR EXISTS (SELECT 1 FROM "reporting"."daily_ledger"
                 WHERE "kind" IN ('commission-tax', 'refund-commission-tax')) THEN
-    RAISE EXCEPTION 'ledger_entries: commission-tax rows exist';
+    RAISE EXCEPTION 'commission-tax or refund-commission-tax rows exist in commission_payouts.ledger_entries, reporting.ledger_entries or reporting.daily_ledger';
   END IF;
 END $$;
 
@@ -60,3 +65,5 @@ ALTER TABLE "reporting"."daily_ledger"
   ADD CONSTRAINT "daily_ledger_amounts_check" CHECK (
     "amount" >= 0 AND "base_amount" >= 0
     AND ("kind" IN ('commission', 'refund-commission') OR "base_amount" = 0));
+
+COMMIT;

@@ -351,8 +351,8 @@ describe('Ledger list: page numbers', () => {
     await firstRow();
     const table = screen.getByRole('table');
     for (const header of [
-      'Commission rate',
-      'Amount before GST',
+      'Rate',
+      'Rate applies to',
       'Taken off by a reward',
       'Refund or dispute',
       'Order line',
@@ -875,7 +875,7 @@ describe('Ledger list: columns and Markets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
     const panel = await screen.findByRole('dialog', { name: 'Columns' });
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Occurred on' }));
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Commission rate' }));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Rate' }));
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(within(table).queryByRole('columnheader', { name: 'Occurred on' })).toBeNull(),

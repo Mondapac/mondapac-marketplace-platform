@@ -5,6 +5,9 @@
 -- The checks that name the kinds change together in both schemas. Every row that passed the old
 -- checks passes the new ones, so they are added NOT VALID here and validated by the next migration:
 -- the lock is held only for the catalogue change. No new column, index or grant.
+-- Prisma commits each ALTER by itself: keep it so (no BEGIN). One transaction over the three tables
+-- would hold the seller ledger while it waits for reporting. After a lock time-out the file can run
+-- again as it is.
 -- Safety: a blocked statement fails instead of queueing.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

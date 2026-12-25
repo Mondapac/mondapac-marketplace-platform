@@ -456,6 +456,44 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
     expect(await earnings()).toEqual({ ...before, commissionTax: 120n, netEarnings: 6680n });
   });
 
+  it("holds reporting's own checks on the commission tax kinds", async () => {
+    const refusedBy = (promise: Promise<unknown>) =>
+      promise.then(
+        () => 'allowed',
+        (error: { constraint?: string }) => error.constraint,
+      );
+    const fact = (kind: string, amount: number, base: number | null) =>
+      refusedBy(
+        owner.query(
+          `INSERT INTO reporting.ledger_entries (market_id, tenant_id, entry_id, seller_order_id,
+             seller_id, kind, currency, amount, base_amount, occurred_at, market_day, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), '2031-01-20', now())`,
+          [market.marketId, market.tenantId, idOf(), idOf(), idOf(), kind, currency, amount, base],
+        ),
+      );
+    const day = (kind: string, amount: number, base: number) =>
+      refusedBy(
+        owner.query(
+          `INSERT INTO reporting.daily_ledger (market_id, tenant_id, market_day, seller_id, currency,
+             kind, entries, seller_orders, amount, base_amount, refreshed_at)
+           VALUES ($1, $2, '2031-01-20', $3, $4, $5, 1, 1, $6, $7, now())`,
+          [market.marketId, market.tenantId, idOf(), currency, kind, amount, base],
+        ),
+      );
+    for (const kind of ['commission-tax', 'refund-commission-tax']) {
+      expect(await fact(kind, 15, 150)).toBe('allowed');
+      expect(await fact(kind, 0, 0)).toBe('allowed');
+      expect(await fact(kind, 15, null)).toBe('ledger_entries_base_check');
+      expect(await fact(kind, 151, 150)).toBe('ledger_entries_base_check');
+      expect(await day(kind, 15, 150)).toBe('allowed');
+      expect(await day(kind, 15, -1)).toBe('daily_ledger_amounts_check');
+    }
+    expect(await fact('cashback-seller', 15, 150)).toBe('ledger_entries_base_check');
+    expect(await fact('sale', 15, null)).toMatch(/^ledger_entries_(kind|base)_check$/);
+    expect(await day('cashback-seller', 15, 150)).toBe('daily_ledger_amounts_check');
+    expect(await day('sale', 15, 0)).toBe('daily_ledger_kind_check');
+  });
+
   it('pages recorded rows by entry id, the reportable kinds only', async () => {
     const sellerId = idOf<'Seller'>();
     const recordedAt = Temporal.Instant.from(`2031-01-0${code === 'AU' ? 1 : 2}T00:00:00Z`);

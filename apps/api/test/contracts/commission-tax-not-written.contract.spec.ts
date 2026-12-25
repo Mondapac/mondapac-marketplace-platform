@@ -37,6 +37,11 @@ function filesOf(dir: string, extensions: readonly string[]): { file: string; te
 }
 const api = filesOf('apps/api/src', ['.ts']);
 const scripts = filesOf('scripts', ['.ts', '.mts', '.js', '.mjs', '.cjs', '.sql', '.sh', '.json']);
+const packages = filesOf('packages', ['.ts', '.tsx', '.mjs']);
+const migrations = filesOf('prisma/migrations', ['.sql']).filter(
+  ({ file }) => !file.endsWith('/down.sql'),
+);
+const INFRASTRUCTURE = 'apps/api/src/modules/commission-payouts/infrastructure';
 const naming = (files: typeof api, pattern: RegExp) =>
   files
     .filter(({ text }) => pattern.test(text))
@@ -88,18 +93,51 @@ describe('nothing writes the tax on the commission yet', () => {
   );
 
   it('has one place that inserts ledger rows, and it is the guarded one', () => {
-    const store =
-      'apps/api/src/modules/commission-payouts/infrastructure/prisma-ledger.repository.ts';
-    // Every way the Prisma client writes; the reads (find, group, count) are not on the list.
-    expect(
-      naming(api, /commissionPayoutsLedgerEntry\s*\.\s*(create|update|upsert|delete)\w*/),
-    ).toEqual([store]);
+    const store = `${INFRASTRUCTURE}/prisma-ledger.repository.ts`;
+    // Every file that holds the table's Prisma client. A new one is looked at by a reviewer.
+    const holders = [...api, ...packages].filter(({ text }) =>
+      /commissionPayoutsLedgerEntry/i.test(text),
+    );
+    expect(holders.map(({ file }) => file).sort()).toEqual([
+      `${INFRASTRUCTURE}/prisma-admin-dispute-list.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
+      `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
+      store,
+      `${INFRASTRUCTURE}/prisma-released-sales.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-seller-page-list.reader.ts`,
+    ]);
+    // Their write calls, each on a table named in the call: an alias of the client would show here
+    // under its own name.
+    const written = holders.flatMap(({ file, text }) =>
+      [...text.matchAll(/(\w+|\)|\])\s*\.\s*(create|update|upsert|delete)\w*\s*\(/g)].map(
+        (call) => ({
+          file,
+          table: call[1] ?? '',
+        }),
+      ),
+    );
+    expect(written.filter(({ table }) => table === 'commissionPayoutsLedgerEntry')).toEqual([
+      { file: store, table: 'commissionPayoutsLedgerEntry' },
+    ]);
+    expect(written.filter(({ table }) => !table.startsWith('commissionPayouts'))).toEqual([]);
+    const text = holders.find(({ file }) => file === store)?.text ?? '';
+    expect(text).toMatch(
+      /assertWritable\(entries\);\s+const created = await this\.prisma\.tx\(market\)\.commissionPayoutsLedgerEntry\.createMany\(/,
+    );
+  });
+
+  it('has no SQL that writes a ledger table, with or without its schema', () => {
     const writes =
-      /(insert\s+into|copy|update|merge\s+into)\s+("?commission_payouts"?\s*\.\s*)"?ledger_entries/i;
-    expect(naming([...api, ...scripts], writes)).toEqual([]);
-    const text = api.find(({ file }) => file === store)?.text ?? '';
-    expect(text.match(/\.\s*createMany\(/g)).toHaveLength(2); // the ledger and platform-borne refunds
-    expect(text).toMatch(/assertWritable\(entries\);\s+const created = await/);
+      /\b(insert\s+into|copy|update|merge\s+into)\s+(only\s+)?["'`]?(\S*\.)?["'`]?ledger_entries\b/i;
+    for (const sample of [
+      'INSERT INTO ledger_entries (id)',
+      'insert into "commission_payouts"."ledger_entries"',
+      'INSERT INTO ${schema}.ledger_entries',
+      'UPDATE commission_payouts.ledger_entries SET',
+    ]) {
+      expect(sample).toMatch(writes);
+    }
+    expect(naming([...api, ...packages, ...scripts, ...migrations], writes)).toEqual([]);
   });
 
   it('is named only by the readers', () => {
@@ -111,6 +149,14 @@ describe('nothing writes the tax on the commission yet', () => {
       'apps/api/src/modules/commission-payouts/presentation/commission-payouts.dto.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
     ]);
-    expect(naming(scripts, /commission-tax/)).toEqual([]);
+    expect(naming([...packages, ...scripts], /commission-tax/)).toEqual([]);
+    // The CHECKs that let the readers' tests insert a row, and nothing else.
+    expect(naming(migrations, /commission-tax/)).toEqual([
+      expect.stringMatching(/_ledger_commission_tax_kinds\/migration\.sql$/),
+    ]);
+    // Nobody takes the kinds from the list instead of naming them.
+    expect(naming([...api, ...packages, ...scripts], /READ_ONLY_KINDS/)).toEqual([
+      'apps/api/src/modules/commission-payouts/domain/ledger.ts',
+    ]);
   });
 });

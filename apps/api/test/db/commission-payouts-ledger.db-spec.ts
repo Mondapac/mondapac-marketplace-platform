@@ -535,6 +535,29 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
       expect(await insert(kind, { source: right, amount: -1 })).toBe(CHECK);
       expect(await insert(kind, { source: right, amount: 0 })).toBe('allowed');
     }
+    // Neither a saving nor a reward is ever on a tax row.
+    for (const [columns, constraint] of [
+      ['standard_rate_bps, saved_amount', 'ledger_entries_exclusive_saving_check'],
+      ['reward_amount', 'ledger_entries_reward_check'],
+    ] as const) {
+      const extra = columns.split(', ').map(() => '1000');
+      await expect(
+        sql.query(
+          `INSERT INTO commission_payouts.ledger_entries (id, market_id, tenant_id, seller_id, order_id, seller_order_id, order_line_id, kind, amount, currency, rate_bps, base_amount, occurred_at, recorded_at, ${columns})
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'commission-tax', 1, $8, 1000, 100000, now(), now(), ${extra.join(', ')})`,
+          [
+            ids.next(),
+            market.marketId,
+            market.tenantId,
+            ids.next(),
+            ids.next(),
+            ids.next(),
+            ids.next(),
+            currency,
+          ],
+        ),
+      ).rejects.toMatchObject({ code: CHECK, constraint });
+    }
     // The commission's own limit did not move.
     expect(await insert('commission', { rate: 3001 })).toBe(CHECK);
     expect(await insert('commission', { rate: 3000 })).toBe('allowed');
