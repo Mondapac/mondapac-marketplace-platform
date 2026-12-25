@@ -318,6 +318,20 @@ describe('Back to checklist', () => {
 });
 
 describe('SetupHub', () => {
+  it('asks nothing of a seller whose application waits, though it was sent without an activity', () => {
+    render(
+      wrap(
+        <SetupHub
+          file={{ ...emptyFile, status: 'awaiting-review', missing: ['activity'] }}
+          csrfToken="t"
+        />,
+      ),
+    );
+    // Account created, Email confirmed, the five steps, and Review and submit.
+    expect(screen.getAllByText('Done')).toHaveLength(8);
+    expect(screen.queryByText('To do')).toBeNull();
+  });
+
   it('says the seller is outside the service area and marks the address step', () => {
     render(
       wrap(

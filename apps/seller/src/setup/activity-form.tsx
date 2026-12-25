@@ -11,17 +11,17 @@ export { activityName };
 import { ButtonLink } from './button-link.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { nextHref, SETUP_ROOT } from './steps.ts';
-import { MAX_EXTRA_ACTIVITIES, type ActivityChoice, type MyFile } from './types.ts';
+import { MAX_EXTRA_ACTIVITIES, type ActivityChoice } from './types.ts';
 import { useStepSave } from './use-step-save.ts';
-import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
 /**
  * S2b: the seller asks for one main business activity and up to nine more (BUG-012 step 2). The main
  * one is needed to submit the application. It is a request: approving the application applies it, and
- * the reviewer may set another, so nothing here changes the seller's own scope. Both pickers search the list in the browser (the Market holds a short list).
+ * the reviewer may set another, so nothing here changes the seller's own scope. A save never
+ * withdraws a waiting application, so unlike the other steps it does not ask first. Both pickers
+ * search the list in the browser (the Market holds a short list).
  */
 export function ActivityForm({
-  file,
   csrfToken,
   choices,
   locale,
@@ -29,7 +29,6 @@ export function ActivityForm({
   initialMain,
   initialExtras,
 }: {
-  readonly file: MyFile;
   readonly csrfToken: string;
   readonly choices: readonly ActivityChoice[];
   readonly locale: string;
@@ -42,11 +41,9 @@ export function ActivityForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [main, setMain] = useState<string | null>(initialMain);
   const [extras, setExtras] = useState<readonly string[]>(initialExtras);
-  const [initial] = useState(JSON.stringify([initialMain, initialExtras]));
   const { pending, problem, save, focusKeys } = useStepSave(csrfToken);
   // Set by a save without a main activity; a new object each time, so the field takes the focus again.
   const [unchosen, setUnchosen] = useState<Readonly<Record<string, string>>>({});
-  const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
   useFocusFirstInvalid(formRef, unchosen);
 
@@ -90,8 +87,7 @@ export function ActivityForm({
       else setUnchosen({ mainActivityId: 'sellers.activity.main.required' });
       return;
     }
-    const changed = JSON.stringify([main, extras]) !== initial;
-    void guard.run(changed, persist);
+    void persist();
   }
 
   async function persist() {
@@ -113,8 +109,6 @@ export function ActivityForm({
       noValidate
       className="flex flex-col gap-5"
     >
-      {guard.banner}
-      {guard.dialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card title={t('sellers.activity.title')}>
         <p className="text-sm text-fg-muted">

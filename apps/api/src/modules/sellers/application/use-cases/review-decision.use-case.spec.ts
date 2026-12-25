@@ -459,6 +459,19 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         expect(decider.calls).toHaveLength(0);
       });
 
+      it('approves on a retry of the same request after identity refused', async () => {
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        decider.script.push('seller-access.owner-unverified');
+        expect(await approveWith(body)).toEqual({
+          ok: false,
+          error: { code: 'seller-access.owner-unverified' },
+        });
+        expect(await approveWith(body)).toMatchObject({ ok: true });
+        // Assigned by the first attempt, once.
+        expect(activities.changes).toHaveLength(1);
+        expect(audit.rows).toHaveLength(1);
+      });
+
       it('assigns no activity that is not active any more', async () => {
         checklists.lists.set(EXTRA, list(false));
         expect(

@@ -7,6 +7,7 @@ import { SELLERS_SELLER_FILE_REVIEW } from '../../contracts/permissions';
 import type { ChecklistTick } from '../../domain/review-check';
 import {
   allActivityIds,
+  sameAssignment,
   type StoredActivityAssignment,
 } from '../../domain/seller-business-activities';
 import type { AccessUnavailable } from '../draft/draft-support';
@@ -48,6 +49,11 @@ export interface ReviewChecklistView {
    * (`requested`, which an approval that names it assigns), else `none`.
    */
   readonly source: 'assigned' | 'requested' | 'none';
+  /**
+   * The seller carries a set and asked for another one: an approval keeps the carried set, so the
+   * reviewer must see it first.
+   */
+  readonly requestDiffers: boolean;
   readonly activities: readonly ReviewChecklistActivityView[];
   /** How many items an approval must name (every item of every activity). */
   readonly required: number;
@@ -141,6 +147,7 @@ export class ReviewChecklistRead extends UseCase<
       {
         set: StoredActivityAssignment | null;
         source: 'assigned' | 'requested';
+        requestDiffers: boolean;
         ticks: readonly ChecklistTick[];
       },
       FileNotFound
@@ -152,21 +159,25 @@ export class ReviewChecklistRead extends UseCase<
         }
         const carried = (await businessActivities.find(market, [sellerId])).get(sellerId) ?? null;
         const assigned = carried !== null && carried.mainActivityId !== null;
+        const asked = await activityRequests.find(market, sellerId);
         const ticks =
           revisionId === null
             ? []
             : await reviewChecks.findChecklistTicks(market, sellerId, revisionId);
         return ok({
-          set: assigned ? carried : await activityRequests.find(market, sellerId),
+          set: assigned ? carried : asked,
           source: assigned ? 'assigned' : 'requested',
+          requestDiffers: assigned && asked !== null && !sameAssignment(asked, carried),
           ticks,
         });
       },
       { readOnly: true },
     );
     if (!side.ok) return side;
-    const { set, source, ticks } = side.value;
-    if (set === null) return ok({ source: 'none', activities: [], required: 0 });
+    const { set, source, requestDiffers, ticks } = side.value;
+    if (set === null) {
+      return ok({ source: 'none', requestDiffers: false, activities: [], required: 0 });
+    }
     const activityIds = allActivityIds(set);
     const lists = await this.deps.activityChecklists.checklistsOf(context, activityIds);
     if (!lists.ok) return err({ code: 'access.unavailable' });
@@ -194,6 +205,7 @@ export class ReviewChecklistRead extends UseCase<
     });
     return ok({
       source,
+      requestDiffers,
       activities,
       required: activities.reduce((sum, activity) => sum + activity.items.length, 0),
     });

@@ -101,6 +101,12 @@ describe('SellerActivitiesCard', () => {
       expect(call).not.toHaveBeenCalled();
     });
 
+    it('promises nothing at approval when the seller already carries another set', () => {
+      mount(seller({ mainActivityId: A1, extraActivityIds: [], requested: asked(A2) }));
+      expect(screen.getByText(/takes effect only when you use it here/)).toBeTruthy();
+      expect(screen.queryByText(/takes effect when you approve/)).toBeNull();
+    });
+
     it('hides the request once the seller carries exactly that set', () => {
       mount(seller({ mainActivityId: A1, extraActivityIds: [A2], requested: asked(A1, [A2]) }));
       expect(screen.queryByText('Asked for by the seller')).toBeNull();

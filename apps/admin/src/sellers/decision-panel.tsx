@@ -21,6 +21,8 @@ const OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
 interface ChecklistBody {
   /** Whose activities: the set the seller carries, or, when it carries none, the one it asked for. */
   readonly source?: 'assigned' | 'requested' | 'none';
+  /** The seller carries a set and asked for another one since; an approval keeps the carried one. */
+  readonly requestDiffers?: boolean;
   readonly activities: readonly {
     readonly activityId: string;
     readonly code: string | null;
@@ -36,6 +38,7 @@ type Checklist =
   | { readonly state: 'failed' }
   | {
       readonly state: 'ready';
+      readonly requestDiffers: boolean;
       readonly source: 'assigned' | 'requested' | 'none';
       readonly groups: readonly TickGroup[];
     };
@@ -114,6 +117,7 @@ export function DecisionPanel({
       setChecklist({
         state: 'ready',
         source: result.body.source ?? (result.body.activities.length === 0 ? 'none' : 'assigned'),
+        requestDiffers: result.body.requestDiffers === true,
         groups: result.body.activities.map((activity) => ({
           key: activity.activityId,
           title: activity.name ?? activity.code ?? t('sellers.decision.checklist.gone'),
@@ -137,6 +141,7 @@ export function DecisionPanel({
       : checklist.source === 'requested' && !checklist.groups.every((group) => group.active)
         ? 'inactive'
         : checklist.source;
+  const requestDiffers = checklist.state === 'ready' && checklist.requestDiffers;
   const noActivity = activitiesLine === 'none' || activitiesLine === 'inactive';
   const activityNames =
     checklist.state !== 'ready'
@@ -194,7 +199,10 @@ export function DecisionPanel({
     // Phase 5: point at the items left, or read a checklist that changed meanwhile again.
     if (result.failure.code === 'review.checklist-incomplete') {
       setMissing(new Set(result.failure.details?.missing ?? []));
-    } else if (result.failure.code === 'review.checklist-changed') {
+    } else if (
+      result.failure.code === 'review.checklist-changed' ||
+      result.failure.code === 'review.activity-required'
+    ) {
       setTicked(new Set());
       setChecklistRead((value) => value + 1);
     }
@@ -304,6 +312,17 @@ export function DecisionPanel({
               {t(`sellers.decision.activities.${activitiesLine}`, { names: activityNames })}
             </p>
           )}
+          {requestDiffers ? (
+            <Banner tone="attention">
+              {t('sellers.decision.activities.differs')}{' '}
+              <Link
+                href={`/sellers/${sellerId}?tab=selling`}
+                className="font-medium text-link underline-offset-2 hover:underline"
+              >
+                {t('sellers.decision.activities.open')}
+              </Link>
+            </Banner>
+          ) : null}
           {step === 'confirm-approve' ? (
             <div className="flex flex-col gap-3">
               <p>{t('sellers.decision.approve-confirm')}</p>

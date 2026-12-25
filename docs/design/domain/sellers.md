@@ -871,8 +871,8 @@ has the measured pace of identity's slices.
 - `activity` is a draft part after `phone`: `missing` names it, a submission without it answers `file.incomplete`, and the progress steps are six. It is present when the seller has a row in `seller_activity_requests`. After an approved revision it is never missing (a change is then a change request).
 - `PUT /sellers/my-file/activities` records the first choice on the file (version and `draft_complete` under the file's compare-and-set) and then stores the request, in one unit.
 - `POST …/review/approve` takes `requestedActivities` `{mainActivityId, extraActivityIds}`: what the reviewer read of the seller's request. For a seller that carries none, unit 1 assigns exactly that set, with its history row and audit entry in the reviewer's name. A set other than the current request, or a seller that carries one by now, is `review.checklist-changed`; an activity that is not active, or no set at all, is `review.activity-required`. No extra two-step code: the reviewer accepts what the seller chose. Another set still goes through `PUT …/business-activities` and its code.
-- When `identity` refuses after unit 1, the assigned activities stay (as the ticks do) for the next attempt. They open nothing while the seller is not approved.
-- `GET …/review/checklist` answers `source`: `assigned`, `requested` or `none`.
+- When `identity` refuses after unit 1, the assigned activities stay (as the ticks do), and the same request sent again is accepted. They open nothing while the seller is not approved.
+- `GET …/review/checklist` answers `source`: `assigned`, `requested` or `none`, and `requestDiffers`: the seller carries a set and asked for another one since. An approval keeps the carried set, so the Approval card says so first.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
 | Need | Standard library? | Recommendation |

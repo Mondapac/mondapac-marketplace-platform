@@ -501,8 +501,9 @@ interface ChecklistBasis {
  * Reads the seller's activities (a read-only unit) and their review checklists (catalog, its own
  * unit), and judges the ticked items against them ({@link checklistGuard}). For a seller that
  * carries none they are the `requested` ones the reviewer named; each must be active, as in an
- * admin change. A reviewer who named requested ones while the seller carries a set read a stale
- * page. With neither it passes here: unit 1 refuses it (`review.activity-required`). Catalog
+ * admin change. A seller that carries exactly the named ones needs nothing assigned (the retry of
+ * an approval `identity` refused); one that carries another set means a stale page. With neither
+ * it passes here: unit 1 refuses it (`review.activity-required`). Catalog
  * unavailable refuses the approval (fail closed).
  */
 async function checklistBasis(
@@ -524,14 +525,16 @@ async function checklistBasis(
   } catch (error) {
     return unavailable(context, 'checklist-activities-failed', error);
   }
-  if (requested !== null && assignment.mainActivityId !== null) {
+  const assigned = assignment.mainActivityId !== null;
+  if (requested !== null && assigned && !sameAssignment(requested, assignment)) {
     return err({ code: 'review.checklist-changed' });
   }
-  const activityIds = allActivityIds(requested ?? assignment);
+  const apply = assigned ? null : requested;
+  const activityIds = allActivityIds(apply ?? assignment);
   if (activityIds.length === 0) return ok({ assignment, apply: null, itemIds: [] });
   const lists = await deps.activityChecklists.checklistsOf(context, activityIds);
   if (!lists.ok) return err({ code: 'access.unavailable' });
-  if (requested !== null && !activityIds.every((id) => lists.value.get(id)?.active === true)) {
+  if (apply !== null && !activityIds.every((id) => lists.value.get(id)?.active === true)) {
     return err({ code: 'review.activity-required' });
   }
   const required = activityIds.flatMap(
@@ -539,7 +542,7 @@ async function checklistBasis(
   );
   const judged = checklistGuard(required, given);
   if (!judged.ok) return judged;
-  return ok({ assignment, apply: requested, itemIds: required });
+  return ok({ assignment, apply, itemIds: required });
 }
 
 function refusalOf(code: string, rule: string | undefined): ReviewDecisionFailure {

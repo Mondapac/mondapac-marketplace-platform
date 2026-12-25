@@ -195,6 +195,12 @@ export class ReviewChecklistBody {
       'the activities before approving.',
   })
   source!: 'assigned' | 'requested' | 'none';
+  @ApiProperty({
+    description:
+      'True when source is assigned and the seller asked for another set: an approval keeps the ' +
+      'assigned one.',
+  })
+  requestDiffers!: boolean;
   @ApiProperty({ type: [ReviewChecklistActivityBody], description: 'Main activity first.' })
   activities!: ReviewChecklistActivityBody[];
   @ApiProperty({ description: 'How many items an approval must name.' }) required!: number;

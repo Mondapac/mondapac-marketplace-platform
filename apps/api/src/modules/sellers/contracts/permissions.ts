@@ -155,7 +155,9 @@ export const SELLERS_SELLER_HEALTH_RECALCULATE = definePermission('sellers', {
  * Replace the business activities a seller carries, with a reason (ADR-0040 decision 4). Platform
  * scope and protected: the assignment decides what a seller may sell once the offer rule reads it,
  * so only the Platform Administrator system role holds it and no custom role can. The PUT route also
- * asks for a fresh two-step code (`sellers.business-activity.change`).
+ * asks for a fresh two-step code (`sellers.business-activity.change`). One exception: approving an
+ * application (`identity.seller-access.approve`) assigns the set the seller itself asked for, when
+ * it carries none.
  */
 export const SELLERS_BUSINESS_ACTIVITY_MANAGE = definePermission('sellers', {
   key: 'sellers.business-activity.manage',

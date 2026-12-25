@@ -49,7 +49,6 @@ const choices: ActivityChoice[] = [
 const form = (initialMain: string | null = null, initialExtras: string[] = []) =>
   wrap(
     <ActivityForm
-      file={file}
       csrfToken="csrf"
       choices={choices}
       locale="en-AU"
@@ -126,7 +125,6 @@ describe('ActivityForm', () => {
     render(
       wrap(
         <ActivityForm
-          file={file}
           csrfToken="csrf"
           choices={[]}
           locale="en-AU"
@@ -146,7 +144,6 @@ describe('ActivityForm', () => {
     render(
       wrap(
         <ActivityForm
-          file={file}
           csrfToken="csrf"
           choices={[choices[1]!]}
           locale="en-AU"

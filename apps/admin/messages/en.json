@@ -1954,6 +1954,7 @@
       "activities": {
         "assigned": "Business activities: {names}.",
         "requested": "Approving also sets the business activities the seller asked for: {names}.",
+        "differs": "The seller asked for other business activities than these. Approving keeps the ones set. To use what the seller asked for, change them first.",
         "none": "No business activity is set, and the seller has not asked for one. Set the main activity before you approve.",
         "inactive": "The seller asked for {names}, but not every one of these is available any more. Set the business activities before you approve.",
         "main": "{name} (main)",
@@ -2350,6 +2351,7 @@
       "last-change": "Last changed {when}. Reason: {reason}",
       "request-title": "Asked for by the seller",
       "request-when": "Saved by the seller {when}. It takes effect when you approve the application, or when you use it here.",
+      "request-when-assigned": "Saved by the seller {when}. Approving the application keeps the activities set above. The request takes effect only when you use it here.",
       "request-use": "Use what the seller asked for",
       "request-reason": "Confirmed what the seller asked for at sign-up",
       "edit": "Change activities",

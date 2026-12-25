@@ -99,6 +99,7 @@ export class ReviewReadController {
     if (!result.ok) throw errorOf(result.error, response);
     return {
       source: result.value.source,
+      requestDiffers: result.value.requestDiffers,
       activities: result.value.activities.map((activity) => ({
         ...activity,
         items: activity.items.map((item) => ({

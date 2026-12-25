@@ -275,6 +275,14 @@ describe('DecisionPanel', () => {
     },
   );
 
+  it('says so when the seller asked for another set than the one an approval keeps', async () => {
+    checklist = { source: 'assigned', requestDiffers: true, activities: [MAIN], required: 0 };
+    mount();
+    expect(await screen.findByText(/asked for other business activities than these/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(false);
+    expect(screen.getByRole('link', { name: 'Open Business activities' })).toBeTruthy();
+  });
+
   it('asks for every checklist item before approving, and sends their ids (phase 5)', async () => {
     checklist = {
       required: 2,

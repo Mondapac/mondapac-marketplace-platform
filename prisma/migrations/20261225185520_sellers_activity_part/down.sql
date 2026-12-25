@@ -1,4 +1,4 @@
--- Reverts 20261225185200_sellers_activity_part: a draft that lacks only the choice of activities reads
+-- Reverts 20261225185520_sellers_activity_part: a draft that lacks only the choice of activities reads
 -- complete again, as the version before judges it. Whether a Market needs the business identifier is
 -- configuration, not data, so a draft without one stays incomplete until its next save corrects it.
 SET lock_timeout = '5s';

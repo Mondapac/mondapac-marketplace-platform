@@ -383,6 +383,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
         ],
         required: 1,
         source: 'assigned',
+        requestDiffers: false,
       });
 
       const refused = await send('post', code, 'approve', { revisionId: REVISION }, headers);

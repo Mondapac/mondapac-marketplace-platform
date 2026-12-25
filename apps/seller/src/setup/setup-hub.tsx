@@ -148,14 +148,15 @@ export function SetupHub({
   const format = useFormatter();
   const zone = file.timezone?.operatingTimezone;
   const outside = file.outsideServiceArea === true;
+  // While an application waits every step reads done (as in the API's `onboardingSteps`): it was sent
+  // under the rules of its day, and nothing is asked of the seller.
+  const waiting = file.status === 'awaiting-review';
   const left = (key: SetupStepKey) =>
-    PARTS[key].filter((part) => file.missing.includes(part)).length;
+    waiting ? 0 : PARTS[key].filter((part) => file.missing.includes(part)).length;
   const allDone = SETUP_STEPS.every((step) => left(step.key) === 0);
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
-  const waiting = state === 'awaiting-review';
-  const canSubmit =
-    state === 'ready' || (state === 'changes-needed' && file.draftComplete && !outside);
+  const canSubmit = state === 'ready' || (state === 'changes-needed' && allDone && !outside);
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
       dateStyle: 'medium',
@@ -195,7 +196,7 @@ export function SetupHub({
           <Row title={t('account.email-confirmed')} state="done" />
           {SETUP_STEPS.map((step) => {
             const count = left(step.key);
-            const needs = outside && step.key === 'address';
+            const needs = outside && !waiting && step.key === 'address';
             const stepState: StepState = needs ? 'needs' : count === 0 ? 'done' : 'todo';
             const detail = needs
               ? t('account.detail-not-in-area')
