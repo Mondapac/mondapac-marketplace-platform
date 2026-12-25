@@ -23,6 +23,7 @@ import {
   type SellerSignUpErrors,
   type SellerSignUpInput,
 } from './sign-up-rules.ts';
+import { SELL_FORM_ID } from './seller-area-check.tsx';
 
 type Banner =
   { readonly kind: 'throttled'; readonly minutes: number } | { readonly kind: 'failed' };
@@ -190,14 +191,14 @@ export function SellerSignUpCard({
 
   if (closed)
     return (
-      <div className="sg-card" ref={card}>
+      <div className="sg-card" id={SELL_FORM_ID} ref={card}>
         <SellerSignUpClosed signInUrl={signInUrl} />
       </div>
     );
 
   if (sentTo !== null)
     return (
-      <div className="sg-card" ref={card}>
+      <div className="sg-card" id={SELL_FORM_ID} ref={card}>
         <div className="sg-mail">
           <span className="big" aria-hidden="true">
             <Icon name="mail" />
@@ -238,7 +239,7 @@ export function SellerSignUpCard({
     );
 
   return (
-    <div className="sg-card" ref={card}>
+    <div className="sg-card" id={SELL_FORM_ID} ref={card}>
       <form className="sg-form" noValidate onSubmit={onSubmit} aria-labelledby="sg-form-title">
         <h2 id="sg-form-title">{t('form.title')}</h2>
         <p className="sub">{t('form.sub')}</p>
