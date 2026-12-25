@@ -1,8 +1,7 @@
 # Notifications: marketing notifications on a customer's device (marketing plan PR 5.5)
 
 A customer can agree to get offers and news as notifications on a phone or computer. This page covers
-the consent, the devices and the sending. The buyer site's switch comes in a later PR of 5.5: until
-then no page offers it. Sellers' order notifications are a separate thing with their
+the consent, the devices, the sending and the buyer site. Sellers' order notifications are a separate thing with their
 own table and rules: [web-push.md](web-push.md). Both use the same server keys and the same accepted
 push services.
 
@@ -30,13 +29,13 @@ or confirmed. Turning a device off always works.
 
 ## Routes (`/notifications/me/push`, customer session, CSRF on writes, `no-store`)
 
-| Route | What it does |
-|---|---|
-| `GET` | `publicKey` (null: off), `limit`, `granted` and the own `devices` |
+| Route                                        | What it does                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| `GET`                                        | `publicKey` (null: off), `limit`, `granted` and the own `devices`    |
 | `POST devices` `{ endpoint, keys, wording }` | The switch was turned on: keeps this browser and records the consent |
-| `POST devices/confirm` `{ endpoint, keys }` | The site was opened: keeps an own device for another 90 days |
-| `DELETE devices/:id` | Turns one off, this one or a lost phone |
-| `DELETE` | Stops everywhere: withdraws the consent and deletes every device |
+| `POST devices/confirm` `{ endpoint, keys }`  | The site was opened: keeps an own device for another 90 days         |
+| `DELETE devices/:id`                         | Turns one off, this one or a lost phone                              |
+| `DELETE`                                     | Stops everywhere: withdraws the consent and deletes every device     |
 
 Codes: `validation.failed`, `notifications.push-device-limit` (409, ten devices), `notifications.conflict` (409, turned off in
 another tab meanwhile), `notifications.push-device-not-found` (404), `notifications.push-unavailable` (503). On a 404 from
@@ -44,12 +43,12 @@ another tab meanwhile), `notifications.push-device-not-found` (404), `notificati
 
 ## When a device leaves
 
-| What happens | The device |
-|---|---|
-| The customer turns it off | Deleted; with the last one the consent is withdrawn |
-| Another customer signs in on the same browser and opens the site or turns it on | Deleted |
-| The site was not opened on it for 90 days | Never sent to, deleted by the daily job `notifications.purge-expired-push-devices` |
-| The account is erased | Its data key is destroyed, so the row is unreadable, and deleted within 90 days |
+| What happens                                                                    | The device                                                                         |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The customer turns it off                                                       | Deleted; with the last one the consent is withdrawn                                |
+| Another customer signs in on the same browser and opens the site or turns it on | Deleted                                                                            |
+| The site was not opened on it for 90 days                                       | Never sent to, deleted by the daily job `notifications.purge-expired-push-devices` |
+| The account is erased                                                           | Its data key is destroyed, so the row is unreadable, and deleted within 90 days    |
 
 ## Sending
 
@@ -72,17 +71,42 @@ past the end of the campaign, and with urgency `normal`. Payload:
 `{ v: 1, kind: 'campaign', title, body, path: '/go/<slug>', language }`. An address the service says is
 over (404, 410) is deleted.
 
-| Of its devices | Outcome |
-|---|---|
-| One took it | `sent` |
+| Of its devices                         | Outcome                   |
+| -------------------------------------- | ------------------------- |
+| One took it                            | `sent`                    |
 | None took it, one gave no clear answer | `unknown`, never repeated |
-| The service refused our request | `refused` |
-| None is left | `no-address` |
+| The service refused our request        | `refused`                 |
+| None is left                           | `no-address`              |
 
 The sample goes to the admin as an email, because an admin has no device of the buyer site. The
 delivery alert of the sellers' notifications does not count these.
 
 While legal or identity cannot answer, nothing is sent and the campaign waits.
+
+## The buyer site
+
+Code in `apps/web/src/push/`; the worker is `apps/web/public/sw.js`. Account > Settings shows the card
+"Notifications on this device" while the Market has them on, or while the buyer still has a device.
+
+- **The words** (john, 25 Dec 2026) are the consent `phone-1`, pinned by
+  `apps/web/test/consent-wording.spec.ts`. Persian, for Settings > Languages: «اعلان روی این دستگاه»،
+  «پیشنهادها و خبرها»، «پیشنهادها، کوپن‌ها و خبرهای ما را روی همین گوشی یا کامپیوتر بگیرید، حتی وقتی سایت بسته
+  است. در هفته حداکثر دو پیام تبلیغاتی می‌فرستیم (ایمیل‌ها هم حساب می‌شوند) و شب‌ها پیامی نمی‌آید. هر وقت
+  بخواهید همین‌جا خاموشش کنید.»
+- **Turning on** asks the browser's permission in the click, subscribes, then sends the consent. When the
+  API refuses, the subscription ends again. The consent goes once, with the session token
+  the page held at the press, so it never lands on another customer who signed in here meanwhile.
+- **Every visit** of a signed-in buyer confirms a subscribed browser. Without a subscription nothing is
+  asked. A 404 ends the subscription, any other refusal keeps it.
+- **Signing out** ends the subscription in this browser and closes the notifications still shown.
+- **iPhone and iPad** can get them only from the Home Screen (iOS 16.4); the card shows how.
+- **The notification** opens its campaign link (`/go/<slug>` of this site, nothing else). "Stop these"
+  ends the subscription in the worker, without a sign-in or a page; the next send finds the address
+  gone and deletes the device. It stops this device only, and the recorded consent stays until the buyer
+  turns the switch off or presses "Turn off on all devices": without a device it sends nothing. Safari and Firefox show no such button: there
+  the switch, or the browser's own menu of the notification, does it.
+- A new worker waits for the old tabs to close. Switch the Market on some days after the release, so
+  that no old worker, which knows no push, gets one.
 
 ## Privacy
 
