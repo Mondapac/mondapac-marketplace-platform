@@ -2124,6 +2124,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['changed_at', 'granted', 'kinds', 'source', 'wording'],
     },
     'legal.marketing_consent_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller sign-up journey PR 0.5a: a seller's acceptances, append-only (no update for any role,
+    // reject_mutation triggers).
+    'legal.seller_acceptances': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.
     'legal.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Engagement (personalization 1a): behaviour events are inserted and deleted (retention purge,

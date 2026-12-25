@@ -857,6 +857,11 @@
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
   { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
+  {
+    "name": "legal.accept-seller-documents",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "legal.marketing-email-consent-of", "rule": "system" },
   { "name": "legal.marketing-push-consent-of", "rule": "system" },
   { "name": "legal.read-marketing-email-audience", "rule": "system" },
@@ -881,6 +886,11 @@
     "name": "legal.view-push-consent",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "legal.view-seller-documents",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
   },
   { "name": "legal.withdraw-marketing-email-by-link", "rule": "anonymous" },
   {
@@ -1694,6 +1704,7 @@
   { "name": "storefront.sync-slider-texts", "rule": "system" },
   { "name": "storefront.view-hand-picked-products", "rule": "anonymous" },
   { "name": "storefront.view-hand-picked-products-system", "rule": "system" },
+  { "name": "storefront.view-legal-page-version", "rule": "anonymous" },
   { "name": "storefront.view-live-popup", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases-system", "rule": "system" },

@@ -1,11 +1,17 @@
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { canonicalJson, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { anonymousActor } from '@mondapac/shared-kernel/contexts';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PageRecord } from '../../src/modules/storefront/application/ports/page.repository';
+import { ViewLegalPageVersion } from '../../src/modules/storefront/application/use-cases/view-legal-page-version.use-case';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { sha256ContentHash } from '../../src/platform/hashing/content-hash';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
-import { TEST_MARKETS } from '../support/test-config';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
   marketOf,
@@ -264,6 +270,57 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
     ]);
     expect(await value(other, () => pages.publishedSystemKeys(other, asked))).toEqual([]);
     expect(await value(market, () => pages.publishedSystemKeys(market, []))).toEqual([]);
+  });
+
+  it('hashes the published legal page from its stored row, for its own Market', async () => {
+    const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+    const view = new ViewLegalPageVersion(
+      createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
+      { unitOfWork: db.unitOfWork, pages, clock: new FixedClock(T0.add({ hours: 1 })) } as never,
+    );
+    const read = async (target: MarketContext) => {
+      const answer = await view.execute(testCallContext(target, anonymousActor(target)), {
+        key: 'seller-terms',
+      });
+      if (!answer.ok) throw new Error('refused');
+      return answer.value;
+    };
+    const elsewhere = await read(other);
+    const page = dynamicPage({
+      kind: 'system',
+      systemKey: 'seller-terms',
+      slug: null,
+      templateKey: 'legal',
+      linked: null,
+      startsAt: null,
+      endsAt: null,
+    });
+    await value(market, () => pages.insertSystemPageIfAbsent(market, page, by));
+    const stored = await value(market, () => pages.findSystemPage(market, 'seller-terms'));
+    const versionId = await draft(stored!.id, 1);
+    const spans = [{ text: 'Fees \u2013 \u0634\u0631\u0627\u06cc\u0637', bold: true }];
+    const placements = {
+      body: [
+        {
+          id: 'a',
+          module: 'text-block',
+          enabled: true,
+          config: { blocks: [{ type: 'paragraph', spans }], weight: 1.5 },
+        },
+      ],
+    };
+    await value(market, () => pages.updateDraft(market, versionId, placements, stamp(0)));
+    expect(await read(market)).toBeNull();
+    await value(market, () => pages.publishDraft(market, stored!.id, versionId, stamp(1)));
+    const canonical = canonicalJson({ placements, layout: null });
+    if (!canonical.ok) throw new Error('not canonical');
+    expect(await read(market)).toEqual({
+      versionId,
+      versionNo: 1,
+      publishedAt: T0.add({ hours: 1 }),
+      textHash: sha256ContentHash(new TextEncoder().encode(canonical.value)),
+    });
+    expect(await read(other)).toEqual(elsewhere);
   });
 
   it('answers the address of the landing pages buyers can open, in their own Market', async () => {
