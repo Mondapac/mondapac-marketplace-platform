@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { platformLanguage } from '@mondapac/ui/languages';
 import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import type { Money } from '../storefront/types.ts';
+import { cardScript } from './stripe-stand-in.ts';
 
 // The Card tile's fields: Stripe's Payment Element, loaded from js.stripe.com (Stripe requires
 // that origin) with a test-mode publishable key. The card number, expiry and security code are
@@ -11,7 +12,6 @@ import type { Money } from '../storefront/types.ts';
 // Pay sends to the server. The amount follows the total; capture is manual (ordering captures
 // once the seller accepts). Only the types used here are declared, so no Stripe package is added.
 
-const STRIPE_JS = 'https://js.stripe.com/v3/';
 /** The Payment Element's tabs that are a wallet: it gives the buyer's name itself. Any other tab
  * (the card, or a method the configuration adds later) keeps the name on the card. */
 const WALLETS: ReadonlySet<string> = new Set(['apple_pay', 'google_pay']);
@@ -86,11 +86,11 @@ declare global {
 let loading: Promise<StripeFactory> | null = null;
 
 /** Loads Stripe.js once per page; a failed load can be tried again. */
-function loadStripe(): Promise<StripeFactory> {
+function loadStripe(publishableKey: string): Promise<StripeFactory> {
   if (window.Stripe) return Promise.resolve(window.Stripe);
   loading ??= new Promise<StripeFactory>((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = STRIPE_JS;
+    script.src = cardScript(publishableKey);
     script.async = true;
     const fail = () => {
       loading = null;
@@ -181,7 +181,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null, 
     let live = true;
     setState('loading');
     setWallet(false);
-    loadStripe().then(
+    loadStripe(publishableKey).then(
       (factory) => {
         const node = target.current;
         const amount = latest.current;

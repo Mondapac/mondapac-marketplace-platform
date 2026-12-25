@@ -29,7 +29,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // The points ledger as the application role, in both Market fixtures (marketing PR 6.1, R19): points
 // once per order under repeated and concurrent calls, refunds down to exactly zero, erasure against
 // earning at once, and the checks, triggers and grants that hold the sums whoever writes. Only this
-// file writes the loyalty schema.
+// file writes the loyalty schema in these two Markets.
 
 const T0 = Temporal.Instant.from('2027-03-01T09:00:00Z');
 const CHECK = '23514';
@@ -101,8 +101,8 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
   const publish = (version: number, effectiveFrom: Temporal.Instant, rates: unknown) =>
     sql.query(
       `INSERT INTO loyalty.program_versions (market_id, tenant_id, version, currency, rates,
-         effective_from, published_at, published_by_account_id)
-       VALUES ($1, 'default', $2, $3, $4, $5, $6, $7)`,
+         rewards, expiry_months, worse, effective_from, published_at, published_by_account_id)
+       VALUES ($1, 'default', $2, $3, $4, '[]', 12, false, $5, $6, $7)`,
       [
         code,
         version,

@@ -7,6 +7,7 @@ import { CERTIFICATION_STEP_UP_ACTIONS } from '../../src/modules/certification/c
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../../src/modules/commission-payouts/contracts/step-up';
 import { CUSTOMERS_STEP_UP_ACTIONS } from '../../src/modules/customers/contracts/step-up';
 import * as IDENTITY_STEP_UP from '../../src/modules/identity/contracts/step-up';
+import { LOYALTY_STEP_UP_ACTIONS } from '../../src/modules/loyalty/contracts/step-up';
 import { MARKETING_STEP_UP_ACTIONS } from '../../src/modules/marketing/contracts/step-up';
 import * as MEMBERSHIPS_STEP_UP from '../../src/modules/memberships/contracts/step-up';
 import { ORDERING_STEP_UP_ACTIONS } from '../../src/modules/ordering/contracts/step-up';
@@ -31,6 +32,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'loyalty.program.publish', // publishProgram and cancelProgramChange: every one that saves something
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
@@ -88,6 +90,7 @@ describe('step-up enforcement contract', () => {
     ...COMMISSION_PAYOUTS_STEP_UP_ACTIONS,
     ...CUSTOMERS_STEP_UP_ACTIONS,
     ...IDENTITY_STEP_UP.IDENTITY_STEP_UP_ACTIONS,
+    ...LOYALTY_STEP_UP_ACTIONS,
     ...MARKETING_STEP_UP_ACTIONS,
     ...MEMBERSHIPS_STEP_UP.MEMBERSHIPS_STEP_UP_ACTIONS,
     ...ORDERING_STEP_UP_ACTIONS,

@@ -12,6 +12,7 @@
     "certification.status",
     "certification.withdraw",
     "dashboard.error",
+    "dashboard.get-ready",
     "dashboard.kpi",
     "help.about",
     "help.button",

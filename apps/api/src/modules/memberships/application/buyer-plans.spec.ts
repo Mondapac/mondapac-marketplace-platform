@@ -4,6 +4,7 @@ import { MembersHarness, testId } from '../../../../test/support/members-harness
 import { MEMBERSHIPS_MEMBER_VIEW } from '../contracts/permissions';
 import { GrantMember } from './use-cases/grant-member.use-case';
 import { PauseMember } from './use-cases/pause-member.use-case';
+import { ReadBuyerPlanNames } from './use-cases/read-buyer-plan-names.use-case';
 import { ReadBuyerPlans } from './use-cases/read-buyer-plans.use-case';
 import { ReadBuyersOnPlan } from './use-cases/read-buyers-on-plan.use-case';
 
@@ -73,6 +74,36 @@ describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', 
     expect(await plansOf([])).toMatchObject({ ok: true, value: { members: [] } });
     const many = Array.from({ length: 501 }, (_, n) => testId<'Account'>(0x5000 + n));
     expect(await plansOf(many)).toMatchObject({ error: { code: 'batch.too-large', max: 500 } });
+  });
+
+  it('tells jobs which plans buyers may hear of: published, and open or held by somebody', async () => {
+    const system = testCallContext(h.market, 'system');
+    const names = async () => {
+      const read = await new ReadBuyerPlanNames(h.gate, h.deps).execute(system, {});
+      if (!read.ok || read.value === null) throw new Error('not read');
+      return ['silver', 'gold'].map((key) => read.value!.get(h.planId(key)));
+    };
+    const [silver, gold] = ['Silver', 'Gold'].map((name) => ({ name, known: true }));
+    expect(await names()).toEqual([silver, gold]);
+    const list = h.deps.planBuilder.programsForPages.bind(h.deps.planBuilder);
+    const off = jest
+      .spyOn(h.deps.planBuilder, 'programsForPages')
+      .mockImplementation(async (market) =>
+        (await list(market)).map((program) => ({ ...program, status: 'off' as const })),
+      );
+    // One buyer was given Gold; nobody has Silver.
+    expect(await names()).toEqual([{ ...silver, known: false }, gold]);
+    off.mockRestore();
+    const plans = h.deps.planBuilder.plansForPages.bind(h.deps.planBuilder);
+    jest
+      .spyOn(h.deps.planBuilder, 'plansForPages')
+      .mockImplementation(async (...args) =>
+        (await plans(...args)).map((plan) => ({ ...plan, draft: plan.live, live: null })),
+      );
+    expect(await names()).toMatchObject([{ known: false }, { known: false }]);
+    expect(await new ReadBuyerPlanNames(h.gate, h.deps).execute(h.admin(), {})).toMatchObject({
+      error: { code: 'access.denied' },
+    });
   });
 
   it('names the accounts on a plan, and says when there are more', async () => {
