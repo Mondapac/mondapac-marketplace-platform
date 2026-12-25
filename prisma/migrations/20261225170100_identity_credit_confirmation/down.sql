@@ -1,4 +1,4 @@
--- Reverses 20261225166300_identity_credit_confirmation: the new counters go first, so the narrower
+-- Reverses 20261225170100_identity_credit_confirmation: the new counters go first, so the narrower
 -- CHECK can be added back; then the table and the column.
 SET lock_timeout = '5s';
 

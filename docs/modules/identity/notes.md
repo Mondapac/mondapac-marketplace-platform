@@ -99,13 +99,13 @@ routes, each guarded by `@RequiresStepUp` and spent once by its use case in the 
 (`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
 the write):
 
-| Action key                                | Route                                                                                    | Use case                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- |
-| `identity.admin-team.invite`              | `POST identity/admin/invitations` (also a sensitive role's proposal)                     | `InviteAdmin`                    |
-| `identity.admin-team.change-role`         | `POST identity/admin/accounts/:id/role`                                                  | `AssignAdminRole`                |
-| `identity.admin-team.enable`              | `POST identity/admin/accounts/:id/enable`                                                | `EnableAdminAccount`             |
-| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset`                                   | `ResetOtherAdminSecondFactor`    |
-| `identity.platform-roles.change`          | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+| Action key | Route | Use case |
+|---|---|---|
+| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
+| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
+| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
+| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
 
 - **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
   re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
@@ -249,7 +249,7 @@ delete waits for another admin's approval. Area `people`, always high risk.
   `canGrant` applies; `roleIsSensitive` in `roles/granting.ts`, `sensitive` on the role catalogue).
   Every check of the invite runs first (actor, reach, grant, `account.exists`, the mail counters,
   one pending invitation per address); then the unit files the proposal with values `{roleId,
-roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
+  roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
   (`invitations.held_for_approval`): pending, with the address as every pending invitation keeps
   it, but without `identity.invitation-issued.v1`, so the mail handler never sends it and no token
   exists. Audited `identity.invitation.proposed` with `requestId`; `invitation.proposed`, HTTP 202.
