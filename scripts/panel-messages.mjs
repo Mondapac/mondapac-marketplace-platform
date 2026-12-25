@@ -4,7 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-const ROUTE_FILE = /^(page|layout|template|loading|error|not-found|default)\.tsx$/;
+const ROUTE_FILE =
+  /^(page|layout|template|loading|error|global-error|not-found|forbidden|unauthorized|default)\.tsx$/;
 const SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 /** The names a translator goes by: `t`, `tr`, `tAll`, `translate`. */
 const TRANSLATOR = /^(t|t[a-z]|t[A-Z]\w*|translate)$/;
@@ -59,6 +60,8 @@ export class PanelTexts {
   #starting = new Map();
   /** `file:line` of a namespace the reader cannot work out. */
   problems = new Set();
+  /** `file:line text` of a text or section the code or a comment names and en.json does not have. */
+  unknown = new Set();
   /** Client files that read every text at once; only the Help panel may (its texts are listed). */
   wholeCatalogue = new Set();
 
@@ -86,7 +89,7 @@ export class PanelTexts {
       first.expression.text === 'use client';
     entry = { source, client, imports: this.#imports(file, source), constants: new Map() };
     for (const statement of source.statements)
-      if (ts.isVariableStatement(statement))
+      if (ts.isVariableStatement(statement) && isConst(statement.declarationList))
         for (const declared of statement.declarationList.declarations)
           if (ts.isIdentifier(declared.name) && declared.initializer)
             entry.constants.set(declared.name.text, declared.initializer);
@@ -149,27 +152,41 @@ export class PanelTexts {
         node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
     )
       return this.#both(file, node.left, node.right, depth);
-    if (ts.isTemplateExpression(node)) {
-      let heads = [node.head.text];
-      for (const span of node.templateSpans) {
-        const values = this.#strings(file, span.expression, depth + 1);
+    if (isComposed(node)) {
+      let heads = [''];
+      for (const part of partsOf(node)) {
+        const values =
+          typeof part === 'string' ? [exact(part)] : this.#strings(file, part, depth + 1);
         if (!values?.every((value) => value.exact))
           return heads.every((head) => head !== '') ? heads.map(startsWith) : null;
-        heads = heads.flatMap((head) =>
-          values.map((value) => head + value.text + span.literal.text),
-        );
+        heads = heads.flatMap((head) => values.map((value) => head + value.text));
       }
       return heads.map(exact);
     }
     if (ts.isIdentifier(node)) {
-      const entry = this.#file(file);
-      const own = this.#local(node) ?? entry.constants.get(node.text);
-      if (own) return own === 'unknown' ? null : this.#strings(file, own, depth + 1);
-      const imported = entry.imports.names.get(node.text);
-      const value = imported && this.#file(imported.file).constants.get(imported.name);
-      return value ? this.#strings(imported.file, value, depth + 1) : null;
+      const value = this.#valueOf(file, node);
+      return value ? this.#strings(value.file, value.node, depth + 1) : null;
     }
     return null;
+  }
+
+  /** The expression a constant stands for, here or in the file it is imported from. */
+  #valueOf(file, identifier) {
+    const entry = this.#file(file);
+    const own = this.#local(identifier) ?? entry.constants.get(identifier.text);
+    if (own) return own === 'unknown' ? null : { file, node: own };
+    const imported = entry.imports.names.get(identifier.text);
+    const value = imported && this.#file(imported.file).constants.get(imported.name);
+    return value ? { file: imported.file, node: value } : null;
+  }
+
+  /** Whether a key is put together from parts, here or in the constant it stands for. */
+  #isBuilt(file, expression, depth = 0) {
+    const node = unwrap(expression);
+    if (isComposed(node) || isJoined(node)) return true;
+    if (!ts.isIdentifier(node) || depth > 6) return false;
+    const value = this.#valueOf(file, node);
+    return value !== null && this.#isBuilt(value.file, value.node, depth + 1);
   }
 
   #both(file, one, other, depth) {
@@ -184,9 +201,7 @@ export class PanelTexts {
       const found = declaredIn(scope, identifier.text);
       if (!found) continue;
       const constant =
-        ts.isVariableDeclaration(found) &&
-        ts.isIdentifier(found.name) &&
-        (found.parent.flags & ts.NodeFlags.Const) !== 0;
+        ts.isVariableDeclaration(found) && ts.isIdentifier(found.name) && isConst(found.parent);
       return (constant && found.initializer) || 'unknown';
     }
     return null;
@@ -204,9 +219,17 @@ export class PanelTexts {
     const known = new Set();
     const commented = new Set();
     for (const found of source.text.matchAll(NAMED)) {
-      commented.add(source.getLineAndCharacterOfPosition(found.index + found[0].length).line);
-      if (client && found[1] !== 'by caller') needs.push(...found[1].split(', ').map(exact));
+      const { line } = source.getLineAndCharacterOfPosition(found.index + found[0].length);
+      commented.add(line);
+      if (found[1] === 'by caller') continue;
+      for (const text of found[1].split(', '))
+        if (this.paths.has(text)) needs.push(exact(text));
+        else this.unknown.add(`${path.relative(this.appDir, file)}:${line + 1} ${text}`);
     }
+    const noSuchText = (node, text) => {
+      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+      this.unknown.add(`${path.relative(this.appDir, file)}:${line + 1} ${text}`);
+    };
 
     const namespacesOf = (call) => {
       if (call.arguments.length === 0) return [exact('')];
@@ -243,9 +266,15 @@ export class PanelTexts {
         // Read without a namespace, a key that starts with an unknown part says nothing, and one
         // the code asks for with `has` may come from the API.
         const asks = callee !== reference && callee.name.text === 'has';
-        if (!keys && literal && (asks || ts.isTemplateExpression(literal)))
+        if (!keys && literal && (asks || this.#isBuilt(file, literal)))
           if (namespaces.some((ns) => ns.text === '')) named(call);
         for (const ns of namespaces) for (const key of keys ?? [null]) add(ns, key);
+        if (!asks && namespaces.length > 0 && namespaces.every((ns) => ns.exact))
+          for (const key of (keys ?? []).filter((item) => item.exact)) {
+            const whole = namespaces.map((ns) => ({ ...key, text: join(ns.text, key.text) }));
+            if (whole.every((need) => this.matching(need).length === 0))
+              noSuchText(call, whole[0].text);
+          }
         return;
       }
       if (inDependencies(reference) || ts.isTypeQueryNode(reference.parent)) return;
@@ -271,6 +300,8 @@ export class PanelTexts {
         node.expression.text === 'useTranslations'
       ) {
         const namespaces = namespacesOf(node);
+        for (const ns of namespaces)
+          if (ns.text !== '' && this.matching(ns).length === 0) noSuchText(node, ns.text);
         const declared = node.parent;
         if (ts.isVariableDeclaration(declared) && ts.isIdentifier(declared.name))
           for (const reference of referencesOf(declared)) useOf(reference, namespaces);
@@ -289,7 +320,7 @@ export class PanelTexts {
       if (client && ts.isCallExpression(node) && node.arguments[0]) {
         const { asks, translator } = translatorOf(node);
         const key = unwrap(node.arguments[0]);
-        if (translator && !known.has(translator) && (asks || ts.isTemplateExpression(key)))
+        if (translator && !known.has(translator) && (asks || this.#isBuilt(file, key)))
           if (!this.#strings(file, key)) named(node);
       }
       ts.forEachChild(node, visitHelpers);
@@ -304,13 +335,15 @@ export class PanelTexts {
         for (const argument of node.arguments.slice(1)) visitLiterals(argument);
         return;
       }
-      if (
-        ts.isStringLiteralLike(node) &&
-        (node.text.includes('.') || namesSection(node)) &&
-        this.paths.has(node.text)
-      )
+      const section = sectionGiven(node);
+      if (section) {
+        const found = this.#strings(file, section);
+        if (found) needs.push(...found);
+        else if (!passesSection(section)) named(section);
+      }
+      if (ts.isStringLiteralLike(node) && node.text.includes('.') && this.paths.has(node.text))
         needs.push(exact(node.text));
-      if (ts.isTemplateExpression(node)) {
+      if (isComposed(node)) {
         const found = this.#strings(file, node) ?? [];
         for (const value of found)
           if (value.text.includes('.') && this.matching(value).length > 0) needs.push(value);
@@ -362,10 +395,38 @@ export class PanelTexts {
   }
 }
 
-/** `{ ns: 'discounts' }` or `ns="discounts"`: a section named for the component that reads it. */
-const namesSection = ({ parent }) =>
-  (ts.isPropertyAssignment(parent) || ts.isJsxAttribute(parent)) &&
-  /^(ns|listNs)$/.test(parent.name.getText());
+const isConst = (list) => (list.flags & ts.NodeFlags.Const) !== 0;
+
+const isSum = (node) =>
+  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
+/** `` `status.${status}` `` or `'status.' + status`. */
+const isComposed = (node) => ts.isTemplateExpression(node) || isSum(node);
+/** The pieces of a composed text in order: texts and expressions. */
+const partsOf = (node) =>
+  isSum(node)
+    ? [node.left, node.right]
+    : [node.head.text, ...node.templateSpans.flatMap((s) => [s.expression, s.literal.text])];
+/** `[section, 'title'].join('.')` and `section.concat('.title')`. */
+const isJoined = (node) =>
+  ts.isCallExpression(node) &&
+  ts.isPropertyAccessExpression(node.expression) &&
+  /^(join|concat)$/.test(node.expression.name.text);
+
+const SECTION_NAME = /^(ns|listNs)$/;
+/** The value of `{ ns: 'discounts' }` or `ns="discounts"`: a section for the component that reads it. */
+const sectionGiven = (node) => {
+  if (!ts.isPropertyAssignment(node) && !ts.isJsxAttribute(node)) return null;
+  if (!SECTION_NAME.test(node.name.getText()) || !node.initializer) return null;
+  return ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
+};
+/** A section passed on under the same name (`ns: listNs`, `` `${kind.ns}.list` ``): it is read above. */
+const passesSection = (expression) => {
+  const node = unwrap(expression);
+  if (isComposed(node))
+    return partsOf(node).some((part) => typeof part !== 'string' && passesSection(part));
+  const name = ts.isPropertyAccessExpression(node) ? node.name : node;
+  return ts.isIdentifier(name) && SECTION_NAME.test(name.text);
+};
 
 const isHandedOn = (hook) => {
   const { parent } = hook;
@@ -446,4 +507,34 @@ function referencesOf(declaration) {
   };
   visit(scope);
   return found;
+}
+
+/**
+ * Whether a layout sends the texts of its folder: `<RouteTexts folder="…">` is around everything it
+ * renders; the root layout calls `textsOf('')`.
+ */
+export function layoutSends(file, folder) {
+  const text = readFileSync(file, 'utf8');
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let sends = false;
+  const visit = (node) => {
+    if (folder === '') {
+      if (ts.isCallExpression(node) && node.expression.getText() === 'textsOf')
+        sends ||= ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === '';
+    } else if (ts.isJsxElement(node)) {
+      const { tagName, attributes } = node.openingElement;
+      sends ||=
+        tagName.getText() === 'RouteTexts' &&
+        attributes.properties.some(
+          (item) =>
+            ts.isJsxAttribute(item) &&
+            item.name.getText() === 'folder' &&
+            item.initializer?.text === folder,
+        );
+      return;
+    } else if (ts.isJsxFragment(node)) return;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return sends;
 }

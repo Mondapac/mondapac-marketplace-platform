@@ -6,6 +6,8 @@
 //   - a listed path is not in messages/en.json, is sent by a folder around it too, or is used by
 //     no page of its folder;
 //   - a listed folder has no layout that sends its texts;
+//   - a component or a `// messages:` comment names a text that is not in messages/en.json;
+//   - app/global-error.tsx reads a text: it replaces the root layout, so no text is sent to it;
 //   - the code does not say which texts a component reads, and no `// messages:` comment does;
 //   - a page has a Help text that its route does not send.
 //
@@ -15,7 +17,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PanelTexts, flatten } from './panel-messages.mjs';
+import { PanelTexts, flatten, layoutSends } from './panel-messages.mjs';
 
 const PANELS = ['apps/admin', 'apps/seller'];
 const TABLE = 'src/i18n/route-texts.json';
@@ -98,6 +100,10 @@ export function checkPanelMessages(appDir, { write = false, help = null } = {}) 
     return { relative, dir, folder: own.at(-1) ?? '', needs };
   });
 
+  for (const { relative, needs } of routes)
+    if (/(^|\/)global-error\.tsx$/.test(relative) && needs.size > 0)
+      problems.push(`app/${relative} reads texts, but no layout sends it any: write them in it`);
+
   const next = {};
   for (const folder of folders) {
     const outer = around(folder, folders).filter((other) => other !== folder);
@@ -150,7 +156,7 @@ export function checkPanelMessages(appDir, { write = false, help = null } = {}) 
 
     const layout = path.join(appRoot, folder, 'layout.tsx');
     const sends = folder === '' ? "textsOf('')" : `<RouteTexts folder="${folder}">`;
-    if (!existsSync(layout) || !readFileSync(layout, 'utf8').includes(sends))
+    if (!existsSync(layout) || !layoutSends(layout, folder))
       problems.push(`app/${folder === '' ? '' : `${folder}/`}layout.tsx has to use ${sends}`);
   }
 
@@ -170,6 +176,8 @@ export function checkPanelMessages(appDir, { write = false, help = null } = {}) 
       `${place} reads texts the check cannot name: say which in a comment on the line above, ` +
         '`// messages: orders.status` or `// messages: by caller`',
     );
+  for (const place of texts.unknown)
+    problems.push(`${place.replace(' ', ' names "')}", which is not in en.json`);
   for (const file of texts.wholeCatalogue)
     problems.push(`${file} reads the whole catalogue (useMessages): use useTranslations`);
   return { problems, table: write ? next : table };

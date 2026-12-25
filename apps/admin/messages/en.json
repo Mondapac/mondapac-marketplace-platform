@@ -10908,7 +10908,7 @@
         "brand": "The brand name",
         "gtin": "8, 12, 13 or 14 digits",
         "unitSize": "For example 500 g",
-        "imageFiles": "The file names of the photos, with | between them",
+        "imageFiles": "Photo file names with | between them, up to 8, for example lamb-1.jpg | lamb-2.jpg",
         "imageUrl": "Not fetched: add the photo on the product",
         "taxCategory": "A tax category code; the market default is used when empty",
         "storageTemperature": "Ambient, Chilled or Frozen; required",

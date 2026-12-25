@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -102,6 +102,89 @@ describe('panel messages check', () => {
     const problems = problemsOf(inList(used + said));
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/does not send: sellers\.address\.line1$/);
+  });
+
+  it.each([
+    ['a template in a constant', 'const key = `${row.section}.title`; t(key);'],
+    ['a sum that starts with an unknown part', "t(row.section + '.title');"],
+    ['a joined key', "t([row.section, 'title'].join('.'));"],
+    ['a section given from data', 'return <Table ns={row.section} />;'],
+  ])('asks for a comment on %s', (_, body) => {
+    const problems = problemsOf(
+      inList(
+        `const o = useTranslations('orders'); o('title');\nconst t = useTranslations();\n${body}`,
+      ),
+    );
+    expect(problems.join()).toContain('reads texts the check cannot name');
+  });
+
+  it.each([
+    ['a sum', "const t = useTranslations(); t('sellers.' + row.key);"],
+    ['a section in braces', "return <Table ns={'sellers'} />;"],
+    ['one of two sections', "return <Table ns={row.x ? 'sellers' : 'orders'} />;"],
+    ['a section in a constant', "const S = 'sellers'; return <Table listNs={S} />;"],
+  ])('reads %s', (_, body) => {
+    const used = "const o = useTranslations('orders'); o('title');\n";
+    expect(problemsOf(inList(used + body)).join()).toMatch(/does not send: .*sellers\.title/);
+  });
+
+  it('accepts a section passed on under the same name', () => {
+    const list =
+      "export function List({ ns }) { useTranslations('orders')('title'); return <Table ns={ns} />; }";
+    expect(problemsOf(list)).toEqual([]);
+  });
+
+  it('refuses a text, a section or a comment that names what en.json does not have', () => {
+    const problems = problemsOf(
+      inList(
+        "const t = useTranslations('orders'); t('title'); t('nope');\n" +
+          "useTranslations('gone')(row.key);\n// messages: sellers.adress\nt.has('maybe');",
+      ),
+    );
+    expect(problems).toEqual([
+      'src/list.tsx:5 names "sellers.adress", which is not in en.json',
+      'src/list.tsx:3 names "orders.nope", which is not in en.json',
+      'src/list.tsx:4 names "gone", which is not in en.json',
+    ]);
+  });
+
+  it.each([
+    [
+      'only in a comment',
+      '// <RouteTexts folder="(shell)/orders">\nexport default () => children;',
+    ],
+    ['beside other parts', `<><Bar />${layout('(shell)/orders')}</>`],
+  ])('refuses a layout with the texts %s', (_, text) => {
+    const problems = problemsOf(
+      inList("const t = useTranslations('orders'); t('title');"),
+      undefined,
+      { 'app/(shell)/orders/layout.tsx': text },
+    );
+    expect(problems).toEqual([
+      'app/(shell)/orders/layout.tsx has to use <RouteTexts folder="(shell)/orders">',
+    ]);
+  });
+
+  it('refuses texts in global-error, which no layout is around', () => {
+    const problems = problemsOf(
+      inList("const t = useTranslations('orders'); t('title');"),
+      undefined,
+      { 'app/global-error.tsx': "'use client';\nuseTranslations('route')('error');" },
+    );
+    expect(problems.join()).toContain('app/global-error.tsx reads texts');
+  });
+
+  // The check does not follow the code of packages/ui: a section its list starts to read has to be
+  // named in the comment of both panels as well.
+  it.each([
+    'admin/src/shared/paged-list/paged-super-list.tsx',
+    'seller/src/shared/paged-super-list.tsx',
+  ])('names what the paged list of the kit reads in %s', (wrapper) => {
+    const read = (file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
+    const kit = read('packages/ui/src/paged-list/paged-super-list.tsx');
+    const sections = [...kit.matchAll(/useTranslations\(([^)]*)\)/g)].map((found) => found[1]);
+    expect(sections).toEqual(['config.ns', "'sales-lists'", "'load'"]);
+    expect(read(`apps/${wrapper}`)).toContain('// messages: sales-lists, load\n');
   });
 
   it('refuses a listed text that is gone, sent twice or not used, and a missing layout', () => {

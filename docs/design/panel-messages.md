@@ -32,7 +32,7 @@ text its page does not send. Without the check the user would see the key.
 ## Texts the check cannot name
 
 The check reads the code: `t('title')`, `` t(`status.${status}`) `` and whole paths in constants
-(`'orders.error.stale'`) are found, through every file a client component imports. When the code
+(`'orders.error.stale'`) are found, also put together with `+`, through every file a client component imports. When the code
 does not say which section is read, put a comment on the line above:
 
 ```ts
@@ -42,10 +42,19 @@ t.has(field.labelKey) ? t(field.labelKey) : field.key;
 
 - Name the sections, with `, ` between them.
 - `// messages: by caller` is for a shared component whose section is chosen by the file that uses
-  it, as a text with a dot (`'categories.revisions'`) or as `ns`. The check finds it there.
+  it, as a text with a dot (`'categories.revisions'`) or as `ns` or `listNs`. The check finds it
+  there. A section of one word (`'sellers'`) is found only under those two names: do not give it as
+  another prop (`section="sellers"`) or to a hook of your own.
 - The check asks for the comment on a section or a first part it cannot work out, on `t.has(…)` of an
   unknown whole path (such a path can come from the Market configuration), and where the
   `useTranslations` hook itself is handed on.
 - It does not ask when a whole path from the API is read with `t(…)` alone. Ask with `t.has` first:
   the panel may not have that text anyway.
+- It does ask when a key is put together from parts and the first part is unknown, also in a
+  constant or with `join`.
+- A text, a section or a comment that names a path `en.json` does not have fails the check. A helper
+  that gets a translator calls it `t` or `tSomething`, or the check does not see its reads.
+- `app/global-error.tsx`, if a panel gets one, has no texts: it replaces the root layout.
+- The code of `packages/ui` is not followed. The paged list there reads `sales-lists` and `load`,
+  which the wrapper in each panel names in a comment; a spec compares the two.
 - `useMessages` is refused outside the Help panel.
