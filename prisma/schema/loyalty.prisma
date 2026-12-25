@@ -1,0 +1,140 @@
+/// The points program and its ledger (marketing plan section 10; marketing PR 6.1; ADR-0065: loyalty
+/// only counts points). Rows of `program_versions`, `order_decisions` and `point_entries` are never
+/// changed or deleted. Triggers of the migration check at commit that an account and an order part
+/// say the same as the ledger.
+
+/// The published rates of a Market. The version in force for an order is the one with the latest
+/// `effective_from` that is not after the moment the order was placed (of two, the higher version).
+model LoyaltyProgramVersion {
+  marketId             String               @map("market_id") @db.VarChar(8)
+  tenantId             String               @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version              Int
+  currency             String               @db.VarChar(3)
+  /// `{rows: [{fromMinor, on, base, plans: {<plan id>: rate}}]}`, read by `domain/program-terms.ts`.
+  rates                Json
+  effectiveFrom        DateTime             @map("effective_from") @db.Timestamptz(6)
+  publishedAt          DateTime             @map("published_at") @db.Timestamptz(6)
+  publishedByAccountId String               @map("published_by_account_id") @db.Uuid
+  orderPoints          LoyaltyOrderPoints[]
+
+  @@id([marketId, version])
+  @@index([marketId, effectiveFrom, version])
+  @@map("program_versions")
+  @@schema("loyalty")
+}
+
+/// A buyer's points. The row is the lock of every write on them. A closed account (the buyer was
+/// erased) never changes again.
+model LoyaltyAccount {
+  marketId    String               @map("market_id") @db.VarChar(8)
+  tenantId    String               @map("tenant_id")
+  accountId   String               @map("account_id") @db.Uuid
+  /// Points of orders that can still be sent back; not usable.
+  pending     BigInt
+  /// Usable points; below zero only after a reversal of points that were used.
+  available   BigInt
+  /// The `seq` of the account's last entry; 0 without one.
+  lastSeq     BigInt               @map("last_seq")
+  createdAt   DateTime             @map("created_at") @db.Timestamptz(6)
+  closedAt    DateTime?            @map("closed_at") @db.Timestamptz(6)
+  entries     LoyaltyPointEntry[]
+  orderPoints LoyaltyOrderPoints[]
+
+  @@id([marketId, accountId])
+  @@map("accounts")
+  @@schema("loyalty")
+}
+
+/// What was decided about the points of a paid order, once. NOTHING is never made up for later.
+model LoyaltyOrderDecision {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  orderId   String   @map("order_id") @db.Uuid
+  /// EARNED | NOTHING
+  outcome   String
+  /// Why nothing was given; null for EARNED (CHECK).
+  reason    String?
+  decidedAt DateTime @map("decided_at") @db.Timestamptz(6)
+
+  @@id([marketId, orderId])
+  @@map("order_decisions")
+  @@schema("loyalty")
+}
+
+/// The points of one seller's part of an order.
+model LoyaltyOrderPoints {
+  marketId       String                @map("market_id") @db.VarChar(8)
+  tenantId       String                @map("tenant_id")
+  sellerOrderId  String                @map("seller_order_id") @db.Uuid
+  orderId        String                @map("order_id") @db.Uuid
+  accountId      String                @map("account_id") @db.Uuid
+  currency       String                @db.VarChar(3)
+  /// What the buyer paid for the goods of this part, after discounts, tax included.
+  goodsMinor     BigInt                @map("goods_minor")
+  given          BigInt
+  /// Points taken back by refunds; 0 to `given`, only rises.
+  reversed       BigInt
+  programVersion Int                   @map("program_version")
+  /// The buyer's plan when the order was placed; null: no plan, the base rate.
+  planId         String?               @map("plan_id") @db.Uuid
+  planKey        String?               @map("plan_key") @db.VarChar(64)
+  /// Hundredths of a point per major unit of the currency.
+  rate           Int
+  /// WAITING | FINAL | ENDED
+  state          String
+  /// When to look at a WAITING part again; null otherwise (CHECK).
+  checkAt        DateTime?             @map("check_at") @db.Timestamptz(6)
+  placedAt       DateTime              @map("placed_at") @db.Timestamptz(6)
+  settledAt      DateTime?             @map("settled_at") @db.Timestamptz(6)
+  account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  program        LoyaltyProgramVersion @relation(fields: [marketId, programVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  entries        LoyaltyPointEntry[]
+
+  @@id([marketId, sellerOrderId])
+  /// The target of the entries' foreign key: an entry of a part belongs to the part's buyer.
+  @@unique([marketId, sellerOrderId, accountId])
+  @@index([marketId, accountId, placedAt])
+  /// The partial index of the WAITING ones by `check_at` is hand-written in the migration.
+  @@map("order_points")
+  @@schema("loyalty")
+}
+
+/// The ledger: every change of a buyer's points, append-only.
+model LoyaltyPointEntry {
+  /// UUIDv7.
+  id             String              @id @db.Uuid
+  marketId       String              @map("market_id") @db.VarChar(8)
+  tenantId       String              @map("tenant_id")
+  accountId      String              @map("account_id") @db.Uuid
+  /// 1, 2, 3, … within the account.
+  seq            BigInt
+  /// PENDING | FINAL | REVERSAL | SPEND | EXPIRY | CORRECTION
+  kind           String
+  pendingDelta   BigInt              @map("pending_delta")
+  availableDelta BigInt              @map("available_delta")
+  pendingAfter   BigInt              @map("pending_after")
+  availableAfter BigInt              @map("available_after")
+  /// SELLER_ORDER (the part of an order) | ACCOUNT (the account itself)
+  sourceKind     String              @map("source_kind")
+  sourceId       String              @map("source_id") @db.Uuid
+  /// Tells rows of one kind and source apart: for REVERSAL the total taken back after the row, for
+  /// an ACCOUNT source the `seq`, else 0.
+  sourceStep     BigInt              @map("source_step")
+  /// The six below are set for SELLER_ORDER only (CHECK); a plan is null when the buyer had none.
+  orderId        String?             @map("order_id") @db.Uuid
+  sellerOrderId  String?             @map("seller_order_id") @db.Uuid
+  programVersion Int?                @map("program_version")
+  planId         String?             @map("plan_id") @db.Uuid
+  planKey        String?             @map("plan_key") @db.VarChar(64)
+  rate           Int?
+  recordedAt     DateTime            @map("recorded_at") @db.Timestamptz(6)
+  account        LoyaltyAccount      @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  orderPoints    LoyaltyOrderPoints? @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The same fact is never written twice.
+  @@unique([marketId, sourceKind, sourceId, kind, sourceStep])
+  @@unique([marketId, accountId, seq])
+  @@map("point_entries")
+  @@schema("loyalty")
+}

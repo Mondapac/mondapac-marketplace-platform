@@ -918,6 +918,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "loyalty.forget-points-buyer", "rule": "system" },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
   { "name": "marketing.check-seller-referrals", "rule": "system" },
   {

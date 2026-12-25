@@ -1,0 +1,64 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { PointEntry, PointsAccount } from '../../domain/ledger';
+import type { OrderPoints } from '../../domain/order-points';
+import type { ProgramTerms } from '../../domain/program-terms';
+
+/** Why a paid order gave no points. */
+export type NothingReason =
+  /** The program is off in the Market. */
+  | 'PROGRAM_OFF'
+  /** The Market's tax answer for platform rewards is missing. */
+  | 'TAX_NOT_CONFIRMED'
+  /** No published rates were in force when the order was placed. */
+  | 'NO_RATES'
+  | 'CURRENCY_DIFFERS'
+  /** The paid amount of the goods is not known (tax not recorded). */
+  | 'AMOUNT_UNKNOWN'
+  | 'ACCOUNT_GONE'
+  /** Every part was bought in a shop of the buyer. */
+  | 'OWN_SHOP'
+  | 'BELOW_ONE_POINT';
+
+export type OrderDecision =
+  { readonly outcome: 'EARNED' } | { readonly outcome: 'NOTHING'; readonly reason: NothingReason };
+
+/**
+ * The points ledger's rows, inside the caller's unit and scoped to its Market. Lock order in every
+ * unit: the account, then the order's decision, then its parts and entries.
+ */
+export interface PointsRepository {
+  /** The version in force at an instant. Throws when its rates cannot be read. */
+  programAt(market: MarketContext, at: Temporal.Instant): Promise<ProgramTerms | null>;
+  /** False when the order was decided before; a decision being written is waited for. */
+  decide(
+    market: MarketContext,
+    orderId: Id<'Order'>,
+    decision: OrderDecision,
+    now: Temporal.Instant,
+  ): Promise<boolean>;
+  /** The account, locked until the unit ends; made when `create` and there is none. */
+  lockAccount(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    create: { readonly at: Temporal.Instant } | null,
+  ): Promise<PointsAccount | null>;
+  /** Writes an account's new state with the entries that led to it. */
+  saveMovement(
+    market: MarketContext,
+    account: PointsAccount,
+    entries: readonly PointEntry[],
+    now: Temporal.Instant,
+  ): Promise<void>;
+  addParts(market: MarketContext, parts: readonly OrderPoints[]): Promise<void>;
+  findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<OrderPoints | null>;
+  /** Writes what a settlement moves: `reversed`, `state`, `checkAt` and `settledAt`. */
+  savePart(market: MarketContext, part: OrderPoints): Promise<void>;
+  /** Ends the waiting parts of an account that closes; answers how many. */
+  endWaitingParts(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    now: Temporal.Instant,
+  ): Promise<number>;
+}
+
+export const POINTS_REPOSITORY = Symbol('POINTS_REPOSITORY');

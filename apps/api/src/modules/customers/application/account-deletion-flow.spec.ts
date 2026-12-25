@@ -213,6 +213,15 @@ class Facades {
       );
     },
   };
+  loyaltyOk = true;
+  readonly loyalty = {
+    forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`loyalty.forget-buyer:${accountId}`);
+      return Promise.resolve(
+        this.loyaltyOk ? ok({ closed: true }) : err({ code: 'access.denied' }),
+      );
+    },
+  };
   readonly engagement = {
     forgetAccount: (_context: CallContext, accountId: Id<'Account'>) => {
       this.calls.push(`engagement.forget:${accountId}`);
@@ -325,6 +334,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       catalog: facades.catalog,
       memberships: facades.memberships,
       promotions: facades.promotions,
+      loyalty: facades.loyalty,
       stepUp,
     };
   });
@@ -732,6 +742,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         `catalog.forget-reporter:${BUYER}`,
         `memberships.forget-buyer:${BUYER}`,
         `promotions.forget-buyer:${BUYER}`,
+        `loyalty.forget-buyer:${BUYER}`,
       ]);
       expect(await addresses.list(market, BUYER)).toEqual([]);
       expect(addresses.locked).toEqual([BUYER]);
@@ -795,7 +806,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.membershipsOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-2)).toBe(`memberships.forget-buyer:${BUYER}`);
+      expect(facades.calls.at(-3)).toBe(`memberships.forget-buyer:${BUYER}`);
     });
 
     it("a failed end of the buyer's coupons leaves the request executing", async () => {
@@ -806,7 +817,18 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.promotionsOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-1)).toBe(`promotions.forget-buyer:${BUYER}`);
+      expect(facades.calls.at(-2)).toBe(`promotions.forget-buyer:${BUYER}`);
+    });
+
+    it("a failed end of the buyer's points leaves the request executing", async () => {
+      await due();
+      facades.loyaltyOk = false;
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'executing' });
+      facades.loyaltyOk = true;
+      staleClaim();
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+      expect(facades.calls.at(-1)).toBe(`loyalty.forget-buyer:${BUYER}`);
     });
 
     it("a failed erasure of the buyer's diet reports leaves the request executing", async () => {

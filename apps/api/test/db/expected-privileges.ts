@@ -44,6 +44,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     lists: ['USAGE'],
     memberships: ['USAGE'],
     agents: ['USAGE'],
+    loyalty: ['USAGE'],
     marketing: ['USAGE'],
     settings: ['USAGE'],
     promotions: ['USAGE'],
@@ -1974,6 +1975,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing PR 3.5: published terms and a drawn invite code never change; a referral keeps its
     // two shops, link, terms and joining time.
+    // Marketing PR 6.1: versions, decisions and entries are append-only; nothing is ever deleted.
+    'loyalty.program_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.order_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.accounts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['available', 'closed_at', 'last_seq', 'pending'],
+    },
+    'loyalty.order_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
+    },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],

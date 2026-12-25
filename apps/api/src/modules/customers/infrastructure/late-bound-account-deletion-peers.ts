@@ -91,6 +91,10 @@ export class LateBoundAccountDeletionPeers implements AccountDeletionPeers {
     forgetBuyer: (context: CallContext, accountId: Id<'Account'>) =>
       this.#bound === null ? UNAVAILABLE() : this.#bound.promotions.forgetBuyer(context, accountId),
   };
+  readonly loyalty = {
+    forgetBuyer: (context: CallContext, accountId: Id<'Account'>) =>
+      this.#bound === null ? UNAVAILABLE() : this.#bound.loyalty.forgetBuyer(context, accountId),
+  };
   readonly engagement = {
     forgetAccount: (context: CallContext, accountId: Id<'Account'>) =>
       this.#bound === null
