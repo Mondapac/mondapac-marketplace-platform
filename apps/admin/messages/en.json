@@ -31521,6 +31521,30 @@
           {
             "label": "Campaigns",
             "href": "/campaigns"
+          },
+          {
+            "label": "Occasions",
+            "href": "/campaigns/occasions"
+          }
+        ]
+      },
+      "campaigns-occasions": {
+        "title": "Occasions",
+        "about": "The holidays and events your market plans campaigns for.",
+        "good": [
+          "Turn off Shown to stop offering an occasion to new campaigns. It leaves the calendar too.",
+          "Campaigns keep their occasion, dates and status when you hide it or change its dates.",
+          "Dates are used only after an admin confirms them for that year. They are never worked out for you.",
+          "Only an occasion that no campaign has can be removed."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
           }
         ]
       },
@@ -39376,7 +39400,8 @@
         "prepare": "Start preparing",
         "weeks": "{count, plural, one {# week before} other {# weeks before}}",
         "text": "Suggested text",
-        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>.",
+        "none": "Not set"
       },
       "time": "Time",
       "zone": "Times are in {zone}.",
@@ -39425,7 +39450,8 @@
         "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
         "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
         "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
-      }
+      },
+      "occasions-link": "Add or change occasions"
     },
     "calendar": {
       "link": "Calendar",
@@ -39461,6 +39487,72 @@
         "value": "Check this day.",
         "network": "The connection failed. Try again.",
         "denied": "You do not have permission to do this.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      }
+    },
+    "occasions": {
+      "title": "Occasions",
+      "back": "Marketing calendar",
+      "list": "Occasions of this market",
+      "no-access": "You do not have permission to see occasions.",
+      "empty": "No occasions yet",
+      "add": "Add occasion",
+      "edit": "Edit {name}",
+      "switch": "Show {name}",
+      "column": {
+        "occasion": "Occasion",
+        "dates": "Dates in {year}",
+        "campaigns": "Campaigns",
+        "shown": "Shown",
+        "actions": "Actions"
+      },
+      "form": {
+        "edit-title": "Edit {name}",
+        "optional": "optional",
+        "name": "Name",
+        "renames": "Campaigns that have this occasion show the new name.",
+        "when": "Usually falls",
+        "when-help": "In words, for example: second Sunday of May.",
+        "starts": "First day in {year}",
+        "ends": "Last day in {year}",
+        "dates-later": "You can leave the dates empty and confirm them later.",
+        "weeks": "Weeks to prepare",
+        "categories": "Categories",
+        "categories-help": "Put a comma between them.",
+        "text": "Suggested text",
+        "save": "Save"
+      },
+      "done": {
+        "added": "{name} is added.",
+        "saved": "{name} is saved.",
+        "shown": "{name} is shown.",
+        "hidden": "{name} is hidden. Campaigns that have it do not change.",
+        "removed": "{name} is removed."
+      },
+      "remove": {
+        "open": "Remove {name}…",
+        "used": "{name} is in campaigns, so it can only be hidden",
+        "title": "Remove “{name}”?",
+        "body": "It leaves the list and the calendar with its confirmed dates. No campaign has it. To keep it for later, turn off Shown instead.",
+        "action": "Remove occasion"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "length": "This is too long.",
+        "taken": "Another occasion has this name.",
+        "too-many": "The list is full. Remove an occasion you do not use first.",
+        "day-required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "weeks": "Use a whole number from 0 to 26.",
+        "categories-many": "Use at most 12 categories.",
+        "category-long": "A category can have at most 60 characters.",
+        "value": "Check this field.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
+        "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
     },

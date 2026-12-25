@@ -1,5 +1,5 @@
 // What the panel reads of the marketing routes (apps/api marketing, marketing plan PR 4.1): the
-// Campaigns super list, one campaign with its promotions, and the occasion calendar. Amounts are
+// Campaigns super list, one campaign with its promotions, the occasions and their calendar. Amounts are
 // digit strings of minor units; instants are ISO strings; the days of an occasion are plain days.
 
 import type { CampaignContent } from './campaign-content.ts';
@@ -21,8 +21,14 @@ export const campaignPath = (id: string): string =>
   `${CAMPAIGNS_WRITE_PATH}/${encodeURIComponent(id)}`;
 export const calendarPath = (year: number): string =>
   `marketing/admin/calendar?from=${year}-01-01&to=${year}-12-31`;
+/** The occasions of the Market: read with a year, added to without one. */
+export const OCCASIONS_PATH = 'marketing/admin/occasions';
+export const occasionsPath = (year: number): string => `${OCCASIONS_PATH}?year=${year}`;
+export const occasionItemPath = (key: string): string =>
+  `${OCCASIONS_PATH}/${encodeURIComponent(key)}`;
+/** The days of an occasion in one year. */
 export const occasionPath = (key: string, year: number): string =>
-  `marketing/admin/occasions/${encodeURIComponent(key)}/${year}`;
+  `${occasionItemPath(key)}/${year}`;
 
 export const CAMPAIGNS_HREF = '/campaigns';
 export const NEW_CAMPAIGN_HREF = `${CAMPAIGNS_HREF}/new`;
@@ -35,6 +41,8 @@ export const duplicateCampaignHref = (id: string): string =>
 export const occasionCampaignHref = (key: string, year: number): string =>
   `${NEW_CAMPAIGN_HREF}?occasion=${encodeURIComponent(key)}&year=${year}`;
 export const calendarHref = (year: number): string => `${CALENDAR_HREF}?year=${year}`;
+export const OCCASIONS_HREF = `${CAMPAIGNS_HREF}/occasions`;
+export const occasionsHref = (year: number): string => `${OCCASIONS_HREF}?year=${year}`;
 
 /** The years an occasion may have (the API refuses others). */
 export const MIN_YEAR = 2020;
@@ -45,6 +53,9 @@ export function yearOf(text: unknown): number | null {
   const year = Number(text);
   return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
 }
+/** The year an admin plans on a day of the Market (`YYYY-MM-DD`): in December, the next one. */
+export const planningYear = (today: string): number =>
+  Number(today.slice(0, 4)) + (today.slice(5, 7) === '12' ? 1 : 0);
 
 export const GOALS = [
   'NEW_BUYERS',
@@ -83,7 +94,7 @@ export interface Campaign {
 }
 
 export interface CampaignRow extends Campaign {
-  /** Null without an occasion, and once its template left the Market's settings. */
+  /** Null without an occasion, and once its occasion left the list of the Market. */
   readonly occasionName: string | null;
   readonly promotionCount: number;
 }
@@ -132,7 +143,7 @@ export interface CampaignDetail extends Campaign {
   readonly content: CampaignContent;
 }
 
-/** A ready template of the Market's settings. */
+/** An occasion of the Market, a ready template for a campaign. */
 export interface Occasion {
   readonly key: string;
   readonly name: string;
@@ -151,11 +162,30 @@ export interface CalendarOccasion extends Occasion {
   readonly prepareFrom: string | null;
 }
 
+/** An occasion as the Occasions page lists it. */
+export interface OccasionRow extends Occasion {
+  /** Off: not offered to a new campaign and not in the calendar. */
+  readonly shown: boolean;
+  /** 0: the one the Market started with, as nobody changed it yet. */
+  readonly version: number;
+  /** Campaigns that have it, in any state. */
+  readonly campaigns: number;
+  /** Null with `endsOn`: no admin confirmed the year of the page yet. */
+  readonly startsOn: string | null;
+  readonly endsOn: string | null;
+}
+export interface MarketOccasions {
+  readonly year: number;
+  readonly occasions: readonly OccasionRow[];
+}
+
 export interface CampaignOptions {
   readonly currency: string;
   readonly timeZone: string;
   readonly budgetStepUpMinor: string;
   readonly occasions: readonly Occasion[];
+  /** Hidden ones that older campaigns may have; not offered to a new choice. */
+  readonly earlierOccasions: readonly Occasion[];
 }
 
 export interface MarketingCalendar {
