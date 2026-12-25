@@ -575,6 +575,18 @@ describe("the seller's answers", () => {
     ).toEqual(['Download file 2']);
   });
 
+  it('shows a small picture by its type and size, without a page count', () => {
+    const picture = { mediaType: 'image/png', byteSize: 49_444, pageCount: null };
+    view(pickReviewPage(page({ documents: [{ ...file(1, null), ...picture }] })));
+    expect(screen.getByText('File 1 · PNG · 48 KB')).toBeTruthy();
+  });
+
+  it("shows the API's in-review status in words", () => {
+    view(pickReviewPage(page({ certificate: { ...page().certificate, status: 'in-review' } })));
+    expect(screen.queryByText('in-review')).toBeNull();
+    expect(screen.getAllByText('Awaiting review').length).toBeGreaterThan(0);
+  });
+
   it('has no section when the type asked nothing', () => {
     view(pickReviewPage(page()));
     expect(screen.queryByRole('region', { name: "Seller's answers" })).toBeNull();

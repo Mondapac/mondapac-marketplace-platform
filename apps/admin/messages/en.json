@@ -2943,7 +2943,7 @@
       "documents": {
         "title": "Documents",
         "none": "No file was sent.",
-        "file": "File {n} · {type} · {pages, plural, one {# page} other {# pages}} · {size} MB",
+        "file": "File {n} · {type}{pages, plural, =0 {} one { · # page} other { · # pages}} · {size}",
         "note": "Each download is recorded."
       },
       "business": {
@@ -3132,6 +3132,7 @@
       "status": {
         "draft": "Draft",
         "awaiting-review": "Awaiting review",
+        "in-review": "Awaiting review",
         "changes-needed": "Changes needed",
         "declined": "Declined",
         "approved": "Approved",

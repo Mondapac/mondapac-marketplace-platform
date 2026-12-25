@@ -1,6 +1,13 @@
 import { useTranslations } from 'next-intl';
 import { FileDownload } from '../file-download.tsx';
+import { sizeText } from '../file-size.ts';
 import { API_CERTIFICATES, type ReviewDocument, type ReviewRequirement } from './types.ts';
+
+const FILE_TYPES: Readonly<Record<string, string>> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPEG',
+  'image/png': 'PNG',
+};
 
 /** A file with its place on the page, so the numbers run from top to bottom and none repeats. */
 export interface NumberedFile {
@@ -38,9 +45,9 @@ export function SubmissionFiles({
           <span>
             {t('file', {
               n,
-              type: file.mediaType === 'application/pdf' ? 'PDF' : (file.mediaType ?? '?'),
+              type: FILE_TYPES[file.mediaType ?? ''] ?? file.mediaType ?? '?',
               pages: file.pageCount ?? 0,
-              size: ((file.byteSize ?? 0) / (1024 * 1024)).toFixed(1),
+              size: sizeText(file.byteSize ?? 0),
             })}
           </span>
           {file.documentId === undefined ? null : (

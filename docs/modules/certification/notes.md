@@ -345,5 +345,12 @@ asking for them. Files can be opened only with `CERTIFICATION_REVIEWER_DOCUMENTS
 it is off the download button is shown, answers that downloads are off, and the reviewer cannot see
 the files of the answers.
 
+Tried on the real API, 2026-12-25 (local PostgreSQL, API, worker and the built admin panel in a
+browser, the loader's `ci` data): a new revision of `halal` with six questions and two extra checks,
+a seller's answers and file, then the review page. The answers showed, both files downloaded and
+each download was in the audit log. Approve was refused by the server with nothing recorded, with
+the Market's checks only, and with an extra check marked Problem; it went through once both were
+settled, without a reload. The malware scanner was a stand-in that answers clean.
+
 Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
 (FE-20261224-manufacturer-certificate-type-checks).
