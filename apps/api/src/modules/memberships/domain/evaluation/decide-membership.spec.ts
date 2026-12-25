@@ -421,6 +421,13 @@ describe('the end of whole months', () => {
     ],
     ['a leap year', '2028-01-31T02:00:00Z', 1, 'Australia/Brisbane', '2028-02-29T14:00:00Z'],
     ['midnight itself', '2027-01-09T14:00:00Z', 1, 'Australia/Brisbane', '2027-02-09T14:00:00Z'],
+    [
+      'midnight of a day the month lacks',
+      '2027-01-30T14:00:00Z',
+      1,
+      'Australia/Brisbane',
+      '2027-02-28T14:00:00Z',
+    ],
     ['a year', '2027-01-10T02:00:00Z', 12, 'Australia/Brisbane', '2028-01-10T14:00:00Z'],
     [
       'a clock change in between',

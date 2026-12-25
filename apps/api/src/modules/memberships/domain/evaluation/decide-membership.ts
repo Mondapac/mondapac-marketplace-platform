@@ -131,10 +131,11 @@ function wholeDays(
 ): Temporal.Instant {
   const local = start.toZonedDateTimeISO(zone);
   const midnight = Temporal.ZonedDateTime.compare(local, local.startOfDay()) === 0;
-  return local
-    .toPlainDate()
-    .add(length)
-    .add({ days: midnight ? 0 : 1 })
+  const end = local.toPlainDate().add(length);
+  // A month without the day of the start ends with its own last day, that day included.
+  const shorter = 'months' in length && end.day < local.day;
+  return end
+    .add({ days: midnight && !shorter ? 0 : 1 })
     .toZonedDateTime(zone)
     .toInstant();
 }

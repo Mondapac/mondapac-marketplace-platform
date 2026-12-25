@@ -2,7 +2,7 @@
   "id": "FE-20261225-points-plan-free-deliveries",
   "area": "users",
   "title": "Free deliveries of a plan month taken with points",
-  "desc": "memberships.member_sources.free_deliveries_per_month holds how many free deliveries a month such months give (R18: Gold with points 1, not 8). Nothing reads it, because delivery.free is planned. When delivery.free is made to work, the number of the way in takes the place of the plan's own (null: the plan's), in the benefit, the count and the club card, and an earned level beside it must not lose its own number.",
+  "desc": "memberships.member_sources.free_deliveries_per_month holds how many free deliveries a month such months give (R18: Gold with points 1, not 8). Nothing reads it, because delivery.free is planned. When delivery.free is made to work, the number of the way in takes the place of the plan's own (null: the plan's), in the benefit, the count and the club card, and the level underneath, earned or the default one, must not lose its own number (a default level can give more free deliveries than such months).",
   "src": "docs/modules/memberships/notes.md (Months of a level taken with points), marketing PR 6.3 C",
   "date": "2026-12-25",
   "trig": "The PR that makes the benefit delivery.free available",

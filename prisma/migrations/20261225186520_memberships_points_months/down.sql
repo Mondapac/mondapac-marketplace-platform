@@ -1,9 +1,14 @@
 -- Reverses 20261225186520_memberships_points_months. Months that were taken with points stay to their
 -- end as a pass, which the release before knows and treats the same; the redemption that paid for them
 -- and their own number of free deliveries are lost. Stop the points program first: a redemption asked
--- for again after this would give its months twice.
+-- for again after this is refused, so its points go back while the buyer keeps the months.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
+
+-- In the order in which the code writes them (the member first), so that a running write is waited for
+-- and never deadlocks.
+LOCK TABLE "memberships"."members", "memberships"."member_sources", "memberships"."member_changes"
+  IN ACCESS EXCLUSIVE MODE;
 
 ALTER TABLE "memberships"."member_sources"
   DROP CONSTRAINT "member_sources_points_check",

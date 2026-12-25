@@ -5,6 +5,11 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- In the order in which the code writes them (the member first), so that a running write is waited for
+-- and never deadlocks.
+LOCK TABLE "memberships"."members", "memberships"."member_sources", "memberships"."member_changes"
+  IN ACCESS EXCLUSIVE MODE;
+
 -- AlterTable
 ALTER TABLE "memberships"."member_sources" ADD COLUMN     "free_deliveries_per_month" SMALLINT,
 ADD COLUMN     "redemption_id" UUID;

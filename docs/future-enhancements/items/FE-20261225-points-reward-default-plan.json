@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-reward-default-plan",
+  "area": "users",
+  "title": "Refuse a points reward on the default plan",
+  "desc": "The admin can publish a PLAN reward on the club's default plan, which no buyer can ever take (memberships answers plan-closed), and taking it out again counts as a loss with 60 days of notice. Expose isDefault in the program choices of memberships and refuse the plan in loyalty/domain/program-draft.ts.",
+  "src": "docs/modules/memberships/notes.md (Months of a level taken with points), marketing PR 6.3 C",
+  "date": "2026-12-25",
+  "trig": "Before loyalty.enabled",
+  "prio": "متوسط",
+  "status": "موکول"
+}

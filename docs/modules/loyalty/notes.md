@@ -178,7 +178,7 @@ does.
 
 **Months of a plan** (`LoyaltyPlanRewardModule`) are given by memberships; who is offered them and what
 stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a level taken with points".
-How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
+During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
 month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
 **ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic

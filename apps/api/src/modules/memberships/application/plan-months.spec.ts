@@ -241,15 +241,62 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     expect(members.sources).toEqual([]);
   });
 
-  it('refuses an unknown plan, the plan everyone has, and months that are over', async () => {
+  it('refuses an unknown plan, the plan everyone has, and what is asked too late', async () => {
     expect(await give({ planId: id(0x99) })).toEqual(refused('plan-closed'));
     expect(await give({ planId: planId('bronze') })).toEqual(refused('plan-closed'));
-    expect(await give({ requestedAt: T0.subtract({ hours: 24 * 40 }) })).toEqual(
-      refused('months-over'),
-    );
+    expect(await give({ requestedAt: T0.subtract({ hours: 49 }) })).toEqual(refused('months-late'));
     expect(await give({ months: 0 })).toEqual(err({ retry: false, code: 'validation.failed' }));
     expect(await give({ freeDeliveriesPerMonth: 101 })).toMatchObject({ ok: false });
     expect(members.sources).toEqual([]);
+  });
+
+  it('refuses a plan that is not for this buyer', async () => {
+    const index = builder.versions.findIndex((version) => version.planId === planId('gold'));
+    const version = builder.versions[index]!;
+    builder.versions[index] = {
+      ...version,
+      content: {
+        ...version.content,
+        audience: {
+          mode: 'all',
+          items: [
+            {
+              key: 'orders.count',
+              value: { count: 1, days: 90, minOrder: { amountMinor: 1, currency } },
+            },
+          ],
+        },
+      },
+    };
+    expect(await offered('gold')).toEqual([false]);
+    expect(await give()).toEqual(refused('not-for-buyer'));
+  });
+
+  it('asks again while a level that ran out waits for the purchases of its last days', async () => {
+    ledger.buy(T0.subtract({ hours: 1 }), 250 * unit);
+    await evaluate();
+    clock.advance(Temporal.Duration.from({ hours: 24 * 200 }));
+    ledger.failure = 'unavailable';
+    expect(await offered('gold')).toEqual([false]);
+    expect(await give({ requestedAt: clock.now() })).toEqual(again('unavailable'));
+    expect(members.sources.filter(({ kind }) => kind === 'points')).toEqual([]);
+  });
+
+  it('writes nothing on what it read long ago: the plan may be closed since', async () => {
+    const existing = deps.peers.accounts.existing.bind(deps.peers.accounts);
+    jest.spyOn(deps.peers.accounts, 'existing').mockImplementationOnce((...args) => {
+      clock.advance(Temporal.Duration.from({ seconds: 21 }));
+      setProgram('off');
+      return existing(...args);
+    });
+    expect(await give()).toEqual(refused('plan-closed'));
+    expect(members.sources).toEqual([]);
+  });
+
+  it('answers nothing about the months of another buyer', async () => {
+    await give();
+    expect(await give({ accountId: id(0xb2) })).toEqual(again('wrong-buyer'));
+    expect(members.sources).toHaveLength(1);
   });
 
   it('refuses a paused buyer', async () => {
@@ -263,7 +310,7 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
   });
 
   it('counts the months from the request, and starts them when they are given', async () => {
-    clock.advance(Temporal.Duration.from({ hours: 24 * 3 }));
+    clock.advance(Temporal.Duration.from({ hours: 47 }));
     await give({ freeDeliveriesPerMonth: null });
     expect(members.sources).toMatchObject([
       { startsAt: clock.now(), endsAt: endOfMonth(), points: { freeDeliveriesPerMonth: null } },

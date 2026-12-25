@@ -114,6 +114,8 @@ export const CORE_MODULES = [
  * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
  * (ordering imports customers, which imports loyalty). `LoyaltyProgramModule` binds the club's plans, the
  * sales and the admins' names to the admin side of the points program the same way.
+ * `LoyaltyCreditRewardModule` and `LoyaltyPlanRewardModule` bind the maker of a reward for points:
+ * customers' wallet and memberships.
  * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
  * (settings imports identity).
  */

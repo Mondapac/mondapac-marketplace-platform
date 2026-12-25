@@ -39,6 +39,18 @@ const logger = new Logger('PlanMonths');
 /** How often an order reads again after an evaluation wrote the member first. */
 const ATTEMPTS = 4;
 
+/**
+ * The months count from the request, so what is given later than this would be too short for the
+ * points: it is refused for good, and the points go back.
+ */
+const LATEST_HOURS = 48;
+
+/**
+ * The longest time between what a decision read and its write. Loyalty asks again after two minutes;
+ * a try that stalled for so long must not give months after a later one refused them.
+ */
+const FRESH_SECONDS = 20;
+
 const between = (value: number, least: number, most: number): boolean =>
   Number.isInteger(value) && value >= least && value <= most;
 /** The bounds of loyalty's own reward, checked again: this gives a level away. */
@@ -110,7 +122,9 @@ type Read =
 /**
  * Gives the months of an order once. The redemption is looked up before anything else, so a repeat
  * gets the same answer whatever changed since. The account is looked at before the write and again
- * after it: an erasure that commits between the two takes the months with it.
+ * after it: the months of an account that was erased between the two are removed here. When this
+ * process ends between the write and that second look, nothing removes them yet
+ * (FE-20261225-points-months-erased-account).
  */
 export async function givePlanMonths(
   deps: CountingDependencies,
@@ -157,19 +171,29 @@ export async function givePlanMonths(
     if (!read.ok) return unclear('memberships.unavailable');
     if (read.value.made !== null) {
       // The key of another buyer's months is a fault of the caller: never an answer about them.
-      if (read.value.made.memberId !== accountId) return unclear('memberships.conflict');
+      if (read.value.made.memberId !== accountId) {
+        logger.error({
+          msg: 'memberships.plan-months-wrong-buyer',
+          redemptionId,
+          marketId: market.marketId,
+          correlationId: context.correlationId,
+        });
+        return unclear('memberships.wrong-buyer');
+      }
       return given(read.value.made.id);
     }
     const { snapshot } = read.value;
     if (!isSound(order)) return refuse('validation.failed');
     if (!taxIsClear(deps, context)) return refuse('memberships.tax-not-confirmed');
+    if (Temporal.Instant.compare(now, order.requestedAt.add({ hours: LATEST_HOURS })) > 0) {
+      return refuse('memberships.months-late');
+    }
     if (snapshot === null) return refuse('memberships.plan-closed');
     const member = await decide(deps, market, snapshot);
     const standing = standingOf(member, order.planId);
     if (standing === 'unknown') return unclear('memberships.unavailable');
     if (standing !== 'open') return refuse(`memberships.${standing}`);
     const endsAt = monthsEnd(order.requestedAt, order.months, member.input.zone);
-    if (Temporal.Instant.compare(endsAt, now) <= 0) return refuse('memberships.months-over');
     const account = await accountIs();
     if (account === 'unavailable') return unclear('memberships.unavailable');
     if (account === 'gone') return refuse('memberships.buyer-gone');
@@ -195,18 +219,19 @@ export async function givePlanMonths(
       { ...member.input, sources: [...member.input.sources, source] },
       member.purchases,
     );
-    const written = await deps.unitOfWork.run<null, 'conflict'>(market, async () =>
-      (await writeDecision(
+    const written = await deps.unitOfWork.run<null, 'conflict'>(market, async () => {
+      const latest = now.add({ seconds: FRESH_SECONDS });
+      if (Temporal.Instant.compare(deps.clock.now(), latest) > 0) return err('conflict');
+      const saved = await writeDecision(
         deps,
         market,
         { programId: member.program.id, memberId: accountId },
         member.state,
         decision,
         { now, by: null, add: [record], activity: member.activity },
-      ))
-        ? ok(null)
-        : err('conflict'),
-    );
+      );
+      return saved ? ok(null) : err('conflict');
+    });
     if (written.ok) return given(record.id);
   }
   return unclear('memberships.conflict');
