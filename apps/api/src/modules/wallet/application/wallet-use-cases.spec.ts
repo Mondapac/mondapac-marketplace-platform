@@ -922,7 +922,13 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       });
       expect(taken.ok && taken.value.journalId).not.toBeNull();
       const last = wallet.journals.at(-1)!;
-      expect(last).toMatchObject({ kind: 'clawback', reasonCode: 'cashback-refund' });
+      expect(last).toMatchObject({ kind: 'clawback', orderId: ORDER_1 });
+      expect(last.reasonCode).toBe('cashback-refund');
+      // The customer is not told the order: a reward for an invite carries the friend's.
+      const mine = await new ViewMyHistory(gate, deps).execute(customerCtx(), {});
+      expect(mine).toMatchObject({
+        value: { entries: [{ kind: 'clawback', orderId: null }, {}, {}] },
+      });
       expect(last.lotId).not.toBeNull();
       expect(last.postings.reduce((sum, p) => sum + p.amountMinor, 0n)).toBe(0n);
       expect(lotsOf()).toEqual([

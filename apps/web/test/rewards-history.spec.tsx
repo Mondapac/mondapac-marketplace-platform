@@ -286,6 +286,7 @@ describe('the page', () => {
     ['the activity page', PAGE, <RewardsHistoryPage key="p" />],
     ['the savings of the activity page', SAVINGS, <RewardsHistoryPage key="s" />],
     ['the Rewards page', NEWEST, <RewardsPage key="r" />],
+    ['the coupons of the Rewards page', 'GET promotions/coupons/mine', <RewardsPage key="c" />],
   ])('asks for the log-in when the session ended, on %s', async (_name, read, page) => {
     answers[read] = { status: 401 };
     await draw(page);
@@ -300,10 +301,12 @@ describe('the page', () => {
     answers[PAGE] = rows([row('a', 'credit-used', '-300')], 'next-1');
     answers[`${PAGE}&cursor=next-1`] = { status: 401 };
     await draw(<RewardsHistoryPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Log in or create account' }),
-    ).toBeTruthy();
+    const more = await screen.findByRole('button', { name: 'Show more' });
+    more.focus();
+    fireEvent.click(more);
+    const heading = await screen.findByRole('heading', { name: 'Log in or create account' });
+    // The button that had the focus is gone.
+    expect(document.activeElement).toBe(heading);
   });
 
   it('keeps one part when the other fails', async () => {

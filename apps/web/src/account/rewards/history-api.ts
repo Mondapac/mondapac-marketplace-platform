@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../shell/store-context.tsx';
 import type { Money } from '../../storefront/types.ts';
 import { call, isRecord, type ApiResult } from '../customer-api.ts';
+import { useSignedOut } from './use-signed-out.ts';
 
 // What the buyer saved and their history of rewards (marketing plan PR 3.9): `GET orders/savings` and
 // `GET promotions/rewards/history` through the same-origin relay. Every number, the sum of the savings
@@ -120,22 +121,6 @@ export type ReadState<T> =
 
 const stateOf = <T>(result: ApiResult<T>): ReadState<T> =>
   result.kind === 'ok' ? { kind: 'ok', value: result.value } : { kind: 'failed' };
-
-/**
- * A session that ended while the page was open: the store forgets its buyer, so the page asks for the
- * log-in, because trying again would fail again. The page keeps waiting until then.
- */
-function useSignedOut() {
-  const { setCustomer } = useStore();
-  return useCallback(
-    (result: ApiResult<unknown>): boolean => {
-      if (result.kind !== 'signed-out') return false;
-      setCustomer(null);
-      return true;
-    },
-    [setCustomer],
-  );
-}
 
 /** What the buyer saved this year, read each time the page opens. */
 export function useSavings() {
