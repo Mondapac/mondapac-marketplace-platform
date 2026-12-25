@@ -196,7 +196,7 @@ export function popupsOf(
 ): PopupView[] {
   if (!isObject(body)) return [];
   const list = Array.isArray(body.popups)
-    ? body.popups.slice(0, MAX_POPUPS)
+    ? body.popups.filter(isKnownKind).slice(0, MAX_POPUPS)
     : body.popup === undefined
       ? []
       : [body.popup];
@@ -225,6 +225,13 @@ export function popupAnswerOf(
     holdWithCart: holdWithCart === true,
   };
 }
+
+/**
+ * Whether this site can show an entry of that layout to a buyer. One it cannot (from a newer API) is
+ * dropped before the limit is counted, so it never takes the place of another popup.
+ */
+const isKnownKind = (raw: unknown): boolean =>
+  !isObject(raw) || raw.layout === undefined || raw.layout === 'card' || raw.layout === 'picture';
 
 /** What every layout has, checked; null when a part of it fails. */
 function sharedOf(raw: Record<string, unknown>, wordOffer: WordOffer): PopupBase | null {
@@ -278,7 +285,7 @@ export function popupOf(
   if (!isObject(raw) || shared === null) return null;
   // An API that predates the picture-only popup names no layout.
   if (raw.layout === 'picture') return posterOf(raw, shared, mediaOrigin);
-  if (raw.layout !== undefined && raw.layout !== 'card') return null;
+  if (!isKnownKind(raw)) return null;
   return cardOf(raw, shared, mediaOrigin);
 }
 

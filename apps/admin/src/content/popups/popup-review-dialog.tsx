@@ -48,7 +48,6 @@ export function PopupReviewDialog({
 }) {
   const t = useTranslations('content.popups.dialog.approve');
   const td = useTranslations('content.popups.dialog');
-  const te = useTranslations('content.popups.editor');
   const locale = useLocale();
   const command = usePopupCommand(csrfToken);
   const { reset } = command;
@@ -60,6 +59,9 @@ export function PopupReviewDialog({
   const ownId = useId();
   const own = popup.ownDraft;
   const draft = draftToApprove(popup);
+  // The buyer site cannot show a sign-up form before guest sign-up PR 1.3: the API refuses it too.
+  const later = draft?.content?.layout === 'sign-up';
+  const off = own || later;
   const design = draft?.content?.picture ?? null;
   const draftRef = draft?.content?.offer ?? null;
   const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
@@ -107,8 +109,8 @@ export function PopupReviewDialog({
               </Button>
               <Button
                 loading={command.pending}
-                softDisabled={own || draft === null}
-                aria-describedby={own ? ownId : undefined}
+                softDisabled={off || draft === null}
+                aria-describedby={off ? ownId : undefined}
                 onClick={() => void approve()}
               >
                 {t('action')}
@@ -116,7 +118,9 @@ export function PopupReviewDialog({
             </>
           )
         }
-        actionsNote={own && !stale ? <span id={ownId}>{t('own')}</span> : null}
+        actionsNote={
+          off && !stale ? <span id={ownId}>{t(later ? 'sign-up-later' : 'own')}</span> : null
+        }
       >
         {draft === null ? (
           <Banner tone="info">{t('no-draft')}</Banner>
@@ -138,11 +142,6 @@ export function PopupReviewDialog({
               })}{' '}
               {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
-            {draft.content?.layout === 'sign-up' ? (
-              <Banner tone="info" title={te('sign-up-later-title')}>
-                {te('sign-up-later-body')}
-              </Banner>
-            ) : null}
             {design === null ? null : <PopupReviewPictures picture={design} marketId={marketId} />}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">
@@ -177,7 +176,7 @@ export function PopupReviewDialog({
               </h3>
               <p className="text-sm">{t('checks-body')}</p>
             </section>
-            {own ? null : (
+            {off ? null : (
               <div className="flex flex-col gap-1">
                 <CheckboxRow
                   label={t('confirm')}

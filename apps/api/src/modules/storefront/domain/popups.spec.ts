@@ -14,7 +14,6 @@ import {
   readContent,
   readTargeting,
   readTiming,
-  sameKind,
   servedOrder,
   showNow,
   storedContent,
@@ -26,6 +25,9 @@ import {
   waitsForArea,
   type PopupAsk,
   type PopupTargeting,
+  isStoredSignUp,
+  partsFit,
+  draftOfVersion,
 } from './popups';
 
 const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
@@ -682,6 +684,8 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     expect(problemsOf(draft({ timing: { trigger: 'scroll', pageNumber: 3 } }))).toEqual([
       'timing.pageNumber:not-allowed',
     ]);
+    // The read of a card answers an empty list, so it may be sent back.
+    expect(problemsOf(draft({ content: { ...draft().content, benefits: [] } }))).toEqual([]);
     expect(problemsOf(draft({ content: { ...draft().content, benefits: ['a'] } }))).toEqual([
       'content.benefits:not-allowed-here',
     ]);
@@ -696,9 +700,38 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     ]);
   });
 
+  it('is read back only whole, and only with the parts that belong to it', () => {
+    const parsed = parseNewPopup(form());
+    if (!parsed.ok) throw new Error('not a form');
+    const { content, targeting, timing } = parsed.value;
+    const stored = {
+      ...parsed.value,
+      content: storedContent(content),
+      targeting: storedTargeting(targeting),
+      timing: storedTiming(timing),
+    };
+    expect(draftOfVersion(stored)).toEqual(parsed.value);
+    expect(partsFit(content, targeting, timing)).toBe(true);
+    const lost = (part: object, key: string) =>
+      Object.fromEntries(Object.entries(part).filter(([name]) => name !== key));
+    expect(readTargeting(lost(stored.targeting, 'holdoutPercent'))).toBeNull();
+    expect(readTiming(lost(stored.timing, 'pageNumber'))).toBeNull();
+    expect(readTiming(lost(stored.timing, 'delaySeconds'))).toBeNull();
+    for (const mixed of [
+      { targeting: { pages: [{ scope: 'home' }] } },
+      { timing: { trigger: 'delay' } },
+      { content: { headline: 'Card' } },
+    ]) {
+      expect(draftOfVersion({ ...stored, ...mixed })).toBeNull();
+    }
+  });
+
   it('never turns into another popup, and is not served yet', () => {
-    expect(sameKind('sign-up', 'card')).toBe(false);
-    expect(sameKind('picture', 'card')).toBe(true);
+    expect(isStoredSignUp(form().content)).toBe(true);
+    expect(isStoredSignUp({ layout: 'sign-up', look: 'newer' })).toBe(true);
+    for (const other of [draft().content, { layout: 'picture' }, null, 'sign-up']) {
+      expect(isStoredSignUp(other)).toBe(false);
+    }
     const parsed = parseNewPopup(form());
     if (!parsed.ok) throw new Error('not a form');
     expect(unservedParts(parsed.value.content, parsed.value.targeting)).toEqual([

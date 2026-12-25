@@ -10,6 +10,7 @@ import type { Problems } from '../domain/fields';
 import {
   hasNoEnd,
   MAX_VERSIONS_PER_POPUP,
+  partsFit,
   readContent,
   readTargeting,
   readTiming,
@@ -312,7 +313,13 @@ export async function approvePopup(
     const targeting = readTargeting(draft.targeting);
     if (content === null) problems.push({ path: 'content', code: 'invalid' });
     if (targeting === null) problems.push({ path: 'targeting', code: 'invalid' });
-    if (readTiming(draft.timing) === null) problems.push({ path: 'timing', code: 'invalid' });
+    const timing = readTiming(draft.timing);
+    if (timing === null) problems.push({ path: 'timing', code: 'invalid' });
+    if (content !== null && targeting !== null && timing !== null) {
+      if (!partsFit(content, targeting, timing)) {
+        problems.push({ path: 'content.layout', code: 'invalid' });
+      }
+    }
     if (problems.length > 0 || targeting === null) {
       return err({ code: 'validation.failed', fields: problems } as const);
     }
@@ -414,7 +421,17 @@ export async function resumePopup(
     const live = await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId);
     if (live === null) return err({ code: 'storefront.popup-not-paused' } as const);
     // A version approved before the lock (popup upgrade 1.4) may aim where the site shows nothing.
-    const unserved = unservedParts(readContent(live.content), readTargeting(live.targeting));
+    const content = readContent(live.content);
+    const targeting = readTargeting(live.targeting);
+    const timing = readTiming(live.timing);
+    // Damaged, or written by a newer release: it would be live and never served.
+    if (content === null || targeting === null || timing === null) {
+      return err({ code: 'storefront.popup-version-unreadable' } as const);
+    }
+    if (!partsFit(content, targeting, timing)) {
+      return err({ code: 'storefront.popup-version-unreadable' } as const);
+    }
+    const unserved = unservedParts(content, targeting);
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }

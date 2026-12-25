@@ -353,6 +353,7 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       expect(await insertPopupRow({ ends_at: T0.add({ hours: 2160 }).toString() })).toBe('allowed');
       expect(await insertPopupRow({ ends_at: T0.add({ hours: 2161 }).toString() })).toBe(CHECK);
       expect(await insertPopupRow({ ends_at: NO_END.toString() })).toBe('allowed');
+      expect(await insertPopupRow({ format: 'top-bar', ends_at: NO_END.toString() })).toBe(CHECK);
       expect(await insertPopupRow({ ends_at: '9999-12-30T00:00:00Z' })).toBe(CHECK);
       expect(await insertPopupRow({ market_id: 'au' })).toBe(CHECK);
     });
@@ -360,11 +361,15 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     it('refuses content without a headline, label or a site path, and a bad version number', async () => {
       const popup = popupRecord();
       await insert(popup);
-      const insertVersionRow = (patch: Record<string, unknown>, versionNo = 1) =>
+      const insertVersionRow = (
+        patch: Record<string, unknown>,
+        versionNo = 1,
+        { format = 'modal', endsAt = T0.add({ hours: 24 }) } = {},
+      ) =>
         codeOf(
           sql.query(
             `INSERT INTO storefront.popup_versions (id, market_id, tenant_id, popup_id, version_no, format, internal_name, content, targeting, timing, priority, starts_at, ends_at, created_at, created_by)
-             VALUES ($1, $2, $3, $4, $5, 'modal', 'N', $6, '{}', '{}', 50, $7, $8, now(), $9)`,
+             VALUES ($1, $2, $3, $4, $5, $10, 'N', $6, '{}', '{}', 50, $7, $8, now(), $9)`,
             [
               ids.next(),
               market.marketId,
@@ -373,8 +378,9 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
               versionNo,
               JSON.stringify({ ...content, ...patch }),
               T0.toString(),
-              T0.add({ hours: 24 }).toString(),
+              endsAt.toString(),
               by,
+              format,
             ],
           ),
         );
@@ -393,7 +399,25 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       expect(await insertVersionRow({ ...signUp, headline: undefined }, 2)).toBe(CHECK);
       expect(await insertVersionRow({ ...signUp, benefits: 'a' }, 2)).toBe(CHECK);
       expect(await insertVersionRow({ ...signUp, benefits: ['a', 'b', 'c', 'd'] }, 2)).toBe(CHECK);
-      expect(await insertVersionRow(signUp, 2)).toBe('allowed');
+      for (const benefits of [[], [1], [null], [{}], [['a']], [''], ['x'.repeat(61)], ['a', 1]]) {
+        expect(await insertVersionRow({ ...signUp, benefits }, 2)).toBe(CHECK);
+      }
+      expect(await insertVersionRow({ ...signUp, eyebrow: 'New' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ...signUp, benefits: ['x'.repeat(60), 'b'] }, 2)).toBe(
+        'allowed',
+      );
+      // Both are popup windows, and only the form may have no end.
+      const poster = {
+        layout: 'picture',
+        picture: { desktop: { ref: 'media/a.jpg' }, description: 'Ten percent off lamb' },
+      };
+      for (const layout of [signUp, poster]) {
+        expect(await insertVersionRow(layout, 3, { format: 'top-bar' })).toBe(CHECK);
+      }
+      expect(await insertVersionRow(poster, 3, { endsAt: NO_END })).toBe(CHECK);
+      expect(await insertVersionRow({}, 3, { endsAt: NO_END })).toBe(CHECK);
+      expect(await insertVersionRow(poster, 3)).toBe('allowed');
+      expect(await insertVersionRow(signUp, 4, { endsAt: NO_END })).toBe('allowed');
       expect(await insertVersionRow({}, 0)).toBe(CHECK);
       expect(await insertVersionRow({}, 101)).toBe(CHECK);
     });

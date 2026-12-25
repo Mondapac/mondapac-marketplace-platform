@@ -6,6 +6,7 @@ import {
   PAGE_NUMBER_MIN,
   parsePopupAsk,
   picturesOf,
+  partsFit,
   readContent,
   readTargeting,
   readTiming,
@@ -365,6 +366,7 @@ async function readPublishedPopup(
         const timing = readTiming(version.timing);
         // A row that no longer passes the checks is not served.
         if (content === null || targeting === null || timing === null) continue;
+        if (!partsFit(content, targeting, timing)) continue;
         candidates.push({ record, versionNo: version.versionNo, content, targeting, timing });
       }
       return ok({ settings, all, candidates });

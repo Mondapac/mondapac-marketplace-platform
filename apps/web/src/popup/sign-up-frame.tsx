@@ -86,7 +86,6 @@ export function SignUpFrame({
   readonly onUsePassword: () => void;
   readonly onCreate: (answer: { readonly firstName: string; readonly marketing: boolean }) => void;
 }) {
-  const t = useTranslations('popup');
   const tform = useTranslations('popup.sign-up');
   const tcode = useTranslations('account.auth.code');
   const { setDialogOpen } = useStore();
@@ -116,6 +115,8 @@ export function SignUpFrame({
   useLayoutEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
+    // The digits belong to the code of one address.
+    setDigits('');
     title.current?.focus({ preventScroll: true });
     title.current?.closest('.pu-scroll')?.scrollTo?.({ top: 0 });
   }, [step]);
@@ -168,7 +169,11 @@ export function SignUpFrame({
         aria-modal="true"
         aria-labelledby="pu-title"
         aria-describedby={
-          step === 'code' ? `${id}-sent` : view.body === undefined ? undefined : 'pu-body'
+          step === 'code'
+            ? `${id}-sent`
+            : step === 'email' && view.body !== undefined
+              ? 'pu-body'
+              : undefined
         }
         onClick={(event) => event.stopPropagation()}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
@@ -183,7 +188,7 @@ export function SignUpFrame({
             onPointerCancel={onUp}
           />
         ) : null}
-        <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
+        <button className="iconbtn pu-x" type="button" aria-label={tform('close')} onClick={close}>
           <Icon name="close" />
         </button>
         <div className="pu-scroll">

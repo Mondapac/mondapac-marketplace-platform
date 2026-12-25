@@ -12,10 +12,10 @@ import {
   parseNewPopup,
   picturesOf,
   popupStatusOf,
+  isStoredSignUp,
   readContent,
   readTargeting,
   readTiming,
-  sameKind,
   storedContent,
   storedTargeting,
   storedTiming,
@@ -542,8 +542,8 @@ export async function updatePopupDraft(
       context.market,
       [popup.draftVersionId ?? popup.liveVersionId].filter((id) => id !== null),
     );
-    const layout = readContent(current[0]?.content)?.layout;
-    if (layout !== undefined && !sameKind(layout, parsed.value.content.layout)) {
+    const signUp = parsed.value.content.layout === 'sign-up';
+    if (current[0] !== undefined && isStoredSignUp(current[0].content) !== signUp) {
       return err(invalidField('content.layout', 'fixed'));
     }
     const missing = await libraryImageProblems(deps, context, parsed.value.content);

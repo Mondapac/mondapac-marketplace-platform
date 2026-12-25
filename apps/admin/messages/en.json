@@ -6931,6 +6931,7 @@
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
+          "sign-up-later": "The buyer site does not show sign-up forms yet, so this cannot be approved before its next update.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
@@ -7232,6 +7233,7 @@
           "not-allowed": "This is not allowed here.",
           "invalid": "This value is not valid.",
           "alt-required": "Describe the picture, or mark it as decoration.",
+          "benefit-duplicate": "Another benefit already says this.",
           "offer": "Choose the offer, or choose None.",
           "offer-product": "Choose the product, or choose None.",
           "preview": "Some fields need attention before the popup can be previewed.",
@@ -7361,6 +7363,7 @@
         "categories-help": "A category you add includes its subcategories until you turn that off.",
         "summary": {
           "shown": "Shows on {pages}, on {devices}, {areas}.",
+          "guests": "Only guests see it{percent, plural, =0 {} other {, and #% of them never do}}.",
           "old-areas": "Buyers do not see this popup: its delivery area was saved in an old form. Remove it and pick the area again by name.",
           "page": {
             "home": "the home page",
@@ -7435,11 +7438,11 @@
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
         "holdout-help": "0 to {max}. This share of guests never sees the form, so its effect can be measured.",
-        "page-number": "From page",
-        "page-number-help": "{min} to {max}. It opens from this page of the visit on.",
+        "page-number": "Opens from page number",
+        "page-number-help": "{min} to {max}. 3 means the third page a guest opens in a visit.",
         "frequency-note-sign-up": "After a buyer closes any popup, no other popup shows for a while.",
         "no-end": "No end date",
-        "no-end-help": "It runs until someone pauses or archives it.",
+        "no-end-help": "It runs until someone pauses or archives it. Turned off, it gets an end 30 days ahead.",
         "window-written-no-end": "Starts {starts}, with no end date.",
         "order-no-end": "from {from}, no end date"
       },

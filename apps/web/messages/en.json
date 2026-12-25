@@ -3095,6 +3095,7 @@
     "ended-body": "A preview link works once and for 10 minutes. Choose Preview again in the popup editor.",
     "failed": "The preview could not be loaded. Try again in a moment.",
     "sign-up": {
+      "email": "Preview: no email is sent. Leave the field empty to use an example.",
       "code": "Preview: no email was sent. Any 6 digits go on; {code} shows a wrong code.",
       "welcome": "Preview: no account is made.",
       "password": "The log-in window opens here for a buyer.",
@@ -3121,6 +3122,7 @@
     "offer-ends": "Ends {date}",
     "offer-terms": "Full terms apply.",
     "sign-up": {
+      "close": "Close",
       "submit": "Email me a code",
       "agree": "No password needed. By continuing you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
       "keep-browsing": "Keep browsing",

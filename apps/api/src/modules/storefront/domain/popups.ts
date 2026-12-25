@@ -42,7 +42,7 @@ export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
  * PR 3.7): one designed picture that is the whole popup and, with a path, its link; or `sign-up`
  * (guest sign-up PR 1.1): a title, a text, up to three benefits and the site's own form that makes
  * an account with an emailed code. A top bar is always a `card`. A popup is or is not a sign-up form
- * from its first version on ({@link sameKind}).
+ * from its first version on ({@link isStoredSignUp}).
  */
 export const POPUP_LAYOUTS = ['card', 'picture', 'sign-up'] as const;
 export type PopupLayout = (typeof POPUP_LAYOUTS)[number];
@@ -455,7 +455,13 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       alignment: 'center',
     };
   }
-  if (value.benefits !== undefined) problem(problems, at(path, 'benefits'), 'not-allowed-here');
+  // An empty list is what the read of every other popup answers, so it may come back.
+  if (
+    value.benefits !== undefined &&
+    !(Array.isArray(value.benefits) && value.benefits.length === 0)
+  ) {
+    problem(problems, at(path, 'benefits'), 'not-allowed-here');
+  }
   const dismissLabel = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
   const alignment = oneOf(
@@ -760,10 +766,6 @@ function signUpProblems(
   }
 }
 
-/** Whether two layouts are of one kind: a popup never turns into a sign-up form, or out of one. */
-export const sameKind = (a: PopupLayout, b: PopupLayout): boolean =>
-  (a === 'sign-up') === (b === 'sign-up');
-
 /**
  * `endsWithOffer` of a body. A change of a draft with an offer must name it, as it names the offer:
  * an older form that never read it would silently turn it off. The first-order discount has no end.
@@ -944,13 +946,40 @@ export function readContent(stored: unknown): PopupContent | null {
 export function readTargeting(stored: unknown): PopupTargeting | null {
   const problems: Problems = [];
   const targeting = parseTargeting(problems, 'targeting', stored);
-  return problems.length === 0 ? targeting : null;
+  if (problems.length > 0 || targeting === null) return null;
+  // What a body may leave out for its default is always stored: without it the row is damaged.
+  const named =
+    targeting.audience !== 'guests' || (isRecord(stored) && stored.holdoutPercent != null);
+  return named ? targeting : null;
 }
 export function readTiming(stored: unknown): PopupTiming | null {
   const problems: Problems = [];
   const timing = parseTiming(problems, 'timing', stored);
-  return problems.length === 0 ? timing : null;
+  if (problems.length > 0 || timing === null) return null;
+  const named =
+    timing.trigger !== 'page-number' ||
+    (isRecord(stored) && stored.pageNumber != null && stored.delaySeconds != null);
+  return named ? timing : null;
 }
+
+/** Whether a stored version belongs to a sign-up form, also when the rest of it cannot be read. */
+export const isStoredSignUp = (stored: unknown): boolean =>
+  isRecord(stored) && stored.layout === 'sign-up';
+
+/**
+ * Whether the parts of one version belong together (`signUpProblems`, for stored rows): without it a
+ * form for guests could be shown to everyone. Such a row is never served, approved or resumed.
+ */
+export const partsFit = (
+  content: PopupContent,
+  targeting: PopupTargeting,
+  timing: PopupTiming,
+): boolean => {
+  const signUp = content.layout === 'sign-up';
+  return (
+    (targeting.audience === 'guests') === signUp && (timing.trigger === 'page-number') === signUp
+  );
+};
 
 /** A stored version as the input of a new draft; null when a stored part no longer passes the checks. */
 export function draftOfVersion(
@@ -967,6 +996,7 @@ export function draftOfVersion(
   const targeting = readTargeting(version.targeting);
   const timing = readTiming(version.timing);
   if (content === null || targeting === null || timing === null) return null;
+  if (!partsFit(content, targeting, timing)) return null;
   return {
     internalName: version.internalName,
     format: version.format,

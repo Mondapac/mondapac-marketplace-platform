@@ -3,10 +3,11 @@
 -- before this migration reads `ends_at` as a moment. Only constraints change, no row.
 --
 -- The content check now follows the layout. The old one wanted a headline, a button and its path of
--- every version, so it also refused the picture-only popup of 20261224140000 (popup upgrade PR 3.7);
--- a version without a layout is a card and is checked as before. Every row there is passes the new
--- checks: each accepts all that the old one did. Both tables are small (a Market's admin popups), so
--- the checks are validated here.
+-- every version, so it also refused the picture-only popup of 20261224140000 (popup upgrade PR 3.7).
+-- A version without a layout is a card and is checked as before. No version should have a layout yet;
+-- count them before the deploy, since a row with an unknown one stops this migration:
+--   SELECT count(*) FROM storefront.popup_versions WHERE content ? 'layout';   -- expected: 0
+-- Both tables are small (a Market's admin popups), so the checks are validated here.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -15,7 +16,7 @@ ALTER TABLE "storefront"."popups"
   ADD CONSTRAINT "popups_window_check" CHECK (
     "ends_at" > "starts_at" AND (
       "ends_at" <= "starts_at" + interval '2160 hours'
-      OR "ends_at" = timestamptz '9999-12-31 00:00:00+00'));
+      OR ("ends_at" = timestamptz '9999-12-31 00:00:00+00' AND "format" = 'modal')));
 
 ALTER TABLE "storefront"."popup_versions"
   DROP CONSTRAINT "popup_versions_window_check",
@@ -49,12 +50,15 @@ ALTER TABLE "storefront"."popup_versions"
         "format" = 'modal'
         AND jsonb_typeof("content" -> 'headline') IS NOT DISTINCT FROM 'string'
         AND char_length("content" ->> 'headline') BETWEEN 1 AND 60
-        AND NOT "content" ?| ARRAY['ctaLabel', 'ctaPath']
+        AND NOT "content" ?| ARRAY['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture']
         AND (NOT "content" ? 'body' OR (jsonb_typeof("content" -> 'body') = 'string'
           AND char_length("content" ->> 'body') <= 160))
         AND CASE WHEN "content" ? 'benefits'
           THEN CASE WHEN jsonb_typeof("content" -> 'benefits') = 'array'
-            THEN jsonb_array_length("content" -> 'benefits') BETWEEN 1 AND 3 ELSE false END
+            THEN jsonb_array_length("content" -> 'benefits') BETWEEN 1 AND 3
+              AND NOT jsonb_path_exists("content" -> 'benefits',
+                'strict $[*] ? (@.type() != "string" || !(@ like_regex "^.{1,60}$" flag "s"))')
+            ELSE false END
           ELSE true END
       ELSE false
     END);

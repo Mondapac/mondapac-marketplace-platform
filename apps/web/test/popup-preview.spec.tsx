@@ -263,8 +263,13 @@ describe('the popup preview on the page', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       press('Show again');
       press('Email me a code');
+      type('123');
       press('Change email');
       press('Email me a code');
+      // What was typed for the first address is gone.
+      for (const box of screen.getAllByRole('textbox')) {
+        expect((box as HTMLInputElement).value).toBe('');
+      }
       press('Use password instead');
       expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
         'The log-in window opens here',
@@ -281,7 +286,10 @@ describe('the popup preview on the page', () => {
       ]) {
         expect(read(raw).kind).toBe('failed');
       }
-      expect(popupAnswerOf({ popups: [form] }, 'https://media.example').popups).toEqual([]);
+      const promos = ['1', '2', '3', '4'].map((n) => ({ ...popup, id: ID.slice(0, -1) + n }));
+      const answer = popupAnswerOf({ popups: [form, ...promos] }, 'https://media.example');
+      // It takes no place of another popup either.
+      expect(answer.popups.map((each) => each.id.at(-1))).toEqual(['1', '2', '3']);
     });
   });
 

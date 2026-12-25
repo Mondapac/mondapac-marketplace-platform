@@ -11,6 +11,12 @@ BEGIN
   END IF;
 END; $$;
 
+-- `popups` first, as every write locks them.
+ALTER TABLE "storefront"."popups"
+  DROP CONSTRAINT "popups_window_check",
+  ADD CONSTRAINT "popups_window_check" CHECK (
+    "ends_at" > "starts_at" AND "ends_at" <= "starts_at" + interval '2160 hours');
+
 ALTER TABLE "storefront"."popup_versions"
   DROP CONSTRAINT "popup_versions_content_check",
   ADD CONSTRAINT "popup_versions_content_check" CHECK (
@@ -31,9 +37,4 @@ ALTER TABLE "storefront"."popup_versions"
       AND char_length("content" ->> 'body') <= 160))),
   DROP CONSTRAINT "popup_versions_window_check",
   ADD CONSTRAINT "popup_versions_window_check" CHECK (
-    "ends_at" > "starts_at" AND "ends_at" <= "starts_at" + interval '2160 hours');
-
-ALTER TABLE "storefront"."popups"
-  DROP CONSTRAINT "popups_window_check",
-  ADD CONSTRAINT "popups_window_check" CHECK (
     "ends_at" > "starts_at" AND "ends_at" <= "starts_at" + interval '2160 hours');

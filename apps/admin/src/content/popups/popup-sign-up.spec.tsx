@@ -93,7 +93,10 @@ beforeEach(() => {
     this.removeAttribute('open');
   };
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const show = (node: ReactElement) =>
   render(
@@ -129,6 +132,7 @@ describe('a sign-up form in the editor', () => {
     expect(screen.queryByRole('radio', { name: 'After a few seconds' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'End with the offer' })).toBeNull();
     expect(screen.getByText('Only guests see it: people who are not logged in.')).toBeTruthy();
+    expect(screen.getByText(/Only guests see it, and 50% of them never do\./u)).toBeTruthy();
 
     press('Save to draft');
     await waitFor(() => expect(sent('POST')).toBeDefined());
@@ -166,15 +170,17 @@ describe('a sign-up form in the editor', () => {
   });
 
   it('gives it an end date when "No end date" is turned off', async () => {
+    vi.useFakeTimers({ now: new Date('2027-06-01T00:00:00Z'), toFake: ['Date'] });
     editor(detail());
     expect(screen.queryByLabelText('Ends')).toBeNull();
     expect(screen.getByText(/with no end date\./u)).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: /^No end date/u }));
-    // 30 days after its start, on the clock of the Market.
-    expect((screen.getByLabelText('Ends') as HTMLInputElement).value).toBe('2027-01-24T10:00');
+    // It started long ago, so it starts again now: an end is at most 90 days after the start.
+    expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe('2027-06-01T10:00');
+    expect((screen.getByLabelText('Ends') as HTMLInputElement).value).toBe('2027-07-01T10:00');
     press('Save to draft');
     await waitFor(() => expect(sent('PUT')).toBeDefined());
-    expect(sent('PUT')).toMatchObject({ endsAt: '2027-01-24T00:00:00.000Z' });
+    expect(sent('PUT')).toMatchObject({ endsAt: '2027-07-01T00:00:00.000Z' });
     expect(sent('PUT')).not.toHaveProperty('noEnd');
   });
 
@@ -182,10 +188,10 @@ describe('a sign-up form in the editor', () => {
     editor(detail());
     fill(/^Benefit 2/u, 'Keep your cart');
     fill('Comparison group, in percent', '51');
-    fill('From page', '1');
+    fill('Opens from page number', '1');
     fill('Delay in seconds', '61');
     press('Save to draft');
-    expect(screen.getByText('This is a duplicate.')).toBeTruthy();
+    expect(screen.getByText('Another benefit already says this.')).toBeTruthy();
     expect(screen.getAllByText('This number is out of range.')).toHaveLength(3);
     expect(sent('PUT')).toBeUndefined();
   });
@@ -252,6 +258,11 @@ describe('a sign-up form in the review', () => {
     expect(dialog.getByText('From page 2 of the visit, at once')).toBeTruthy();
     expect(dialog.getByText('From page 3 of the visit, after 5 seconds')).toBeTruthy();
     expect(dialog.getByText('No end date')).toBeTruthy();
+    // The API would refuse it, so the button is off and says why.
+    expect(dialog.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(dialog.getByText(/cannot be approved before its next update/u)).toBeTruthy();
   });
 
   it('says that the site cannot show it yet when an approval is refused for that', () => {

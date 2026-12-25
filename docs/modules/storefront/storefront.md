@@ -983,6 +983,9 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
 - **Public answer** (`GET storefront/popup`, from PR 1.3 on): at most one sign-up form in its own place
   beside the three others, with `signUp: { benefits, pageNumber, holdoutPercent }`. The old `popup`
   field never holds one. The buyer site drops a layout it does not know, so an older site is safe.
+- **Damaged rows**: a stored version whose parts do not belong together (a form for everyone), or without
+  its `holdoutPercent`, `pageNumber` or `delaySeconds`, is not served, approved or resumed
+  (`storefront.popup-version-unreadable`). Resume now refuses every version it cannot read.
 - **Preview**: `popup/sign-up-preview.tsx` walks through email, code, wrong code (000000) and Welcome
   inside the one-time preview page. It sends no request and keeps nothing. `popup/sign-up-frame.tsx` is the
   look and the keyboard only, so PR 1.3 can use it with the real sign-in calls.
@@ -990,14 +993,21 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
 - **Fixed here**: the database refused every picture-only popup (PR 3.7), because
   `popup_versions_content_check` still asked for a headline and a button. The CHECK now knows each
   layout; a database test saves one of each.
-- **Deploy**: the migration before the code; all API nodes on this release before an admin saves a
+- **An end for a form that ran without one**: an end is at most 90 days after the start, so turning "No
+  end date" off sets the start to now as well (or keeps one still ahead) and the end 30 days later.
+- **Deploy**: first count `SELECT count(*) FROM storefront.popup_versions WHERE content ? 'layout'`
+  (expected 0; an unknown layout stops the migration). Then the migration before the code; all API nodes on this release before an admin saves a
   sign-up form (an older node cannot read one and does not serve it).
 - **Rollback**: pause sign-up forms first (none can be live before PR 1.3) and keep the relaxed CHECKs.
   `down.sql` stops while a version with a layout is stored: it never deletes one.
 - **For PR 1.3**: take `sign-up` out of `UNSERVED_LAYOUTS` and the two notes in the admin
   (`sign-up-later-*`); raise the site's `MAX_POPUPS` to 4; the `page-number` trigger; renew `keepUntil`
   of this popup (the browser's memory is dropped after 120 days); the phone keyboard
-  (`visualViewport`); a real countdown and "Send a new code" in `SignUpFrame`.
+  (`visualViewport`); a real countdown and "Send a new code" in `SignUpFrame`, with a spam-folder line
+  and a live region for the resent code. Archive old endless forms: `servedAfter` reads 200 rows, the
+  oldest start first.
+- **For PR 1.4**: a change of a draft must name its new keys too (`required`). **For PR 3.1**: the buyer
+  site must accept an offer on a sign-up form before the API sends one.
 - **Before it is switched on**: bot control at the edge (`FE-20261129-edge-waf-bot-control`), the
   hourly cap of code mails sized for the traffic, a test that a used-up popup share leaves checkout
   sign-in working, and a line in the privacy policy (lawyer).

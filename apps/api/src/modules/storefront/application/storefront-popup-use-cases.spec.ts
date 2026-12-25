@@ -480,6 +480,49 @@ describe.each([
       expect(back.draft).toMatchObject({ content: { benefits: ['One'] }, endsAt: NO_END });
     });
 
+    it('is never served, resumed or changed in kind while a part of its row is damaged', async () => {
+      const popup = await plantedForm();
+      const row = popups.versionRows.get(popup.live!.id)!;
+      const { holdoutPercent: _none, ...targeting } = signUp().targeting;
+      const everyone = { pages: [{ scope: 'home' }] };
+      const { pageNumber: _page, ...timing } = signUp().timing;
+      const before = popups.popups.get(popup.id)!;
+      const damaged = [
+        { targeting },
+        { targeting: everyone },
+        { timing },
+        { timing: { trigger: 'delay' } },
+        { content: { headline: 'Card', ctaLabel: 'Go', ctaPath: '/offers' } },
+        { content: { ...signUp().content, look: 'picture' } },
+      ];
+      popups.popups.set(popup.id, { ...popups.popups.get(popup.id)!, state: 'paused' });
+      for (const part of damaged) {
+        popups.versionRows.set(row.id, { ...row, ...part });
+        expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
+          code: 'storefront.popup-version-unreadable',
+        });
+      }
+      // The last one is of a newer release: still a sign-up form, so a card may not replace it.
+      expect(await errorOf(put(popup, {}))).toMatchObject({
+        fields: [{ path: 'content.layout', code: 'fixed' }],
+      });
+      popups.popups.set(popup.id, before);
+      for (const part of damaged) {
+        popups.versionRows.set(row.id, { ...row, ...part });
+        expect((await ask()).popups).toEqual([]);
+      }
+    });
+
+    it('has no end in the calendar where two forms meet', async () => {
+      await plantedForm({ priority: 85 });
+      await plantedForm({ priority: 65 });
+      const query = { from: T0.toString(), to: T0.add({ hours: 7 * 24 }).toString() };
+      const calendar = await value<PopupCalendar>(
+        run(ViewStorefrontPopupCalendar, reader, { query }),
+      );
+      expect(calendar.overlaps.map(({ endsAt }) => endsAt)).toEqual([NO_END]);
+    });
+
     it('never turns into another popup, nor another popup into one', async () => {
       const fixed = {
         code: 'validation.failed',

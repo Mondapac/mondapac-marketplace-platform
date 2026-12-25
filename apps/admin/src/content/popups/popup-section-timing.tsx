@@ -233,7 +233,17 @@ export function PopupTimingSection({
             help={t('no-end-help')}
             checked={form.noEnd}
             changed={form.noEnd !== baseline.noEnd}
-            onCheckedChange={(noEnd) => change({ noEnd }, 'endsAt')}
+            // An end is at most 90 days after the start, so a form that has run longer starts
+            // again now: 30 days from today, or from a start still ahead.
+            onCheckedChange={(noEnd) =>
+              change(
+                noEnd
+                  ? { noEnd }
+                  : { noEnd, ...windowOf('month', form.startsAt, new Date(), zone) },
+                'startsAt',
+                'endsAt',
+              )
+            }
           />
         ) : (
           <SwitchRow

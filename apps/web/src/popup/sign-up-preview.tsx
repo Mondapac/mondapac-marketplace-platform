@@ -14,7 +14,7 @@ export type SignUpPreviewEnd = 'closed' | 'password' | 'created';
 
 /**
  * A sign-up form in the admin's preview: every step can be walked through as a buyer would, and
- * nothing is sent, checked or kept. The code and Welcome steps say so.
+ * nothing is sent, checked or kept. Every step says so.
  */
 export function SignUpPreview({
   view,
@@ -38,7 +38,7 @@ export function SignUpPreview({
       email={email}
       problem={problem}
       resendIn={45}
-      note={step === 'email' ? undefined : t(step, { code: WRONG_CODE })}
+      note={t(step, { code: WRONG_CODE })}
       onClose={() => onEnd('closed')}
       onEmail={(typed) => {
         // An empty field goes on with an example, so nobody has to type an address to look.

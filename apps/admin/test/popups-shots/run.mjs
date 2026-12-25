@@ -297,14 +297,14 @@ const shots = [
   ],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['sign-up-start', '#new', (p) => p.getByRole('radio', { name: 'Guest sign-up' }).check()],
-  ['sign-up-editor', '#sign-up', (p) => p.getByLabel('From page').waitFor()],
+  ['sign-up-editor', '#sign-up', (p) => p.getByLabel('Opens from page number').waitFor()],
   [
     'sign-up-errors',
     '#sign-up',
     async (p) => {
       await p.getByLabel('Benefit 1').fill('Save 20% on your first order');
       await p.getByLabel('Comparison group').fill('80');
-      await p.getByLabel('From page').fill('1');
+      await p.getByLabel('Opens from page number').fill('1');
       await p.getByRole('switch', { name: 'No end date' }).click();
       await p.getByRole('button', { name: 'Save to draft' }).click();
       await p.getByText('Some fields need attention').waitFor();

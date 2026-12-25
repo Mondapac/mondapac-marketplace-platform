@@ -196,6 +196,7 @@ export function PopupEditor({
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
     }
+    if (field.startsWith('benefit') && code === 'duplicate') return t('error.benefit-duplicate');
     if (field === 'trigger') return t('error.trigger');
     if (field === 'pages' && code === 'count') return t('error.pages-count', { max: MAX_PAGES });
     if (field === 'areas' && code === 'format') return t('error.areas-format');
