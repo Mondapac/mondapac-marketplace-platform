@@ -1036,6 +1036,8 @@
   { "name": "ordering.captured-payments", "rule": "system" },
   { "name": "ordering.checkout-summary", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.checkouts-started", "rule": "system" },
+  { "name": "ordering.comparable-payments", "rule": "system" },
+  { "name": "ordering.compare-order-contact", "rule": "system" },
   { "name": "ordering.confirm-credit-order", "rule": "system" },
   { "name": "ordering.confirm-payment", "rule": "system" },
   { "name": "ordering.count-own-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
@@ -1126,6 +1128,7 @@
   { "name": "payments.abandon-transfer", "rule": "system" },
   { "name": "payments.apply-stripe-events", "rule": "system" },
   { "name": "payments.backfill-fees", "rule": "system" },
+  { "name": "payments.compare-order-card", "rule": "system" },
   {
     "name": "payments.count-seller-payouts-blocked",
     "rule": "permissions",

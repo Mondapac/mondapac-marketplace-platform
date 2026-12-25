@@ -198,8 +198,8 @@ promotion data; nothing is hardcoded.
   `promotions.unavailable` when the source cannot be asked. The source is read again before the reward: a
   referrer who is not the source is `REJECTED`, `OTHER_SOURCE`.
   After the referred customer's qualifying seller order is delivered (`ordering.seller-order-delivered.v1`,
-  handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`: same household,
-  same payment; unknown leaves the referral pending until it expires), then the per-referrer cap and the
+  handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`, see
+  "The check of a friend referral"), then the per-referrer cap and the
   budget (a referral the budget cannot cover whole is rejected `BUDGET_EXHAUSTED`), then both credits are
   reserved in one unit and paid through the wallet facade.
 - **Cashback to wallet** (platform, admin only): X percent of the goods the delivered seller order was paid
@@ -224,14 +224,46 @@ program can still reward the referee later. A real platform promotion in a Marke
 nothing (skipped, nothing recorded); creation already requires test mode there. A test order never earns real
 credit.
 
-Fail-closed ports (no module publishes these yet; the adapters in `unknown-customer-facts.ts` answer
+Fail-closed ports (no module publishes these yet; their adapters answer
 "unknown"): `CustomerOrderHistory` (last order, ever ordered), `StoreFollows`, `DeliveredOrderFacts` (customer,
-goods paid, placed time, test flag of a delivered seller order) and `ReferralSignals`. Consequences while they
+goods paid, placed time, test flag of a delivered seller order). Consequences while they
 stay unknown: no customer-group or follower discount is ever offered, no referral can be applied, and the
 delivery handlers retry a delivery whose facts are unknown (dead-lettered with an alert after the last
 attempt) when a live promotion needs them, so turning the switch on before the owning modules publish these
 reads is loud, not silent. With the switch off, or no live promotion of the type, a delivery is recorded as
 handled without reading anything.
+
+### The check of a friend referral (marketing 3.2, R16)
+
+- The module that owns the data compares it, and only `same`, `different` or `unknown` comes out.
+  `ordering.compareOrderContact`: the address and phone of the referred customer's qualifying order against
+  the referrer's newest 20 paid orders (opened in memory). The match is generous: spelling, a missing or added
+  unit and a country code do not hide a match, since it only leads to a person.
+  `payments.compareOrderCard`: Stripe's card fingerprint of the same order against the referrer's newest 10
+  payments, read from Stripe at that moment (6 s for the whole check) and never stored. "Different" needs every
+  one of them to be readable; one that is not makes the answer "unknown". Older orders are not looked at: a
+  referrer could push a card out of view with ten paid orders, which costs more than the reward (accepted). Nothing is answered about whom or what matched.
+- One card for both is `REJECTED`, `SAME_PAYMENT`. A shared address or phone may be a family, so it is `HELD`;
+  so is anything unknown: a referrer who never ordered, a pickup or purged address, an erased account, Stripe out
+  of reach, or a card behind Apple Pay or Google Pay (its fingerprint is not the card's: it can prove "same",
+  never "different").
+- `HELD` keeps the seller order, the instant and the reasons (`SAME_ADDRESS`, `SAME_PHONE`, `ADDRESS_UNKNOWN`,
+  `PHONE_UNKNOWN`, `CARD_UNKNOWN`). It does not expire and no later order decides it: a person releases or
+  refuses it (marketing 3.3, which checks the caps and the budget again: a hold reserves nothing). The referrer
+  sees it as pending. A referral whose program is paused or whose order is under the minimum spend is not
+  compared. In test mode it is compared, but never held or refused. One whose cap or budget is reached is never
+  held; one card for both is still recorded as `SAME_PAYMENT` first.
+- A comparison that fails is logged as `promotions.referral-comparison-failed` with a code, the Market and the
+  correlation id only. Many of them at once mean a fault of ours, not of the buyers.
+- **Before a program goes live:** marketing 3.3 is merged (without it nobody can decide a held referral), and
+  FE-20261225-referral-compare-referred-accounts is decided (several new accounts that share a card or address
+  with each other, not with the referrer, are not noticed).
+- **For 3.3:** `decide` moves PENDING rows only, so a held one needs its own method. Check the source, the
+  accounts, refunds, caps and budget again, under the promotion's lock. Make the release safe to repeat: no job
+  finishes a referral credit left PENDING. Say what happens to a hold whose program ended (Mohammad: pay if it was
+  live at `held_at`). A refusal by a person needs its own reject reason. A held referral still counts as pending
+  after its window, so decide it before then. Offer "compare again" for a hold made while Stripe was down.
+- Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,
 out of scope: nothing is reversed today), a sweep that retries credits left PENDING (the delivery retry and the
@@ -284,7 +316,7 @@ place) and the promotions module.
 - **Do NOT turn the switch on in any Market that has a cashback or referral program configured until refund
   reversal (T3) is merged.** Until then nothing claws a credit back when an order is returned or refunded.
 - **Switch-on order:** wallet on, then the fact ports published (`CustomerOrderHistory`, `StoreFollows`,
-  `DeliveredOrderFacts`, `ReferralSignals`), then promotions. Otherwise the delivery handlers retry and the
+  `DeliveredOrderFacts`), then promotions. Otherwise the delivery handlers retry and the
   deliveries dead-letter (alert after the last attempt).
 - `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET).
 - `wholeDaysBetween` counts elapsed UTC 24-hour blocks, not calendar days or the customer's local days.

@@ -1178,6 +1178,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
+        'held_at',
+        'hold_reasons',
         'qualifying_order_id',
         'qualifying_seller_order_id',
         'reject_reason',
