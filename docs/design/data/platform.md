@@ -81,6 +81,8 @@ plaintext. Therefore the rule "no personal data in audit before/after" applies f
 first row, not "from Phase 2". The database cannot verify this; it is a requirement on
 the `platform/audit` writer (Q4): callers pass an explicit allow-list of fields, never a
 whole aggregate. The database only checks that each value is a JSON object.
+One named exception: the event of opening a postcode on the seller map carries that postcode, without a
+seller id or a store name (ADR-0074 decision 7.3).
 
 ### 3.4 Append-only enforcement: triggers now, privileges later
 - Row trigger rejects `UPDATE` and `DELETE`; statement trigger rejects `TRUNCATE`

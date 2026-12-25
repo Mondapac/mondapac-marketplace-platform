@@ -946,6 +946,26 @@
       }
     }
   },
+  "sellerMap": {
+    "countryName": { "en": "Australia" },
+    "regions": {
+      "label": { "en": "State" },
+      "names": {
+        "ACT": { "en": "Australian Capital Territory" },
+        "NSW": { "en": "New South Wales" },
+        "NT": { "en": "Northern Territory" },
+        "QLD": { "en": "Queensland" },
+        "SA": { "en": "South Australia" },
+        "TAS": { "en": "Tasmania" },
+        "VIC": { "en": "Victoria" },
+        "WA": { "en": "Western Australia" }
+      }
+    },
+    "councilLabel": { "en": "Council area" },
+    "postcodeLabel": { "en": "Postcode" },
+    "coverage": { "unit": "km", "near": 5, "far": 10 },
+    "mapboxEnabled": true
+  },
   "aiRouting": {
     "dataResidency": "in-market-region",
     "regions": ["ap-southeast-2", "ap-southeast-4"]

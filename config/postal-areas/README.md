@@ -30,7 +30,8 @@ node scripts/service-areas/fetch-postal-areas.mjs AU
 Needs the source host (AU: `geo.abs.gov.au`) and `npx` (mapshaper, pinned in the script). Run it
 only to adopt a new edition (ASGS 2026, FE-20261126-service-area-boundary-sources) or to add a
 Market; review the diff (one feature per line) in a pull request. Then rebuild the outlines with
-`node scripts/service-areas/build-boundaries.mjs <MARKET>`.
+`node scripts/service-areas/build-boundaries.mjs <MARKET>` and the light map files with
+`node scripts/market-map/build-market-map.mjs <MARKET>` (ADR-0074; CI fails when they are out of date).
 
 The file format is a GeoJSON FeatureCollection with three extra members: `market`, `field` (the
 property that holds the postcode) and `source` (name, licence, attribution, url). Read it with

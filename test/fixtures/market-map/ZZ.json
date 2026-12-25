@@ -1,0 +1,18 @@
+{
+  "market": "ZZ",
+  "sources": {"postalAreas":{"name":"Synthetic test postal areas","licence":"CC0","attribution":"Test data"},"councils":{"name":"Synthetic test council areas","licence":"CC0","attribution":"Test data"}},
+  "councils": {
+    "z-1": "West Zed",
+    "z-2": "East Zed"
+  },
+  "postcodes": {
+    "1000001": {"region":"ZA","centre":[10.5,10.5],"council":"z-1"},
+    "1000002": {"region":"ZA","centre":[11.5,10.5],"council":"z-2"},
+    "2000001": {"region":"ZA","centre":[20.5,10.5],"council":"z-2"},
+    "2000002": {"region":"ZA","centre":[21.5,10.5],"council":"z-2"},
+    "3000001": {"region":"ZA","centre":[30.5,10.5],"council":null},
+    "3000002": {"region":"ZA","centre":[31.5,10.5],"council":null},
+    "3000003": {"region":"ZA","centre":[32.5,10.5],"council":null},
+    "5000001": {"region":"ZB","centre":[33.5,10.5],"council":null}
+  }
+}
