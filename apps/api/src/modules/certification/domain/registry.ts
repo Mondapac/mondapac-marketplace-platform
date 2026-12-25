@@ -153,18 +153,19 @@ export function newTypeCodeIn(
 }
 
 /**
- * `proposed` → `active` when a second admin approves the pending `type-creation` proposal
- * (new-type design 2; H1).
+ * `proposed` → `active` when the pending `type-creation` proposal is approved (new-type design 2;
+ * H1): by a second admin, or by its proposer while the Market allows one admin
+ * ({@link approvalMode}). Answers how it was decided.
  */
 export function approveTypeCreation(
   status: TypeStatus,
-  proposal: ProposalRecord,
+  proposal: ApprovableProposal,
   approverAccountId: string,
-): Result<'active', TypeCreationProblem | ProposalProblem> {
+  rule: TypeApprovalRule,
+): Result<DecisionMode, TypeCreationProblem | ProposalProblem> {
   if (isClosedTypeStatus(status)) return err({ code: 'type.proposal-closed' });
   if (status !== 'proposed') return err({ code: 'type.not-proposed' });
-  const closed = closeProposal(proposal, 'approve', approverAccountId);
-  return closed.ok ? ok('active') : closed;
+  return approvalMode(proposal, approverAccountId, rule);
 }
 
 /** `active` → `inactive` by `type.edit`, at once (design 3.6; CERT-03). */
@@ -232,16 +233,80 @@ export function closeProposal(
   }
 }
 
+/** How an approved proposal was decided: by another admin, or by its own proposer. */
+export const DECISION_MODES = ['second-admin', 'single-admin'] as const;
+export type DecisionMode = (typeof DECISION_MODES)[number];
+
 /**
- * `inactive` → `active` when a second admin approves the pending `type-reactivation` proposal
- * (design 3.6; H1).
+ * The only subjects a proposer may ever approve themselves (owner decision 24 Dec 2026): a new
+ * type and the reactivation of a type. The CHECK `relaxation_proposals_single_admin_check` holds
+ * the same list.
+ */
+export const SINGLE_ADMIN_SUBJECTS: readonly ProposalSubject[] = [
+  'type-creation',
+  'type-reactivation',
+];
+
+/**
+ * The Market's rule "New certificate types need a second admin". A Market that never changed it
+ * has {@link DEFAULT_TYPE_APPROVAL_RULE}: a second admin is needed.
+ */
+export interface TypeApprovalRule {
+  readonly secondAdminRequired: boolean;
+}
+export const DEFAULT_TYPE_APPROVAL_RULE: TypeApprovalRule = Object.freeze({
+  secondAdminRequired: true,
+});
+
+export interface ApprovableProposal extends ProposalRecord {
+  readonly subject: ProposalSubject;
+}
+
+/**
+ * Whether `approverAccountId` may approve the proposal, and how that decision counts. Another
+ * admin always decides as `second-admin`. The proposer decides as `single-admin` only for
+ * {@link SINGLE_ADMIN_SUBJECTS} and only while the Market's rule is off; {@link closeProposal}
+ * stays the rule everywhere else (H1).
+ */
+export function approvalMode(
+  proposal: ApprovableProposal,
+  approverAccountId: string,
+  rule: TypeApprovalRule,
+): Result<DecisionMode, ProposalProblem> {
+  const closed = closeProposal(proposal, 'approve', approverAccountId);
+  if (closed.ok) return ok('second-admin');
+  const own =
+    closed.error.code === 'review.second-admin-required' &&
+    approverAccountId !== '' &&
+    approverAccountId === proposal.proposerAccountId;
+  return own && !rule.secondAdminRequired && SINGLE_ADMIN_SUBJECTS.includes(proposal.subject)
+    ? ok('single-admin')
+    : closed;
+}
+
+/**
+ * What a self-approval's two-step code is given for: this type, this proposal and the version of
+ * it that was read. An edited proposal is a new row that starts at version 1 again, so the
+ * proposal id is part of the name; without it a code would still open the edited text.
+ */
+export function selfApprovalSubject(proposal: {
+  readonly id: string;
+  readonly subjectId: string;
+  readonly version: number;
+}): string {
+  return `${proposal.subjectId}:${proposal.id}:${proposal.version}`;
+}
+
+/**
+ * `inactive` → `active` when the pending `type-reactivation` proposal is approved (design 3.6;
+ * H1), by a second admin or by its proposer ({@link approvalMode}). Answers how it was decided.
  */
 export function reactivateType(
   status: TypeStatus,
-  proposal: ProposalRecord,
+  proposal: ApprovableProposal,
   approverAccountId: string,
-): Result<TypeStatus, TypeStatusProblem | ProposalProblem> {
+  rule: TypeApprovalRule,
+): Result<DecisionMode, TypeStatusProblem | ProposalProblem> {
   if (status !== 'inactive') return err({ code: 'type.already-active' });
-  const closed = closeProposal(proposal, 'approve', approverAccountId);
-  return closed.ok ? ok('active') : closed;
+  return approvalMode(proposal, approverAccountId, rule);
 }

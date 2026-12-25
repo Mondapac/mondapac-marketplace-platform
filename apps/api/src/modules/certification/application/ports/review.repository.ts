@@ -1,9 +1,14 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { CheckResult, DecisionOutcome } from '../../domain/review';
 import type { SubmissionKind } from '../../domain/seller-certificate';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import type { VerificationMode } from '../../domain/type-revision';
 import type { IssuerState, SellerCertificationStatus } from '../../domain/validity';
-import type { StoredCertificate, StoredDocument } from './seller-certificate.repository';
+import type {
+  StoredAnswer,
+  StoredCertificate,
+  StoredDocument,
+} from './seller-certificate.repository';
 
 // The admin side of the seller certificates on the tables of `certification` (data design 3.5,
 // 3.6, 3.10, 3.13, 3.16a, 3.17). Every method runs in the open unit of its caller and takes the
@@ -78,6 +83,10 @@ export interface ReviewSubmission {
   readonly requiresIssuerRegistry: boolean;
   readonly requiresDocument: boolean;
   readonly requiresExpiry: boolean;
+  /** What the submission's own type revision asks, whatever is published now. */
+  readonly requirements: readonly TypeRequirement[];
+  /** The seller's answers to them; a file requirement is answered by its `documents`. */
+  readonly answers: readonly StoredAnswer[];
   readonly issuer: ReviewIssuer | null;
   readonly certificateNumberCiphertext: string | null;
   readonly issueDate: Temporal.PlainDate | null;

@@ -860,6 +860,16 @@ export function registerTypesRegistrySuite(): void {
         created_at: T0,
         ...overrides,
       });
+      /** The proposer approved their own type reactivation (migration 20261225141000). */
+      const SINGLE = {
+        subject_kind: 'type-reactivation',
+        proposed_revision_id: null,
+        state: 'approved',
+        decided_at: T1,
+        decided_by_account_id: proposer,
+        decision_mode: 'single-admin',
+        decision_reason_ciphertext: CIPHERTEXT,
+      };
 
       it.each([
         [
@@ -954,6 +964,64 @@ export function registerTypesRegistrySuite(): void {
         ['a bad market id', { market_id: 'au' }, 'market_id_check'],
         ['a bad tenant id', { tenant_id: 'Default' }, 'tenant_id_check'],
         ['version zero', { version: 0 }, 'version_check'],
+        ['an unknown decision mode', { decision_mode: 'nobody' }, 'decision_mode_check'],
+        [
+          'a pending single-admin proposal',
+          { ...SINGLE, state: 'pending', decided_at: null, decided_by_account_id: null },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision that is a rejection',
+          { ...SINGLE, state: 'rejected' },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision by another admin',
+          { ...SINGLE, decided_by_account_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of a type revision',
+          { ...SINGLE, subject_kind: 'type-revision', proposed_revision_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of a claim policy',
+          { ...SINGLE, subject_kind: 'claim-policy-revision', proposed_revision_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of an issuer reactivation',
+          {
+            ...SINGLE,
+            subject_kind: 'issuer-reactivation',
+            proposed_expert_reference_ciphertext: CIPHERTEXT,
+          },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision without a reason',
+          { ...SINGLE, decision_reason_ciphertext: null },
+          'decision_reason_check',
+        ],
+        [
+          'a second admin with a decision reason',
+          { ...SINGLE, decision_mode: 'second-admin', decided_by_account_id: uuid7() },
+          'decision_reason_check',
+        ],
+        [
+          'the proposer as decider of a type reactivation without the mode',
+          { ...SINGLE, decision_mode: 'second-admin', decision_reason_ciphertext: null },
+          'second_admin_check',
+        ],
+        [
+          'a decision reason that is not an envelope',
+          {
+            ...SINGLE,
+            decision_reason_ciphertext: 'plain reason text that is long enough to pass the length',
+          },
+          'decision_reason_ciphertext_check',
+        ],
       ])('names the violated check: %s', async (_label, overrides, name) => {
         expect(await insertFailure('relaxation_proposals', proposal(overrides))).toEqual({
           code: '23514',
@@ -990,6 +1058,11 @@ export function registerTypesRegistrySuite(): void {
             }),
           ),
         ).toBeNull();
+        for (const subject_kind of ['type-creation', 'type-reactivation']) {
+          expect(
+            await insertFailure('relaxation_proposals', proposal({ ...SINGLE, subject_kind })),
+          ).toBeNull();
+        }
       });
 
       it('holds one pending proposal per subject, and a new one once it is decided', async () => {

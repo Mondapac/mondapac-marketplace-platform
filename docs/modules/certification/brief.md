@@ -668,5 +668,28 @@ page".
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
-unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
-section "Starting list of issuers".
+unchanged. AU starts with 18 halal and 4 organic bodies from the government's export lists. Details:
+`notes.md`, section "Starting list of issuers".
+
+### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
+
+Scope added (same approval): a seller answers the requirements of the type on the draft of a
+certificate, and the submission keeps the answers and files as sent. This PR is the API only: the
+seller's form is PR 1.5, the reviewer's screen PR 1.6.
+
+Hard rules: a certificate is sent only when every required requirement of the published revision is
+answered. The draft remembers which revision the seller answered; when an admin has published
+another one since, sending is refused until the seller has seen what changed. A submission is
+reviewed under the revision it was sent with, and a certificate already approved does not change.
+Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
+opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
+export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".
+
+### Change log: one admin may create or reactivate a type (2026-12-24)
+
+Owner decision (24 December 2026, Q2 of the certificate structure design). H1 changes for two subjects
+only: while the Market's new rule "New certificate types need a second admin" is off (default on),
+the admin who proposed a new type or a type's reactivation may approve it alone, with a reason and
+a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
+reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
+admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.

@@ -56,7 +56,7 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
       ),
       persistence.unitOfWork,
       new PrismaCertificationRegistryRepository(persistence.service),
-      { next: <B extends string>() => uuid7() as Id<B> },
+      { next: <K extends string>() => uuid7() as Id<K> },
       clock,
     );
   });
@@ -133,7 +133,9 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
           if (!r.ok) throw new Error('refused');
           return r.value;
         });
-    await unit(() => sellerSide.add(m, { id: certificateId, sellerId, typeId, now }));
+    await unit(() =>
+      sellerSide.add(m, { id: certificateId, sellerId, typeId, typeRevisionId: null, now }),
+    );
     await unit(() =>
       sellerSide.addDocument(m, {
         id: documentId,
@@ -149,6 +151,7 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: crypto.getRandomValues(new Uint8Array(32)),
+        requirement: null,
         now,
       }),
     );
@@ -156,10 +159,10 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
   }
 
   /**
-   * The Market's platform subject, through the code that makes it with its data key: the row is
-   * shared by every spec of the run, and a row without a key breaks the specs that seal under it.
+   * The Market's platform subject, created with its key when no other spec has: the row is shared by
+   * every spec of this database, and one without a key breaks the next spec that seals under it.
    */
-  const platformSubject = (m = market): Promise<Id> => cipher.platformSubject(m);
+  const platformSubject = (m = market): Promise<string> => cipher.platformSubject(m);
 
   const ask = (keys: readonly string[]) =>
     persistence.unitOfWork

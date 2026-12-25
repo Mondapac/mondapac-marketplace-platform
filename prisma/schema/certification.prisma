@@ -125,6 +125,9 @@ model CertificationTypeRevision {
   type                       CertificationType                            @relation("TypeRevisions", fields: [marketId, typeId, verificationMode], references: [marketId, id, verificationMode], onDelete: Restrict, onUpdate: Restrict)
   publishedOf                CertificationType[]                          @relation("TypePublished")
   submissions                CertificationSellerCertificationSubmission[]
+  draftsSeen                 CertificationSellerCertification[]           @relation("CertificateDraftTypeRevision")
+  draftAnswers               CertificationSellerDraftAnswer[]
+  draftDocuments             CertificationSellerDraftDocument[]
   texts                      CertificationTypeRevisionText[]
   requirements               CertificationTypeRequirement[]
   eligibleActivities         CertificationTypeEligibleActivity[]
@@ -208,10 +211,15 @@ model CertificationSellerCertification {
   /// The seller's own tick (R14).
   draftSelfDeclared                  Boolean?                                     @map("draft_self_declared")
   draftSelfDeclarationNoteCiphertext String?                                      @map("draft_self_declaration_note_ciphertext")
+  /// The type revision whose requirements the seller has seen (R8): of the same type; null for a
+  /// draft older than the requirements. A submit is refused while it is not the published one.
+  draftTypeRevisionId                String?                                      @map("draft_type_revision_id") @db.Uuid
   version                            Int
   createdAt                          DateTime                                     @map("created_at") @db.Timestamptz(6)
   draftIssuer                        CertificationIssuer?                         @relation("CertificateDraftIssuer", fields: [marketId, draftIssuerId, typeId], references: [marketId, id, typeId], onDelete: Restrict, onUpdate: Restrict)
+  draftTypeRevision                  CertificationTypeRevision?                   @relation("CertificateDraftTypeRevision", fields: [marketId, typeId, draftTypeRevisionId], references: [marketId, typeId, id], onDelete: Restrict, onUpdate: Restrict)
   draftDocuments                     CertificationSellerDraftDocument[]
+  draftAnswers                       CertificationSellerDraftAnswer[]
   history                            CertificationSellerCertificationHistory[]
   type                               CertificationType                            @relation(fields: [marketId, typeId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   submissions                        CertificationSellerCertificationSubmission[] @relation("CertificateSubmissions")
@@ -267,6 +275,8 @@ model CertificationSellerCertificationSubmission {
   approvedOf                    CertificationSellerCertification[]        @relation("CertificateApproved")
   decision                      CertificationSellerSubmissionDecision?
   documents                     CertificationSubmissionDocument[]
+  answers                       CertificationSubmissionAnswer[]
+  requirementFiles              CertificationSubmissionDocument[]         @relation("SubmissionRequirementFiles")
   history                       CertificationSellerCertificationHistory[]
   reviewChecks                  CertificationReviewCheck[]
   scopeReadings                 CertificationScopeReading[]
@@ -284,6 +294,9 @@ model CertificationSellerCertificationSubmission {
   /// The target of the document-link foreign key, which carries the type and the seller, so a
   /// submission can only hold its own seller's files of its own type (PR 382, database-designer 4).
   @@unique([marketId, id, typeId, sellerId], map: "seller_cert_submissions_id_type_seller_key")
+  /// The target of the answers and of the requirement files: they are for the submission's own
+  /// type revision, never another one.
+  @@unique([marketId, id, typeRevisionId], map: "seller_cert_submissions_id_type_revision_key")
   @@map("seller_certification_submissions")
   @@schema("certification")
 }
@@ -386,22 +399,28 @@ model CertificationTypeReviewCheck {
 /// One question a type asks a seller at application, besides the certificate file, its number and
 /// its dates (data design 3.3a). Belongs to one revision; insert-only (CE3).
 model CertificationTypeRequirement {
-  marketId       String                               @map("market_id") @db.VarChar(8)
-  tenantId       String                               @map("tenant_id")
-  typeRevisionId String                               @map("type_revision_id") @db.Uuid
+  marketId            String                               @map("market_id") @db.VarChar(8)
+  tenantId            String                               @map("tenant_id")
+  typeRevisionId      String                               @map("type_revision_id") @db.Uuid
   /// Stable across revisions: an answer names it.
-  requirementKey String                               @map("requirement_key")
+  requirementKey      String                               @map("requirement_key")
   /// confirmation | short-text | date | choice | file
-  kind           String
-  required       Boolean
+  kind                String
+  required            Boolean
   /// The order shown, 1 to 12.
-  position       Int                                  @db.SmallInt
-  revision       CertificationTypeRevision            @relation(fields: [marketId, typeRevisionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  texts          CertificationTypeRequirementText[]
-  choices        CertificationTypeRequirementChoice[]
+  position            Int                                  @db.SmallInt
+  revision            CertificationTypeRevision            @relation(fields: [marketId, typeRevisionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  texts               CertificationTypeRequirementText[]
+  choices             CertificationTypeRequirementChoice[]
+  draftAnswers        CertificationSellerDraftAnswer[]
+  draftDocuments      CertificationSellerDraftDocument[]
+  submissionAnswers   CertificationSubmissionAnswer[]
+  submissionDocuments CertificationSubmissionDocument[]
 
   @@id([marketId, typeRevisionId, requirementKey])
   @@unique([marketId, typeRevisionId, position])
+  /// The target of the answers, which carry the kind: a value is always of its requirement's kind.
+  @@unique([marketId, typeRevisionId, requirementKey, kind], map: "type_requirements_key_kind_key")
   @@map("type_requirements")
   @@schema("certification")
 }
@@ -424,16 +443,18 @@ model CertificationTypeRequirementText {
 
 /// One choice of a requirement of kind `choice` (data design 3.3a). Insert-only (CE3).
 model CertificationTypeRequirementChoice {
-  marketId       String                                    @map("market_id") @db.VarChar(8)
-  tenantId       String                                    @map("tenant_id")
-  typeRevisionId String                                    @map("type_revision_id") @db.Uuid
-  requirementKey String                                    @map("requirement_key")
+  marketId          String                                    @map("market_id") @db.VarChar(8)
+  tenantId          String                                    @map("tenant_id")
+  typeRevisionId    String                                    @map("type_revision_id") @db.Uuid
+  requirementKey    String                                    @map("requirement_key")
   /// Stable across revisions: an answer names it.
-  choiceKey      String                                    @map("choice_key")
+  choiceKey         String                                    @map("choice_key")
   /// The order shown, 1 to 10.
-  position       Int                                       @db.SmallInt
-  requirement    CertificationTypeRequirement              @relation(fields: [marketId, typeRevisionId, requirementKey], references: [marketId, typeRevisionId, requirementKey], onDelete: Restrict, onUpdate: Restrict)
-  labels         CertificationTypeRequirementChoiceLabel[]
+  position          Int                                       @db.SmallInt
+  requirement       CertificationTypeRequirement              @relation(fields: [marketId, typeRevisionId, requirementKey], references: [marketId, typeRevisionId, requirementKey], onDelete: Restrict, onUpdate: Restrict)
+  labels            CertificationTypeRequirementChoiceLabel[]
+  draftAnswers      CertificationSellerDraftAnswer[]
+  submissionAnswers CertificationSubmissionAnswer[]
 
   @@id([marketId, typeRevisionId, requirementKey, choiceKey])
   @@unique([marketId, typeRevisionId, requirementKey, position])
@@ -499,15 +520,34 @@ model CertificationRelaxationProposal {
   state                             String
   proposerAccountId                 String    @map("proposer_account_id") @db.Uuid
   proposedAt                        DateTime  @map("proposed_at") @db.Timestamptz(6)
-  /// A second admin: never the proposer (H1).
+  /// Never the proposer (H1), except in a `single-admin` decision.
   decidedByAccountId                String?   @map("decided_by_account_id") @db.Uuid
   decidedAt                         DateTime? @map("decided_at") @db.Timestamptz(6)
   changeReasonCiphertext            String?   @map("change_reason_ciphertext")
+  /// second-admin | single-admin. single-admin: the proposer approved their own new type or type
+  /// reactivation while the Market's type approval rule was off (CHECK).
+  decisionMode                      String    @default("second-admin") @map("decision_mode")
+  /// single-admin only, and required there: the reason, under the proposal's own key (CE8).
+  decisionReasonCiphertext          String?   @map("decision_reason_ciphertext")
   version                           Int
   createdAt                         DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([marketId, id])
   @@map("relaxation_proposals")
+  @@schema("certification")
+}
+
+/// The Market's rule "New certificate types need a second admin". No row: a second admin is needed.
+/// Not the `certification` area of system-requests' review policy.
+model CertificationTypeApprovalRule {
+  marketId            String   @id @map("market_id") @db.VarChar(8)
+  tenantId            String   @map("tenant_id")
+  secondAdminRequired Boolean  @map("second_admin_required")
+  version             Int
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId  String   @map("updated_by_account_id") @db.Uuid
+
+  @@map("type_approval_rules")
   @@schema("certification")
 }
 
@@ -616,8 +656,14 @@ model CertificationSellerDraftDocument {
   sellerId              String                           @map("seller_id") @db.Uuid
   documentId            String                           @map("document_id") @db.Uuid
   position              Int                              @db.SmallInt
+  /// The `file` requirement the file answers and the type revision it was added under; both null
+  /// for a file of the certificate itself.
+  typeRevisionId        String?                          @map("type_revision_id") @db.Uuid
+  requirementKey        String?                          @map("requirement_key")
   certificate           CertificationSellerCertification @relation(fields: [marketId, sellerCertificationId, typeId, sellerId], references: [marketId, id, typeId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   document              CertificationUploadedDocument    @relation(fields: [marketId, documentId, typeId, sellerId], references: [marketId, id, typeId, ownerSellerId], onDelete: Restrict, onUpdate: Restrict)
+  typeRevision          CertificationTypeRevision?       @relation(fields: [marketId, typeId, typeRevisionId], references: [marketId, typeId, id], map: "seller_draft_documents_type_revision_fkey", onDelete: Restrict, onUpdate: Restrict)
+  requirement           CertificationTypeRequirement?    @relation(fields: [marketId, typeRevisionId, requirementKey], references: [marketId, typeRevisionId, requirementKey], map: "seller_draft_documents_requirement_fkey", onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, sellerCertificationId, documentId])
   /// A file belongs to at most one draft.
@@ -631,21 +677,84 @@ model CertificationSellerDraftDocument {
 /// The files a submission holds (data design 3.11). Insert-only (CE3). A resubmission that keeps a
 /// file links the same document row. The count limit (10) is request validation.
 model CertificationSubmissionDocument {
-  marketId     String                                     @map("market_id") @db.VarChar(8)
-  tenantId     String                                     @map("tenant_id")
-  submissionId String                                     @map("submission_id") @db.Uuid
-  documentId   String                                     @map("document_id") @db.Uuid
+  marketId       String                                      @map("market_id") @db.VarChar(8)
+  tenantId       String                                      @map("tenant_id")
+  submissionId   String                                      @map("submission_id") @db.Uuid
+  documentId     String                                      @map("document_id") @db.Uuid
   /// Copies bound by the two composite foreign keys below: the submission's and the file's own.
-  typeId       String                                     @map("type_id") @db.Uuid
-  sellerId     String                                     @map("seller_id") @db.Uuid
-  position     Int                                        @db.SmallInt
-  submission   CertificationSellerCertificationSubmission @relation(fields: [marketId, submissionId, typeId, sellerId], references: [marketId, id, typeId, sellerId], map: "seller_submission_documents_submission_fkey", onDelete: Restrict, onUpdate: Restrict)
-  document     CertificationUploadedDocument              @relation(fields: [marketId, documentId, typeId, sellerId], references: [marketId, id, typeId, ownerSellerId], map: "seller_submission_documents_document_fkey", onDelete: Restrict, onUpdate: Restrict)
+  typeId         String                                      @map("type_id") @db.Uuid
+  sellerId       String                                      @map("seller_id") @db.Uuid
+  position       Int                                         @db.SmallInt
+  /// The `file` requirement of the submission's own type revision the file answers; both null for
+  /// a file of the certificate itself.
+  typeRevisionId String?                                     @map("type_revision_id") @db.Uuid
+  requirementKey String?                                     @map("requirement_key")
+  submission     CertificationSellerCertificationSubmission  @relation(fields: [marketId, submissionId, typeId, sellerId], references: [marketId, id, typeId, sellerId], map: "seller_submission_documents_submission_fkey", onDelete: Restrict, onUpdate: Restrict)
+  document       CertificationUploadedDocument               @relation(fields: [marketId, documentId, typeId, sellerId], references: [marketId, id, typeId, ownerSellerId], map: "seller_submission_documents_document_fkey", onDelete: Restrict, onUpdate: Restrict)
+  answered       CertificationSellerCertificationSubmission? @relation("SubmissionRequirementFiles", fields: [marketId, submissionId, typeRevisionId], references: [marketId, id, typeRevisionId], map: "seller_submission_documents_type_revision_fkey", onDelete: Restrict, onUpdate: Restrict)
+  requirement    CertificationTypeRequirement?               @relation(fields: [marketId, typeRevisionId, requirementKey], references: [marketId, typeRevisionId, requirementKey], map: "seller_submission_documents_requirement_fkey", onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, submissionId, documentId])
   @@unique([marketId, submissionId, position])
   @@index([marketId, documentId])
   @@map("seller_submission_documents")
+  @@schema("certification")
+}
+
+/// A seller's answer to one requirement of the certification type, on the draft (data design 3.5a).
+/// Replaced as a whole with a draft save; every row is of the revision the draft has seen
+/// (`draft_type_revision_id`). An unanswered requirement has no row.
+model CertificationSellerDraftAnswer {
+  marketId              String                              @map("market_id") @db.VarChar(8)
+  tenantId              String                              @map("tenant_id")
+  sellerCertificationId String                              @map("seller_certification_id") @db.Uuid
+  typeId                String                              @map("type_id") @db.Uuid
+  typeRevisionId        String                              @map("type_revision_id") @db.Uuid
+  requirementKey        String                              @map("requirement_key")
+  /// confirmation | short-text | date | choice (a `file` answer is a document link); bound to the
+  /// requirement's kind by the foreign key. Exactly the value column of the kind is set.
+  kind                  String
+  /// Always true: an unticked confirmation has no row.
+  confirmed             Boolean?
+  /// Personal, encrypted under the seller's key (label certification.seller-certification.draft-answer-text).
+  textCiphertext        String?                             @map("text_ciphertext")
+  /// A local date, as the certificate's own dates.
+  answerDate            DateTime?                           @map("answer_date") @db.Date
+  choiceKey             String?                             @map("choice_key")
+  certificate           CertificationSellerCertification    @relation(fields: [marketId, sellerCertificationId, typeId], references: [marketId, id, typeId], map: "seller_draft_answers_certificate_fkey", onDelete: Restrict, onUpdate: Restrict)
+  typeRevision          CertificationTypeRevision           @relation(fields: [marketId, typeId, typeRevisionId], references: [marketId, typeId, id], map: "seller_draft_answers_type_revision_fkey", onDelete: Restrict, onUpdate: Restrict)
+  requirement           CertificationTypeRequirement        @relation(fields: [marketId, typeRevisionId, requirementKey, kind], references: [marketId, typeRevisionId, requirementKey, kind], map: "seller_draft_answers_requirement_fkey", onDelete: Restrict, onUpdate: Restrict)
+  choice                CertificationTypeRequirementChoice? @relation(fields: [marketId, typeRevisionId, requirementKey, choiceKey], references: [marketId, typeRevisionId, requirementKey, choiceKey], map: "seller_draft_answers_choice_fkey", onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerCertificationId, requirementKey])
+  @@map("seller_certification_draft_answers")
+  @@schema("certification")
+}
+
+/// The answers a submission was sent with (data design 3.5a), insert-only: for the requirements of
+/// the submission's own type revision, whatever is published later.
+model CertificationSubmissionAnswer {
+  marketId       String                                     @map("market_id") @db.VarChar(8)
+  tenantId       String                                     @map("tenant_id")
+  submissionId   String                                     @map("submission_id") @db.Uuid
+  typeRevisionId String                                     @map("type_revision_id") @db.Uuid
+  requirementKey String                                     @map("requirement_key")
+  /// confirmation | short-text | date | choice (a `file` answer is a document link); bound to the
+  /// requirement's kind by the foreign key. Exactly the value column of the kind is set.
+  kind           String
+  /// Always true: an unticked confirmation has no row.
+  confirmed      Boolean?
+  /// Personal, encrypted under the seller's key (label certification.submission.answer-text).
+  textCiphertext String?                                    @map("text_ciphertext")
+  /// A local date, as the certificate's own dates.
+  answerDate     DateTime?                                  @map("answer_date") @db.Date
+  choiceKey      String?                                    @map("choice_key")
+  submission     CertificationSellerCertificationSubmission @relation(fields: [marketId, submissionId, typeRevisionId], references: [marketId, id, typeRevisionId], map: "seller_submission_answers_submission_fkey", onDelete: Restrict, onUpdate: Restrict)
+  requirement    CertificationTypeRequirement               @relation(fields: [marketId, typeRevisionId, requirementKey, kind], references: [marketId, typeRevisionId, requirementKey, kind], map: "seller_submission_answers_requirement_fkey", onDelete: Restrict, onUpdate: Restrict)
+  choice         CertificationTypeRequirementChoice?        @relation(fields: [marketId, typeRevisionId, requirementKey, choiceKey], references: [marketId, typeRevisionId, requirementKey, choiceKey], map: "seller_submission_answers_choice_fkey", onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, submissionId, requirementKey])
+  @@map("seller_submission_answers")
   @@schema("certification")
 }
 

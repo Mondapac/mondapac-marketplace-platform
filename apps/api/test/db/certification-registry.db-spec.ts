@@ -9,6 +9,7 @@ import {
 } from '../../src/modules/certification/domain/type-limits';
 import type { TypeRequirement } from '../../src/modules/certification/domain/type-requirement';
 import type { TypeRevisionContent } from '../../src/modules/certification/domain/type-revision';
+import { DECISION_REASON_LABEL } from '../../src/modules/certification/infrastructure/certification-labels';
 import { PrismaCertificateReviewRepository } from '../../src/modules/certification/infrastructure/prisma-certificate-review.repository';
 import { PrismaCertificateTypeCatalog } from '../../src/modules/certification/infrastructure/prisma-certificate-type-catalog';
 import { PrismaCertificationRegistryRepository } from '../../src/modules/certification/infrastructure/prisma-certification-registry.repository';
@@ -236,7 +237,9 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     seller: Id<'Seller'>,
   ) {
     const id = uuid7() as Id<'SellerCertification'>;
-    await inUnit(() => sellerSide.add(market, { id, sellerId: seller, typeId, now: T0 }));
+    await inUnit(() =>
+      sellerSide.add(market, { id, sellerId: seller, typeId, typeRevisionId: revisionId, now: T0 }),
+    );
     const submissionId = uuid7() as Id<'Submission'>;
     const write: SubmitWrite = {
       certificateId: id,
@@ -258,7 +261,8 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
       submittedZone: 'Australia/Brisbane',
       submittedAt: T1,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [],
+      documents: [],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: crypto.getRandomValues(new Uint8Array(32)),
@@ -549,6 +553,97 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
       ),
     ).toBeNull();
     expect(await read(() => registry.proposal(other, first), other)).toBeNull();
+  });
+
+  it('lets the proposer decide only as a single admin of a type, with the reason sealed under the proposal key', async () => {
+    const proposer = uuid7() as Id<'Account'>;
+    const propose = async (
+      subject: 'type-reactivation' | 'claim-policy-revision',
+      withReason: boolean,
+    ) => {
+      const id = uuid7() as Id<'RelaxationProposal'>;
+      await inUnit(async () => {
+        await registry.addProposal(market, {
+          id,
+          subject,
+          subjectId: uuid7(),
+          basedOnRevisionId: null,
+          proposedRevisionId: subject === 'type-reactivation' ? null : uuid7(),
+          proposedExpertReferenceCiphertext: null,
+          proposerAccountId: proposer,
+          changeReasonCiphertext: withReason
+            ? await cipher.sealChangeReason(market, id, 'Asked for')
+            : null,
+          proposedAt: T0,
+        });
+      });
+      return id;
+    };
+    const selfApprove = (id: Id<'RelaxationProposal'>) =>
+      inUnit(async () =>
+        registry.closeProposal(market, {
+          id,
+          expectedVersion: 1,
+          state: 'approved',
+          decidedByAccountId: proposer,
+          decidedAt: T1,
+          singleAdmin: { reasonCiphertext: await cipher.sealDecisionReason(market, id, 'Alone') },
+        }),
+      );
+    // With and without a change reason: the proposal's key exists already, or is created now.
+    for (const withReason of [true, false]) {
+      const id = await propose('type-reactivation', withReason);
+      await selfApprove(id);
+      const { rows } = await sql.query<{ mode: string; reason: string }>(
+        `SELECT decision_mode AS mode, decision_reason_ciphertext AS reason
+           FROM certification.relaxation_proposals WHERE id = $1`,
+        [id],
+      );
+      expect(rows[0]!.mode).toBe('single-admin');
+      expect(rows[0]!.reason).not.toContain('Alone');
+      expect(
+        await read(() => keys.decrypt(market, id, DECISION_REASON_LABEL, rows[0]!.reason)),
+      ).toEqual({ ok: true, value: 'Alone' });
+      // Its label binds the column: it does not open as the change reason.
+      await expect(cipher.openChangeReason(market, id, rows[0]!.reason)).rejects.toThrow();
+    }
+    // Another subject keeps the second admin, whatever the use case does.
+    const policy = await propose('claim-policy-revision', false);
+    await expect(selfApprove(policy)).rejects.toThrow();
+    expect(await read(() => registry.proposal(market, policy))).toMatchObject({ state: 'pending' });
+  });
+
+  it('keeps the type approval rule once per Market, under its version', async () => {
+    const by = uuid7() as Id<'Account'>;
+    const set = (secondAdminRequired: boolean, expectedVersion: number) =>
+      inUnit(() =>
+        registry.setTypeApprovalRule(market, {
+          secondAdminRequired,
+          expectedVersion,
+          updatedByAccountId: by,
+          updatedAt: T1,
+        }),
+      );
+    expect(await read(() => registry.typeApprovalRule(market))).toBeNull();
+    await set(false, 0);
+    // Two first changes at once: the second is stale, not a duplicate-key failure.
+    await expect(set(true, 0)).rejects.toBeInstanceOf(StaleAggregateError);
+    expect(await read(() => registry.typeApprovalRule(market))).toEqual({
+      secondAdminRequired: false,
+      version: 1,
+      updatedAt: T1,
+      updatedByAccountId: by,
+    });
+    await expect(set(true, 2)).rejects.toBeInstanceOf(StaleAggregateError);
+    await set(true, 1);
+    expect(await read(() => registry.typeApprovalRule(market))).toMatchObject({
+      secondAdminRequired: true,
+      version: 2,
+    });
+    // The other Market's rule is its own (this suite may have written it already).
+    expect(
+      (await read(() => registry.typeApprovalRule(other), other))?.updatedByAccountId,
+    ).not.toBe(by);
   });
 
   it('adds issuers with unique names and numbers, changes state under the version and pages', async () => {

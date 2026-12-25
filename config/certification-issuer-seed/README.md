@@ -15,7 +15,7 @@ One file per Market (`<MARKET>.json`), read by the `certification` module when t
 - **A type the Market does not have, or that is not live, is skipped** and picked up by the first
   run after it goes live.
 - `source` says who published the list, for what (`purpose`, today only `export`), the page's own
-  "current as of" date and the day a person read it. Update both dates when you check the page
+  "current as of" date (or its "last updated" date when it has no other) and the day a person read it. Update both dates when you check the page
   again. `locality` helps a person tell similar names apart; it is not stored in the database.
 
 A Market without a file starts with no issuers.
