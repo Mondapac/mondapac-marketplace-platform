@@ -99,13 +99,13 @@ routes, each guarded by `@RequiresStepUp` and spent once by its use case in the 
 (`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
 the write):
 
-| Action key | Route | Use case |
-|---|---|---|
-| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
-| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
-| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
-| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
-| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+| Action key                                | Route                                                                                    | Use case                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- |
+| `identity.admin-team.invite`              | `POST identity/admin/invitations` (also a sensitive role's proposal)                     | `InviteAdmin`                    |
+| `identity.admin-team.change-role`         | `POST identity/admin/accounts/:id/role`                                                  | `AssignAdminRole`                |
+| `identity.admin-team.enable`              | `POST identity/admin/accounts/:id/enable`                                                | `EnableAdminAccount`             |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset`                                   | `ResetOtherAdminSecondFactor`    |
+| `identity.platform-roles.change`          | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
 
 - **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
   re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
@@ -253,7 +253,7 @@ delete waits for another admin's approval. Area `people`, always high risk.
   `canGrant` applies; `roleIsSensitive` in `roles/granting.ts`, `sensitive` on the role catalogue).
   Every check of the invite runs first (actor, reach, grant, `account.exists`, the mail counters,
   one pending invitation per address); then the unit files the proposal with values `{roleId,
-  roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
+roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
   (`invitations.held_for_approval`): pending, with the address as every pending invitation keeps
   it, but without `identity.invitation-issued.v1`, so the mail handler never sends it and no token
   exists. Audited `identity.invitation.proposed` with `requestId`; `invitation.proposed`, HTTP 202.
@@ -522,11 +522,12 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 
 - `setLoginOpen(true, reason)` of the store carries a closed `LoginReason` (`apps/web/src/account/login-reason.ts`):
   cart, follow (with the store's name), my stores, sellers list, club, assistant, food preferences, deliver to,
-  invite and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
+  join (a store's invite), invite (a friend's) and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
   Welcome and password steps keep their own titles. Closing the dialog forgets the reason. A plain Log in has none.
 - `pay` (the session ended at Pay) keeps the general title, because checkout says why behind it.
 - The reason also sets the `source` of the code request: cart, follow and checkout (`pay`); every other one sends
   none, which the API counts as `other`. Deploy: every API node with PR 0.1 first, then this site.
 - The cart page shows a guest "Shopping on another device later? Save this cart" above Checkout, in place of the
-  old note under it. It waits for the session read, so a signed-in buyer never sees it, and after a log-in from
-  there it says that the cart is in the account. A new place that needs an account adds a reason and its two texts.
+  old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
+  with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
+  the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.

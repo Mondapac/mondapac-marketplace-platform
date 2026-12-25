@@ -80,7 +80,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => undefined;
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const path = url.replace(/^\/api\//, '');
-    if (typeof init?.body === 'string') sent.push({ path, body: JSON.parse(init.body) });
+    if (typeof init?.body === 'string') sent.push({ path, body: JSON.parse(init.body) as unknown });
     const answer = answers[`${init?.method ?? 'GET'} ${path}`] ?? {
       status: 404,
       body: { code: 'not-found' },
@@ -103,12 +103,12 @@ function Opener({ reason }: { readonly reason?: LoginReason }) {
 }
 
 async function show(children: ReactNode, { live = true, locale = 'en' } = {}) {
-  const { signIn } = await loadCheckout();
+  const { customer } = await loadCheckout();
   render(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <StoreProvider live={live} initialLiveCart={live ? liveCartOf(CART, null) : null}>
         <main>{children}</main>
-        <LoginModal customer={signIn} />
+        <LoginModal customer={customer} />
       </StoreProvider>
     </NextIntlClientProvider>,
   );
@@ -130,7 +130,8 @@ describe('the log-in dialog', () => {
     [{ for: 'assistant' }, 'Chat with the shopping assistant', undefined],
     [{ for: 'food' }, 'Use your food preferences', undefined],
     [{ for: 'deliver' }, 'Use a saved address', undefined],
-    [{ for: 'invite' }, 'Use your invite', undefined],
+    [{ for: 'invite' }, 'Your friend’s invite', undefined],
+    [{ for: 'join', store: 'Green Grocer' }, 'Join Green Grocer', undefined],
     [{ for: 'pay' }, GENERAL, 'checkout'],
   ])('says why for %o, and sends its source', async (reason, title, source) => {
     await show(<Opener reason={reason} />);
@@ -163,6 +164,21 @@ describe('the log-in dialog', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: 'open' }));
     expect((await dialog(GENERAL)).getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('applies the follow it names after a log-in again, when the session had ended', async () => {
+    const path = `customers/me/followed-stores/${SELLER}`;
+    answers['GET identity/customer/session'] = SESSION;
+    answers[`GET ${path}`] = { status: 200, body: { sellerId: SELLER, following: false } };
+    answers[`PUT ${path}`] = signedOut;
+    await show(<FollowControl sellerId={SELLER} storeName="Green Grocer" variant="card" />);
+    const button = await screen.findByRole('button', { name: /^Follow/ });
+    fireEvent.click(button);
+    askForCode(await dialog('Follow Green Grocer'));
+    const box = await dialog('Enter your code');
+    answers[`PUT ${path}`] = { status: 200, body: { sellerId: SELLER, following: true } };
+    fireEvent.change(within(box).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
   });
 
   it('says why on the password form too, where that is the first step', async () => {
@@ -199,7 +215,28 @@ describe('Save this cart', () => {
     expect(screen.queryByRole('button', { name: 'Save this cart' })).toBeNull();
     await screen.findByText('Jo');
     expect(screen.queryByRole('button', { name: 'Save this cart' })).toBeNull();
-    expect(screen.queryByText(/This cart is in your account/)).toBeNull();
+    expect(screen.queryByText(/The cart shown here is in your account/)).toBeNull();
+  });
+
+  it('is there before the session is read when the request had no session cookie', async () => {
+    await show(<CartPage guest />);
+    expect(screen.getByRole('button', { name: 'Save this cart' })).toBeTruthy();
+    cleanup();
+    await show(<CartPage />);
+    expect(screen.queryByRole('button', { name: 'Save this cart' })).toBeNull();
+    await save();
+  });
+
+  it('says nothing of the cart when the account cart cannot be read', async () => {
+    await show(<CartPage />);
+    fireEvent.click(await save());
+    askForCode(await dialog('Save this cart'));
+    const box = await dialog('Enter your code');
+    answers['GET identity/customer/session'] = SESSION;
+    answers['GET cart'] = { status: 500, body: {} };
+    fireEvent.change(within(box).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
+    expect(await screen.findByText('You are logged in.')).toBeTruthy();
+    expect(screen.queryByText(/The cart shown here is in your account/)).toBeNull();
   });
 
   it('opens the dialog, and is as it was when the buyer closes it', async () => {
@@ -209,7 +246,7 @@ describe('Save this cart', () => {
     fireEvent.click(button);
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(document.activeElement).toBe(button));
-    expect(screen.queryByText(/This cart is in your account/)).toBeNull();
+    expect(screen.queryByText(/The cart shown here is in your account/)).toBeNull();
   });
 
   it('says where the cart is after the log-in, and takes the focus', async () => {
@@ -221,7 +258,7 @@ describe('Save this cart', () => {
     const box = await dialog('Enter your code');
     answers['GET identity/customer/session'] = SESSION;
     fireEvent.change(within(box).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
-    const done = await screen.findByText(/This cart is in your account/);
+    const done = await screen.findByText(/The cart shown here is in your account/);
     expect(screen.queryByRole('button', { name: 'Save this cart' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(done.closest('p')));
   });

@@ -7,7 +7,7 @@ import type { EmailCodeSource } from './customer-api.ts';
  * page behind the dialog says so already, so the title stays the general one.
  */
 export type LoginReason =
-  | { readonly for: 'follow'; readonly store: string }
+  | { readonly for: 'follow' | 'join'; readonly store: string }
   | {
       readonly for:
         'cart' | 'my-stores' | 'sellers' | 'club' | 'assistant' | 'food' | 'deliver' | 'invite';

@@ -49,7 +49,8 @@ export function scrollToSeller(sellerId: string) {
     ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-export function CartPage() {
+/** `guest`: the request had no session cookie, so the page need not wait to know that. */
+export function CartPage({ guest = false }: { readonly guest?: boolean }) {
   const t = useTranslations('cart');
   const tc = useTranslations('catalog');
   const locale = useLocale();
@@ -144,7 +145,7 @@ export function CartPage() {
           <FreeDeliveryCard view={view} />
           <DiscountBox />
           <SummaryTotals view={view} />
-          <SaveCartStrip />
+          <SaveCartStrip guest={guest} />
           <CheckoutAction view={view} onCheckout={checkout} />
           <TrustLines sellerCount={view.groups.length} />
         </div>
@@ -168,13 +169,14 @@ export function CartPage() {
 }
 
 /**
- * A guest's way to keep the cart: the log-in dialog, saying why. Nothing until the session is read,
+ * A guest's way to keep the cart: the log-in dialog, saying why. A request without a session cookie
+ * has it from the first paint, so Checkout below does not move; with one it waits for the session read,
  * so a signed-in buyer never sees it. After a log-in from here the strip says where the cart is now
  * and takes the focus its button had.
  */
-function SaveCartStrip() {
+function SaveCartStrip({ guest }: { readonly guest: boolean }) {
   const t = useTranslations('cart');
-  const { customer, sessionReady, loginOpen, setLoginOpen } = useStore();
+  const { customer, sessionReady, live, accountCart, loginOpen, setLoginOpen } = useStore();
   const [asked, setAsked] = useState(false);
   const saved = useRef<HTMLParagraphElement>(null);
   const signedIn = customer !== null;
@@ -185,12 +187,13 @@ function SaveCartStrip() {
     else if (document.activeElement === null || document.activeElement === document.body)
       saved.current?.focus({ preventScroll: true });
   }, [asked, loginOpen, signedIn]);
-  if (!sessionReady || (signedIn && !asked)) return null;
+  if (signedIn ? !asked : !sessionReady && !guest) return null;
   if (signedIn)
     return (
       <p className="csave" role="status" ref={saved} tabIndex={-1}>
         <Icon name="check" />
-        <span>{t('save-cart-done')}</span>
+        {/* The account's cart is read after the log-in: nothing is said of it before. */}
+        <span>{t(!live || accountCart ? 'save-cart-done' : 'save-cart-in')}</span>
       </p>
     );
   return (

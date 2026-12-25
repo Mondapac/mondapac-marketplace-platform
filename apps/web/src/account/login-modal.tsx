@@ -55,8 +55,8 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
       ? undefined
       : {
           title:
-            reason.for === 'follow'
-              ? t('why.follow.title', { store: isolate(reason.store, locale) })
+            reason.for === 'follow' || reason.for === 'join'
+              ? t(`why.${reason.for}.title`, { store: isolate(reason.store, locale) })
               : t(`why.${reason.for}.title`),
           note: (
             <p className="ac-why" id="login-why">

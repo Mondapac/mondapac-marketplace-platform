@@ -263,7 +263,7 @@
         },
         "club": {
           "title": "See your level",
-          "text": "Log in or create an account to see your level."
+          "text": "Log in or create an account. Your level is kept there."
         },
         "assistant": {
           "title": "Chat with the shopping assistant",
@@ -278,8 +278,12 @@
           "text": "Log in to choose an address you saved in your account."
         },
         "invite": {
-          "title": "Use your invite",
-          "text": "Log in or create an account, then choose to use the invite."
+          "title": "Your friend’s invite",
+          "text": "Log in or create an account to see if you can use it."
+        },
+        "join": {
+          "title": "Join {store}",
+          "text": "Log in or create an account, then choose to join."
         }
       },
       "close": "Close",
@@ -1886,7 +1890,8 @@
     "view-cart": "View cart",
     "save-cart-hint": "Shopping on another device later?",
     "save-cart": "Save this cart",
-    "save-cart-done": "You are logged in. This cart is in your account, on all your devices.",
+    "save-cart-in": "You are logged in.",
+    "save-cart-done": "You are logged in. The cart shown here is in your account.",
     "trust-card": "Card details go straight to Stripe in a secure field, not through Mondapac.",
     "trust-split": "Your items come from {count} sellers, so they arrive in separate deliveries.",
     "save-for-later": "Save for later",

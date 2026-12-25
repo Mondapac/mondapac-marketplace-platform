@@ -5848,7 +5848,10 @@ a.strig {
   justify-self: start;
   margin-top: -6px;
 }
+/* As tall as the strip it takes the place of, so Checkout stays where it is. */
 p.csave {
+  align-items: center;
+  min-height: calc(48px + 19px * var(--fs));
   padding-block-end: 10px;
 }
 .ctr {

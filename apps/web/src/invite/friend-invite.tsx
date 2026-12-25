@@ -49,7 +49,11 @@ export function FriendInvite({
             <Link className="btn" href="/account?create=1">
               {t('create-account')}
             </Link>
-            <button className="btn ghost" type="button" onClick={() => setLoginOpen(true, { for: 'invite' })}>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => setLoginOpen(true, { for: 'invite' })}
+            >
               {t('sign-in')}
             </button>
           </div>

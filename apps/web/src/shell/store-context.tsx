@@ -124,6 +124,8 @@ interface StoreState {
    * at once in the header, the drawer and the cart page. A no-op on sample data.
    */
   readonly refreshCart: () => Promise<void>;
+  /** Live: the cart shown was read for the signed-in buyer, not as the guest they were before. */
+  readonly accountCart: boolean;
   /**
    * True once the cart on screen is the real one: always on sample data, from the first render when
    * the server read the cart, otherwise after the browser's first read answered.
@@ -452,11 +454,16 @@ export function StoreProvider({
     setUnavailable(next.unavailable);
     setCartReady(true);
   }, []);
+  const [accountCart, setAccountCart] = useState(false);
   const readCart = useCallback(async () => {
+    const forAccount = customerRef.current !== null;
     const read = await api.readCart();
     const next = read.kind === 'ok' ? liveCartOf(read.value, photo, departments) : null;
     if (waiting.current > 0) return;
-    if (next !== null) applyCart(next);
+    if (next !== null) {
+      applyCart(next);
+      setAccountCart(forAccount);
+    }
     // The tax figure of an earlier cart stays unknown when the changed cart cannot be read.
     else setSource((current) => ({ ...current, tax: null }));
   }, [photo, departments, applyCart]);
@@ -759,6 +766,7 @@ export function StoreProvider({
       moveToCart,
       removeSaved,
       refreshCart,
+      accountCart,
       cartReady,
       discount,
       setDiscount,
@@ -834,6 +842,7 @@ export function StoreProvider({
       moveToCart,
       removeSaved,
       refreshCart,
+      accountCart,
       cartReady,
       discount,
       codesOn,
