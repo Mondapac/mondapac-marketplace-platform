@@ -21,7 +21,6 @@ import type { BuyerCounts } from '../domain/new-buyers';
 import { windowOf } from '../domain/period';
 import type { DiscountSales } from '../domain/running-discounts';
 import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
-import type { MarketingDependencies } from './marketing-flow';
 import type { MarketingReader, RecordedTotals } from './ports/discount-use-store';
 import type { MarketingSources, MarketingSourceFailure } from './ports/marketing-sources';
 import type { CampaignSources } from './ports/campaign-sources';
