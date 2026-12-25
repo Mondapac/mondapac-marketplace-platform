@@ -460,7 +460,7 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
     const consentOf = deps.legal.marketingEmailConsentOf.bind(deps.legal);
     deps.legal.marketingEmailConsentOf = (context, accountId, kind) => {
       looked.push(accountId);
-      if (people.includes(accountId)) clock.advance({ seconds: 50 });
+      if (people.includes(accountId)) clock.advance(Temporal.Duration.from({ seconds: 50 }));
       return consentOf(context, accountId, kind);
     };
     await runAt(2);

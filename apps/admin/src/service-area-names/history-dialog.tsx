@@ -1,10 +1,10 @@
 'use client';
 
 import { Banner, Button, Dialog, Select } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { AREA_HISTORY_PATH, historyOf, type AreaHistoryEntry } from './types.ts';
 
 const ALL = '';
@@ -23,7 +23,7 @@ export function HistoryDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('serviceAreas.history');
-  const locale = useLocale();
+  const instant = useInstant();
   const [area, setArea] = useState(ALL);
   const [entries, setEntries] = useState<readonly AreaHistoryEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +106,7 @@ export function HistoryDialog({
                 <p className="break-words text-fg-muted">
                   {t('by-at', {
                     name: entry.bySystem ? t('system') : (entry.changedBy ?? t('unknown')),
-                    when: formatInstant(entry.changedAt, locale),
+                    when: instant(entry.changedAt),
                   })}
                   {entry.note === null ? '' : ` · ${entry.note}`}
                 </p>
