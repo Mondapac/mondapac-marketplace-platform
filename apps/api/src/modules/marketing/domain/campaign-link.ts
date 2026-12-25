@@ -158,7 +158,7 @@ export type OrderSource =
 /**
  * The one source of an order: a partner code the buyer typed wins, then the last campaign link of
  * the seven days before. A friend's invite takes its place between the two, for a first order only,
- * once marketing owns those claims (PR 3.2); both facts are kept, so nothing is lost until then.
+ * with FE-20261224-marketing-friend-invite-source; both facts are kept, so nothing is lost until then.
  */
 export function sourceOf(
   record: Pick<OrderSourceRecord, 'partnerId' | 'link'>,

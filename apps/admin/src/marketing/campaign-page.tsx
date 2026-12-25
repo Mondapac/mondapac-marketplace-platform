@@ -31,6 +31,8 @@ import {
   type CampaignStep,
 } from './campaign-dialogs.tsx';
 import { CampaignLinksSection } from './campaign-links.tsx';
+import { CampaignReportCard } from './campaign-report.tsx';
+import { useCampaignReport } from './use-campaign-report.ts';
 import { CampaignBudget, CampaignStateBadge, occasionText } from './campaign-labels.tsx';
 import {
   CAMPAIGNS_HREF,
@@ -49,6 +51,8 @@ export interface CampaignPageGates {
   readonly promotions: boolean;
   /** Reads the delivery zones by name. */
   readonly zones: boolean;
+  /** Holds every key of the campaign's results. */
+  readonly results: boolean;
   /** Which kinds of site content the admin may see and choose. */
   readonly content: ReadableContent;
 }
@@ -56,8 +60,8 @@ export interface CampaignPageGates {
 /**
  * One campaign (marketing plan section 6, PR 4.1): its parts with what is not ready yet and why,
  * its budget, goal and time. Its site content is a card of its own (PR 4.2) and its links and
- * partner codes a section of their own (PR 4.3); the messages of a campaign join with phase 5;
- * its results with PR 4.4.
+ * partner codes a section of their own (PR 4.3); what it brought and cost comes first once it has started
+ * (PR 4.4); the messages of a campaign join with phase 5.
  */
 export function CampaignPage({
   initial,
@@ -84,6 +88,7 @@ export function CampaignPage({
   const [stale, setStale] = useState(false);
   const { state, offers, budgetLevel } = campaign;
   const { areaNameOf } = useServiceAreas(gates.zones && campaign.zones.length > 0);
+  const report = useCampaignReport(campaign, gates.results);
   const at = (instant: string) => formatInstantInZone(instant, locale, zone);
   const live = state === 'SCHEDULED' || state === 'RUNNING';
 
@@ -232,6 +237,8 @@ export function CampaignPage({
         <Banner tone="attention">{td('parts-not-ready', { count: offers.notReady })}</Banner>
       ) : null}
 
+      <CampaignReportCard read={report} goal={campaign.goal} at={at} />
+
       <Card title={td('parts')}>
         <p className="text-fg-muted">{td('parts-help')}</p>
         {offers.state === 'read' ? (
@@ -265,6 +272,7 @@ export function CampaignPage({
         manage={gates.manage}
         csrfToken={csrfToken}
         siteOrigin={siteOrigin}
+        report={typeof report.report === 'string' ? null : report.report}
       />
 
       <CampaignContentCard
