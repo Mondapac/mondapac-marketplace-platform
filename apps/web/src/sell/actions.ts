@@ -1,11 +1,12 @@
 'use server';
 
 import {
+  checkSellerArea,
+  loadSellerSignUpRules,
   resendSellerVerification,
-  sellerPasswordRule,
   submitSellerSignUp,
 } from '../storefront/source.ts';
-import type { SellerSignUpAnswer } from '../storefront/types.ts';
+import type { SellerAreaAnswer, SellerSignUpAnswer } from '../storefront/types.ts';
 import { checkSignUp, cleanSignUp, emailShaped } from './sign-up-rules.ts';
 
 // The sell page's server actions: the storefront's BFF side of seller sign-up. Next.js refuses a
@@ -22,9 +23,19 @@ export async function signUpSeller(raw: unknown): Promise<SellerSignUpAnswer> {
   const password = text(record['password']);
   if (name === null || email === null || password === null) return { kind: 'failed' };
   const input = cleanSignUp({ name, email, password });
-  const fields = checkSignUp(input, sellerPasswordRule());
+  // Read again: sign-up may have closed, or a rule changed, since the page was opened.
+  const rules = await loadSellerSignUpRules();
+  if (rules === null) return { kind: 'failed' };
+  if (!rules.open) return { kind: 'closed' };
+  const fields = checkSignUp(input, rules.password);
   if (Object.keys(fields).length > 0) return { kind: 'invalid', fields };
-  return submitSellerSignUp(input);
+  return submitSellerSignUp(input, rules.password.max);
+}
+
+/** The sell page's postcode check. The postcode is not kept or logged. */
+export async function sellerAreaFor(raw: unknown): Promise<SellerAreaAnswer> {
+  const postcode = text(raw);
+  return postcode === null ? { kind: 'failed' } : checkSellerArea(postcode);
 }
 
 /** "Send it again": the same answer whether or not the address waits for confirmation. */

@@ -150,10 +150,12 @@ function PictureRow({
  * text, and Discard puts the saved pictures back.
  */
 export function PicturesSection({
+  kinds,
   pictures,
   canEdit,
   saving,
 }: {
+  readonly kinds: readonly ImageKind[];
   readonly pictures: Readonly<Record<ImageKind, PictureProps>>;
   readonly canEdit: boolean;
   readonly saving: boolean;
@@ -164,8 +166,15 @@ export function PicturesSection({
       title={t('store-profile.pictures.title')}
       description={t('store-profile.pictures.help')}
     >
-      <PictureRow kind="logo" picture={pictures.logo} canEdit={canEdit} busy={saving} />
-      <PictureRow kind="banner" picture={pictures.banner} canEdit={canEdit} busy={saving} />
+      {kinds.map((kind) => (
+        <PictureRow
+          key={kind}
+          kind={kind}
+          picture={pictures[kind]}
+          canEdit={canEdit}
+          busy={saving}
+        />
+      ))}
     </SettingsSection>
   );
 }

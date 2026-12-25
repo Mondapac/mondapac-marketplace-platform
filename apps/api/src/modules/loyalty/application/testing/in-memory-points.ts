@@ -57,6 +57,15 @@ export class InMemoryPoints implements PointsRepository {
     return Promise.resolve();
   }
 
+  holders(_market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    const ids = [...this.accounts.values()]
+      .filter((one) => one.closedAt === null && (one.pending > 0n || one.available > 0n))
+      .map(({ accountId }) => accountId)
+      .filter((accountId) => after === null || accountId > after)
+      .sort();
+    return Promise.resolve(ids.slice(0, limit));
+  }
+
   findPart(_market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.parts.get(sellerOrderId) ?? null);
   }

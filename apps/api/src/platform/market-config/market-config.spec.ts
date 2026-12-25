@@ -2933,6 +2933,36 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
   });
 });
 
+describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
+  const LOYALTY = {
+    enabled: false,
+    maxRewardMinor: 2000,
+    maxReturnBps: 1000,
+    lossNoticeOn: true,
+    minDeliveryPoints: 300,
+    minPlanMonthPoints: 300,
+  };
+  const load = (extra: object) =>
+    loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, ...extra } })],
+      [testMarketId('QQ')],
+    ).get(testMarketId('QQ'))!;
+
+  it('ships on in both fixtures, with the page the mail links to and the program off in AU', () => {
+    const [au, zz] = [...loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).values()];
+    expect([au!.loyalty!.enabled, au!.loyalty!.lossNoticeOn]).toEqual([false, true]);
+    expect(zz!.loyalty!.lossNoticeOn).toBe(true);
+    expect(au!.notifications!.pointsPage).not.toBe(zz!.notifications!.pointsPage);
+  });
+
+  it('needs the page', () => {
+    const notifications = { pointsPage: 'https://shop.example/account/rewards' };
+    expect(load({ loyalty: LOYALTY, notifications }).loyalty!.lossNoticeOn).toBe(true);
+    expect(load({ loyalty: { ...LOYALTY, lossNoticeOn: false } })).toBeDefined();
+    expect(() => load({ loyalty: LOYALTY })).toThrow(/needs notifications.pointsPage/);
+  });
+});
+
 describe('identity.creditConfirmation (marketing 3.1e)', () => {
   const RULES = { enabled: true, lifetimeMinutes: 1440, freshMinutes: 10, lockHours: 48 };
   const AU_IDENTITY = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(

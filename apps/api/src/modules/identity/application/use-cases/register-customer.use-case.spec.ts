@@ -341,6 +341,7 @@ const policy: IdentityMarketPolicy = {
   existingAccountNoticeHours: (market) => NOTICE_HOURS[market.marketId]!,
   sessionLifetime: () => null,
   sellerApprovalRequired: () => true,
+  sellerIdentifierScheme: () => null,
   signInThrottles: () => {
     throw new Error('sign-up reads no sign-in throttle');
   },

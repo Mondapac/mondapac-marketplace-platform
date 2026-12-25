@@ -69,6 +69,11 @@ const views = [
   // Drill-down: keyboard focus on the Paid orders card link. The seller orders list reads no
   // filter from the address yet, so the link stays the plain list (FE-20261125-dashboard-drill-seller-orders).
   ['seller-dashboard-drill-focus', 'full', [1280, 375], 'drill-focus'],
+  // "Get ready to sell": just approved, half done, and hidden to one line.
+  ['seller-dashboard-get-ready-new', 'get-ready-new', [1280, 375]],
+  ['seller-dashboard-get-ready', 'get-ready', [1280, 768, 375]],
+  ['seller-dashboard-get-ready-long', 'get-ready-long', [375]],
+  ['seller-dashboard-get-ready-hidden', 'get-ready-hidden', [1280, 375]],
 ];
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');

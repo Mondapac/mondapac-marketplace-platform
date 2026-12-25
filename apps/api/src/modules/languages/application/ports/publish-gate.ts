@@ -16,6 +16,14 @@ export interface PublishGateAnswer {
  */
 export interface PublishGate {
   check(context: CallContext, language: string): Promise<PublishGateAnswer>;
+  /**
+   * The same answer for several languages, for a page that shows them side by side: what they share is
+   * read once. A language the Market has not added is left out.
+   */
+  checkMany(
+    context: CallContext,
+    languages: readonly string[],
+  ): Promise<ReadonlyMap<string, PublishGateAnswer>>;
 }
 
 export const PUBLISH_GATE = Symbol('PUBLISH_GATE');

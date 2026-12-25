@@ -1,29 +1,33 @@
 'use client';
 
-import { Banner, Button, TextField } from '@mondapac/ui';
+import { Banner, Button, LinkButton, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from './use-focus-first-invalid.ts';
 import { callApi } from '../api/client.ts';
 import { fieldErrorKeys, formErrorKey, passwordRuleKey } from './messages-for-errors.ts';
 import { rememberEmail } from './pending-email.ts';
 
+/**
+ * The sign-up form, or the closed message in its place while the Market takes no new sellers (seller
+ * sign-up journey PR 0.4): `rules` null, or sign-up closed while the form was open.
+ */
 export function SignUpForm({
-  passwordMin,
-  passwordMax,
+  rules,
 }: {
-  readonly passwordMin: number;
-  readonly passwordMax: number;
+  readonly rules: { readonly passwordMin: number; readonly passwordMax: number } | null;
 }) {
   const t = useTranslations('identity');
   const formRef = useRef<HTMLFormElement>(null);
+  const closedRef = useRef<HTMLParagraphElement>(null);
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
+  const [justClosed, setJustClosed] = useState(false);
   const [formError, setFormError] = useState<{
     key: string;
     values?: Record<string, string | number>;
@@ -31,6 +35,9 @@ export function SignUpForm({
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
 
   useFocusFirstInvalid(formRef, fieldErrors);
+  useEffect(() => {
+    if (justClosed) closedRef.current?.focus();
+  }, [justClosed]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -57,8 +64,29 @@ export function SignUpForm({
       setFieldErrors({ password: passwordRuleKey(failure) });
       return;
     }
+    if (failure.code === 'seller-sign-up.closed') {
+      setPassword('');
+      setJustClosed(true);
+      // The page reads the switch again, for its title.
+      router.refresh();
+      return;
+    }
     setFormError(formErrorKey(failure));
   }
+
+  if (rules === null || justClosed)
+    return (
+      <div className="flex flex-col gap-5">
+        <p ref={closedRef} tabIndex={-1} className="text-sm text-fg-secondary outline-none">
+          {t('sign-up.closed.body')}
+        </p>
+        <p className="text-sm text-fg-secondary">{t('sign-up.closed.existing')}</p>
+        <LinkButton href="/sign-in" className="w-full">
+          {t('sign-up.closed.action')}
+        </LinkButton>
+      </div>
+    );
+  const { passwordMin, passwordMax } = rules;
 
   return (
     <form

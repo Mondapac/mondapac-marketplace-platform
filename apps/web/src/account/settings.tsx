@@ -156,12 +156,16 @@ function LanguageCard({
   const [unsaved, setUnsaved] = useState(picked);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const same = value === saved && !unsaved;
-  // The language can also change in the store header while this page is open.
-  useEffect(() => {
+  // The language can also change in the store header while this page is open. Compared while
+  // rendering, not in an effect: an effect also runs after the first paint and would undo a choice
+  // made right after it.
+  const [shown, setShown] = useState({ kept, picked });
+  if (shown.kept !== kept || shown.picked !== picked) {
+    setShown({ kept, picked });
     setSaved(kept);
     setValue(kept);
     setUnsaved(picked);
-  }, [kept, picked]);
+  }
   const id = useId();
   return (
     <section className="ac-card" aria-labelledby="settings-language">

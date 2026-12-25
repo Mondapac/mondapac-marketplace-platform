@@ -154,6 +154,8 @@ export const SETTING_TARGET_IDS = [
   'order-alerts-phone-notifications',
   'buyer-sign-in-google',
   'buyer-sign-in-facebook',
+  // Seller sign-up open or closed (seller sign-up journey PR 0.4).
+  'seller-sign-up',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */

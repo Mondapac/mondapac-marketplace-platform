@@ -6,6 +6,7 @@ import type { MarketDefaultLanguage } from './ports/market-default-language';
 import type { MarketLanguageRepository } from './ports/market-language.repository';
 import type { TranslationWorkbookWriter } from './ports/translation-workbook';
 import type { TranslationManifestSource } from './ports/translation-manifest-source';
+import type { TranslatorAccessReader } from './ports/translator-access';
 import type { TranslationRepository } from './ports/translation.repository';
 
 /** What the translation-store use cases may need; one object built from the same ports. */
@@ -14,6 +15,8 @@ export interface TranslationsDependencies {
   readonly translations: TranslationRepository;
   readonly languages: MarketLanguageRepository;
   readonly defaults: MarketDefaultLanguage;
+  /** What the asking account may work on: asked before the unit of every use case below. */
+  readonly translators: TranslatorAccessReader;
   readonly manifest: TranslationManifestSource;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;

@@ -73,6 +73,7 @@
   ],
   "(shell)/account": ["profile", "security", "sessions", "settings.bar", "settings.leave"],
   "(shell)/content": [
+    "catalog.import",
     "confirm-remove",
     "content.blocked-words-warning",
     "content.footer",
@@ -121,6 +122,7 @@
     "catalog.tax",
     "lists-settings",
     "refund-limits",
+    "seller-sign-up-setting",
     "settings.bar",
     "settings.drawer",
     "settings.errors",
@@ -358,6 +360,12 @@
     "settings.danger"
   ],
   "(shell)/wallet/credits": ["wallet"],
+  "(shell)/points-program": [
+    "points-program",
+    "promotions.unavailable",
+    "settings.bar",
+    "settings.leave"
+  ],
   "(shell)/content/sliders": [
     "attributes.select",
     "content.campaign-dates",
@@ -497,7 +505,7 @@
   "(shell)/settings/ai-models": ["ai-models", "confirm-remove", "setting-history"],
   "(shell)/settings/assistant": ["settings.assistant"],
   "(shell)/settings/food-data": ["food-data-settings"],
-  "(shell)/settings/languages": ["languages"],
+  "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
   "(shell)/settings/promotions": [
     "customers.seller-picker",
@@ -624,7 +632,7 @@
   ],
   "(shell)/settings/order-acceptance": ["order-acceptance-settings"],
   "(shell)/settings/seller-assistant": ["settings.seller-assistant"],
-  "(shell)/content/translations/import": ["catalog.import"],
+  "(shell)/content/translations/import": [],
   "(shell)/catalog/business-activities": [
     "bulk-decide",
     "business-activities",

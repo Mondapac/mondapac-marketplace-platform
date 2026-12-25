@@ -301,6 +301,26 @@ delete waits for another admin's approval. Area `people`, always high risk.
   admin must approve it and nothing is sent until then, its button reads "Send for approval", and
   the 202 announces "Sent for approval (SR-n)" only; the team list shows "Awaiting approval".
 
+## Seller sign-up switch (sign-up journey PR 0.4, 2026-12-25)
+
+- Admin panel, Settings, Seller sign-up decides whether people can create a seller account
+  themselves (`settings`, code `seller-sign-up`; `docs/modules/settings/notes.md`). `identity` imports
+  no module, so it asks the platform port `SELLER_SIGN_UP_SWITCH`
+  (`platform/market-config/seller-sign-up-switch.ts`), which `settings` provides, before it opens a
+  unit. With no stored switch the Market's config decides; unreadable, or neither there, is closed.
+- **AU starts closed**: until an admin opens it, nobody can create a seller account there. Before
+  opening it: the phases of the seller sign-up journey marked "before real sellers", and seller
+  onboarding switched on for the area.
+- Closed, `RegisterSeller` answers `seller-sign-up.closed` (403) before it checks, hashes, counts or
+  reads anything, so the answer is the same for every address. Sign-in, email confirmation, "send it
+  again", team and Seller Owner invitations and "Add seller" are not affected.
+- `GET identity/seller/sign-up` (use case `identity.view-seller-sign-up`, anonymous) answers
+  `{ open, password: { minLength, maxLength }, businessIdentifierScheme }`. The buyer site's `/sell`
+  and the seller panel's `/sign-up` show the form or a closed message from it; when the read fails
+  they show the closed message. Deploy the API before the site and the seller panel.
+- Local copies written by `scripts/dev-panels-market.mjs` have it open, because the pilot, the demo
+  and operational data loaders and the end-to-end tests create sellers through sign-up.
+
 ## Storefront customer sign-up (G-32, 2026-11-27)
 
 The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
@@ -389,6 +409,16 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - The owner approved the text of the code mail and of the sentence about the lock in the "password
   changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
   spent.
+
+## Two-step sign-in before the seller's approval (ADR-0071 decision 2; seller sign-up PR 3.1a, 2026-12-25)
+
+- `identity.start-seller-second-factor-enrolment` is open to the Seller Owner while the seller is `pending`,
+  whether or not the application was sent. identity reads its own committed state and never asks sellers, so
+  this does not depend on `SELLER_DRAFTING_BEFORE_APPROVAL`. A rejected seller gets `access.seller-not-approved`.
+- The state is read again in the closing unit under the seller access row's lock, taken after the credential
+  lock, the order of a sign-in. A rejection takes that row before it voids the account's challenges, so no
+  enrolment challenge survives it, and the anonymous confirm step needs no check of the state.
+- Turning two-step off and new recovery codes stay closed until the approval. The Security page says so.
 
 ## Facebook sign-in for buyers (25 Dec 2026)
 

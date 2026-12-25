@@ -24,17 +24,21 @@ import {
   type SellerActor,
 } from '../draft/draft-support';
 import type { DraftConflict, DraftValidationFailed } from '../draft/draft-view';
+import {
+  draftingStandingOf,
+  type DraftingEligibilityDependencies,
+} from '../drafting/drafting-eligibility';
 import type { StoredStoreHours } from '../ports/store-hours.repository';
 import { guarded } from '../store-settings/order-alerts';
 import {
-  approvedZoneOf,
   calendarOf,
   localDateAt,
+  ownZoneOf,
   scheduleOf,
   storedHoursOf,
   storeHoursView,
   switchedOff,
-  type StoreHoursFailure,
+  type StoreHoursDraftingFailure,
   type StoreHoursReadDependencies,
   type StoreHoursSwitchedOff,
   type StoreHoursView,
@@ -50,7 +54,7 @@ export interface StoreHoursSaveInput {
 }
 
 export type StoreHoursSaveFailure =
-  | StoreHoursFailure
+  | StoreHoursDraftingFailure
   | StoreHoursSwitchedOff
   | AccessUnavailable
   | DraftValidationFailed
@@ -58,7 +62,11 @@ export type StoreHoursSaveFailure =
   | DraftConflict;
 
 export interface StoreHoursSaveDependencies
-  extends StoreHoursReadDependencies, RateLimitDependencies, PublicLineDependencies {
+  extends
+    StoreHoursReadDependencies,
+    DraftingEligibilityDependencies,
+    RateLimitDependencies,
+    PublicLineDependencies {
   readonly audit: AuditWriter;
 }
 
@@ -67,8 +75,10 @@ const refused = (fields: readonly HoursProblem[]) =>
 
 /**
  * `store-hours.save` (ADR-0064 decisions 2, 7 and 9; seller panel upgrade PR 1.1): the store's
- * weekly hours and special days, whole. Rule `permissions [sellers.store-hours.manage]`, approved
- * sellers only; the seller is `ActorContext.sellerId`. The checks run under the store's row lock:
+ * weekly hours and special days, whole. Rule `permissions [sellers.store-hours.manage]`; the
+ * seller is `ActorContext.sellerId`, approved, or waiting with an application it sent (the drafting
+ * contract, ADR-0071 decision 2; its hours are then in the zone of that application and no buyer
+ * reads them). The checks run under the store's row lock:
  * no two periods overlap, chosen closed days stay within the Market's closing limit, and an order
  * paid at any time finds the Market's acceptance minutes. A stale `expectedVersion` is
  * `conflict.stale`; a save that changes nothing writes and audits nothing. No admin approves it.
@@ -82,7 +92,7 @@ export class StoreHoursSave extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'sellers.store-hours-save',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_HOURS_MANAGE.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -117,6 +127,9 @@ export class StoreHoursSave extends UseCase<
   ): Promise<Result<StoreHoursView, StoreHoursSaveFailure>> {
     const { market } = context;
     const { unitOfWork, storeHours, revisions, audit, clock } = this.deps;
+    const allowed = await draftingStandingOf(this.deps, context, owner.sellerId);
+    if (!allowed.ok) return allowed;
+    const standing = allowed.value;
     const reserved = await reserveRateLimits(this.deps, context, SAVE_LIMITS, owner.accountId);
     if (!reserved.ok) return reserved;
 
@@ -135,11 +148,11 @@ export class StoreHoursSave extends UseCase<
     const now = clock.now();
     const read = await unitOfWork.run<
       { readonly zone: string; readonly stored: StoredStoreHours },
-      StoreHoursFailure
+      StoreHoursDraftingFailure
     >(
       market,
       async () => {
-        const zone = await approvedZoneOf(revisions, market, owner.sellerId);
+        const zone = await ownZoneOf(revisions, market, owner.sellerId, standing);
         if (zone === null) return err({ code: 'sellers.unavailable' });
         const from = localDateAt(now, zone);
         return ok({
@@ -172,8 +185,8 @@ export class StoreHoursSave extends UseCase<
         at: now,
       });
       if (!claimed) return err({ code: 'conflict.stale' });
-      // A new zone approved since the dates were read makes them other dates.
-      if ((await approvedZoneOf(revisions, market, owner.sellerId)) !== zone) {
+      // A new zone approved (or sent) since the dates were read makes them other dates.
+      if ((await ownZoneOf(revisions, market, owner.sellerId, standing)) !== zone) {
         return err({ code: 'conflict.stale' });
       }
       const yesterday = today.subtract({ days: 1 });

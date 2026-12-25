@@ -65,7 +65,7 @@ export class PrismaPointsRepository implements PointsRepository {
 
   async programAt(market: MarketContext, at: Temporal.Instant) {
     const row = await this.prisma.tx(market).loyaltyProgramVersion.findFirst({
-      where: { marketId: market.marketId, effectiveFrom: { lte: toDate(at) } },
+      where: { marketId: market.marketId, effectiveFrom: { lte: toDate(at) }, cancellation: null },
       orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
     });
     if (row === null) return null;
@@ -192,6 +192,21 @@ export class PrismaPointsRepository implements PointsRepository {
         ...movedColumns(part),
       })),
     });
+  }
+
+  async holders(market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    const rows = await this.prisma.tx(market).loyaltyAccount.findMany({
+      where: {
+        marketId: market.marketId,
+        closedAt: null,
+        OR: [{ pending: { gt: 0 } }, { available: { gt: 0 } }],
+        ...(after === null ? {} : { accountId: { gt: after } }),
+      },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+      select: { accountId: true },
+    });
+    return rows.map(({ accountId }) => accountId as Id<'Account'>);
   }
 
   async findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

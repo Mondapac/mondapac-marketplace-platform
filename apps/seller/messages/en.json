@@ -399,6 +399,78 @@
         "behind": "Behind pace: {rate}",
         "retry": "Try again"
       }
+    },
+    "get-ready": {
+      "title": "Get ready to sell",
+      "progress": "{done} of {total} done",
+      "intro": "Customers can buy once your first product is live.",
+      "all-done": "Nothing to do right now. If we need something from you, it will show here.",
+      "unknown": "We could not check this just now.",
+      "state": {
+        "done": "Done",
+        "todo": "To do",
+        "waiting": "Waiting",
+        "unknown": "Not checked"
+      },
+      "hide": "Hide",
+      "show": "Show",
+      "action": {
+        "turn-on": "Turn on",
+        "set-hours": "Set hours",
+        "add-product": "Add product",
+        "open-products": "Open products",
+        "finish": "Finish",
+        "open-offer": "Open offer",
+        "open-offers": "Open offers",
+        "connect": "Connect payout account",
+        "open-payout": "Open payout account",
+        "add-location": "Add location",
+        "add-stock": "Add stock"
+      },
+      "two-step": {
+        "title": "Turn on two-step sign-in",
+        "todo": "It protects your store, and you need it to connect your bank account.",
+        "done": "It is on."
+      },
+      "hours": {
+        "title": "Set your opening hours",
+        "todo": "Until you set them, your store follows our usual hours.",
+        "done": "Your hours are saved."
+      },
+      "product": {
+        "title": "Send your first product",
+        "todo": "We check it before customers see it.",
+        "drafts": "{count, plural, one {You have # draft product.} other {You have # draft products.}} Finish one and submit it for review.",
+        "offer-drafts": "{count, plural, one {You have # draft offer.} other {You have # draft offers.}} Finish one and submit it for review.",
+        "changes": "{count, plural, one {# offer needs changes.} other {# offers need changes.}} The reason is in your notifications. Edit and submit again.",
+        "checking": "{count, plural, one {We are checking # offer.} other {We are checking # offers.}}",
+        "checking-product": "{count, plural, one {We are checking your product. After we approve it, come back and submit its offer.} other {We are checking # products. After we approve them, come back and submit their offers.}}"
+      },
+      "payout": {
+        "title": "Connect your bank account",
+        "todo": "You can sell before this, but we can't pay you until it's done.",
+        "two-step-first": "Turn on two-step sign-in first.",
+        "pending": "Stripe is checking your details.",
+        "waiting-period": "Your account is approved. Payouts start after the waiting period.",
+        "details": "Stripe needs more details before we can pay you.",
+        "rejected": "Stripe could not approve this account.",
+        "done": "We can pay you."
+      },
+      "pickup": {
+        "title": "Check your pickup address",
+        "todo": "Couriers and customers who collect go to this address.",
+        "done": "You checked it.",
+        "confirm": "It's right",
+        "subject": "Change my pickup address",
+        "wrong": "Not right? <link>Contact us</link>"
+      },
+      "stock": {
+        "title": "Add your stock",
+        "todo": "Customers can only order what you have in stock.",
+        "product-first": "You can do this after you add a product.",
+        "location-first": "First add a stock location, the place where you keep your stock.",
+        "done": "You have items in stock."
+      }
     }
   },
   "tasks": {
@@ -533,6 +605,9 @@
       "membership": {
         "none": "This account isn't part of a seller team any more. Ask the shop owner to invite you again."
       },
+      "seller-sign-up": {
+        "closed": "We're not taking new sellers right now. Please try again later."
+      },
       "seller-access": {
         "suspended": "This seller account is suspended. Contact us for details."
       },
@@ -599,6 +674,13 @@
       "action": {
         "submit": "Create account",
         "sign-in": "Already have a seller account? Sign in"
+      },
+      "closed": {
+        "page-title": "Seller sign-up is closed – Mondapac",
+        "title": "We're not taking new sellers right now",
+        "body": "You can't create a seller account until we open again. Please check this page later.",
+        "existing": "If you already have a seller account, you can sign in as usual.",
+        "action": "Sign in"
       }
     },
     "check-email": {
@@ -983,6 +1065,10 @@
           "body": "You've used all your new applications, so you can't submit again. Contact us if you have questions."
         }
       },
+      "rejection": {
+        "title": "Why it wasn't approved",
+        "note": "Only the account owner can see this."
+      },
       "steps": "Steps",
       "submitted-on": "Submitted on {dateTime}",
       "withdrawn": "Your submission was withdrawn on {date} because Mondapac edited your details. Submit again when you're ready.",
@@ -1011,7 +1097,8 @@
       "intro": "Choose the main thing your business sells. You can add up to {max} more. We check your choice when we review your details, and we may change it.",
       "main": {
         "label": "Main business activity",
-        "placeholder": "Choose one"
+        "placeholder": "Choose one",
+        "required": "Choose your main business activity."
       },
       "extra": {
         "label": "Other activities (optional)",
@@ -1028,7 +1115,7 @@
         "limit-reached": "You can choose up to {max}.",
         "none": "None"
       },
-      "none-available": "No business activities are available yet. You can continue; we will set this when we review your details.",
+      "none-available": "No business activities are available yet, and you need one to submit your application. You can fill in the other steps. Contact us if this doesn't change.",
       "load-error": "We couldn't load the list of activities. Try again in a moment."
     },
     "business": {
@@ -4735,6 +4822,7 @@
   },
   "security": {
     "title": "Security",
+    "before-approval": "You can turn this off or get new backup codes after we approve your store.",
     "page-title": "Security – Seller account – Mondapac",
     "error": {
       "unavailable": "We couldn't load this page. Try again."
@@ -6009,6 +6097,7 @@
       "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
       "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
       "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day-before-approval": "Turn on at least one day.",
       "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
       "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
       "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
@@ -6385,6 +6474,7 @@
   "settings": {
     "title": "Settings",
     "back-home": "Back to Dashboard",
+    "before-approval": "Buyers can't see this until we approve your store.",
     "errors": {
       "title": "{count, plural, one {# setting needs fixing} other {# settings need fixing}}"
     },
@@ -7233,7 +7323,9 @@
       "home": {
         "title": "Dashboard",
         "about": "What needs you in your shop today, and how your sales are going.",
-        "good": [],
+        "good": [
+          "Until your first product is live, the store owner sees the steps to get ready to sell. If you hide them, press Show to bring them back."
+        ],
         "related": [
           {
             "label": "Orders",

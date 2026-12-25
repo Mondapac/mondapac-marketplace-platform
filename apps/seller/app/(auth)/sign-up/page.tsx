@@ -1,19 +1,18 @@
 import { getTranslations } from 'next-intl/server';
 import { AuthFrame } from '../../../src/auth/auth-frame.tsx';
 import { SignUpForm } from '../../../src/auth/sign-up-form.tsx';
-import { panelConfig } from '../../../src/server/config.ts';
+import { openSellerSignUp } from '../../../src/server/seller-sign-up.ts';
 
 export async function generateMetadata() {
-  const t = await getTranslations('identity.sign-up');
-  return { title: t('page-title') };
+  const [t, rules] = await Promise.all([getTranslations('identity.sign-up'), openSellerSignUp()]);
+  return { title: rules === null ? t('closed.page-title') : t('page-title') };
 }
 
 export default async function SignUpPage() {
-  const t = await getTranslations('identity.sign-up');
-  const config = panelConfig();
+  const [t, rules] = await Promise.all([getTranslations('identity.sign-up'), openSellerSignUp()]);
   return (
-    <AuthFrame title={t('title')}>
-      <SignUpForm passwordMin={config.passwordMinLength} passwordMax={config.passwordMaxLength} />
+    <AuthFrame title={rules === null ? t('closed.title') : t('title')}>
+      <SignUpForm rules={rules} />
     </AuthFrame>
   );
 }

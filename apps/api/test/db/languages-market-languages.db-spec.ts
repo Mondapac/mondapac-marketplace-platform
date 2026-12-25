@@ -7,6 +7,12 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { LanguagesDependencies } from '../../src/modules/languages/application/languages-dependencies';
+import type { PanelLanguagesDependencies } from '../../src/modules/languages/application/panel-languages-dependencies';
+import type { PanelLanguageRecord } from '../../src/modules/languages/application/ports/panel-language.repository';
+import type { TranslatorScopeRecord } from '../../src/modules/languages/application/ports/translator-scope.repository';
+import { MarkPanelPagesSeen } from '../../src/modules/languages/application/use-cases/mark-panel-pages-seen.use-case';
+import type { PanelSurface } from '../../src/modules/languages/domain/surfaces';
+import { PrismaTranslatorScopeRepository } from '../../src/modules/languages/infrastructure/prisma-translator-scope.repository';
 import { AddLanguage } from '../../src/modules/languages/application/use-cases/add-language.use-case';
 import { PublishLanguage } from '../../src/modules/languages/application/use-cases/publish-language.use-case';
 import { ReadMarketLanguages } from '../../src/modules/languages/application/use-cases/read-market-languages.use-case';
@@ -16,6 +22,8 @@ import { ViewLanguageHistory } from '../../src/modules/languages/application/use
 import { LANGUAGES_EVENTS } from '../../src/modules/languages/domain/events';
 import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
+import { siteGateOf } from '../../src/modules/languages/application/testing/in-memory-panel-languages';
+import { PrismaPanelLanguageRepository } from '../../src/modules/languages/infrastructure/prisma-panel-language.repository';
 import { PrismaMarketLanguageRepository } from '../../src/modules/languages/infrastructure/prisma-market-language.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { EventCatalogue } from '../../src/platform/events/event-catalogue';
@@ -76,8 +84,9 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
     deps = {
       unitOfWork: db.unitOfWork,
       languages: new PrismaMarketLanguageRepository(db.service),
+      panels: new PrismaPanelLanguageRepository(db.service),
       defaults: new ConfigMarketDefaultLanguage(markets),
-      gate: { check: () => Promise.resolve({ ready: true, checksLeft: 0 }) },
+      gate: siteGateOf(() => Promise.resolve({ ready: true, checksLeft: 0 })),
       audit: { record: () => Promise.resolve() },
       outbox: languagesOutbox(db, ids),
       stepUp: {
@@ -270,5 +279,205 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
     } finally {
       await owner.end();
     }
+  });
+
+  describe('the languages of the panels (ADR-0068 decision 4)', () => {
+    let store: PrismaPanelLanguageRepository;
+    const run = async <T>(work: () => Promise<T>, target = market): Promise<T> => {
+      const result = await db.unitOfWork.run<T, never>(target, async () => ok(await work()));
+      if (!result.ok) throw new Error('unit');
+      return result.value;
+    };
+    /** An added language of its own for each test: `it` and `el` are used nowhere else here. */
+    const added = async (language: string): Promise<void> => {
+      const present = await read(market, 'writable');
+      if (present.ok && present.value.includes(language)) return;
+      expect(await new AddLanguage(gate, deps).execute(admin(market), { language })).toMatchObject({
+        ok: true,
+      });
+    };
+    const draft = (language: string, surface: PanelSurface): PanelLanguageRecord => ({
+      id: ids.next<'PanelLanguage'>(),
+      language,
+      surface,
+      state: 'draft',
+      version: 1,
+      firstPublishedAt: null,
+      pagesSeen: { at: clock.now(), by: ids.next<'Account'>() },
+      addedAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+
+    beforeAll(() => {
+      store = new PrismaPanelLanguageRepository(db.service);
+    });
+
+    it('keeps a state per panel, with its history, and never moves the state of the site', async () => {
+      await added('it');
+      const row = draft('it', 'seller-panel');
+      const by = ids.next<'Account'>();
+      expect(await run(() => store.add(market, row, by))).toBe(true);
+      // Two admins who tick first: one row.
+      expect(await run(() => store.add(market, draft('it', 'seller-panel'), by))).toBe(false);
+      const publish = {
+        id: row.id,
+        expectedVersion: 1,
+        state: 'published' as const,
+        firstPublishedAt: clock.now(),
+        pagesSeen: row.pagesSeen,
+        at: clock.now(),
+        by,
+      };
+      const history = {
+        id: ids.next<'MarketLanguageChange'>(),
+        languageId: row.id,
+        language: 'it',
+        surface: 'seller-panel' as const,
+        version: 2,
+        fromState: 'draft' as const,
+        toState: 'published' as const,
+        reason: null,
+        changedAt: clock.now(),
+        changedBy: by,
+      };
+      expect(await run(() => store.change(market, publish, history))).toBe(true);
+      expect(await run(() => store.change(market, publish, history))).toBe(false);
+      expect(await run(() => store.find(market, 'it', 'seller-panel'))).toEqual({
+        ...row,
+        state: 'published',
+        version: 2,
+        firstPublishedAt: publish.firstPublishedAt,
+      });
+      expect(await run(() => store.find(market, 'it', 'admin-panel'))).toBeNull();
+      expect(await run(() => store.list(other), other)).not.toContainEqual(
+        expect.objectContaining({ id: row.id }),
+      );
+      const site = await read(market, 'published');
+      expect(site.ok && site.value).not.toContain('it');
+      const ofPanel = await new ViewLanguageHistory(gate, deps).execute(admin(market), {
+        language: 'it',
+        surface: 'seller-panel',
+      });
+      expect(ofPanel.ok && ofPanel.value.map((entry) => entry.toState)).toEqual(['published']);
+      const ofSite = await new ViewLanguageHistory(gate, deps).execute(admin(market), {
+        language: 'it',
+      });
+      expect(ofSite.ok && ofSite.value.map((entry) => entry.toState)).not.toContain('published');
+
+      // The database holds the rules of the site for a panel too (trigger).
+      for (const statement of [
+        `UPDATE languages.panel_languages SET state = 'draft' WHERE id = $1`,
+        `UPDATE languages.panel_languages SET first_published_at = now() WHERE id = $1`,
+        `DELETE FROM languages.panel_languages WHERE id = $1`,
+      ]) {
+        await expect(sql.query(statement, [row.id])).rejects.toMatchObject({ code: RESTRICT });
+      }
+      // Published without anyone who saw the pages (CHECK).
+      await expect(
+        sql.query(
+          `UPDATE languages.panel_languages SET pages_seen_at = NULL, pages_seen_by_account_id = NULL
+            WHERE id = $1`,
+          [row.id],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    });
+
+    it('keeps the language of a panel in the Market, and lets a Draft go with its panel Drafts', async () => {
+      await added('it');
+      expect(
+        await new RemoveLanguage(gate, deps).execute(admin(market), {
+          language: 'it',
+          expectedVersion: 1,
+        }),
+      ).toEqual({ ok: false, error: { code: 'languages.state-invalid' } });
+      // The foreign key says the same to a writer that does not ask the panels.
+      await expect(
+        sql.query(
+          `DELETE FROM languages.market_languages WHERE market_id = $1 AND language = 'it'`,
+          [market.marketId],
+        ),
+      ).rejects.toMatchObject({ code: expect.stringMatching(/^2350[13]$|^23001$/) as string });
+
+      await added('el');
+      const by = ids.next<'Account'>();
+      expect(await run(() => store.add(market, draft('el', 'admin-panel'), by))).toBe(true);
+      expect(
+        await new RemoveLanguage(gate, deps).execute(admin(market), {
+          language: 'el',
+          expectedVersion: 1,
+        }),
+      ).toEqual({ ok: true, value: { language: null } });
+      expect(await run(() => store.find(market, 'el', 'admin-panel'))).toBeNull();
+    });
+
+    it('lets a removal and a first tick at the same time both end, one after the other', async () => {
+      await added('el');
+      const context = admin(market);
+      const [removed, ticked] = await Promise.all([
+        new RemoveLanguage(gate, deps).execute(context, { language: 'el', expectedVersion: 1 }),
+        new MarkPanelPagesSeen(gate, deps as PanelLanguagesDependencies).execute(admin(market), {
+          language: 'el',
+          surface: 'admin-panel',
+          seen: true,
+          expectedVersion: 0,
+        }),
+      ]);
+      // The Draft is removed with the tick in it, or the tick finds the language gone.
+      expect(removed).toMatchObject({ ok: true });
+      if (!ticked.ok) {
+        expect(['languages.not-found', 'languages.conflict']).toContain(ticked.error.code);
+      }
+      const left = await sql.query(
+        `SELECT 1 FROM languages.panel_languages WHERE market_id = $1 AND language = 'el'`,
+        [market.marketId],
+      );
+      expect(left.rows).toEqual([]);
+    });
+  });
+
+  describe("a translator's scope (ADR-0068)", () => {
+    it('is written once per account and version, per Market, and never by the account itself', async () => {
+      const scopes = new PrismaTranslatorScopeRepository(db.service);
+      const run = async <T>(work: () => Promise<T>, target = market): Promise<T> => {
+        const result = await db.unitOfWork.run<T, never>(target, async () => ok(await work()));
+        if (!result.ok) throw new Error('unit');
+        return result.value;
+      };
+      const scope: TranslatorScopeRecord = {
+        accountId: ids.next<'Account'>(),
+        languages: ['ar', 'fil'],
+        surfaces: ['site', 'admin-panel'],
+        version: 1,
+        addedAt: clock.now(),
+        updatedAt: clock.now(),
+        updatedBy: ids.next<'Account'>(),
+      };
+      const put = await Promise.all([1, 2].map(() => run(() => scopes.put(market, scope))));
+      expect(put.filter(Boolean)).toHaveLength(1);
+      expect(await run(() => scopes.find(market, scope.accountId))).toEqual(scope);
+      expect(await run(() => scopes.find(other, scope.accountId), other)).toBeNull();
+      const narrower = { ...scope, languages: ['ar'], version: 2 };
+      expect(await run(() => scopes.put(market, narrower))).toBe(true);
+      expect(await run(() => scopes.put(market, narrower))).toBe(false);
+      expect(await run(() => scopes.list(market))).toContainEqual(narrower);
+
+      for (const change of [
+        `updated_by_account_id = account_id`,
+        `languages = '{}'`,
+        `languages = '{fa,NULL}'`,
+        `surfaces = '{}'`,
+        `surfaces = '{seller}'`,
+        `version = 0`,
+      ]) {
+        await expect(
+          sql.query(`UPDATE languages.translator_scopes SET ${change} WHERE account_id = $1`, [
+            scope.accountId,
+          ]),
+        ).rejects.toMatchObject({ code: CHECK });
+      }
+      expect(await run(() => scopes.remove(market, scope.accountId, 1))).toBe(false);
+      expect(await run(() => scopes.remove(market, scope.accountId, 2))).toBe(true);
+      expect(await run(() => scopes.find(market, scope.accountId))).toBeNull();
+    });
   });
 });

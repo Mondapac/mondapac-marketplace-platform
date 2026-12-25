@@ -28,16 +28,18 @@ export default async function ReviewPage() {
   if (page.kind !== 'ok') {
     return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
   }
-  // The seller's request, else what an admin assigned. A failed load hides the rows, not the page.
+  // The seller's own choice: what the application needs. A failed load costs the names, not the page.
   let activities: ReviewActivities | null = null;
   if (choices.kind === 'ok' && mine.kind === 'ok') {
     const nameOf = (id: string): string => {
       const choice = choices.body.items.find((item) => item.id === id);
       return choice === undefined ? id : activityName(choice, locale, choices.body.defaultLocale);
     };
-    const main = mine.body.requested?.mainActivityId ?? mine.body.assigned.mainActivityId;
-    const extras = mine.body.requested?.extraActivityIds ?? mine.body.assigned.extraActivityIds;
-    activities = { main: main === null ? null : nameOf(main), extras: extras.map(nameOf) };
+    const asked = mine.body.requested;
+    activities = {
+      main: asked === null ? null : nameOf(asked.mainActivityId),
+      extras: asked === null ? [] : asked.extraActivityIds.map(nameOf),
+    };
   }
   return (
     <SellerShell session={page.session} activeId="s_setup" title={t('nav.setup')}>

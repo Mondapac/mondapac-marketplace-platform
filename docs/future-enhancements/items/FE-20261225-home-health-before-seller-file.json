@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-home-health-before-seller-file",
+  "area": "seller",
+  "title": "Home فروشندهٔ تازه در بازاری که تأیید نمی‌خواهد",
+  "desc": "در بازاری با approvalRequired: false فروشندهٔ تازه مستقیم به Home می‌رود و پروندهٔ او هنوز یک لحظه ساخته نشده است. خواندن‌های sellers (سلامت فروشگاه و sellers/my-file در کارت Get ready to sell) در این لحظه 404 با کد file.not-found می‌دهند. تابع widget در apps/seller/src/dashboard/load.ts و کارت باید در این حالت چیزی نشان ندهند یا صبر کنند، نه خطا.",
+  "src": "docs/modules/dashboard/notes.md (Get ready to sell)، خلاصهٔ ساخت ثبت‌نام فروشنده",
+  "date": "2026-12-25",
+  "trig": "پیش از روشن شدن اولین بازار با approvalRequired: false (استرالیا این‌طور نیست)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

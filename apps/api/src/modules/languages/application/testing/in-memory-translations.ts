@@ -11,8 +11,11 @@ import {
   type TranslationListStatus,
   type TranslationStatus,
 } from '../../domain/translation';
+import { isSensitivePanelKey } from '../../domain/panel-sensitive';
 import type { TranslationKeyRow } from '../../domain/translation-list';
+import { surfaceOfKey, type LanguageSurface } from '../../domain/surfaces';
 import type {
+  CatalogueChange,
   CatalogueKey,
   KeySyncState,
   RecordedRelease,
@@ -88,6 +91,12 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  async activeKeyNames(market: MarketContext, kind: KeyKind): Promise<readonly string[]> {
+    return (await this.keys(market, [kind]))
+      .filter((entry) => entry.state === 'active')
+      .map((entry) => entry.key);
+  }
+
   keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]> {
     return Promise.resolve(
       [...this.keysOf(market).values()]
@@ -152,7 +161,7 @@ export class InMemoryTranslations implements TranslationRepository {
     plan: KeySyncPlan,
     _release: number,
     at: Temporal.Instant,
-  ): Promise<readonly string[]> {
+  ): Promise<readonly CatalogueChange[]> {
     return Promise.resolve(this.applyPlan(market, plan, at));
   }
 
@@ -160,14 +169,18 @@ export class InMemoryTranslations implements TranslationRepository {
     market: MarketContext,
     plan: KeySyncPlan,
     at: Temporal.Instant,
-  ): Promise<readonly string[]> {
+  ): Promise<readonly CatalogueChange[]> {
     return Promise.resolve(this.applyPlan(market, plan, at));
   }
 
-  private applyPlan(market: MarketContext, plan: KeySyncPlan, at: Temporal.Instant): string[] {
+  private applyPlan(
+    market: MarketContext,
+    plan: KeySyncPlan,
+    at: Temporal.Instant,
+  ): CatalogueChange[] {
     const keys = this.keysOf(market);
     const rows = this.rowsOf(market);
-    const taken = new Set<string>();
+    const taken = new Map<string, CatalogueChange>();
     for (const entry of [...plan.insert, ...plan.changed, ...plan.revived]) {
       this.facts.set(`${market.marketId}\u0000${entry.key}`, keyFacts(entry.key, entry.english));
     }
@@ -181,7 +194,10 @@ export class InMemoryTranslations implements TranslationRepository {
         if (row.key !== key || !from.includes(row.status)) continue;
         if (unlessFingerprint !== undefined && row.englishFingerprint === unlessFingerprint)
           continue;
-        if (row.status === 'reviewed') taken.add(row.language);
+        if (row.status === 'reviewed') {
+          const surface = surfaceOfKey(row.key);
+          taken.set(`${row.language} ${surface}`, { language: row.language, surface });
+        }
         rows.set(id, { ...row, status: to, version: row.version + 1, updatedAt: at });
       }
     };
@@ -207,7 +223,7 @@ export class InMemoryTranslations implements TranslationRepository {
       if (current !== undefined) keys.set(key, { ...current, state: 'obsolete' });
       move(key, ['draft', 'reviewed', 'needs-approval', 'changed'], 'obsolete');
     }
-    return [...taken].sort();
+    return [...taken.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, change]) => change);
   }
 
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {
@@ -223,9 +239,10 @@ export class InMemoryTranslations implements TranslationRepository {
     market: MarketContext,
     language: string,
     viewer: Id<'Account'>,
+    kinds: readonly KeyKind[],
   ): Promise<readonly TranslationKeyRow[]> {
     const rows = new Map((await this.ofLanguage(market, language)).map((row) => [row.key, row]));
-    return (await this.keys(market)).flatMap((key) => {
+    return (await this.keys(market, kinds)).flatMap((key) => {
       const row = rows.get(key.key);
       if (key.state !== 'active' && row === undefined) return [];
       const mine = row !== undefined && row.authorAccountId === viewer;
@@ -250,7 +267,7 @@ export class InMemoryTranslations implements TranslationRepository {
   async listGroups(market: MarketContext, query: TranslationGroupQuery) {
     const { selector } = query;
     const kept = groupTranslationKeys(
-      await this.listed(market, query.language, query.viewer),
+      await this.listed(market, query.language, query.viewer, query.kinds),
     ).filter((group) => matchesFilters(group, selector));
     const page: readonly ReferenceGroup[] = sortTranslationGroups(
       kept.filter((group) => inView(group, selector.view)),
@@ -265,16 +282,17 @@ export class InMemoryTranslations implements TranslationRepository {
     query: {
       readonly language: string;
       readonly viewer: Id<'Account'>;
+      readonly kinds: readonly KeyKind[];
       readonly ids: readonly string[];
     },
   ) {
-    return groupTranslationKeys(await this.listed(market, query.language, query.viewer)).filter(
-      (group) => query.ids.includes(group.id),
-    );
+    return groupTranslationKeys(
+      await this.listed(market, query.language, query.viewer, query.kinds),
+    ).filter((group) => query.ids.includes(group.id));
   }
 
   async listRows(market: MarketContext, query: TranslationRowQuery) {
-    const all = await this.listed(market, query.language, query.viewer);
+    const all = await this.listed(market, query.language, query.viewer, query.kinds);
     const kept = all.filter((row) => matchesRow(row, query));
     if (query.sort === 'updated') {
       kept.sort((a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0) || (a.key < b.key ? -1 : 1));
@@ -291,8 +309,12 @@ export class InMemoryTranslations implements TranslationRepository {
     };
   }
 
-  async areas(market: MarketContext, language: string): Promise<readonly string[]> {
-    const rows = await this.listed(market, language, '' as Id<'Account'>);
+  async areas(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly string[]> {
+    const rows = await this.listed(market, language, '' as Id<'Account'>, kinds);
     return [...new Set(rows.map((row) => row.area))].sort();
   }
 
@@ -320,9 +342,12 @@ export class InMemoryTranslations implements TranslationRepository {
     return (await this.ofLanguage(market, language)).filter((row) => keys.includes(row.key));
   }
 
-  async fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]> {
+  async fileParts(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly TranslationFilePart[]> {
     const parts = new Map<string, TranslationFilePart>();
-    for (const key of await this.keys(market)) {
+    for (const key of await this.keys(market, kinds)) {
       if (key.state !== 'active') continue;
       const { area } = this.withFacts(market, key);
       const id = `${key.kind}\u0000${String(area)}`;
@@ -335,7 +360,7 @@ export class InMemoryTranslations implements TranslationRepository {
     const kept = (await this.keys(market)).filter(
       (key) =>
         key.state === 'active' &&
-        (query.kind === null || key.kind === query.kind) &&
+        query.kinds.includes(key.kind) &&
         (query.area === null || this.withFacts(market, key).area === query.area),
     );
     const rows = await Promise.all(
@@ -345,6 +370,19 @@ export class InMemoryTranslations implements TranslationRepository {
       })),
     );
     return { rows, total: kept.length };
+  }
+
+  approvedCounts(
+    market: MarketContext,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const row of this.rowsOf(market).values()) {
+      if (!keys.includes(row.key) || row.status !== 'reviewed') continue;
+      if (row.approvedByAccountId === null) continue;
+      counts.set(row.language, (counts.get(row.language) ?? 0) + 1);
+    }
+    return Promise.resolve(counts);
   }
 
   ofLanguage(
@@ -422,6 +460,30 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  panelTexts(
+    market: MarketContext,
+    language: string,
+    kind: 'admin' | 'seller',
+    prefixes: readonly string[] | null,
+  ): Promise<ReadonlyMap<string, string>> {
+    const keys = this.keysOf(market);
+    return Promise.resolve(
+      new Map(
+        [...this.rowsOf(market).values()]
+          .filter(
+            (r) =>
+              r.language === language &&
+              r.status === 'reviewed' &&
+              keys.get(r.key)?.kind === kind &&
+              keys.get(r.key)?.state === 'active' &&
+              (r.approvedByAccountId !== null || !isSensitivePanelKey(r.key)) &&
+              (prefixes === null || prefixes.some((prefix) => r.key.startsWith(prefix))),
+          )
+          .map((r) => [r.key, r.text]),
+      ),
+    );
+  }
+
   previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
     return Promise.resolve(
       new Map(
@@ -480,10 +542,11 @@ export class InMemoryTranslations implements TranslationRepository {
   noteChange(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<void> {
-    const id = `${market.marketId}\u0000${language}`;
+    const id = `${market.marketId}\u0000${language}\u0000${surface}`;
     const row = this.versions.get(id);
     if (row === undefined) {
       this.versions.set(id, { version: 1, bumpedAt: at.epochMilliseconds, pending: false });
@@ -502,10 +565,11 @@ export class InMemoryTranslations implements TranslationRepository {
   settleVersion(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<number> {
-    const id = `${market.marketId}\u0000${language}`;
+    const id = `${market.marketId}\u0000${language}\u0000${surface}`;
     const row = this.versions.get(id);
     if (row === undefined) return Promise.resolve(0);
     if (row.pending && at.epochMilliseconds - row.bumpedAt >= windowMs) {

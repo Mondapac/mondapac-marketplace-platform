@@ -187,6 +187,20 @@ export class ReviewChecklistActivityBody {
 }
 
 export class ReviewChecklistBody {
+  @ApiProperty({
+    enum: ['assigned', 'requested', 'none'],
+    description:
+      'assigned: the activities the seller carries. requested: it carries none, these are the ones ' +
+      'it asked for; name them in requestedActivities to assign them with the approval. none: set ' +
+      'the activities before approving.',
+  })
+  source!: 'assigned' | 'requested' | 'none';
+  @ApiProperty({
+    description:
+      'True when source is assigned and the seller asked for another set: an approval keeps the ' +
+      'assigned one.',
+  })
+  requestDiffers!: boolean;
   @ApiProperty({ type: [ReviewChecklistActivityBody], description: 'Main activity first.' })
   activities!: ReviewChecklistActivityBody[];
   @ApiProperty({ description: 'How many items an approval must name.' }) required!: number;

@@ -38,6 +38,10 @@ describe('seller palette index', () => {
 
   it('offers only the setup page and the account pages before approval', () => {
     expect(hrefs('pending', ALL_KEYS).sort()).toEqual(
+      ['/account-setup', '/account/profile', '/account/security', '/account/sessions'].sort(),
+    );
+    // Security (two-step sign-in) opens to a waiting seller, not to a rejected one.
+    expect(hrefs('rejected', ALL_KEYS).sort()).toEqual(
       ['/account-setup', '/account/profile', '/account/sessions'].sort(),
     );
     const kinds = sellerPaletteEntries('pending', ALL_KEYS, text).map((entry) => entry.kind);

@@ -271,6 +271,7 @@ function seller(t: Setup, code: string) {
       now: START,
     }),
   );
+  t.files.chooseActivity(market(code), sellerId);
   t.access.set(sellerId, 'pending');
   const accountId = t.ids.next<'Account'>();
   const context: CallContext = testCallContext(
@@ -398,6 +399,21 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         },
       });
       expect(t.counters.countOf('submit.file')).toBe(1);
+    });
+
+    it('refuses a draft that lacks only the choice of business activities', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      const key = `${code}|${s.sellerId}`;
+      const file = t.files.stored.get(key)!;
+      t.files.stored.set(key, { ...file, draft: { ...file.draft, activityRequested: false } });
+      await complete(t, code, s);
+
+      expect(await t.submit.execute(s.context, { origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'file.incomplete', missing: ['activity'] },
+      });
+      expect(t.revisions.rows.size).toBe(0);
     });
 
     it('answers file.incomplete with the missing parts and writes nothing', async () => {
@@ -1322,6 +1338,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(empty.ok && empty.value.submission).toBeNull();
       expect(empty.ok && empty.value.onboardingSteps.map((step) => step.titleKey)).toEqual([
         'sellers.steps.business',
+        'sellers.steps.activity',
         'sellers.steps.address',
         'sellers.steps.number',
         'sellers.steps.slug',
