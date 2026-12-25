@@ -257,6 +257,7 @@ export class OrdersController {
         offerId: line.offerId,
         variantId: line.variantId,
         discount: moneyBody(line.discount),
+        packDate: line.packDate,
       })),
       freeDelivery:
         freeDelivery === null

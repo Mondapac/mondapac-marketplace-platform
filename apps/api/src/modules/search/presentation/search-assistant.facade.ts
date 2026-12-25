@@ -34,8 +34,12 @@ const failureOf = (code: string): AssistantSearchFailure => ({
 
 type Unit = ProductDetail['offers'][number]['units'][number];
 
-/** What one unit costs a buyer now, the same price the site shows. */
-const costOf = (unit: Unit) => unit.sale?.price ?? unit.price;
+/**
+ * What one unit costs a buyer now, the same price the site shows. The assistant has no place to say
+ * the date on a pack, so it tells the ordinary price of a near-expiry sale, never the price alone.
+ */
+const costOf = (unit: Unit) =>
+  unit.sale === null || unit.sale.packDate !== null ? unit.price : unit.sale.price;
 
 const lowestUnit = (units: readonly Unit[]) =>
   units.reduce((low, unit) => (costOf(unit).amount < costOf(low).amount ? unit : low), units[0]!);
@@ -131,7 +135,7 @@ export class SearchAssistantFacadeImplementation implements SearchAssistantFacad
       value: items.map((item) => ({
         ...factsOf(item),
         sellerName: names.get(item.sellerId) ?? null,
-        price: item.sale?.from ?? item.price,
+        price: item.sale === null || item.sale.packDate !== null ? item.price : item.sale.from,
         regularPrice: item.regularPrice,
         taxInclusive: item.taxInclusive,
         priceFrom: false,

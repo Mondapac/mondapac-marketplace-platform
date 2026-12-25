@@ -190,7 +190,7 @@ const pick = async (field: RegExp, option: RegExp) => {
 };
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-/** Sends the form: its button is on once the options are read and no request runs. */
+/** Sends the form: its button is on once the options are read. */
 const submit = async (name: string) => {
   await waitFor(() =>
     expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false),

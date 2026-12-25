@@ -70,7 +70,11 @@ export type Audience =
    * A customer who joined through the promotion's seller's invite link and is its exclusive
    * customer (a promotion with a seller owner only).
    */
-  | { readonly kind: 'SELLER_EXCLUSIVE' };
+  | { readonly kind: 'SELLER_EXCLUSIVE' }
+  /** A customer known to have never ordered from the promotion's seller (seller owner only). */
+  | { readonly kind: 'SELLER_NEW' }
+  /** One whose last order from the promotion's seller was at least this many whole days ago. */
+  | { readonly kind: 'SELLER_RETURNING'; readonly minDaysSinceLastOrder: number };
 
 /**
  * What is known about the customer of the order. A field that is null (or a customer that is
@@ -88,6 +92,11 @@ export interface CustomerFacts {
   readonly memberOfGroupIds?: readonly string[] | null;
   /** The seller whose exclusive customer this is; null when none or unknown. Absent: unknown. */
   readonly exclusiveSellerId?: string | null;
+  /**
+   * Whole days since the customer's last order from each seller (of the cart), null for a seller they
+   * never ordered from. A seller that is not in it is unknown. Absent or null: all unknown.
+   */
+  readonly daysSinceLastOrderBySeller?: ReadonlyMap<string, number | null> | null;
 }
 
 /** One promotion as the calculation sees it (already filtered to the live ones by the caller). */

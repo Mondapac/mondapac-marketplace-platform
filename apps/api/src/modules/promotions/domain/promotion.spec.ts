@@ -1295,3 +1295,95 @@ describe.each([
     });
   },
 );
+
+describe.each([
+  ['AU', AU_RULES],
+  ['ZZ', ZZ_RULES],
+] as const)("a shop's customers and near-expiry sales (PR 2.4) in market %s", (_code, own) => {
+  const rules: PromotionRules = { ...own, shopCustomerGroups: true, nearExpirySale: true };
+  const codes = (
+    draft: PromotionDraft,
+    owner: Parameters<typeof checkDraft>[1] = seller,
+    withRules: PromotionRules = rules,
+  ) => checkDraft(draft, owner, withRules).map((i) => `${i.path}:${i.code}`);
+  const shopGroup = (segment: Record<string, unknown>, over: Record<string, unknown> = {}) =>
+    withMarketDefaults(
+      parsed(
+        rawGroup({
+          funding: 'SELLER',
+          budgetMinor: undefined,
+          testMode: false,
+          segment,
+          ...over,
+        }),
+      ),
+      rules,
+    );
+  const NEW = { kind: 'SELLER_NEW' };
+  const RETURNING = { kind: 'SELLER_RETURNING' };
+  const nearExpiry = (packDate: unknown, over: Record<string, unknown> = {}) =>
+    rawFlash({ flash: { ...(rawFlash().flash as object), packDate }, ...over });
+  const DAY = { kind: 'USE_BY', date: '2026-11-01' };
+
+  it('gives a first order from the shop one use, and no days', () => {
+    expect(shopGroup(NEW)).toMatchObject({ segmentKind: 'SELLER_NEW', maxUsesPerCustomer: 1 });
+    expect(codes(shopGroup(NEW))).toEqual([]);
+    expect(codes(shopGroup(NEW, { maxUsesPerCustomer: 2 }))).toContain('maxUsesPerCustomer:value');
+    expect(codes(shopGroup({ ...NEW, minDaysSinceLastOrder: 30 }))).toContain(
+      'segment.minDaysSinceLastOrder:not-allowed',
+    );
+  });
+
+  it("takes the days of a returning customer from the seller, else from the Market's rules", () => {
+    expect(shopGroup(RETURNING).segmentMinDays).toBe(rules.customerGroupReturningDays);
+    expect(codes(shopGroup(RETURNING))).toEqual([]);
+    expect(shopGroup({ ...RETURNING, minDaysSinceLastOrder: 90 }).segmentMinDays).toBe(90);
+    const bare = parsed(rawGroup({ funding: 'SELLER', segment: RETURNING, testMode: false }));
+    expect(codes(bare)).toContain('segment.minDaysSinceLastOrder:required');
+  });
+
+  it("are a seller's only, and wait for the switch of the Market", () => {
+    for (const segment of [NEW, RETURNING]) {
+      expect(codes(shopGroup(segment), seller, own)).toContain('segment.kind:unavailable');
+      expect(codes(shopGroup(segment), platform)).toContain('segment.kind:not-allowed');
+      expect(codes(shopGroup(segment, { zones: ['BRIS-1'] }))).toContain('zones:not-allowed');
+      expect(codes(shopGroup(segment, { type: 'CASHBACK' }))).toContain('segment.kind:required');
+    }
+  });
+
+  it('reads the date on the pack and names each part that is wrong', () => {
+    expect(parsed(nearExpiry(DAY)).packDate).toEqual(DAY);
+    expect(parsed(rawFlash()).packDate).toBeNull();
+    const issues = (packDate: unknown) => {
+      const read = parseDraft(nearExpiry(packDate));
+      return read.ok ? [] : read.error.map((i) => `${i.path}:${i.code}`);
+    };
+    expect(issues('2026-11-01')).toEqual(['flash.packDate:type']);
+    expect(issues({ kind: 'SELL_BY', date: '2026-02-30' })).toEqual([
+      'flash.packDate.kind:value',
+      'flash.packDate.date:value',
+    ]);
+    expect(issues({ kind: 'USE_BY', date: '' })).toEqual(['flash.packDate.date:required']);
+  });
+
+  it('ends a near-expiry sale by the end of the date on the pack', () => {
+    // The window is 18:00 to 21:00 on 1 November in Brisbane.
+    expect(codes(parsed(nearExpiry(DAY)))).toEqual([]);
+    expect(codes(parsed(nearExpiry({ ...DAY, date: '2026-10-31' })))).toEqual([
+      'endsAt:after-pack-date',
+    ]);
+    const midnight = { ...(rawFlash().flash as object), endsLocal: '2026-11-02T00:00' };
+    expect(codes(parsed(rawFlash({ flash: { ...midnight, packDate: DAY } })))).toEqual([]);
+  });
+
+  it("is a seller's flash sale of listed products, behind its own switch", () => {
+    expect(codes(parsed(nearExpiry(DAY)), seller, own)).toContain('flash.packDate:unavailable');
+    expect(codes(parsed(nearExpiry(DAY, { funding: 'PLATFORM' })), platform)).toContain(
+      'flash.packDate:not-allowed',
+    );
+    const category = { productIds: undefined, categoryIds: [PRODUCT] };
+    expect(codes(parsed(nearExpiry(DAY, category)))).toContain('categoryIds:not-allowed');
+    const brand = { productIds: undefined, brandIds: [PRODUCT] };
+    expect(codes(parsed(nearExpiry(DAY, brand)))).toContain('brandIds:not-allowed');
+  });
+});

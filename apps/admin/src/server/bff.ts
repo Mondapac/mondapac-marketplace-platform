@@ -935,7 +935,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
-    // Single-use codes of a promotion, answered once as a CSV file; platform money above the Market
+    // The unique codes of a promotion, answered once as a CSV file; platform money above the Market
     // limit asks a fresh two-step code (promotions, marketing plan PR 0.4).
     'promotions/admin/promotions/:id/batch-codes',
     // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
@@ -1689,7 +1689,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/admin/customers/:id/refunds',
     'promotions/admin/customers/:id/credits',
     // The page of one promotion and its tabs (promotions, marketing plan PR 0.3): the sellers of a
-    // shared campaign, the single-use codes as counts, the wallet credits and who changed what.
+    // shared campaign, the unique codes as counts, the wallet credits and who changed what.
     'promotions/admin/promotions/:id',
     'promotions/admin/promotions/:id/sellers',
     // The page of one campaign (marketing plan PR 4.1).

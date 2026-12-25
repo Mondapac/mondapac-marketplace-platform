@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-near-expiry-delivery-after-date",
+  "area": "orders",
+  "title": "Do not sell a use-by item that arrives after its date",
+  "desc": "A near-expiry sale runs until the end of the date on the pack. An order late in the sale, or with a slow or scheduled delivery, can arrive after the use-by date, when the food must not be eaten or sold. Checkout should compare the promised delivery day with the date, or the sale should end some days before it.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "before promotions.nearExpirySale is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

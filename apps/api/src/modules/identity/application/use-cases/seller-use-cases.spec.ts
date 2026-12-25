@@ -745,7 +745,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         {
           marketId: code,
           sellerId: seller.sellerId,
-          revision: 1,
+          revision: 2,
           confirmedBy: null,
           reachedAt: START,
         },

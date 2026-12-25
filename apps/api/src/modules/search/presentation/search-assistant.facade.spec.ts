@@ -96,6 +96,7 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
   let storeAnswer: unknown;
   let specialRegular: ReturnType<typeof AUD> | null;
   let specialSale: ReturnType<typeof AUD> | null;
+  let specialPackDate: { readonly kind: 'USE_BY'; readonly date: string } | null;
   const make = () =>
     new SearchAssistantFacadeImplementation(
       {
@@ -118,7 +119,8 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
                   ...item(OFFER, SELLER),
                   price: AUD(990n),
                   regularPrice: specialRegular,
-                  sale: specialSale === null ? null : { from: specialSale },
+                  sale:
+                    specialSale === null ? null : { from: specialSale, packDate: specialPackDate },
                   taxInclusive: true,
                 },
               ],
@@ -137,6 +139,7 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
   beforeEach(() => {
     specialRegular = AUD(1250n);
     specialSale = null;
+    specialPackDate = null;
     detailAnswer = { ok: true, value: page() };
     detailCalls = 0;
     storeAnswer = {
@@ -177,17 +180,19 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
   it('tells the price the site shows while a sale lowers it', async () => {
     const value = page();
     const [first, second] = value.offers;
+    let packDate: { readonly kind: 'USE_BY'; readonly date: string } | null = null;
     const onSale = (unit: (typeof first)['units'][number], cents: bigint) => ({
       ...unit,
-      sale: { price: AUD(cents), endsAt: null },
+      sale: { price: AUD(cents), endsAt: null, packDate },
     });
-    detailAnswer = {
-      ok: true,
+    const answer = () => ({
+      ok: true as const,
       value: {
         ...value,
         offers: [first, { ...second!, units: second!.units.map((unit) => onSale(unit, 1100n)) }],
       },
-    };
+    });
+    detailAnswer = answer();
     const found = await make().searchProducts(context, { text: 'g', categoryId: null, limit: 6 });
     expect(found.ok && found.value.map(({ price }) => price)).toEqual([AUD(1250n), AUD(1100n)]);
     const detail = await make().productDetail(context, PRODUCT);
@@ -196,6 +201,12 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
       price: AUD(1100n),
       priceFrom: false,
     });
+
+    // A near-expiry sale (marketing PR 2.4): it cannot say the date, so it tells the ordinary price.
+    packDate = { kind: 'USE_BY', date: '2026-12-31' };
+    detailAnswer = answer();
+    const dated = await make().productDetail(context, PRODUCT);
+    expect(dated.ok && dated.value.offers.map(({ price }) => price)).not.toContainEqual(AUD(1100n));
   });
 
   it('leaves the price and store name empty when the page read fails: never a guess', async () => {
@@ -228,6 +239,9 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
       ok: true,
       value: [{ price: AUD(800n), regularPrice: AUD(1250n) }],
     });
+    specialPackDate = { kind: 'USE_BY', date: '2026-12-31' };
+    const dated = await make().specials(context, { categoryId: null, limit: 6 });
+    expect(dated).toMatchObject({ ok: true, value: [{ price: AUD(990n) }] });
   });
 
   it('keeps a null regular price of the shelf (the was-price rule did not allow it)', async () => {

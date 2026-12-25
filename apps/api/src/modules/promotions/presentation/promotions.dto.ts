@@ -12,7 +12,8 @@ import type { MyReferralView } from '../application/use-cases/view-my-referral.u
 import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
-import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
+import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, SEGMENT_KINDS } from '../domain/promotion';
+import { PACK_DATE_KINDS } from '../domain/pack-date';
 import { clockText, isWholeDay } from '../domain/promotion-hours';
 import type { CampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
 import type { PromotionsPage } from '../application/use-cases/list-promotions.use-case';
@@ -65,12 +66,23 @@ export class BundleItemBody {
   @ApiProperty({ description: 'Units of the product in one set.' }) quantity!: number;
 }
 
+export class PackDateBody {
+  @ApiProperty({ enum: [...PACK_DATE_KINDS] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+}
+
 export class FlashBody {
   @ApiProperty({ description: 'The units the sale may sell in all.' }) unitLimit!: number;
   @ApiProperty({
     description: 'The IANA zone of the owning party, in which the window was written.',
   })
   timeZone!: string;
+  @ApiProperty({
+    type: PackDateBody,
+    nullable: true,
+    description: 'A near-expiry sale: the date on the pack of its units. Null for any other sale.',
+  })
+  packDate!: PackDateBody | null;
 }
 
 export class HoursBody {
@@ -94,13 +106,13 @@ export class HoursBody {
 
 export class SegmentBody {
   @ApiProperty({
-    enum: ['RETURNING_CUSTOMER', 'DELIVERY_ZONE', 'MANUAL_GROUP', 'SELLER_EXCLUSIVE'],
+    enum: [...SEGMENT_KINDS],
   })
   kind!: string;
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'RETURNING_CUSTOMER: whole days since the last order.',
+    description: 'RETURNING_CUSTOMER, SELLER_RETURNING: whole days since the last order.',
   })
   minDaysSinceLastOrder!: number | null;
   @ApiProperty({
@@ -421,7 +433,10 @@ export class PromotionRequest {
       'zone of the owning party; with `startsLocal` and `endsLocal` (wall-clock `YYYY-MM-DDTHH:mm`) ' +
       'the window is written in that zone and stored as UTC instants, and `startsAt` and `endsAt` ' +
       'are not sent. A local time that does not exist or happens twice is refused. A flash sale ' +
-      'always has an end.',
+      "always has an end. `packDate` (a seller's, on listed products, where the Market has it): " +
+      '`{ kind: "USE_BY" | "BEST_BEFORE", date: "YYYY-MM-DD" }`, the date on the pack of the units, ' +
+      'shown to buyers with the price. The sale ends no later than the end of that day in ' +
+      '`timeZone`, and the date never changes.',
   })
   flash?: object;
   @ApiProperty({
@@ -432,8 +447,10 @@ export class PromotionRequest {
       'Market\'s default days when left out), `{ kind: "DELIVERY_ZONE" }` with `zones`, or ' +
       '`{ kind: "MANUAL_GROUP", groupId }` (a manual customer group; a customer gets it only ' +
       'while the group is live and they are in it, fail closed). CUSTOMER_GROUP (seller): ' +
-      '`{ kind: "SELLER_EXCLUSIVE" }` only: the seller\'s own discount, on its items and with its ' +
-      'money, for the customers who joined through its invite link (fail closed).',
+      '`{ kind: "SELLER_EXCLUSIVE" }`, the customers who joined through its invite link, or, where ' +
+      'the Market has them, `{ kind: "SELLER_NEW" }`, a first order from this shop (always one use ' +
+      'per customer), and `{ kind: "SELLER_RETURNING", minDaysSinceLastOrder? }`, no order from ' +
+      'this shop for that many days. On its own items, with its own money (fail closed).',
   })
   segment?: object;
   @ApiProperty({
@@ -932,7 +949,11 @@ function common(view: Common) {
     flash:
       view.flash === null
         ? null
-        : { unitLimit: view.flash.unitLimit, timeZone: view.flash.timeZone },
+        : {
+            unitLimit: view.flash.unitLimit,
+            timeZone: view.flash.timeZone,
+            packDate: view.flash.packDate,
+          },
     segment:
       view.segment === null
         ? null

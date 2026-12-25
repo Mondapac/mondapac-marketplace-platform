@@ -13,4 +13,5 @@ export const cardSaleBody = (sale: BestsellerItem['sale']): CardSaleBody | null 
         varies: sale.varies,
         was: sale.was === null ? null : money(sale.was),
         endsAt: sale.endsAt?.toString() ?? null,
+        packDate: sale.packDate,
       };

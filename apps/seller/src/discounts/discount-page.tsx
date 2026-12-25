@@ -15,7 +15,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../catalog/format.ts';
+import { formatDay, formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { EXCLUSIVE_PERKS_HREF } from '../customers/types.ts';
@@ -32,6 +32,7 @@ import {
   duplicateDiscountHref,
   editDiscountHref,
   isForGroups,
+  typeOfTerms,
   type DiscountDetail,
 } from './types.ts';
 
@@ -75,9 +76,11 @@ export function DiscountPage({
     money,
     percent,
     hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
   };
 
   const forGroups = isForGroups(discount);
+  const type = typeOfTerms(discount);
   const goods =
     discount.type === 'BUNDLE'
       ? discount.bundleItems
@@ -129,12 +132,12 @@ export function DiscountPage({
         badges={<DiscountStatusBadge status={displayStatus} pausedBy={pausedBy} />}
         actions={
           <>
-            {canDuplicate(discount) && !forGroups ? (
+            {canDuplicate({ type }) && !forGroups ? (
               <LinkButton variant="secondary" href={duplicateDiscountHref(discount.id)}>
                 {td('duplicate')}
               </LinkButton>
             ) : null}
-            {canEdit({ type: discount.type, status: displayStatus }) && !forGroups ? (
+            {canEdit({ type, status: displayStatus }) && !forGroups ? (
               <LinkButton variant="secondary" href={editDiscountHref(discount.id)}>
                 {td('edit')}
               </LinkButton>
@@ -176,7 +179,7 @@ export function DiscountPage({
         </Banner>
       )}
       {forGroups ? <Banner tone="info">{td('groups')}</Banner> : null}
-      {isFormType(discount.type) ? null : (
+      {isFormType(type) ? null : (
         <Banner tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{td('exclusive')}</span>
@@ -192,7 +195,7 @@ export function DiscountPage({
           <DataList
             missing=""
             rows={[
-              { label: td('type'), value: t(`type.${discount.type}`) },
+              { label: td('type'), value: t(`type.${type}`) },
               ...ruleRows(discount, words).map((row) => ({
                 label: tr(`label.${row.key}`),
                 value: <span className="wrap-anywhere">{row.value}</span>,

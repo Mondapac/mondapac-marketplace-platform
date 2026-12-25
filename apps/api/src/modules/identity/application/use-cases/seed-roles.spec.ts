@@ -129,7 +129,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     // identity.role.additions-seeded per role that offers keys to existing stores (R15).
     const seededRows = fakes.audits.filter((a) => a.action === 'identity.role.seeded');
     expect(seededRows).toHaveLength(13);
-    expect(fakes.audits).toHaveLength(17);
+    expect(fakes.audits).toHaveLength(18);
     expect(new Set(fakes.audits.map((a) => `${a.action}|${a.actor}|${a.marketId}`))).toEqual(
       new Set([
         `identity.role.seeded|system|${code}`,
@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
       ok: true,
       value: { created: 0, upgraded: 0 },
     });
-    expect(fakes.audits).toHaveLength(17);
+    expect(fakes.audits).toHaveLength(18);
     await seedRoles().execute(testCallContext(other, 'system', 'seed-roles-0002'), {});
     expect([...fakes.roles.values()].filter((r) => r.marketId === market.marketId)).toHaveLength(
       13,
@@ -631,7 +631,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
       role.seedCode === 'store-manager'
         ? {
             ...role,
-            seedVersion: 9,
+            seedVersion: 10,
             permissionKeys: ['identity.team-member.view', 'identity.seller-access.view'].slice(
               0,
               1,
@@ -647,16 +647,16 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
 
     expect(roleOf('seller', 'store-manager')).toMatchObject({
       id: before.id,
-      seedVersion: 9,
+      seedVersion: 10,
       version: before.version + 1,
       permissionKeys: ['identity.team-member.view'],
     });
     expect(fakes.audits).toEqual([
       {
         ...RoleSeedApplied.entry(before.id, {
-          before: { seedVersion: 8 },
+          before: { seedVersion: 9 },
           after: {
-            seedVersion: 9,
+            seedVersion: 10,
             addedKeys: [],
             removedKeys: [
               'assistant.seller-assistant.use',
@@ -676,8 +676,8 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     ]);
     expect(logged('identity.seed-roles.upgraded')?.[0]).toMatchObject({
       roleId: before.id,
-      fromSeedVersion: 8,
-      seedVersion: 9,
+      fromSeedVersion: 9,
+      seedVersion: 10,
     });
 
     // Applied once: the next run finds the role current and writes nothing.
@@ -716,7 +716,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     expect(roleOf('seller', 'order-fulfilment')).toMatchObject({
       id: fulfilment.id,
       sellerId: null,
-      seedVersion: 2,
+      seedVersion: 3,
       permissionKeys: fulfilmentKeys,
     });
     expect(roleOf('seller', 'bookkeeper')).toMatchObject({
@@ -725,13 +725,12 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
       seedVersion: 3,
       permissionKeys: ['commission-payouts.earnings.view', 'ordering.seller-order.view'],
     });
-    // And one additions-seeded row, for the keys Bookkeeper offers since version 3.
     expect(fakes.audits).toEqual(
       expect.arrayContaining([
         {
           ...RoleSeedApplied.entry(fulfilment.id, {
             before: { seedVersion: 1 },
-            after: { seedVersion: 2, addedKeys: fulfilmentKeys, removedKeys: [] },
+            after: { seedVersion: 3, addedKeys: fulfilmentKeys, removedKeys: [] },
           }),
           actor: 'system',
           marketId: code,
@@ -750,8 +749,8 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
         },
       ]),
     );
-    // And one additions-seeded row, for the keys Bookkeeper offers since version 3.
-    expect(fakes.audits).toHaveLength(3);
+    // And one additions-seeded row each, for the keys both roles offer since version 3.
+    expect(fakes.audits).toHaveLength(4);
   });
 
   it('upgrades a system role: the version only, an audited update, never ON CONFLICT DO NOTHING', async () => {
@@ -948,6 +947,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
   it('raises the seller roles of the previous build without widening one member: the new keys are additions (R15)', async () => {
     const previous: Record<string, number> = {
       'store-manager': 7,
+      'order-fulfilment': 2,
       'catalogue-stock': 5,
       'customer-service': 2,
       bookkeeper: 2,
@@ -961,7 +961,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
 
     await expect(seedRoles().execute(system, {})).resolves.toEqual({
       ok: true,
-      value: { created: 0, upgraded: 4 },
+      value: { created: 0, upgraded: 5 },
     });
 
     for (const role of fakes.roles.values()) {
@@ -987,6 +987,75 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
         },
       }),
     ]);
+  });
+
+  it('offers the opening hours keys as revision 2 and leaves revision 1 as it was (ADR-0064)', async () => {
+    const previous: Record<string, number> = { 'store-manager': 8, 'order-fulfilment': 2 };
+    const before = seedWith((role) => {
+      const seedVersion = previous[role.seedCode];
+      if (seedVersion === undefined) return role;
+      const { additions = [], ...rest } = role;
+      const released = additions.filter((addition) => addition.revision === 1);
+      return {
+        ...rest,
+        seedVersion,
+        ...(released.length === 0 ? {} : { additions: released }),
+      };
+    });
+    await seedRoles(before).execute(system, {});
+    const manager = roleOf('seller', 'store-manager');
+    const fulfilment = roleOf('seller', 'order-fulfilment');
+    fakes.audits.length = 0;
+
+    await expect(seedRoles().execute(system, {})).resolves.toEqual({
+      ok: true,
+      value: { created: 0, upgraded: 2 },
+    });
+
+    const added = (seedCode: string, old: typeof manager) => {
+      const role = roleOf('seller', seedCode);
+      const held = old.additions ?? [];
+      expect(role.permissionKeys).toEqual(old.permissionKeys);
+      expect(role.additions).toEqual(expect.arrayContaining([...held]));
+      return (role.additions ?? [])
+        .filter((addition) => !held.some((a) => a.key === addition.key))
+        .sort((a, b) => (a.key < b.key ? -1 : 1));
+    };
+    expect(added('store-manager', manager)).toEqual([
+      { key: 'sellers.store-hours.manage', revision: 2 },
+      { key: 'sellers.store-hours.view', revision: 2 },
+      { key: 'sellers.store-status.manage', revision: 2 },
+    ]);
+    expect(added('order-fulfilment', fulfilment)).toEqual([
+      { key: 'sellers.store-hours.view', revision: 2 },
+      { key: 'sellers.store-status.manage', revision: 2 },
+    ]);
+    const offered = fakes.audits.filter((a) => a.action === 'identity.role.additions-seeded');
+    expect(offered.map((a) => [a.targetId, a.after])).toEqual(
+      expect.arrayContaining([
+        [
+          manager.id,
+          {
+            seedVersion: 9,
+            offeredKeys: [
+              'sellers.store-hours.manage',
+              'sellers.store-hours.view',
+              'sellers.store-status.manage',
+            ],
+            withdrawnKeys: [],
+          },
+        ],
+        [
+          fulfilment.id,
+          {
+            seedVersion: 3,
+            offeredKeys: ['sellers.store-hours.view', 'sellers.store-status.manage'],
+            withdrawnKeys: [],
+          },
+        ],
+      ]),
+    );
+    expect(offered).toHaveLength(2);
   });
 
   it('one role that fails never keeps seller-owner from a new Market (Mohammad 3)', async () => {

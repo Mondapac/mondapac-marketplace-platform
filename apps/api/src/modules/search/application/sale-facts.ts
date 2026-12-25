@@ -1,6 +1,7 @@
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import {
   saleKeyOf,
+  type PackDate,
   type SalePrices,
   type SaleUnitRef,
   type ToldSales,
@@ -24,6 +25,8 @@ export interface CardSale {
   readonly was: Money | null;
   /** When the sale ends; null when it has no end. */
   readonly endsAt: Temporal.Instant | null;
+  /** The use-by or best-before date of the units at this price; null for ordinary stock. */
+  readonly packDate: PackDate | null;
 }
 
 interface SaleSources {
@@ -112,6 +115,7 @@ export function lowestSaleOf(
       from: sale.price,
       varies: now.some((entry) => cost(entry) !== sale.price.amount),
       endsAt: sale.endsAt,
+      packDate: sale.packDate,
     },
     was: wasLowest ? unit : null,
   };

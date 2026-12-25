@@ -159,6 +159,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       currency,
       hours: null,
       giftProductId: null,
+      packDate: null,
       priorApproved: true,
       pausedBy: null,
       createdByAccountId: ADMIN,

@@ -28,8 +28,10 @@ import {
   type CreatableType,
   type FieldIssue,
   type PausedBy,
+  type SegmentKind,
   type PromotionRecord,
 } from '../domain/promotion';
+import type { PackDate } from '../domain/pack-date';
 import { sellerCaller } from './caller';
 import { activeSettings } from './market-switch';
 import type { PromotionSearch, StatusCriterion, UsageRecord } from './ports/promotion.repository';
@@ -126,6 +128,10 @@ export interface OwnPromotionListRow {
   readonly name: string;
   readonly code: string | null;
   readonly type: CreatableType;
+  /** Which customers a CUSTOMER_GROUP or CASHBACK is for; null for any other type. */
+  readonly segmentKind: SegmentKind | null;
+  /** The date on the pack of a near-expiry sale. */
+  readonly packDate: PackDate | null;
   readonly status: DisplayStatus;
   readonly pausedBy: PausedBy | null;
   readonly startsAt: Temporal.Instant;
@@ -187,6 +193,8 @@ function rowOf(
     name: record.name,
     code: record.code,
     type: record.type,
+    segmentKind: record.segmentKind,
+    packDate: record.packDate,
     status: displayStatusOf({ ...record, spentMinor }, now),
     pausedBy: record.pausedBy,
     startsAt: record.startsAt,

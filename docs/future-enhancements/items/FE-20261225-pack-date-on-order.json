@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-pack-date-on-order",
+  "area": "seller",
+  "title": "Keep the date on the pack with the order, for the buyer and for packing",
+  "desc": "The buyer sees the use-by or best-before date before paying, but the order does not keep it. The seller's packing page does not say which units must be the dated ones, and the buyer's order page and receipt do not show the date they agreed to.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "before promotions.nearExpirySale is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

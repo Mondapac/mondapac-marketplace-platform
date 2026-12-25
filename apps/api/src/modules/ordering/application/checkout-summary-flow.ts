@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
-import type { BuyerDiscountKind, CouponOffer, GiftOffer } from '../../promotions';
+import type { BuyerDiscountKind, CouponOffer, GiftOffer, PackDate } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
@@ -41,6 +41,11 @@ export interface SummaryLine {
   readonly offerId: Id<'Offer'>;
   readonly variantId: Id<'Variant'>;
   readonly discount: Money;
+  /**
+   * The units of the line a near-expiry sale sells, with the use-by or best-before date on their
+   * pack: shown before the buyer pays. Null for a line of ordinary stock only.
+   */
+  readonly packDate: (PackDate & { readonly units: number }) | null;
 }
 
 /**
@@ -150,6 +155,10 @@ export function summaryOf(
   const lines = plan.sellers.flatMap((seller) => seller.lines);
   const lineDiscount = (line: (typeof lines)[number]) =>
     (prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount;
+  const packDateOf = (line: (typeof lines)[number]) => {
+    const found = prices.discounts.packDates.get(lineKeyOf(line));
+    return found === undefined ? null : { ...found.packDate, units: found.units };
+  };
   const sum = (values: Iterable<bigint>) => [...values].reduce((total, v) => total + v, 0n);
   return {
     items: amount(sum(plan.sellers.map((seller) => seller.subtotal))),
@@ -164,6 +173,7 @@ export function summaryOf(
       offerId: line.offerId,
       variantId: line.variantId,
       discount: amount(lineDiscount(line)),
+      packDate: packDateOf(line),
     })),
     freeDelivery: progress.freeDelivery,
     sellerFreeDelivery: progress.sellerFreeDelivery,

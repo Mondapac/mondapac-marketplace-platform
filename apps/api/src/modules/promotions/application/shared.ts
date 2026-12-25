@@ -4,6 +4,7 @@ import type { ConsumedStepUp, StepUpRefusal } from '../../../platform/authz';
 import { PROMOTIONS_PLATFORM_FUNDING_STEP_UP } from '../contracts/step-up';
 import { auditCode } from '../domain/audit';
 import { goodsKindsOf } from '../domain/goods-target';
+import { endOfPackDate } from '../domain/pack-date';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { LockContendedError } from './ports/promotion.repository';
@@ -81,5 +82,13 @@ export function auditTerms(record: PromotionRecord) {
     giftProductId: record.giftProductId,
     giftUnits: isGift ? record.getQty : null,
     giftMinSpend: isGift ? auditMoney(record.minSpendMinor, record.currency) : null,
+    segmentKind: record.segmentKind === null ? null : auditCode(record.segmentKind),
+    segmentMinDays: record.segmentMinDays,
+    maxUsesPerCustomer: record.maxUsesPerCustomer,
+    packDateKind: record.packDate === null ? null : auditCode(record.packDate.kind),
+    packDateEndsAt:
+      record.packDate === null || record.flashTimeZone === null
+        ? null
+        : endOfPackDate(record.packDate, record.flashTimeZone),
   };
 }
