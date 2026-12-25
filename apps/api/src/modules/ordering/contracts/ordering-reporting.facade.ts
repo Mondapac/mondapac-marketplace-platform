@@ -227,6 +227,44 @@ export interface OrderNetRevenueFacts {
   readonly refunds: readonly NetRevenueRefund[];
 }
 
+/** Who pays for a discount, in minor units: its two parts add up to it. */
+export interface ReportDiscountShares {
+  readonly sellerShare: bigint;
+  readonly platformShare: bigint;
+}
+
+/** What the goods discounts of one seller's part of an order were, and what came back of them. */
+export interface SellerOrderDiscounts {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  /** The goods after their discount, tax included, as GMV counts them: refunds never lower it. */
+  readonly goodsAmount: bigint;
+  /** Every discount on the goods, all promotions together. */
+  readonly discount: ReportDiscountShares;
+  /**
+   * The part of `discount` given back with the units of the succeeded refunds the seller bears. A
+   * refund the platform bears gives nothing back.
+   */
+  readonly returned: ReportDiscountShares;
+}
+
+/** The goods discounts of one order (marketing plan PR 0.8), a cancelled one too. */
+export interface OrderDiscountFacts {
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrders: readonly SellerOrderDiscounts[];
+}
+
+/** The longest window of first orders one {@link OrderingReportingFacade.repeatBuyers} covers. */
+export const MAX_REPEAT_BUYERS_WINDOW_DAYS = 400;
+/** The most days after the first order it looks for another one in. */
+export const MAX_REPEAT_BUYERS_DAYS = 90;
+
+/** The buyers whose first order was paid in a window, and those who then paid another one. */
+export interface RepeatBuyers {
+  readonly buyers: number;
+  readonly boughtAgain: number;
+}
+
 /** How people see one seller's part of an order: `MP-7K3D-9QXA-2`. */
 export interface SellerOrderReference {
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -336,6 +374,29 @@ export interface OrderingReportingFacade {
     context: CallContext,
     request: { readonly orderIds: readonly Id<'Order'>[] },
   ): Promise<Result<readonly OrderNetRevenueFacts[], ReportingReadFailure>>;
+
+  /**
+   * The goods discounts of each requested order (at most {@link MAX_REPORT_FACTS}), by order id. One
+   * that is unknown or of another Market is absent. Rule `system`.
+   */
+  orderDiscountFacts(
+    context: CallContext,
+    request: { readonly orderIds: readonly Id<'Order'>[] },
+  ): Promise<Result<readonly OrderDiscountFacts[], ReportingReadFailure>>;
+
+  /**
+   * Of the buyers whose first order was paid in `[from, to)`, how many paid another order within
+   * `withinDays` days (of 24 hours) of it. Two totals, never a buyer. The caller is the admin who
+   * reads the figure: keys `commission-payouts.settlement.view` and `promotions.promotion.manage`,
+   * platform admins only. A group too large to read whole is `access.unavailable`.
+   */
+  repeatBuyers(
+    context: CallContext,
+    request: {
+      readonly window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant };
+      readonly withinDays: number;
+    },
+  ): Promise<Result<RepeatBuyers, ReportingReadFailure>>;
 
   /**
    * The references of the requested seller orders (at most {@link MAX_REPORT_FACTS}), for the rows

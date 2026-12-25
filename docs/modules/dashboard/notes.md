@@ -408,7 +408,10 @@ and the sellers' shares (`platformShare`, `sellerShare`, `platformShareBp`), per
 a kind of 1 to 4 uses has every figure null, and the shares of the kinds shown add up to 100.00%),
 `change` and `previousAmount` against the period before (`na` below 100.00 of the currency before), and
 `released`: the orders of the period refunded or cancelled after payment and the discount they gave
-back (already left out of `amount`; null for 1 to 4 orders). `not-enough-data` below five
+back (already left out of `amount`; null for 1 to 4 orders). Since marketing plan PR 0.8 `released`
+is cancelled orders only, `returned` is what refunds gave back (same shape and rule),
+`refundsCounted: false` says that refunds are not known yet, and `gmvShareBp` is `amount` as a share of
+the period's GMV. `not-enough-data` below five
 discounted orders. The money base of the change is 10,000 minor units in every currency (100.00 AUD,
 10,000 JPY); scaling it per currency is deferred with the other KPIs
 (FE-20261125-dashboards-money-base-per-currency). The card's "?"
@@ -416,6 +419,26 @@ must say the amounts include GST, while the finance section's net revenue subtra
 platform-funded part without GST. Top promotions by cost and the seller's own discount cost are
 deferred (FE-20261125-dashboards-top-promotions-by-cost, FE-20261125-dashboards-seller-discount-cost).
 The card is built in the phase 2 cards PR.
+
+### New buyers and running discounts (marketing plan PR 0.8)
+
+Two more sections with the keys of `discountCost`, null without either: `newBuyers`
+(`?sections=new-buyers`) and `runningDiscounts` (`?sections=running-discounts`). What they count is in
+reporting's notes, "Analytics > Marketing". For the panel (PR 0.9):
+
+- Every figure that can be missing has a `status`: `available`, `not-enough-data` (with `minimum`),
+  `preparing` (the older orders are still being read) or, for `boughtAgain` only, `unavailable`. Show
+  the words of the state, never a zero.
+- `boughtAgain.group` is always there: the card names its dates.
+- `firstOrderDiscount: null`: leave its two figures out. `orders.unknown` stays out of the bar and is
+  said in words.
+- A row with `source: market-setting` has no name and no promotion page; it opens Settings >
+  Promotions. `type` gives its label. `budget: null` is "No limit".
+- `sales: null` is "Not known"; `salesIncomplete` is a note under the figure.
+
+Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
+overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
+The first opens `/promotions?budget=warning`, the second `/review?type=promotion`.
 
 ### Delivery costs (delivery cost report, PR 1.4)
 
@@ -531,7 +554,7 @@ fields of the answer are null. Without `sections` nothing changes: every section
 (`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
 
 - Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
-  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `delivery-costs`, `abandoned-carts`,
+  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `new-buyers`, `running-discounts`, `delivery-costs`, `abandoned-carts`,
   `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
   `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
   `payouts-on-hold`, `dispute-rate`.

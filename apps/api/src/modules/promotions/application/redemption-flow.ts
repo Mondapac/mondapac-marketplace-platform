@@ -11,6 +11,7 @@ import {
   limitedUnits,
   ORDER_KEY,
   sameDiscounts,
+  sellerSharesOf,
   summaryOf,
   type DiscountSummary,
   type RedemptionRecord,
@@ -352,6 +353,28 @@ async function write(
     releasedAt: null,
   });
   await deps.redemptions.insertMany(context.market, rows);
+  // For the reports only, from the same calculation: which seller's part each discount lowered.
+  const split = sellerSharesOf(
+    args.priced,
+    new Map(args.request.lines.map((line) => [line.id, line.sellerId])),
+    new Map(args.request.shipping.map((charge) => [charge.id, charge.sellerId])),
+  );
+  if (split.unsplit.length > 0) {
+    // Never a reason to refuse a checkout: the report shows the discount as not known by seller.
+    logger.warn({
+      msg: 'promotions.redemption-not-split',
+      orderId: args.orderId,
+      promotionKeys: split.unsplit,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+  await deps.redemptions.insertSellerShares(
+    context.market,
+    { orderId: args.orderId, currency: args.priced.currency },
+    split.shares,
+    now,
+  );
   await deps.redemptions.addUsage(context.market, deltas, now);
   return ok({ outcome: 'redeemed' });
 }

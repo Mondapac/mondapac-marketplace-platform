@@ -75,12 +75,19 @@ export {
 } from './promotions.facade';
 export { PROMOTIONS_PLATFORM_FUNDING_STEP_UP, PROMOTIONS_STEP_UP_ACTIONS } from './step-up';
 export {
+  BUDGET_WARNING_PERCENT,
   DISCOUNT_COST_KINDS,
   MAX_CREDIT_REPORT_IDS,
   MAX_CREDIT_REPORT_PAGE,
   MAX_DISCOUNT_COST_WINDOW_DAYS,
+  MAX_DISCOUNTED_ORDERS_PAGE,
+  MAX_RANKED_DISCOUNTS,
+  MAX_RUNNING_DISCOUNTS,
   PROMOTIONS_REPORTING_FACADE,
   REPORTED_CREDIT_KINDS,
+  RUNNING_FIRST_ORDER,
+  RUNNING_FREE_DELIVERY,
+  type BudgetLevel,
   type CreditReportFailure,
   type CreditReportPage,
   type CreditReportRow,
@@ -92,8 +99,14 @@ export {
   type DiscountCostKind,
   type DiscountCostRequest,
   type DiscountCostTotals,
+  type DiscountedOrdersPage,
+  type DiscountUseSeller,
+  type OrderDiscountUse,
   type PromotionsReportingFacade,
   type ReportedCreditKind,
+  type RunningBudget,
+  type RunningDiscount,
+  type RunningDiscounts,
 } from './promotions-reporting.facade';
 export {
   PROMOTIONS_PRIVACY_FACADE,

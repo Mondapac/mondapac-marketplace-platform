@@ -1003,6 +1003,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "ordering.open-obligations-of", "rule": "system" },
+  { "name": "ordering.order-discount-facts", "rule": "system" },
   { "name": "ordering.order-net-revenue-facts", "rule": "system" },
   { "name": "ordering.order-notice", "rule": "system" },
   { "name": "ordering.order-payment-ref", "rule": "system" },
@@ -1108,6 +1109,8 @@
   { "name": "promotions.confirm-redemptions", "rule": "system" },
   { "name": "promotions.describe-offer", "rule": "anonymous" },
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
+  { "name": "promotions.discount-uses-of-orders", "rule": "system" },
+  { "name": "promotions.discounted-orders", "rule": "system" },
   { "name": "promotions.forget-coupon-owner", "rule": "system" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
   {
@@ -1156,6 +1159,7 @@
   },
   { "name": "promotions.view-store-follow-gift", "rule": "anonymous" },
   { "name": "reporting.backfill-delivery-costs", "rule": "system" },
+  { "name": "reporting.backfill-discount-uses", "rule": "system" },
   { "name": "reporting.backfill-history", "rule": "system" },
   { "name": "reporting.backfill-ledger", "rule": "system" },
   { "name": "reporting.backfill-net-revenue", "rule": "system" },
@@ -1171,6 +1175,7 @@
   { "name": "reporting.snapshot-daily-engagement", "rule": "system" },
   { "name": "reporting.snapshot-daily-searches", "rule": "system" },
   { "name": "reporting.sync-courier-invoices", "rule": "system" },
+  { "name": "reporting.sync-discount-uses", "rule": "system" },
   {
     "name": "reporting.view-seller-net-earnings",
     "rule": "permissions",

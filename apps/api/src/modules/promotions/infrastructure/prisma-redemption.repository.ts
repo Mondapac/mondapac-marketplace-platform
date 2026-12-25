@@ -14,6 +14,7 @@ import { ORDER_KEY } from '../domain/redemption';
 import type {
   RedemptionKind,
   RedemptionRecord,
+  RedemptionSellerShare,
   RedemptionStatus,
   ReleaseReason,
 } from '../domain/redemption';
@@ -111,6 +112,30 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       })),
     });
     if (written.count !== records.length) throw new RedemptionTakenError();
+  }
+
+  async insertSellerShares(
+    market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+    at: Temporal.Instant,
+  ): Promise<void> {
+    if (shares.length === 0) return;
+    await this.prisma.tx(market).promotionsRedemptionSellerShare.createMany({
+      data: shares.map((share) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        orderId: order.orderId,
+        promotionKey: share.promotionKey,
+        sellerId: share.sellerId,
+        onDelivery: share.onDelivery,
+        currency: order.currency,
+        amountMinor: share.amount,
+        sellerShareMinor: share.sellerShare,
+        platformShareMinor: share.platformShare,
+        recordedAt: toDate(at),
+      })),
+    });
   }
 
   async markReleased(

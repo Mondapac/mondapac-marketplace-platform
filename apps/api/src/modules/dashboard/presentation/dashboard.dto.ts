@@ -576,7 +576,7 @@ export class DiscountKindCostBody {
 }
 
 export class DiscountReleasedBody {
-  @ApiProperty({ description: 'Orders of the period refunded or cancelled after payment.' })
+  @ApiProperty({ description: 'Orders of the period that gave a discount back.' })
   orders!: number;
   @ApiProperty({ type: MoneyBody, description: 'The discount they gave back (not in `amount`).' })
   amount!: MoneyBody;
@@ -613,6 +613,13 @@ export class DiscountCostKpiBody {
   platformShareBp?: number | null;
   @ApiProperty({
     required: false,
+    type: Number,
+    nullable: true,
+    description: 'amount ÷ the GMV of the period, basis points. Null without sales.',
+  })
+  gmvShareBp?: number | null;
+  @ApiProperty({
+    required: false,
     type: DeltaBody,
     description: '`amount` against the period before.',
   })
@@ -628,14 +635,230 @@ export class DiscountCostKpiBody {
     required: false,
     type: DiscountReleasedBody,
     nullable: true,
-    description: 'Null when 1 to 4 orders gave a discount back (held back).',
+    description:
+      'By orders cancelled after their payment. Null when 1 to 4 orders did (held back).',
   })
   released?: DiscountReleasedBody | null;
+  @ApiProperty({
+    required: false,
+    type: DiscountReleasedBody,
+    nullable: true,
+    description:
+      'By refunds the seller bears. Null when 1 to 4 orders did (held back) and while ' +
+      '`refundsCounted` is false.',
+  })
+  returned?: DiscountReleasedBody | null;
+  @ApiProperty({
+    required: false,
+    description:
+      'False for a short time after the first deploy, while the older orders are read: a ' +
+      'discount given back with a refund is then still in `amount`.',
+  })
+  refundsCounted?: boolean;
 }
 
 export class DiscountCostSectionBody {
   @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
   @ApiProperty({ required: false, type: DiscountCostKpiBody }) kpis?: DiscountCostKpiBody;
+}
+
+export class NewBuyerOrdersBody {
+  @ApiProperty({ description: 'Seller orders of a first order.' }) first!: number;
+  @ApiProperty({ description: 'Seller orders of a buyer who had bought before.' }) repeat!: number;
+  @ApiProperty({
+    description: 'Not known: paid before it was recorded. Leave them out of a bar and say so.',
+  })
+  unknown!: number;
+}
+
+export class BoughtAgainBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'unavailable'],
+    description:
+      '`not-enough-data`: fewer than `minimum` buyers in the group. `unavailable`: it could not ' +
+      'be read now, the rest of the section stands.',
+  })
+  status!: string;
+  @ApiProperty({ description: 'Days after the first order a second one counts in.' })
+  withinDays!: number;
+  @ApiProperty({
+    type: KpiRangeBody,
+    description:
+      'The group: the new buyers of these Market days, as many as the period has, ending ' +
+      '`withinDays` before its last complete day. Always here.',
+  })
+  group!: KpiRangeBody;
+  @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
+  minimum?: number;
+  @ApiProperty({ required: false, type: Number, description: 'Buyers in the group.' })
+  buyers?: number;
+  @ApiProperty({ required: false, type: Number, description: 'Of them, who paid again.' })
+  boughtAgain?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'boughtAgain ÷ buyers, basis points.',
+  })
+  rateBp?: number;
+}
+
+export class FirstOrderEffectBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'preparing'],
+    description:
+      '`preparing`: the older orders are still being read. `not-enough-data`: fewer than ' +
+      '`minimum` new buyers.',
+  })
+  status!: string;
+  @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
+  minimum?: number;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    description: 'The cost of the first-order discount ÷ the new buyers.',
+  })
+  costPerNewBuyer?: MoneyBody;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'New buyers whose first order used the first-order discount.',
+  })
+  orders?: number;
+  @ApiProperty({ required: false, type: Number, description: 'Their share, basis points.' })
+  shareBp?: number;
+}
+
+export class NewBuyersKpiBody {
+  @ApiProperty({
+    description: 'Buyers whose first order was paid in the period, each checkout once.',
+  })
+  newBuyers!: number;
+  @ApiProperty() previousNewBuyers!: number;
+  @ApiProperty({
+    type: DeltaBody,
+    description: 'Against the period before; `na` below five new buyers in it.',
+  })
+  change!: DeltaBody;
+  @ApiProperty({ type: NewBuyerOrdersBody, description: 'The paid seller orders of the period.' })
+  orders!: NewBuyerOrdersBody;
+  @ApiProperty({ type: BoughtAgainBody }) boughtAgain!: BoughtAgainBody;
+  @ApiProperty({
+    type: FirstOrderEffectBody,
+    nullable: true,
+    description:
+      'Null when the first-order discount is off and nobody used it in the period: leave its ' +
+      'two figures out.',
+  })
+  firstOrderDiscount!: FirstOrderEffectBody | null;
+}
+
+export class NewBuyersSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: NewBuyersKpiBody }) kpis?: NewBuyersKpiBody;
+}
+
+export class RunningDiscountSellerBody {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: it cannot be read now.' })
+  storeName!: string | null;
+}
+
+export class RunningDiscountBudgetBody {
+  @ApiProperty({
+    enum: ['total', 'month'],
+    description: '`month`: the budget of the current calendar month (the first-order discount).',
+  })
+  period!: string;
+  @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
+  @ApiProperty({ type: MoneyBody }) spent!: MoneyBody;
+  @ApiProperty({ description: 'Whole percent, rounded down, at most 100.' }) percent!: number;
+  @ApiProperty({
+    enum: ['ok', 'warning', 'used-up'],
+    description: '`warning`: 80% or more, "Near limit".',
+  })
+  level!: string;
+}
+
+export class RunningDiscountFiguresBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'preparing'],
+    description:
+      '`not-enough-data`: used in 1 to 4 orders, held back. `preparing`: the older orders are ' +
+      'still being read.',
+  })
+  status!: string;
+  @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
+  minimum?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'Seller orders that used it, cancelled ones left out.',
+  })
+  orders?: number;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    nullable: true,
+    description: 'The goods of those seller orders, with GST. Null: not known for any of them.',
+  })
+  sales?: MoneyBody | null;
+  @ApiProperty({
+    required: false,
+    description:
+      'Some orders are missing from `sales`: they are older than the record of which seller a ' +
+      'discount was for.',
+  })
+  salesIncomplete?: boolean;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    description: 'What it cost, after what refunds gave back.',
+  })
+  cost?: MoneyBody;
+}
+
+export class RunningDiscountBody {
+  @ApiProperty({ description: 'The promotion id, `first-order` or `free-shipping`.' })
+  key!: string;
+  @ApiProperty({
+    enum: ['promotion', 'market-setting'],
+    description: '`market-setting`: edited on Settings > Promotions, it has no promotion page.',
+  })
+  source!: string;
+  @ApiProperty({ description: 'The promotion type, or `FIRST_ORDER`.' }) type!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null for a Market setting.' })
+  name!: string | null;
+  @ApiProperty({
+    type: RunningDiscountSellerBody,
+    nullable: true,
+    description: 'The seller whose discount it is; null for one of the platform.',
+  })
+  seller!: RunningDiscountSellerBody | null;
+  @ApiProperty({ enum: ['SELLER', 'PLATFORM', 'CO_FUNDED'], description: 'Who pays.' })
+  payer!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'ISO 8601; null: no end.' })
+  endsAt!: string | null;
+  @ApiProperty({ type: RunningDiscountBudgetBody, nullable: true, description: 'Null: no limit.' })
+  budget!: RunningDiscountBudgetBody | null;
+  @ApiProperty({ type: RunningDiscountFiguresBody, description: 'What it did in the period.' })
+  figures!: RunningDiscountFiguresBody;
+}
+
+export class RunningDiscountsKpiBody {
+  @ApiProperty({ description: 'Every discount running now, also those not in `rows`.' })
+  running!: number;
+  @ApiProperty({
+    type: [RunningDiscountBody],
+    description:
+      'At most five, by their sales of the period, the largest first. An order with two ' +
+      'discounts counts in both, so the rows do not add up.',
+  })
+  rows!: RunningDiscountBody[];
+}
+
+export class RunningDiscountsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: RunningDiscountsKpiBody }) kpis?: RunningDiscountsKpiBody;
 }
 
 export class ReviewsKpiBody {
@@ -1013,6 +1236,18 @@ export class AdminKpisBody {
   })
   discountCost!: DiscountCostSectionBody | null;
   @ApiProperty({
+    type: NewBuyersSectionBody,
+    nullable: true,
+    description: 'Null without the keys of `discountCost`: leave the card out.',
+  })
+  newBuyers!: NewBuyersSectionBody | null;
+  @ApiProperty({
+    type: RunningDiscountsSectionBody,
+    nullable: true,
+    description: 'Null without the keys of `discountCost`: leave the card out.',
+  })
+  runningDiscounts!: RunningDiscountsSectionBody | null;
+  @ApiProperty({
     type: DeliveryCostsSectionBody,
     nullable: true,
     description: 'Null without `reporting.delivery-report.view`: leave the card out.',
@@ -1309,6 +1544,7 @@ function discountCostSection(
       platformShare: money(cost.platformShare, currency),
       sellerShare: money(cost.sellerShare, currency),
       platformShareBp: cost.platformShareBp,
+      gmvShareBp: cost.gmvShareBp,
       change: { ...cost.change },
       previousAmount: money(cost.previousAmount, currency),
       byKind: cost.byKind.map((row) => ({
@@ -1322,6 +1558,71 @@ function discountCostSection(
         cost.released === null
           ? null
           : { orders: cost.released.orders, amount: money(cost.released.amount, currency) },
+      returned:
+        cost.returned === null
+          ? null
+          : { orders: cost.returned.orders, amount: money(cost.returned.amount, currency) },
+      refundsCounted: cost.refundsCounted,
+    },
+  };
+}
+
+function newBuyersSection(section: AdminKpisAnswer['newBuyers']): NewBuyersSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { buyers, currency } = section.value;
+  const effect = buyers.firstOrderDiscount;
+  return {
+    status: 'ok',
+    kpis: {
+      newBuyers: buyers.newBuyers,
+      previousNewBuyers: buyers.previousNewBuyers,
+      change: { ...buyers.change },
+      orders: { ...buyers.orders },
+      boughtAgain: { ...buyers.boughtAgain, group: { ...buyers.boughtAgain.group } },
+      firstOrderDiscount:
+        effect?.status === 'available'
+          ? { ...effect, costPerNewBuyer: money(effect.costPerNewBuyer, currency) }
+          : effect,
+    },
+  };
+}
+
+function runningDiscountsSection(
+  section: AdminKpisAnswer['runningDiscounts'],
+): RunningDiscountsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { running, rows, currency } = section.value;
+  return {
+    status: 'ok',
+    kpis: {
+      running,
+      rows: rows.map(({ discount, figures }) => ({
+        key: discount.key,
+        source: discount.source,
+        type: discount.type,
+        name: discount.name,
+        seller: discount.seller === null ? null : { ...discount.seller },
+        payer: discount.payer,
+        endsAt: discount.endsAt === null ? null : discount.endsAt.toString(),
+        budget:
+          discount.budget === null
+            ? null
+            : {
+                ...discount.budget,
+                amount: money(discount.budget.amount, currency),
+                spent: money(discount.budget.spent, currency),
+              },
+        figures:
+          figures.status === 'available'
+            ? {
+                ...figures,
+                sales: figures.sales === null ? null : money(figures.sales, currency),
+                cost: money(figures.cost, currency),
+              }
+            : { ...figures },
+      })),
     },
   };
 }
@@ -1486,6 +1787,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.shoppingFunnel,
     answer.zeroResultSearches,
     answer.discountCost,
+    answer.newBuyers,
+    answer.runningDiscounts,
     answer.deliveryCosts,
     answer.abandonedCarts,
     answer.topSellers,
@@ -1514,6 +1817,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     shoppingFunnel: shoppingFunnelSection(answer.shoppingFunnel),
     zeroResultSearches: zeroResultSearchesSection(answer.zeroResultSearches),
     discountCost: discountCostSection(answer.discountCost),
+    newBuyers: newBuyersSection(answer.newBuyers),
+    runningDiscounts: runningDiscountsSection(answer.runningDiscounts),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),

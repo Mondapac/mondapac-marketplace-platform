@@ -105,6 +105,7 @@ import {
 } from '../../src/modules/promotions/application/ports/redemption.repository';
 import type {
   RedemptionRecord,
+  RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
@@ -1143,6 +1144,22 @@ export class MemoryRedemptions implements RedemptionRepository {
       }
     }
     this.rows.push(...records);
+    return Promise.resolve();
+  }
+  /** What each discount took per seller, with its order (written after the redemptions). */
+  readonly sellerShares: (RedemptionSellerShare & { orderId: string; currency: string })[] = [];
+  insertSellerShares(
+    _market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+  ) {
+    for (const share of shares) {
+      const known = this.rows.some(
+        (row) => row.orderId === order.orderId && row.promotionKey === share.promotionKey,
+      );
+      if (!known) throw new Error('foreign key violation: redemption_seller_shares');
+      this.sellerShares.push({ ...share, ...order });
+    }
     return Promise.resolve();
   }
   markReleased(
