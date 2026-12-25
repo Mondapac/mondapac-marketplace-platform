@@ -89,7 +89,7 @@ export function CampaignContentDialog({
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [problem, setProblem] = useState<CampaignProblem | null>(null);
   // The dialog scrolls and its buttons stay over its end, where the problem stands: `nearest` would
-  // leave it under them.
+  // leave it under them. A layout effect: the message is never drawn out of view first.
   const problemRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (problem !== null) problemRef.current?.scrollIntoView?.({ block: 'center' });
