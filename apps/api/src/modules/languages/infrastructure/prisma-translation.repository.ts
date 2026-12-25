@@ -12,6 +12,9 @@ import type {
   RecordedRelease,
   StatusCounts,
   TranslationChange,
+  TranslationFilePart,
+  TranslationFileQuery,
+  TranslationFileRow,
   TranslationGroupQuery,
   TranslationKeyRecord,
   TranslationRecord,
@@ -636,6 +639,70 @@ export class PrismaTranslationRepository implements TranslationRepository {
       byLanguage.set(row.language, counts);
     }
     return { activeKeys, byLanguage };
+  }
+
+  async findMany(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<readonly TranslationRecord[]> {
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: { marketId: market.marketId, language, key: { in: [...keys] } },
+    });
+    return rows.map(recordOf);
+  }
+
+  async fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]> {
+    const rows = await this.prisma.tx(market).languagesTranslationKey.groupBy({
+      by: ['kind', 'area'],
+      where: { marketId: market.marketId, state: 'active' },
+      _count: { _all: true },
+    });
+    return rows.map((row) => ({
+      kind: row.kind as KeyKind,
+      area: row.area,
+      texts: row._count._all,
+    }));
+  }
+
+  async fileRows(
+    market: MarketContext,
+    query: TranslationFileQuery,
+  ): Promise<{ readonly rows: readonly TranslationFileRow[]; readonly total: number }> {
+    const db = this.prisma.tx(market);
+    const where = {
+      marketId: market.marketId,
+      state: 'active',
+      ...(query.kind === null ? {} : { kind: query.kind }),
+      ...(query.area === null ? {} : { area: bindable(query.area) }),
+    };
+    const [total, keys] = await Promise.all([
+      db.languagesTranslationKey.count({ where }),
+      db.languagesTranslationKey.findMany({
+        where,
+        select: {
+          ...KEY_COLUMNS,
+          translations: {
+            where: { marketId: market.marketId, language: query.language },
+            select: { text: true, status: true },
+          },
+        },
+        orderBy: { key: 'asc' },
+        skip: query.offset,
+        take: query.limit,
+      }),
+    ]);
+    const rows = keys.map((row): TranslationFileRow => {
+      const translation = row.translations[0];
+      return {
+        key: keyOf(row),
+        translation:
+          translation === undefined
+            ? null
+            : { text: translation.text, status: translation.status as TranslationStatus },
+      };
+    });
+    return { rows, total };
   }
 
   async ofLanguage(

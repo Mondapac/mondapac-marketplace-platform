@@ -69,6 +69,7 @@ import {
 import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
 import { ExportTranslations } from './application/use-cases/export-translations.use-case';
 import { ImportTranslations } from './application/use-cases/import-translations.use-case';
+import { ListTranslationFileParts } from './application/use-cases/list-translation-file-parts.use-case';
 import { ListTranslations } from './application/use-cases/list-translations.use-case';
 import { ListTranslationsToApprove } from './application/use-cases/list-translations-to-approve.use-case';
 import { ReadCatalogueVersion } from './application/use-cases/read-catalogue-version.use-case';
@@ -298,6 +299,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[
       SaveTranslation,
+      ListTranslationFileParts,
       ExportTranslations,
       ImportTranslations,
       ApproveTranslation,

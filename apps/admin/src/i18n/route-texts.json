@@ -617,6 +617,7 @@
   ],
   "(shell)/settings/order-acceptance": ["order-acceptance-settings"],
   "(shell)/settings/seller-assistant": ["settings.seller-assistant"],
+  "(shell)/content/translations/import": ["catalog.import"],
   "(shell)/catalog/business-activities": [
     "bulk-decide",
     "business-activities",

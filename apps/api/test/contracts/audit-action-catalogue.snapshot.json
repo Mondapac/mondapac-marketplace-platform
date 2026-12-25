@@ -3314,7 +3314,10 @@
     "before": null,
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
-      "rows": "integer"
+      "rows": "integer",
+      "kind": "optional(enumOf(site|email|page|admin|seller))",
+      "oneArea": "optional(boolean)",
+      "part": "optional(integer)"
     }
   },
   {
