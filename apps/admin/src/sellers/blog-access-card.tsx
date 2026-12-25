@@ -1,9 +1,9 @@
 'use client';
 
 import { Banner, Button, Card, Dialog, RadioGroup, Switch } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { blogAccessPath, type BlogAccessRead } from './blog-access-types.ts';
 
@@ -38,7 +38,7 @@ export function BlogAccessCard({
   readonly canEdit: boolean;
 }) {
   const t = useTranslations('sellers.blog-access');
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const [enabled, setEnabled] = useState(initial?.enabled ?? false);
   const [changedAt, setChangedAt] = useState(initial?.changedAt ?? null);
@@ -120,7 +120,7 @@ export function BlogAccessCard({
             <p className="m-0 text-sm text-fg-muted">
               {changedAt === null
                 ? t('never-changed')
-                : t('last-changed', { when: formatInstant(changedAt, locale) })}
+                : t('last-changed', { when: instant(changedAt) })}
             </p>
           </>
         )}

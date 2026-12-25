@@ -104,6 +104,8 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   /** The customers who agreed, in the order of their ids; the group's version as the job reads it. */
   let audience: Id<'Account'>[];
   let groupVersion: number | null;
+  /** The most customers one page of the audience holds here; the job's own limit when null. */
+  let pageSize: number | null;
   let quiet: boolean;
   let senderReady: boolean;
   let mailed: { accountId: Id<'Account'>; mail: CampaignMail }[];
@@ -129,6 +131,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     proofs = [];
     audience = Array.from({ length: 5 }, () => ids.next<'Account'>()).sort();
     groupVersion = null;
+    pageSize = null;
     quiet = false;
     senderReady = true;
     mailed = [];
@@ -186,7 +189,8 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
         },
       },
       audience: {
-        page: (_context, { after, limit }) => {
+        page: (_context, { after, limit: asked }) => {
+          const limit = Math.min(asked, pageSize ?? asked);
           const rest = audience.filter((one) => after === null || one > after);
           const page = rest.slice(0, limit);
           return Promise.resolve({
@@ -487,19 +491,21 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   });
 
   it('goes on where the time ran out, page by page', async () => {
-    audience = Array.from({ length: 450 }, () => ids.next<'Account'>()).sort();
-    settings = { ...settings, approvalAbove: 1000 };
+    // Small pages: every customer costs two units of work on the database, and the pages are what
+    // this test is about, not how many customers they hold.
+    pageSize = 20;
+    audience = Array.from({ length: 45 }, () => ids.next<'Account'>()).sort();
     const { email } = await dueEmail();
-    let left = 210;
+    let left = 21;
     outcome = () => {
       if ((left -= 1) === 0) clock.set(clock.now().add({ seconds: 61 }));
       return 'sent';
     };
-    expect(unwrap(await job())).toMatchObject({ sent: 210 });
-    expect((await current(email)).cursor).toBe(audience[199]);
-    expect(unwrap(await job())).toMatchObject({ sent: 240 });
-    expect(new Set(mailed.map((one) => one.accountId)).size).toBe(450);
-    expect(mailed).toHaveLength(450);
+    expect(unwrap(await job())).toMatchObject({ sent: 21 });
+    expect((await current(email)).cursor).toBe(audience[19]);
+    expect(unwrap(await job())).toMatchObject({ sent: 24 });
+    expect(new Set(mailed.map((one) => one.accountId)).size).toBe(45);
+    expect(mailed).toHaveLength(45);
     expect((await current(email)).status).toBe('SENT');
   });
 

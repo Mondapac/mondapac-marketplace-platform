@@ -5872,6 +5872,7 @@
     },
     "error": {
       "closed-now": "Your store is closed for days. Open it again first.",
+      "switched-off": "Opening hours are switched off right now, so nothing was saved.",
       "past-next-opening": "Your store opens before that. Choose a shorter time.",
       "stale": "Someone changed the store status. Check it and try again.",
       "denied": "You don't have permission to change the store status.",
@@ -6003,6 +6004,7 @@
     },
     "failed": {
       "denied": "You don't have permission to change the opening hours.",
+      "switched-off": "Opening hours are switched off right now, so nothing was saved.",
       "csrf": "Your session expired. Reload the page.",
       "throttled": "Too many tries. Wait a moment and try again.",
       "invalid": "The hours were not saved. Fix what is marked below.",
@@ -6066,6 +6068,7 @@
         "claim-term": "The message can't mention a certification. Change the message.",
         "message": "This message can't be used. Change the message.",
         "check": "This can't be saved. Check the dates and the message.",
+        "switched-off": "Opening hours are switched off right now, so nothing was saved.",
         "orders-changed": "Your open orders have changed. Check the list again.",
         "stale": "This closing has changed. Reload the page.",
         "denied": "You don't have permission to close the store.",

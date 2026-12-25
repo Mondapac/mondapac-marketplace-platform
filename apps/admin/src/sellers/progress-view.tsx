@@ -1,6 +1,6 @@
 import { Badge, Banner, Card, DataList, PageHeader, type BadgeTone } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { formatInstant } from '../shared/format.ts';
+import { formatInstantInZone } from '../shared/format.ts';
 import { areaName, known } from './format.ts';
 import { STEP_KEYS, STEP_STATES, type SellerProgress } from './progress-types.ts';
 import { BackToSellers } from './review-view.tsx';
@@ -23,7 +23,14 @@ const NOTES = ['details-incomplete', 'ready-to-submit', 'outside-service-area'] 
  * is still missing, so the page is never a dead end. Business details stay with the seller until
  * they submit; nothing here is audited.
  */
-export async function ProgressView({ progress }: { readonly progress: SellerProgress }) {
+export async function ProgressView({
+  progress,
+  zone = 'UTC',
+}: {
+  readonly progress: SellerProgress;
+  /** The zone the times read in: the admin's own, else the Market's. */
+  readonly zone?: string;
+}) {
   const t = await getTranslations();
   const locale = await getLocale();
   const status = known(progress.status, [...STATUSES]);
@@ -110,11 +117,11 @@ export async function ProgressView({ progress }: { readonly progress: SellerProg
               { label: t('sellers.review.field.timezone'), value: progress.timezone },
               {
                 label: t('sellers.progress.seller.started'),
-                value: formatInstant(progress.createdAt, locale),
+                value: formatInstantInZone(progress.createdAt, locale, zone),
               },
               {
                 label: t('sellers.progress.seller.last-change'),
-                value: formatInstant(progress.lastChangedAt, locale),
+                value: formatInstantInZone(progress.lastChangedAt, locale, zone),
               },
             ]}
             missing={t('sellers.review.not-given')}

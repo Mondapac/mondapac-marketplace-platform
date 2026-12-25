@@ -53,11 +53,14 @@ const GROUPS = wholeList<CustomerGroup>(
 const NO_IDS: readonly string[] = [];
 
 /**
- * The names a rule in words needs: the goods the promotion is for and its customer group. Until
- * they are read, or when one cannot be, the rule says how many there are.
+ * The names a rule in words needs: the goods the promotion is for, its customer group and
+ * its gift. Until they are read, or when one cannot be, the rule says how many there are.
  */
 export function useRuleNames(
-  promotion: Pick<PromotionDetail, (typeof GOODS_FIELDS)[GoodsKind] | 'segment'> | null,
+  promotion: Pick<
+    PromotionDetail,
+    (typeof GOODS_FIELDS)[GoodsKind] | 'segment' | 'giftProductId'
+  > | null,
   gates: RuleNameGates,
 ): RuleNames {
   const kind = promotion === null ? null : goodsKindOf(promotion);
@@ -71,6 +74,9 @@ export function useRuleNames(
   const groupId = promotion?.segment?.groupId ?? null;
   const groups = useRowLookup(groupId === null || !gates.customers ? NO_IDS : [groupId], GROUPS);
 
+  const giftId = promotion?.giftProductId ?? null;
+  const gifts = useRowLookup(giftId === null || !gates.products ? NO_IDS : [giftId], PRODUCTS);
+
   const nameOf: Readonly<Record<GoodsKind, (id: string) => string | null | undefined>> = {
     PRODUCT: (id) => products.rowOf(id)?.name,
     CATEGORY: (id) => categories.rowOf(id)?.name,
@@ -82,5 +88,6 @@ export function useRuleNames(
   return {
     goods: known.length > 0 && known.length === ids.length ? known : null,
     group: groupId === null ? null : (groups.rowOf(groupId)?.name ?? null),
+    gift: giftId === null ? null : (gifts.rowOf(giftId)?.name ?? null),
   };
 }
