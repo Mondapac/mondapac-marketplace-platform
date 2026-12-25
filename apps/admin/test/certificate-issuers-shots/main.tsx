@@ -35,6 +35,15 @@ const detail: IssuerDetail = {
   stateChangedByKind: 'seed',
   expertReferenceRecorded: false,
   affectedCertificates: 0,
+  contacts: [
+    { contactId: id(801), kind: 'email-domain', value: 'certifier.example' },
+    { contactId: id(802), kind: 'phone', value: '+61755500000' },
+    {
+      contactId: id(803),
+      kind: 'web-page',
+      value: 'https://certifier.example/verify-a-certificate',
+    },
+  ],
   pendingReactivation: null,
   createdAt: '2026-11-01T01:00:00Z',
 };
@@ -42,8 +51,15 @@ const names = new Map([['halal', 'Halal']]);
 const view = new URLSearchParams(location.search).get('view') ?? 'list';
 
 function Body() {
-  if (view === 'detail' || view === 'activate') {
-    return <IssuerDetailView issuer={detail} typeName="Halal" canEdit csrfToken="t" />;
+  if (view !== 'list') {
+    return (
+      <IssuerDetailView
+        issuer={view === 'empty' ? { ...detail, contacts: [] } : detail}
+        typeName="Halal"
+        canEdit
+        csrfToken="t"
+      />
+    );
   }
   return (
     <div className="flex flex-col gap-4">
