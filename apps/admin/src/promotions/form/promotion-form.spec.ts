@@ -79,6 +79,7 @@ const saved = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [id(7)],
   categoryIds: [],
   brandIds: [],
@@ -342,5 +343,34 @@ describe('the answers and the summary', () => {
       reward: { kind: 'PERCENT', bps: 1000, amountMinor: null },
       budgetMinor: null,
     });
+  });
+});
+
+describe('the hours it runs in', () => {
+  const hours = { weekdays: [2], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' };
+
+  it('go back as they were saved, and null when they are turned off', () => {
+    const form = formOf(saved({ hours }), AU);
+    expect(requestOf(form, AU, null)).toMatchObject({
+      hours: { weekdays: [2], from: '18:00', until: '21:00' },
+    });
+    const off = { ...form, hours: { ...form.hours, limited: false } };
+    expect(requestOf(off, AU, null)).toMatchObject({ hours: null });
+  });
+
+  it('are neither checked nor sent for a flash sale', () => {
+    const form = {
+      ...formOf(saved({ hours }), AU),
+      type: 'FLASH_SALE' as const,
+      hours: { limited: true, weekdays: [], from: '', until: '' },
+    };
+    expect(requestOf(form, AU, null)).not.toHaveProperty('hours');
+    expect(problems(form)).not.toHaveProperty('hours');
+  });
+
+  it('take their message from the code the API names', () => {
+    expect(
+      problemsFromApi([{ path: 'promotion.hours.until', code: 'same-time' }], 'PERCENT'),
+    ).toEqual({ problems: { hours: 'same-time' }, unplaced: false });
   });
 });

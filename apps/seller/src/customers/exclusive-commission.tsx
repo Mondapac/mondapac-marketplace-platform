@@ -62,7 +62,7 @@ type Load =
   | { readonly kind: 'failed'; readonly key: string; readonly minutes: number };
 
 /**
- * Settings, Exclusive perks: the lower commission on the shop's exclusive customers (read only) and
+ * Marketing, Exclusive perks: the lower commission on the shop's exclusive customers (read only) and
  * what it saved, this month and in the last 12 months, per currency. A negative month is money
  * given back after refunds and is written so. When the Market has no such rule (`rule` null) the
  * card is not drawn: there is nothing to explain. A 403 hides it alone.

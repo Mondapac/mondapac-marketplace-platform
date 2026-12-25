@@ -264,6 +264,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     acceptedAt: T0,
     acceptBy: null,
     readyAt: null,
+    collectDeadlineAt: null,
     cancelledAt: null,
     cancelKind: null,
     rejectReason: null,

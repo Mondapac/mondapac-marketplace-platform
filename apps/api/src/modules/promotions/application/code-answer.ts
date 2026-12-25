@@ -8,6 +8,7 @@ import type {
 import { LAYERS } from '../domain/calculation/types';
 import type { DiscountType, PromotionRecord } from '../domain/promotion';
 import { layerOf } from '../domain/promotion';
+import { isOpenAt } from '../domain/promotion-hours';
 import type { UsageRecord } from './ports/promotion.repository';
 
 // What a buyer is told about the code they entered and about the discounts of the cart. Pure: the
@@ -57,10 +58,13 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
   // Waiting for approval, rejected, paused or not started yet: not public (any more, or yet).
   if (record.status !== 'ACTIVE') return NOT_USABLE;
   if (record.startsAt.epochMilliseconds > now.epochMilliseconds) return NOT_USABLE;
+  // Outside its hours, as before its start.
+  const ended = record.endsAt !== null && record.endsAt.epochMilliseconds <= now.epochMilliseconds;
+  if (!ended && !isOpenAt(record.hours, now)) return NOT_USABLE;
 
   const spent = input.usage?.spentMinor ?? 0n;
   if (
-    (record.endsAt !== null && record.endsAt.epochMilliseconds <= now.epochMilliseconds) ||
+    ended ||
     (record.maxTotalUses !== null && (input.usage?.usesCount ?? 0) >= record.maxTotalUses) ||
     (record.budgetMinor !== null && spent >= record.budgetMinor)
   ) {

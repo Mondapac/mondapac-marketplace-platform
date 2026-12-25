@@ -1014,6 +1014,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "ordering.own-open-orders-between",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "ordering.own-order-statuses",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1418,6 +1423,13 @@
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
+  { "name": "sellers.store-schedules", "rule": "anonymous" },
+  { "name": "sellers.store-schedules-system", "rule": "system" },
+  {
+    "name": "sellers.store-status-read",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",

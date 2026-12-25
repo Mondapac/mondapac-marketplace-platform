@@ -55,6 +55,7 @@ export function OrderDetail({
   canDeliver,
   canConfirmPickup = false,
   dispute = null,
+  supportEmail = '',
   canMarkUnavailable = false,
   canNote = false,
   notes = null,
@@ -70,6 +71,8 @@ export function OrderDetail({
   readonly canConfirmPickup?: boolean;
   /** The dispute that holds or held this order: a notice shows near the top. */
   readonly dispute?: OwnDispute | null;
+  /** Where "Contact us" on that notice writes to. */
+  readonly supportEmail?: string;
   /** "Mark unavailable" (a protected key: the step-up dialog may ask for a code). */
   readonly canMarkUnavailable?: boolean;
   /** The role holds `ordering.seller-order.note`: the note form shows. */
@@ -208,7 +211,7 @@ export function OrderDetail({
         </p>
       </div>
       {cancelled ? null : <OrderSteps order={order} />}
-      <DisputeNotice dispute={dispute} />
+      <DisputeNotice dispute={dispute} supportEmail={supportEmail} reference={reference} />
       {cancelled ? (
         <Banner tone="info">
           {t(`cancelled-notice.${order.cancelKind ?? 'admin'}`)}

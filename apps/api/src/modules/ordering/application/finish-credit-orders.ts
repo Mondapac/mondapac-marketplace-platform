@@ -62,10 +62,16 @@ export async function finishCreditOrders(
       const order = await claim(deps, context, waiting);
       if (order === null) continue;
       if (order.stripePaymentIntentId !== null) {
-        const done = await completePayment(deps, context, order, {
-          paymentIntentId: order.stripePaymentIntentId,
-        });
-        if (done.ok) outcome = done.value === 'voided' ? 'voided' : 'confirmed';
+        // Money already taken decides what a store without an acceptance deadline means.
+        const money = await deps.gateway.paymentIntentState(order.stripePaymentIntentId);
+        if (money.ok) {
+          const done = await completePayment(deps, context, order, {
+            paymentIntentId: order.stripePaymentIntentId,
+            captured: money.value === 'taken',
+            attempt: waiting.attempts + 1,
+          });
+          if (done.ok) outcome = done.value === 'voided' ? 'voided' : 'confirmed';
+        }
       }
     } catch (error: unknown) {
       logger.error({

@@ -50,6 +50,8 @@ export const MY_FILE_STATUS = {
   'seller-access.reapply-limit': 409,
   'identifier.not-matched': 409,
   'conflict.stale': 409,
+  'store-status.closed-now': 409,
+  'store-status.orders-changed': 409,
   'request.throttled': 429,
   'lookup.limit': 429,
   'sellers.unavailable': 503,

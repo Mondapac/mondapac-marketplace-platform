@@ -159,6 +159,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
       segmentMinDays: null,
       segmentGroupId: null,
       refereeRewardMinor: null,
+      hours: null,
       ...extra,
     };
     await promotions.insert(market, record);

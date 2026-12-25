@@ -452,6 +452,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'volume',
       ],
     },
+    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
+    'sellers.store_hours': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
+    },
+    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    'sellers.store_status_periods': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id'],
+    },
+    'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_day_periods': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.store_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
@@ -640,7 +656,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // are written once, by the unit that confirms the payment. An admin's cancellation stamps
     // cancelled_at, and the worker stock_released_at once inventory released the lines (BUG-017).
     // A seller's rejection or a buyer's cancel stamps it too, with cancel_kind and reject_reason
-    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2).
+    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2). The
+    // ready and collect deadlines are written with the acceptance and the ready mark (ADR-0064).
     'ordering.seller_orders': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -654,6 +671,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_kind',
         'cancelled_at',
         'carrier',
+        'collect_deadline_at',
         'courier_booked_at',
         'delivered_at',
         'delivery_attention',
@@ -664,6 +682,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'ledger_state',
         'paid_at',
         'ready_at',
+        'ready_deadline_at',
         'refunded_amount',
         'refunded_credit_amount',
         'refunded_in_full',
@@ -1040,6 +1059,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_unit_limit',
         'get_qty',
         'group_qty',
+        'hours_from_minute',
+        'hours_time_zone',
+        'hours_until_minute',
+        'hours_weekdays',
         'max_per_order_minor',
         'max_repeats_per_order',
         'max_total_uses',

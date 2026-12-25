@@ -5,6 +5,7 @@ import type {
   AdminDisputeRow,
   MoneyView,
 } from '../application/use-cases/list-disputes.use-case';
+import { SELLER_DISPUTE_REASONS } from '../domain/seller-dispute';
 import type { OwnDisputeView } from '../application/use-cases/list-own-disputes.use-case';
 import type {
   DecisionView,
@@ -21,7 +22,8 @@ import {
 } from '../domain/dispute';
 
 // Bodies of the dispute routes (package 8b). Ids, enums, minor-unit strings and instants only: a
-// seller's body never carries a reason, an evidence date, a provider id or buyer data.
+// seller's body carries at most a reason category of our own and the seller's own deadline: never
+// the bank's reason code or date, a provider id or buyer data (R20, seller panel upgrade 0.4).
 
 const MONEY_STATES = ['withdrawn', 'inquiry', 'reinstated', 'none'] as const;
 
@@ -217,6 +219,24 @@ class OwnDisputeBody {
     description: 'What the seller repaid after the decision; absent of a reason by design.',
   })
   recoveredAmount!: MoneyBody | null;
+  @ApiProperty({
+    enum: SELLER_DISPUTE_REASONS,
+    nullable: true,
+    type: String,
+    description:
+      "Why the customer disputed, as a category of our own (never the bank's code). Null once " +
+      'closed, and without commission-payouts.earnings.view.',
+  })
+  reasonCategory!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      "The seller's own deadline, earlier than the bank's (never told). Null unless the dispute " +
+      'waits for a response with a date, and without commission-payouts.earnings.view.',
+  })
+  sellerDeadline!: string | null;
 }
 
 export class OwnDisputesBody {
@@ -327,5 +347,7 @@ export const ownDisputesBody = (views: readonly OwnDisputeView[]): OwnDisputesBo
       since: view.since.toString(),
       open: view.open,
       recoveredAmount: view.recoveredAmount === null ? null : money(view.recoveredAmount),
+      reasonCategory: view.reasonCategory,
+      sellerDeadline: view.sellerDeadline === null ? null : view.sellerDeadline.toString(),
     })),
 });
