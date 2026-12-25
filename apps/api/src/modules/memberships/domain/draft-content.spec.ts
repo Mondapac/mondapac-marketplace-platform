@@ -1,5 +1,6 @@
 import { ENTITLEMENT_KEYS } from './entitlements';
-import { parseDraftContent } from './draft-content';
+import { SUPPORTED_LANGUAGE_CODES } from '../../languages';
+import { MAX_LANGUAGES, parseDraftContent } from './draft-content';
 import { BENEFITS, COMMISSION_MAX_BPS } from './library/benefits';
 import { CONDITIONS } from './library/conditions';
 import type { PieceField } from './library/piece';
@@ -28,6 +29,10 @@ function sample(field: PieceField, currency: string): unknown {
 }
 const valueOf = (fields: readonly PieceField[], currency: string) =>
   Object.fromEntries(fields.map((field) => [field.name, sample(field, currency)]));
+
+it('has room for a name in every language of the registry', () => {
+  expect(MAX_LANGUAGES).toBeGreaterThanOrEqual(SUPPORTED_LANGUAGE_CODES.length);
+});
 
 describe('the plan library', () => {
   it('has unique keys, a label and an owner for every piece', () => {

@@ -1192,6 +1192,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/admin/issuers/:id/reactivations/:id/approve',
     'certification/admin/issuers/:id/proposals/:id/reject',
     'certification/admin/issuers/:id/proposals/:id/withdraw',
+    // The registered contacts of an issuer (certification): add one, take one out of use.
+    'certification/admin/issuers/:id/contacts',
+    'certification/admin/issuers/:id/contacts/:id/retire',
     // Answer one issuer request: issuer added or not accepted, under the version read (certification).
     'certification/admin/issuer-requests/:id/answer',
     // Add a photo to a platform product's library (catalog, P1): a base64 photo, so the body cap

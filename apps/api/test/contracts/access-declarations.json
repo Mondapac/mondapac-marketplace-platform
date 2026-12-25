@@ -1184,6 +1184,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "ordering.view-own-savings",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "ordering.view-pickup-addresses",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1240,6 +1245,7 @@
   { "name": "promotions.check-was-price", "rule": "anonymous" },
   { "name": "promotions.claw-back-on-refund", "rule": "system" },
   { "name": "promotions.confirm-redemptions", "rule": "system" },
+  { "name": "promotions.decide-due-referrals", "rule": "system" },
   { "name": "promotions.describe-offer", "rule": "anonymous" },
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },
@@ -1304,6 +1310,11 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "promotions.view-referral-offer", "rule": "anonymous" },
+  {
+    "name": "promotions.view-reward-history",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.view-store-follow-gift", "rule": "anonymous" },
   { "name": "reporting.backfill-delivery-costs", "rule": "system" },
   { "name": "reporting.backfill-discount-uses", "rule": "system" },
@@ -1694,6 +1705,16 @@
   { "name": "wallet.grant-credit", "rule": "system" },
   { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "wallet.own-credit-movements",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "wallet.own-spendable-credit",
     "rule": "own-resources",

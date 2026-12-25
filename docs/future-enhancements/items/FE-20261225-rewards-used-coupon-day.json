@@ -5,7 +5,7 @@
   "desc": "The approved design writes \"Used 18 Dec\" on a used coupon of the Rewards page. The buyer's coupon list (GET promotions/coupons/mine) has no date of use, so the page writes \"Used\" only. Missing: the day of the last confirmed use in that answer, and the text on the page.",
   "src": "Marketing PR 1.5 (the Rewards page), 25 Dec 2026",
   "date": "2026-12-25",
-  "trig": "with the activity list of Rewards (marketing phase 3)",
+  "trig": "with the next change of the coupons on Rewards; the day of each use is on the activity page since marketing PR 3.9",
   "prio": "پایین",
   "status": "موکول"
 }

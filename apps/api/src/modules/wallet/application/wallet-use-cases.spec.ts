@@ -34,6 +34,8 @@ import { AdminCustomerCreditsOf } from './use-cases/admin-customer-credits-of.us
 import { AdminCustomersWithCreditOf } from './use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './use-cases/balance-of.use-case';
 import { HoldOwnCredit } from './use-cases/hold-own-credit.use-case';
+import { OwnCreditMovements } from './use-cases/own-credit-movements.use-case';
+import { OwnPromoCreditSpent } from './use-cases/own-promo-credit-spent.use-case';
 import { OwnSpendableCredit } from './use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
@@ -51,6 +53,8 @@ import { ViewMyHistory } from './use-cases/view-my-history.use-case';
 import { ViewMyWallet } from './use-cases/view-my-wallet.use-case';
 import { ViewWalletSettingsHistory } from './use-cases/view-wallet-settings-history.use-case';
 import { ViewWalletSettings } from './use-cases/view-wallet-settings.use-case';
+import type { OwnCreditReader } from './ports/own-credit.reader';
+import { ownCreditMovements } from './own-credit-flow';
 import type { WalletDependencies } from './wallet-dependencies';
 import { WALLET_STATUS_SUBJECT_KIND } from './wallet-review';
 import { WalletStatusReverter } from './wallet-reverter';
@@ -81,6 +85,19 @@ class RecordingAudit extends InMemoryAuditTrail implements AuditWriter {
   override record(context: CallContext, entry: AuditEntry): Promise<void> {
     if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
     return super.record(context, entry);
+  }
+}
+
+/** What the store would answer, and whom it was asked about. The real reads have a database spec. */
+class FakeOwnCredit implements OwnCreditReader {
+  readonly asked: Id<'Account'>[] = [];
+  movements(_market: unknown, accountId: Id<'Account'>) {
+    this.asked.push(accountId);
+    return Promise.resolve([]);
+  }
+  promoSpent(_market: unknown, accountId: Id<'Account'>) {
+    this.asked.push(accountId);
+    return Promise.resolve(700n);
   }
 }
 
@@ -1739,8 +1756,56 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     });
   });
 
+  describe('what a customer is told of their own credit (marketing 3.9)', () => {
+    const page = { limit: 10, before: null };
+    const year = { from: T0, to: T0.add({ hours: 1 }) };
+
+    it('reads the caller only, in every state but off', async () => {
+      const credit = new FakeOwnCredit();
+      const list = (context: CallContext) =>
+        new OwnCreditMovements(gate, { ...deps, credit }).execute(context, page);
+      const spent = (context: CallContext) =>
+        new OwnPromoCreditSpent(gate, { ...deps, credit }).execute(context, year);
+
+      expect(await list(customerCtx())).toEqual(err({ code: 'wallet.disabled' }));
+      expect(await spent(customerCtx())).toEqual(err({ code: 'wallet.disabled' }));
+      expect(credit.asked).toEqual([]);
+      for (const status of ['active', 'paused', 'frozen'] as const) {
+        await open(status);
+        expect(await list(customerCtx())).toEqual(ok([]));
+        expect(await spent(customerCtx())).toEqual(ok(amount(700n)));
+      }
+      expect(new Set(credit.asked)).toEqual(new Set([CUSTOMER]));
+      for (const other of [adminCtx(), system]) {
+        expect(await list(other)).toMatchObject({ ok: false });
+        expect(await spent(other)).toMatchObject({ ok: false });
+      }
+      const actingAs = {
+        ...customerCtx(),
+        actor: { ...customerCtx().actor, actingAs: { adminAccountId: ADMIN } },
+      } as unknown as CallContext;
+      expect(await ownCreditMovements({ ...deps, credit }, actingAs, page)).toEqual(
+        err({ code: 'access.denied' }),
+      );
+    });
+
+    it('refuses a page out of bounds and a window that ends before it starts', async () => {
+      await open();
+      const all = { ...deps, credit: new FakeOwnCredit() };
+      for (const limit of [0, 101, 1.5]) {
+        expect(
+          await new OwnCreditMovements(gate, all).execute(customerCtx(), { limit, before: null }),
+        ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      }
+      expect(
+        await new OwnPromoCreditSpent(gate, all).execute(customerCtx(), { from: T0, to: T0 }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+  });
+
   it('the facade passes the caller context unchanged to the use cases', async () => {
     await open();
+    const credit = new FakeOwnCredit();
     const facade = new WalletFacadeImplementation(
       new GrantCredit(gate, deps),
       new PlaceHold(gate, deps),
@@ -1756,6 +1821,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new HoldOwnCredit(gate, deps),
       new ReleaseOwnCredit(gate, deps),
       new OwnSpendableCredit(gate, deps),
+      new OwnCreditMovements(gate, { ...deps, credit }),
+      new OwnPromoCreditSpent(gate, { ...deps, credit }),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

@@ -65,6 +65,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // 3.4). The admin's referral routes stay out.
     'promotions/referral/me',
     'promotions/referral/invite',
+    // What the buyer saved this year, and their history of rewards (marketing plan PR 3.9).
+    'orders/savings',
+    'promotions/rewards/history',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.
@@ -325,7 +328,7 @@ export function assistantQuery(url: string): string {
 const CURSOR_SHAPE = /^[A-Za-z0-9._~=-]{1,300}$/;
 const LIMIT_SHAPE = /^[0-9]{1,3}$/;
 
-/** My stores' query: `cursor` and `limit`, each only when well shaped, and nothing else. */
+/** The query of a buyer's own paged list: `cursor` and `limit`, each only when well shaped, and nothing else. */
 export function myStoresQuery(url: string): string {
   let params: URLSearchParams;
   try {
@@ -845,7 +848,9 @@ export async function relaySession(
     const query =
       target === 'assistant/storefront'
         ? assistantQuery(request.url)
-        : target === 'customers/me/followed-stores' || target === 'assistant/conversations'
+        : target === 'customers/me/followed-stores' ||
+            target === 'assistant/conversations' ||
+            target === 'promotions/rewards/history'
           ? myStoresQuery(request.url)
           : target === 'notifications/me/notices'
             ? noticesQuery(request.url)
