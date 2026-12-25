@@ -18,6 +18,7 @@ import * as SETTINGS_STEP_UP from '../../src/modules/settings/contracts/step-up'
 import { SHIPPING_STEP_UP_ACTIONS } from '../../src/modules/shipping/contracts/step-up';
 import { SYSTEM_REQUESTS_STEP_UP_ACTIONS } from '../../src/modules/system-requests/contracts/step-up';
 import { WALLET_STEP_UP_ACTIONS } from '../../src/modules/wallet/contracts/step-up';
+import type { StepUpActionDeclaration } from '../../src/platform/authz';
 
 // Every step-up action is either guarded by `@RequiresStepUp` on a route, or listed here with the
 // use case that spends a code in the request itself. A typo in a decorator key would otherwise
@@ -70,7 +71,7 @@ function controllerFiles(dir: string): string[] {
 }
 
 describe('step-up enforcement contract', () => {
-  const registered = [
+  const actions: readonly StepUpActionDeclaration[] = [
     ...ASSISTANT_STEP_UP.ASSISTANT_STEP_UP_ACTIONS,
     ...BLOG_STEP_UP_ACTIONS,
     ...CATALOG_STEP_UP_ACTIONS,
@@ -89,7 +90,8 @@ describe('step-up enforcement contract', () => {
     ...SHIPPING_STEP_UP_ACTIONS,
     ...SYSTEM_REQUESTS_STEP_UP_ACTIONS,
     ...WALLET_STEP_UP_ACTIONS,
-  ].map((action) => action.key);
+  ];
+  const registered = actions.map((action) => action.key);
   const used = new Set(
     controllerFiles(sourceRoot).flatMap((file) =>
       [
@@ -106,6 +108,12 @@ describe('step-up enforcement contract', () => {
 
   it('every decorator key is a registered action', () => {
     expect([...used].filter((key) => !registered.includes(key))).toEqual([]);
+  });
+
+  // The guard knows no subject and answers 503 for such an action: its use case spends the proof.
+  it('no action that binds a subject is behind the route decorator', () => {
+    const bound = actions.filter((action) => action.subjectBound).map((action) => action.key);
+    expect(bound.filter((key) => used.has(key))).toEqual([]);
   });
 
   it('every registered action is guarded by a route or listed as enforced in its flow', () => {

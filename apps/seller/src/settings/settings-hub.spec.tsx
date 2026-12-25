@@ -31,7 +31,7 @@ const OWNER = [
   'identity.team-member.view',
   'identity.team-member.invite',
   'customers.seller-invite-link.manage',
-  'promotions.promotion.manage',
+  'promotions.own-promotion.manage',
 ];
 
 describe('SettingsHub', () => {

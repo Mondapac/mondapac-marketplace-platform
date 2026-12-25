@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** One action's two-step rule in the shop. */
 export class StepUpPolicyItemView {
@@ -60,6 +60,16 @@ export class StepUpVerifyRequest {
 
   @ApiProperty({ description: 'A current code from the app, or a recovery code.' })
   code!: string;
+}
+
+export class AdminStepUpVerifyRequest extends StepUpVerifyRequest {
+  @ApiPropertyOptional({
+    pattern: '^[a-z0-9][a-z0-9._:-]{0,127}$',
+    description:
+      'The one subject the code is for, for example `<record id>:<version>`. Required for an ' +
+      'action that binds a subject, refused for any other action.',
+  })
+  subject?: string;
 }
 
 export class StepUpVerified {

@@ -528,8 +528,8 @@ export interface OrderRepository {
    */
   countLedgerFailure(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<number>;
 
-  /** Marks the seller order as written into the ledger (once; a second call changes nothing). */
-  markLedgerRecorded(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<void>;
+  /** Marks the seller order as written into the ledger; false when it was marked before. */
+  markLedgerRecorded(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<boolean>;
 
   /**
    * An admin's cancellation (BUG-017): stamps every seller order of the order that is still

@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import type { SellerOrderView } from '../orders/types.ts';
+import type { OwnHealth } from '../performance/types.ts';
 import type { SellerSession } from '../server/session.ts';
 import { SellerDashboard } from './dashboard.tsx';
 import type { WorkQueueAnswer } from '../work-queue/queues.ts';
@@ -23,15 +23,15 @@ import { startSellerDashboard } from './load.ts';
 /** Every read of the dashboard, awaited. */
 async function loadSellerDashboard(session: SellerSession): Promise<SellerDashboardData> {
   const sources = startSellerDashboard(session);
-  const [tasks, orders, payout, sourcesView, lowStock, certificates] = await Promise.all([
+  const [tasks, payout, sourcesView, lowStock, certificates, health] = await Promise.all([
     sources.tasks,
-    sources.orders,
     sources.payout,
     sources.sources,
     sources.lowStock,
     sources.certificates,
+    sources.health,
   ]);
-  return { tasks, orders, payout, sources: sourcesView, lowStock, certificates };
+  return { tasks, payout, sources: sourcesView, lowStock, certificates, health };
 }
 
 const wrap = (node: React.ReactNode, locale = 'en-AU') => (
@@ -41,36 +41,6 @@ const wrap = (node: React.ReactNode, locale = 'en-AU') => (
 );
 const ok = <T,>(value: T): Widget<T> => ({ kind: 'ok', value });
 const ID = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const money = (amount: string) => ({ amount, currency: 'AUD' });
-
-const order = (n: number, fulfilment: SellerOrderView['fulfilment']): SellerOrderView => ({
-  sellerOrderId: ID(n),
-  reference: `MP-7K3D-9Q${String(n).padStart(2, '0')}-1`,
-  orderId: ID(500 + n),
-  paidAt: '2026-10-14T01:00:00.000Z',
-  subtotal: money('4000'),
-  shipping: money('590'),
-  discount: money('0'),
-  shippingDiscount: money('0'),
-  total: money('4590'),
-  fulfilment,
-  carrier: null,
-  trackingRef: null,
-  shippedAt: null,
-  deliveredAt: null,
-  deliveryMethod: 'instant',
-  deliveryWindowStart: null,
-  deliveryWindowEnd: null,
-  readyAt: null,
-  acceptedAt: '2026-05-01T09:00:00.000Z',
-  acceptBy: null,
-  stage: 'preparing',
-  cancelKind: null,
-  rejectReason: null,
-  cancelledAt: null,
-  deliveryAttention: null,
-  lines: [],
-});
 const NOW = '2026-11-22T03:00:00.000Z';
 const hoursAgo = (h: number) => new Date(Date.parse(NOW) - h * 3_600_000).toISOString();
 const tasks: WorkQueueAnswer = {
@@ -154,10 +124,6 @@ const tasks: WorkQueueAnswer = {
 };
 const full: SellerDashboardData = {
   tasks: ok(tasks),
-  orders: ok({
-    sellerOrders: [order(1, 'to-ship'), order(2, 'to-ship'), order(3, 'shipped')],
-    nextCursor: null,
-  }),
   payout: ok({
     status: 'enabled',
     ready: true,
@@ -210,14 +176,15 @@ const full: SellerDashboardData = {
     nextCursor: null,
   }),
   certificates: null,
+  health: null,
 };
 const none: SellerDashboardData = {
   tasks: null,
-  orders: null,
   payout: null,
   sources: null,
   lowStock: null,
   certificates: null,
+  health: null,
 };
 const KEYS = [
   'ordering.seller-order.view',
@@ -337,7 +304,7 @@ describe('seller dashboard', () => {
     expect(card.getByText('1 task is all clear')).toBeTruthy();
   });
 
-  it('says all clear when every task is empty', () => {
+  it('is one short row when every task is empty', () => {
     const answer: WorkQueueAnswer = {
       panel: 'seller',
       generatedAt: NOW,
@@ -357,7 +324,9 @@ describe('seller dashboard', () => {
       ),
     );
     const card = within(screen.getByRole('region', { name: "Today's tasks" }));
-    expect(card.getByText('All clear: nothing needs you right now.')).toBeTruthy();
+    expect(card.getByText('Nothing to do right now')).toBeTruthy();
+    expect(card.queryByText('Most urgent')).toBeNull();
+    expect(card.queryByText('0 items · all clear')).toBeNull();
   });
 
   it('counts from the clock when the answer has no readable time', () => {
@@ -379,17 +348,6 @@ describe('seller dashboard', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('links recent orders to their pages', () => {
-    render(
-      wrap(
-        <SellerDashboard today="2026-11-23" title="Dashboard" data={full} permissionKeys={KEYS} />,
-      ),
-    );
-    expect(
-      screen.getByRole('link', { name: ID(1).slice(-8).toUpperCase() }).getAttribute('href'),
-    ).toBe(`/orders/${ID(1)}`);
   });
 
   it('warns about an unready payout account and a missing stock location', () => {
@@ -434,7 +392,7 @@ describe('seller dashboard', () => {
   });
 
   it('fails one widget in place and renders the rest', () => {
-    const partly: SellerDashboardData = { ...full, orders: { kind: 'error' } };
+    const partly: SellerDashboardData = { ...full, tasks: { kind: 'error' } };
     render(
       wrap(
         <SellerDashboard
@@ -445,24 +403,9 @@ describe('seller dashboard', () => {
         />,
       ),
     );
-    const orders = within(screen.getByRole('region', { name: 'Recent orders' }));
-    expect(orders.getByText(/This could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole('region', { name: "Today's tasks" })).toBeTruthy();
+    const failed = within(screen.getByRole('region', { name: "Today's tasks" }));
+    expect(failed.getByText(/This could not be loaded/)).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Stock watch' })).toBeTruthy();
-  });
-
-  it('says a list is empty instead of showing an empty table', () => {
-    const empty: SellerDashboardData = {
-      ...none,
-      orders: ok({ sellerOrders: [], nextCursor: null }),
-    };
-    render(
-      wrap(
-        <SellerDashboard today="2026-11-23" title="Dashboard" data={empty} permissionKeys={[]} />,
-      ),
-    );
-    expect(screen.getByText('No paid orders yet.')).toBeTruthy();
-    expect(screen.queryAllByRole('table')).toHaveLength(0);
   });
 
   it('lists low and out-of-stock items, each linking to its stock page', () => {
@@ -522,17 +465,6 @@ describe('seller dashboard', () => {
     );
     const card = within(screen.getByRole('region', { name: 'Stock watch' }));
     expect(card.queryByRole('link', { name: 'View all' })).toBeNull();
-  });
-
-  it('shows an order to ship as a routine status, not an attention (amber) one', () => {
-    render(
-      wrap(
-        <SellerDashboard today="2026-11-23" title="Dashboard" data={full} permissionKeys={KEYS} />,
-      ),
-    );
-    const orders = within(screen.getByRole('region', { name: 'Recent orders' }));
-    const badge = orders.getAllByText('To ship')[0]!;
-    expect(badge.className).not.toMatch(/attention/);
   });
 
   it('formats units in the Market locale', () => {
@@ -627,7 +559,7 @@ describe('seller dashboard', () => {
     );
     const card = within(screen.getByRole('region', { name: 'Stock watch' }));
     expect(card.getByText(/This could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Recent orders' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: "Today's tasks" })).toBeTruthy();
   });
 
   it('hides the low-stock card when the session lacks the key or the API refuses', () => {
@@ -643,37 +575,103 @@ describe('seller dashboard', () => {
     );
     expect(screen.queryByRole('region', { name: 'Stock watch' })).toBeNull();
   });
+});
 
-  it('shows a staff member only the widgets and actions their keys allow', () => {
-    const staff: SellerDashboardData = { ...none, orders: full.orders };
-    render(
-      wrap(
-        <SellerDashboard
-          today="2026-11-23"
-          title="Dashboard"
-          data={staff}
-          permissionKeys={['ordering.seller-order.view', 'inventory.stock.view']}
-        />,
-      ),
-    );
-    expect(screen.getByRole('region', { name: 'Recent orders' })).toBeTruthy();
-    const actions = within(screen.getByRole('region', { name: 'Quick actions' }));
-    expect(actions.getAllByRole('link').map((a) => a.textContent)).toEqual(['Stock locations']);
+const health = (
+  band: 'healthy' | 'at-risk' | 'unhealthy' | null,
+  kind: 'scored' | 'new' | 'no-data' = 'scored',
+): Widget<OwnHealth> =>
+  ok({
+    current: {
+      day: '2026-11-22',
+      kind,
+      band,
+      score: band === null ? null : 40,
+      lowestMetric: 'late-ready',
+      formulaVersion: '1',
+      computedAt: NOW,
+      orders: 40,
+      metrics: [],
+    },
+    trend: [],
+    refresh: { pending: false, retryAfterSeconds: 0 },
+  });
+const show = (data: Partial<SellerDashboardData>, permissionKeys: string[] = []) =>
+  render(
+    wrap(
+      <SellerDashboard
+        today="2026-11-23"
+        title="Dashboard"
+        data={{ ...none, ...data }}
+        permissionKeys={permissionKeys}
+      />,
+    ),
+  );
+
+describe('the slim dashboard', () => {
+  it('has no recent orders, quick actions or store health card', () => {
+    show({ ...full, health: health('healthy') }, KEYS);
+    for (const name of ['Recent orders', 'Quick actions', 'Store health']) {
+      expect(screen.queryByRole('region', { name })).toBeNull();
+    }
   });
 
-  it('needs both keys of the page a quick action opens', () => {
+  it.each([
+    ['at-risk', 'Your store health is at risk'],
+    ['unhealthy', 'Your store health needs attention'],
+  ] as const)('warns about a store that is %s, also without the orders key', (band, title) => {
+    show({ health: health(band) }, ['catalog.own-product.view']);
+    const notice = within(screen.getByTestId('health-notice'));
+    expect(notice.getByText(title)).toBeTruthy();
+    expect(notice.getByRole('link', { name: 'Open Performance' }).getAttribute('href')).toBe(
+      '/performance',
+    );
+  });
+
+  it.each([
+    ['a healthy store', health('healthy')],
+    ['a new store', health(null, 'new')],
+    ['too little data', health(null, 'no-data')],
+    ['a band without a score', health('at-risk', 'no-data')],
+    [
+      'no measure yet',
+      ok({ current: null, trend: [], refresh: { pending: false, retryAfterSeconds: 0 } }),
+    ],
+    ['a failed read', { kind: 'error' as const }],
+    ['a refused read', null],
+  ])('says nothing about health for %s', (_, widget) => {
+    show({ health: widget });
+    expect(screen.queryByTestId('health-notice')).toBeNull();
+  });
+
+  it('shows the health notice while the other notices still load', () => {
     render(
       wrap(
         <SellerDashboard
           today="2026-11-23"
           title="Dashboard"
-          data={none}
-          permissionKeys={['identity.team-member.invite']}
+          data={{ ...none, payout: new Promise<never>(() => undefined), health: health('at-risk') }}
+          permissionKeys={[]}
         />,
       ),
     );
-    expect(screen.queryByRole('link', { name: 'Invite a team member' })).toBeNull();
-    expect(screen.getByText('Nothing to show here yet')).toBeTruthy();
+    expect(screen.getByTestId('health-notice')).toBeTruthy();
+  });
+
+  it.each([
+    [['catalog.own-product.view'], 'Products', '/products'],
+    [['reviews.seller.view'], 'Reviews', '/reviews'],
+    [['identity.team-member.view'], 'Settings', '/settings'],
+    [[], 'Performance', '/performance'],
+  ])('leads a member with %j and no card to their own section', (keys, section, href) => {
+    show({}, keys);
+    expect(screen.getByRole('heading', { name: 'Your role has no figures here' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: `Go to ${section}` }).getAttribute('href')).toBe(href);
+  });
+
+  it('does not say so to a member who has a card', () => {
+    show({ lowStock: full.lowStock }, ['inventory.stock.view']);
+    expect(screen.queryByText('Your role has no figures here')).toBeNull();
   });
 });
 
@@ -692,7 +690,7 @@ const session = (permissionKeys: string[]): SellerSession => ({
 });
 
 describe('seller dashboard while it streams', () => {
-  it('says there is nothing to show when every read is refused after the skeletons', async () => {
+  it('says the role has no figures when every read is refused after the skeletons', async () => {
     await act(async () => {
       render(
         wrap(
@@ -700,20 +698,16 @@ describe('seller dashboard while it streams', () => {
             today="2026-11-23"
             title="Dashboard"
             data={{
-              tasks: null,
-              orders: Promise.resolve(null),
-              payout: null,
-              sources: null,
-              lowStock: null,
-              certificates: null,
+              ...none,
+              lowStock: Promise.resolve(null),
             }}
-            permissionKeys={['ordering.seller-order.view']}
+            permissionKeys={['inventory.stock.view']}
           />,
         ),
       );
       await Promise.resolve();
     });
-    expect(await screen.findByText('Nothing to show here yet')).toBeTruthy();
+    expect(await screen.findByText('Your role has no figures here')).toBeTruthy();
     expect(document.querySelector('[data-skeleton]')).toBeNull();
   });
 });
@@ -741,10 +735,12 @@ describe('startSellerDashboard', () => {
     mocks.redirect.mockClear();
   });
 
-  it('asks for nothing the session has no key for', async () => {
-    const data = await loadSellerDashboard(session([]));
-    expect(mocks.get).not.toHaveBeenCalled();
-    expect(Object.values(data).every((widget) => widget === null)).toBe(true);
+  it('asks only for the own health, which needs no key, without a key', async () => {
+    mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
+    const { health, ...rest } = await loadSellerDashboard(session([]));
+    expect(mocks.get.mock.calls).toEqual([['sellers/own-health']]);
+    expect(health?.kind).toBe('ok');
+    expect(Object.values(rest).every((widget) => widget === null)).toBe(true);
   });
 
   it('reads each widget once, in one parallel round, with no per-row calls', async () => {
@@ -754,8 +750,8 @@ describe('startSellerDashboard', () => {
       'dashboard/seller/tasks',
       'inventory/seller/low-stock?limit=50',
       'inventory/seller/sources',
-      'ordering/seller/orders?limit=5',
       'payments/seller/payout-account',
+      'sellers/own-health',
     ]);
   });
 
@@ -777,7 +773,7 @@ describe('startSellerDashboard', () => {
     );
     const only = await loadSellerDashboard(session(['identity.team-member.view']));
     expect(only.tasks).toBeNull();
-    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.get).not.toHaveBeenCalledWith('dashboard/seller/tasks');
     const unknown = await loadSellerDashboard(session(['reviews.seller.view']));
     expect(mocks.get).toHaveBeenCalledWith('dashboard/seller/tasks');
     expect(unknown.tasks).toBeNull();
@@ -806,11 +802,11 @@ describe('startSellerDashboard', () => {
   it('keeps going when one read fails', async () => {
     mocks.get.mockImplementation((path: string) =>
       Promise.resolve(
-        path.startsWith('ordering') ? { kind: 'unavailable' } : { kind: 'ok', body: {} },
+        path.startsWith('dashboard') ? { kind: 'unavailable' } : { kind: 'ok', body: {} },
       ),
     );
     const data = await loadSellerDashboard(session(KEYS));
-    expect(data.orders).toEqual({ kind: 'error' });
+    expect(data.tasks).toEqual({ kind: 'error' });
     expect(data.lowStock?.kind).toBe('ok');
   });
 
@@ -824,7 +820,7 @@ describe('startSellerDashboard', () => {
     );
     const data = await loadSellerDashboard(session(KEYS));
     expect(data.lowStock).toBeNull();
-    expect(data.orders?.kind).toBe('ok');
+    expect(data.sources?.kind).toBe('ok');
   });
 
   it('sends a rejected session to the session-ended page', async () => {

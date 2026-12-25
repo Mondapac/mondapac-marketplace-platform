@@ -12,6 +12,7 @@ import {
   type StepUpRepository,
 } from '../../src/modules/identity/application/ports/step-up.repository';
 import { openSession } from '../../src/modules/identity/domain/session';
+import { STEP_UP_SUBJECT } from '../../src/modules/identity/domain/step-up';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKETS } from '../support/test-config';
@@ -156,6 +157,46 @@ describe.each(TEST_MARKETS)('the step-up rules in market %s (database)', (code) 
     ]);
     expect((await count()).rows[0]!.n).toBe('0');
   });
+
+  it('keeps the subject of a proof: only that subject takes it, once, and a new code replaces it', async () => {
+    const session = await sessionOf(await seller());
+    const a = 'wallet.settings.change';
+    const take = (subject?: string) => inUnit(() => repo.takeProof(market, session, a, subject));
+    const record = (subject?: string) =>
+      inUnit(() => repo.recordProof(market, session, a, T0, subject));
+
+    await record('type-1:2');
+    // Neither a read nor a take without a subject sees it, nor one of another subject or version.
+    expect(await inUnit(() => repo.proofOf(market, session, a))).toBeNull();
+    expect(await take()).toBeNull();
+    expect(await take('type-2:2')).toBeNull();
+    expect(await take('type-1:3')).toBeNull();
+    const both = await Promise.all([take('type-1:2'), take('type-1:2')]);
+    expect(both.filter((at) => at !== null).map(String)).toEqual([T0.toString()]);
+
+    // One proof per session and action: the last code decides what it covers.
+    await record('type-1:2');
+    await record('type-2:1');
+    expect(await take('type-1:2')).toBeNull();
+    await record();
+    expect(await take('type-2:1')).toBeNull();
+    expect(await take()).not.toBeNull();
+  });
+
+  it.each([[''], ['Upper'], ['two words'], ['a@b.example'], ['line\n'], ['x'.repeat(129)]])(
+    'refuses the malformed subject %j',
+    async (subject) => {
+      const session = await sessionOf(await seller());
+      await expect(
+        sql.query(
+          `INSERT INTO identity.step_up_proofs (market_id, tenant_id, session_id, action_key,
+           subject, verified_at) VALUES ($1, 'default', $2, 'wallet.settings.change', $3, $4)`,
+          [code, session, subject, CREATED],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      expect(STEP_UP_SUBJECT.test(subject)).toBe(false);
+    },
+  );
 
   it('refuses a malformed action key, a bad version and a proof for an unknown session', async () => {
     const sellerId = await seller();

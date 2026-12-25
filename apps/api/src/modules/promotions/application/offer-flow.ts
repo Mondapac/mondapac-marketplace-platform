@@ -10,6 +10,7 @@ import type {
 } from '../contracts/promotions.facade';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import { budgetUsedUp } from '../domain/display-status';
+import { hasGoodsTarget } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import type { UsageRecord } from './ports/promotion.repository';
@@ -161,11 +162,9 @@ function publicOfferOf(
     returningMinDays: audience.days,
     oncePerCustomer: record.maxUsesPerCustomer === 1,
     limitedAreas: record.zones.length > 0,
-    // Aimed at chosen products or sellers, or a campaign sellers opt in to: not store-wide.
+    // Aimed at chosen goods or sellers, or a campaign sellers opt in to: not store-wide.
     limitedItems:
-      record.productIds.length > 0 ||
-      record.sellerIds.length > 0 ||
-      record.type === 'CO_FUNDED_CAMPAIGN',
+      hasGoodsTarget(record) || record.sellerIds.length > 0 || record.type === 'CO_FUNDED_CAMPAIGN',
     timeZone: settings.timeZone,
     live,
   };
