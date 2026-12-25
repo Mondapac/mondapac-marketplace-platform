@@ -297,6 +297,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     minSpendMinor: null,
     maxTotalUses: null,
     maxUsesPerCustomer: null,
+    hours: null,
     productIds: [],
     categoryIds: [],
     brandIds: [],
@@ -729,6 +730,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       groupPriceMinor: '1000',
       maxRepeatsPerOrder: 2,
       bundleItems: [{ productId: id<'Product'>(0x1001), quantity: 1 }],
+      hours: { weekdays: [2], from: '18:00', until: '21:00' },
     };
     next = ok(PROMOTION_VIEW);
     const admin1 = admin();
@@ -786,6 +788,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       maxRepeatsPerOrder: 4,
       displayStatus: 'SCHEDULED',
       seller: { id: SELLER, storeName: 'Shop one' },
+      hours: {
+        weekdays: [2, 5],
+        fromMinute: 1080,
+        untilMinute: 1440,
+        timeZone: 'Australia/Brisbane',
+      },
     });
     const read = await call('admin', 'get', `/promotions/admin/promotions/${PROMOTION}`, admin());
     expect(read.body).toMatchObject({
@@ -798,6 +806,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       getQty: 1,
       groupQty: 3,
       maxRepeatsPerOrder: 4,
+      hours: { weekdays: [2, 5], from: '18:00', until: '00:00', timeZone: 'Australia/Brisbane' },
     });
   });
 
@@ -1693,6 +1702,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       approvalAboveBps: 5000,
       newSeller: true,
       newSellerDays: 30,
+      hoursTimeZone: 'Australia/Brisbane',
       activeCount: 2,
       maxActive: 50,
     };
@@ -1756,6 +1766,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       testMode: false,
       reward: { kind: 'PERCENT', bps: 1000 },
       platformShareBps: 5000,
+      hours: null,
       sellerPaysBps: 500,
       platformPaysBps: 500,
       minSpendMinor: null,

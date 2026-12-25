@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge } from '@mondapac/ui';
+import { Badge, weeklyHoursText } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
@@ -59,6 +59,7 @@ export function useCampaignWords(campaign: SellerCampaign, timeZone: string | nu
       campaign.endsAt === null
         ? t('terms.no-end')
         : formatInstant(campaign.endsAt, locale, timeZone),
+    hours: campaign.hours === null ? null : weeklyHoursText(campaign.hours, locale),
     instant: (iso: string) => formatInstant(iso, locale, timeZone),
   };
 }

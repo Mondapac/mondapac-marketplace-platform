@@ -21,6 +21,7 @@ const campaign = (patch: Partial<SellerCampaign> = {}): SellerCampaign => ({
   name: 'Ramadan offers',
   startsAt: '2027-02-01T00:00:00Z',
   endsAt: '2027-03-01T00:00:00Z',
+  hours: null,
   started: false,
   testMode: false,
   reward: { kind: 'PERCENT', bps: 1500, amountMinor: null },
@@ -258,6 +259,19 @@ describe('the terms', () => {
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
     expect(screen.queryByText('Your products in this campaign')).toBeNull();
+  });
+
+  it('says on which days and hours the discount runs, also before a join', () => {
+    page(
+      campaign({
+        hours: { weekdays: [2], from: null, until: null, timeZone: 'Australia/Brisbane' },
+      }),
+    );
+    expect(screen.getByText('Tue, all day (Australia/Brisbane time)')).toBeTruthy();
+    fireEvent.click(button('Join campaign…'));
+    expect(
+      screen.getByText(/only at these times: Tue, all day \(Australia\/Brisbane time\)\./),
+    ).toBeTruthy();
   });
 
   it('says when it is a test and when the store sells none of the products', () => {

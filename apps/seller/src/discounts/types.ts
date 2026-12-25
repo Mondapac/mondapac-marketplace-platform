@@ -1,3 +1,5 @@
+import type { WeeklyHours } from '@mondapac/ui';
+
 // What the panel reads of the seller's own promotions (apps/api promotions, marketing plan PR 0.6):
 // the super list, its counts, one discount and what its form asks. Amounts are digit strings of
 // minor units with the promotion's own currency; instants are ISO strings.
@@ -106,6 +108,8 @@ export interface DiscountTerms {
   readonly budgetMinor: string | null;
   readonly maxTotalUses: number | null;
   readonly maxUsesPerCustomer: number | null;
+  /** The hours and weekdays it runs in, on the owner's clock; null for all the time. */
+  readonly hours: WeeklyHours | null;
   readonly combinable: boolean;
   /** Empty is any product of the shop. */
   readonly productIds: readonly string[];
@@ -147,6 +151,9 @@ export interface DiscountDetail extends DiscountTerms {
 export interface FormOptions {
   readonly currency: string;
   readonly timeZone: string;
+  /** The clock a save puts hours and weekdays on: the store's own, else the Market's;
+   * null when it cannot be read now. */
+  readonly hoursTimeZone: string | null;
   readonly sellerMaxDiscountBps: number;
   /** A percent discount above this waits for approval. */
   readonly approvalAboveBps: number;

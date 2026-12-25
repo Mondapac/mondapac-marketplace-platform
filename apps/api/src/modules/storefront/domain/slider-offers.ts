@@ -13,6 +13,8 @@ export type SiteOfferHold =
   | 'promotions-off'
   | 'first-order-off'
   | 'tax-ruling'
+  /** Outside the hours or weekdays it runs in; it comes back by itself. */
+  | 'outside-hours'
   /** A test promotion; only in a read that asks for test ones (the popups), else `missing`. */
   | 'test-mode';
 

@@ -330,6 +330,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -556,6 +557,7 @@ describe('the rule in plain words', () => {
     t: (key, values) => (values === undefined ? key : `${key}${JSON.stringify(values)}`),
     money: (minor) => `m${minor}`,
     percent: (bps) => `${bps / 100}%`,
+    hours: (hours) => `${hours.weekdays.join('')} ${hours.timeZone}`,
   };
   const said = (patch: Partial<PromotionDetail>) => ruleSentences(detail(patch), words).join('|');
 
@@ -597,6 +599,14 @@ describe('the rule in plain words', () => {
       'combines',
       'who-pays',
     ]);
+    expect(
+      ruleRows(
+        detail({
+          hours: { weekdays: [2, 5], from: null, until: null, timeZone: 'Australia/Brisbane' },
+        }),
+        words,
+      )[0],
+    ).toEqual({ key: 'hours', value: '25 Australia/Brisbane' });
     expect(keys({ minSpendMinor: null, capMinor: null, seller: SELLER })).not.toEqual(
       expect.arrayContaining(['min-spend', 'cap', 'sellers']),
     );

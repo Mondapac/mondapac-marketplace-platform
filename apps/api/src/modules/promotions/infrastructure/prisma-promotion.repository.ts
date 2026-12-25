@@ -17,6 +17,7 @@ import {
 import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
 import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import { CREDIT_TYPES } from '../domain/promotion';
+import { isOpenAt, WEEKDAYS, type PromotionHours } from '../domain/promotion-hours';
 import type {
   CreatableType,
   Funding,
@@ -69,6 +70,10 @@ interface Row {
   readonly segmentMinDays: number | null;
   readonly segmentGroupId: string | null;
   readonly refereeRewardMinor: bigint | null;
+  readonly hoursWeekdays: number | null;
+  readonly hoursFromMinute: number | null;
+  readonly hoursUntilMinute: number | null;
+  readonly hoursTimeZone: string | null;
   readonly targets: readonly { readonly kind: string; readonly value: string }[];
   readonly tiers: readonly {
     readonly thresholdMinor: bigint;
@@ -81,6 +86,23 @@ interface Row {
 
 /** Every read loads a promotion with its targets, tiers and bundle items. */
 const WITH_CHILDREN = { targets: true, tiers: true, bundleItems: true } as const;
+
+/** Weekdays as bits: Monday 1, Tuesday 2, to Sunday 64. */
+const dayBits = (weekdays: readonly number[]): number =>
+  weekdays.reduce((bits, day) => bits | (1 << (day - 1)), 0);
+
+/** The hours of a row: its four columns are all set or all null (CHECK). */
+function hoursOfRow(row: Row): PromotionHours | null {
+  const { hoursWeekdays: bits, hoursFromMinute, hoursUntilMinute, hoursTimeZone } = row;
+  if (bits === null || hoursFromMinute === null) return null;
+  if (hoursUntilMinute === null || hoursTimeZone === null) return null;
+  return {
+    weekdays: WEEKDAYS.filter((day) => (bits & (1 << (day - 1))) !== 0),
+    fromMinute: hoursFromMinute,
+    untilMinute: hoursUntilMinute,
+    timeZone: hoursTimeZone,
+  };
+}
 
 function toRecord(row: Row): PromotionRecord {
   const targets = (kind: string) =>
@@ -145,6 +167,7 @@ function toRecord(row: Row): PromotionRecord {
     segmentMinDays: row.segmentMinDays,
     segmentGroupId: row.segmentGroupId,
     refereeRewardMinor: row.refereeRewardMinor,
+    hours: hoursOfRow(row),
     createdByAccountId: row.createdByAccountId as Id<'Account'>,
     createdAt: fromDate(row.createdAt),
     updatedAt: fromDate(row.updatedAt),
@@ -182,6 +205,10 @@ const editable = (record: PromotionRecord) => ({
   segmentMinDays: record.segmentMinDays,
   segmentGroupId: record.segmentGroupId,
   refereeRewardMinor: record.refereeRewardMinor,
+  hoursWeekdays: record.hours === null ? null : dayBits(record.hours.weekdays),
+  hoursFromMinute: record.hours?.fromMinute ?? null,
+  hoursUntilMinute: record.hours?.untilMinute ?? null,
+  hoursTimeZone: record.hours?.timeZone ?? null,
   updatedAt: toDate(record.updatedAt),
 });
 
@@ -611,7 +638,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
       include: WITH_CHILDREN,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toRecord);
+    return rows.map(toRecord).filter((record) => isOpenAt(record.hours, now));
   }
 
   async listSaleRuns(
@@ -683,7 +710,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
       include: WITH_CHILDREN,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toRecord);
+    return rows.map(toRecord).filter((record) => isOpenAt(record.hours, now));
   }
 
   async listOpenCampaigns(

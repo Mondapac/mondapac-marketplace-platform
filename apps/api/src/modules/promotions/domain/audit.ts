@@ -54,6 +54,11 @@ const terms = {
   hasCode: auditField.boolean(),
   startsAt: auditField.instant(),
   endsAt: auditField.optional(auditField.instant()),
+  /** The hours it runs in, on the clock of its owner: weekdays (ISO; none is no limit)... */
+  hoursWeekdays: auditField.listOf(auditField.integer(), 7),
+  /** ...and minutes after midnight. */
+  hoursFromMinute: auditField.optional(auditField.integer()),
+  hoursUntilMinute: auditField.optional(auditField.integer()),
   testMode: auditField.boolean(),
   specialCampaign: auditField.boolean(),
   rewardKind: auditField.enumOf(codesOf(REWARD_KINDS)),
