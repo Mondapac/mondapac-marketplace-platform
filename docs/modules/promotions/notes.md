@@ -1043,7 +1043,7 @@ the comparisons as they are, and pays, holds or refuses.
   returned cannot be released (`ORDER_ON_HOLD`).
 - Known limit: another order of the friend that is delivered while the first one waits is not looked at again when
   the first is returned (FE-20261225-referral-second-order-during-wait).
-- Migration `20261225181000_promotions_referral_waiting`; its `down` puts waiting referrals back to `PENDING`, or
+- Migration `20261225178056_promotions_referral_waiting`; its `down` puts waiting referrals back to `PENDING`, or
   `EXPIRED` past their window. Deploy the API and the worker together, then the panel; the older worker leaves a
   waiting referral alone.
 

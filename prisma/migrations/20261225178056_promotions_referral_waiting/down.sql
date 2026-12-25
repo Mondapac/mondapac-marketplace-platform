@@ -1,4 +1,4 @@
--- Reverses 20261225181000_promotions_referral_waiting. A referral that waits for the return period
+-- Reverses 20261225178056_promotions_referral_waiting. A referral that waits for the return period
 -- goes back to PENDING, or EXPIRED when its window has ended: the version before this one decides at
 -- a delivery and that one has passed, so its reward has to be given by hand. The orders of refused
 -- referrals that were never held are lost.
