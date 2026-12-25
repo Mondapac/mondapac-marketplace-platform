@@ -11,6 +11,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 - `loyalty.point_entries` is the ledger, append-only. Kinds: PENDING, FINAL, REVERSAL, SPEND, EXPIRY,
   CORRECTION. The pair (kind, source, step) is unique per Market, so the same fact is never written
   twice. Every row of a purchase carries the version of the rates, the buyer's plan and the rate.
+- What the next parts must change here: the CHECK on the source of SPEND and CORRECTION names the
+  account and the entry's own number, which does not stop a repeat. PR 6.3 (spending) gives SPEND its
+  own source, so that one reward takes points once; 6.5 and 6.7 do the same for their kinds.
 - `loyalty.accounts` is a buyer's balance: `pending` (can still be sent back) and `available`
   (usable). The row is the lock of every write: `PointsRepository.lockAccount` first, always. Only a
   REVERSAL takes `available` below zero; later points fill it, the buyer never owes money.
@@ -21,7 +24,7 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 - `loyalty.program_versions` holds the published rates. A rate is hundredths of a point per major
   unit; rates are by plan ID, because a plan's key is unique only inside its program. In force: the
   latest `effective_from` not after the moment the order was placed, of two the higher version. Never
-  back in time (CHECK). No version is published by a migration; PR 6.2 adds the page for it.
+  before `published_at` (CHECK); PR 6.2 takes both times from the Clock, never from a request. No version is published by a migration; PR 6.2 adds the page for it.
 - The database holds the sums at commit (deferred triggers): an entry goes on from the one before it,
   the account equals its last entry, a part equals its own entries. No row is deleted by anyone, and
   versions, decisions and entries never change.

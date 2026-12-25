@@ -402,6 +402,28 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       );
       expect(await together(set('check_at = NULL'))).toBe(CHECK);
       expect(await together(set('given = 1'))).toBe(DENIED);
+      // While a part waits, a refund comes out of its pending points, never out of the usable ones.
+      const { accountId, orderId } = order;
+      const wrongSide = insertEntry(accountId, {
+        kind: 'REVERSAL',
+        pending_delta: 0,
+        available_delta: -1,
+        available_after: -1,
+        source_kind: 'SELLER_ORDER',
+        source_id: sellerOrderId,
+        source_step: 1,
+        order_id: orderId,
+        seller_order_id: sellerOrderId,
+        program_version: 1,
+        rate: 200,
+      });
+      expect(
+        await together(
+          wrongSide,
+          setAccount(accountId, 'available = -1, last_seq = 2'),
+          set('reversed = 1'),
+        ),
+      ).toBe(CHECK);
 
       await settlePart(deps, market, sellerOrderId, facts({ refundedGoods: 4000n, final: true }));
       expect(await together(set('reversed = 0'))).toBe(RESTRICT);
