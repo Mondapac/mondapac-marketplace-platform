@@ -37632,11 +37632,11 @@
         "blocker": {
           "sender-unconfigured": "Phone notifications are not set up on this server, or are switched off for customers in this market.",
           "campaign-not-planned": "Schedule the campaign first. Its messages can’t be scheduled while it is a draft.",
-          "no-recipients": "No customer has turned on notifications of this kind yet."
+          "no-recipients": "No customer it is for has turned on notifications yet."
         },
         "kind": {
           "label": "Kind of notification",
-          "help": "It only goes to customers who turned notifications on for a phone or computer."
+          "help": "It only goes to customers who turned notifications on for a phone or computer. They agree to offers and news together."
         },
         "language": {
           "help": "Customers of a language you leave empty get the notification in {language}."
@@ -37669,6 +37669,9 @@
         },
         "stop": {
           "action": "Stop notification"
+        },
+        "delete": {
+          "body": "This cannot be undone. The draft of this notification and its texts are gone."
         },
         "result": {
           "weeklyLimit": "{count, number} already had two messages this week",

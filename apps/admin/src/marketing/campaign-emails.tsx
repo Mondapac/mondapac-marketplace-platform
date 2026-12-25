@@ -279,7 +279,9 @@ export function CampaignEmailsSection({
             <span className="font-semibold">{number(recipients.sent)}</span>
             {others.map((state) => (
               <span key={state} className="text-sm text-fg-muted">
-                {words[channel](`result.${state}`, { count: recipients[state] })}
+                {(state === 'weeklyLimit' ? general : words[channel])(`result.${state}`, {
+                  count: recipients[state],
+                })}
               </span>
             ))}
           </span>
@@ -404,7 +406,10 @@ export function CampaignEmailsSection({
               caption={general('title')}
               rows={emails}
               rowId={(email) => email.id}
-              rowName={nameOf}
+              rowName={(email) =>
+                // An email and a notification can say the same.
+                withPush ? `${nameOf(email)}, ${t(`channel.${email.channel}`)}` : nameOf(email)
+              }
               columns={columns}
               actions={{
                 header: t('actions'),

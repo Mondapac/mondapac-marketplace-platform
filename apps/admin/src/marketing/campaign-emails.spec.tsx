@@ -140,11 +140,11 @@ const dialog = () => within(screen.getByRole('dialog'));
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const inDialog = (name: string) => fireEvent.click(dialog().getByRole('button', { name }));
 const menu = (item: string) => {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Your iftar table' })[0]!);
+  fireEvent.click(screen.getAllByRole('button', { name: /^Actions for Your iftar table/u })[0]!);
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
 const menuItems = () => {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Your iftar table' })[0]!);
+  fireEvent.click(screen.getAllByRole('button', { name: /^Actions for Your iftar table/u })[0]!);
   return screen.getAllByRole('menuitem').map((item) => item.textContent);
 };
 const type = (label: string, value: string) =>
@@ -479,15 +479,28 @@ describe('the phone notifications of a campaign', () => {
     expect(screen.getByText('Emails')).toBeTruthy();
     expect(screen.queryByText('Phone notifications')).toBeNull();
     expect(screen.getByText(/Sending is switched off in this market. You can write/u)).toBeTruthy();
-    const open = (index: number) => {
-      const buttons = screen.getAllByRole('button', { name: 'Actions for Your iftar table' });
-      fireEvent.click(buttons[index]!);
+    // The two say the same, so the name of each button also says which one it is.
+    const open = (channel: string) => {
+      const name = `Actions for Your iftar table, ${channel}`;
+      fireEvent.click(screen.getAllByRole('button', { name })[0]!);
       const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       return items;
     };
-    expect(open(0)).not.toContain('Schedule…');
-    expect(open(1)).toContain('Schedule…');
+    expect(open('Email')).not.toContain('Schedule…');
+    expect(open('Phone notification')).toContain('Schedule…');
+  });
+
+  it('says of an email too that the week holds messages of both kinds', async () => {
+    const sent = {
+      ...draft,
+      status: 'SENT',
+      startedAt: '2027-02-20T01:00:00Z',
+      recipients: { ...draft.recipients, weeklyLimit: 3 },
+    } as const;
+    answers(ok(read({ pushMode: 'live', emails: [sent] })));
+    await show();
+    expect(screen.getAllByText('3 already had two messages this week').length).toBeGreaterThan(0);
   });
 
   it('shows its second person the title and the text', async () => {

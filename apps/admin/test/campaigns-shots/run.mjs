@@ -127,8 +127,7 @@ const views = [
     'Fresh dates are in',
     async (page) => {
       await page
-        .getByRole('button', { name: 'Actions for Ramadan starts on Monday' })
-        .last()
+        .getByRole('button', { name: 'Actions for Ramadan starts on Monday, Phone notification' })
         .click();
       await page.getByRole('menuitem', { name: 'Read and approve…' }).click();
     },
