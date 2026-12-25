@@ -119,19 +119,18 @@ export function EmailConfirmDialog({
       </Dialog>
     );
   }
+  const started = step === 'stop' && email.startedAt !== null;
+  // messages: campaigns.emails
+  const body = started ? t('stop.started', { count: email.recipients.sent }) : t(`${step}.body`);
   return (
     <ConfirmAction
       open
       level={2}
+      // messages: campaigns.emails
       title={t(`${step}.title`, { name })}
-      body={
-        <p>
-          {step === 'stop' && email.startedAt !== null
-            ? t('stop.started', { count: email.recipients.sent })
-            : t(`${step}.body`)}
-        </p>
-      }
+      body={<p>{body}</p>}
       rowName={name}
+      // messages: campaigns.emails
       confirmLabel={t(`${step}.action`)}
       cancelLabel={td(stale ? 'close' : 'cancel')}
       pending={pending}
