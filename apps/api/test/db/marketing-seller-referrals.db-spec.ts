@@ -18,6 +18,7 @@ import { ViewOwnReferralProgram } from '../../src/modules/marketing/application/
 import { ViewOwnReferralProgress } from '../../src/modules/marketing/application/use-cases/view-own-referral-progress.use-case';
 import { ViewOwnReferrals } from '../../src/modules/marketing/application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from '../../src/modules/marketing/application/use-cases/view-referral-terms.use-case';
+import { viewOwnReferralProgram } from '../../src/modules/marketing/application/seller-referral-flow';
 import { ViewSellerReferral } from '../../src/modules/marketing/application/use-cases/view-seller-referral.use-case';
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import type {
@@ -1172,13 +1173,27 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       ];
       expect(answers.map((one) => one.ok)).toEqual([false, false, false, false, false]);
     }
-    const pending = {
-      ...as('seller', sellerId),
-      actor: { ...as('seller', sellerId).actor, sellerAccessState: 'pending' },
-    } as unknown as CallContext;
-    expect((await new ViewOwnReferralProgram(gate, deps).execute(pending, undefined)).ok).toBe(
-      false,
-    );
+    // Past the gate, the flow of the page's switch refuses the login-as session itself, and only it.
+    expect(await viewOwnReferralProgram(deps, as('seller', sellerId))).toMatchObject({ ok: true });
+    expect(await viewOwnReferralProgram(deps, loginAs)).toEqual(err({ code: 'access.denied' }));
+    // As identity answers for a shop nobody approved: the use case never runs.
+    const pendingGate = createUseCaseGate(markets, {
+      check: (_context, declaration) =>
+        Promise.resolve(
+          declaration.whenSellerNotApproved === 'allow'
+            ? { allowed: true }
+            : {
+                allowed: false,
+                denial: { code: 'access.seller-not-approved', details: { state: 'pending' } },
+              },
+        ),
+    });
+    expect(
+      await new ViewOwnReferralProgram(pendingGate, deps).execute(
+        as('seller', sellerId),
+        undefined,
+      ),
+    ).toMatchObject(err({ code: 'access.seller-not-approved' }));
     const seller = as('seller', sellerId);
     expect((await new ViewReferralTerms(gate, deps).execute(seller, undefined)).ok).toBe(false);
     expect(

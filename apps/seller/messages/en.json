@@ -9584,7 +9584,7 @@
         "on-the-way": "Reach the goal to get your reward. Only delivered sales that can no longer be returned count.",
         "reached": "You reached the goal.",
         "ended": "This invitation has ended.",
-        "early": "Your lower commission does not wait for the goal. It starts after Mondapac's checks."
+        "early": "Your lower commission does not wait for the goal, only for Mondapac's checks. Any other reward starts at the goal."
       },
       "promised": "You get",
       "none-yet": "None yet",
