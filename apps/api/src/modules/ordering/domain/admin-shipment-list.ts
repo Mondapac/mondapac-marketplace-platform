@@ -125,6 +125,8 @@ export interface ShipmentListRecord {
   /** The seller's deadline to accept or reject; null where the Market's step is off. */
   readonly acceptBy: Temporal.Instant | null;
   readonly readyAt: Temporal.Instant | null;
+  /** The stored collect deadline (ADR-0064); null where it is worked out at each read. */
+  readonly collectDeadlineAt: Temporal.Instant | null;
   /** When it was cancelled before shipping, who did, and the seller's reason for a reject. */
   readonly cancelledAt: Temporal.Instant | null;
   readonly cancelKind: CancelKind | null;

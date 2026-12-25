@@ -72,6 +72,7 @@ describe('page header', () => {
       'account-menu.zone',
       'price.special.start-help',
       'discounts.form.zone',
+      'store-hours.week.help',
     ]);
     const offenders: string[] = [];
     const walk = (value: unknown, path: string) => {

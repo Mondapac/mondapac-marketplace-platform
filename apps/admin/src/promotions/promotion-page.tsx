@@ -11,6 +11,7 @@ import {
   Tabs,
   tabIdOf,
   toast,
+  weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -108,7 +109,12 @@ export function PromotionPage({
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+  };
 
   const select = (next: string) => {
     const chosen = tabs.find((candidate) => candidate === next) ?? 'overview';

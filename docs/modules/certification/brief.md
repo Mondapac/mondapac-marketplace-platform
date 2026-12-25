@@ -657,6 +657,15 @@ the reminder days of the revision it was approved under. The review checks are n
 seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
 checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
 
+### Change log: conditions of a type in the admin panel (certificate structure PR 1.2, 2026-12-24)
+
+Scope added (same approval): an admin sets who can apply, the seller guide, the requirements, the
+validity limits and the extra review checks on the New type and change pages, and previews them as a
+seller. Before a save the page names the changes that need a second admin. The page of a type, where
+a second admin approves, shows every condition in every language, and the difference in words. No
+rule changed and no route was added. Purpose, coverage and templates are later phases. Details:
+`notes.md`, section "Conditions in the admin panel".
+
 ### Change log: Available to you and the requirements page (certificate structure PR 1.4, 2026-12-24)
 
 No change of rule. The seller sees the certificates open to their business activity and reads what
@@ -693,6 +702,20 @@ the admin who proposed a new type or a type's reactivation may approve it alone,
 a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
 reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
 admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.
+
+PR 0.2 adds the panel part: the switch on Settings, Approval rules, and the activation dialog on the
+type page (`notes.md`, section "Panel: one admin activates a type").
+
+### Change log: answers and extra checks in the review (certificate structure PR 1.6, 2026-12-24)
+
+Scope added (same approval): the review page shows what the type asked and what the seller answered,
+each answer file under its question, and the type's extra checks next to the Market's.
+
+Hard rules: a seller certificate is approved only when every extra check of the submission's own
+revision is recorded as Done or Not applicable, and the server refuses it otherwise. Sending back
+and declining never wait for a check. Answers and files are read only with the review permission,
+and each file opened is recorded. Details: `notes.md`, section "Answers and extra checks on the
+review page".
 
 ### Change log: the seller's form with the type's requirements (certificate structure PR 1.5, 2026-12-25)
 

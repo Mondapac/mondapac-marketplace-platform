@@ -119,6 +119,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'identity.roles': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'identity.role_permissions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller panel upgrade 0.3 (R15): keys that wait for a store's confirmation, added or removed by
+    // the seed; and the revisions a store reached, append-only by privilege.
+    'identity.role_access_additions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'identity.seller_team_access': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'identity.role_assignments': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
@@ -470,6 +474,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'volume',
       ],
     },
+    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
+    'sellers.store_hours': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
+    },
+    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    'sellers.store_status_periods': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id'],
+    },
+    'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_day_periods': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.store_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
@@ -656,7 +676,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // are written once, by the unit that confirms the payment. An admin's cancellation stamps
     // cancelled_at, and the worker stock_released_at once inventory released the lines (BUG-017).
     // A seller's rejection or a buyer's cancel stamps it too, with cancel_kind and reject_reason
-    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2).
+    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2). The
+    // ready and collect deadlines are written with the acceptance and the ready mark (ADR-0064).
     'ordering.seller_orders': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -670,6 +691,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_kind',
         'cancelled_at',
         'carrier',
+        'collect_deadline_at',
         'courier_booked_at',
         'delivered_at',
         'delivery_attention',
@@ -680,6 +702,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'ledger_state',
         'paid_at',
         'ready_at',
+        'ready_deadline_at',
         'refunded_amount',
         'refunded_in_full',
         'reject_reason',
@@ -781,6 +804,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.journals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
+    'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },
@@ -1053,6 +1078,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_unit_limit',
         'get_qty',
         'group_qty',
+        'hours_from_minute',
+        'hours_time_zone',
+        'hours_until_minute',
+        'hours_weekdays',
         'max_per_order_minor',
         'max_repeats_per_order',
         'max_total_uses',
@@ -1108,6 +1137,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'release_reason', 'released_at', 'status'],
     },
+    // Marketing PR 0.8: what a discount took from each seller's part of the order, insert-only.
+    'promotions.redemption_seller_shares': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Phase 3: a referral code is insert-only; a referral and a credit change state only and are
     // never deleted; the inbox of the delivery-credit handlers is appended to.
     'promotions.referral_codes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -1282,6 +1313,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Dashboards v2, phase 2: a Market day's abandoned carts are written once by the nightly
     // snapshot and never changed.
     'reporting.daily_abandoned_carts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 0.8: what a discount took off a seller order is written once; only what a
+    // cancellation or a refund gave back later changes.
+    'reporting.discount_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_at', 'released', 'returned_platform_share', 'returned_seller_share'],
+    },
     // The backfill's cursor: its Market, kind, window end and start time stay.
     'reporting.backfill_progress': {
       table: ['INSERT', 'SELECT'],
@@ -1880,6 +1917,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'zones',
       ],
     },
+    'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],

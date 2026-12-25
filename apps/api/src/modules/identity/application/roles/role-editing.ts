@@ -126,7 +126,14 @@ export function roleDeleteVerdict(
   return held ? err({ code: 'role.in-use' }) : ok(undefined);
 }
 
-/** The keys a role confers now, sorted (R3, R7): the catalogue's key detail. */
-export function conferredKeysOf(role: Role, deps: RoleGrantDependencies): readonly string[] {
-  return [...grantedRoleOf(role, deps.effectiveKeys).effectiveKeys].sort();
+/**
+ * The keys a role confers now, sorted (R3, R7): the catalogue's key detail. For a store, at the
+ * team access revision it has reached: a key its owner has not confirmed is not shown as held.
+ */
+export function conferredKeysOf(
+  role: Role,
+  deps: RoleGrantDependencies,
+  teamAccessRevision?: number,
+): readonly string[] {
+  return [...grantedRoleOf(role, deps.effectiveKeys, teamAccessRevision).effectiveKeys].sort();
 }

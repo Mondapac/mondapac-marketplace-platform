@@ -7,6 +7,7 @@ import {
 import { Client } from 'pg';
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
+import { EditPromotion } from '../../src/modules/promotions/application/use-cases/edit-promotion.use-case';
 import { GenerateBatchCodes } from '../../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
@@ -320,6 +321,48 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       expect(await attempt(promotionSql({ ...flash, ends_at: null }))).toBe(CHECK);
       expect(await attempt(promotionSql({ flash_unit_limit: 5 }))).toBe(CHECK);
       expect(await attempt(promotionSql({ flash_time_zone: 'Australia/Brisbane' }))).toBe(CHECK);
+    });
+
+    it('holds the hours of a promotion to one whole rule that limits something', async () => {
+      const discount = { type: 'CART_DISCOUNT' };
+      const hours = {
+        ...discount,
+        hours_weekdays: 127,
+        hours_from_minute: 1080,
+        hours_until_minute: 1260,
+        hours_time_zone: 'Australia/Perth',
+      };
+      for (const allowed of [
+        {},
+        { hours_weekdays: 2, hours_from_minute: 0, hours_until_minute: 1440 },
+        { hours_from_minute: 1320, hours_until_minute: 120 },
+      ]) {
+        expect(await attempt(promotionSql({ ...hours, ...allowed }))).toBe('allowed');
+      }
+      for (const refused of [
+        { hours_weekdays: null },
+        { hours_weekdays: 0 },
+        { hours_weekdays: 128 },
+        { hours_from_minute: null },
+        { hours_from_minute: -1 },
+        { hours_from_minute: 1440 },
+        { hours_until_minute: null },
+        { hours_until_minute: 0 },
+        { hours_until_minute: 1441 },
+        { hours_until_minute: 1080 },
+        { hours_from_minute: 0, hours_until_minute: 1440 },
+        { hours_time_zone: null },
+        { hours_time_zone: '' },
+        { hours_time_zone: 'x'.repeat(65) },
+        {
+          type: 'FLASH_SALE',
+          flash_unit_limit: 5,
+          flash_time_zone: 'Australia/Perth',
+          ends_at: new Date('2026-12-01T00:00:00Z'),
+        },
+      ]) {
+        expect(await attempt(promotionSql({ ...hours, ...refused }))).toBe(CHECK);
+      }
     });
 
     describe('tiers', () => {
@@ -644,6 +687,57 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       expect(row.flash_time_zone).toBe('Australia/Brisbane');
       expect((row.starts_at as Date).toISOString()).toBe('2026-10-26T08:00:00.000Z');
       expect((row.ends_at as Date).toISOString()).toBe('2026-10-26T11:00:00.000Z');
+    });
+
+    it('stores the hours of a promotion, reads it only inside them, and lets an edit change them', async () => {
+      await on();
+      const productId = ids.next<'Product'>();
+      const zone = policy.settings(market)!.timeZone;
+      const body = (hours?: object) =>
+        platform({
+          type: 'CART_DISCOUNT',
+          name: 'Evening',
+          reward: { kind: 'PERCENT', bps: 1000 },
+          productIds: [productId],
+          hours,
+        });
+      const evening = { weekdays: [6, 7], from: '18:00', until: '00:00' };
+      const made = await make(CreatePromotion).execute(admin, body(evening));
+      if (!made.ok) throw new Error(JSON.stringify(made.error));
+      const promotionId = made.value.id;
+      const live = async (local: string) => {
+        const at = Temporal.PlainDateTime.from(local).toZonedDateTime(zone).toInstant();
+        const read = await db.unitOfWork.run(
+          market,
+          async () => {
+            const scope = { sellerIds: [], productIds: [productId] };
+            const cart = await deps.promotions.listLive(market, at, scope);
+            const types = await deps.promotions.listLiveOfTypes(market, at, ['CART_DISCOUNT']);
+            return {
+              ok: true as const,
+              value: [cart, types].map((found) => found.find(({ id }) => id === promotionId)),
+            };
+          },
+          { readOnly: true },
+        );
+        return read.ok ? read.value : [];
+      };
+      // 31 October 2026 is a Saturday.
+      const [inCart, ofType] = await live('2026-10-31T18:00');
+      const stored = { weekdays: [6, 7], fromMinute: 1080, untilMinute: 1440, timeZone: zone };
+      expect([inCart?.hours, ofType?.hours]).toEqual([stored, stored]);
+      for (const outside of ['2026-10-31T17:59', '2026-11-02T00:00', '2026-11-02T18:00']) {
+        expect(await live(outside)).toEqual([undefined, undefined]);
+      }
+      const edit = async (hours?: object) => {
+        const edited = await make(EditPromotion).execute(admin, { ...body(hours), promotionId });
+        if (!edited.ok) throw new Error(JSON.stringify(edited.error));
+      };
+      await edit({ weekdays: [1] });
+      expect((await live('2026-11-02T00:00'))[0]?.hours?.weekdays).toEqual([1]);
+      expect(await live('2026-10-31T18:00')).toEqual([undefined, undefined]);
+      await edit();
+      expect((await live('2026-10-31T12:00'))[0]?.hours).toBeNull();
     });
 
     // The reward is large and the commission wide so that no other platform promotion another spec

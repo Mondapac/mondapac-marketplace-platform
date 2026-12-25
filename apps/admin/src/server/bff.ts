@@ -20,6 +20,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'dashboard/admin/work-queue',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
+    // Whether a new certificate type needs a second admin (certification; key
+    // certification.type.view), on the same settings page.
+    'certification/admin/type-approval-rule',
     // The queue as a file (CSV or XLSX): the chosen ids or the list's own filter.
     'system-requests/admin/requests/export',
     'identity/admin/session',
@@ -119,6 +122,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/sliders/counts',
     'storefront/admin/sliders/export',
     'storefront/admin/sliders/schedule',
+    // Every slide of the sliders by name, for the picker of a campaign (marketing plan PR 4.2).
+    'storefront/admin/sliders/slide-choices',
     // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
     // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
     // their edit key, storefront.navigation.edit).
@@ -546,6 +551,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/areas/marketplace',
     'system-requests/admin/review-policy/areas/content',
     'system-requests/admin/review-policy/review-due-days',
+    // The rule for new certificate types (certification; key certification.type.edit), behind a
+    // fresh two-step code.
+    'certification/admin/type-approval-rule',
     // A site menu's draft saved as a whole (storefront; editor key; the larger document body).
     // The older navigation form is gone: both menus have their own editor (Menus PR 3.2).
     'storefront/admin/site-menus/left/draft',
@@ -1316,8 +1324,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
-    // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1).
+    // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1), and
+    // its landing pages, popups, slides and showcases (PR 4.2).
     'marketing/admin/campaigns/:id/promotions',
+    'marketing/admin/campaigns/:id/content',
     // An admin approves or rejects a seller's promotion (marketing plan PR 0.5).
     'promotions/admin/reviews/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
@@ -5605,6 +5615,8 @@ const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 /** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
 const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+/** A certificate type is saved whole: its wording, guide, requirements and checks per language. */
+const CERT_TYPE_SAVE_PATH = /^certification\/admin\/types(?:\/[0-9a-f-]{36}\/revisions)?$/i;
 /** A brand's page: its short description in every language, 1,000 characters each (catalog). */
 const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
@@ -5691,6 +5703,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && CERT_TYPE_SAVE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;

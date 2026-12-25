@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-default-roles-hours-keys",
+  "area": "seller",
+  "title": "Default seller roles: the opening hours keys",
+  "desc": "The three hours keys (sellers.store-hours.view, sellers.store-hours.manage, sellers.store-status.manage) do not exist yet. PR 1.1 adds them as additions with team access revision 2 (identity design 5.6), so an existing store's owner confirms them once in Update team access and nobody is widened before that.",
+  "src": "docs/design/domain/identity.md 5.6 (seller panel upgrade 0.3)",
+  "date": "2026-12-24",
+  "trig": "Seller panel upgrade PR 1.1 (store hours) is built",
+  "prio": "پایین",
+  "status": "موکول"
+}

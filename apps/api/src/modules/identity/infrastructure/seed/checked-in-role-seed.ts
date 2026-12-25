@@ -39,16 +39,20 @@ export function checkRoleSeed(roles: readonly SeededRole[]): readonly SeededRole
     if (role.kind !== 'system' && role.kind !== 'default') {
       throw new RoleSeedError(`Seed "${key}" is neither a system nor a default role`);
     }
-    if (role.permissionKeys.length > MAX_SEED_KEYS_PER_ROW) {
+    const keys = [...role.permissionKeys, ...(role.additions ?? []).map((a) => a.key)];
+    if (keys.length > MAX_SEED_KEYS_PER_ROW) {
       throw new RoleSeedError(`Seed "${key}" holds more than ${MAX_SEED_KEYS_PER_ROW} keys`);
     }
-    if (!fitsSeedKeysBudget(role.permissionKeys)) {
+    if (!fitsSeedKeysBudget(keys)) {
       throw new RoleSeedError(
         `Seed "${key}" keys-too-large: over the ${SEED_KEYS_BUDGET_BYTES}-byte budget of one seed-applied list`,
       );
     }
-    if (new Set(role.permissionKeys).size !== role.permissionKeys.length) {
+    if (new Set(keys).size !== keys.length) {
       throw new RoleSeedError(`Seed "${key}" lists a key twice`);
+    }
+    if ((role.additions ?? []).some((a) => !Number.isInteger(a.revision) || a.revision < 1)) {
+      throw new RoleSeedError(`Seed "${key}" has an addition without a team access revision`);
     }
     if (role.kind === 'system') {
       if (role.permissionKeys.length > 0) {

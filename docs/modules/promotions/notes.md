@@ -72,7 +72,7 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
-- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+- On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
   seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
@@ -378,6 +378,18 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
+- **`promotions.redemption_seller_shares`** (marketing PR 0.8, migration
+  `20261225141050_promotions_redemption_seller_shares`): what each discount of the order took from each
+  seller's part of it (amount, seller and platform share, goods or delivery). One row per discount and seller;
+  an order holds one seller order per seller, so the two name it. Written in the redeeming unit, right after
+  the redemptions, from the allocations the price engine already calculated (`sellerSharesOf`), so the rows of
+  a discount add up to its redemption. When a part names no seller (a delivery charge of the whole order) the
+  discount gets no rows at all and a warning `promotions.redemption-not-split`; the checkout goes on and the
+  report says "not known". Insert-only for every role (trigger, grants SELECT and INSERT). It has no status of
+  its own: whether the discount still stands is the redemption's. Orders redeemed before the table have no
+  rows and are not filled in here. No index led by the promotion: promotions reads the rows by order only, and
+  the per-discount figures are read from reporting's own table (part 2 of 0.8, `discountUsesOfOrders` below).
+  Deploy: run the migration before the new API version; the API writes the table at every redeemed discount.
 - **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
   used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
   CHECK keeps them at zero or above).
@@ -618,6 +630,32 @@ instant. Near local midnight the outbox delay can move an order's discount to th
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
 
+## What Analytics > Marketing reads (marketing plan PR 0.8, 2026-12-24)
+
+Five more methods of `PROMOTIONS_REPORTING_FACADE` (`application/discount-use-flow.ts`), each one use
+case and one read-only unit. None of them returns a customer or a code.
+
+- `discountedOrders` (`promotions.discounted-orders`, rule `system`): the ids of the orders with
+  discounts that were paid, or cancelled after it, in a window, by order id, at most 100 a page. It
+  reads the head rows through `redemptions_confirmed_idx` and `redemptions_released_idx`
+  (`(market_id, released_at) WHERE released_at IS NOT NULL AND confirmed_at IS NOT NULL`, migration
+  `20261225141400_promotions_redemptions_released_index`, CONCURRENTLY, alone in its file; a failed
+  build is recovered as described above for the confirmed index).
+- `discountUsesOfOrders` (`promotions.discount-uses-of-orders`, rule `system`): every discount those
+  orders took, with its payer shares, whether the order gave it back, and its part per seller.
+  `sellers: null` means "not recorded" (redeemed before `redemption_seller_shares`), never "none".
+- `runningDiscounts` (`promotions.list-running-discounts`, keys `commission-payouts.settlement.view`
+  and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
+  buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
+  credits are left out. The first-order discount and free delivery are "Market settings": keys
+  `first-order` and `free-shipping`, no name, and there only once `gstRulingConfirmed` is true, as at
+  checkout. The first-order budget is the current month's; free delivery has none, and all its zones
+  are one row. With promotions off nothing runs.
+- `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
+  admin work queue. The first is the open review entries; the second the same promotions as the list's
+  budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
+  Both are empty while promotions are off.
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
@@ -852,12 +890,12 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
-- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+- Seller panel: Marketing > Discounts (`/discounts`), a super list, one page per discount, and one
   form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
   While promotions are off in the Market the page says so.
 - Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
   CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
-  Settings > Exclusive perks.
+  Marketing > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
   `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
@@ -874,7 +912,7 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
-- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+- Seller panel: Marketing > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
   (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
   Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
 - It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
@@ -901,6 +939,23 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
+
+## The Marketing menu group of the seller panel (seller panel upgrade PR 0.5, 2026-12-24)
+
+- Seller menu, after Catalogue: Discounts (`/discounts`), Campaigns (`/campaigns`), Invite customers
+  (`/invite-customers`) and Exclusive perks (`/exclusive-perks`). Code: `apps/seller/src/nav.ts`; the
+  last two pages share the gate `src/server/marketing-page.tsx`. Refer a seller joins the group with
+  marketing 3.8. No key, API route or migration changed.
+- Invite customers and Exclusive perks were Settings pages. `/settings/invite-customers` and
+  `/settings/exclusive-perks` redirect for good (308, `settingsRedirects` in
+  `apps/seller/next.config.ts`), the query string kept. Settings has no Customers group any more, so a
+  member who holds only the keys of these two pages no longer sees Settings.
+- Two or more visible items show as a group, one shows flat: a member with only
+  `commission-payouts.earnings.view` gets Exclusive perks alone, with an intro about the lower
+  commission only.
+- A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
+  the menu entry and is kept in the browser. The member pins the page again.
+- Deferred: FE-20261224-seller-perks-intro-by-commission-rule, FE-20261224-seller-marketing-menu-icons.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
@@ -948,3 +1003,37 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
   now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
   price such a sale counts for every product of the seller: what was in the group earlier is not kept.
+
+## Hours and weekdays (marketing plan PR 2.2, 2026-12-25)
+
+Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
+
+- A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
+  until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
+  the day; an `until` before `from` runs past midnight and belongs to the day it starts on. All seven
+  days all day is refused (`always`), so is one time twice (`same-time`). An edit that leaves `hours`
+  out, or sends null, removes them. Not for a flash sale, a referral or cashback (`not-allowed`).
+- **Whose clock.** The server stamps `timeZone` at every save and refuses one that a caller sends: a
+  seller's discount is on the seller's own zone, the platform's and its campaigns on the Market's
+  (ADR-0005). A seller without an approved zone gets the Market's; when the zone cannot be read,
+  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller
+  that moves keeps the saved zone until it saves the discount again:
+  `FE-20261225-promotion-hours-zone-change`.
+- **Clock changes.** The rule is what the wall clock shows (`domain/promotion-hours.ts`). A time that is
+  skipped never comes, and an hour that is repeated counts both times.
+- **One gate.** `listLive` and `listLiveOfTypes` leave out what is outside its hours, so the quote, the
+  redemption at Pay, the offers of stores and of the site, and the follower gift all follow. A cart
+  whose discount closed before Pay gets `promotions.quote-changed`. A code outside its hours answers
+  like any code that cannot be used: `FE-20261225-code-outside-hours-message`.
+- The status stays `ACTIVE` outside the hours; the page shows the rule
+  (`FE-20261225-promotion-outside-hours-badge`). A slide, popup or page with such an offer is held as
+  `outside-hours` and comes back by itself.
+- "Try a cart" and "You receive" price the draft as if it were running now.
+- A change of the hours of a shared campaign takes its sellers out, as other changed terms do. The
+  seller sees the hours, with the Market's zone, in the terms and before joining.
+- **Sale price on the site.** Shown only while the sale is in its hours. `endsAt` of the price is the
+  first close of the hours (`closesAt`) or the end of the sale, whichever is sooner. For the
+  struck-through price every day between its dates counts as a day on sale.
+- **Deploy and roll back.** Older code ignores the columns and gives the discount all day. Create no
+  promotion with hours until every API and worker node runs this version, and bring the API up before
+  the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.

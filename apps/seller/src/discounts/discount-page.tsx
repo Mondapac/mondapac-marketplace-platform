@@ -10,6 +10,7 @@ import {
   ListThumb,
   PageHeader,
   toast,
+  weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
+import { EXCLUSIVE_PERKS_HREF } from '../customers/types.ts';
 import { DiscountConfirmDialog } from './discount-dialogs.tsx';
 import { BudgetBar, DiscountStatusBadge } from './discount-labels.tsx';
 import { ruleRows, ruleSentence, type RuleWords } from './discount-rule.ts';
@@ -24,7 +26,6 @@ import { canDuplicate, canEdit, isFormType } from './form/discount-form.ts';
 import { useOwnProductNames } from './own-products.ts';
 import {
   DISCOUNTS_HREF,
-  EXCLUSIVE_PERKS_HREF,
   canPause,
   canResume,
   discountPath,
@@ -69,7 +70,12 @@ export function DiscountPage({
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+  };
 
   const forGroups = isForGroups(discount);
   const items =

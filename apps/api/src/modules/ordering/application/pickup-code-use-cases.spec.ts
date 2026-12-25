@@ -21,6 +21,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   AllowAllDeliveryMethods,
   FakeShipping,
   FakeShipToCipher,
@@ -184,6 +185,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       pickupCodes: codes,
       pickupVault: vault,
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -202,6 +204,8 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     if (!started.ok) throw new Error(`checkout failed: ${started.error.code}`);
     const order = orders.rows.get(started.value.orderId)!;
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId: order.id,
       paymentIntentId: order.stripePaymentIntentId!,
       amount: order.total,

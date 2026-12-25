@@ -150,6 +150,7 @@ const base: PromotionDetail = {
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: { weekdays: [2, 5], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' },
   productIds: [],
   categoryIds: [],
   brandIds: [],

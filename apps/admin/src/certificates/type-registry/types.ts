@@ -7,6 +7,15 @@ export const API_POLICIES = 'certification/admin/claim-policies';
 export const POLICY_VIEW_PERMISSION = 'certification.claim-policy.view';
 export const POLICY_EDIT_PERMISSION = 'certification.claim-policy.edit';
 export const REASON_MAX = 500;
+export const API_TYPE_RULE = 'certification/admin/type-approval-rule';
+
+/** Answer of GET and PUT certification/admin/type-approval-rule; version 0 = never changed. */
+export interface TypeApprovalRule {
+  readonly secondAdminRequired: boolean;
+  readonly version: number;
+  readonly updatedAt: string | null;
+  readonly updatedBy: { readonly accountId: string } | null;
+}
 
 export const PROPOSAL_KINDS = ['revision', 'reactivation', 'policy'] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
@@ -89,12 +98,46 @@ export interface TypeProposal {
     readonly reject: ProposalAction;
     readonly withdraw: ProposalAction;
   };
+  /**
+   * Set when the reader may approve their own proposal: what to ask the two-step code for, sent back
+   * as it is. The approval then needs a reason. Null or absent otherwise.
+   */
+  readonly selfApproval?: { readonly actionKey: string; readonly subject: string } | null;
 }
 
 export interface LocaleContent {
   readonly name?: string;
   readonly customerDescription?: string;
   readonly claimTerms?: readonly string[];
+  /** What a seller reads before applying; may have line breaks. */
+  readonly sellerGuide?: string | null;
+}
+
+export const REQUIREMENT_KINDS = ['confirmation', 'short-text', 'date', 'choice', 'file'] as const;
+
+export interface RequirementText {
+  readonly title: string;
+  readonly help?: string | null;
+}
+
+/** One thing a seller answers when applying, besides the certificate, its number and its dates. */
+export interface TypeRequirement {
+  /** Stable: an answer names it, so it never follows the title. */
+  readonly key: string;
+  readonly kind: string;
+  readonly required: boolean;
+  readonly locales: Readonly<Record<string, RequirementText>>;
+  /** Only for the kind `choice`, in the order shown. */
+  readonly choices?: readonly {
+    readonly key: string;
+    readonly labels: Readonly<Record<string, string>>;
+  }[];
+}
+
+/** An extra check of the reviewer; a seller never sees it. */
+export interface TypeReviewCheck {
+  readonly key: string;
+  readonly text: string;
 }
 
 export interface TypeContent {
@@ -106,6 +149,21 @@ export interface TypeContent {
   readonly autoApproveSelfDeclaration?: boolean;
   readonly badgeIconKey?: string;
   readonly locales?: Readonly<Record<string, LocaleContent>>;
+  readonly requirements?: readonly TypeRequirement[];
+  /** The business activities whose sellers can apply; empty is every seller. */
+  readonly eligibleActivityIds?: readonly string[];
+  readonly maxValidityMonths?: number | null;
+  readonly minDaysLeft?: number | null;
+  /** Empty is the days of the Market. */
+  readonly reminderDays?: readonly number[];
+  readonly reviewChecks?: readonly TypeReviewCheck[];
+}
+
+/** A business activity by name; `active` false when catalog has retired it. */
+export interface ActivityOption {
+  readonly id: string;
+  readonly name: string;
+  readonly active: boolean;
 }
 
 export interface TypeDetail {
@@ -126,13 +184,50 @@ export interface TypeDetail {
   readonly activeIssuers: number | null;
 }
 
+/** The limits of what an admin asks of a seller and of a certificate (part of `new-options`). */
+export interface ConditionLimits {
+  readonly sellerGuideMaxLength: number;
+  readonly requirements: number;
+  readonly requirementTitleMaxLength: number;
+  readonly requirementHelpMaxLength: number;
+  readonly requirementChoicesMin: number;
+  readonly requirementChoicesMax: number;
+  readonly requirementChoiceLabelMaxLength: number;
+  readonly eligibleActivities: number;
+  readonly validityMonthsMax: number;
+  readonly minDaysLeftMax: number;
+  readonly reminderDays: number;
+  readonly reminderDaysMax: number;
+  readonly reviewChecks: number;
+  readonly reviewCheckMaxLength: number;
+}
+
+/** Used when `new-options` could not be read; the API checks every value again. */
+export const DEFAULT_CONDITION_LIMITS: ConditionLimits = {
+  sellerGuideMaxLength: 1000,
+  requirements: 12,
+  requirementTitleMaxLength: 120,
+  requirementHelpMaxLength: 300,
+  requirementChoicesMin: 2,
+  requirementChoicesMax: 10,
+  requirementChoiceLabelMaxLength: 80,
+  eligibleActivities: 100,
+  validityMonthsMax: 120,
+  minDaysLeftMax: 365,
+  reminderDays: 6,
+  reminderDaysMax: 366,
+  reviewChecks: 6,
+  reviewCheckMaxLength: 200,
+};
+
 /** Answer of GET certification/admin/types/new-options. */
 export interface TypeNewOptions {
   readonly locales: readonly string[];
   readonly verificationModes: readonly string[];
   readonly defaultBases: readonly string[];
   readonly badgeArtworkKeys: readonly string[];
-  readonly limits: {
+  readonly requirementKinds: readonly string[];
+  readonly limits: ConditionLimits & {
     readonly codeMinLength: number;
     readonly codeMaxLength: number;
     readonly nameMaxLength: number;

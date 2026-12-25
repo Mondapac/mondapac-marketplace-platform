@@ -4,7 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_SELLER_CERTIFICATE_REVIEW } from '../../contracts/permissions';
 import { ReviewPageViewed } from '../../domain/audit';
 import {
-  checkCodesFor,
+  submissionChecksFor,
   submissionStatusOf,
   type CheckResult,
   type ReasonOutcome,
@@ -39,6 +39,8 @@ export interface SellerCertificateReviewReadInput {
 export interface ReviewCheckView {
   readonly code: string;
   readonly required: boolean;
+  /** The words of an extra check of the type; null for a check of the Market. */
+  readonly text: string | null;
   readonly result: CheckResult | null;
   readonly recordedAt: string | null;
 }
@@ -190,7 +192,7 @@ export type SellerCertificateReviewReadFailure =
  * certificate. It shows the submission a reviewer decides on (the pending one, else the approved
  * one), decrypts the number, the note, the scope, the confirmation reference and the reason under
  * the seller's key, shows the answers to the requirements the submission was sent under (R18: here
- * and nowhere else on the admin side), lists the files, the Market's checks with their latest result, the reasons,
+ * and nowhere else on the admin side), lists the files, the checks of the Market and of the submission's type revision with their latest result, the reasons,
  * the duplicate hints (other sellers' store names only) and the minimal history, and calls
  * `sellers.reviewerBusinessDetails` for the business names and addresses. One
  * `certification.review-page.viewed` audit row is written per read in its own unit and a refused
@@ -424,15 +426,18 @@ function outputOf(
       })),
     },
     documents: submission.documents.map(documentViewOf),
-    checks: checkCodesFor(policy, submission.verificationMode).map((check) => {
-      const row = latest.get(check.code);
-      return {
-        code: check.code,
-        required: check.required,
-        result: row?.result ?? null,
-        recordedAt: row === undefined ? null : row.recordedAt.toString(),
-      };
-    }),
+    checks: submissionChecksFor(policy, submission.verificationMode, submission.typeChecks).map(
+      (check) => {
+        const row = latest.get(check.code);
+        return {
+          code: check.code,
+          required: check.required,
+          text: check.text,
+          result: row?.result ?? null,
+          recordedAt: row === undefined ? null : row.recordedAt.toString(),
+        };
+      },
+    ),
     scope:
       submission.scope === null
         ? null

@@ -12,6 +12,11 @@ import {
   type DeliveryReportReader,
 } from '../application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from '../application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from '../application/ports/order-discounts.reader';
+import { PrismaOrderDiscountsReader } from './prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
 import {
@@ -149,6 +154,8 @@ import { FacadePickupAddresses } from './facade-pickup-addresses';
 import { PICKUP_ADDRESSES, type PickupAddresses } from '../application/ports/pickup-addresses';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
+import { FacadeStoreSchedules } from './facade-store-schedules';
+import { STORE_SCHEDULES, type StoreSchedules } from '../application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -216,6 +223,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: NET_REVENUE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): NetRevenueReader => new PrismaNetRevenueReader(prisma),
+  },
+  {
+    provide: ORDER_DISCOUNTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OrderDiscountsReader =>
+      new PrismaOrderDiscountsReader(prisma),
   },
   {
     provide: DELIVERY_REPORT_READER,
@@ -299,6 +312,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE, MARKET_ZONES],
     useFactory: (sellers: SellersFacade, zones: MarketZones): SellerZones =>
       new FacadeSellerZones(sellers, zones),
+  },
+  /** The stores' own opening hours at checkout (ADR-0064), behind the Market's switch. */
+  {
+    provide: STORE_SCHEDULES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): StoreSchedules => new FacadeStoreSchedules(sellers),
   },
   /** Where the buyer collects a paid pickup part (read from sellers, never kept here). */
   {

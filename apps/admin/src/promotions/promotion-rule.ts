@@ -1,3 +1,4 @@
+import type { WeeklyHours } from '@mondapac/ui';
 import { GOODS_FIELDS, goodsKindOf, type PromotionTerms, type Reward } from './types.ts';
 
 /** What the words need: the translator of `promotions.rule`, and how money and percents read. */
@@ -6,6 +7,8 @@ export interface RuleWords {
   readonly money: (minor: string) => string;
   /** Basis points as a percent ("12.5%"). */
   readonly percent: (bps: number) => string;
+  /** The hours and weekdays, with whose clock they are on. */
+  readonly hours: (hours: WeeklyHours) => string;
 }
 
 const isWhole = (reward: Reward): boolean => reward.kind === 'PERCENT' && reward.bps === 10_000;
@@ -91,6 +94,7 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   const { t, money, percent } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });
+  if (promotion.hours !== null) add('hours', words.hours(promotion.hours));
   if (promotion.minSpendMinor !== null) add('min-spend', money(promotion.minSpendMinor));
   if (promotion.capMinor !== null) add('cap', money(promotion.capMinor));
   if (promotion.maxPerOrderMinor !== null) add('max-per-order', money(promotion.maxPerOrderMinor));

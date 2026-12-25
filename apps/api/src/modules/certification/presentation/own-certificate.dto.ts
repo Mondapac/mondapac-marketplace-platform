@@ -549,7 +549,12 @@ export class ReviewPageView {
   })
   submission!: Record<string, unknown>;
   @ApiProperty({ type: [Object] }) documents!: Record<string, unknown>[];
-  @ApiProperty({ type: [Object], description: 'Every check of the Market with its latest result.' })
+  @ApiProperty({
+    type: [Object],
+    description:
+      'Every check with its latest result: those of the Market, then the extra checks of the ' +
+      "submission's own type revision, which are required and carry their words in `text`.",
+  })
   checks!: Record<string, unknown>[];
   @ApiProperty({ type: Object, nullable: true }) scope!: Record<string, unknown> | null;
   @ApiProperty({ type: Object, nullable: true }) confirmation!: Record<string, unknown> | null;
@@ -571,7 +576,7 @@ export class ReviewPageView {
 
 export class ReviewCheckRequest {
   @ApiProperty({ format: 'uuid' }) submissionId!: string;
-  @ApiProperty({ description: 'A check code of the Market policy.' }) checkCode!: string;
+  @ApiProperty({ description: 'A code of `checks` on the review page.' }) checkCode!: string;
   @ApiProperty({ enum: ['done', 'problem', 'not-applicable'] }) result!: string;
 }
 

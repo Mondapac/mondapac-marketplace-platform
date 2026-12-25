@@ -1,6 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { TypeLimits } from '../domain/type-limits';
+import type { TypeLimits, TypeReviewCheck } from '../domain/type-limits';
 
 // The limits of a type revision (data design 3.2, 3.3b), shared by the repositories that write a
 // revision (admin registry, seed) and those that read one (admin registry, seller catalog).
@@ -24,11 +24,15 @@ export const toApplicationLimits = (row: LimitColumns): Omit<TypeLimits, 'review
   reminderDays: row.reminderDays,
 });
 
+export const toReviewChecks = (
+  rows: readonly { readonly checkKey: string; readonly text: string }[],
+): readonly TypeReviewCheck[] => rows.map((check) => ({ key: check.checkKey, text: check.text }));
+
 export const toLimits = (
   row: LimitColumns & { readonly reviewChecks: readonly { checkKey: string; text: string }[] },
 ): TypeLimits => ({
   ...toApplicationLimits(row),
-  reviewChecks: row.reviewChecks.map((check) => ({ key: check.checkKey, text: check.text })),
+  reviewChecks: toReviewChecks(row.reviewChecks),
 });
 
 /** The limits held by the revision's own row; the reminders largest first, as the CHECK asks. */

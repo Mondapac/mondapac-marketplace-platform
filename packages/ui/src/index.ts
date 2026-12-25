@@ -771,3 +771,16 @@ export {
   type FoodValues,
   type NetQuantityInput,
 } from './food-facts/food-facts-logic.ts';
+export { WEEKLY_HOURS_COPY, WeeklyHoursFields } from './weekly-hours/weekly-hours-fields.tsx';
+export {
+  ISO_WEEKDAYS,
+  NO_WEEKLY_HOURS,
+  weeklyHoursBody,
+  weeklyHoursForm,
+  weeklyHoursProblem,
+  weeklyHoursProblemOf,
+  weeklyHoursText,
+  type WeeklyHours,
+  type WeeklyHoursForm,
+  type WeeklyHoursProblem,
+} from './weekly-hours/weekly-hours.ts';

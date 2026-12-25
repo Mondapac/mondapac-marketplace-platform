@@ -1942,6 +1942,22 @@ describe('relay of the customers list and customer page', () => {
     expect(other.status).toBe(413);
   });
 
+  it('takes a certificate type with its guide and requirements, and only on the two saves', async () => {
+    const body = JSON.stringify({ content: { guide: 'x'.repeat(40 * 1024) } });
+    const types = 'certification/admin/types';
+    for (const target of [types, `${types}/${ID}/revisions`]) {
+      const upstream = upstreamOk();
+      const ok = await relay(config, post(target, sameOrigin, body), pathOf(target), upstream);
+      expect(ok.status, target).toBe(200);
+      const big = 'x'.repeat(60 * 1024 + 1);
+      const refused = await relay(config, post(target, sameOrigin, big), pathOf(target), upstream);
+      expect(refused.status, target).toBe(413);
+    }
+    const other = `${types}/${ID}/deactivate`;
+    const small = await relay(config, post(other, sameOrigin, body), pathOf(other), upstreamOk());
+    expect(small.status).toBe(413);
+  });
+
   describe('customers phase 2b, part A: payments, disputes, refunds and promotion usages', () => {
     const send = (method: string, target: string, body = '{}') =>
       new Request(`http://admin.localhost:3002/api/${target}`, {
@@ -3496,6 +3512,7 @@ describe('relay of the sliders super list (slider PR 3.1)', () => {
       ['storefront/admin/sliders/counts', 'q=eid&kind=peek'],
       ['storefront/admin/sliders/export', 'format=xlsx&ids=a&view=paused'],
       ['storefront/admin/sliders/schedule', ''],
+      ['storefront/admin/sliders/slide-choices', ''],
     ] as const) {
       const upstream = upstreamOk();
       const asked = keep === '' ? `${path}?x=1` : `${path}?${keep}&x=1`;
@@ -7978,6 +7995,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['POST', `${one}/end`],
     ['PATCH', one],
     ['PUT', `${one}/promotions`],
+    ['PUT', `${one}/content`],
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
   ])('sends %s %s', async (method, target) => {

@@ -51,6 +51,8 @@ function exported(
     | 'TEST_AUDIT_DATABASE_URL'
     | 'TEST_AUDIT_OWNER_DATABASE_URL'
     | 'TEST_ADMIN_TEAM_DATABASE_URL'
+    | 'TEST_PEOPLE_REVIEW_DATABASE_URL'
+    | 'TEST_ROLE_EDITOR_DATABASE_URL'
     | 'TEST_CERTIFICATION_DATABASE_URL'
     | 'TEST_CERTIFICATION_OWNER_DATABASE_URL'
     | 'TEST_CATALOG_CLAIMS_DATABASE_URL'
@@ -71,6 +73,9 @@ function exported(
     | 'TEST_STORE_PROFILE_OWNER_DATABASE_URL'
     | 'TEST_CERTIFIED_CATEGORIES_DATABASE_URL'
     | 'TEST_CERTIFIED_CATEGORIES_OWNER_DATABASE_URL'
+    | 'TEST_DASHBOARD_SELLER_TASKS_DATABASE_URL'
+    | 'TEST_REVIEWS_CORE_DATABASE_URL'
+    | 'TEST_REVIEWS_CORE_OWNER_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_OWNER_DATABASE_URL'
     | 'TEST_WALLET_CREDIT_DATABASE_URL'
@@ -231,6 +236,19 @@ export function adminTeamTestDatabaseUrl(): string {
   return exported('TEST_ADMIN_TEAM_DATABASE_URL');
 }
 
+/**
+ * The copy that people-review.db-spec.ts runs its SERIALIZABLE role and account changes on
+ * (global-setup.ts): no other file's unit conflicts with them there.
+ */
+export function peopleReviewTestDatabaseUrl(): string {
+  return exported('TEST_PEOPLE_REVIEW_DATABASE_URL');
+}
+
+/** The same for role-editor.db-spec.ts (global-setup.ts). */
+export function roleEditorTestDatabaseUrl(): string {
+  return exported('TEST_ROLE_EDITOR_DATABASE_URL');
+}
+
 export { REPO_ROOT };
 
 /**
@@ -349,6 +367,26 @@ export function certifiedCategoriesTestDatabaseUrl(): string {
 
 export function certifiedCategoriesOwnerTestDatabaseUrl(): string {
   return exported('TEST_CERTIFIED_CATEGORIES_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that dashboard-seller-tasks.db-spec.ts compares the review queue counts of whole Markets
+ * on (global-setup.ts): no other file's review lives there.
+ */
+export function dashboardSellerTasksTestDatabaseUrl(): string {
+  return exported('TEST_DASHBOARD_SELLER_TASKS_DATABASE_URL');
+}
+
+/**
+ * The copy that reviews-core.db-spec.ts compares the published review counts of whole Markets on
+ * (global-setup.ts), as the application login and as its owner.
+ */
+export function reviewsCoreTestDatabaseUrl(): string {
+  return exported('TEST_REVIEWS_CORE_DATABASE_URL');
+}
+
+export function reviewsCoreOwnerTestDatabaseUrl(): string {
+  return exported('TEST_REVIEWS_CORE_OWNER_DATABASE_URL');
 }
 
 /**

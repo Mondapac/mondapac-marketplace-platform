@@ -31,6 +31,7 @@ function CampaignCard({
           { label: t('terms.label-products'), value: words.products },
           { label: t('terms.starts'), value: words.starts },
           { label: t('terms.ends'), value: words.ends },
+          ...(words.hours === null ? [] : [{ label: t('terms.hours'), value: words.hours }]),
         ]}
       />
       <div className="mt-auto">

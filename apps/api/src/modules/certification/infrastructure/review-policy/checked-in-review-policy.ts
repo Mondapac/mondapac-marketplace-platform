@@ -4,7 +4,7 @@ import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { z } from 'zod';
 import type { ReviewPolicyProvider } from '../../application/ports/review.ports';
-import type { ReviewPolicy } from '../../domain/review';
+import { TYPE_CHECK_CODE_PREFIX, type ReviewPolicy } from '../../domain/review';
 import { ZZ_REVIEW_POLICY } from './zz.review.seed';
 
 /**
@@ -42,13 +42,18 @@ const logger = new Logger('CertificationReviewPolicyFiles');
 export class ReviewPolicyError extends Error {}
 
 /**
- * Check codes are distinct, reasons are distinct and name a check of the list (when they name one),
+ * Check codes are distinct and none looks like a check of a certification type, reasons are distinct and name a check of the list (when they name one),
  * and the issuer request reasons are distinct.
  */
 export function assertReviewPolicy(policy: ReviewPolicy, where: string): void {
   const checks = new Set<string>();
   for (const check of policy.checks) {
     if (checks.has(check.code)) throw new ReviewPolicyError(`${where}: check ${check.code} twice`);
+    if (check.code.startsWith(TYPE_CHECK_CODE_PREFIX)) {
+      throw new ReviewPolicyError(
+        `${where}: check ${check.code} has the prefix of a type's checks`,
+      );
+    }
     checks.add(check.code);
   }
   const answers = new Set<string>();

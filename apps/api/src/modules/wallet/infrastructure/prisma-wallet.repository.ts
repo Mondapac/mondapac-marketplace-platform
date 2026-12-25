@@ -18,7 +18,7 @@ import type {
   WalletAccountRecord,
   WalletRepository,
 } from '../application/ports/wallet.repository';
-import type { Lot, LotSource, Take } from '../domain/lots';
+import type { CapturedTake, GiveBack, Lot, LotSource, Take } from '../domain/lots';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -403,6 +403,37 @@ export class PrismaWalletRepository implements WalletRepository {
     await this.prisma.tx(market).walletHold.updateMany({
       where: { marketId: market.marketId, id: holdId, status: 'held' },
       data: { status, resolvedAt: toDate(now) },
+    });
+  }
+
+  async capturedTakes(market: MarketContext, holdId: Id<'WalletHold'>) {
+    const rows = await this.prisma.tx(market).walletHoldLot.findMany({
+      where: { marketId: market.marketId, holdId },
+      include: { lot: true, returns: { select: { amountMinor: true } } },
+    });
+    return rows.map((row): CapturedTake => ({
+      lot: toLot(row.lot),
+      taken: row.amountMinor,
+      returned: row.returns.reduce((sum, { amountMinor }) => sum + amountMinor, 0n),
+    }));
+  }
+
+  async addReturns(
+    market: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
+  ) {
+    await this.prisma.tx(market).walletHoldReturn.createMany({
+      data: parts.map((part) => ({
+        journalId,
+        holdId,
+        lotId: part.lotId,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        amountMinor: part.amount,
+        expired: part.expired,
+      })),
     });
   }
 

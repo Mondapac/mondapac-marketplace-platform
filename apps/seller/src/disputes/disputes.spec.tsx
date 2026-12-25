@@ -10,13 +10,14 @@ import { Earnings } from '../earnings/earnings.tsx';
 import type { Ledger } from '../earnings/types.ts';
 import { OrderDetail } from '../orders/order-detail.tsx';
 import type { SellerOrderView } from '../orders/types.ts';
+import { sellerQueue } from '../work-queue/queues.ts';
 import { DisputeNotice } from './dispute-notice.tsx';
 import { DisputedOrders } from './disputed-orders.tsx';
-import type { OwnDispute } from './types.ts';
+import { DISPUTE_REASONS, type OwnDispute } from './types.ts';
 
 const SELLER_ORDER = '0190a000-0000-7000-8000-0000000000a1';
 const wrap = (node: React.ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+  <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
     {node}
   </NextIntlClientProvider>
 );
@@ -26,11 +27,15 @@ const dispute = (over: Partial<OwnDispute> = {}): OwnDispute => ({
   since: '2026-10-20T01:00:00.000Z',
   open: true,
   recoveredAmount: null,
+  reasonCategory: 'not-received',
+  sellerDeadline: '2026-10-26T13:59:59Z',
+  deadlinePassed: false,
   ...over,
 });
 const aud = (amount: string) => ({ amount, currency: 'AUD' });
 const sellerOrder: SellerOrderView = {
   sellerOrderId: SELLER_ORDER,
+  reference: 'MP-7K3D-9QXA-2',
   orderId: '0190a000-0000-7000-8000-0000000000b9',
   paidAt: '2026-10-14T10:00:00.000Z',
   subtotal: aud('3000'),
@@ -98,7 +103,46 @@ describe('dispute notice', () => {
     expect(screen.getAllByText('Payment disputed')).toHaveLength(1);
     expect(screen.getByRole('alert').className).toContain('critical');
     expect(screen.getByText('Held until the dispute is closed.')).toBeTruthy();
+    // Without a support address there is no link to a mail nobody reads.
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('gives the reason, until when to contact us in the store zone, and the mail link', () => {
+    render(wrap(<DisputeNotice dispute={dispute()} supportEmail="help@example.com" />));
+    expect(screen.getByText('Reason: Order not received')).toBeTruthy();
+    expect(screen.getByText(/^Contact us by .*26 Oct.*11:59.* with anything that/i)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Contact us about order 000000A1' });
+    expect(link.textContent).toBe('Contact us');
+    expect(link.getAttribute('href')).toBe(
+      'mailto:help@example.com?subject=Payment%20dispute%20on%20order%20000000A1',
+    );
+  });
+
+  it('says so when that time is over, and still offers the contact', () => {
+    render(
+      wrap(<DisputeNotice dispute={dispute({ deadlinePassed: true })} supportEmail="h@e.com" />),
+    );
+    expect(screen.getByText(/^The time to contact us ended on .*26 Oct/)).toBeTruthy();
+    expect(screen.queryByText(/^Contact us by/)).toBeNull();
+    expect(screen.getByRole('link', { name: /^Contact us about/ })).toBeTruthy();
+  });
+
+  it('shows neither line when the member may not see them', () => {
+    const { container } = render(
+      wrap(<DisputeNotice dispute={dispute({ reasonCategory: null, sellerDeadline: null })} />),
+    );
+    expect(container.textContent).toBe('Payment disputedHeld until the dispute is closed.');
+  });
+
+  it('has words for every category', () => {
+    const words = DISPUTE_REASONS.map((reasonCategory) => {
+      render(wrap(<DisputeNotice dispute={dispute({ reasonCategory })} />));
+      const line = screen.getByText(/^Reason: /).textContent;
+      cleanup();
+      return line;
+    });
+    expect(new Set(words).size).toBe(DISPUTE_REASONS.length);
+    expect(words.join()).not.toContain('disputes.reason');
   });
 
   it('says what was taken once the dispute closed with a recovery', () => {
@@ -125,7 +169,7 @@ describe('dispute notice', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('never renders a reason, evidence date, provider id or buyer data, even if the answer carried them', () => {
+  it('never renders the reason code or date of the bank, a provider id or buyer data, even if the answer carried them', () => {
     const leaky = {
       ...dispute(),
       reason: 'fraudulent',
@@ -146,7 +190,7 @@ describe('dispute notice', () => {
     for (const secret of ['fraudulent', 'dp_SECRET', 'buyer@example.com', '4242', '29 Oct']) {
       expect(text).not.toContain(secret);
     }
-    expect(text).not.toMatch(/reason|evidence|deadline|chargeback|stripe|bank/i);
+    expect(text).not.toMatch(/evidence|chargeback|stripe|bank/i);
     expect(container.querySelector('a[href^="http"]')).toBeNull();
   });
 });
@@ -164,6 +208,7 @@ describe('disputed orders card', () => {
               recoveredAmount: { amountMinor: '100', currency: 'AUD' },
             }),
           ]}
+          supportEmail="help@example.com"
         />,
       ),
     );
@@ -172,8 +217,21 @@ describe('disputed orders card', () => {
       .closest('section') as HTMLElement;
     const link = within(card).getByRole('link', { name: 'Order 000000A1' });
     expect(link.getAttribute('href')).toBe(`/orders/${SELLER_ORDER}`);
-    expect(within(card).getAllByRole('link')).toHaveLength(1);
+    expect(within(card).getAllByRole('link')).toHaveLength(2);
+    expect(
+      within(card).getByRole('link', { name: 'Contact us about order 000000A1' }),
+    ).toBeTruthy();
+    expect(within(card).getByText('Reason: Order not received')).toBeTruthy();
     expect(within(card).getByText('Payment disputed')).toBeTruthy();
+  });
+
+  it('stands where the dashboard task opens Earnings', () => {
+    const { container } = render(wrap(<Earnings initial={ledger} disputes={[dispute()]} />));
+    const href = sellerQueue('commission-payouts.dispute-reply-needed')?.href ?? '';
+    const url = new URL(href, 'http://seller.localhost');
+    expect(url.pathname).toBe('/earnings');
+    const target = container.querySelector(url.hash) as HTMLElement;
+    expect(within(target).getByRole('heading', { name: 'Disputed orders' })).toBeTruthy();
   });
 
   it('is absent when no dispute is open', () => {
@@ -192,11 +250,18 @@ describe('where the notice appears', () => {
           canMarkReady={false}
           canDeliver={false}
           dispute={dispute()}
+          supportEmail="help@example.com"
         />,
       ),
     );
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Payment disputed')).toBeTruthy();
+    // The mail names the order as support and the seller's mails do.
+    expect(
+      within(alert)
+        .getByRole('link', { name: 'Contact us about order MP-7K3D-9QXA-2' })
+        .getAttribute('href'),
+    ).toContain('MP-7K3D-9QXA-2');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 

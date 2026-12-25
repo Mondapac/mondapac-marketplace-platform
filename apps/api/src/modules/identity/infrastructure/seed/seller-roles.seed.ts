@@ -9,7 +9,17 @@ import type { SeededRole } from '../../application/ports/role-seed';
  * keys are not grantable to a default role (5.4 R11), so only the Seller Owner manages the team.
  *
  * **A change of a role here raises its `seedVersion`** (see `platform-roles.seed.ts`).
+ *
+ * **A new key goes into `additions`, never into `permissionKeys`** (seller panel upgrade 0.3; R15).
+ * These rows are shared by every store, so a key in `permissionKeys` would widen every current
+ * member at once. An addition reaches a new store at its creation and an existing store only when
+ * its owner confirms "Update team access". A released revision is closed: the next change takes the
+ * next number (test/contracts/role-seed.contract.spec.ts holds both rules).
  */
+
+/** Seller panel upgrade 0.3: the daily work of a store (design section 8, second table). */
+const TEAM_ACCESS_1 = 1;
+
 export const SELLER_ROLES_SEED: readonly SeededRole[] = [
   {
     scope: 'seller',
@@ -33,7 +43,10 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // waiting proposal; unprotected, and the command also asks the sellers switch SEL-26).
     // Version 7 adds `assistant.seller-assistant.use` (seller assistant phase 0; unprotected: the
     // seller's plan and the Market's switch still decide, and the assistant writes nothing).
-    seedVersion: 7,
+    // Version 8 offers the daily work of the store as additions: orders, stock, prices, discounts,
+    // reviews, customers and the store profile. Not the bank account, the team, Cost
+    // (`pricing.cost.view`), the customer export or declining an order (R14: it refunds).
+    seedVersion: 8,
     nameKey: 'identity.role.store-manager',
     permissionKeys: [
       'identity.team-member.view',
@@ -45,6 +58,24 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
       'certification.own-certificate.view',
       'certification.own-certificate.manage',
       'assistant.seller-assistant.use',
+    ],
+    additions: [
+      { key: 'ordering.seller-order.view', revision: TEAM_ACCESS_1 },
+      { key: 'ordering.seller-order.mark-ready', revision: TEAM_ACCESS_1 },
+      { key: 'ordering.seller-order.confirm-pickup', revision: TEAM_ACCESS_1 },
+      { key: 'ordering.seller-order.mark-delivered', revision: TEAM_ACCESS_1 },
+      { key: 'ordering.seller-order.note', revision: TEAM_ACCESS_1 },
+      { key: 'inventory.stock.view', revision: TEAM_ACCESS_1 },
+      { key: 'inventory.stock.edit', revision: TEAM_ACCESS_1 },
+      { key: 'pricing.price.view', revision: TEAM_ACCESS_1 },
+      { key: 'pricing.price.edit', revision: TEAM_ACCESS_1 },
+      { key: 'promotions.own-promotion.manage', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.view', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.reply', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.report', revision: TEAM_ACCESS_1 },
+      { key: 'customers.seller-customers.view', revision: TEAM_ACCESS_1 },
+      { key: 'sellers.store-profile.view', revision: TEAM_ACCESS_1 },
+      { key: 'sellers.store-profile.edit', revision: TEAM_ACCESS_1 },
     ],
   },
   {
@@ -74,7 +105,8 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // Version 3 adds `catalog.own-product.edit` (catalog design 8.1).
     // Version 4 adds `certification.own-certificate.view` (certification design 7.1).
     // Version 5 adds `assistant.seller-assistant.use` (seller assistant phase 0).
-    seedVersion: 5,
+    // Version 6 offers stock and prices as additions (not Cost).
+    seedVersion: 6,
     nameKey: 'identity.role.catalogue-stock',
     permissionKeys: [
       'catalog.own-product.view',
@@ -82,15 +114,30 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
       'certification.own-certificate.view',
       'assistant.seller-assistant.use',
     ],
+    additions: [
+      { key: 'inventory.stock.view', revision: TEAM_ACCESS_1 },
+      { key: 'inventory.stock.edit', revision: TEAM_ACCESS_1 },
+      { key: 'pricing.price.view', revision: TEAM_ACCESS_1 },
+      { key: 'pricing.price.edit', revision: TEAM_ACCESS_1 },
+    ],
   },
   {
     // Answers customers, handles returns.
     scope: 'seller',
     kind: 'default',
     seedCode: 'customer-service',
-    seedVersion: 2,
+    // Version 3 offers orders (read and note), customers and reviews as additions.
+    seedVersion: 3,
     nameKey: 'identity.role.customer-service',
     permissionKeys: ['catalog.own-product.view'],
+    additions: [
+      { key: 'ordering.seller-order.view', revision: TEAM_ACCESS_1 },
+      { key: 'ordering.seller-order.note', revision: TEAM_ACCESS_1 },
+      { key: 'customers.seller-customers.view', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.view', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.reply', revision: TEAM_ACCESS_1 },
+      { key: 'reviews.seller.report', revision: TEAM_ACCESS_1 },
+    ],
   },
   {
     // Reads earnings, statements and invoices.
@@ -100,8 +147,10 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // Version 2 (BUG-026): read-only, as commission-payouts design (earnings keys) and ordering
     // design 5.6 propose: the shop's earnings (ledger, commission per line, balance, payouts) and
     // its orders. No write key; no payout account key (protected, R11).
-    seedVersion: 2,
+    // Version 3 offers the export of the store's reports as an addition.
+    seedVersion: 3,
     nameKey: 'identity.role.bookkeeper',
     permissionKeys: ['commission-payouts.earnings.view', 'ordering.seller-order.view'],
+    additions: [{ key: 'reporting.seller-report.export', revision: TEAM_ACCESS_1 }],
   },
 ];

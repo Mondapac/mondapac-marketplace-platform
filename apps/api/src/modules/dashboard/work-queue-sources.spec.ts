@@ -23,6 +23,7 @@ import {
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
 } from '../payments';
 import { PRICING_PRICE_HOLD_VIEW } from '../pricing';
+import { PROMOTIONS_PROMOTION_MANAGE } from '../promotions';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
 import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
@@ -98,6 +99,10 @@ describe('the bound work-queue sources', () => {
       sellerUnanswered: record('reviews.sellerUnanswered'),
       moderationHeld: record('reviews.moderationHeld'),
       moderationReported: record('reviews.moderationReported'),
+    },
+    promotions: {
+      reviewsToDecide: record('promotions.reviewsToDecide'),
+      budgetsNearLimit: record('promotions.budgetsNearLimit'),
     },
   };
   const sources = workQueueSources(owners);
@@ -261,6 +266,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'promotions.budgets-near-limit',
+        panel: 'admin',
+        level: 'today',
+        requires: [PROMOTIONS_PROMOTION_MANAGE.key],
+        live: false,
+      },
+      {
         key: 'sellers.activity-requests',
         panel: 'admin',
         level: 'review',
@@ -300,6 +312,13 @@ describe('the bound work-queue sources', () => {
         panel: 'admin',
         level: 'review',
         requires: [CERTIFICATION_PRODUCT_CERTIFICATE_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'promotions.reviews',
+        panel: 'admin',
+        level: 'review',
+        requires: [PROMOTIONS_PROMOTION_MANAGE.key],
         live: false,
       },
       {
@@ -387,12 +406,14 @@ describe('the bound work-queue sources', () => {
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',
+      'promotions.budgetsNearLimit',
       'sellers.activityChangeRequests',
       'catalog.brandMerges',
       'catalog.categoryProposals',
       'catalog.photosNeedAttention',
       'certification.sellerCertificates',
       'certification.productCertificates',
+      'promotions.reviewsToDecide',
       'ordering.sellerLateOrders',
       'ordering.sellerAwaitingAcceptance',
       'commissionPayouts.sellerDisputesNeedingReply',

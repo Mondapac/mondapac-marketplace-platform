@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
@@ -14,7 +14,7 @@ import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { withRoleLimit } from './support/role-limits';
-import { STEP_UP_CONSUMER_SOURCE, STEP_UP_SOURCE } from '../src/platform/authz';
+import { STEP_UP_CONSUMER_SOURCE, STEP_UP_SOURCE, type StepUpRefusal } from '../src/platform/authz';
 import { FakeStepUp } from './support/step-up-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -55,7 +55,13 @@ describe('role editor over HTTP (integration, slice 10)', () => {
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
 
-  async function boot(options: { limit?: number | null; env?: Record<string, string> } = {}) {
+  async function boot(
+    options: {
+      limit?: number | null;
+      env?: Record<string, string>;
+      stepUp?: (context: CallContext, actionKey: string) => Promise<Result<void, StepUpRefusal>>;
+    } = {},
+  ) {
     ({ app, logLines } = await createTestApp({
       env: { LOG_LEVEL: 'info', ...options.env },
       panelOrigins: true,
@@ -65,7 +71,7 @@ describe('role editor over HTTP (integration, slice 10)', () => {
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(STEP_UP_SOURCE)
-          .useValue({ check: () => Promise.resolve(ok(undefined)) })
+          .useValue({ check: options.stepUp ?? (() => Promise.resolve(ok(undefined))) })
           // The platform role changes also spend an admin proof in their unit (#491).
           .overrideProvider(STEP_UP_CONSUMER_SOURCE)
           .useValue(new FakeStepUp());
@@ -208,7 +214,7 @@ describe('role editor over HTTP (integration, slice 10)', () => {
     await app.close();
   });
 
-  it('documents the six routes in OpenAPI', async () => {
+  it('documents the eight routes in OpenAPI', async () => {
     await boot({ limit: 5, env: { API_DOCS_ENABLED: 'true' } });
 
     const document = (await http().get('/docs-json').expect(200)).body as {
@@ -227,6 +233,9 @@ describe('role editor over HTTP (integration, slice 10)', () => {
       'get',
       'post',
     ]);
+    expect(Object.keys(document.paths['/identity/seller/team-access-update'] ?? {}).sort()).toEqual(
+      ['get', 'post'],
+    );
     expect(Object.keys(document.paths['/identity/seller/roles/{roleId}'] ?? {}).sort()).toEqual([
       'delete',
       'put',
@@ -859,6 +868,178 @@ describe('role editor over HTTP (integration, slice 10)', () => {
       }
     },
   );
+
+  describe.each(TEST_MARKETS)('Update team access in market %s (seller panel 0.3; R15)', (code) => {
+    const STEP_UP_ACTION = 'identity.team.change-role';
+    const keysOfMember = async (account: Id<'Account'>) =>
+      [
+        ...(await fakes.grantReader.grantsOf(marketOf(code), [account])).get(account)!.storedKeys,
+      ].sort();
+    const confirm = (headers: Record<string, string>, body: unknown = { revision: 1 }) =>
+      call('post', code, 'seller', 'team-access-update', headers, body);
+    const view = (headers: Record<string, string>) =>
+      call('get', code, 'seller', 'team-access-update', headers);
+
+    it('shows the owner every added key per role; one confirmation gives them, a second writes nothing', async () => {
+      await boot();
+      await seeded(code);
+      const owner = sessionOf(code, OWNER, 'seller');
+      const manager = sessionOf(code, MANAGER, 'seller');
+      const role = fakes.roles.get(roleOf(code, 'seller', 'store-manager'))!;
+      const today = [...role.permissionKeys];
+      expect(await keysOfMember(MANAGER)).toEqual(today);
+
+      const pending = await view(owner);
+      expect(pending.status).toBe(200);
+      expect(pending.headers['cache-control']).toBe('no-store');
+      const body = pending.body as {
+        pending: { revision: number; roles: { seedCode: string; members: number }[] };
+      };
+      expect(body.pending.revision).toBe(1);
+      expect(body.pending.roles.map((r) => [r.seedCode, r.members]).sort()).toEqual([
+        ['bookkeeper', 0],
+        ['catalogue-stock', 0],
+        ['customer-service', 0],
+        ['store-manager', 1],
+      ]);
+      expect(body.pending.roles).toContainEqual({
+        roleId: role.id,
+        seedCode: 'store-manager',
+        members: 1,
+        addedKeys: role.additions!.map((a) => a.key),
+      });
+      // The Roles page shows what members hold now, not what waits.
+      const catalogueKeys = async () =>
+        (
+          (await call('get', code, 'seller', 'roles', owner)).body as {
+            items: { roleId: string; permissionKeys: string[] }[];
+          }
+        ).items.find((item) => item.roleId === role.id)!.permissionKeys;
+      expect(await catalogueKeys()).toEqual(today);
+      expect((await call('get', code, 'seller', 'roles', manager)).status).toBe(200);
+      fakes.audits.length = 0;
+
+      const confirmed = await confirm(owner);
+
+      expect([confirmed.status, confirmed.body]).toEqual([200, { code: 'team-access.confirmed' }]);
+      const full = [...today, ...role.additions!.map((a) => a.key)].sort();
+      expect(await keysOfMember(MANAGER)).toEqual(full);
+      expect(await catalogueKeys()).toEqual(full);
+      expect(fakes.audits).toEqual([
+        expect.objectContaining({
+          action: 'identity.team-access.confirmed',
+          targetId: SELLER_ID,
+          marketId: code,
+          before: { revision: 0 },
+          after: { revision: 1 },
+        }),
+      ]);
+      expect(fakes.teamAccessSteps).toEqual([
+        {
+          marketId: code,
+          sellerId: SELLER_ID,
+          revision: 1,
+          confirmedBy: OWNER,
+          reachedAt: START,
+        },
+      ]);
+
+      const again = await confirm(owner);
+      expect([again.status, again.body]).toEqual([200, { code: 'team-access.already-confirmed' }]);
+      expect((await view(owner)).body).toEqual({ pending: null });
+      expect(fakes.audits).toHaveLength(1);
+      expect(fakes.teamAccessSteps).toHaveLength(1);
+    });
+
+    it('a custom role never changes', async () => {
+      await boot({ limit: 5 });
+      await seeded(code);
+      const owner = sessionOf(code, OWNER, 'seller');
+      const created = await call('post', code, 'seller', 'roles', owner, {
+        name: 'Packers',
+        permissionKeys: ['identity.team-member.view'],
+      });
+      const roleId = (created.body as { roleId: Id<'Role'> }).roleId;
+      const before = fakes.roles.get(roleId);
+
+      expect((await confirm(owner)).status).toBe(200);
+
+      expect(fakes.roles.get(roleId)).toEqual(before);
+      const [assignment] = [...fakes.assignments.values()].filter((a) => a.accountId === MANAGER);
+      fakes.assignments.set(assignment!.id, { ...assignment!, roleId });
+      expect(await keysOfMember(MANAGER)).toEqual(['identity.team-member.view']);
+    });
+
+    it('is the owner’s alone, with the CSRF token and a fresh code', async () => {
+      const stepUps: string[] = [];
+      let stepUp: Result<void, StepUpRefusal> = ok(undefined);
+      await boot({
+        stepUp: (_context, actionKey) => {
+          stepUps.push(actionKey);
+          return Promise.resolve(stepUp);
+        },
+      });
+      await seeded(code);
+      const owner = sessionOf(code, OWNER, 'seller');
+      const manager = sessionOf(code, MANAGER, 'seller');
+      const denied = { statusCode: 403, code: 'access.denied' };
+
+      for (const answer of [await view(manager), await confirm(manager)]) {
+        expect([answer.status, answer.body]).toEqual([403, denied]);
+      }
+      expect((await view({})).status).toBe(401);
+      expect((await confirm({})).status).toBeGreaterThanOrEqual(401);
+      const noCsrf = await confirm({ cookie: owner.cookie });
+      expect([noCsrf.status, noCsrf.body]).toEqual([
+        403,
+        { statusCode: 403, code: 'request.csrf' },
+      ]);
+      stepUp = err({ code: 'second-factor.required', actionKey: STEP_UP_ACTION });
+      const noCode = await confirm(owner);
+      expect([noCode.status, (noCode.body as { code: string }).code]).toEqual([
+        403,
+        'second-factor.required',
+      ]);
+      expect(new Set(stepUps)).toEqual(new Set([STEP_UP_ACTION]));
+
+      expect(fakes.teamAccessSteps).toEqual([]);
+      expect(await keysOfMember(MANAGER)).not.toContain('ordering.seller-order.view');
+    });
+
+    it('refuses a list that is not the current one, and a malformed body', async () => {
+      await boot();
+      await seeded(code);
+      const owner = sessionOf(code, OWNER, 'seller');
+
+      const newer = await confirm(owner, { revision: 2 });
+      expect([newer.status, (newer.body as { code: string }).code]).toEqual([
+        409,
+        'team-access.changed',
+      ]);
+      for (const body of [{}, { revision: 0 }, { revision: '1' }, { revision: 1, sellerId: 'x' }]) {
+        const refused = await confirm(owner, body);
+        expect([body, refused.status, (refused.body as { code: string }).code]).toEqual([
+          body,
+          400,
+          'validation.failed',
+        ]);
+      }
+      expect(fakes.teamAccessSteps).toEqual([]);
+    });
+
+    it('answers nothing for a store that is not approved', async () => {
+      await boot();
+      await seeded(code);
+      const access = fakes.sellerAccess.get(SELLER_ID)!;
+      fakes.sellerAccess.set(SELLER_ID, { ...access, state: 'pending' });
+      const owner = sessionOf(code, OWNER, 'seller');
+
+      for (const answer of [await view(owner), await confirm(owner)]) {
+        expect(answer.status).toBe(403);
+      }
+      expect(fakes.teamAccessSteps).toEqual([]);
+    });
+  });
 
   it('fails closed while the Market configures no role limit (access.unavailable)', async () => {
     await boot({ limit: null });

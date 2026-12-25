@@ -1,3 +1,12 @@
+import {
+  NO_WEEKLY_HOURS,
+  weeklyHoursBody,
+  weeklyHoursForm,
+  weeklyHoursProblem,
+  weeklyHoursProblemOf,
+  type WeeklyHours,
+  type WeeklyHoursForm,
+} from '@mondapac/ui';
 import { inputOf, minorOf } from '../../price/money.ts';
 import { instantOfZoned, isKnownZone, localOfInstant } from '../../price/zone-time.ts';
 import type {
@@ -60,12 +69,17 @@ export interface DiscountForm {
   /** Wall-clock times (`2026-10-27T09:30`) in the form's zone. */
   readonly startsAt: string;
   readonly endsAt: string;
+  /** The hours and weekdays it runs in; a flash sale has none. */
+  readonly hours: WeeklyHoursForm;
 }
 
 export type FormField =
   Exclude<keyof DiscountForm, 'type' | 'kind' | 'combinable'> | 'bundleQuantity';
 /** The fields that hold one text. */
-export type TextFieldName = Exclude<FormField, 'productIds' | 'bundle' | 'bundleQuantity'>;
+export type TextFieldName = Exclude<
+  FormField,
+  'productIds' | 'bundle' | 'bundleQuantity' | 'hours'
+>;
 /** What is wrong, by field: a message id of `discounts.form.error`. */
 export type FormProblems = Readonly<Partial<Record<FormField, string>>>;
 
@@ -75,6 +89,7 @@ const oneOf =
     types.includes(type);
 /** The discount is on chosen products, so it needs at least one. */
 export const needsProducts = oneOf('SELLER_SALE', 'FLASH_SALE', 'BUY_X_GET_Y', 'MULTI_BUY');
+export const hasHours = (type: FormType): boolean => type !== 'FLASH_SALE';
 export const hasMinSpend = oneOf('CART_DISCOUNT', 'CART_CODE', 'STORE_FOLLOWER');
 export const hasRepeats = oneOf('BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE');
 /** The seller chooses between a percentage and an amount. */
@@ -122,6 +137,7 @@ export function emptyForm(type: FormType, zone: string, now: string): DiscountFo
     combinable: true,
     startsAt: localOfInstant(now, zone),
     endsAt: '',
+    hours: NO_WEEKLY_HOURS,
   };
 }
 
@@ -181,6 +197,7 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
     combinable: saved.combinable,
     startsAt: localOfInstant(saved.startsAt, zone),
     endsAt: saved.endsAt === null ? '' : localOfInstant(saved.endsAt, zone),
+    hours: weeklyHoursForm(saved.hours),
   };
 }
 
@@ -314,6 +331,8 @@ export function problemsOf(
   else if (starts !== null && Date.parse(ends) <= Date.parse(starts)) {
     problems.endsAt = 'before-start';
   }
+  const hours = hasHours(type) ? weeklyHoursProblem(form.hours) : null;
+  if (hours !== null) problems.hours = hours;
   return problems;
 }
 
@@ -371,6 +390,7 @@ export function requestOf(
     combinable: form.combinable,
     startsAt: instant(form.startsAt, saved?.startsAt),
     ...(form.endsAt === '' ? {} : { endsAt: instant(form.endsAt, saved?.endsAt) }),
+    ...(hasHours(type) ? { hours: weeklyHoursBody(form.hours) } : {}),
   };
 }
 
@@ -393,6 +413,7 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   maxUsesPerCustomer: 'usesPerCustomer',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
+  hours: 'hours',
 };
 
 /** The messages the form has for a refusal; anything else is "Check this value". */
@@ -409,6 +430,7 @@ export function problemsFromApi(
     const root = path.replace(/^promotion\./u, '').split('.')[0] ?? '';
     const field = root === 'reward' ? (kind === 'PERCENT' ? 'percent' : 'amount') : FIELD_OF[root];
     if (field === undefined) unplaced = true;
+    else if (field === 'hours') problems.hours ??= weeklyHoursProblemOf(path, code);
     else problems[field] ??= KNOWN.has(code) ? code : 'value';
   }
   return { problems, unplaced };
@@ -425,6 +447,7 @@ const RULE_FIELDS: readonly FormField[] = [
   'bundle',
   'bundleQuantity',
   'unitLimit',
+  'hours',
 ];
 
 /** The terms as the discount's page would show them, for the summary; null while they cannot be. */
@@ -436,11 +459,12 @@ export function previewTerms(
   const problems = problemsOf(form, options, zone);
   if (RULE_FIELDS.some((field) => problems[field] !== undefined)) return null;
   const body = requestOf(form, options, zone, null) as Partial<
-    Omit<DiscountTerms, 'reward' | 'bundleItems'>
+    Omit<DiscountTerms, 'reward' | 'bundleItems' | 'hours'>
   > & {
     readonly reward?: Partial<Reward>;
     readonly groupPriceMinor?: string;
     readonly bundleItems?: readonly BundleItem[];
+    readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
   };
   return {
     type: form.type,
@@ -467,5 +491,9 @@ export function previewTerms(
     bundleItems: body.bundleItems ?? [],
     maxRepeatsPerOrder: body.maxRepeatsPerOrder ?? null,
     flash: body.flash ?? null,
+    hours:
+      body.hours == null || options.hoursTimeZone === null
+        ? null
+        : { ...body.hours, timeZone: options.hoursTimeZone },
   };
 }

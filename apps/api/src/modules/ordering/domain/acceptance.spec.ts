@@ -27,6 +27,7 @@ const AU: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
   readyGraceHours: 24,
   reminderMinutes: 10,
+  storeHoursEnabled: false,
 };
 const ZZ: AcceptanceRules = {
   enabled: true,
@@ -37,6 +38,7 @@ const ZZ: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
   readyGraceHours: 36,
   reminderMinutes: 0,
+  storeHoursEnabled: false,
 };
 const at = (text: string) => Temporal.Instant.from(text);
 const local = (text: string, zone: string) =>
@@ -165,6 +167,7 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
     deliveryMethod: 'instant' as const,
     deliveryWindow: null,
     readyPrepMinutes: 45,
+    readyDeadlineAt: null,
     ...over,
   });
 
@@ -195,6 +198,13 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
     expect(readyDeadlineOf(order({ deliveryMethod: 'pickup' }), grace)).toEqual(
       accepted.add({ minutes: 45, hours: grace }),
     );
+  });
+
+  it('keeps the deadline stored at the acceptance, whatever the grace is now (ADR-0064)', () => {
+    const readyDeadlineAt = accepted.add({ hours: 70 });
+    for (const grace of [1, 500]) {
+      expect(readyDeadlineOf(order({ readyDeadlineAt }), grace)).toEqual(readyDeadlineAt);
+    }
   });
 
   it('has no deadline before the order is accepted', () => {
@@ -243,6 +253,7 @@ describe('collectDeadlineOf (phase 2, part B2)', () => {
     deliveryMethod: 'pickup' as const,
     fulfilment: 'to-ship',
     readyAt: ready,
+    collectDeadlineAt: null,
     cancelledAt: null,
     ...over,
   });
@@ -258,6 +269,12 @@ describe('collectDeadlineOf (phase 2, part B2)', () => {
       );
     },
   );
+
+  it('keeps the deadline stored at the ready mark, only while it waits (ADR-0064)', () => {
+    const collectDeadlineAt = ready.add({ hours: 70 });
+    expect(collectDeadlineOf(pickup({ collectDeadlineAt }), 1)).toEqual(collectDeadlineAt);
+    expect(collectDeadlineOf(pickup({ collectDeadlineAt, fulfilment: 'delivered' }), 1)).toBeNull();
+  });
 
   it('has no deadline for anything not waiting for its buyer', () => {
     expect(collectDeadlineOf(pickup({ readyAt: null }), 24)).toBeNull();

@@ -80,6 +80,7 @@ export function sampleOptionsOf(sellerId: string): SellerDeliveryOptions {
     scheduledWindowMinutes: 120,
     pickupPostcode: variant.pickup === 'no-pickup-address' ? null : '4031',
     earliestWindowStart: null,
+    scheduledOpenTimes: null,
     methods: ORDER.map((method) => option(sellerId, method, variant[method] ?? null)),
   };
 }
