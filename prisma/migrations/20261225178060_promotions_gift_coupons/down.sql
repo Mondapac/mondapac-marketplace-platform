@@ -1,4 +1,4 @@
--- Reverses 20261225177200_promotions_gift_coupons. It drops an empty table and an empty column only.
+-- Reverses 20261225178060_promotions_gift_coupons. It drops an empty table and an empty column only.
 -- By hand: psql --single-transaction, as LOCK TABLE needs a transaction.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

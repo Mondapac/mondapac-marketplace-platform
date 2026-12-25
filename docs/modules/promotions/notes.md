@@ -998,7 +998,7 @@ customer's Overview, code in `apps/admin/src/coupons`.
 ## Limits of a gift coupon (2026-12-25)
 
 John asked for a limit on the gift coupon an admin gives, like the one of the apology coupon. Migration
-`20261225177200_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
+`20261225178060_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
 `promotion_coupon_grants`, and customer rows in `promotion_apology_locks`.
 
 - **Limits.** Market config `promotions.giftCoupons.perCustomerMonthlyMinor` (AU A$20): what one customer

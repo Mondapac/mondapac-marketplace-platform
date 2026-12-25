@@ -1274,7 +1274,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(granted.status).toBe(201);
       expect(granted.headers['cache-control']).toBe('no-store');
       expect(granted.body).toMatchObject({ id: gift.id, status: 'GIVEN', valueMinor: '1400' });
-      expect(granted.body.coupon).toEqual({
+      expect((granted.body as { coupon: unknown }).coupon).toEqual({
         id: COUPON,
         customerAccountId: CUSTOMER,
         promotionId: PROMOTION,

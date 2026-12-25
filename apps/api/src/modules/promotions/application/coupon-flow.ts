@@ -29,7 +29,7 @@ import { isOpenAt } from '../domain/promotion-hours';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { adminAccountId, checkoutCustomerOf } from './caller';
 import type { PromotionsFailure } from './failures';
-import { activeSettings, isStillActive } from './market-switch';
+import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, locked, spendPlatformFundingProof } from './shared';
