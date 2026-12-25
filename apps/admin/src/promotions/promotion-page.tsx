@@ -24,6 +24,8 @@ import { canDuplicate, canEdit } from './form/promotion-form.ts';
 import { PromotionActivity } from './promotion-activity.tsx';
 import { PromotionBudgetDialog, PromotionConfirmDialog } from './promotion-dialogs.tsx';
 import { BudgetBar, PromotionStatusBadges, useOwnerName } from './promotion-labels.tsx';
+import type { RuleNameGates } from './rule-name-gates.ts';
+import { useRuleNames } from './rule-names.ts';
 import { ruleRows, ruleSentences, type RuleWords } from './promotion-rule.ts';
 import { PromotionCodes, PromotionCredits, PromotionSellers } from './promotion-tabs.tsx';
 import { useRejectionLabel } from './review/review-labels.tsx';
@@ -56,10 +58,8 @@ export function promotionTabs(promotion: Pick<PromotionDetail, 'type'>): readonl
   ];
 }
 
-export interface PromotionPageGates {
+export interface PromotionPageGates extends RuleNameGates {
   readonly sellers: boolean;
-  readonly products: boolean;
-  readonly customers: boolean;
   readonly orders: boolean;
 }
 
@@ -110,7 +110,9 @@ export function PromotionPage({
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
+  const names = useRuleNames(promotion, gates);
   const words: RuleWords = {
+    names,
     t: (key, values) => tr(key, values),
     money,
     percent,
@@ -375,7 +377,7 @@ export function PromotionPage({
         reviewId={dialog === 'review' ? openReviewId : null}
         csrfToken={csrfToken}
         zone={zone}
-        gates={{ sellers: gates.sellers, products: gates.products }}
+        gates={gates}
         onClose={close}
         onChanged={() => void refresh()}
       />

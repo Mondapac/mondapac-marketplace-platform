@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-platform-texts-brand-spelling",
+  "area": "infra",
+  "title": "Spell the brand Mondapac in the API's own texts too",
+  "desc": "The panels now say Mondapac. The API still writes MondaPac in some texts it sends or stores, such as the name an authenticator app shows for a new two-step sign-in. An existing entry in an authenticator app keeps the name it was made with.",
+  "src": "small faults of the browser try, 25 December 2026",
+  "date": "2026-12-25",
+  "trig": "with the next change of the sign-in texts",
+  "prio": "پایین",
+  "status": "موکول"
+}

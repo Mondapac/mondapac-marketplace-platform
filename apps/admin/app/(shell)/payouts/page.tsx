@@ -10,7 +10,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../src/server/session.ts';
-import { displayZone } from '../../../src/shared/format.ts';
+import { localZone } from '../../../src/shared/format.ts';
 import { formatMinor } from '../../../src/wallet/money.ts';
 
 /** The page opens on the payouts that wait for an admin, the work of this page. */
@@ -88,7 +88,7 @@ export default async function PayoutsPage({
   ]);
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
   const marketId = panelHostFor(panelConfig(), host.get('host'))?.marketId ?? '';
-  const zone = displayZone(session.timezone);
+  const zone = localZone(session.timezone, session.marketTimezone);
   return (
     <AdminShell session={session} activeId="payouts" title={title}>
       <PageHeader title={title} className="mb-2" />

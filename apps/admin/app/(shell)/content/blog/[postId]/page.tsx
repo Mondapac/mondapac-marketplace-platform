@@ -11,7 +11,7 @@ import {
 import { isTemplateId } from '../../../../../src/blog/editor/templates.ts';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
-import { displayZone } from '../../../../../src/shared/format.ts';
+import { localZone } from '../../../../../src/shared/format.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +58,7 @@ export default async function BlogPostPage({
         accountId={accountId}
         start={isTemplateId(start) ? start : undefined}
         csrfToken={csrfToken}
-        zone={displayZone(marketTimezone)}
+        zone={localZone(null, marketTimezone)}
       />
     </AdminShell>
   );

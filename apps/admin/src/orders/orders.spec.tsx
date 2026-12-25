@@ -82,6 +82,66 @@ describe('order detail', () => {
     expect(screen.getByText('$5.00')).toBeTruthy();
   });
 
+  it('shows what store credit and the card paid, and what a refund gives back as credit', () => {
+    const cash = (amount: string) => ({ amount, currency: 'AUD' });
+    const refund = {
+      refundId: '0190a000-0000-7000-8000-0000000000f1',
+      sellerOrderId: part().sellerOrderId,
+      state: 'pending',
+      reason: 'damaged',
+      lossBearer: 'seller',
+      lossReasonCode: null,
+      amount: cash('1000'),
+      storeCredit: cash('321'),
+      tax: cash('91'),
+      shipping: null,
+      lines: [],
+      requestedAt: '2026-10-14T01:00:00.000Z',
+      settledAt: null,
+      creditNoteId: null,
+    };
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            storeCredit: cash('1234'),
+            cardAmount: cash('766'),
+            refundsEnabled: true,
+            refunds: [refund],
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText('Paid with store credit')).toBeTruthy();
+    expect(screen.getByText('$12.34')).toBeTruthy();
+    expect(screen.getByText('$7.66')).toBeTruthy();
+    expect(screen.getByText(/\$3\.21 as store credit/)).toBeTruthy();
+    // Its credit part does not wait for Stripe.
+    expect(screen.getByText('Not finished yet')).toBeTruthy();
+    expect(screen.queryByText('Waiting for Stripe')).toBeNull();
+  });
+
+  it('says that no card was used when store credit paid the whole order', () => {
+    const cash = (amount: string) => ({ amount, currency: 'AUD' });
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            paymentIntentId: null,
+            storeCredit: cash('2000'),
+            cardAmount: cash('0'),
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText('None: no card was used')).toBeTruthy();
+    expect(screen.queryByText('Paid by card')).toBeNull();
+  });
+
   it('shows names for the customer, the shop and each line when present', () => {
     render(
       wrap(

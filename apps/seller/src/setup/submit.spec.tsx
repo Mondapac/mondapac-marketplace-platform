@@ -177,7 +177,7 @@ describe('S1 while waiting and after a withdrawal', () => {
         />,
       ),
     );
-    expect(screen.getByText(/withdrawn on 9 Oct 2026 because MondaPac edited/)).toBeTruthy();
+    expect(screen.getByText(/withdrawn on 9 Oct 2026 because Mondapac edited/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /Review and submit/ }).getAttribute('href')).toBe(
       '/account-setup/review',
     );

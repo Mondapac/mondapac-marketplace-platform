@@ -444,6 +444,7 @@
       "cancel-part-note": "Free until the seller marks it ready. You get everything back, delivery included.",
       "cancel-part-title": "Cancel part {reference}?",
       "cancel-part-body": "{seller}'s part is cancelled and its price, delivery included, goes back to your card in full. {count, plural, one {} other {The other sellers' parts of this order go on.}}",
+      "cancel-part-body-credit": "{seller}'s part is cancelled and its price, delivery included, goes back to you in full, the way you paid (card or store credit). {count, plural, one {} other {The other sellers' parts of this order go on.}}",
       "cancel-part-yes": "Yes, cancel this part",
       "cancel-part-no": "Keep it",
       "cancel-part-problem": {
@@ -456,6 +457,8 @@
       "ended": {
         "cancelled": "This part was cancelled. If you paid for it, the money goes back to your card.",
         "customer": "You cancelled this part. Its price, delivery included, goes back to your card in full.",
+        "cancelled-credit": "This part was cancelled. The money goes back to you in full, the way you paid (card or store credit).",
+        "customer-credit": "You cancelled this part. Its price, delivery included, goes back to you in full, the way you paid (card or store credit).",
         "rejected": "{seller} could not fill this part, so it was cancelled and you are refunded in full.",
         "expired": "{seller} did not answer in time, so this part was cancelled and you are refunded in full.",
         "not-ready": "{seller} did not get this part ready in time, so it was cancelled and you are refunded in full.",
@@ -481,6 +484,8 @@
       "delivery": "Delivery",
       "delivery-discount": "Delivery discount",
       "total": "Total",
+      "paid-credit": "Paid with store credit",
+      "paid-card": "Paid by card",
       "gst": "Prices include GST. Includes {amount} GST.",
       "cashback-on": "Cashback of {amount} will be added to your wallet on {date}.",
       "cashback-soon": "Cashback of {amount} is on its way to your wallet.",

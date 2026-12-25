@@ -271,6 +271,10 @@ export function accountOrderOf(
   if (first === undefined) return null;
   const allDelivered = parts.every((part) => part.status === 'delivered');
   const tax = moneyOf(body.tax);
+  // An older API says nothing of store credit. One the page cannot read is not shown wrong.
+  const credit = optionalMoney(body.storeCredit);
+  const card = moneyOf(body.cardAmount);
+  if (credit === null || (credit !== undefined && card === null)) return null;
   return {
     id: orderId.toLowerCase(),
     reference,
@@ -279,6 +283,7 @@ export function accountOrderOf(
     status: cancelled ? 'cancelled' : allDelivered ? 'delivered' : 'in-progress',
     deliveredTo,
     parts: [first, ...rest],
+    ...(credit === undefined || card === null ? {} : { paid: { credit, card } }),
     includedTax: tax ?? { amount: 0, currency: first.deliveryFee.currency },
     ...(tax === null ? { taxKnown: false } : {}),
   };

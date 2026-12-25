@@ -11,8 +11,12 @@ import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-ca
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
 import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
 import { ConfirmCreditOrder } from '../../src/modules/ordering/application/use-cases/confirm-credit-order.use-case';
+import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
+import { RecordLedger } from '../../src/modules/ordering/application/use-cases/record-ledger.use-case';
+import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
 import { SettleCancelledCredit } from '../../src/modules/ordering/application/use-cases/settle-cancelled-credit.use-case';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
 import type { WalletDependencies } from '../../src/modules/wallet/application/wallet-dependencies';
 import { BalanceOf } from '../../src/modules/wallet/application/use-cases/balance-of.use-case';
 import { CaptureHold } from '../../src/modules/wallet/application/use-cases/capture-hold.use-case';
@@ -38,6 +42,7 @@ import {
   FakeAttemptLimits,
   FakeCart,
   FakeCommission,
+  FakeCreditGuard,
   FakeCustomers,
   FakeGateway,
   FakeInventory,
@@ -175,7 +180,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     }
     const policy = testOrderingPolicy(markets);
     // No Market may switch it on yet (its config is refused at start-up).
-    policy.storeCredit = () => ({ minimumCardMinor: 50n });
+    policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: 1500n });
     const gateway = new FakeGateway();
     gateway.intentPrefix = `pi_${accountId.replaceAll('-', '')}_`;
     // A ciphertext the order store accepts.
@@ -183,6 +188,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     shipTo.seal = () => Promise.resolve(ok(`v1.ship-to-of-${accountId}`));
     const inventory = new FakeInventory();
     const events: PendingEvent[] = [];
+    const guard = new FakeCreditGuard();
     const deps: OrderingDependencies = {
       unitOfWork: db.unitOfWork,
       orders,
@@ -197,6 +203,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
         releaseHold: (c, r) => new ReleaseHold(gate, wallet).execute(c, r),
         returnCredit: (c, r) => new ReturnCredit(gate, wallet).execute(c, r),
       },
+      identity: guard,
       policy,
       cart,
       customers,
@@ -228,9 +235,19 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     };
     const context = as('customer', accountId);
     return {
+      deps,
       gateway,
       inventory,
       events,
+      guard,
+      /** The credit of the account's orders since then, as the Market's limit counts it. */
+      spentSince: async (since: Temporal.Instant, by = accountId) => {
+        const read = await db.unitOfWork.run<bigint, never>(market, async () =>
+          ok(await orders.creditSpentSince(market, by, since)),
+        );
+        if (!read.ok) throw new Error('unreadable');
+        return read.value;
+      },
       summary: async () => {
         const read = await new CheckoutSummaryOf(gate, deps).execute(context, { addressId });
         if (!read.ok) throw new Error(read.error.code);
@@ -243,6 +260,12 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
           expectedTotal: sent(TOTAL),
           useCredit: true,
           expectedCredit: sent(expected),
+        }),
+      payByCardAlone: () =>
+        new PayByCard(gate, deps).execute(context, {
+          confirmationToken: 'ctoken_test_1',
+          addressId,
+          expectedTotal: sent(TOTAL),
         }),
       confirm: (orderId: string, cardAmount: bigint) =>
         new ConfirmPayment(gate, deps).execute(system, {
@@ -284,6 +307,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       available: amount(1001n),
       usable: amount(1001n),
       held: amount(0n),
+      needsConfirmation: false,
+      lockedUntil: null,
     });
     const paid = await buyer.pay(1001n);
     if (!paid.ok) throw new Error(JSON.stringify(paid.error));
@@ -296,6 +321,34 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
     expect(await buyer.balance()).toEqual([0n, 0n]);
     expect((await buyer.stored())[0]!.status).toBe('confirmed');
+  });
+
+  it('counts the credit of the orders of a day, without cancelled and foreign ones', async () => {
+    const buyer = await buyerWith(1501n);
+    expect(await buyer.spentSince(T0)).toBe(0n);
+    await buyer.summary();
+    expect(buyer.guard.aboveLimit).toEqual([true]);
+    const paid = await buyer.pay(1501n);
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    expect(await buyer.spentSince(T0)).toBe(1501n);
+    expect(await buyer.spentSince(T0.add({ milliseconds: 1 }))).toBe(0n);
+    expect(await buyer.spentSince(T0, ids.next<'Account'>())).toBe(0n);
+
+    const declined = await buyerWith(1001n);
+    declined.gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: null };
+    expect((await declined.pay(1001n)).ok).toBe(false);
+    expect((await declined.stored())[0]!.status).toBe('cancelled');
+    expect(await declined.spentSince(T0)).toBe(0n);
+  });
+
+  it('writes, holds and charges nothing while the buyer has not confirmed', async () => {
+    const buyer = await buyerWith(1001n);
+    buyer.guard.answer = { code: 'confirmation-required' };
+    expect(await buyer.pay(1001n)).toEqual(err({ code: 'ordering.credit-confirmation-required' }));
+    expect(await buyer.stored()).toEqual([]);
+    expect(await buyer.balance()).toEqual([1001n, 0n]);
+    expect(buyer.inventory.calls).toEqual([]);
+    expect(buyer.gateway.cardPayments).toEqual([]);
   });
 
   it('pays a whole order with credit: no card, one event, and the money is taken once', async () => {
@@ -363,5 +416,59 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     // What is held is exactly what the orders still waiting for their card hold.
     expect(await buyer.balance()).toEqual(paid === 1 ? [0n, 900n] : [900n, 0n]);
     expect(rows.filter(({ status }) => status === 'pending-payment')).toHaveLength(paid);
+  });
+
+  it('gives the seller ledger and the reports the same order however it was paid', async () => {
+    const byCard = await buyerWith(1001n);
+    const byBoth = await buyerWith(1001n);
+    const byCredit = await buyerWith(TOTAL);
+    const orderOf = (paid: Awaited<ReturnType<typeof byCard.pay>>): Id<'Order'> => {
+      if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+      return paid.value.orderId;
+    };
+    const card = orderOf(await byCard.payByCardAlone());
+    const both = orderOf(await byBoth.pay(1001n));
+    const credit = orderOf(await byCredit.pay(TOTAL, null));
+    expect(await byCard.confirm(card, TOTAL)).toEqual(ok('confirmed'));
+    expect(await byBoth.confirm(both, TOTAL - 1001n)).toEqual(ok('confirmed'));
+    expect(await byCredit.confirmCovered(credit)).toEqual(ok('confirmed'));
+
+    const { deps } = byCard;
+    const commission = deps.commission as FakeCommission;
+    expect((await new RecordLedger(gate, deps).execute(system, {})).ok).toBe(true);
+    /** Everything but the ids, which differ between two orders. */
+    const figures = (value: unknown): string =>
+      JSON.stringify(value, (key, each: unknown) =>
+        typeof each === 'bigint'
+          ? each.toString()
+          : /id$/iu.test(key) && typeof each === 'string'
+            ? 'id'
+            : each,
+      );
+    const factsOf = async (orderId: Id<'Order'>) => {
+      const report = await new SellerOrderReportFactsQuery(gate, deps).execute(system, {
+        sellerOrders: [{ orderId, sellerOrderId: null }],
+      });
+      const netRevenue = await new OrderNetRevenueFactsQuery(gate, {
+        unitOfWork: db.unitOfWork,
+        netRevenue: new PrismaNetRevenueReader(db.service),
+      }).execute(system, { orderIds: [orderId] });
+      if (!report.ok || !netRevenue.ok) throw new Error('reads failed');
+      const ledger = commission.recorded.filter((paid) => paid.orderId === orderId);
+      expect([report.value.length, netRevenue.value.length, ledger.length]).toEqual([2, 1, 2]);
+      const { sellerOrders, ...order } = netRevenue.value[0]!;
+      // The reads give the two seller orders in id order, which is not their order in the cart.
+      const sorted = (rows: readonly unknown[]) => rows.map(figures).sort();
+      return {
+        report: sorted(report.value),
+        order: figures(order),
+        netRevenue: sorted(sellerOrders),
+        ledger: sorted(ledger),
+      };
+    };
+    const paidByCard = await factsOf(card);
+    expect(paidByCard.ledger.join()).toContain('"lineAmount":"3000"');
+    expect(await factsOf(both)).toEqual(paidByCard);
+    expect(await factsOf(credit)).toEqual(paidByCard);
   });
 });

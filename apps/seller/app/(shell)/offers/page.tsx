@@ -11,6 +11,7 @@ import { panelConfig } from '../../../src/server/config.ts';
 import { ProbationBar } from '../../../src/catalog/probation-bar.tsx';
 import { loadReviewStanding } from '../../../src/server/review-standing.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
+import { readSellerZone } from '../../../src/server/seller-zone.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 
 export async function generateMetadata() {
@@ -50,7 +51,7 @@ export default async function OffersPage() {
         marketId={marketId}
         csrfToken={session.csrfToken}
         permissionKeys={session.permissionKeys}
-        timeZone={session.timezone}
+        timeZone={session.timezone ?? (await readSellerZone())}
       />
     </SellerShell>
   );

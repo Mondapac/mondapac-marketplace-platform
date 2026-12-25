@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { BuyerDiscountKind, CouponOffer, GiftOffer, PackDate } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
@@ -112,12 +112,20 @@ export interface CheckoutSummary {
   /** Whether codes can work in this Market now (promotions are on): the page's code box. */
   readonly discountCodes: boolean;
   /** What the buyer could pay with store credit; null while credit cannot be used (or for a cart). */
-  readonly credit: CheckoutCredit | null;
+  readonly credit: SummaryCredit | null;
   /**
    * The customer's own coupons against this order, the biggest saving first; each is used by sending
    * its `use` as the code. Null when they could not be read: the page then shows none.
    */
   readonly coupons: readonly CouponOffer[] | null;
+}
+
+/** The credit as the summary tells it, with what Pay would ask for before it is spent. */
+export interface SummaryCredit extends CheckoutCredit {
+  /** True: Pay asks the buyer for an emailed code first. */
+  readonly needsConfirmation: boolean;
+  /** Pay refuses the credit until then; null when it is not locked. */
+  readonly lockedUntil: Temporal.Instant | null;
 }
 
 /** One line of the discounts; never the promotion, its group or who pays for it. */
@@ -138,7 +146,7 @@ export interface SummaryGift extends Omit<GiftOffer, 'remaining' | 'maxUnitPrice
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
 export function summaryOf(
-  { plan, prices, code, credit }: PricedCheckout,
+  { plan, prices, code, credit, creditSpend }: PricedCheckout,
   progress: FreeDeliveryProgress = NO_PROGRESS,
   coupons: readonly CouponOffer[] | null = [],
 ): CheckoutSummary {
@@ -181,7 +189,14 @@ export function summaryOf(
     })),
     code,
     discountCodes: prices.discounts.codesOn,
-    credit,
+    credit:
+      credit === null
+        ? null
+        : {
+            ...credit,
+            needsConfirmation: creditSpend?.code === 'confirmation-required',
+            lockedUntil: creditSpend?.code === 'locked' ? creditSpend.until : null,
+          },
     coupons,
   };
 }

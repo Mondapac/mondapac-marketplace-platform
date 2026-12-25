@@ -13,6 +13,7 @@ import {
 } from '../../../../src/promotions/form/promotion-form.ts';
 import { PromotionFormPage } from '../../../../src/promotions/form/promotion-form-page.tsx';
 import {
+  PROMOTIONS_HREF,
   PROMOTIONS_MANAGE,
   promotionPath,
   type PromotionDetail,
@@ -49,7 +50,8 @@ export default async function NewPromotionPage({
   const denied = <p className="text-fg-muted">{t('promotions.form.no-access')}</p>;
   if (!permissionKeys.includes(PROMOTIONS_MANAGE)) return shell(denied);
   const source = typeof from === 'string' ? from : null;
-  if (source === null && !isFormType(type)) notFound();
+  // The type is asked on the list ("New promotion"); a form cannot open without one.
+  if (source === null && !isFormType(type)) redirect(PROMOTIONS_HREF);
   const [options, copied] = await Promise.all([
     serverGet<FormOptions>(FORM_OPTIONS_PATH),
     source === null ? null : serverGet<PromotionDetail>(promotionPath(source)),

@@ -1377,9 +1377,10 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
   store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`).
 - **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
-  the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
-  and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),
-  and `FE-20261225-gift-kept-when-goods-unavailable`.
+  the reverse (`FE-20261225-gift-mixed-gst`), and
+  `FE-20261225-gift-kept-when-goods-unavailable`. Decided by the owner on 25 December 2026: a buyer
+  who returns the goods and keeps the gift gets back the net of the line, so only the gift's share is
+  not returned (`FE-20261225-gift-kept-after-return`).
 - **Deploy and roll back.** Create no gift until every API and worker node runs this version, and
   bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
   back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an

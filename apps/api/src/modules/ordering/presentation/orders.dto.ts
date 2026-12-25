@@ -177,6 +177,22 @@ export class CheckoutCreditView {
       "Set aside for the customer's orders that are not paid yet; part of no figure above.",
   })
   held!: MoneyView;
+  @ApiProperty({
+    enum: ['needed', 'not-needed'],
+    description:
+      'Whether Pay would ask for a confirmation code before it spends usable. The answer of Pay is ' +
+      'the one that counts.',
+  })
+  confirmation!: 'needed' | 'not-needed';
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'The sign-in details changed lately: Pay refuses store credit until then. Null when it is ' +
+      'not locked.',
+  })
+  lockedUntil!: string | null;
 }
 
 export class CouponRewardView {
@@ -565,6 +581,16 @@ export class OrderBody {
   cancelReason!: string | null;
   @ApiProperty({ enum: ['none', 'authorised', 'captured', 'voided'] }) paymentState!: string;
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The part of the total paid with store credit; zero without any.',
+  })
+  storeCredit!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The part of the total the card pays: the total less the store credit.',
+  })
+  cardAmount!: MoneyView;
   @ApiProperty({
     type: MoneyView,
     nullable: true,
@@ -1345,6 +1371,8 @@ export const orderBody = (order: OrderView): OrderBody => ({
   cancelReason: order.cancelReason,
   paymentState: order.paymentState,
   total: moneyBody(order.total),
+  storeCredit: moneyBody(order.storeCredit),
+  cardAmount: moneyBody(order.cardAmount),
   tax: order.tax === null ? null : moneyBody(order.tax),
   createdAt: order.createdAt.toString(),
   confirmedAt: order.confirmedAt?.toString() ?? null,

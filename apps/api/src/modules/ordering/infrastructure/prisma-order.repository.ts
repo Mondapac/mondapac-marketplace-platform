@@ -532,6 +532,20 @@ export class PrismaOrderRepository implements OrderRepository {
     return row !== null;
   }
 
+  async creditSpentSince(market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    // The (market, account, created_at) index reads one account's day of orders.
+    const sum = await this.prisma.tx(market).orderingOrder.aggregate({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        createdAt: { gte: new Date(since.epochMilliseconds) },
+        status: { not: 'cancelled' },
+      },
+      _sum: { creditAmount: true },
+    });
+    return sum._sum.creditAmount ?? 0n;
+  }
+
   async findExpiredUnpaid(market: MarketContext, before: Temporal.Instant, limit: number) {
     // Few orders wait for payment at a time: the (market, status, created_at) index narrows them.
     const rows = await this.prisma.tx(market).orderingOrder.findMany({

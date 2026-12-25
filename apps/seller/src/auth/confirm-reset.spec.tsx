@@ -51,7 +51,7 @@ describe('ConfirmResetForm', () => {
     mount();
     submit();
     expect(await screen.findByText("This link can't be used")).toBeTruthy();
-    expect(screen.getByText(/Ask MondaPac support to send a new one/)).toBeTruthy();
+    expect(screen.getByText(/Ask Mondapac support to send a new one/)).toBeTruthy();
   });
 
   it('says the link cannot be used when there is no fragment', async () => {

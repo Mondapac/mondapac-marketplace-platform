@@ -51,8 +51,10 @@ vi.mock('../../../src/payouts/payouts-list.tsx', () => ({
   ),
 }));
 vi.mock('../../../src/payouts/payout-detail.tsx', () => ({
-  PayoutDetailView: ({ canApprove }: { readonly canApprove: boolean }) => (
-    <p data-can-approve={String(canApprove)}>the payout</p>
+  PayoutDetailView: (props: { readonly canApprove: boolean; readonly zone: string }) => (
+    <p data-can-approve={String(props.canApprove)} data-zone={props.zone}>
+      the payout
+    </p>
   ),
 }));
 vi.mock('../../../src/server/admin-shell.tsx', () => ({
@@ -213,6 +215,16 @@ describe('payout detail page', () => {
     expect(container.querySelector('[data-can-approve]')?.getAttribute('data-can-approve')).toBe(
       'true',
     );
+  });
+
+  it("shows its times in the Market's zone to an admin who chose none", async () => {
+    const own = session([VIEW]);
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: { ...own, marketTimezone: 'Australia/Brisbane' },
+    });
+    render(await PayoutPageRoute(params()));
+    expect(screen.getByText('the payout').getAttribute('data-zone')).toBe('Australia/Brisbane');
   });
 
   it('answers not-found for a bad id without any read, and for an unknown payout', async () => {

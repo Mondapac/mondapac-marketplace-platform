@@ -39,7 +39,7 @@ describe('TwoStepPanel', () => {
           code: 'second-factor-enrolment-started',
           challengeToken: 'chal',
           secret: 'ABCDEFGHIJKLMNOP',
-          otpauthUri: 'otpauth://totp/MondaPac:a@example.com?secret=ABCDEFGHIJKLMNOP',
+          otpauthUri: 'otpauth://totp/Mondapac:a@example.com?secret=ABCDEFGHIJKLMNOP',
         },
       })
       .mockResolvedValueOnce({
