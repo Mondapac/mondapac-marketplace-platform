@@ -206,4 +206,11 @@ describe('draftFindings', () => {
   it('reads a certificate name joined by a hyphen', () => {
     expect(doubts('A halal-meat shop', 'فروشگاه گوشت حلال')).toEqual(['certificate-name:Halal']);
   });
+
+  it('wants the word that people chose for a certificate name, and still marks it', () => {
+    const chosen = of('fa', { ...FA.entries, Halal: ['حلال'], Organic: ['ارگانیک'] });
+    const found = (text: string) => doubts('An organic shop', text, 'fa', chosen);
+    expect(found('فروشگاه ارگانیک')).toEqual(['certificate-name:Organic']);
+    expect(found('فروشگاه زیستی')).toEqual(['certificate-name:Organic', 'glossary:Organic']);
+  });
 });

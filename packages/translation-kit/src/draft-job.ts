@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  certificateNamesIn,
   draftFindings,
   isCopiedText,
   termsIn,
@@ -7,6 +8,7 @@ import {
   type DraftFindings,
   type Glossary,
   type GlossaryEntry,
+  type GlossaryTerm,
 } from './draft-checks';
 import { CERTIFICATE_NAMES, isHumanOnlyText } from './human-only';
 import { checkTranslation, MessageSyntaxError, shapeOf } from './icu';
@@ -60,7 +62,12 @@ export function planJob(keys: readonly ManifestKey[], glossary: Glossary): Job {
       english,
       keys: places,
       note: copy ? '' : translatorNote(english),
-      terms: copy ? [] : termsIn(english, glossary.terms).map(({ term }) => term),
+      terms: copy
+        ? []
+        : [
+            ...termsIn(english, glossary.terms).map(({ term }) => term),
+            ...certificateNamesIn(english, glossary).filter((name) => name in glossary.entries),
+          ],
     });
   }
   return { texts, copied, humanOnly };
@@ -90,7 +97,12 @@ export function glossaryFor(
   glossary: Glossary,
 ): readonly { readonly term: string; readonly note?: string; readonly use: string }[] {
   const wanted = new Set(texts.flatMap(({ terms }) => terms));
-  return glossary.terms.flatMap(({ term, note }) => {
+  const names: readonly GlossaryTerm[] = glossary.certificateNames.map((term) => ({
+    term,
+    group: 'Certificates',
+    note: 'The name of a certificate type. People chose this word: use no other.',
+  }));
+  return [...glossary.terms, ...names].flatMap(({ term, note }) => {
     const use: GlossaryEntry | undefined = glossary.entries[term];
     if (!wanted.has(term) || use === undefined) return [];
     return [{ term, ...(note === undefined ? {} : { note }), use: use[0] }];

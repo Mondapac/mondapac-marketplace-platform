@@ -52,7 +52,7 @@ export interface GlossaryTerm {
 
 export interface Glossary {
   readonly terms: readonly GlossaryTerm[];
-  /** Per term, its translations in one language. */
+  /** Per term, its translations in one language; also per certificate name whose word a person has chosen. */
   readonly entries: Readonly<Record<string, GlossaryEntry>>;
   /** Names that stay as they are in every language (Mondapac, Stripe, SKU). */
   readonly keep: readonly string[];
@@ -98,6 +98,12 @@ export function termsIn(english: string, terms: readonly GlossaryTerm[]): readon
     found.push(term);
   }
   return found;
+}
+
+/** The certificate types that the English names, also joined by a hyphen ("halal-certified"). */
+export function certificateNamesIn(english: string, glossary: Glossary): readonly string[] {
+  const words = visible(english).replaceAll('-', ' ');
+  return glossary.certificateNames.filter((name) => termPattern(name).test(words));
 }
 
 /** Letters only, without case, accents and marks, so that spelling variants compare equal. */
@@ -268,9 +274,12 @@ export function draftFindings({ language, english, text, glossary }: DraftText):
     if (!entry.some((wanted) => holds(folded, wanted)))
       doubts.push({ code: 'glossary', detail: term });
   }
-  for (const name of glossary.certificateNames) {
-    if (termPattern(name).test(source.replaceAll('-', ' ')))
-      doubts.push({ code: 'certificate-name', detail: name });
+  for (const name of certificateNamesIn(english, glossary)) {
+    // Always for a person to read, also when the text holds the word that people chose.
+    doubts.push({ code: 'certificate-name', detail: name });
+    const entry = glossary.entries[name];
+    if (entry !== undefined && !entry.some((wanted) => holds(folded, wanted)))
+      doubts.push({ code: 'glossary', detail: name });
   }
   if (leavesEnglish(source, target, language, glossary)) doubts.push({ code: 'english-left' });
   const shapes = { english: shapeOf(english), text: shapeOf(text) };

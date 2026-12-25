@@ -93,6 +93,15 @@ describe('planJob', () => {
     ]);
     expect(glossaryFor([], GLOSSARY)).toEqual([]);
   });
+
+  it('gives the word for a certificate type only where a person has chosen one', () => {
+    const texts = [key('home.lead', 'Meat from halal-certified shops')];
+    expect(planJob(texts, GLOSSARY).texts[0]?.terms).toEqual([]);
+    const chosen: Glossary = { ...GLOSSARY, entries: { ...GLOSSARY.entries, Halal: ['حلال'] } };
+    expect(glossaryFor(planJob(texts, chosen).texts, chosen)).toMatchObject([
+      { term: 'Halal', use: 'حلال' },
+    ]);
+  });
 });
 
 it('splitByWords keeps the order and starts a new part when one is full', () => {
