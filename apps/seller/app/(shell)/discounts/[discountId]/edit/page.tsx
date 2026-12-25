@@ -27,7 +27,7 @@ export default async function EditDiscountPage({
   const gate = await catalogGate(DISCOUNTS_MANAGE);
   return discountsPage(
     gate,
-    ({ session, options, discount, marketId }) => {
+    ({ session, zone: ownZone, options, discount, marketId }) => {
       if (discount === null) return null;
       const forGroups = isForGroups(discount);
       if (forGroups || !canEdit({ type: discount.type, status: discount.displayStatus })) {
@@ -41,7 +41,7 @@ export default async function EditDiscountPage({
           />
         );
       }
-      const zone = zoneOf(options, session.timezone, discount);
+      const zone = zoneOf(options, ownZone, discount);
       return (
         <DiscountFormPage
           // After a reload of the page's data the form starts from what is stored now.

@@ -140,7 +140,7 @@ export function AdminDashboard({
         <PageHeader title={title} />
         {refused}
         <DashboardGrid>
-          <NeedsAction source={data.workQueue} layout={{ span: 12 }} />
+          <NeedsAction source={data.workQueue} zone={zone} layout={{ span: 12 }} />
         </DashboardGrid>
       </DashboardLoading>
     );
@@ -153,7 +153,7 @@ export function AdminDashboard({
     allowed.money && !allowed.orders
       ? { ...headline, layout: { ...headline.layout, tabletSpan: 12 as const } }
       : headline;
-  const queue = <NeedsAction source={data.workQueue} />;
+  const queue = <NeedsAction source={data.workQueue} zone={zone} />;
   const highlights = (
     <AnalyticsHighlightsCard
       source={kpis}

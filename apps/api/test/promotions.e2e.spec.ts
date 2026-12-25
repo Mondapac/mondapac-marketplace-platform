@@ -1837,6 +1837,11 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(listed.status).toBe(200);
     expect(itemsOf(listed)[0]).toMatchObject({ id: PROMOTION, usesCount: 3, spentMinor: '900' });
     expect(itemsOf(listed)[0]).not.toHaveProperty('usage');
+    // The address of the panel's Exclusive perks page: `limit` arrives as text, the use case takes a number.
+    next = ok([OWN_VIEW]);
+    const perks = '/promotions/seller/promotions?type=CASHBACK&limit=100';
+    expect((await call('seller', 'get', perks, session)).status).toBe(200);
+    expect(calls.at(-1)).toEqual({ name: 'list-own', input: { limit: 100 } });
 
     next = ok(OWN_VIEW);
     const saleBody = {
@@ -1876,6 +1881,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     });
     expect(opted.body).toEqual({ promotionId: PROMOTION, optedIn: true });
     expect(calls.map((c) => c.name)).toEqual([
+      'list-own',
       'list-own',
       'create-own',
       'edit-own',
