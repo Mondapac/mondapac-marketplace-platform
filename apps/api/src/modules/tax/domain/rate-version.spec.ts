@@ -62,9 +62,10 @@ describe('startOfDay', () => {
 });
 
 describe('startIssue', () => {
-  it('refuses now and the past, and a start more than ten years ahead', () => {
+  it('refuses the past, the next minute, and a start more than ten years ahead', () => {
     expect(startIssue(NOW, NOW)).toBe('past');
-    expect(startIssue(NOW.add({ milliseconds: 1 }), NOW)).toBeNull();
+    expect(startIssue(NOW.add({ minutes: 1 }), NOW)).toBe('past');
+    expect(startIssue(NOW.add({ milliseconds: 60_001 }), NOW)).toBeNull();
     expect(startIssue(NOW.add({ hours: 24 * 3660 }), NOW)).toBe('range');
   });
 });
@@ -124,7 +125,15 @@ describe('parseVersionDraft', () => {
 describe('parseReason', () => {
   it('trims a reason and refuses a short, a long and an unprintable one', () => {
     expect(parseReason('  Agreed with the adviser.\n')).toBe('Agreed with the adviser.');
-    for (const bad of ['Too short', 'x'.repeat(501), 'Agreed with\u0000 the adviser', 7, null]) {
+    // An emoji is one character, as in the database.
+    for (const bad of [
+      'Too short',
+      '\u{1F600}'.repeat(5),
+      'x'.repeat(501),
+      'Agreed with\u0000 the adviser',
+      7,
+      null,
+    ]) {
       expect(parseReason(bad)).toBeNull();
     }
   });

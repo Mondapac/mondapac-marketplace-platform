@@ -9,6 +9,37 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- Hand-written: a strategy in force with a damaged rate stops the migration before it changes anything:
+-- once taken over it could be neither read nor edited. Repair it in the release before, then deploy again.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM (
+      SELECT "kind", "config",
+             ("config" -> CASE "kind" WHEN 'flat-rate' THEN 'rateBps' ELSE 'defaultRateBps' END)::text AS "raw"
+      FROM "tax"."tax_strategies" WHERE "active"
+    ) AS s
+    WHERE CASE
+      WHEN s."raw" IS NULL OR s."raw" !~ '^[0-9]{1,4}$' THEN true
+      WHEN s."raw"::integer > 5000 THEN true
+      WHEN s."kind" = 'flat-rate' THEN false
+      WHEN s."kind" <> 'by-category' THEN true
+      WHEN jsonb_typeof(s."config" -> 'categoryRatesBps') IS DISTINCT FROM 'object' THEN true
+      ELSE jsonb_path_exists(s."config" -> 'categoryRatesBps',
+        'strict $.* ? (@.type() != "number" || @ < 0 || @ > 5000 || @ != @.floor())')
+    END
+  ) THEN
+    RAISE EXCEPTION 'tax.tax_strategies: the active strategy holds a damaged rate; repair it first'
+      USING ERRCODE = 'check_violation';
+  END IF;
+END; $$;
+
+-- Hand-written: Prisma sends the statements of a file one by one, so all or nothing is said here. The
+-- lock keeps a node of the release before from writing between the copy of the rates and the trigger.
+BEGIN;
+LOCK TABLE "tax"."tax_strategies" IN ACCESS EXCLUSIVE MODE;
+
 -- AlterTable
 ALTER TABLE "tax"."tax_strategies"
   ALTER COLUMN "kind" DROP NOT NULL,
@@ -41,7 +72,7 @@ CREATE TABLE "tax"."rate_locks" (
 -- Hand-written: every stored strategy keeps the rates it gives today. What it does not name (a
 -- category, a delivery, the commission) takes its own default or flat rate. The active one is taken
 -- over: scheduled, with no start, because nobody recorded one. Every other one is `retired`. A value
--- that is no rate stays null: the CHECK below then refuses an active row, and the migration stops.
+-- of a retired row that is no rate stays null.
 UPDATE "tax"."tax_strategies" AS s
 SET "status" = CASE WHEN s."active" THEN 'scheduled' ELSE 'retired' END,
     "category_rates_bps" = CASE
@@ -74,7 +105,13 @@ ALTER TABLE "tax"."tax_strategies"
     "status" = 'retired' OR (
       "category_rates_bps" IS NOT NULL AND "delivery_rate_bps" IS NOT NULL
       AND "commission_rate_bps" IS NOT NULL AND "default_rate_bps" IS NOT NULL)),
-  ADD CONSTRAINT "tax_strategies_category_rates_check" CHECK (jsonb_typeof("category_rates_bps") = 'object'),
+  ADD CONSTRAINT "tax_strategies_category_rates_check" CHECK (
+    CASE
+      WHEN "category_rates_bps" IS NULL THEN true
+      WHEN jsonb_typeof("category_rates_bps") <> 'object' THEN false
+      ELSE "status" = 'retired' OR NOT jsonb_path_exists("category_rates_bps",
+        'strict $.* ? (@.type() != "number" || @ < 0 || @ > 5000 || @ != @.floor())')
+    END),
   ADD CONSTRAINT "tax_strategies_rate_range_check" CHECK (
     "delivery_rate_bps" BETWEEN 0 AND 5000 AND "commission_rate_bps" BETWEEN 0 AND 5000
     AND "default_rate_bps" BETWEEN 0 AND 5000 AND "unnamed_category_rate_bps" BETWEEN 0 AND 5000),
@@ -93,6 +130,7 @@ ALTER TABLE "tax"."tax_strategies"
     AND ("status" = 'cancelled') = ("cancelled_by" IS NOT NULL)
     AND ("status" = 'cancelled') = ("cancel_reason" IS NOT NULL)),
   ADD CONSTRAINT "tax_strategies_cancelled_before_start_check" CHECK ("cancelled_at" < "starts_at"),
+  ADD CONSTRAINT "tax_strategies_never_backdated_check" CHECK ("starts_at" >= "scheduled_at"),
   ADD CONSTRAINT "tax_strategies_reasons_check" CHECK (
     char_length("schedule_reason") BETWEEN 10 AND 500 AND char_length("cancel_reason") BETWEEN 10 AND 500);
 
@@ -101,13 +139,14 @@ ALTER TABLE "tax"."rate_locks"
   ADD CONSTRAINT "rate_locks_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$');
 
 -- Hand-written: two uncancelled versions of a Market never share a start, "unknown" included. The
--- index also answers "the latest start not after now".
+-- index also finds the rows of the read at checkout.
 CREATE UNIQUE INDEX "tax_strategies_market_id_starts_at_scheduled_key"
   ON "tax"."tax_strategies" ("market_id", "starts_at") NULLS NOT DISTINCT WHERE "status" = 'scheduled';
 
 -- Hand-written: what may happen to a version, for every role, the owner included. The start is checked
--- against the clock of the database too, so a node with a slow clock cannot cancel a started version;
--- five minutes of tolerance let "now" through.
+-- against the clock of the database too, and a day's start must be a minute away: a decision commits a few
+-- seconds after this check, and an order must never name a version that was cancelled, or was scheduled
+-- after its start. "Now" is the clock of the node: five minutes either way.
 CREATE FUNCTION "tax"."guard_rate_version"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -128,10 +167,13 @@ BEGIN
     allowed := CASE
       WHEN OLD."status" = 'draft' AND NEW."status" = 'draft' THEN draft_edit
       WHEN OLD."status" = 'draft' AND NEW."status" = 'scheduled'
-        AND (OLD."starts_now" OR NEW."starts_at" = OLD."starts_at")
-        AND NEW."starts_at" > clock_timestamp() - interval '5 minutes' THEN scheduling
+        AND CASE WHEN OLD."starts_now"
+          THEN NEW."starts_at" BETWEEN clock_timestamp() - interval '5 minutes'
+            AND clock_timestamp() + interval '5 minutes'
+          ELSE NEW."starts_at" = OLD."starts_at" AND NEW."starts_at" > clock_timestamp() + interval '1 minute'
+        END THEN scheduling
       WHEN OLD."status" = 'scheduled' AND NEW."status" = 'cancelled'
-        AND OLD."starts_at" > clock_timestamp() THEN cancelling
+        AND OLD."starts_at" > clock_timestamp() + interval '1 minute' THEN cancelling
     END;
     IF allowed IS NOT NULL AND NEW."version" = OLD."version" + 1
       AND to_jsonb(NEW) - allowed = to_jsonb(OLD) - allowed THEN
@@ -159,3 +201,5 @@ GRANT UPDATE ("status", "version", "category_rates_bps", "delivery_rate_bps", "c
   "default_rate_bps", "starts_at", "starts_now", "scheduled_at", "scheduled_by", "schedule_reason",
   "cancelled_at", "cancelled_by", "cancel_reason") ON TABLE "tax"."tax_strategies" TO "mondapac_app";
 GRANT SELECT, INSERT, UPDATE ("touched_at") ON TABLE "tax"."rate_locks" TO "mondapac_app";
+
+COMMIT;

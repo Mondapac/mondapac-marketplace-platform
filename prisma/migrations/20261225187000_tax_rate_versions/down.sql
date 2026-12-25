@@ -5,6 +5,10 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- The lock comes first, so a version that is being scheduled is seen by the check.
+BEGIN;
+LOCK TABLE "tax"."tax_strategies" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (
@@ -34,6 +38,7 @@ ALTER TABLE "tax"."tax_strategies"
   DROP CONSTRAINT "tax_strategies_scheduled_check",
   DROP CONSTRAINT "tax_strategies_cancelled_check",
   DROP CONSTRAINT "tax_strategies_cancelled_before_start_check",
+  DROP CONSTRAINT "tax_strategies_never_backdated_check",
   DROP CONSTRAINT "tax_strategies_reasons_check",
   DROP COLUMN "status",
   DROP COLUMN "version",
@@ -52,3 +57,5 @@ ALTER TABLE "tax"."tax_strategies"
   DROP COLUMN "cancel_reason",
   ALTER COLUMN "kind" SET NOT NULL,
   ALTER COLUMN "config" SET NOT NULL;
+
+COMMIT;

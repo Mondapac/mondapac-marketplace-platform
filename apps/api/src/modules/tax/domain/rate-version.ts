@@ -12,6 +12,12 @@ export const MAX_NAME_LENGTH = 80;
 /** A reason an admin gives, as `catalog` asks for a category's tax rule. */
 export const MIN_REASON_LENGTH = 10;
 export const MAX_REASON_LENGTH = 500;
+/**
+ * A day's start is decided at least this long ahead: a decision commits a few seconds after its check,
+ * and no order may name a version that was then cancelled, or scheduled too late. The database checks
+ * the same against its own clock.
+ */
+const DECIDED_AHEAD = { minutes: 1 } as const;
 /** How far ahead a start may lie: a later one is a typing mistake. */
 const MAX_YEARS_AHEAD = 10;
 
@@ -75,9 +81,13 @@ export function startOfDay(day: unknown, timeZone: string): Temporal.Instant | n
   }
 }
 
+/** Whether a start has come, or is too near to be decided any more. */
+export const hasStarted = (at: Temporal.Instant, now: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(at, now.add(DECIDED_AHEAD)) <= 0;
+
 /** Whether a start is still ahead, and not absurdly far. */
 export function startIssue(at: Temporal.Instant, now: Temporal.Instant): 'past' | 'range' | null {
-  if (Temporal.Instant.compare(at, now) <= 0) return 'past';
+  if (hasStarted(at, now)) return 'past';
   const latest = now.toZonedDateTimeISO('UTC').add({ years: MAX_YEARS_AHEAD }).toInstant();
   return Temporal.Instant.compare(at, latest) > 0 ? 'range' : null;
 }
@@ -146,7 +156,9 @@ export function parseVersionDraft(
 /** An admin's reason, trimmed; null when it is too short, too long or holds control characters. */
 export function parseReason(raw: unknown): string | null {
   const reason = typeof raw === 'string' ? raw.trim() : '';
-  const fits = reason.length >= MIN_REASON_LENGTH && reason.length <= MAX_REASON_LENGTH;
+  // Characters, as the database counts them.
+  const { length } = Array.from(reason);
+  const fits = length >= MIN_REASON_LENGTH && length <= MAX_REASON_LENGTH;
   return fits && !/[^\P{C}\n\r\t]/u.test(reason) ? reason : null;
 }
 

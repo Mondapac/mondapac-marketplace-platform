@@ -393,6 +393,16 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
     expect(codes).toHaveLength(1);
   });
 
+  it('decides nothing about a start in its last minute', async () => {
+    const version = await scheduled();
+    const next = await made();
+    const toStart = clock.now().until(start);
+    clock.advance(toStart.subtract({ seconds: 60 }));
+    code_('cancel', version);
+    expect(await cancel(version)).toEqual(err({ code: 'tax.rate-version-started' }));
+    expect(await schedule(next)).toEqual(err({ code: 'tax.rate-version-start-passed' }));
+  });
+
   it('shows a strategy taken over from the release before as in force since an unknown day', async () => {
     versions.put({
       ...startedVersion(GHOST, T0, { ...newRates, categoryRatesBps: {} }),

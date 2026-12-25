@@ -66,13 +66,17 @@ export function RatesPanel({
   const [open, setOpen] = useState<Open | null>(null);
   const [outdated, setOutdated] = useState(false);
   const labelOf = useRateLabels(list.categories);
+  /** Reasons typed so far, kept while the page is open: the way to the draft and back loses none. */
+  const [reasons, setReasons] = useState<Readonly<Record<string, string>>>({});
   const close = () => setOpen(null);
 
-  async function reload() {
+  /** Reads the list again; false when that failed and the page still shows the old one. */
+  async function reload(): Promise<boolean> {
     const fresh = await callApi<RateVersionList>('GET', TAX_RATE_VERSIONS_PATH);
     if (fresh.ok) setList(fresh.body);
     else if (fresh.failure.status === 401) window.location.assign('/session-ended');
     setOutdated(!fresh.ok);
+    return fresh.ok;
   }
 
   // Commission and "no category" are in View: the table keeps the rates a price is made of.
@@ -266,7 +270,12 @@ export function RatesPanel({
           list={list}
           version={chosen}
           csrfToken={csrfToken}
+          reason={reasons[`${open.kind}-${chosen.id}`] ?? ''}
+          onReason={(reason) =>
+            setReasons((all) => ({ ...all, [`${open.kind}-${chosen.id}`]: reason }))
+          }
           onClose={close}
+          onEdit={() => setOpen({ kind: 'edit', id: chosen.id })}
           onReload={reload}
         />
       ) : null}
@@ -315,7 +324,7 @@ function DiscardDialog({
   readonly version: RateVersion;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  readonly onReload: () => Promise<void>;
+  readonly onReload: () => Promise<boolean>;
 }) {
   const t = useTranslations('tax.discard');
   const errors = useTranslations('tax.error');

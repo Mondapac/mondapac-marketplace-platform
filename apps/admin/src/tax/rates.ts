@@ -21,7 +21,8 @@ export function parsePercent(text: string): number | null {
 export type ReasonProblem = 'short' | 'long';
 
 export function reasonProblem(reason: string): ReasonProblem | null {
-  const { length } = reason.trim();
+  // Characters, as the API counts them: an emoji is one.
+  const { length } = Array.from(reason.trim());
   if (length < REASON_MIN) return 'short';
   return length > REASON_MAX ? 'long' : null;
 }

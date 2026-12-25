@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { PrismaRateVersionRepository } from '../../src/modules/tax/infrastructure/prisma-rate-version.repository';
-import { applyMigrationsBefore, migrationSql } from './migration-support';
+import { applyMigrationsBefore, migrationSql, statementsOf } from './migration-support';
 import { createPersistence, marketOf } from './persistence-support';
 import { migrationDatabaseUrl } from './test-database';
 
@@ -32,8 +32,19 @@ describe('tax rate versions migration (database integration)', () => {
        VALUES ($1, $2, 'default', 'Strategy', $3, $4::jsonb, $5, '2026-11-01Z', '2026-11-02Z', $6)`,
       [id, market, kind, config, active, randomUUID()],
     );
-  const up = () => owner.query(migrationSql(MIGRATION));
-  const down = () => owner.query(migrationSql(MIGRATION, 'down.sql'));
+  // One statement at a time, as `prisma migrate deploy` sends them.
+  const run = async (file?: string) => {
+    try {
+      for (const statement of statementsOf(migrationSql(MIGRATION, file))) {
+        await owner.query(statement);
+      }
+    } catch (error) {
+      await owner.query('ROLLBACK');
+      throw error;
+    }
+  };
+  const up = () => run();
+  const down = () => run('down.sql');
   const read = async () => {
     const db = createPersistence({ databaseUrl: ownerUrl.toString() });
     try {
@@ -83,10 +94,35 @@ describe('tax rate versions migration (database integration)', () => {
     await (admin as Client | undefined)?.end();
   });
 
-  it('stops when the active strategy holds no rate, and changes nothing', async () => {
+  it('stops when the active strategy holds a damaged rate, and changes nothing', async () => {
+    const columns = async () => {
+      const { rows } = await owner.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'tax'`,
+      );
+      return rows[0]!.n;
+    };
+    const before = await columns();
     await owner.query(`UPDATE tax.tax_strategies SET active = false WHERE id = $1`, [activeFlat]);
     await owner.query(`UPDATE tax.tax_strategies SET active = true WHERE id = $1`, [damaged]);
-    await expect(up()).rejects.toMatchObject({ code: '23514' });
+    for (const [kind, config] of [
+      ['flat-rate', '{"rateBps": "x"}'],
+      ['flat-rate', '{"rateBps": 5001}'],
+      ['by-category', '{"defaultRateBps": 0, "categoryRatesBps": {"a": "x"}}'],
+      ['by-category', '{"defaultRateBps": 0, "categoryRatesBps": {"a": -1}}'],
+      ['by-category', '{"defaultRateBps": 0}'],
+    ]) {
+      await owner.query(`UPDATE tax.tax_strategies SET kind = $2, config = $3 WHERE id = $1`, [
+        damaged,
+        kind,
+        config,
+      ]);
+      await expect(up()).rejects.toMatchObject({ code: '23514' });
+      expect(await columns()).toBe(before);
+    }
+    await owner.query(
+      `UPDATE tax.tax_strategies SET kind = 'flat-rate', config = '{"rateBps": "x"}' WHERE id = $1`,
+      [damaged],
+    );
     await owner.query(`UPDATE tax.tax_strategies SET active = false WHERE id = $1`, [damaged]);
     await owner.query(`UPDATE tax.tax_strategies SET active = true WHERE id = $1`, [activeFlat]);
   });

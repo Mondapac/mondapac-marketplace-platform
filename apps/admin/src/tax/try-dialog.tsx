@@ -62,7 +62,7 @@ export function TryDialog({
 
   // The figures stand below the fields, so on a phone they would appear out of sight.
   useEffect(() => {
-    if (answer !== null || problem !== null) result.current?.scrollIntoView?.({ block: 'end' });
+    if (answer !== null || problem !== null) result.current?.scrollIntoView?.({ block: 'start' });
   }, [answer, problem]);
 
   /** Every change of an input makes the figures below it old. */
@@ -130,6 +130,7 @@ export function TryDialog({
           void work();
         }}
       >
+        <p className="m-0 text-sm text-fg-muted">{t('about')}</p>
         <TextField
           label={t(list.pricesIncludeTax ? 'amount-with' : 'amount-without', {
             currency: list.currency,

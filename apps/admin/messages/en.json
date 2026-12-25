@@ -24497,7 +24497,7 @@
     "title": "Tax rates",
     "permission-view": "Tax rates: view",
     "unavailable": "The tax rates could not be loaded. Try again.",
-    "reload-failed": "The change is saved, but the list could not be read again. Reload the page to see it.",
+    "reload-failed": "The list could not be read again. Reload the page to see how it is now.",
     "read-only": "You can see the tax rates and try an amount. Changing them needs the permission to manage tax rates.",
     "new": "New version",
     "try-button": "Try an amount",
@@ -24523,13 +24523,13 @@
     },
     "rate": {
       "delivery": "Delivery",
-      "commission": "Mondapac's commission",
+      "commission": "Tax on Mondapac's commission",
       "default": "Goods in no tax category"
     },
     "start-at-once": "When it is scheduled",
     "start-unknown": "Date not recorded",
     "start-never": "Never started",
-    "start-always": "Until a version starts",
+    "start-always": "From the beginning",
     "start-before": "Before {at}",
     "start-before-unknown": "Before the versions",
     "menu": {
@@ -24540,19 +24540,19 @@
       "cancel": "Cancel version…"
     },
     "moved-title": "This version has changed",
-    "moved-body": "Another admin changed it meanwhile. The list shows how it is now.",
+    "moved-body": "It has started, or another admin changed it. The list shows how it is now.",
     "moved-ok": "Close",
     "form": {
       "new-title": "New version",
       "edit-title": "Edit {name}",
-      "about": "A draft charges nothing. It starts to count after you schedule it.",
+      "about": "A draft charges nothing until you schedule it.",
       "name": "Name",
       "name-help": "Only admins see it.",
       "name-required": "Enter a name.",
       "rate": "{name} (%)",
       "rate-invalid": "Enter a rate from 0 to 50, with up to 2 decimals.",
       "delivery-help": "The tax on a delivery that Mondapac books.",
-      "commission-help": "Kept with this version. No invoice uses it yet.",
+      "commission-help": "The tax rate on the commission, not the commission itself. Nothing uses it yet.",
       "default-help": "Used only when a product has no tax category.",
       "start": "Start",
       "start-day": "On a day",
@@ -24563,7 +24563,8 @@
       "day-required": "Choose the start day.",
       "day-past": "Choose a day after today.",
       "save": "Save draft",
-      "saved": "Draft saved. Schedule it to put it in force."
+      "saved": "Draft saved. Schedule it to put it in force.",
+      "about-new": "Filled with the rates in force now. A draft charges nothing until you schedule it."
     },
     "decision": {
       "built-in": "the built-in rates",
@@ -24573,15 +24574,14 @@
       "unreadable": "The rates before this version could not be read.",
       "at-once": "As soon as you confirm",
       "reason": "Reason",
-      "reason-help": "Say why, for example which letter of the tax adviser it follows. Do not write personal details.",
       "reason-short": "Write at least {min} characters.",
       "reason-long": "Write at most {max} characters.",
       "code-note": "Next, you will be asked for your two-step code. It works for this version only.",
       "reload": "Show it as it is now",
-      "leave-title": "Leave without saving?",
-      "leave-body": "The reason you wrote will be lost.",
-      "leave": "Leave",
-      "stay": "Keep writing"
+      "edit": "Edit draft",
+      "until": "It applies until {name} starts, {at}.",
+      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "final-now": "It applies to new orders at once. It cannot be edited or cancelled. To correct it, schedule another version."
     },
     "schedule": {
       "title": "Schedule {name}?",
@@ -24590,17 +24590,19 @@
       "orders": "Orders placed before this keep their tax.",
       "confirm": "Schedule",
       "back": "Back",
-      "done": "{name} is scheduled."
+      "done": "{name} is scheduled.",
+      "reason-help": "Say why, for example which letter of the tax adviser it follows. Do not write personal details."
     },
     "cancel": {
       "title": "Cancel {name}?",
       "changes": "What happens",
-      "effect": "It never starts, and it cannot be scheduled again. The rates before it do not change: {before}.",
+      "effect": "This version will never start, and it cannot be scheduled again. On its start day, the tax stays as in {before}.",
       "starts": "Would have started",
       "orders": "No order was charged by it.",
       "confirm": "Cancel version",
       "back": "Back",
-      "done": "{name} is cancelled."
+      "done": "{name} is cancelled.",
+      "reason-help": "Say why it should not start. Do not write personal details."
     },
     "discard": {
       "title": "Discard {name}?",
@@ -24639,14 +24641,15 @@
       "tax": "Tax",
       "net": "Price without tax",
       "gross": "Price with tax",
-      "commission-figure": "Commission"
+      "commission-figure": "Commission",
+      "about": "For goods only. The tax on delivery is not included."
     },
     "error": {
       "invalid": "The rates were refused. Check the fields and try again.",
       "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
       "start-invalid": "Choose a start day after today, within 10 years.",
       "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
-      "started": "This version has started, so it cannot be cancelled. Schedule a new version instead.",
+      "started": "This version has started, or starts within a minute, so it cannot be cancelled. Schedule a new version instead.",
       "start-passed": "The start day of this draft has passed. Edit it and choose a later day.",
       "start-taken": "Another version starts at the same moment. Edit this draft and choose another day.",
       "too-many-drafts": "There are too many drafts. Discard one first.",
@@ -24655,7 +24658,8 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "denied": "Your role cannot do this.",
       "unavailable": "Tax is not available right now. Nothing was saved. Try again shortly.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "draft-changed": "This draft was changed meanwhile. Nothing was saved. Close this form and open the draft again."
     }
   },
   "serviceAreas": {

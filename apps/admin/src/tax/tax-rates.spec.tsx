@@ -147,7 +147,7 @@ describe('the versions', () => {
     mount(listOf());
     const row = screen.getByRole('row', { name: /Built-in rates/ });
     expect(within(row).getByText('In force')).toBeTruthy();
-    expect(within(row).getByText('Until a version starts')).toBeTruthy();
+    expect(within(row).getByText('From the beginning')).toBeTruthy();
     // Taxable, GST-free, delivery.
     expect(
       within(row)
@@ -204,7 +204,7 @@ describe('the versions', () => {
     mount(listOf([version(1, { state: 'scheduled', scheduled })]));
     pick('Food rates 1', 'View');
     const dialog = within(screen.getByRole('dialog', { name: 'Food rates 1' }));
-    expect(dialog.getByText("Mondapac's commission")).toBeTruthy();
+    expect(dialog.getByText("Tax on Mondapac's commission")).toBeTruthy();
     expect(dialog.getByText('Goods in no tax category')).toBeTruthy();
     expect(dialog.getByText(REASON)).toBeTruthy();
   });
@@ -259,7 +259,7 @@ describe('a draft', () => {
     expect(screen.queryByLabelText('Start day')).toBeNull();
     call.mockResolvedValueOnce(fail(409, 'conflict.stale'));
     press('Save draft');
-    await screen.findByText(/The rates changed meanwhile/);
+    await screen.findByText(/Close this form and open the draft again/);
     expect(writes()[0]!.slice(0, 3)).toMatchObject([
       'PUT',
       `tax/admin/rate-versions/${id(1)}`,
@@ -347,14 +347,67 @@ describe('scheduling', () => {
     expect(screen.queryByText(/The rates changed meanwhile/)).toBeNull();
   });
 
-  it('asks before a written reason is lost', () => {
+  it('keeps the reason when the dialog is closed and opened again', () => {
     mount(listOf([version(1)]));
     pick('Food rates 1', 'Schedule…');
     type(/^Reason/, REASON);
     press('Back');
-    expect(screen.getByText('Leave without saving?')).toBeTruthy();
-    press('Keep writing');
+    pick('Food rates 1', 'Schedule…');
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
+  });
+
+  it('leads to the draft when its start has passed or is taken, and keeps the reason', async () => {
+    mount(
+      listOf([
+        version(1),
+        version(2, { startsAt: '2026-12-24T14:00:00Z', startsOn: '2026-12-25' }),
+      ]),
+    );
+    pick('Food rates 2', 'Schedule…');
+    expect(screen.getByText(/The start day of this draft has passed/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+    press('Back');
+    pick('Food rates 1', 'Schedule…');
+    type(/^Reason/, REASON);
+    call.mockResolvedValueOnce(fail(409, 'tax.rate-version-start-taken'));
+    press('Schedule');
+    await screen.findByText(/Another version starts at the same moment/);
+    press('Edit draft');
+    expect(screen.getByLabelText('Start day')).toBeTruthy();
+    press('Cancel');
+    pick('Food rates 1', 'Schedule…');
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
+  });
+
+  it('keeps the refusal when the list cannot be read again, and claims nothing', async () => {
+    mount(listOf([version(1)]));
+    pick('Food rates 1', 'Schedule…');
+    type(/^Reason/, REASON);
+    call.mockResolvedValueOnce(fail(409, 'conflict.stale'));
+    press('Schedule');
+    await screen.findByText(/The rates changed meanwhile/);
+    call.mockResolvedValueOnce(fail(503, 'access.unavailable'));
+    press('Show it as it is now');
+    await screen.findByText(/The list could not be read again/);
+    expect(screen.getByText(/The rates changed meanwhile/)).toBeTruthy();
+  });
+
+  it('says what becomes final, and until when the rates apply', () => {
+    mount(
+      listOf([
+        version(1),
+        version(2, { startsAt: null, startsNow: true, startsOn: null }),
+        version(3, { state: 'scheduled', startsAt: '2027-12-31T14:00:00Z', scheduled }),
+      ]),
+    );
+    pick('Food rates 1', 'Schedule…');
+    expect(
+      screen.getByText('It applies until Food rates 3 starts, 1 Jan 2028, 00:00 Brisbane.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/You can cancel it until one minute before/)).toBeTruthy();
+    press('Back');
+    pick('Food rates 2', 'Schedule…');
+    expect(screen.getByText(/It cannot be edited or cancelled/)).toBeTruthy();
   });
 
   it('cancels a scheduled version with its own code', async () => {
@@ -363,7 +416,7 @@ describe('scheduling', () => {
     );
     pick('Food rates 1', 'Cancel version…');
     expect(screen.getByTestId('tax-changes').textContent).toBe(
-      'It never starts, and it cannot be scheduled again. The rates before it do not change: the built-in rates.',
+      'This version will never start, and it cannot be scheduled again. On its start day, the tax stays as in the built-in rates.',
     );
     type(/^Reason/, REASON);
     call.mockResolvedValueOnce(ok({ id: id(1), version: 3 }));

@@ -52,6 +52,36 @@ const shots = [
       await page.getByRole('button', { name: 'Save draft' }).click();
     },
   ],
+  [
+    'new-start',
+    'versions',
+    async (page) => {
+      await page.getByRole('button', { name: 'New version' }).click();
+      await page.getByLabel('Name').fill('Rates from January');
+      await page.getByLabel('Start day').fill('2026-12-01');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+    },
+  ],
+  [
+    'new-now',
+    'versions',
+    async (page) => {
+      await page.getByRole('button', { name: 'New version' }).click();
+      await page.getByRole('radio', { name: /As soon as/ }).click();
+    },
+  ],
+  [
+    'schedule-refused',
+    'versions',
+    async (page) => {
+      await menu(page, DRAFT, 'Schedule…');
+      await page.getByLabel(/^Reason/).fill('The start is taken here.');
+      await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit draft' }).waitFor();
+    },
+  ],
+  ['long', 'long'],
+  ['long-schedule', 'long', (page) => menu(page, 'FreeDeliveryTaxTrial'.repeat(4), 'Schedule…')],
   ['schedule', 'versions', (page) => menu(page, DRAFT, 'Schedule…')],
   [
     'code',

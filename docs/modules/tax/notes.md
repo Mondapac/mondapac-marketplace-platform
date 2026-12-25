@@ -9,7 +9,8 @@ an admin sets are ADR-0039, amended by ADR-0073.
   delivery Mondapac books, for goods in no category and for Mondapac's commission. No code reads the
   commission's rate before PR 3.4. It has a start in the Market's zone (00:00 of a day, or "as soon as
   I schedule it" for a correction).
-- States: a draft is edited or discarded; `schedule` and `cancel` (before the start only) ask for a
+- States: a draft is edited or discarded; `schedule` and `cancel` (until one minute before the start:
+  a decision commits a few seconds after its check, and no order may name a cancelled version) ask for a
   reason and a two-step code. The code is bound to `<version id>:<its number>`, so it works for that
   version as it was shown, once. From scheduling on nothing changes a row: a trigger, not only the code,
   refuses it, and the app role cannot truncate the table. "In force" and "ended" are worked out from the
@@ -17,7 +18,8 @@ an admin sets are ADR-0039, amended by ADR-0073.
 - Before the first version starts, the built-in rates count. A category added to the Market file later
   takes its built-in rate until a version names it (`rates-in-force.ts`). **One exception**: under the
   strategy taken over by the migration it takes that strategy's own rate for a category it does not name
-  (`unnamed_category_rate_bps`), because that is what the strategy charges today.
+  (`unnamed_category_rate_bps`), because that is what the strategy charges today. So schedule a full
+  version before a tax category is added to the Market file.
 - Every write of a Market first takes its row in `tax.rate_locks`. Scheduling also sends the id of the
   version it follows, as the admin saw it (`followsId`): when another version came in between, the answer
   is `conflict.stale`, since "what changes" was no longer true.
@@ -25,7 +27,8 @@ an admin sets are ADR-0039, amended by ADR-0073.
   Its commission is held to the ledger's by `test/contracts/tax-try-commission.contract.spec.ts`.
 - Audit: `tax.rate-version.{create,update,discard,schedule,cancel}` hold every rate before and after and
   who did it. The name of a version and the text of a reason are never in an audit row, a log or an event
-  (they are typed by a person); the row says that a reason was given, the page shows it.
+  (they are typed by a person); the row says that a reason was given, the page shows it. The categories' rates are a list in the order
+  of their codes: the version named by the row holds the codes.
 - `kind`, `config` and `active` stay for nodes of the release before
   (FE-20261225-tax-rates-drop-old-columns). `tax_strategy_id` on an order names a version; the page of an
   order calls it "Tax rate version".
@@ -35,7 +38,7 @@ an admin sets are ADR-0039, amended by ADR-0073.
 **Release (ADR-0073, release order 2):**
 
 1. Write down the strategy in force (Settings > Tax) and its rates.
-2. Migrate, then the API, the worker and the admin panel together. From the migration until every node is
+2. Migrate (it stops, and changes nothing, when the strategy in force holds a damaged rate), then the API, the worker and the admin panel together. From the migration until every node is
    new, nobody creates, edits, activates or deletes a strategy.
 3. Compare "In force" on Tax rates with step 1. The strategy taken over says "Date not recorded".
 4. Only then schedule the first version. After it starts nobody goes back to the release before, and

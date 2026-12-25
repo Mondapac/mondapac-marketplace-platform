@@ -45,6 +45,8 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
    version. What it does not name (a category, delivery, the commission) is filled with the rate it gives
    today: its own default or flat rate. Every other stored strategy is kept, read-only, as `retired`: never
    in force and never deleted, because an order may name it.
+   *As built (0.3, Hassan's review):* while this version is in force, a category added to the Market later
+   also takes its own rate, not the built-in one of point 4; the next version names every category.
 6. `tax` reads its own clock once per call. No caller passes an instant.
 
 ### 2. The seller's registration

@@ -27,8 +27,6 @@ const NOW = Temporal.Instant.from('2026-12-25T10:00:00Z');
 const REASON = 'Agreed with the tax adviser.';
 const CHECK = '23514';
 const REFUSED = '23001';
-// Prisma reports a violated unique index as P2002.
-const UNIQUE = 'P2002';
 
 describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code) => {
   const market = marketOf(code);
@@ -160,7 +158,8 @@ describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code)
     const start = day('2099-03-01');
     const [a, b] = [await draft(start), await draft(start)];
     await schedule(a, start);
-    expect(await code_(schedule(b, start))).toBe(UNIQUE);
+    // The admin looks again, as after any other change made meanwhile.
+    expect(await code_(schedule(b, start))).toBe('StaleAggregateError');
     await cancel(a);
     await schedule(b, start);
     await cancel(b);
@@ -264,6 +263,10 @@ describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code)
       { name: 'x'.repeat(81) },
       { market_id: 'bad mkt' },
       { category_rates_bps: '[]' },
+      { category_rates_bps: 'null' },
+      ...['"x"', 'null', '-1', '5001', '0.5', '{}'].map((rate) => ({
+        category_rates_bps: `{"a": 0, "b": ${rate}}`,
+      })),
       { category_rates_bps: null },
       { delivery_rate_bps: 5001 },
       { commission_rate_bps: -1 },
@@ -283,16 +286,46 @@ describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code)
     await sql.query('DELETE FROM tax.tax_strategies WHERE id = $1', [id]);
   });
 
-  it('answers a draft with damaged rates as "no rates", never as a guess', async () => {
-    const id = ids.next<'TaxStrategy'>();
-    await owner.query(
-      `INSERT INTO tax.tax_strategies (id, market_id, tenant_id, name, status, category_rates_bps,
-         delivery_rate_bps, commission_rate_bps, default_rate_bps, starts_now, active, created_at, updated_at, updated_by)
-       VALUES ($1, $2, $3, 'Damaged', 'draft', '{"a": "x"}', 0, 0, 0, true, false, now(), now(), $4)`,
-      [id, market.marketId, market.tenantId, by],
-    );
-    expect((await find(id))?.rates).toBeNull();
-    await owner.query(`DELETE FROM tax.tax_strategies WHERE id = $1`, [id]);
+  it('decides nothing in the last minute before a start, and puts "now" at now', async () => {
+    const tried = async (startsNow: boolean, startsAt: string, cancelling = false) => {
+      const made = ids.next();
+      await sql.query('BEGIN');
+      try {
+        await sql.query(
+          `INSERT INTO tax.tax_strategies (id, market_id, tenant_id, name, status, category_rates_bps,
+             delivery_rate_bps, commission_rate_bps, default_rate_bps, starts_now, starts_at, active, created_at, updated_at, updated_by)
+           VALUES ($1, $2, $3, 'Near', 'draft', '{}', 0, 0, 0, $5, ${startsNow ? 'NULL' : startsAt}, false, now(), now(), $4)`,
+          [made, market.marketId, market.tenantId, by, startsNow],
+        );
+        const result = await code_(
+          sql.query(
+            `UPDATE tax.tax_strategies SET status = 'scheduled', starts_at = ${startsNow ? startsAt : 'starts_at'},
+               scheduled_at = now(), scheduled_by = updated_by, schedule_reason = 'Agreed with them.',
+               version = version + 1 WHERE id = $1`,
+            [made],
+          ),
+        );
+        if (!cancelling || result !== 'allowed') return result;
+        return await code_(
+          sql.query(
+            `UPDATE tax.tax_strategies SET status = 'cancelled', cancelled_at = now(), cancelled_by = updated_by,
+               cancel_reason = 'Agreed with them.', version = version + 1 WHERE id = $1`,
+            [made],
+          ),
+        );
+      } finally {
+        await sql.query('ROLLBACK');
+      }
+    };
+    expect(await tried(false, `now() + interval '30 seconds'`)).toBe(REFUSED);
+    expect(await tried(false, `now() + interval '5 minutes'`)).toBe('allowed');
+    expect(await tried(false, `now() + interval '5 minutes'`, true)).toBe('allowed');
+    // A node whose clock runs ahead: "now" is half a minute away, and is not cancelled any more.
+    expect(await tried(true, `now() + interval '30 seconds'`, true)).toBe(REFUSED);
+    expect(await tried(true, `now() + interval '10 minutes'`)).toBe(REFUSED);
+    expect(await tried(true, `now() - interval '10 minutes'`)).toBe(REFUSED);
+    // Never before the moment it was scheduled.
+    expect(await tried(true, `now() - interval '1 minute'`)).toBe(CHECK);
   });
 
   it('lets one writer of a Market in at a time, and does not hold up the other Market', async () => {

@@ -100,7 +100,7 @@ export function VersionDrawer({
     <SettingsDrawer
       open
       title={draft === null ? t('new-title') : t('edit-title', { name: draft.name })}
-      description={t('about')}
+      description={t(draft === null ? 'about-new' : 'about')}
       onClose={() => {
         onClose();
         // Somebody else changed the draft: the page is read again before it is opened once more.
@@ -110,7 +110,13 @@ export function VersionDrawer({
       pending={pending}
       dirty={snapshot !== opened}
       labels={labels}
-      notice={problem === null ? undefined : <Banner tone="critical">{errors(problem)}</Banner>}
+      notice={
+        problem === null ? undefined : (
+          <Banner tone="critical">
+            {errors(problem === 'changed' ? 'draft-changed' : problem)}
+          </Banner>
+        )
+      }
     >
       <div ref={fields} className="flex flex-col gap-4">
         <TextField

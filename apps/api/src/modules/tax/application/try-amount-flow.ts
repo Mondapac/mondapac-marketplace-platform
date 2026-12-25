@@ -2,7 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { commissionShown, computeLineTax, supplyRateFor, type LineTax } from '../domain/line-tax';
 import { MAX_RATE_BPS, tableOf, type FieldIssue, type RateTable } from '../domain/rate-version';
-import type { RateVersionFailure } from './rate-version-flow';
+import { adminOf, type RateVersionFailure } from './rate-version-flow';
 import type { TaxDependencies } from './tax-dependencies';
 
 /** 1,000 million in a currency of two decimals: far above any line, far below a 64-bit overflow. */
@@ -37,6 +37,7 @@ export async function tryAmount(
   input: Readonly<Record<string, unknown>>,
 ): Promise<Result<TryAmountAnswer, RateVersionFailure>> {
   const { market } = context;
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
   const settings = deps.policy.settings(market);
   if (settings === null) return err({ code: 'tax.unavailable' });
 

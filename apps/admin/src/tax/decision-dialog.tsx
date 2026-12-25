@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, Dialog, TextAreaField, toast, useConfirm } from '@mondapac/ui';
+import { Banner, Button, Dialog, TextAreaField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { isOutdated } from './errors.ts';
@@ -17,6 +17,15 @@ import {
 } from './types.ts';
 import { useRateLabels } from './use-rate-labels.ts';
 import { useTaxCall } from './use-tax-call.ts';
+
+/** Refusals that only another content of the draft can lift. */
+const EDIT_FIRST: ReadonlySet<string> = new Set([
+  'start-passed',
+  'start-taken',
+  'missing-category',
+]);
+
+const instantOf = (iso: string): number => Date.parse(iso);
 
 /** The rates a version replaces at its start, with their name; null when they cannot be read. */
 export function followedOf(
@@ -39,15 +48,22 @@ export function DecisionDialog({
   list,
   version,
   csrfToken,
+  reason,
+  onReason,
   onClose,
+  onEdit,
   onReload,
 }: {
   readonly kind: 'schedule' | 'cancel';
   readonly list: RateVersionList;
   readonly version: RateVersion;
   readonly csrfToken: string;
+  /** Held by the page, so closing the dialog loses nothing. */
+  readonly reason: string;
+  readonly onReason: (reason: string) => void;
   readonly onClose: () => void;
-  readonly onReload: () => Promise<void>;
+  readonly onEdit: () => void;
+  readonly onReload: () => Promise<boolean>;
 }) {
   const t = useTranslations('tax.decision');
   const tk = useTranslations(`tax.${kind}`);
@@ -55,13 +71,17 @@ export function DecisionDialog({
   const locale = useLocale();
   const labelOf = useRateLabels(list.categories);
   const { send, pending, problem, clear } = useTaxCall(csrfToken);
-  const { ask, dialog } = useConfirm();
-  const [reason, setReason] = useState('');
   const [tries, setTries] = useState(0);
   const form = useRef<HTMLDivElement>(null);
   const { name } = version;
   const wrong = reasonProblem(reason);
   const outdated = isOutdated(problem);
+  const passed =
+    kind === 'schedule' &&
+    version.startsAt !== null &&
+    instantOf(version.startsAt) <= instantOf(list.now);
+  const shown = problem ?? (passed ? 'start-passed' : null);
+  const editFirst = shown !== null && EDIT_FIRST.has(shown);
 
   useEffect(() => {
     if (tries > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -83,18 +103,20 @@ export function DecisionDialog({
       ? t('at-once')
       : startInMarket(version.startsAt, locale, list.timeZone);
 
-  function close() {
-    if (pending) return;
-    if (reason.trim() === '') onClose();
-    else
-      ask({
-        title: t('leave-title'),
-        body: t('leave-body'),
-        confirmLabel: t('leave'),
-        cancelLabel: t('stay'),
-        onConfirm: onClose,
-      });
-  }
+  // The next version that starts after this one, when one is scheduled already.
+  const from = instantOf(version.startsAt ?? list.now);
+  const next = list.versions
+    .filter(({ state, startsAt }) => state === 'scheduled' && startsAt !== null)
+    .map(({ name: other, startsAt }) => ({ name: other, startsAt: startsAt! }))
+    .filter(({ startsAt }) => instantOf(startsAt) > from)
+    .sort((a, b) => instantOf(a.startsAt) - instantOf(b.startsAt))[0];
+  const notes = [
+    ...(kind === 'schedule' && next !== undefined
+      ? [t('until', { name: next.name, at: startInMarket(next.startsAt, locale, list.timeZone) })]
+      : []),
+    ...(kind === 'schedule' ? [t(version.startsAt === null ? 'final-now' : 'final-day')] : []),
+    tk('orders'),
+  ];
 
   async function confirm() {
     setTries((n) => n + 1);
@@ -113,93 +135,95 @@ export function DecisionDialog({
       },
     );
     if (done === null) return;
+    onReason('');
     onClose();
     toast.success(tk('done', { name }));
     await onReload();
   }
 
   return (
-    <>
-      <Dialog
-        open
-        size="form"
-        title={tk('title', { name })}
-        onClose={close}
-        actions={
-          <>
-            <Button variant="secondary" disabled={pending} onClick={close}>
-              {tk('back')}
+    <Dialog
+      open
+      size="form"
+      title={tk('title', { name })}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            {tk('back')}
+          </Button>
+          {outdated ? (
+            <Button onClick={() => void onReload().then((read) => read && clear())}>
+              {t('reload')}
             </Button>
-            {outdated ? (
-              <Button onClick={() => void onReload().then(clear)}>{t('reload')}</Button>
-            ) : (
-              <Button
-                variant={kind === 'cancel' ? 'destructive-solid' : 'primary'}
-                loading={pending}
-                onClick={() => void confirm()}
-              >
-                {tk('confirm')}
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div ref={form} className="flex flex-col gap-4">
-          {problem === null ? null : (
-            <div role="alert">
-              <Banner tone="critical">{errors(problem)}</Banner>
-            </div>
+          ) : editFirst ? (
+            <Button onClick={onEdit}>{t('edit')}</Button>
+          ) : (
+            <Button
+              variant={kind === 'cancel' ? 'destructive-solid' : 'primary'}
+              loading={pending}
+              onClick={() => void confirm()}
+            >
+              {tk('confirm')}
+            </Button>
           )}
-          <dl className="m-0 flex flex-col gap-3">
-            <div>
-              <dt className="text-sm text-fg-muted">{tk('changes')}</dt>
-              <dd className="m-0" data-testid="tax-changes">
-                {kind === 'cancel' ? (
-                  tk('effect', { before })
-                ) : changes === null ? (
-                  t('unreadable')
-                ) : changes.length === 0 ? (
-                  t('same', { before })
-                ) : (
-                  <>
-                    <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
-                      {changes.map((change) => (
-                        <li key={change}>{change}</li>
-                      ))}
-                    </ul>
-                    <p className="m-0 mt-1 text-sm text-fg-muted">
-                      {t('nothing-else', { before })}
-                    </p>
-                  </>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-fg-muted">{tk('starts')}</dt>
-              <dd className="m-0">
-                {start}
-                <p className="m-0 mt-1 text-sm text-fg-muted">{tk('orders')}</p>
-              </dd>
-            </div>
-          </dl>
-          <TextAreaField
-            label={t('reason')}
-            help={t('reason-help')}
-            rows={3}
-            value={reason}
-            required
-            autoComplete="off"
-            error={
-              wrong === 'long' || (tries > 0 && wrong !== null)
-                ? t(`reason-${wrong}`, { min: REASON_MIN, max: REASON_MAX })
-                : undefined
-            }
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <p className="m-0 text-sm text-fg-muted">{t('code-note')}</p>
-        </div>
-      </Dialog>
-      {dialog}
-    </>
+        </>
+      }
+    >
+      <div ref={form} className="flex flex-col gap-4">
+        {shown === null ? null : <Banner tone="critical">{errors(shown)}</Banner>}
+        <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
+          <div>
+            <dt className="text-sm text-fg-muted">{tk('changes')}</dt>
+            <dd className="m-0" data-testid="tax-changes">
+              {kind === 'cancel' ? (
+                tk('effect', { before })
+              ) : changes === null ? (
+                t('unreadable')
+              ) : changes.length === 0 ? (
+                t('same', { before })
+              ) : (
+                <>
+                  <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
+                    {changes.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                  <p className="m-0 mt-1 text-sm text-fg-muted">{t('nothing-else', { before })}</p>
+                </>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg-muted">{tk('starts')}</dt>
+            <dd className="m-0">
+              {start}
+              {notes.map((note) => (
+                <p key={note} className="m-0 mt-1 text-sm text-fg-muted">
+                  {note}
+                </p>
+              ))}
+            </dd>
+          </div>
+        </dl>
+        <TextAreaField
+          label={t('reason')}
+          help={tk('reason-help')}
+          rows={3}
+          value={reason}
+          required
+          autoComplete="off"
+          error={
+            wrong === 'long' || (tries > 0 && wrong !== null)
+              ? t(`reason-${wrong}`, { min: REASON_MIN, max: REASON_MAX })
+              : undefined
+          }
+          onChange={(event) => onReason(event.target.value)}
+        />
+        <p className="m-0 text-sm text-fg-muted">{t('code-note')}</p>
+      </div>
+    </Dialog>
   );
 }

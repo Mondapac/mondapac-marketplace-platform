@@ -2,7 +2,7 @@
   "id": "FE-20261225-tax-rates-drop-old-columns",
   "area": "infra",
   "title": "Drop the old columns of the tax strategies",
-  "desc": "tax.tax_strategies keeps kind, config and active, and the app role keeps its rights on them, only for nodes of the release before the rate versions. Drop them, make status NOT NULL, and take their lines out of the guard trigger and test/db/expected-privileges.ts.",
+  "desc": "tax.tax_strategies keeps kind, config and active, and the app role keeps its rights on them, only for nodes of the release before the rate versions. Drop them, and take their lines out of the guard trigger and test/db/expected-privileges.ts.",
   "src": "Tax section PR 0.3, ADR-0073 release order 2; prisma/migrations/20261225187000_tax_rate_versions",
   "date": "2026-12-25",
   "trig": "Once every node runs the rate versions and the first new version has started",

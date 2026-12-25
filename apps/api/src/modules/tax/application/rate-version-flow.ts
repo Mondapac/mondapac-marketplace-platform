@@ -15,6 +15,7 @@ import {
   TaxRateVersionUpdated,
 } from '../domain/audit';
 import {
+  hasStarted,
   inForceAt,
   parseReason,
   parseVersionDraft,
@@ -116,7 +117,7 @@ const invalid = (path: string, code: string): RateVersionFailure => ({
 });
 
 /** An admin in a session of their own; nobody changes tax while signed in as a seller. */
-function adminOf({ actor }: CallContext) {
+export function adminOf({ actor }: CallContext) {
   if (actor.kind !== 'authenticated' || actor.population !== 'admin') return null;
   return isActingAsSession(actor) ? null : actor;
 }
@@ -501,7 +502,7 @@ export function cancelRateVersion(
     const record = seen.value;
     const { id, version, startsAt } = record;
     if (record.status !== 'scheduled') return err({ code: 'tax.rate-version-state' });
-    if (startsAt === null || Temporal.Instant.compare(startsAt, now) <= 0) {
+    if (startsAt === null || hasStarted(startsAt, now)) {
       return err({ code: 'tax.rate-version-started' });
     }
     const follows = followedBy(record, await deps.versions.scheduled(market), now);
