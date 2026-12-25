@@ -88,7 +88,10 @@ export function PointsView({
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} />
       {program.enabled && program.taxConfirmed ? null : (
-        <Banner tone="info">{t(program.taxConfirmed ? 'off' : 'tax')}</Banner>
+        <Banner tone="info">
+          {t(program.taxConfirmed ? 'off' : 'tax')}
+          {publisher ? ` ${t('may-publish')}` : ''}
+        </Banner>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <NameCard
@@ -201,6 +204,7 @@ function ScheduledChange({
           <LossList
             losses={scheduled.losses}
             before={program.current?.rewards ?? []}
+            after={scheduled.rewards}
             words={words}
           />
         </div>
@@ -222,6 +226,7 @@ function ScheduledChange({
         rowName={t('title', { day })}
         confirmLabel={t('cancel')}
         cancelLabel={t('keep')}
+        stepUpNote={tp('publish.code')}
         pending={command.pending}
         error={problem === null ? null : tp(`problem.${problem}`)}
         onConfirm={() => void cancel()}
@@ -269,21 +274,32 @@ function ProgramEditor({
   const { state, retry } = usePreview(draft, csrfToken);
   const found = state.kind === 'ready' ? problemsOf(state.preview.fields) : {};
   const local: Problems = answer.ok ? {} : answer.problems;
-  const cost = state.kind === 'ready' ? state.preview.cost : null;
+  // The costs before the last change stay while the new ones are worked out, unless rows came or went.
+  const shown =
+    state.kind === 'ready' ? state.preview : state.kind === 'loading' ? state.last : null;
+  const cost =
+    shown?.cost?.rows.length === draft?.rates.filter(({ on }) => on).length
+      ? (shown?.cost ?? null)
+      : null;
   const dirty = !isSameForm(form, saved);
   const guard = useEditorLeaveGuard(dirty, t('title'));
 
   // After a review that failed, the first wrong field takes the focus.
   useEffect(() => {
-    if (attempts > 0) body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (attempts > 0)
+      body.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-wrong]')?.focus();
   }, [attempts]);
 
   const api = { ...found, ...refused };
+  /** A field of a range by the range's key: its place changes when others come and go. */
+  const placeOf = (path: string) =>
+    path.replace(/^rates\.(\d+)\./, (_, at) => `range ${form.ranges[Number(at)]?.key}.`);
   const errorOf = (path: string): string | undefined => {
-    const code = (attempts > 0 || touched.has(path) ? local[path] : undefined) ?? api[path];
+    const code = (touched.has(placeOf(path)) ? local[path] : undefined) ?? api[path];
     return code === undefined ? undefined : textOf(path, code);
   };
-  const touch = (path: string) => setTouched((now) => new Set(now).add(path));
+  const touch = (...paths: string[]) =>
+    setTouched((now) => new Set([...now, ...paths.map(placeOf)]));
   function change(patch: Partial<PointsForm>, ...parts: string[]) {
     setForm((now) => ({ ...now, ...patch }));
     setProblem(null);
@@ -303,6 +319,7 @@ function ProgramEditor({
     if (paths.length > 0) {
       show(paths.every((path) => path.startsWith('rewards')) ? 'rewards' : 'earning');
     }
+    touch(...paths);
     setProblem('check');
     setAttempts((count) => count + 1);
   }
@@ -354,6 +371,11 @@ function ProgramEditor({
     setProblem(null);
     setRefused((now) => withoutProblems(now, 'startsOn'));
   };
+  const wrongIn = (one: PointsTab): number =>
+    Object.keys(api)
+      .concat(Object.keys(local).filter((path) => touched.has(placeOf(path))))
+      .filter((path) => path.startsWith('rewards') === (one === 'rewards')).length;
+  const other: PointsTab = tab === 'earning' ? 'rewards' : 'earning';
   const reloadButton = isOutdated(problem) ? (
     <Button onClick={onPublished}>{t('reload')}</Button>
   ) : null;
@@ -370,7 +392,17 @@ function ProgramEditor({
     >
       <Tabs
         label={t('tabs')}
-        items={POINTS_TABS.map((id) => ({ id, label: t(`tab.${id}`), help: t(`tab.${id}`) }))}
+        items={POINTS_TABS.map((id) => ({
+          id,
+          label: t(`tab.${id}`),
+          help: t(`tab.${id}`),
+          ...(wrongIn(id) === 0
+            ? {}
+            : {
+                mark: { kind: 'errors' as const, count: wrongIn(id) },
+                srHint: t('tab-errors', { count: wrongIn(id) }),
+              }),
+        }))}
         activeId={tab}
         onSelect={(next) => show(POINTS_TABS.find((one) => one === next) ?? 'earning')}
         panelId={PANEL_ID}
@@ -388,6 +420,7 @@ function ProgramEditor({
               plans={plans}
               currency={currency}
               cost={cost}
+              stale={state.kind === 'loading'}
               words={words}
               errorOf={errorOf}
               onChange={(ranges, ...paths) => change({ ranges }, 'rates', ...paths)}
@@ -420,7 +453,12 @@ function ProgramEditor({
             onChange={(rewards) => change({ rewards }, 'rewards', 'rates')}
           />
         )}
-        <CostCard state={state} words={words} onRetry={retry} />
+        <CostCard
+          state={state}
+          words={words}
+          elsewhere={wrongIn(tab) === 0 && wrongIn(other) > 0 ? t(`tab.${other}`) : null}
+          onRetry={retry}
+        />
       </div>
       {problem === null || reviewing ? null : (
         <Banner tone="critical">
@@ -434,7 +472,7 @@ function ProgramEditor({
         dirty={dirty}
         saving={command.pending}
         saveLabel={t('review')}
-        note={t('applies')}
+        note={t(program.limits.lossNoticeOn ? 'applies' : 'applies-better')}
         {...(current === null ? { emptySummary: t('first-summary') } : {})}
         onDiscard={() => {
           setForm(saved);

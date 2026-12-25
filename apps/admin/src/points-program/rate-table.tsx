@@ -2,10 +2,17 @@
 
 import { Button, Card, CARD_TABLE, IconButton, Switch, TextField, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
 import { MoneyField } from '../wallet/money-field.tsx';
-import { MAX_RANGES, nextKey, type RangeForm } from './program-form.ts';
+import { inOrder, MAX_RANGES, withNewRange, type RangeForm } from './program-form.ts';
 import type { PlanColumn, ProgramPreview } from './types.ts';
 import type { ProgramWords } from './words.tsx';
+
+/** An empty cell is no rate at all, so that clearing it leaves nothing behind. */
+const withRate = (plans: RangeForm['plans'], id: string, text: string): RangeForm['plans'] =>
+  text === ''
+    ? Object.fromEntries(Object.entries(plans).filter(([plan]) => plan !== id))
+    : { ...plans, [id]: text };
 
 /**
  * The points of A$1 of goods: a column for each plan, a row for each order amount. A range that is
@@ -16,6 +23,7 @@ export function RateTable({
   plans,
   currency,
   cost,
+  stale,
   words,
   errorOf,
   onChange,
@@ -26,6 +34,8 @@ export function RateTable({
   readonly currency: string;
   /** What the points of 100 cost, by the same order of the ranges that are on. */
   readonly cost: ProgramPreview['cost'];
+  /** The costs are of the draft before the last change. */
+  readonly stale: boolean;
   readonly words: ProgramWords;
   readonly errorOf: (path: string) => string | undefined;
   readonly onChange: (ranges: readonly RangeForm[], ...paths: string[]) => void;
@@ -33,6 +43,15 @@ export function RateTable({
 }) {
   const t = useTranslations('points-program.earning');
   const confirm = useConfirm();
+  const body = useRef<HTMLTableSectionElement>(null);
+  const adder = useRef<HTMLButtonElement>(null);
+  /** The new range, until its amount has the focus. */
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return;
+    body.current?.querySelector<HTMLElement>('tr:last-child input')?.focus();
+    setAdded(false);
+  }, [added]);
   // Two clubs can have a plan of the same name.
   const twice = (plan: PlanColumn) => plans.some((one) => one !== plan && one.name === plan.name);
   const columns = [
@@ -82,12 +101,21 @@ export function RateTable({
               </th>
             </tr>
           </thead>
-          <tbody className={CARD_TABLE.body}>
+          <tbody ref={body} className={CARD_TABLE.body}>
             {ranges.map((range, index) => {
               const name = nameOf(range, index);
               const costs = costRow(index);
               return (
-                <tr key={range.key} className={CARD_TABLE.row}>
+                <tr
+                  key={range.key}
+                  className={CARD_TABLE.row}
+                  // Only once the row is left: its fields never move while someone types in it.
+                  onBlur={(event) => {
+                    if (event.currentTarget.contains(event.relatedTarget)) return;
+                    const sorted = inOrder(ranges, currency);
+                    if (sorted !== ranges) onChange(sorted, 'rates');
+                  }}
+                >
                   <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
                     {index === 0 ? (
                       <span className="flex min-h-(--mp-size-control) items-center">{name}</span>
@@ -128,12 +156,14 @@ export function RateTable({
                             value={value}
                             placeholder={id === null ? undefined : range.base}
                             help={
-                              price === undefined
-                                ? undefined
-                                : t('cell-cost', {
+                              price === undefined ? undefined : (
+                                <span className={stale ? 'opacity-60' : ''}>
+                                  {t('cell-cost', {
                                     amount: words.money(price),
                                     of: words.major(100),
-                                  })
+                                  })}
+                                </span>
+                              )
                             }
                             error={errorOf(`rates.${index}.${path}`)}
                             onBlur={() => onTouched(`rates.${index}.${path}`)}
@@ -142,7 +172,7 @@ export function RateTable({
                                 index,
                                 id === null
                                   ? { base: event.target.value }
-                                  : { plans: { ...range.plans, [id]: event.target.value } },
+                                  : { plans: withRate(range.plans, id, event.target.value) },
                                 path,
                               )
                             }
@@ -175,11 +205,13 @@ export function RateTable({
                             body: t('remove-body'),
                             confirmLabel: t('remove-yes'),
                             cancelLabel: t('remove-no'),
-                            onConfirm: () =>
+                            onConfirm: () => {
                               onChange(
                                 ranges.filter((one) => one !== range),
                                 'rates',
-                              ),
+                              );
+                              adder.current?.focus();
+                            },
                           })
                         }
                       />
@@ -199,14 +231,13 @@ export function RateTable({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">{t('empty-cell', { of: words.major(100) })}</p>
         <Button
+          ref={adder}
           variant="secondary"
           disabled={ranges.length >= MAX_RANGES}
-          onClick={() =>
-            onChange([
-              ...ranges,
-              { key: nextKey(ranges), from: '', on: true, base: '', plans: {}, retired: {} },
-            ])
-          }
+          onClick={() => {
+            onChange(withNewRange(ranges));
+            setAdded(true);
+          }}
         >
           {t('add')}
         </Button>

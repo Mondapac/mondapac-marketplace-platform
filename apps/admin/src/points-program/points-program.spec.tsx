@@ -139,6 +139,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the points program', () => {
+  it('starts a new range with the rates of the last one, and puts ranges in order', async () => {
+    page();
+    press('Add an amount range');
+    expect(screen.getByLabelText<HTMLInputElement>('Gold, New range').value).toBe('2');
+    expect(document.activeElement).toBe(screen.getByLabelText('Orders from (AUD)'));
+    type('Orders from (AUD)', '150');
+    press('Add an amount range');
+    const amounts = () => screen.getAllByLabelText<HTMLInputElement>('Orders from (AUD)');
+    fireEvent.change(amounts()[1]!, { target: { value: '80' } });
+    fireEvent.blur(amounts()[1]!);
+    await waitFor(() => expect(amounts().map(({ value }) => value)).toEqual(['80', '150']));
+  });
+
+  it('marks no new range for the mistakes of another', () => {
+    page();
+    press('Add an amount range');
+    press('Review and publish');
+    expect(screen.getAllByText('Enter an amount like 25.00.')).toHaveLength(1);
+    press('Add an amount range');
+    expect(screen.getAllByText('Enter an amount like 25.00.')).toHaveLength(1);
+  });
+
+  it('has nothing to save after a cell was filled and cleared again', () => {
+    page({ current: { ...VERSION, rates: [{ ...VERSION.rates[0]!, plans: {} }] } });
+    type('Gold, Any amount', '3');
+    expect(screen.getByRole('button', { name: 'Review and publish' })).toBeTruthy();
+    type('Gold, Any amount', '');
+    expect(screen.queryByRole('button', { name: 'Review and publish' })).toBeNull();
+  });
+
+  it('names the tab that has the mistake, and goes to the reward', async () => {
+    const fields = [{ path: 'rewards.0.points', code: 'too-few' }];
+    reply.preview = { ...BETTER, cost: null, fields };
+    page();
+    type('Gold, Any amount', '2.5');
+    expect(
+      await screen.findByText('Shows the cost once the mistakes in Rewards are fixed.'),
+    ).toBeTruthy();
+    press('Review and publish');
+    const edit = await screen.findByRole('button', { name: 'Edit $5.00 store credit' });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
   it('publishes a better rate now, against the version that was read', async () => {
     page();
     type('Gold, Any amount', '2.5');

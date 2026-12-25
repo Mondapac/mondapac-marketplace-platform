@@ -42,6 +42,29 @@ export interface PointsForm {
 /** A problem's code by the path of its field. */
 export type Problems = Readonly<Record<string, string>>;
 
+/** A new range starts with the rates of the last one: left alone it changes nothing for any plan. */
+export function withNewRange(ranges: readonly RangeForm[]): readonly RangeForm[] {
+  const last = ranges.at(-1);
+  return last === undefined
+    ? ranges
+    : [...ranges, { ...last, key: nextKey(ranges), from: '', on: true }];
+}
+
+/** The ranges by amount, once every amount can be read; the same list when they are in order. */
+export function inOrder(ranges: readonly RangeForm[], currency: string): readonly RangeForm[] {
+  const [first, ...rest] = ranges;
+  const amounts = new Map<RangeForm, bigint>();
+  for (const range of rest) {
+    const parsed = parseAmount(range.from, currency);
+    if (!parsed.ok) return ranges;
+    amounts.set(range, BigInt(parsed.minor));
+  }
+  const sorted = rest.toSorted((a, b) => Number((amounts.get(a) ?? 0n) - (amounts.get(b) ?? 0n)));
+  return first === undefined || sorted.every((one, at) => one === rest[at])
+    ? ranges
+    : [first, ...sorted];
+}
+
 /** The key of a new row or reward. */
 export const nextKey = (all: readonly { readonly key: number }[]): number =>
   Math.max(0, ...all.map(({ key }) => key)) + 1;

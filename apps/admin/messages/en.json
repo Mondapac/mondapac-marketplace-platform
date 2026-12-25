@@ -36813,12 +36813,15 @@
       "earning": "Earning",
       "rewards": "Rewards"
     },
+    "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
     "reload": "Load again",
     "review": "Review and publish",
     "first-summary": "Not published yet",
     "applies": "A better change can start at once. One that takes something away from buyers starts 60 days or more later.",
-    "off": "The program is off in this Market. You can publish rates and rewards, but buyers earn nothing yet.",
-    "tax": "We are waiting for a tax ruling. You can publish rates and rewards, but buyers earn nothing yet.",
+    "applies-better": "A better change can start at once. You cannot take anything away from buyers yet: the email that tells them is not ready.",
+    "off": "The program is off in this Market, so buyers earn nothing yet.",
+    "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
+    "may-publish": "You can already publish rates and rewards.",
     "status": {
       "title": "Program",
       "never": "Nothing is published yet.",
@@ -36855,7 +36858,7 @@
       "add": "Add an amount range",
       "remove": "Remove {range}",
       "remove-title": "Remove {range}?",
-      "remove-body": "Its orders get the rate of the range below. Nothing changes for buyers until you publish.",
+      "remove-body": "Its orders get the rate of the row above. Nothing changes for buyers until you publish.",
       "remove-yes": "Remove range",
       "remove-no": "Keep it"
     },
@@ -36867,7 +36870,7 @@
       "plan": "Buyer’s plan",
       "none": "Shows the points once every field is right.",
       "points": "{points} points",
-      "points-worth": "{points} points, worth {worth}"
+      "points-worth": "{points} points, worth up to {worth}"
     },
     "life": {
       "title": "How long points last",
@@ -36879,10 +36882,11 @@
       "loading": "Working out the cost",
       "failed": "The cost could not be worked out.",
       "none": "Shows the cost once every field is right.",
+      "none-tab": "Shows the cost once the mistakes in {tab} are fixed.",
       "no-money": "Add a reward that gives money, a coupon or store credit, to see what the points cost.",
       "share-one": "The points give back {percent}% of a purchase at most.",
       "share": "The points give back {low}% to {high}% of a purchase at most, by plan and amount.",
-      "month": "Goods for {sales} were paid in the last 30 days. Points for those would cost about {low} to {high}.",
+      "month": "Goods for {sales} were paid in the last 30 days. Points for those would cost {low} to {high} at most.",
       "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it."
     },
     "rewards": {
@@ -36900,8 +36904,9 @@
       "edit": "Edit {reward}",
       "remove": "Remove {reward}",
       "remove-title": "Remove {reward}?",
-      "remove-draft": "It was never published, so buyers do not notice.",
+      "remove-draft": "Buyers do not have this reward now, so they do not notice.",
       "remove-body": "This takes something away from buyers, so it can only start 60 days or more after you publish it.",
+      "remove-refused": "Buyers have this reward now, so you cannot publish without it yet: the email that tells them is not ready.",
       "remove-yes": "Remove reward",
       "remove-no": "Keep it"
     },
@@ -36929,6 +36934,7 @@
       "amount-help": "At most {most}.",
       "least": "Smallest order ({currency})",
       "least-help": "Leave it empty for any order.",
+      "least-coupon": "At least the amount of the coupon.",
       "days": "Good for (days)",
       "days-help": "From the day the buyer takes it, 1 to 365.",
       "plan": "Plan",
@@ -36948,7 +36954,7 @@
       "value": "Check this value.",
       "rate": "Enter 0 to 10, like 1.5.",
       "amount": "Enter an amount like {example}.",
-      "order": "Start higher than the range above.",
+      "order": "Start higher than the row above.",
       "life": "Enter a number of months from 1 to 60.",
       "points": "Enter a number from 1 to 1,000,000.",
       "days": "Enter a number of days from 1 to 365.",
@@ -37024,9 +37030,9 @@
       "retired-plan": "A retired plan",
       "any-amount": "Any amount",
       "from": "From {amount}",
-      "coupon": "{amount} off orders over {least}",
+      "coupon": "{amount} off orders of {least} or more",
       "delivery": "Free delivery",
-      "delivery-over": "Free delivery on orders over {least}",
+      "delivery-over": "Free delivery on orders of {least} or more",
       "credit": "{amount} store credit",
       "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
       "a-reward": "A reward",
@@ -37039,9 +37045,9 @@
       "loss": {
         "rate": "{plan}, {range}: {after} points instead of {before}",
         "life": "Points end after {after} months without a purchase instead of {before}",
-        "REMOVED": "{reward}: no longer offered",
-        "DEARER": "{reward}: costs more points",
-        "WORSE": "{reward}: gives less or has a tighter limit"
+        "removed": "{reward}: no longer offered",
+        "dearer": "{reward}: {after} points instead of {before}",
+        "worse": "{before} becomes {after}"
       },
       "none": "None",
       "rates": "Points for every {unit}, {range}",

@@ -9,7 +9,8 @@ const WAIT_MS = 500;
 export type PreviewState =
   /** The form has mistakes of its own: there is nothing to work out yet. */
   | { readonly kind: 'none' }
-  | { readonly kind: 'loading' }
+  /** With the answer before the last change, to keep on the screen meanwhile. */
+  | { readonly kind: 'loading'; readonly last: ProgramPreview | null }
   | { readonly kind: 'failed' }
   | { readonly kind: 'ready'; readonly preview: ProgramPreview };
 
@@ -29,7 +30,10 @@ export function usePreview(draft: ProgramDraft | null, csrfToken: string) {
       setState({ kind: 'none' });
       return;
     }
-    setState({ kind: 'loading' });
+    setState((now) => ({
+      kind: 'loading',
+      last: now.kind === 'ready' ? now.preview : now.kind === 'loading' ? now.last : null,
+    }));
     const timer = setTimeout(() => {
       void callApi<ProgramPreview>(
         'POST',

@@ -52,7 +52,8 @@ export function useProgramWords(plans: readonly PlanColumn[], currency: string) 
     ]
       .filter((part) => part !== null)
       .join(' · ');
-  function loss(one: ProgramLoss, before: readonly Reward[]): string {
+  const whole = (one: Reward) => `${reward(one)} (${terms(one)})`;
+  function loss(one: ProgramLoss, before: readonly Reward[], after: readonly Reward[]): string {
     if (one.kind === 'LIFE') return t('loss.life', { before: one.before, after: one.after });
     if (one.kind === 'RATE') {
       return t('loss.rate', {
@@ -63,7 +64,17 @@ export function useProgramWords(plans: readonly PlanColumn[], currency: string) 
       });
     }
     const was = before.find(({ id }) => id === one.rewardId);
-    return t(`loss.${one.change}`, { reward: was === undefined ? t('a-reward') : reward(was) });
+    const is = after.find(({ id }) => id === one.rewardId);
+    if (was === undefined || is === undefined || one.change === 'REMOVED') {
+      return t('loss.removed', { reward: was === undefined ? t('a-reward') : reward(was) });
+    }
+    return one.change === 'DEARER'
+      ? t('loss.dearer', {
+          reward: reward(was),
+          before: count(was.points),
+          after: count(is.points),
+        })
+      : t('loss.worse', { before: whole(was), after: whole(is) });
   }
   return { money, major, count, planName, range, reward, terms, loss };
 }
@@ -117,17 +128,20 @@ export function ProgramSummary({
 export function LossList({
   losses,
   before,
+  after,
   words,
 }: {
   readonly losses: readonly ProgramLoss[];
   /** The rewards buyers have now. */
   readonly before: readonly Reward[];
+  /** The rewards of the change. */
+  readonly after: readonly Reward[];
   readonly words: ProgramWords;
 }) {
   return (
     <ul className="flex list-disc flex-col gap-1 ps-5">
       {losses.map((one, index) => (
-        <li key={index}>{words.loss(one, before)}</li>
+        <li key={index}>{words.loss(one, before, after)}</li>
       ))}
     </ul>
   );

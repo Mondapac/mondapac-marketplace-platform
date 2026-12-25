@@ -2,7 +2,7 @@
 
 import { Button, Card, CARD_TABLE, EmptyState, IconButton, Switch, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   leastPoints,
   MAX_REWARDS,
@@ -33,6 +33,10 @@ export function RewardList({
   const t = useTranslations('points-program.rewards');
   const textOf = useProblemText(program);
   const confirm = useConfirm();
+  const adder = useRef<HTMLButtonElement>(null);
+  /** Taking it off is a loss only when buyers have it now. */
+  const isOffered = ({ id }: Reward) =>
+    id !== null && program.current?.rewards.some((one) => one.id === id && one.on) === true;
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const edited = items.findIndex(({ key }) => key === editing);
   const put = (item: RewardItem, reward: Reward) =>
@@ -44,7 +48,7 @@ export function RewardList({
         .map(([path, code]) => [path.slice(`rewards.${index}.`.length), code]),
     );
   const add = (
-    <Button disabled={items.length >= MAX_REWARDS} onClick={() => setEditing('new')}>
+    <Button ref={adder} disabled={items.length >= MAX_REWARDS} onClick={() => setEditing('new')}>
       {t('add')}
     </Button>
   );
@@ -95,7 +99,10 @@ export function RewardList({
                   <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
                     {name}
                     {wrong === undefined ? null : (
-                      <span className="block font-normal text-critical-fg">
+                      <span
+                        id={`reward-problem-${item.key}`}
+                        className="block font-normal text-critical-fg"
+                      >
                         {textOf(
                           ...wrong,
                           words.count(leastPoints(reward.kind, reward.months ?? 1, program.limits)),
@@ -120,6 +127,12 @@ export function RewardList({
                     <span className="inline-flex gap-1">
                       <IconButton
                         icon="pencil"
+                        {...(wrong === undefined
+                          ? {}
+                          : {
+                              'data-wrong': true,
+                              'aria-describedby': `reward-problem-${item.key}`,
+                            })}
                         label={t('edit', { reward: name })}
                         onClick={() => setEditing(item.key)}
                       />
@@ -129,10 +142,19 @@ export function RewardList({
                         onClick={() =>
                           confirm.ask({
                             title: t('remove-title', { reward: name }),
-                            body: t(reward.id === null ? 'remove-draft' : 'remove-body'),
+                            body: t(
+                              !isOffered(reward)
+                                ? 'remove-draft'
+                                : program.limits.lossNoticeOn
+                                  ? 'remove-body'
+                                  : 'remove-refused',
+                            ),
                             confirmLabel: t('remove-yes'),
                             cancelLabel: t('remove-no'),
-                            onConfirm: () => onChange(items.filter((one) => one !== item)),
+                            onConfirm: () => {
+                              onChange(items.filter((one) => one !== item));
+                              adder.current?.focus();
+                            },
                           })
                         }
                       />

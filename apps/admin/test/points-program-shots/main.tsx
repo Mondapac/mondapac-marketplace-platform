@@ -38,6 +38,7 @@ const REWARDS: readonly Reward[] = [
     on: false,
   }),
 ];
+const DEARER = REWARDS.map((one) => (one.id === id(11) ? { ...one, points: 600 } : one));
 const VERSION: ProgramVersion = {
   version: 3,
   currency: 'AUD',
@@ -62,6 +63,8 @@ const WAITING: PointsProgram['scheduled'] = {
   version: 4,
   worse: true,
   startsAt: '2027-02-25T14:00:00Z',
+  rates: VERSION.rates.map((row) => ({ ...row, plans: { ...row.plans, [GOLD]: 150 } })),
+  rewards: DEARER,
   expiryMonths: 9,
   losses: LOSSES,
 };
@@ -90,9 +93,9 @@ const PROGRAM: PointsProgram = {
 };
 const PREVIEW: ProgramPreview = {
   fields: [],
-  losses: scenario === 'worse' || scenario === 'refused' ? LOSSES : [],
+  losses: scenario === 'worse' || scenario === 'refused' ? LOSSES.slice(0, 1) : [],
   unchanged: false,
-  earliestStart: null,
+  earliestStart: scenario === 'worse' || scenario === 'refused' ? '2027-02-26' : null,
   cost: first
     ? null
     : {

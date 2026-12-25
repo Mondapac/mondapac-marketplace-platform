@@ -60,7 +60,8 @@ export function PublishDialog({
   const ready = preview.kind === 'ready' ? preview.preview : null;
   const losses = ready?.losses ?? [];
   const worse = losses.length > 0;
-  const earliest = program.earliestWorseStart;
+  // The check is newer than the page: a page open since yesterday has yesterday's day.
+  const earliest = ready?.earliestStart ?? program.earliestWorseStart;
   const day = typed ?? (worse ? earliest : '');
   const refused = worse && !program.limits.lossNoticeOn;
   const usable = ready !== null && ready.fields.length === 0 && !ready.unchanged && !refused;
@@ -105,7 +106,12 @@ export function PublishDialog({
             {worse ? (
               <Banner tone={refused ? 'critical' : 'attention'} title={t('losses')}>
                 <div className="flex flex-col gap-2">
-                  <LossList losses={losses} before={program.current?.rewards ?? []} words={words} />
+                  <LossList
+                    losses={losses}
+                    before={program.current?.rewards ?? []}
+                    after={draft.rewards}
+                    words={words}
+                  />
                   <p>{t(refused ? 'refused' : 'notice')}</p>
                 </div>
               </Banner>
@@ -140,6 +146,12 @@ export function PublishDialog({
                       ? undefined
                       : textOf('startsOn', startProblem)
                 }
+                onKeyDown={(event) => {
+                  // Enter would send the page's form, which opens this dialog.
+                  if (event.key !== 'Enter') return;
+                  event.preventDefault();
+                  if (usable && !pending && reload === null) publish();
+                }}
                 onChange={(event) => {
                   setTyped(event.target.value);
                   setMissing(false);

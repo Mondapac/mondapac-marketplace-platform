@@ -40,7 +40,7 @@ export function RewardDialog({
   const [form, setForm] = useState<RewardForm>(() => rewardFormOf(reward, currency));
   const [problems, setProblems] = useState<Problems>(found);
   const [attempts, setAttempts] = useState(0);
-  const body = useRef<HTMLFormElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   // Another kind or plan is another reward: buyers' notices compare a reward by its id.
   const published = reward !== null && reward.id !== null;
   const months = wholeOf(form.months, 1, 12) ?? 1;
@@ -56,14 +56,15 @@ export function RewardDialog({
       Object.fromEntries(Object.entries(now).filter(([field]) => !fields.includes(field))),
     );
   };
-  const text = (key: Exclude<keyof RewardForm, 'kind'>, field: string) => ({
+  /** `also`: what is measured against this field, so its problem may be gone too. */
+  const text = (key: Exclude<keyof RewardForm, 'kind'>, field: string, also = field) => ({
     value: form[key],
     error:
       problems[field] === undefined
         ? undefined
         : textOf(field, problems[field], words.count(least)),
     onChange: (event: { target: { value: string } }) =>
-      change({ [key]: event.target.value }, field),
+      change({ [key]: event.target.value }, field, also),
   });
   const whole = { inputMode: 'numeric', autoComplete: 'off', dir: 'ltr', maxLength: 7 } as const;
   const chosen = plans.find(({ id }) => id === form.planId);
@@ -93,14 +94,13 @@ export function RewardDialog({
         </>
       }
     >
-      <form
+      {/* Not a form: the page's own form is around this dialog, and Enter would review that. */}
+      <div
         ref={body}
-        noValidate
         className="flex flex-col gap-4"
-        onSubmit={(event) => {
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
           event.preventDefault();
-          // The page's own form is around this dialog.
-          event.stopPropagation();
           done();
         }}
       >
@@ -119,14 +119,14 @@ export function RewardDialog({
           <MoneyField
             label={t('amount', { currency })}
             help={t('amount-help', { most: words.money(limits.maxRewardMinor) })}
-            {...text('amount', 'amountMinor')}
+            {...text('amount', 'amountMinor', 'minSpendMinor')}
           />
         ) : null}
         {form.kind === 'COUPON' || form.kind === 'FREE_DELIVERY' ? (
           <>
             <MoneyField
               label={t('least', { currency })}
-              help={t('least-help')}
+              help={t(form.kind === 'COUPON' ? 'least-coupon' : 'least-help')}
               {...text('minSpend', 'minSpendMinor')}
             />
             <TextField
@@ -161,7 +161,7 @@ export function RewardDialog({
               ]}
               onChange={(event) => change({ planId: event.target.value }, 'planId')}
             />
-            <TextField label={t('months')} {...whole} {...text('months', 'months')} />
+            <TextField label={t('months')} {...whole} {...text('months', 'months', 'points')} />
             <TextField
               label={t('deliveries')}
               help={t('deliveries-help')}
@@ -190,7 +190,7 @@ export function RewardDialog({
             {...text('perYear', 'perYear')}
           />
         </div>
-      </form>
+      </div>
     </Dialog>
   );
 }
