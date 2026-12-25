@@ -62,7 +62,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { promotionsCoreOwnerTestDatabaseUrl, promotionsCoreTestDatabaseUrl } from './test-database';
 
 // Promotions as the application role in both Market fixtures: the tables' own guards (the unique
 // keys, the CHECKs, never-deleted rows, column-level grants, no key to another schema) and the use
@@ -154,9 +154,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
   let stepUp: FakeStepUp;
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    db = createPersistence({ databaseUrl: promotionsCoreTestDatabaseUrl() });
+    sql = new Client({ connectionString: promotionsCoreTestDatabaseUrl() });
+    owner = new Client({ connectionString: promotionsCoreOwnerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
     activity = new FakeSellerActivity();
