@@ -142,10 +142,20 @@ export function OccasionDialog({
         />
         <div className="flex flex-col gap-1">
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField type="date" label={to('form.starts', { year })} {...field('startsOn')} />
-            <TextField type="date" label={to('form.ends', { year })} {...field('endsOn')} />
+            <TextField
+              type="date"
+              describedBy="occasion-days"
+              label={to('form.starts', { year })}
+              {...field('startsOn')}
+            />
+            <TextField
+              type="date"
+              describedBy="occasion-days"
+              label={to('form.ends', { year })}
+              {...field('endsOn')}
+            />
           </div>
-          <p className="text-sm text-fg-muted">
+          <p id="occasion-days" className="text-sm text-fg-muted">
             {saved === null || saved.startsOn === null
               ? to('form.dates-later')
               : t('calendar.dialog.keeps')}

@@ -328,8 +328,9 @@ changed has no row and is version 0, so nothing is seeded and later config chang
   in the campaigns that have it. Two occasions on the list cannot have the same name. At most 50 are on the list.
 - **Hidden** (Shown off): not offered to a new campaign and not in the calendar. Campaigns keep it, with
   their dates and state, and the list still filters by it (`earlierOccasions` of the form options).
-- **Removed**: only one no campaign has. The row stays (`removed_at`), so its key is never given again
-  and a campaign made at the same moment keeps its name. The app may not delete rows.
+- **Removed**: only one no campaign has. The row stays (`removed_at`), so its key is never given again.
+  The app may not delete rows. Removing one and saving a campaign are serializable units, so a campaign
+  never takes an occasion that is being removed; so are adding and editing one, for the name and the limit.
 - Each change sends the version seen (409 `marketing.changed`) and is audited as
   `marketing.occasion.added`, `.changed` or `.removed`, without the texts.
 - `overBy` has no field on the page: it stays while the words of when it falls stay, and an added

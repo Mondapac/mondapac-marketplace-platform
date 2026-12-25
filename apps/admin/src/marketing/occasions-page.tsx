@@ -16,7 +16,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { dayInZone } from '../shared/format.ts';
 import { OccasionDialog, occasionFailure } from './occasion-dialog.tsx';
@@ -58,10 +58,18 @@ export function OccasionsPage({
   const [removing, setRemoving] = useState<OccasionRow | null>(null);
   /** The switch being saved: it already shows what was asked. */
   const [switching, setSwitching] = useState<string | null>(null);
-  const [failed, setFailed] = useState<Failure | null>(null);
   const [removeFailed, setRemoveFailed] = useState<Failure | null>(null);
   const [removePending, setRemovePending] = useState(false);
   const busy = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  /** The row whose occasion was removed: the focus goes to the one now in its place. */
+  const [removedAt, setRemovedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (removedAt === null) return;
+    const rows = list.current?.querySelectorAll<HTMLElement>('[data-edit]') ?? [];
+    rows[Math.min(removedAt, rows.length - 1)]?.focus();
+    setRemovedAt(null);
+  }, [removedAt]);
 
   const refresh = async () => {
     const result = await callApi<MarketOccasions>('GET', occasionsPath(year));
@@ -89,7 +97,6 @@ export function OccasionsPage({
   async function show(one: OccasionRow, shown: boolean) {
     if (busy.current) return;
     busy.current = true;
-    setFailed(null);
     setSwitching(one.key);
     const { name, when, categories, leadWeeks, suggestedText, version } = one;
     const terms = { name, when, categories, leadWeeks, suggestedText, shown };
@@ -103,13 +110,14 @@ export function OccasionsPage({
     );
     busy.current = false;
     setSwitching(null);
-    setFailed(why);
     if (why === null) toast.success(to(shown ? 'done.shown' : 'done.hidden', { name }));
+    else toast.error(to(`error.${why}`));
   }
 
   async function remove(one: OccasionRow) {
     if (busy.current) return;
     busy.current = true;
+    const at = occasions.indexOf(one);
     setRemoveFailed(null);
     setRemovePending(true);
     const why = await command(() =>
@@ -125,6 +133,7 @@ export function OccasionsPage({
     setRemoveFailed(why);
     if (why !== null) return;
     setRemoving(null);
+    setRemovedAt(at);
     toast.success(to('done.removed', { name: one.name }));
   }
   /** A plain day in words: read at noon UTC, so no zone moves it. */
@@ -145,7 +154,7 @@ export function OccasionsPage({
   ] as const;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={list} className="flex flex-col gap-4">
       <BackLink href={calendarHref(year)} label={to('back')} />
       <PageHeader
         title={to('title')}
@@ -166,81 +175,88 @@ export function OccasionsPage({
         }
       />
       {stale ? <Banner tone="attention">{t('calendar.stale')}</Banner> : null}
-      {failed === null ? null : <Banner tone="critical">{to(`error.${failed}`)}</Banner>}
 
       <Card title={to('list')}>
         {occasions.length === 0 ? (
           <EmptyState size="compact" icon="tag" title={to('empty')} />
         ) : (
-          <table className={CARD_TABLE.table}>
-            <caption className="sr-only">{to('list')}</caption>
-            <thead className={CARD_TABLE.head}>
-              <tr>
-                {columns.map((label) => (
-                  <th key={label} scope="col" className="px-4 py-3 text-start font-medium">
-                    {label}
-                  </th>
-                ))}
-                {manager ? (
-                  <th scope="col" className="px-4 py-3">
-                    <span className="sr-only">{to('column.actions')}</span>
-                  </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody className={CARD_TABLE.body}>
-              {occasions.map((one) => {
-                const shown = switching === one.key ? !one.shown : one.shown;
-                return (
-                  <tr key={one.key} className={CARD_TABLE.row}>
-                    <th scope="row" className={`${CARD_TABLE.cell} text-start font-semibold`}>
-                      <span className="wrap-anywhere">{one.name}</span>
-                      <span className="block font-normal wrap-anywhere text-fg-muted">
-                        {one.when}
-                      </span>
+          <>
+            <table className={CARD_TABLE.table}>
+              <caption className="sr-only">{to('list')}</caption>
+              <thead className={CARD_TABLE.head}>
+                <tr>
+                  {columns.map((label) => (
+                    <th key={label} scope="col" className="px-4 py-3 text-start font-medium">
+                      {label}
                     </th>
-                    <td data-label={columns[1]} className={CARD_TABLE.labelled}>
-                      <span>{dates(one)}</span>
-                    </td>
-                    <td data-label={columns[2]} className={CARD_TABLE.labelled}>
-                      <span className="tabular-nums">{one.campaigns}</span>
-                    </td>
-                    <td data-label={columns[3]} className={CARD_TABLE.labelled}>
-                      <Switch
-                        checked={shown}
-                        disabled={!manager}
-                        aria-label={to('switch', { name: one.name })}
-                        onCheckedChange={(next) => void show(one, next)}
-                      />
-                    </td>
-                    {manager ? (
-                      <td className={`${CARD_TABLE.corner} text-end`}>
-                        <span className="inline-flex gap-1">
-                          <IconButton
-                            icon="pencil"
-                            label={to('edit', { name: one.name })}
-                            onClick={() => setEditing(one)}
-                          />
-                          <IconButton
-                            icon="trash"
-                            // One that campaigns have is hidden with its switch instead.
-                            disabled={one.campaigns > 0}
-                            label={to(one.campaigns > 0 ? 'remove.used' : 'remove.open', {
-                              name: one.name,
-                            })}
-                            onClick={() => {
-                              setRemoveFailed(null);
-                              setRemoving(one);
-                            }}
-                          />
+                  ))}
+                  {manager ? (
+                    <th scope="col" className="px-4 py-3">
+                      <span className="sr-only">{to('column.actions')}</span>
+                    </th>
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody className={CARD_TABLE.body}>
+                {occasions.map((one) => {
+                  const shown = switching === one.key ? !one.shown : one.shown;
+                  return (
+                    <tr key={one.key} className={CARD_TABLE.row}>
+                      <th scope="row" className={`${CARD_TABLE.cell} text-start font-semibold`}>
+                        <span className="wrap-anywhere">{one.name}</span>
+                        <span className="block font-normal wrap-anywhere text-fg-muted">
+                          {one.when}
                         </span>
+                      </th>
+                      <td data-label={columns[1]} className={CARD_TABLE.labelled}>
+                        <span>{dates(one)}</span>
                       </td>
-                    ) : null}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td data-label={columns[2]} className={CARD_TABLE.labelled}>
+                        <span className="tabular-nums">{one.campaigns}</span>
+                      </td>
+                      <td data-label={columns[3]} className={CARD_TABLE.labelled}>
+                        <Switch
+                          checked={shown}
+                          disabled={!manager}
+                          // Not `disabled` while one is saved: that would drop the keyboard focus.
+                          aria-disabled={switching !== null || undefined}
+                          aria-busy={switching === one.key || undefined}
+                          className={switching === null ? undefined : 'cursor-progress opacity-50'}
+                          aria-label={to('switch', { name: one.name })}
+                          onCheckedChange={(next) => void show(one, next)}
+                        />
+                      </td>
+                      {manager ? (
+                        <td className={`${CARD_TABLE.corner} text-end`}>
+                          <span className="inline-flex gap-1">
+                            <IconButton
+                              icon="pencil"
+                              data-edit
+                              label={to('edit', { name: one.name })}
+                              onClick={() => setEditing(one)}
+                            />
+                            <IconButton
+                              icon="trash"
+                              // One that campaigns have is hidden with its switch instead.
+                              disabled={one.campaigns > 0}
+                              label={to(one.campaigns > 0 ? 'remove.used' : 'remove.open', {
+                                name: one.name,
+                              })}
+                              onClick={() => {
+                                setRemoveFailed(null);
+                                setRemoving(one);
+                              }}
+                            />
+                          </span>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="text-sm text-fg-muted">{to(manager ? 'used-help' : 'read-only')}</p>
+          </>
         )}
       </Card>
 

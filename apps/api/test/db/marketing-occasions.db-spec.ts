@@ -39,7 +39,6 @@ import { testDatabaseUrl } from './test-database';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 
 describe.each(TEST_MARKETS)('the occasions of market %s (database)', (code) => {
-  const market = marketOf(code);
   const clock = new FixedClock(Temporal.Instant.from('2026-12-24T00:00:00Z'));
   const ids = new UuidV7IdGenerator({ now: () => Temporal.Now.instant() });
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -221,6 +220,48 @@ describe.each(TEST_MARKETS)('the occasions of market %s (database)', (code) => {
       'marketing.not-found',
     );
     expect((await add()).key).toBe(`${first.key}-2`);
+  });
+
+  it('never removes one a campaign takes at the same moment, nor lets two take one name', async () => {
+    const add = async (name: string) =>
+      value(await make(AddOccasion).execute(admin, { terms: { ...TERMS, name } }));
+    for (let round = 0; round < 5; round += 1) {
+      const one = await add(`Race ${run} ${String(round)}`);
+      const [campaign, removal] = await Promise.all([
+        campaignFor(one.key),
+        make(RemoveOccasion).execute(admin, { key: one.key, expectedVersion: 1 }),
+      ]);
+      expect([codeOf(campaign), codeOf(removal)].filter((code) => code === 'ok')).toHaveLength(1);
+    }
+    const pair = [await add(`Left ${run}`), await add(`Right ${run}`)];
+    const renamed = await Promise.all(
+      pair.map(({ key }) =>
+        make(EditOccasion).execute(admin, {
+          key,
+          expectedVersion: 1,
+          terms: { ...TERMS, name: `Same ${run}` },
+        }),
+      ),
+    );
+    expect(renamed.filter((one) => one.ok)).toHaveLength(1);
+  });
+
+  it('hides one whose name a later template of the config also has', async () => {
+    const added = value(
+      await make(AddOccasion).execute(admin, { terms: { ...TERMS, name: `Twin ${run}` } }),
+    );
+    const settings = deps.policy.settings(admin.market)!;
+    const twin = { ...template, key: `twin-of-${run}`, name: `Twin ${run}` };
+    const policy = {
+      settings: () => ({ ...settings, startingOccasions: [...settings.startingOccasions, twin] }),
+    } as unknown as MarketingDependencies['policy'];
+    deps = { ...deps, policy };
+    const hide = await make(EditOccasion).execute(admin, {
+      key: added.key,
+      expectedVersion: 1,
+      terms: { ...TERMS, name: added.name, shown: false },
+    });
+    expect(codeOf(hide)).toBe('ok');
   });
 
   it('refuses the shapes the domain never makes, and a delete', async () => {

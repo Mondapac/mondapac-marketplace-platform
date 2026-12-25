@@ -21,6 +21,9 @@ import { invalid, opened, type OpenedMarketing } from './shared';
 // The occasions page: an admin adds, changes, hides and removes the occasions of the Market. Campaigns
 // keep their occasion, dates and state whatever happens here.
 
+/** Names, the limit and "no campaign has it" are read before the write, so they must still hold after it. */
+const SERIALIZABLE = { isolation: 'serializable' } as const;
+
 export interface OccasionRow {
   readonly occasion: MarketOccasion;
   /** Campaigns that have it, in any state; one with any is hidden, never removed. */
@@ -123,35 +126,39 @@ export async function addOccasion(
   const { terms, dates } = change.value;
   const { accountId, settings } = open.value;
   const now = deps.clock.now();
-  return deps.unitOfWork.run<MarketOccasion, MarketingFailure>(context.market, async () => {
-    const stored = await deps.occasions.all(context.market);
-    const all = marketOccasions(settings.startingOccasions, stored);
-    if (all.filter((one) => !one.removed).length >= MAX_OCCASIONS) {
-      return invalid([{ path: 'name', code: 'too-many' }]);
-    }
-    if (nameTaken(terms.name, all, null)) return taken();
-    // A campaign can still name a template that left Market config: its key is not given again.
-    const used = await deps.occasions.campaignCounts(context.market);
-    const record: OccasionRecord = {
-      ...terms,
-      id: deps.ids.next<'Occasion'>(),
-      key: newOccasionKey(terms.name, new Set([...all.map((one) => one.key), ...used.keys()])),
-      removed: false,
-      version: 1,
-      createdByAccountId: accountId,
-      createdAt: now,
-      updatedAt: now,
-    };
-    if (!(await deps.occasions.save(context.market, record))) {
-      return err({ code: 'marketing.changed' });
-    }
-    await deps.audit.record(
-      context,
-      OccasionAdded.entry(record.id, { after: auditOccasionOf(record) }),
-    );
-    await storeDates(deps, context, open.value, record.key, dates);
-    return ok(record);
-  });
+  return deps.unitOfWork.run<MarketOccasion, MarketingFailure>(
+    context.market,
+    async () => {
+      const stored = await deps.occasions.all(context.market);
+      const all = marketOccasions(settings.startingOccasions, stored);
+      if (all.filter((one) => !one.removed).length >= MAX_OCCASIONS) {
+        return invalid([{ path: 'name', code: 'too-many' }]);
+      }
+      if (nameTaken(terms.name, all, null)) return taken();
+      // A campaign can still name a template that left Market config: its key is not given again.
+      const used = await deps.occasions.campaignCounts(context.market);
+      const record: OccasionRecord = {
+        ...terms,
+        id: deps.ids.next<'Occasion'>(),
+        key: newOccasionKey(terms.name, new Set([...all.map((one) => one.key), ...used.keys()])),
+        removed: false,
+        version: 1,
+        createdByAccountId: accountId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (!(await deps.occasions.save(context.market, record))) {
+        return err({ code: 'marketing.changed' });
+      }
+      await deps.audit.record(
+        context,
+        OccasionAdded.entry(record.id, { after: auditOccasionOf(record) }),
+      );
+      await storeDates(deps, context, open.value, record.key, dates);
+      return ok(record);
+    },
+    SERIALIZABLE,
+  );
 }
 
 export interface OccasionTarget {
@@ -203,29 +210,34 @@ export async function editOccasion(
   const change = changeOf(input);
   if (!change.ok) return invalid(change.error);
   const { terms, dates } = change.value;
-  return deps.unitOfWork.run<MarketOccasion, MarketingFailure>(context.market, async () => {
-    const found = await occasionAt(deps, context, open.value, input);
-    if (!found.ok) return found;
-    const { before, all, next } = found.value;
-    if (nameTaken(terms.name, all, before.key)) return taken();
-    // The last possible day belongs to the words it came with.
-    const overBy = terms.when === before.when ? before.overBy : undefined;
-    const after: OccasionRecord = { ...next, ...terms, overBy };
-    if (!(await deps.occasions.save(context.market, after))) {
-      return err({ code: 'marketing.changed' });
-    }
-    const texts = (one: MarketOccasion) =>
-      JSON.stringify([one.name, one.when, one.categories, one.suggestedText]);
-    await deps.audit.record(
-      context,
-      OccasionChanged.entry(after.id, {
-        before: auditOccasionOf(before),
-        after: { ...auditOccasionOf(after), textsChanged: texts(before) !== texts(after) },
-      }),
-    );
-    await storeDates(deps, context, open.value, after.key, dates);
-    return ok(after);
-  });
+  return deps.unitOfWork.run<MarketOccasion, MarketingFailure>(
+    context.market,
+    async () => {
+      const found = await occasionAt(deps, context, open.value, input);
+      if (!found.ok) return found;
+      const { before, all, next } = found.value;
+      // An unchanged name is never refused, so a later template of the config cannot lock the switch.
+      if (terms.name !== before.name && nameTaken(terms.name, all, before.key)) return taken();
+      // The last possible day belongs to the words it came with.
+      const overBy = terms.when === before.when ? before.overBy : undefined;
+      const after: OccasionRecord = { ...next, ...terms, overBy };
+      if (!(await deps.occasions.save(context.market, after))) {
+        return err({ code: 'marketing.changed' });
+      }
+      const texts = (one: MarketOccasion) =>
+        JSON.stringify([one.name, one.when, one.categories, one.suggestedText]);
+      await deps.audit.record(
+        context,
+        OccasionChanged.entry(after.id, {
+          before: auditOccasionOf(before),
+          after: { ...auditOccasionOf(after), textsChanged: texts(before) !== texts(after) },
+        }),
+      );
+      await storeDates(deps, context, open.value, after.key, dates);
+      return ok(after);
+    },
+    SERIALIZABLE,
+  );
 }
 
 /** Takes an occasion no campaign has off the list; one that is used is hidden instead. */
@@ -244,7 +256,7 @@ export async function removeOccasion(
       const { before, next } = found.value;
       const counts = await deps.occasions.campaignCounts(context.market);
       if (counts.has(before.key)) return err({ code: 'marketing.in-use' });
-      // A campaign made at the same moment keeps its name: the row stays.
+      // The row stays, so its key is never given again.
       if (!(await deps.occasions.save(context.market, { ...next, removed: true }))) {
         return err({ code: 'marketing.changed' });
       }
@@ -254,5 +266,6 @@ export async function removeOccasion(
       );
       return ok({ key: before.key });
     },
+    SERIALIZABLE,
   );
 }

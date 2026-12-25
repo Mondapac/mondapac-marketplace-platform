@@ -39533,7 +39533,7 @@
         "open": "Remove {name}…",
         "used": "{name} is in campaigns, so it can only be hidden",
         "title": "Remove “{name}”?",
-        "body": "It leaves the list and the calendar with its confirmed dates. No campaign has it. To keep it for later, turn off Shown instead.",
+        "body": "It leaves the list and the calendar, and its confirmed dates go too. You cannot bring it back. To keep it for later, turn off Shown instead.",
         "action": "Remove occasion"
       },
       "error": {
@@ -39554,7 +39554,9 @@
         "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
         "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
         "generic": "Something went wrong. Nothing was saved. Try again."
-      }
+      },
+      "used-help": "An occasion that campaigns have cannot be removed. Turn off Shown to hide it.",
+      "read-only": "You can view occasions but not change them."
     },
     "content": {
       "title": "Pages, popups, slides and showcases",

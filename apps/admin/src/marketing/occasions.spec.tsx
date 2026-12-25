@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Toaster, toast } from '@mondapac/ui';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,10 +10,7 @@ import { occasionBody, occasionFormOf, occasionProblems, refusedFields } from '.
 import { OccasionsPage } from './occasions-page.tsx';
 import { planningYear, type OccasionRow } from './types.ts';
 
-vi.mock('../api/client.ts', async (original) => ({
-  ...(await original<typeof import('../api/client.ts')>()),
-  callApi: vi.fn(),
-}));
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 const call = vi.mocked(callApi);
 
 const NOWRUZ: OccasionRow = {
@@ -63,6 +61,7 @@ const show = (manager = true, occasions = [NOWRUZ, RAMADAN]) =>
         manager={manager}
         csrfToken="csrf-1"
       />
+      <Toaster labels={messages.toast} />
     </NextIntlClientProvider>,
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -75,7 +74,10 @@ beforeEach(() => {
   call.mockReset();
   answers();
 });
-afterEach(cleanup);
+afterEach(() => {
+  toast.dismiss();
+  cleanup();
+});
 
 describe('the Occasions page', () => {
   it('lists every occasion with its days, its campaigns and whether it is shown', () => {
@@ -89,7 +91,7 @@ describe('the Occasions page', () => {
 
   it('gives a viewer the list with no command', () => {
     show(false);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add|Edit|Remove/ })).toBeNull();
     for (const one of screen.getAllByRole('switch')) expect(one).toHaveProperty('disabled', true);
   });
 
@@ -172,6 +174,7 @@ describe('the Occasions page', () => {
     expect(
       screen.getByRole('button', { name: 'Ramadan is in campaigns, so it can only be hidden' }),
     ).toHaveProperty('disabled', true);
+    answers({ ok: true, status: 204, body: null }, [RAMADAN]);
     press('Remove Nowruz…');
     expect(commands()).toEqual([]);
     send('Remove occasion');
@@ -179,6 +182,8 @@ describe('the Occasions page', () => {
     expect(commands()).toEqual([
       ['DELETE', 'marketing/admin/occasions/nowruz?expectedVersion=0', undefined],
     ]);
+    // Its button is gone, so the focus goes to the next occasion.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Ramadan' }));
   });
 
   it('says so when a campaign took it in the meantime', async () => {
