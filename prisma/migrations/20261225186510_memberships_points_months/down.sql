@@ -1,4 +1,4 @@
--- Reverses 20261225186520_memberships_points_months. Months that were taken with points stay to their
+-- Reverses 20261225186510_memberships_points_months. Months that were taken with points stay to their
 -- end as a pass, which the release before knows and treats the same; the redemption that paid for them
 -- and their own number of free deliveries are lost. Stop the points program first: a redemption asked
 -- for again after this is refused, so its points go back while the buyer keeps the months.
