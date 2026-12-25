@@ -260,6 +260,11 @@ export interface SellerReferral {
   /** Null until the goal, and also after it when the referring shop had used its yearly limit. */
   readonly referrerReward: ReferrerReward | null;
   readonly rewardState: ReferralRewardState;
+  /**
+   * Set right before a reward is given and cleared once that is written down: a run that stopped in
+   * between is finished by the next one, whatever changed since, so no reward is ever unknown here.
+   */
+  readonly givingSince: Temporal.Instant | null;
   /** When the new shop's lower rate started before the goal (`shopRateStart` APPROVAL). */
   readonly earlyRateAt: Temporal.Instant | null;
   readonly decidedAt: Temporal.Instant | null;
@@ -286,8 +291,10 @@ export const REFERRAL_CHECK_FRESH_HOURS = 24;
 export const canReject = (status: ReferralStatus): boolean => status !== 'REJECTED';
 
 /** Whether closing it takes a reward away. */
-export const hasReward = ({ rewardState, earlyRateAt }: SellerReferral): boolean =>
-  rewardState === 'GIVEN' || earlyRateAt !== null;
+export const hasReward = (referral: SellerReferral): boolean =>
+  referral.rewardState === 'GIVEN' ||
+  referral.earlyRateAt !== null ||
+  referral.givingSince !== null;
 
 /** One part of what a referral gives. */
 export type ReferralGrant =
@@ -392,10 +399,8 @@ export function verdictBeforeGiving(
   if (verdict.status !== 'HELD') return verdict;
   const isNew = (reason: ReferralHoldReason) =>
     reason === 'BANK_ACCOUNT_CHANGED' || !approved.includes(reason);
-  const holdReasons = verdict.holdReasons.filter(isNew);
-  return holdReasons.length === 0
-    ? { status: 'REACHED' }
-    : { status: 'HELD', holdReasons, identityHolds: verdict.identityHolds.filter(isNew) };
+  // Held again, the admin sees every doubt, not only the new one.
+  return verdict.holdReasons.some(isNew) ? verdict : { status: 'REACHED' };
 }
 
 /** What the referring shop is told; never why, how much the other shop sold, or its name. */

@@ -240,6 +240,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
         rejectReason: null,
         referrerReward: null,
         rewardState: 'NONE',
+        givingSince: null,
         earlyRateAt: START,
         decidedAt: null,
         decidedByAccountId: null,

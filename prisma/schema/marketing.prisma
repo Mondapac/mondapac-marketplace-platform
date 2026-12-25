@@ -357,6 +357,8 @@ model MarketingSellerReferral {
   referrerRewardSlot Int?                         @map("referrer_reward_slot")
   /// NONE, GIVEN, CANCELLING (closed; the rewards still have to be taken back) or CANCELLED.
   rewardState        String                       @default("NONE") @map("reward_state")
+  /// Set right before a reward is given, null again once `rewardState` or `earlyRateAt` says so.
+  givingSince        DateTime?                    @map("giving_since") @db.Timestamptz(6)
   /// When the new shop's lower rate started before the goal.
   earlyRateAt        DateTime?                    @map("early_rate_at") @db.Timestamptz(6)
   decidedAt          DateTime?                    @map("decided_at") @db.Timestamptz(6)

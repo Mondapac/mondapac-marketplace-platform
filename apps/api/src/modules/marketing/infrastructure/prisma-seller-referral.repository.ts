@@ -95,6 +95,7 @@ const toReferral = (row: ReferralRow): SellerReferral => ({
       ? null
       : { year: row.referrerRewardYear, slot: row.referrerRewardSlot },
   rewardState: row.rewardState as ReferralRewardState,
+  givingSince: at(row.givingSince),
   earlyRateAt: at(row.earlyRateAt),
   decidedAt: at(row.decidedAt),
   decidedByAccountId: row.decidedByAccountId as Id<'Account'> | null,
@@ -115,6 +116,7 @@ const stateOf = (referral: SellerReferral) => ({
   referrerRewardYear: referral.referrerReward?.year ?? null,
   referrerRewardSlot: referral.referrerReward?.slot ?? null,
   rewardState: referral.rewardState,
+  givingSince: date(referral.givingSince),
   earlyRateAt: date(referral.earlyRateAt),
   decidedAt: date(referral.decidedAt),
   decidedByAccountId: referral.decidedByAccountId,

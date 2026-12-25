@@ -319,6 +319,7 @@ export async function joinByReferralCode(
       rejectReason: null,
       referrerReward: null,
       rewardState: 'NONE',
+      givingSince: null,
       earlyRateAt: null,
       decidedAt: null,
       decidedByAccountId: null,

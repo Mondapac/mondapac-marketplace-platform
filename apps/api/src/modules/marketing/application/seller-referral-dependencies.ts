@@ -93,6 +93,7 @@ export async function rejectReferral(
     rejectReason,
     referrerReward: null,
     rewardState: 'CANCELLING',
+    givingSince: null,
     decidedAt: deps.clock.now(),
     decidedByAccountId: decidedBy,
     version: referral.version + 1,

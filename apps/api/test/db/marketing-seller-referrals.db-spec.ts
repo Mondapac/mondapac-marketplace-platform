@@ -272,6 +272,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     readonly referrer_reward_slot: number | null;
     readonly reward_state: string;
     readonly early_rate_at: Date | null;
+    readonly giving_since: Date | null;
     readonly counted_minor: string;
     readonly version: number;
   }
@@ -825,14 +826,19 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await rowOf(sellerId)).toMatchObject({ status: 'REACHED', reward_state: 'NONE' });
     bank = 'different';
     rewardsAllowed = true;
-    rewardsDown = true;
+    bank = 'unavailable';
     await check();
-    expect(await rowOf(sellerId)).toMatchObject({ reward_state: 'NONE' });
+    expect(await rowOf(sellerId)).toMatchObject({ reward_state: 'NONE', giving_since: null });
+    bank = 'different';
     expect((await mine(referrer)).referrals[0]).toMatchObject({ rewarded: false });
-    rewardsDown = false;
     await Promise.all([check(), check()]);
     const row = await rowOf(sellerId);
-    expect(row).toMatchObject({ status: 'REACHED', reward_state: 'GIVEN', version: 4 });
+    expect(row).toMatchObject({
+      status: 'REACHED',
+      reward_state: 'GIVEN',
+      giving_since: null,
+      version: 5,
+    });
     expect(granted.get(row.id)).toEqual([
       { part: 'REFERRER_AMOUNT', sellerId: referrer, amountMinor: 5000n, months: 12 },
       { part: 'SHOP_RATE', sellerId, rateBps: 100, months: 3, capMinor: 900n },
@@ -927,7 +933,8 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await rowOf(changed)).toMatchObject({
       status: 'HELD',
       reward_state: 'NONE',
-      identity_holds: ['BANK_ACCOUNT_CHANGED'],
+      // Every doubt there is, not only the new one.
+      identity_holds: ['BANK_ACCOUNT_UNKNOWN', 'BANK_ACCOUNT_CHANGED'],
     });
   });
 
@@ -1019,6 +1026,37 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect((await new CloseReferralRewards(gate, deps).execute(admin, { referralId })).ok).toBe(
       false,
     );
+  });
+
+  it('finishes a reward it had begun to give, whatever changed since, and an admin can close it', async () => {
+    const referrer = shop();
+    const [finished, shut] = [await reached(referrer), await reached(referrer)];
+    rewardsAllowed = true;
+    const grant = deps.rewards.grant.bind(deps.rewards);
+    // The reward is given and the run stops before it can say so.
+    (deps.rewards as { grant: typeof grant }).grant = async (...args) => {
+      await grant(...args);
+      throw new Error('stopped');
+    };
+    expect((await check()).failed.length).toBeGreaterThanOrEqual(2);
+    (deps.rewards as { grant: typeof grant }).grant = grant;
+    for (const one of [finished, shut]) {
+      expect(await rowOf(one)).toMatchObject({ status: 'REACHED', reward_state: 'NONE' });
+      expect((await rowOf(one)).giving_since).not.toBeNull();
+      facts(one).sold = 0n;
+    }
+    stepUp.fresh = false;
+    const { id: referralId, version: expectedVersion } = await rowOf(shut);
+    const input = { referralId, expectedVersion, decision: 'reject', reason: 'FRAUD' };
+    expect(await new DecideSellerReferral(gate, deps).execute(admin, input)).toMatchObject({
+      error: { code: 'second-factor.required' },
+    });
+    valueOf(await decide(shut, { decision: 'reject', reason: 'FRAUD' }));
+    owner = 'unknown';
+    await check();
+    expect(await rowOf(finished)).toMatchObject({ reward_state: 'GIVEN', giving_since: null });
+    expect(await rowOf(shut)).toMatchObject({ reward_state: 'CANCELLED', giving_since: null });
+    expect(closed.get(referralId)).toBe('FRAUD');
   });
 
   it('gives nothing to one an admin closes at the same moment, or closes what was given', async () => {

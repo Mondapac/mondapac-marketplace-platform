@@ -2003,6 +2003,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'decided_at',
         'decided_by_account_id',
         'early_rate_at',
+        'giving_since',
         'goal_ends_at',
         'goal_reached_at',
         'hold_reasons',

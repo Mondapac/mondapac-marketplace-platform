@@ -189,8 +189,8 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
 ## A shop that brings a shop (PR 3.5)
 
 An approved shop draws an invite code; a new shop names it while it signs up; when the new shop has
-sold enough, both have earned what the admin's terms say. This PR decides **who has earned what**. It
-gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
+sold enough, both have earned what the admin's terms say. Marketing decides **who has earned what**;
+the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 
 - **Switch**: Market config `marketing.sellerReferral.enabled`, off when absent (AU is off). It also
   needs the Market's commission rate. Off, every route answers `marketing.unavailable`, but the
@@ -235,8 +235,9 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   `GIVEN` for a reached one. A run after the one that reached it reads the sales again and compares the two shops again,
   then gives each side the parts of its terms. An admin's approval stands for what they saw; a bank
   account changed after that comparison, or a new doubt, holds it again. While the Market's tax answer
-  is open (`promotions.gstRulingConfirmed`) nothing is given or compared, and it waits at `NONE`. Granting is
-  safe to repeat, so a crash before `GIVEN` is written is mended by the next run.
+  is open (`promotions.gstRulingConfirmed`) nothing is given or compared, and it waits at `NONE`. `giving_since` is
+  written before the grant and cleared after it: a run that stopped in between is finished by the next
+  one without asking again, and closing it takes back what was given.
 - **An early rate** (`shopRateStart: APPROVAL`) starts for a running one after the same comparison
   (`early_rate_at`). A doubt only makes it wait. Missing the goal does not take it back; closing does.
 - **Closing takes back** what is left of the rewards of both shops; what orders used or hold stays. The close writes

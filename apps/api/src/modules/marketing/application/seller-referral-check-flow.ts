@@ -127,6 +127,7 @@ async function checkOne(
   const terms = read.value;
   if (referral.status === 'JOINED')
     return waitForApproval(deps, context, referral, terms, timeZone);
+  if (referral.givingSince !== null) return finishGiving(deps, context, referral, terms);
 
   const { approvedAt, goalEndsAt } = referral;
   if (approvedAt === null || goalEndsAt === null) {
@@ -230,16 +231,13 @@ async function startEarlyRate(
   const verdict = verdictOf(facts, counted.identityHolds);
   if (verdict.status === 'HELD') return null;
   if (verdict.status === 'REJECTED') return reject(deps, context, counted, verdict.rejectReason);
-  if ((await deps.rewards.grant(context, counted.id, [grant])) !== 'granted') return null;
-  const next = { ...counted, earlyRateAt: deps.clock.now(), version: counted.version + 1 };
-  return writeQuietly(deps, context, next, 'early');
+  return startGiving(deps, context, counted, terms);
 }
 
 /**
  * Gives a reached referral its rewards, after its sales were read again and the two shops compared
  * again. An admin's approval stands for what they saw, so only a later change of a bank account or a
- * new doubt holds it again. A crash between the two writes is mended by the next run: granting again
- * gives nothing twice.
+ * new doubt holds it again.
  */
 async function giveRewards(
   deps: SellerReferralDependencies,
@@ -260,17 +258,56 @@ async function giveRewards(
     const next = { ...counted, ...UNDECIDED, ...verdict, version };
     return write(deps, context, referral, next, 'held');
   }
-  const grants = grantsOf(referral, terms);
+  return startGiving(deps, context, referral, terms);
+}
+
+/** Says first that it gives, in a unit of its own, so that no reward exists without a trace here. */
+async function startGiving(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  terms: PublishedReferralTerms,
+): Promise<Outcome> {
+  const { market } = context;
+  const giving: SellerReferral = {
+    ...referral,
+    givingSince: deps.clock.now(),
+    version: referral.version + 1,
+  };
+  const written = await deps.unitOfWork.run(market, async () =>
+    ok(await deps.referrals.update(market, giving)),
+  );
+  return written.ok && written.value === 'updated'
+    ? finishGiving(deps, context, giving, terms)
+    : 'skipped';
+}
+
+/** Gives what was decided; granting again after a stop gives nothing twice. */
+async function finishGiving(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  giving: SellerReferral,
+  terms: PublishedReferralTerms,
+): Promise<Outcome> {
+  const { market } = context;
+  const early = giving.status === 'RUNNING' ? earlyGrantOf(giving, terms) : null;
+  const grants = early === null ? grantsOf(giving, terms) : [early];
   if (grants.length > 0) {
-    const given = await deps.rewards.grant(context, referral.id, grants);
+    const given = await deps.rewards.grant(context, giving.id, grants);
     if (given !== 'granted') return given === 'off' ? 'waiting' : 'skipped';
   }
   const next: SellerReferral = {
-    ...referral,
-    rewardState: 'GIVEN',
-    version: referral.version + 1,
+    ...giving,
+    ...(early === null ? { rewardState: 'GIVEN' as const } : { earlyRateAt: giving.givingSince }),
+    givingSince: null,
+    version: giving.version + 1,
   };
-  return writeQuietly(deps, context, next, 'rewarded');
+  const written = await deps.unitOfWork.run(market, async () =>
+    // Commission-payouts has audited the reward.
+    ok(await deps.referrals.update(market, next)),
+  );
+  if (!written.ok || written.value !== 'updated') return 'skipped';
+  return early === null ? 'rewarded' : 'early';
 }
 
 /** The goal is reached: the two shops are compared (R16), and the reward is earned or not. */
@@ -302,7 +339,9 @@ async function judge(
       sameReasons(counted.identityHolds, verdict.identityHolds)
     ) {
       await deps.unitOfWork.run(context.market, async () => {
-        await deps.referrals.recordCount(context.market, counted, counted.countedMinor, now);
+        // The time from before the comparison: an approval stands for what was compared then.
+        const { countedMinor, countedAt } = counted;
+        await deps.referrals.recordCount(context.market, counted, countedMinor, countedAt ?? now);
         return ok(null);
       });
       return 'waiting';
@@ -336,20 +375,6 @@ async function reject(
     return ok(null);
   });
   return done.ok ? 'rejected' : 'skipped';
-}
-
-/** A reward was given: commission-payouts has audited it. */
-async function writeQuietly(
-  deps: SellerReferralDependencies,
-  context: CallContext,
-  next: SellerReferral,
-  outcome: 'rewarded' | 'early',
-): Promise<Outcome> {
-  const { market } = context;
-  const written = await deps.unitOfWork.run(market, async () =>
-    ok(await deps.referrals.update(market, next)),
-  );
-  return written.ok && written.value === 'updated' ? outcome : 'skipped';
 }
 
 async function write(

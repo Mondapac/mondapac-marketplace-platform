@@ -60,6 +60,7 @@ export async function closeRewards(
   const next: SellerReferral = {
     ...referral,
     rewardState: 'CANCELLED',
+    givingSince: null,
     version: referral.version + 1,
   };
   const written = await deps.unitOfWork.run(market, async () =>

@@ -206,8 +206,8 @@ describe('one referral', () => {
     });
     expect(verdictBeforeGiving(doubts, ['OWNER_MAYBE_SAME', 'BANK_ACCOUNT_CHANGED'])).toEqual({
       status: 'HELD',
-      holdReasons: ['BANK_ACCOUNT_CHANGED'],
-      identityHolds: ['BANK_ACCOUNT_CHANGED'],
+      holdReasons: ['BANK_ACCOUNT_CHANGED', 'OWNER_MAYBE_SAME'],
+      identityHolds: ['BANK_ACCOUNT_CHANGED', 'OWNER_MAYBE_SAME'],
     });
     expect(
       verdictBeforeGiving({ ...FACTS, bankAccount: 'same' }, ['BANK_ACCOUNT_UNKNOWN']),
