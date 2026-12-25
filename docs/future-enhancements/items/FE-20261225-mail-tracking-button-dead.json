@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-mail-tracking-button-dead",
+  "area": "content",
+  "title": "Tracking button in the shipped mail has no link for outside carriers",
+  "desc": "safeHref in platform/mail/layout/render-mail.ts links only to mailLayout.linkOrigins, and AU lists only Mondapac addresses. A tracking link of an outside carrier becomes an orange button that does nothing, and the address is not shown in the HTML (the plain text has it). Add a separate allow-list of carrier origins, reviewed by Hassan; until then show no button without a link.",
+  "src": "PR email texts 0.1, review by Reza",
+  "date": "2026-12-25",
+  "trig": "Before the first real courier order is shipped",
+  "prio": "بالا",
+  "status": "موکول"
+}

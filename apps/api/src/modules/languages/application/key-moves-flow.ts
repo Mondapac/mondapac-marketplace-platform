@@ -1,6 +1,11 @@
-import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { isHumanOnlyText } from '@mondapac/translation-kit';
-import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../domain/supported-languages';
+import { TranslationCarriedOver } from '../domain/audit';
+import {
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+  type SupportedLanguageCode,
+} from '../domain/supported-languages';
 import { judgeSave, type SyncKey } from '../domain/translation';
 import type { CatalogueKey, TranslationRecord } from './ports/translation.repository';
 import type { KeyMove } from './ports/translation-manifest-source';
@@ -20,39 +25,29 @@ export interface CarriedText {
   readonly sensitive: boolean;
 }
 
-/** What `carryTexts` needs, read before the old keys become Obsolete. */
+/** What `carryTexts` needs, read before the old key becomes Obsolete. */
 export async function textsToCarry(
   deps: TranslationsDependencies,
   market: MarketContext,
-  moves: readonly KeyMove[],
+  move: KeyMove,
   current: readonly CatalogueKey[],
   inserted: readonly SyncKey[],
 ): Promise<readonly CarriedText[]> {
-  const old = new Map(current.map((entry) => [entry.key, entry]));
+  const from = current.find((entry) => entry.key === move.from);
+  if (from?.state !== 'active' || from.fingerprint !== move.fingerprint) return [];
+  // Holds the old key until the unit ends: a save under way finishes first and is read below.
+  if (!(await deps.translations.holdKey(market, move.from, move.fingerprint))) return [];
   const fresh = new Map(inserted.map((entry) => [entry.key, entry]));
-  const due: KeyMove[] = [];
-  for (const move of moves) {
-    const from = old.get(move.from);
-    if (from?.state !== 'active' || from.fingerprint !== move.fingerprint) continue;
-    // Holds the old key until the unit ends: a save under way finishes first and is read below.
-    if (await deps.translations.holdKey(market, move.from, move.fingerprint)) due.push(move);
-  }
-  if (due.length === 0) return [];
   const carried: CarriedText[] = [];
   for (const language of SUPPORTED_LANGUAGES) {
-    const rows = await deps.translations.findMany(
-      market,
-      language.code,
-      due.map((move) => move.from),
-    );
-    for (const row of rows) {
-      if (row.status === 'obsolete') continue;
-      const pieces = due.find((move) => move.from === row.key)?.split(row.text) ?? null;
-      for (const [name, text] of pieces ?? []) {
-        const key = fresh.get(name);
-        const sensitive = key === undefined ? null : judgePiece(row, language, key, text);
-        if (key !== undefined && sensitive !== null) carried.push({ row, key, text, sensitive });
-      }
+    const row = await deps.translations.find(market, language.code, move.from);
+    if (row === null || row.status === 'obsolete') continue;
+    // A text for other English is Changed; one that is not would come out newer than it is.
+    if (row.status !== 'changed' && row.englishFingerprint !== move.fingerprint) continue;
+    for (const [name, text] of move.split(row.text) ?? []) {
+      const key = fresh.get(name);
+      const sensitive = key === undefined ? null : judgePiece(row, language, key, text);
+      if (key !== undefined && sensitive !== null) carried.push({ row, key, text, sensitive });
     }
   }
   return carried;
@@ -85,20 +80,36 @@ function judgePiece(
 /** Writes the carried texts; the new keys exist by now. Answers how many were written. */
 export async function carryTexts(
   deps: TranslationsDependencies,
-  market: MarketContext,
+  context: CallContext,
   carried: readonly CarriedText[],
 ): Promise<number> {
   let written = 0;
-  for (const piece of carried) if (await carryOne(deps, market, piece)) written += 1;
+  for (const piece of carried) {
+    const { row } = piece;
+    const id = deps.ids.next<'Translation'>();
+    if (!(await carryOne(deps, context.market, id, piece))) continue;
+    await deps.audit.record(
+      context,
+      TranslationCarriedOver.entry(id, {
+        after: {
+          from: row.id,
+          language: row.language as SupportedLanguageCode,
+          status: row.status,
+          author: row.ai === null ? 'person' : 'ai',
+        },
+      }),
+    );
+    written += 1;
+  }
   return written;
 }
 
 async function carryOne(
   deps: TranslationsDependencies,
   market: MarketContext,
+  id: Id<'Translation'>,
   { row, key, text, sensitive }: CarriedText,
 ): Promise<boolean> {
-  const id = deps.ids.next<'Translation'>();
   // A Changed text was written for older English: it keeps saying so.
   const englishFingerprint = row.status === 'changed' ? row.englishFingerprint : key.fingerprint;
   const approved = row.status === 'reviewed' ? row.approvedByAccountId : null;

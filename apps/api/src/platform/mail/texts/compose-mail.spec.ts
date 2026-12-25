@@ -17,7 +17,9 @@ const EVERY: MailTexts = {
   family: 'order',
   samples: {},
   parts: [
-    part('subject', 'subject', 'About {reference}'),
+    part('subject', 'subject', 'About {reference}', {
+      slots: { allowed: ['reference', 'lines'], required: ['reference'] },
+    }),
     part('heading', 'heading', 'A heading'),
     part('opening', 'paragraph', 'Good news: it works. More words.', { greeting: true }),
     part('reference', 'fact', 'Reference', { value: 'reference' }),
@@ -144,7 +146,10 @@ describe('a mail made of typed parts', () => {
 
   it('is laid out the same in another language', () => {
     const own = Object.fromEntries(
-      EVERY.parts.map((entry) => [partKey(ID, entry), `متن ${entry.id}`]),
+      EVERY.parts.map((entry) => [
+        partKey(ID, entry),
+        entry.type === 'subject' ? 'دربارهٔ {reference}' : `متن ${entry.id}`,
+      ]),
     );
     const translated = composeMail(ID, EVERY, VALUES, own);
     expect(translated.translated).toBe(true);
@@ -162,10 +167,41 @@ describe('a mail made of typed parts', () => {
     expect(text).toContain('Reference: {reference}');
   });
 
+  const texts = (changed: Record<string, string>) =>
+    Object.fromEntries(
+      EVERY.parts.map((entry) => [partKey(ID, entry), changed[entry.id] ?? entry.text]),
+    );
+
+  it.each([
+    // The save check reads ICU, where a quoted slot is plain words; the mail would fill it.
+    ['a quoted slot in the subject', { subject: "{reference} '{amount}'" }],
+    ['a slot in a label', { reference: 'Reference {items}' }],
+    ['a slot in a button', { button: 'View {url}' }],
+    ['a slot in a paragraph that has none', { opening: 'Hello {code}' }],
+    ['a required slot left out', { subject: 'About your order' }],
+  ])('sends the default text for a translation with %s', (_name, changed) => {
+    expect(composeMail(ID, EVERY, VALUES, texts(changed))).toEqual(mail);
+  });
+
+  it('takes a translation that uses the slots of its part', () => {
+    const own = texts({ subject: '{lines} x {reference}' });
+    expect(composeMail(ID, EVERY, VALUES, own)).toMatchObject({
+      subject: '3 x MP-1',
+      translated: true,
+    });
+  });
+
   it('takes no slot from the prototype of the values', () => {
     const { subject } = composeMail(
       ID,
-      { ...EVERY, parts: [part('subject', 'subject', '{constructor} {toString}')] },
+      {
+        ...EVERY,
+        parts: [
+          part('subject', 'subject', '{constructor} {toString}', {
+            slots: { allowed: ['constructor', 'toString'], required: [] },
+          }),
+        ],
+      },
       {},
     );
     expect(subject).toBe('{constructor} {toString}');

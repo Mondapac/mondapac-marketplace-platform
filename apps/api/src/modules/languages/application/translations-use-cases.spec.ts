@@ -309,6 +309,16 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
           { action: 'approve', status: 'reviewed', changedBy: OTHER, ai: null },
         ]);
       }
+      // The system says what it copied and from where; never the text or the key.
+      const copied = audit.rows.filter((r) => r.action === 'languages.translation.carried-over');
+      expect(copied.map(({ after }) => after)).toEqual(
+        Array.from({ length: 2 }, () => ({
+          from: old.id,
+          language: 'fa',
+          status: 'reviewed',
+          author: 'person',
+        })),
+      );
       expect(await piece('note')).toBeNull();
       expect((await store.find(market, 'fa', 'mail.body'))?.status).toBe('obsolete');
     });
@@ -345,6 +355,20 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       ]);
     });
 
+    it('carries no AI text to a key whose words only people choose', async () => {
+      const ai = { model: 'm', run: 'r', doubts: [], note: null };
+      const human: KeyMove = { ...move, into: ['checkout.agree-order'] };
+      manifest = manifestOf(102, { ...SITE, checkout: { 'agree-order': 'You agree.' } });
+      const split = () => new Map([['checkout.agree-order', 'می‌پذیرید.']]);
+      deps = {
+        ...deps,
+        manifest: { current: () => manifest, moves: () => [{ ...human, split }] },
+      };
+      storeLive('fa', 'mail.body', BODY, { authorAccountId: null, ai, status: 'draft' });
+      expect(ok(await sync())).toMatchObject({ obsolete: 1, carried: 0 });
+      expect(await store.find(market, 'fa', 'checkout.agree-order')).toBeNull();
+    });
+
     it('raises nothing: a live piece that would now need an approval stays Missing', async () => {
       // Live without an approver, as a text saved before its words counted as a claim.
       storeLive('fa', 'mail.body', BODY);
@@ -352,6 +376,60 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(ok(await sync())).toMatchObject({ carried: 1 });
       expect(await piece('heading')).toMatchObject({ status: 'reviewed', version: 1 });
       expect(await piece('opening')).toBeNull();
+    });
+
+    it('keeps a Changed text Changed, with the English it was written for', async () => {
+      storeLive('fa', 'mail.body', BODY, {
+        status: 'changed',
+        englishFingerprint: 'aaaaaaaaaaaa',
+        approvedByAccountId: OTHER,
+      });
+      cut();
+      ok(await sync());
+      expect(await piece('opening')).toMatchObject({
+        status: 'changed',
+        englishFingerprint: 'aaaaaaaaaaaa',
+        approvedByAccountId: OTHER,
+      });
+    });
+
+    it('carries no live text that was written for other English', async () => {
+      storeLive('fa', 'mail.body', BODY, { englishFingerprint: 'aaaaaaaaaaaa' });
+      cut();
+      expect(ok(await sync())).toMatchObject({ carried: 0 });
+    });
+
+    it('goes on with the texts that are left when a run stops halfway', async () => {
+      const second: KeyMove = {
+        from: 'note.body',
+        fingerprint: fingerprintOf('One.'),
+        into: ['note.one'],
+        split: (text) => new Map([['note.one', text]]),
+      };
+      manifest = manifestOf(102, { ...SITE, mail: { body: OLD }, note: { body: 'One.' } });
+      ok(await sync());
+      ok(await translate());
+      ok(await save({ language: 'fa', key: 'note.body', text: 'یک.', expectedVersion: 0 }));
+      manifest = manifestOf(103, { ...SITE, mail: PARTS, note: { one: 'One.' } });
+      deps = { ...deps, manifest: { current: () => manifest, moves: () => [move, second] } };
+      const runner = deps.unitOfWork;
+      // The process stops right after the unit that moved the mail.
+      deps = {
+        ...deps,
+        unitOfWork: {
+          run: async (target: never, work: never) => {
+            if ((await piece('heading')) !== null) throw new Error('stopped');
+            return runner.run(target, work);
+          },
+        } as never,
+      };
+      await expect(sync()).rejects.toThrow('stopped');
+      expect(await piece('heading')).not.toBeNull();
+      expect(await store.find(market, 'fa', 'note.one')).toBeNull();
+      deps = { ...deps, unitOfWork: runner };
+      expect(ok(await sync())).toMatchObject({ outcome: 'synced', carried: 1 });
+      expect((await store.find(market, 'fa', 'note.one'))?.text).toBe('یک.');
+      expect((await piece('heading'))?.version).toBe(1);
     });
 
     it('leaves every part Missing when the paragraphs are not one to one', async () => {

@@ -34,6 +34,7 @@ import {
 } from '../domain/translation';
 import { carryTexts, textsToCarry } from './key-moves-flow';
 import { adminAccountId, type FieldIssue } from './languages-flow';
+import type { KeyMove } from './ports/translation-manifest-source';
 import type { TranslationsDependencies } from './translations-dependencies';
 import type {
   CatalogueKey,
@@ -782,21 +783,22 @@ export async function syncTranslationKeys(
         ],
   );
   for (const key of staleFacts) moved.add(key);
-  // The keys of a text that was cut into several come first and stay in one batch: its translations
-  // move in the unit that ends the old key (a few keys per mail, far below a batch).
-  const moves = (deps.manifest.moves?.() ?? []).filter((move) =>
-    planned?.obsolete.includes(move.from),
-  );
-  const together = new Set(moves.flatMap((move) => [move.from, ...move.into]));
-  const cut = [...moved].filter((key) => together.has(key)).sort();
-  const keys = [...moved].filter((key) => !together.has(key)).sort();
-  const batches = cut.length === 0 ? [] : [cut];
+  // A text that was cut into several is a batch of its own, before the others: its translations move in
+  // the unit that ends the old key. One text at a time, because a unit has little time and each language
+  // adds a few rows per piece; a run that stops halfway goes on with the texts that are left.
+  const batches: { readonly keys: readonly string[]; readonly move: KeyMove | null }[] = [];
+  for (const move of deps.manifest.moves?.() ?? []) {
+    if (planned?.obsolete.includes(move.from) !== true) continue;
+    const own = [move.from, ...move.into].filter((key) => moved.delete(key));
+    batches.push({ keys: own.sort(), move });
+  }
+  const keys = [...moved].sort();
   for (let start = 0; start < keys.length; start += SYNC_BATCH_KEYS) {
-    batches.push(keys.slice(start, start + SYNC_BATCH_KEYS));
+    batches.push({ keys: keys.slice(start, start + SYNC_BATCH_KEYS), move: null });
   }
 
   const done = { inserted: 0, changed: 0, revived: 0, obsolete: 0, carried: 0 };
-  for (const batch of batches) {
+  for (const { keys: batch, move } of batches) {
     const written = await deps.unitOfWork.run<
       { readonly plan: KeySyncPlan; readonly carried: number } | null,
       TranslationsFailure
@@ -819,9 +821,9 @@ export async function syncTranslationKeys(
       // The batch's own time: a text saved while the run was under way is older than its change.
       const now = deps.clock.now();
       const texts =
-        batch === cut ? await textsToCarry(deps, market, moves, current, plan.insert) : [];
+        move === null ? [] : await textsToCarry(deps, market, move, current, plan.insert);
       const taken = await deps.translations.applySync(market, plan, manifest.release, now);
-      const carried = await carryTexts(deps, market, texts);
+      const carried = await carryTexts(deps, context, texts);
       // A changed or revived key got its facts with its new English.
       const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
       await deps.translations.storeFacts(

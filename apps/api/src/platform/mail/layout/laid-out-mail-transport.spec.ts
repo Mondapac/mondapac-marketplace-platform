@@ -1,5 +1,5 @@
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
-import type { MailMessage, OutgoingMail } from '../mail-transport';
+import { MailSendError, type MailMessage, type OutgoingMail } from '../mail-transport';
 import { LaidOutMailTransport } from './laid-out-mail-transport';
 import { readMailText } from './mail-document';
 import {
@@ -285,6 +285,11 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
     );
     expect(mail.html).toContain('href="https://www.mondapac.com.au/account/orders/o1"');
     expect(mail.listUnsubscribe).toBe('https://x.test/u?t=1');
+  });
+
+  it('refuses a document of another family, which could hide a marketing mail', async () => {
+    const document = readMailText(PART_REJECTED, 'marketing', 'Subject');
+    await expect(layOut(message(PART_REJECTED, { document }))).rejects.toThrow(MailSendError);
   });
 
   it('sends no HTML part when the Market has it off or has no logo host', async () => {

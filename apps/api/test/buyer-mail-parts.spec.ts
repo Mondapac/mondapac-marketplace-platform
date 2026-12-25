@@ -199,6 +199,9 @@ describe.each(PERSIAN)('%s in Persian', (_name, mail) => {
     expect(await pinned(message)).toMatchSnapshot();
     const { html } = await layOut(message);
     expect(html).toContain('<html lang="fa" dir="rtl">');
+    // The layout is mirrored: values end at the left edge, the bar of a notice is round on the right.
+    expect(html).not.toContain('<td align="right"');
+    expect(html).not.toContain('border-radius:12px 0 0 12px');
     // The same kinds of blocks as the English mail: no part is told by its words.
     const english = ENGLISH.find(([name]) => name === _name)![1];
     expect(mail.document.blocks.map(({ kind }) => kind)).toEqual(

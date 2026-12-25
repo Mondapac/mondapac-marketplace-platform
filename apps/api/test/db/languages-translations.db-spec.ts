@@ -12,6 +12,7 @@ import { fullTranslatorAccess } from '../../src/modules/languages/application/te
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
+import type { KeyMove } from '../../src/modules/languages/application/ports/translation-manifest-source';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
 import { ExportTranslations } from '../../src/modules/languages/application/use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from '../../src/modules/languages/application/use-cases/list-translation-file-parts.use-case';
@@ -890,6 +891,158 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       row('heading', 'ارسال شد'),
       row('opening', 'خبر خوب: ارسال شد.'),
       row('reference', 'مرجع سفارش'),
+    ]);
+  });
+
+  it('carries approved, AI and Changed texts over with what they had, within the CHECKs', async () => {
+    const cases = ['approved', 'ai-draft', 'ai-approved', 'changed', 'under-way'] as const;
+    const body = 'Sent\n\nYour halal order is on its way.';
+    const text = 'ارسال شد\n\nسفارش حلال شما در راه است.';
+    const last = await sql.query<{ release: string }>(
+      `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    let release = Number(last.rows[0]?.release ?? BASE + 900);
+    const approveOf = async (key: string) =>
+      ok(
+        await new ApproveTranslation(gate, deps).execute(as(market, checker), {
+          language: 'fa',
+          key,
+          expectedVersion: 1,
+        }),
+      );
+    const nextRelease = (site: Record<string, unknown>) => {
+      release += 1;
+      manifest = manifestOf(release, { ...SITE, cut: site });
+    };
+    const bodies = (changed: string) =>
+      Object.fromEntries(
+        cases.map((name) => [name, { body: name === 'changed' ? changed : body }]),
+      );
+    nextRelease(bodies('Gone\n\nYour halal order left.'));
+    ok(await sync(market));
+    for (const name of ['approved', 'changed', 'under-way']) {
+      const key = `cut.${name}.body`;
+      ok(await save({ language: 'fa', key, text, expectedVersion: 0 }));
+      if (name !== 'under-way') await approveOf(key);
+    }
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+    for (const name of ['ai-draft', 'ai-approved']) {
+      sheet.addRow([
+        `cut.${name}.body`,
+        fingerprintOf(body),
+        text,
+        'meaning',
+        'meaning: sent',
+        'model-1',
+        'r1',
+      ]);
+    }
+    const brought = ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(await book.xlsx.writeBuffer()).toString('base64'),
+        aiDrafts: true,
+      }),
+    );
+    expect(brought).toMatchObject({ drafts: 2, refusedRows: [] });
+    await approveOf('cut.ai-approved.body');
+    nextRelease(bodies(body));
+    ok(await sync(market));
+
+    nextRelease(
+      Object.fromEntries(
+        cases.map((name) => [
+          name,
+          { heading: 'Sent', opening: 'Your halal order is on its way.' },
+        ]),
+      ),
+    );
+    const before = deps;
+    const moves: readonly KeyMove[] = cases.map((name) => ({
+      from: `cut.${name}.body`,
+      fingerprint: fingerprintOf(body),
+      into: [`cut.${name}.heading`, `cut.${name}.opening`],
+      split: (own) => {
+        const [heading, opening] = own.split('\n\n');
+        return new Map([
+          [`cut.${name}.heading`, heading!],
+          [`cut.${name}.opening`, opening!],
+        ]);
+      },
+    }));
+    deps = { ...deps, manifest: { current: () => manifest, moves: () => moves } };
+    // A save under way holds its key: the sync waits for it and carries the words it leaves behind.
+    await sql.query('BEGIN');
+    await sql.query(
+      `SELECT 1 FROM languages.translation_keys
+        WHERE market_id = $1 AND key = 'cut.under-way.body' FOR SHARE`,
+      [market.marketId],
+    );
+    const running = sync(market);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sql.query(
+      `UPDATE languages.translations SET text = $2
+        WHERE market_id = $1 AND language = 'fa' AND key = 'cut.under-way.body'`,
+      [market.marketId, text.replace('ارسال شد', 'فرستاده شد')],
+    );
+    await sql.query('COMMIT');
+    const report = ok(await running);
+    deps = before;
+    expect(report).toMatchObject({ outcome: 'synced', carried: 10 });
+
+    const rows = await sql.query<Record<string, unknown>>(
+      `SELECT t.key, t.text, t.status, t.author_kind AS author, t.author_account_id AS person,
+              t.approved_by_account_id AS approver, t.version,
+              (SELECT array_agg(r.action || ':' || r.status || ':' || r.changed_by_kind ORDER BY r.version)
+                 FROM languages.translation_revisions r WHERE r.translation_id = t.id) AS history
+         FROM languages.translations t
+        WHERE t.market_id = $1 AND t.language = 'fa' AND t.key LIKE 'cut.%.heading' ORDER BY t.key`,
+      [market.marketId],
+    );
+    const ai = { author: 'ai', person: null };
+    const person = { author: 'person', person: writer };
+    const approved = { status: 'reviewed', approver: checker, version: 2 };
+    const row = (name: string, facts: object) => ({
+      key: `cut.${name}.heading`,
+      text: 'ارسال شد',
+      ...facts,
+    });
+    expect(rows.rows).toEqual([
+      row('ai-approved', {
+        ...ai,
+        ...approved,
+        history: ['save:draft:ai', 'approve:reviewed:person'],
+      }),
+      row('ai-draft', {
+        ...ai,
+        status: 'draft',
+        approver: null,
+        version: 1,
+        history: ['save:draft:ai'],
+      }),
+      row('approved', {
+        ...person,
+        ...approved,
+        history: ['save:needs-approval:person', 'approve:reviewed:person'],
+      }),
+      row('changed', {
+        ...person,
+        status: 'changed',
+        approver: checker,
+        version: 1,
+        history: ['save:changed:person'],
+      }),
+      row('under-way', {
+        ...person,
+        text: 'فرستاده شد',
+        status: 'needs-approval',
+        approver: null,
+        version: 1,
+        history: ['save:needs-approval:person'],
+      }),
     ]);
   });
 

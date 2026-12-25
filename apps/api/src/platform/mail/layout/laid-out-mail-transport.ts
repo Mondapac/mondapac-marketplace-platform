@@ -105,8 +105,9 @@ export function mailSenderIdentity(
 
 /**
  * The {@link MailTransport} every module gets (Mondapac email standard v1.0): takes the mail's typed
- * document, or reads the composed text into the standard's parts when it has none, wraps the plain text in the MONDAPAC frame (section 7) and, when
- * the Market sends one, adds the HTML part (sections 2, 4, 9). The adapter then sends the
+ * document, or reads the composed text into the standard's parts when it has none, wraps the plain
+ * text in the MONDAPAC frame (section 7) and, when the Market sends one, adds the HTML part
+ * (sections 2, 4, 9). The adapter then sends the
  * laid-out mail. No module lays out a mail itself, so a new mail follows the standard by sending
  * through this port.
  */
@@ -119,6 +120,10 @@ export class LaidOutMailTransport implements MailTransport {
   async send(message: MailMessage): Promise<void> {
     // No marketing mail without its one-click unsubscribe, whoever sends it.
     if (message.family === 'marketing' && message.listUnsubscribe === undefined) {
+      throw new MailSendError('mail.transport-unconfigured');
+    }
+    // Nor one that the document calls something else than the message does.
+    if (message.document !== undefined && message.document.family !== message.family) {
       throw new MailSendError('mail.transport-unconfigured');
     }
     const market = await this.settingsOf(message);

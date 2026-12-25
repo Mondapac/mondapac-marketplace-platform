@@ -3848,7 +3848,7 @@
       [
         "notifications.order-confirmation-awaiting.if-not-accepted",
         "175f759c86b1",
-        "اگر فروشنده‌ای نتواند یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید."
+        "اگر فروشنده‌ای نتواند بپذیرد یا به‌موقع نپذیرد، آن بخش لغو می‌شود و کل مبلغ آن به شما بازپرداخت می‌شود. تا زمانی که فروشنده بخش خود را آماده اعلام نکرده، خودتان هم می‌توانید آن بخش را از صفحهٔ سفارش لغو کنید."
       ],
       ["notifications.order-confirmation-awaiting.reference", "04db5ae332e5", "مرجع سفارش"],
       ["notifications.order-confirmation-awaiting.items", "fb8e7a1a3cb7", "کالاها"],
@@ -3901,7 +3901,7 @@
       ],
       ["notifications.order-shipped.reference", "04db5ae332e5", "مرجع سفارش"],
       ["notifications.order-shipped.carrier", "271c535631ff", "شرکت حمل"],
-      ["notifications.order-shipped.tracking-number", "d56dcd96cae6", "شمارهٔ رهگیری"],
+      ["notifications.order-shipped.tracking-number", "d56dcd96cae6", "شمارهٔ پیگیری"],
       ["notifications.order-shipped.tracking-link", "a1a0aaf87ee4", "پیگیری مرسوله"],
       ["notifications.order-shipped.button", "8a6eb517ebdd", "مشاهدهٔ سفارش"],
       ["notifications.order-shipped.button-note", "30ded1e6605e", "از شما خواسته می‌شود وارد شوید"],
@@ -3942,7 +3942,7 @@
       [
         "notifications.order-ready-pickup.opening",
         "669b563bb424",
-        "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست."
+        "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و این بخش منتظر شماست."
       ],
       ["notifications.order-ready-pickup.reference", "04db5ae332e5", "مرجع سفارش"],
       [
@@ -8574,7 +8574,7 @@
       [
         "notifications.part-cancelled-by-customer.opening",
         "a161a782042a",
-        "بناءً على طلبك، أُلغي ذلك الجزء من طلبك."
+        "كما طلبت، أُلغي ذلك الجزء من الطلب."
       ],
       ["notifications.part-cancelled-by-customer.reference", "04db5ae332e5", "مرجع الطلب"],
       [
@@ -8615,7 +8615,7 @@
       [
         "notifications.cart-reminder-first.count-note",
         "f15fb4f109f7",
-        "هي غير محجوزة، وقد تتغير الأسعار والمخزون."
+        "هذه المنتجات غير محجوزة، وقد تتغير الأسعار والمخزون."
       ],
       ["notifications.cart-reminder-first.button", "6f7ead0774bc", "عرض سلتك"],
       ["notifications.cart-reminder-first.button-note", "30ded1e6605e", "سيُطلب منك تسجيل الدخول"],

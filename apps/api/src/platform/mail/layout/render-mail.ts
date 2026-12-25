@@ -95,7 +95,9 @@ function paragraphHtml(text: string): string {
   return `<p style="margin:0 0 12px;font-size:16px;line-height:26px;color:${C.text};">${e(text)}</p>`;
 }
 
-function blockHtml(block: MailBlock): string {
+function blockHtml(block: MailBlock, rtl: boolean): string {
+  // The edge where a line ends: the values of a card stand there (section 8, mirrored layout).
+  const end = rtl ? 'left' : 'right';
   switch (block.kind) {
     case 'paragraph':
       return row('0 32px', paragraphHtml(block.text));
@@ -104,7 +106,7 @@ function blockHtml(block: MailBlock): string {
         .map(
           (fact) =>
             `<tr><td style="padding:7px 0;font-size:14px;line-height:22px;color:${C.muted};">${e(fact.label)}</td>` +
-            `<td align="right" style="padding:7px 0;font-size:14px;line-height:22px;color:${C.text};font-weight:700;">${e(fact.value)}</td></tr>`,
+            `<td align="${end}" style="padding:7px 0;font-size:14px;line-height:22px;color:${C.text};font-weight:700;">${e(fact.value)}</td></tr>`,
         )
         .join('');
       return row(
@@ -118,7 +120,7 @@ function blockHtml(block: MailBlock): string {
         .map(
           (item) =>
             `<tr><td style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.text};">${e(item.name)}</td>` +
-            `<td align="right" style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.navy};font-weight:700;white-space:nowrap;">${item.quantity === undefined ? '' : `&times; ${e(item.quantity)}`}</td></tr>`,
+            `<td align="${end}" style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.navy};font-weight:700;white-space:nowrap;">${item.quantity === undefined ? '' : `&times; ${e(item.quantity)}`}</td></tr>`,
         )
         .join('');
       return row(
@@ -163,7 +165,7 @@ function blockHtml(block: MailBlock): string {
       return row(
         '12px 32px 4px',
         `<table role="presentation" width="100%" style="background:${tone.bg};border-radius:12px;"><tr>\n` +
-          `<td width="4" style="background:${tone.bar};border-radius:12px 0 0 12px;font-size:0;">&nbsp;</td>\n` +
+          `<td width="4" style="background:${tone.bar};border-radius:${rtl ? '0 12px 12px 0' : '12px 0 0 12px'};font-size:0;">&nbsp;</td>\n` +
           `<td style="padding:12px 16px;font-size:14px;line-height:22px;color:${C.text};">${e(block.text)}</td></tr></table>`,
       );
     }
@@ -304,7 +306,7 @@ export function renderHtml(
       `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${family.pillBg};color:${family.pillText};font-size:12px;line-height:18px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;">${e(family.label)}</span>\n` +
         `<h1 class="h1" style="margin:12px 0 12px;font-size:28px;line-height:36px;font-weight:800;color:${C.navy};">${e(doc.heading)}</h1>`,
     ) +
-    doc.blocks.map(blockHtml).join('') +
+    doc.blocks.map((block) => blockHtml(block, dir === 'rtl')).join('') +
     doc.actions
       .map((action, index) => actionHtml(action, index === 0, settings.linkOrigins))
       .join('') +

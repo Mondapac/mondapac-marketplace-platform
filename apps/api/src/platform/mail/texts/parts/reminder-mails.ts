@@ -39,7 +39,10 @@ const button = (text: string, value: string): readonly MailPart[] => [
 ];
 
 /** Only a count and the cart page link: no product, price or name. */
-const cartReminder = (first: readonly MailPart[], note: string): MailTexts => ({
+const cartReminder = (
+  first: readonly MailPart[],
+  note: Pick<MailPart, 'text' | 'lock'>,
+): MailTexts => ({
   family: 'marketing',
   parts: [
     ...first,
@@ -55,8 +58,7 @@ const cartReminder = (first: readonly MailPart[], note: string): MailTexts => ({
       id: 'count-note',
       type: 'count-note',
       name: 'Text beside the count',
-      text: note,
-      lock: null,
+      ...note,
       gap: 'line',
     },
     ...button('View your cart', 'cartUrl'),
@@ -85,12 +87,12 @@ const reviewRequest = (texts: {
 export const MAIL_PARTS = {
   'notifications.cart-reminder-first': cartReminder(
     [subject('You left something in your cart'), heading('Your cart is waiting')],
-    'They are not reserved, and prices and stock may change.',
+    { text: 'They are not reserved, and prices and stock may change.', lock: 'condition' },
   ),
   // No heading of its own: the layout then shows the subject as the heading.
   'notifications.cart-reminder-second': cartReminder(
     [subject('Your cart is still waiting'), opening('Still thinking it over?')],
-    'This is our last reminder about this cart.',
+    { text: 'This is our last reminder about this cart.', lock: null },
   ),
   'notifications.review-request-first': reviewRequest({
     subject: 'How was your order?',

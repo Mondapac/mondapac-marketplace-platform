@@ -700,7 +700,9 @@ there: the picker and the guest's cookie follow the published list. See
 - `TranslationManifestSource.moves()` names old keys whose text now stands under several keys. The key sync
   takes those keys first, in one batch, and `application/key-moves-flow.ts` writes the cut translations with the status,
   author, approver, AI mark and times of the old row, plus the history they earned (saved, then approved). The
-  report and the log line have `carried`.
+  report and the log line have `carried`. Each text that is cut is a unit of its own. The history rows of a copied text
+  are copies with the old row's time; the audit row `languages.translation.carried-over` says when the system copied
+  it and from which row.
 - Today the only moves are the 19 mail bodies: docs/modules/notifications/mail-texts.md.
 - `draft-fa-ar.json` has the part keys. Pieces whose English changed since the draft (the refund note, how to
   collect a pickup order and its button) were left out: they were refused at every import already.

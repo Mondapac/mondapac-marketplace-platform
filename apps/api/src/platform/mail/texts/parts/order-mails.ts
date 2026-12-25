@@ -60,7 +60,7 @@ const refundNote: MailPart = {
 const otherSellers: MailPart = {
   id: 'other-sellers',
   type: 'info',
-  name: 'Parts of other sellers',
+  name: "Other sellers' parts",
   text: 'If your order has other sellers, their parts go on as before.',
   lock: 'shared',
   gap: 'space',
@@ -113,7 +113,7 @@ const cancelledPart = (texts: { subject: string; opening: TextPart }): MailTexts
     otherSellers,
     ...orderButton(),
   ],
-  samples: { ...SAMPLES, amount: '$24.00' },
+  samples: { ...SAMPLES, amount: 'A$24.00' },
 });
 
 export const MAIL_PARTS = {
@@ -137,7 +137,7 @@ export const MAIL_PARTS = {
       type: 'info',
       name: 'If a seller does not accept',
       text: 'If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.',
-      lock: null,
+      lock: 'condition',
       gap: 'line',
     },
   ),
@@ -153,7 +153,7 @@ export const MAIL_PARTS = {
     {
       id: 'cancel-until',
       type: 'info',
-      name: 'Until when it can be cancelled',
+      name: 'How long it can be cancelled',
       text: 'Until the seller marks it ready you can still cancel that part from your order page.',
       lock: null,
     },
@@ -245,7 +245,7 @@ export const MAIL_PARTS = {
     {
       carrier: 'Australia Post',
       trackingNumber: 'AP1234567890',
-      trackingUrl: 'https://www.mondapac.com.au/track/sample',
+      trackingUrl: 'https://carrier.example/track/AP1234567890',
     },
   ),
   // Order detail decision 6: the seller marked units unavailable before the order was ready and
@@ -270,7 +270,7 @@ export const MAIL_PARTS = {
       refundNote,
       ...orderButton(),
     ],
-    samples: { ...SAMPLES, units: '2', amount: '$24.00' },
+    samples: { ...SAMPLES, units: '2', amount: 'A$24.00' },
   },
   // An admin refunded part of an order. The amount and the reason's plain words only.
   'notifications.order-refunded': {
@@ -287,7 +287,7 @@ export const MAIL_PARTS = {
       refundNote,
       ...orderButton(),
     ],
-    samples: { ...SAMPLES, reason: 'an item was damaged', amount: '$24.00' },
+    samples: { ...SAMPLES, reason: 'an item was damaged', amount: 'A$24.00' },
   },
   'notifications.part-rejected': cancelledPart({
     subject: 'A seller could not take part of your order',
@@ -329,6 +329,6 @@ export const MAIL_PARTS = {
       refundNote,
       ...orderButton(),
     ],
-    samples: { ...SAMPLES, amount: '$24.00' },
+    samples: { ...SAMPLES, amount: 'A$24.00' },
   },
 } as const satisfies Readonly<Record<string, MailTexts>>;

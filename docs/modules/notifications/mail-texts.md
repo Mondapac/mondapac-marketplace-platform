@@ -25,8 +25,8 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 
 | Field      | Meaning                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lock`     | Who may never change it: `data` (labels of values), `safety`, `shared`; `null` = editable                                                                          |
-| `slots`    | The `{slots}` its text may use, and the ones it must keep                                                                                                          |
+| `lock` | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable |
+| `slots` | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
 | `optional` | Left out when its value is empty (tracking number)                                                                                                                 |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
@@ -48,12 +48,26 @@ mails without parts and for campaign emails.
   this release cuts an existing translation of a `.body` key into the new keys, in the same unit that makes the old key
   Obsolete. It does so only when the stored English is exactly the one the code had (fingerprint) and the
   paragraphs and lines match one to one; else the parts are Missing. Status, author, approver and AI mark are kept and never
-  raised. A piece that today's checks refuse stays Missing.
-- Parts that nobody can cut from an old text are always Missing after the carry-over, so these mails are English until
-  someone translates them: the refund note and "other sellers" of the five `part-*` mails, how to collect and the safety
-  line of `order-ready-pickup`, the tracking number and link of `order-shipped`.
-- `scripts/ops-data/translations/draft-fa-ar.json` has the new keys, with texts for those parts where the English
-  did not change since the draft.
+  raised, and each copied row has an audit row (`languages.translation.carried-over`). A piece that today's checks refuse stays Missing.
+- Parts that nobody can cut from an old text are Missing after the carry-over, so seven mails are English until
+  someone translates them: the refund note and "other sellers" of the five `part-*` mails, how to collect and the
+  safety line of `order-ready-pickup`, the tracking number and link of `order-shipped`. Release step: after the first
+  key sync, translate and approve these before a language goes live.
+- `scripts/ops-data/translations/draft-fa-ar.json` has the new keys. It has no text where the English changed since the
+  draft, so eleven mails still need words: the refund note of the eight refund and cancellation mails, two parts of
+  `order-ready-pickup`, and both review requests.
+
+## For the next PRs of the plan
+
+- The table key and the read port of edited texts (0.2) hold a **state id** from the start, null for a mail without
+  states. The first mail whose parts differ per state (seller welcome, 1.2) gives `MailState` its own `texts`.
+- `body-carry-over.ts` leaves optional parts out of the old English, which is right for `order-shipped` only. A
+  mail whose old body had the optional rows in it (`welcome-offer`, 0.3) needs an explicit list instead. The
+  fingerprint test shows it.
+- A translated marketing mail with an untranslated footer has an English footer (0.3: the footer is one more required text).
+- Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
+- A translated safety line or a web address in a part is not held for a second person yet (1.3).
+- `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 
 ## Add or change a mail
 
@@ -69,4 +83,7 @@ mails without parts and for campaign emails.
 
 - The reason of a refund (`{reason}`) is an English phrase inside a translated mail, as before
   (FE-20261206-language-mail-reason-words).
-- The footer line and "Need help?" of the frame are English in every language, as before.
+- The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before
+  (FE-20261225-mail-frame-translated).
+- A tracking button of an outside carrier has no link in the HTML, in every language, as before
+  (FE-20261225-mail-tracking-button-dead).

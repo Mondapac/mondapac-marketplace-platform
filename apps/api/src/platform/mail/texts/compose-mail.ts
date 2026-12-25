@@ -25,15 +25,28 @@ export const isValuePart = (part: MailPart): part is ValuePart => 'value' in par
 /** A text on one line, whatever a translator typed: no line break reaches a header or splits a part. */
 const oneLine = (text: string): string => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
-/** Fills `{name}` slots in one pass; an unknown slot stays visible so a test catches it. */
-const fillSlots = (text: string, values: Readonly<Record<string, string>>): string =>
-  text.replace(/\{(\w+)\}/gu, (slot, name: string) =>
-    Object.hasOwn(values, name) ? values[name]! : slot,
+const SLOT = /\{(\w+)\}/gu;
+
+/** Fills the slots a part may use, in one pass; any other `{name}` stays visible so a test catches it. */
+const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string, string>>) =>
+  text.replace(SLOT, (slot, name: string) =>
+    part.slots?.allowed.includes(name) === true && Object.hasOwn(values, name)
+      ? values[name]!
+      : slot,
   );
 
+/** Whether a translated text has only slots its part may use, and each one it must have. */
+function keepsSlots({ slots }: MailPart, text: string): boolean {
+  const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
+  return (
+    used.every((name) => slots?.allowed.includes(name)) &&
+    (slots?.required ?? []).every((name) => used.includes(name))
+  );
+}
+
 /**
- * The translated text of every part, or null when one of them is missing or blank: the whole mail is
- * then the default one, so a mail never mixes two languages.
+ * The translated text of every part, or null when one of them is missing, blank or has other slots than
+ * its part allows: the whole mail is then the default one, so a mail never mixes two languages.
  */
 function translatedTexts(
   mailId: string,
@@ -45,7 +58,7 @@ function translatedTexts(
   for (const part of parts) {
     const key = partKey(mailId, part);
     const text = Object.hasOwn(translated, key) ? oneLine(translated[key]!) : '';
-    if (text === '') return null;
+    if (text === '' || !keepsSlots(part, text)) return null;
     texts.push(text);
   }
   return texts;
@@ -210,7 +223,7 @@ export function composeMail(
 ): ComposedParts {
   const own = translatedTexts(mailId, texts.parts, translated);
   const entries = texts.parts.flatMap((part, index): Filled[] => {
-    const text = fillSlots(own?.[index] ?? part.text, values);
+    const text = fillSlots(part, own?.[index] ?? part.text, values);
     if (!isValuePart(part)) return [{ part, text }];
     const value = Object.hasOwn(values, part.value) ? values[part.value]! : '';
     if (value === '' && part.optional === true) return [];

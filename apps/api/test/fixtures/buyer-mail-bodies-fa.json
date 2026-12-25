@@ -54,7 +54,7 @@
     "notifications.part-not-collected.other-sellers": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
     "notifications.part-cancelled-by-customer.refund-note": "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
     "notifications.part-cancelled-by-customer.other-sellers": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
-    "notifications.order-shipped.tracking-number": "شمارهٔ رهگیری",
+    "notifications.order-shipped.tracking-number": "شمارهٔ پیگیری",
     "notifications.order-shipped.tracking-link": "پیگیری مرسوله"
   }
 }

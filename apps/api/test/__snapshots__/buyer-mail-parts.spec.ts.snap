@@ -378,7 +378,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین مبلغ آن را بازپرداخت کردیم.",
     "smallPrint": [],
   },
-  "htmlSha256": "5db927054eaed718a1ad129aaf21b44e22ecaced2dc8a49005ab5609d0fb7734",
+  "htmlSha256": "4c386c2b6153858be87f9f870458cd88ccb52da6f057e2e0648f63c80078482b",
   "subject": "بخشی از سفارش شما موجود نیست",
   "text": "MONDAPAC
 --------------------------------------------
@@ -522,7 +522,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخش خود از سفارش شما را پذیرفته و اکنون در حال آماده‌سازی آن است.",
     "smallPrint": [],
   },
-  "htmlSha256": "0fdbf5fd521fe447ba5531395e45a07884dd1ec551ed7e16281cb541601cb078",
+  "htmlSha256": "35716f5f66ab27b7119a98a3357319d8b8a375c04158bf9301700216a857995d",
   "subject": "فروشنده سفارش شما را پذیرفت",
   "text": "MONDAPAC
 --------------------------------------------
@@ -673,7 +673,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سفارش شما لغو شد و کل مبلغ آن بازپرداخت شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "0efe84565201e968458c3eca7423b68b078fdde6232f8ae48720cbd443d8fae2",
+  "htmlSha256": "e972bc14f72cdd97239eb2dcd93320da757a7c842a19e0d31fbaccc98ba1bdb1",
   "subject": "سفارش شما لغو شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -851,7 +851,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سپاسگزاریم.",
     "smallPrint": [],
   },
-  "htmlSha256": "8e109bf3dfec3b85aa2c75d824d184a69c3227dbf17d0006dea8726290080107",
+  "htmlSha256": "36b76a890879205dbef35abdb70db0d5c29e7c7d8d3c3ef79c72e37e46ebf51f",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -999,7 +999,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سپاسگزاریم.",
     "smallPrint": [],
   },
-  "htmlSha256": "da8b5fca027c1b1581e223460a06bff8b7092a1755268451b3ac5767457c7039",
+  "htmlSha256": "8f38ffb97f43a682585b0adb89d1274cf699899cdf2d205d05142c0c8ac91d25",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1177,7 +1177,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سپاسگزاریم.",
     "smallPrint": [],
   },
-  "htmlSha256": "b0c985bec06ae7a293b0abe330533c327a950cbb05f45cc9aa483b50a05844d1",
+  "htmlSha256": "b3af7b0924309a0e5ad4844c0f127b9ede918fa4ebce3f4ffd51884be1659026",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1370,7 +1370,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سپاسگزاریم.",
     "smallPrint": [],
   },
-  "htmlSha256": "203be8be756400f2f45c29608691945140bce971720ad2e72fadfb7396331325",
+  "htmlSha256": "702783d650b6ff5e36b41bf84303c1b372e6500b2c8b8dc5240568e47b30506c",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1516,7 +1516,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را آماده کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "a6657fca2cb6ba791adc6f6b1e6f21f390a2a00c8abc75a23bfc6841dd6f6a39",
+  "htmlSha256": "2153a911681fb55f2105da61c64723aa3a72555b6f89da5aff6a021cb9a95528",
   "subject": "سفارش شما آماده است",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1666,7 +1666,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.",
     "smallPrint": [],
   },
-  "htmlSha256": "82ffcbc685e5b3eb0fc08aa3bd4c7ac30b397a9e9074b1afc682517c8d8bf6a0",
+  "htmlSha256": "8f5f057f953288d50a80f6983a9cce5fe124cebc15c5217b06a7d2d8e36b19ed",
   "subject": "سفارش شما آمادهٔ تحویل حضوری است",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1803,7 +1803,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "764db188a406db47f5d6f82f47d9cc4ada985e38b1f980e396733915fd0fb4f3",
+  "htmlSha256": "4b20445def7f08ec4dc63689f34a847672b9895b78d205e0fcd1d740c3a00f9e",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1950,7 +1950,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "c88b170f46594e130de627d6de4c689c293362984485ceade641fdf6cc36c32f",
+  "htmlSha256": "26171a2c62b808ad25f07aeede9fc1d322fff2f29703e86e6b3679e89d30a432",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2075,7 +2075,7 @@ exports[`order-shipped:number in Persian is pinned, right to left and wholly fro
             "value": "Australia Post",
           },
           {
-            "label": "شمارهٔ رهگیری",
+            "label": "شمارهٔ پیگیری",
             "value": "AP1",
           },
         ],
@@ -2087,7 +2087,7 @@ exports[`order-shipped:number in Persian is pinned, right to left and wholly fro
 
 مرجع سفارش: MP-24F7-K9Q2
 شرکت حمل: Australia Post
-شمارهٔ رهگیری: AP1
+شمارهٔ پیگیری: AP1
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1",
@@ -2098,7 +2098,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "6835c219ca6505d1f262468ead8c846f856e5e5cb1b7922898a797b53aa7114d",
+  "htmlSha256": "e1236a5eaec3ec8f145dada39aae917657f56c6c44036a8122e5e6a70ed02794",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2109,7 +2109,7 @@ https://www.mondapac.com.au/account/orders/1",
 
 مرجع سفارش: MP-24F7-K9Q2
 شرکت حمل: Australia Post
-شمارهٔ رهگیری: AP1
+شمارهٔ پیگیری: AP1
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
@@ -2233,7 +2233,7 @@ exports[`order-shipped:number-and-link in Persian is pinned, right to left and w
             "value": "Australia Post",
           },
           {
-            "label": "شمارهٔ رهگیری",
+            "label": "شمارهٔ پیگیری",
             "value": "AP1",
           },
         ],
@@ -2245,7 +2245,7 @@ exports[`order-shipped:number-and-link in Persian is pinned, right to left and w
 
 مرجع سفارش: MP-24F7-K9Q2
 شرکت حمل: Australia Post
-شمارهٔ رهگیری: AP1
+شمارهٔ پیگیری: AP1
 پیگیری مرسوله: https://t.example/x
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
@@ -2257,7 +2257,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "971c691e9db76bca00a0868e11732bed7b36d627d1b50158e194d3d6cadbcd59",
+  "htmlSha256": "8c37b76c3779a5fb1eda114928b37c89811ada93712d14a54aee699e17db6314",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2268,7 +2268,7 @@ https://www.mondapac.com.au/account/orders/1",
 
 مرجع سفارش: MP-24F7-K9Q2
 شرکت حمل: Australia Post
-شمارهٔ رهگیری: AP1
+شمارهٔ پیگیری: AP1
 پیگیری مرسوله: https://t.example/x
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
@@ -2419,7 +2419,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده به‌موقع پاسخ نداد، بنابراین بخش او از سفارش شما لغو شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "21b6419c16e71ff27f1778cff8c7635d7684d7a9c31d1c22a43ab16b83571a72",
+  "htmlSha256": "e92dce43f512f0f52d4622f3497d6c8235be6cd8ec1e4f0861b1e0780cd3e54a",
   "subject": "بخشی از سفارش شما لغو شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2581,7 +2581,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "طبق درخواست شما، آن بخش از سفارشتان لغو شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "6b87dac4b8dca7749f1f774fb73f385ab34d92e2b5e45697d5e371b28e610fd0",
+  "htmlSha256": "fd2fde07a279162cc0d12765e1e1a31494b9ce866521809089abfd104d5b23f3",
   "subject": "بخشی از سفارش خود را لغو کردید",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2733,7 +2733,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "مبلغ بخشی از سفارش شما را بازپرداخت کردیم.",
     "smallPrint": [],
   },
-  "htmlSha256": "42fe95caefa622763aa91287690a37be54ce2c31fe08c536c5ddb51700d6db0f",
+  "htmlSha256": "8ae0efba61aeadee676c078d3019a6b49c35907b4ba93a5a7aca545a8795394a",
   "subject": "بازپرداخت شما",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2895,7 +2895,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "سفارش تحویل حضوری شما به‌موقع از فروشگاه تحویل گرفته نشد، بنابراین آن بخش لغو شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "ca69f32d02d69c0ef3cb5160d16ad2cd278e14ee2498f24fed6eecc8b4805557",
+  "htmlSha256": "e24a931e08bd04ff146dedc58cd72641beaa32a49cfbdcc4521393ad7066ada1",
   "subject": "بخشی از سفارش شما لغو شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -3057,7 +3057,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخش خود از سفارش شما را به‌موقع آماده نکرد، بنابراین آن بخش لغو شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "d5fc14c552f48241a9279c896351528c60a1cb4451f70ed1c57aa27581a5b9b8",
+  "htmlSha256": "788d9bcad8d6763c1359b4e84e42d0ac367ede4538aeb709c0fdb21a7d0b9096",
   "subject": "بخشی از سفارش شما لغو شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -3219,7 +3219,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده نتوانست بخشی از سفارش شما را تأمین کند، بنابراین آن بخش لغو شد.",
     "smallPrint": [],
   },
-  "htmlSha256": "71c30e8261da9d36244237d728bd84b0de3ff2de65ddb08d18015fc3e0293a5e",
+  "htmlSha256": "f320fa108aba9bcf810cc1ce40a6a9528ca6a2a3e7b6cdcdbb4d71c973b0b179",
   "subject": "فروشنده نتوانست بخشی از سفارش شما را بپذیرد",
   "text": "MONDAPAC
 --------------------------------------------
