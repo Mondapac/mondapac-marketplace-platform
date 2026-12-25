@@ -2,8 +2,12 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { isPlatformAdminActor } from '../../../../platform/authz/platform-admin';
+import {
+  isPlatformAdminActor,
+  UseCase,
+  type AccessDeclaration,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLER_ACCESS_APPROVE } from '../../../identity';

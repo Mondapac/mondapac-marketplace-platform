@@ -1035,6 +1035,9 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     it('ends the revision, stores the sealed marks and tells the seller by event, without identity', async () => {
       const reviewer = admin();
       const before = stateOf(sellerId);
+      const spies = (['log', 'warn', 'error'] as const).map((level) =>
+        jest.spyOn(Logger.prototype, level),
+      );
 
       const result = await ask(reviewer);
 
@@ -1074,9 +1077,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         },
       ]);
       // The text is in the sealed row only.
-      const logged = [Logger.prototype.log, Logger.prototype.warn, Logger.prototype.error].map(
-        (level) => (level as unknown as jest.Mock).mock.calls,
-      );
+      const logged = spies.map((spy): unknown => spy.mock.calls);
+      expect(JSON.stringify(logged)).toContain('sellers.review-request-changes');
       expect(JSON.stringify([outbox.events, audit.rows, logged])).not.toContain('Canary');
       expect(JSON.stringify(outbox.events)).not.toContain('business-name');
     });
