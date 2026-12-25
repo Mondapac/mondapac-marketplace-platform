@@ -59,14 +59,16 @@ export {
   type OpenPeriod,
   type OpenSpan,
   type SpecialDay,
+  type StoreBreak,
   type StoreSchedule,
   type StoreState,
   type StoreStatus,
   type WeeklyPeriod,
 } from '../domain/store-schedule';
 export { deliverySpans, isWeekKeptBetween, nextWorkingDayEnd } from '../domain/store-order-times';
-export type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
+export type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
+  MAX_BULK_SELLER_IDS,
   SELLERS_FACADE,
   type AllowedProductTypesOf,
   type BuyerPickupAddress,
@@ -85,6 +87,7 @@ export {
   type SellersUnavailable,
   type SellersValidationFailed,
   type SellingEligibilityMap,
+  type StoreBreaksMap,
   type StoreSchedulesMap,
 } from './sellers.facade';
 export {

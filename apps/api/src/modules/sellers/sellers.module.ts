@@ -202,6 +202,7 @@ import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limit
 import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
+import { StoreBreaks } from './application/use-cases/store-breaks.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
@@ -967,6 +968,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
+    useCaseProvider(StoreBreaks, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
     useCaseProvider(PhoneNotificationsOnSystem, ORDER_ALERTS_READ_PORTS),
@@ -1769,6 +1771,7 @@ const REVIEW_DECISION_PORTS = {
         OperatingZonesSystem,
         StoreSchedules,
         StoreSchedulesSystem,
+        StoreBreaks,
         ApplySignupCultures,
         CultureApprovedMembers,
         SellerApprovedCultures,
@@ -1820,6 +1823,7 @@ const REVIEW_DECISION_PORTS = {
         operatingZonesSystem: OperatingZonesSystem,
         storeSchedules: StoreSchedules,
         storeSchedulesSystem: StoreSchedulesSystem,
+        storeBreaks: StoreBreaks,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
         sellerApprovedCultures: SellerApprovedCultures,
@@ -1871,6 +1875,7 @@ const REVIEW_DECISION_PORTS = {
           operatingZonesSystem,
           storeSchedules,
           storeSchedulesSystem,
+          storeBreaks,
           applySignupCultures,
           cultureApprovedMembers,
           sellerApprovedCultures,

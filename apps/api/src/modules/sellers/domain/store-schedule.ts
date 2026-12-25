@@ -305,6 +305,37 @@ export function storeStateAt(schedule: StoreSchedule, at: Temporal.Instant): Sto
   };
 }
 
+/** A pause or closed days in force, and when they end by themselves. */
+export type StoreBreak =
+  | { readonly kind: 'paused'; readonly until: Temporal.Instant }
+  | {
+      readonly kind: 'closed';
+      /** The last closed local date of the store; `until` is the midnight after it. */
+      readonly lastDate: Temporal.PlainDate;
+      readonly until: Temporal.Instant;
+    };
+
+/**
+ * The break the store is on at `at`, or null: the `paused` and `closed` of {@link storeStateAt}
+ * without its 60-day walk, for a reader of thousands of stores. A closed store outside its opening
+ * hours is not on a break.
+ */
+export function storeBreakAt(schedule: StoreSchedule, at: Temporal.Instant): StoreBreak | null {
+  const { zone, closedDays, shortStatus } = schedule;
+  const holds = (start: Temporal.Instant, end: Temporal.Instant) =>
+    compare(start, at) <= 0 && compare(at, end) < 0;
+  if (closedDays !== null) {
+    const { start, end } = closedBetween(closedDays, zone);
+    // The evening before a planned closing runs to its end.
+    if (holds(start, end) && !isStoreOpenAt(schedule, at)) {
+      return { kind: 'closed', lastDate: closedDays.lastDate, until: end };
+    }
+  }
+  return shortStatus?.kind === 'paused' && holds(shortStatus.startsAt, shortStatus.until)
+    ? { kind: 'paused', until: shortStatus.until }
+    : null;
+}
+
 /**
  * The Market's business hours (days, opening, closing) as a week. Null when they are malformed: no
  * day, or an opening that is not before the closing.

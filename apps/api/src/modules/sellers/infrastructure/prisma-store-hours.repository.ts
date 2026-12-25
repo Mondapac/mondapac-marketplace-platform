@@ -3,6 +3,7 @@ import { Temporal, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   NewStoreStatus,
+  StoredOpenStatus,
   StoredStoreHours,
   StoreHoursStamp,
   StoreHoursRepository,
@@ -37,6 +38,18 @@ interface StatusRow {
   readonly reason: string | null;
   readonly message: string | null;
 }
+
+const STATUS_COLUMNS = {
+  id: true,
+  kind: true,
+  startsAt: true,
+  until: true,
+  extraMinutes: true,
+  firstDate: true,
+  lastDate: true,
+  reason: true,
+  message: true,
+} as const;
 
 /** The open rows by group; the CHECK holds which columns a kind fills, the indexes one of each. */
 function shortOf(rows: readonly StatusRow[]): StoredShortStatus | null {
@@ -153,22 +166,33 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
           },
           orderBy: { localDate: 'asc' },
         },
-        statusPeriods: {
-          where: { endedAt: null },
-          select: {
-            id: true,
-            kind: true,
-            startsAt: true,
-            until: true,
-            extraMinutes: true,
-            firstDate: true,
-            lastDate: true,
-            reason: true,
-            message: true,
-          },
-        },
+        statusPeriods: { where: { endedAt: null }, select: STATUS_COLUMNS },
       },
     });
+  }
+
+  async openStatuses(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoredOpenStatus>> {
+    if (sellerIds.length === 0) return new Map();
+    if (sellerIds.length > MAX_IDS)
+      throw new RangeError('storeHours.openStatuses: at most 100 ids');
+    const rows = await this.prisma.tx(market).sellersStoreStatusPeriod.findMany({
+      where: { marketId: market.marketId, sellerId: { in: [...sellerIds] }, endedAt: null },
+      select: { sellerId: true, ...STATUS_COLUMNS },
+    });
+    const own = new Map<Id<'Seller'>, StatusRow[]>();
+    for (const { sellerId, ...row } of rows) {
+      const id = sellerId as Id<'Seller'>;
+      own.set(id, [...(own.get(id) ?? []), row]);
+    }
+    return new Map(
+      [...own].map(([id, open]) => [
+        id,
+        { shortStatus: shortOf(open), closedDays: closedOf(open) },
+      ]),
+    );
   }
 
   async pausesSince(

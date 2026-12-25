@@ -225,6 +225,7 @@ describe.each([
       operatingZonesSystem: undefined as never,
       storeSchedules: undefined as never,
       storeSchedulesSystem: undefined as never,
+      storeBreaks: undefined as never,
       applySignupCultures: undefined as never,
       cultureApprovedMembers: undefined as never,
       sellerApprovedCultures: undefined as never,
