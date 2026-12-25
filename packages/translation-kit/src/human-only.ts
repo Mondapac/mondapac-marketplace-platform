@@ -20,6 +20,7 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'sell.form.privacy-notice',
   'sell.form.terms-notice',
   'seller-panel.certification.form.declaration.text',
+  'seller-panel.certification.form.requirements.confirm',
   // Certificates.
   'assistant.declared-chip',
   'browse.certified',

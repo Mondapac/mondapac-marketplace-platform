@@ -136,6 +136,21 @@ describe('draftFindings', () => {
     expect(errors('See https://example.com/a', 'https://example.org/a')).toEqual(['link-changed']);
   });
 
+  it.each([
+    ['Open the page', 'صفحه را در x@evil.test باز کنید'],
+    ['Open the page', '请打开/evil页面'],
+    ['See https://example.com', 'https://example.com.evil.test'],
+    ['See https://example.com', 'https://example.com و https://evil.test'],
+    ['See /offers', '/offers-old'],
+  ])('refuses an address that the English does not have: %s, %s', (english, text) => {
+    expect(errors(english, text)).toEqual(['link-changed']);
+  });
+
+  it('refuses letters that show nothing', () => {
+    expect(errors('Open', 'باز\u3164')).toEqual(['invisible']);
+    expect(errors('Open', 'باز\u180e')).toEqual(['invisible']);
+  });
+
   it('refuses invisible signs, and keeps the joiners of Persian and Hindi', () => {
     for (const sign of ['\u200e', '\u200f', '\u061c', '\u200b', '\ufeff', '\u{e0068}']) {
       expect(errors('Hello', `سلام${sign}`)).toEqual(['invisible']);

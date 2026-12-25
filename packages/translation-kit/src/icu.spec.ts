@@ -212,6 +212,24 @@ describe('every form of a plural, against the English', () => {
     ]);
   });
 
+  it('lets a form one that also stands for other numbers follow the English other', () => {
+    const english = '{n, plural, one {Approve {name}?} other {Approve # brands?}}';
+    const of = (one: string) => `{n, plural, =1 {{name}?} one {${one}} other {# ?}}`;
+    for (const language of ['fa', 'ru', 'fil', 'hi']) {
+      const check = (one: string) =>
+        checkTranslation(english, of(one), { language, pluralCategories: ['one', 'other'] });
+      expect(check('# ?')).toEqual([]);
+      expect(check('?')).toEqual([{ code: 'icu.plural-one', detail: 'n' }]);
+    }
+    // In Italian the form one is 1 alone.
+    expect(
+      checkTranslation(english, of('# ?'), {
+        language: 'it',
+        pluralCategories: ['one', 'other'],
+      }),
+    ).toEqual([{ code: 'icu.placeholder-missing', detail: 'name' }]);
+  });
+
   it('holds an added =1 and every other form to the placeholders of the English', () => {
     const english = '{n, plural, one {# {name}} other {# {name}}}';
     const of = (added: string) => `{n, plural, =1 {${added}} one {# {name}} other {# {name}}}`;

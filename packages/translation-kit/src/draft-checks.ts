@@ -124,15 +124,16 @@ function holds(text: string, wanted: string): boolean {
 }
 
 const ADDRESS =
-  /https?:\/\/\w[\w./?#&=%:~+-]*|[\w.+-]+@[\w-]+\.[\w.]+|(?<![\p{L}\p{N}/<])\/[a-z][\w/-]*/gu;
+  /https?:\/\/\w[\w./?#&=%:~+-]*|[\w.+-]+@[\w-]+\.[\w.]+|(?<![A-Za-z0-9/<])\/[a-z][\w/-]*/gu;
 
-/** The addresses of the English; the translation has to hold each of them, whatever sign follows. */
-const addressesOf = (words: string): readonly string[] =>
-  [...words.matchAll(ADDRESS)].map(([found]) => found.replace(/[.,;:?]+$/u, ''));
+/** The addresses of a text without the sign that ends the sentence: both languages hold the same ones. */
+const addressesOf = (words: string): ReadonlySet<string> =>
+  new Set([...words.matchAll(ADDRESS)].map(([found]) => found.replace(/[.,;:?]+$/u, '')));
 
-// Soft hyphens, direction marks, zero-width spaces, the byte order mark and tag characters. The
+// Soft hyphens, direction marks, zero-width spaces, blank letters, the byte order mark and tag characters. The
 // zero-width joiners stay: Persian and Hindi are written with them.
-const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u2060-\u2065\ufeff\u{e0000}-\u{e007f}]/u;
+const INVISIBLE =
+  /[\u00ad\u061c\u115f\u1160\u180e\u3164\uffa0\u200b\u200e\u200f\u2060-\u2065\ufeff\u{e0000}-\u{e007f}]/u;
 
 /** A text with nothing to translate: an address, or only placeholders, digits and signs. */
 export function isCopiedText(english: string): boolean {
@@ -241,7 +242,10 @@ export function draftFindings({ language, english, text, glossary }: DraftText):
   const target = visible(text);
   const errors: DraftErrorCode[] = [];
   if (/(?![0-9])\p{Nd}/u.test(target)) errors.push('digits');
-  if (addressesOf(source).some((address) => !target.includes(address))) errors.push('link-changed');
+  const [wanted, found] = [addressesOf(source), addressesOf(target)];
+  if (wanted.size !== found.size || [...wanted].some((address) => !found.has(address))) {
+    errors.push('link-changed');
+  }
   if (INVISIBLE.test(text)) errors.push('invisible');
 
   const doubts: { code: DraftDoubt; detail?: string }[] = [];

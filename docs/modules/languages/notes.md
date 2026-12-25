@@ -465,7 +465,8 @@ there: the picker and the guest's cookie follow the published list. See
   even when the English has none. Seven Persian rows of `draft-fa-ar.json` broke the rule and were repaired,
   with eleven Arabic rows that lacked a plural form.
 - **Tags and placeholders are compared per plural form**, against the English form of the same name, or `one` or
-  `other` where the English lacks it. Before, tags were counted over the whole message: three panel texts have
+  `other` where the English lacks it, and for the `one` of the four languages above. A tag moved from one
+  branch of a `select` to another is not seen. Before, tags were counted over the whole message: three panel texts have
   a tag in each form, so no language with another number of forms than English (Russian, Arabic, Japanese …)
   could ever save them. A form that drops a placeholder of the English is now refused.
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that

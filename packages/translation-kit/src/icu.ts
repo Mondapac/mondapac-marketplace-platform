@@ -519,16 +519,22 @@ export function checkTranslation(
       problems.push({ code: 'icu.placeholder-type', detail: plural.name });
     }
   }
-  problems.push(...branchProblems(source, shape));
+  problems.push(...branchProblems(source, shape, language));
   return dedupe(problems);
 }
 
 /**
  * The tags and placeholders of every text a reader can see, one plural branch after the other, against
  * the English of the same branch. A branch the English lacks (Russian `few`, an added `=1`) is held to
- * the English `one` or `other`. A branch may leave out its own number, and nothing else.
+ * the English `one` or `other`; so is `one` in a language of {@link ONE_IS_NOT_ONLY_1}, because it is
+ * shown for numbers whose English is `other`. A branch may leave out the number of a plural (its own, or
+ * of one inside it), and nothing else.
  */
-function branchProblems(source: MessageShape, shape: MessageShape): readonly TranslationProblem[] {
+function branchProblems(
+  source: MessageShape,
+  shape: MessageShape,
+  language: string,
+): readonly TranslationProblem[] {
   const numbers = new Set(source.plurals.map(({ name }) => name));
   const shown = (of: MessageShape, name: string, selector: string) => {
     const parts = partsShown(of, name, selector);
@@ -542,7 +548,8 @@ function branchProblems(source: MessageShape, shape: MessageShape): readonly Tra
   const compare = (name: string, selector: string): readonly TranslationProblem[] => {
     const seen = shown(shape, name, selector);
     const hasSame = source.plurals.some((p) => p.name === name && p.branches.has(selector));
-    const results = (hasSame ? [selector] : ['one', 'other']).map((candidate) => {
+    const alone = hasSame && !(selector === 'one' && ONE_IS_NOT_ONLY_1.has(language));
+    const results = (alone ? [selector] : ['one', 'other']).map((candidate) => {
       const wanted = shown(source, name, candidate);
       return [
         ...minus(wanted.placeholders, seen.placeholders).map(
