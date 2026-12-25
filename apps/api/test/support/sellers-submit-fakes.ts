@@ -257,6 +257,13 @@ export class InMemoryFiles implements SellerFileRepository, Snapshottable {
     );
   }
 
+  /** The seller has chosen its business activities, without the version moving. */
+  chooseActivity(market: MarketContext, sellerId: Id<'Seller'>): void {
+    const key = this.key(market, sellerId);
+    const state = this.stored.get(key)!;
+    this.stored.set(key, { ...state, draft: { ...state.draft, activityRequested: true } });
+  }
+
   /** Marks the file as having an approved revision (slice 7 sets the pointer; here the state). */
   approve(market: MarketContext, sellerId: Id<'Seller'>): void {
     const key = this.key(market, sellerId);

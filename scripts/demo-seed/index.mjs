@@ -22,7 +22,8 @@ import {
   adminSignIn,
   findInReviewQueue,
   mailLink,
-  setMainActivity,
+  approvalActivities,
+  chooseMainActivity,
   sleep,
 } from './lib.mjs';
 import { ADMIN, BUYER, HELD, OFFERS, PASSWORD, PRODUCTS, SELLERS, SPECIAL } from './data.mjs';
@@ -253,6 +254,7 @@ async function ensureSeller(admin, seller) {
   });
   await s.ok('PUT', '/sellers/my-file/slug', { slug: seller.slug });
   await s.ok('PUT', '/sellers/my-file/identifier', { identifier: seller.abn });
+  await chooseMainActivity(admin, s, LOCALE);
   const submitted = await s.post('/sellers/my-file/submit', {});
   if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
     throw new Error(
@@ -266,12 +268,15 @@ async function ensureSeller(admin, seller) {
   if (!row) throw new Error(`${seller.key}: not in the awaiting-review list`);
   const review = await admin.ok('GET', `/sellers/admin/${row.sellerId}/review`);
   const revisionId = review.current.id;
-  await setMainActivity(admin, adminSecret, row.sellerId, LOCALE);
+  const activities = await approvalActivities(admin, adminSecret, row.sellerId, revisionId, LOCALE);
   await admin.ok('PUT', `/sellers/admin/${row.sellerId}/review/manual-register-check`, {
     revisionId,
     observedOutcome: 'active',
   });
-  await admin.ok('POST', `/sellers/admin/${row.sellerId}/review/approve`, { revisionId });
+  await admin.ok('POST', `/sellers/admin/${row.sellerId}/review/approve`, {
+    revisionId,
+    ...activities,
+  });
   // The approval reaches identity through an event; wait for the seller's access to follow.
   let again = null;
   await waitFor(

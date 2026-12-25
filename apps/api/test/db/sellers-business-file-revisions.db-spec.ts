@@ -872,6 +872,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         },
         slug: 'al-noor' as ShopSlug,
         identifier: identifierOf(4),
+        activityRequested: true,
       };
       const snapshot = evaluateSubmission(draft, fixture.requirements, true);
       if (!snapshot.ok) throw new Error('not submittable');

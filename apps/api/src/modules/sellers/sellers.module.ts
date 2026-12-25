@@ -637,6 +637,7 @@ const REVIEW_DECISION_PORTS = {
   registerPolicy: true,
   reviewChecks: true,
   businessActivities: true,
+  activityRequests: true,
   activityChecklists: true,
   areas: true,
   serviceAreaLock: true,
@@ -645,6 +646,7 @@ const REVIEW_DECISION_PORTS = {
   claims: true,
   flags: true,
   slugs: true,
+  audit: true,
   ids: true,
   clock: true,
 } as const;
@@ -979,6 +981,7 @@ const REVIEW_DECISION_PORTS = {
       files: true,
       activityRequests: true,
       activityDirectory: true,
+      policy: true,
       counters: true,
       counterKeys: true,
       clock: true,
@@ -1167,6 +1170,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       reviewChecks: true,
       businessActivities: true,
+      activityRequests: true,
       activityChecklists: true,
     }),
     useCaseProvider(ReviewRecordManualCheck, {

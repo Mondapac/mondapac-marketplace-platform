@@ -554,6 +554,8 @@ delivery rules, activity icons).
   checks the seller's activities did not change meanwhile. Ticks are `sellers.review_checks`
   rows with code `checklist-<itemId>` (who and when; the text at the time is in the activity's
   revisions). `GET sellers/admin/:sellerId/review/checklist?revisionId=` shows the page.
+  From seller sign-up PR 0.2 the checklist of a seller that carries no activities is that of the ones
+  it asked for (`source: requested`), and the approval may assign them (`requestedActivities`).
   Catalog unavailable refuses the approval (fail closed). An activity without items needs no
   tick, so existing activities (all `[]`) change nothing.
   Known limits (PR 1979 review): the checklists are read before unit 1, and unit 1 re-checks only

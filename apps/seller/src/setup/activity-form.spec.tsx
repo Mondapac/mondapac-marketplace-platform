@@ -27,7 +27,7 @@ const file = {
   submission: null,
   latestWithdrawal: null,
   draftComplete: false,
-  missing: ['storeName'],
+  missing: ['storeName', 'activity'],
   general: { storeName: null, businessName: null, phone: null, contactEmail: null },
   address: null,
   registeredAddress: null,
@@ -49,7 +49,6 @@ const choices: ActivityChoice[] = [
 const form = (initialMain: string | null = null, initialExtras: string[] = []) =>
   wrap(
     <ActivityForm
-      file={file}
       csrfToken="csrf"
       choices={choices}
       locale="en-AU"
@@ -95,11 +94,14 @@ describe('ActivityForm', () => {
     expect(call.mock.calls[0]?.[2]).toEqual({ mainActivityId: 'a1', extraActivityIds: ['a2'] });
   });
 
-  it('continues without a request when nothing was chosen', () => {
+  it('asks for the main activity when nothing was chosen, on its field, and stays', async () => {
     render(form());
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(screen.getByText('Choose your main business activity.')).toBeTruthy();
+    const main = screen.getByRole('combobox', { name: /Main business activity/ });
+    await waitFor(() => expect(document.activeElement).toBe(main));
     expect(call).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/account-setup/address');
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('tells a no longer available choice on the main field and keeps the page', async () => {
@@ -119,11 +121,10 @@ describe('ActivityForm', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('says so when the Market has no activity yet, and still lets the seller continue', () => {
+  it('says so when the Market has no activity yet, and lets the seller go on with the other steps', () => {
     render(
       wrap(
         <ActivityForm
-          file={file}
           csrfToken="csrf"
           choices={[]}
           locale="en-AU"
@@ -133,15 +134,16 @@ describe('ActivityForm', () => {
         />,
       ),
     );
-    expect(screen.getByText(/No business activities are available yet/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save and continue' })).toBeTruthy();
+    expect(screen.getByText(/you need one to submit your application/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(call).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/account-setup/address');
   });
 
   it('shows an empty state, not a failed search, when the only activity is the main one (BUG-037)', () => {
     render(
       wrap(
         <ActivityForm
-          file={file}
           csrfToken="csrf"
           choices={[choices[1]!]}
           locale="en-AU"
@@ -171,7 +173,7 @@ describe('SetupHub activity row', () => {
     const { rerender } = render(wrap(<SetupHub file={file} csrfToken="csrf" />));
     expect(screen.getByText('What you sell')).toBeTruthy();
     expect(screen.getByText('Tell us what your business sells.')).toBeTruthy();
-    rerender(wrap(<SetupHub file={file} csrfToken="csrf" activityChosen />));
+    rerender(wrap(<SetupHub file={{ ...file, missing: ['storeName'] }} csrfToken="csrf" />));
     expect(screen.queryByText('Tell us what your business sells.')).toBeNull();
   });
 });
