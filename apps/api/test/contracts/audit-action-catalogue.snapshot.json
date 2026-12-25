@@ -5559,6 +5559,19 @@
     }
   },
   {
+    "action": "sellers.register.relookup-requested",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "state": "enumOf(not-performed|active|negative|unavailable|stale)"
+    },
+    "after": {
+      "answer": "enumOf(active|not-found|cancelled|unavailable)",
+      "state": "enumOf(not-performed|active|negative|unavailable|stale)"
+    }
+  },
+  {
     "action": "sellers.store-image.changed",
     "targetType": "sellers.seller",
     "targetId": "id",

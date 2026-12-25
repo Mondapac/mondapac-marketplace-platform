@@ -44,6 +44,7 @@ import type { RateCounter } from '../../src/modules/sellers/application/ports/ra
 import { BUSINESS_REGISTER_LOOKUPS } from '../../src/modules/sellers/application/ports/business-register-lookup';
 import { REGISTER_LOOKUP_POLICY } from '../../src/modules/sellers/application/ports/register-lookup-policy';
 import { ReviewRegisterCheckRead } from '../../src/modules/sellers/application/use-cases/review-register-check-read.use-case';
+import { ReviewRegisterRelookup } from '../../src/modules/sellers/application/use-cases/review-register-relookup.use-case';
 import { identifierIndexKeyOf } from '../../src/modules/sellers/domain/business-identifier';
 import { abnScheme } from '../../src/modules/sellers/infrastructure/identifier-schemes/abn';
 import { zzCorpNoScheme } from '../../src/modules/sellers/infrastructure/identifier-schemes/zz-corp-no';
@@ -2606,6 +2607,49 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             blocksSubmit: true,
             blocksApproval: true,
           });
+        });
+
+        it('lets a reviewer clear the negative by asking again, in one unit with its audit row', async () => {
+          registerPolicy.set(code, SETTINGS);
+          const { sellerId, context } = await draftSeller();
+          const [number] = active(1);
+          const lookup = jest
+            .spyOn(fakeRegister, 'lookup')
+            .mockResolvedValueOnce({ outcome: 'not-found' });
+          expect((await save(context, number)).ok).toBe(true);
+          lookup.mockRestore();
+          const reviewer = adminContext(code);
+
+          const asked = await app.get(ReviewRegisterRelookup).execute(reviewer, { sellerId });
+
+          expect(asked).toEqual({ ok: true, value: { answer: 'active', state: 'active' } });
+          const reviewerId =
+            reviewer.actor.kind === 'authenticated' ? reviewer.actor.accountId : null;
+          expect(await checkRows(sellerId)).toEqual([
+            expect.objectContaining({
+              outcome: 'active',
+              definite_negative_at: null,
+              checked_by_kind: 'reviewer',
+              checked_by_account_id: reviewerId,
+            }),
+          ]);
+          expect(await counterRows('lookup.admin')).toBeGreaterThan(0);
+          const audited = await sql.query(
+            `SELECT before, after, actor_id FROM platform.audit_log
+              WHERE action = 'sellers.register.relookup-requested' AND target_id = $1`,
+            [sellerId],
+          );
+          expect(audited.rows).toEqual([
+            {
+              before: { state: 'negative' },
+              after: { answer: 'active', state: 'active' },
+              actor_id: reviewerId,
+            },
+          ]);
+          // A reviewer of another Market does not find this seller (AC 1).
+          expect(
+            await app.get(ReviewRegisterRelookup).execute(adminContext(other), { sellerId }),
+          ).toEqual({ ok: false, error: { code: 'file.not-found' } });
         });
 
         it('refuses the third new number of an account with lookup.limit and writes nothing for it', async () => {
