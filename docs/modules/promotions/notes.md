@@ -571,7 +571,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   list, `CODE_REFUSAL_REASONS`. `not-usable` is the one answer for a code that does not exist, a group's code for
   somebody outside it, another person's code, any refused single-use code, and one that is paused, waiting for
   review, not started, in test mode or on platform money that is not allowed yet: it never says which. `ended`,
-  `own-limit-reached`, `minimum-spend` (with what is still to add) and `no-saving` are given only for a public code or
+  `own-limit-reached`, `minimum-spend` (with what is still to add), `no-saving` and `delivery-not-chosen` (a coupon for a
+  delivery, priced without a delivery charge) are given only for a public code or
   one the customer is entitled to. A new reason must keep that rule (`application/code-answer.ts`).
 - **Discounts by name**: `quote` also answers `discounts`, the buyer's view of what was taken off (`code`,
   `first-order`, `offer` with its seller, `delivery`), without promotion ids or who funds them.
@@ -928,7 +929,7 @@ own. The panel pages came with 1.4.
   use rows and the dates, never stored. A failed payment and a whole refusal by the seller give the use
   back through the release every code has, once, and with the same end. A buyer's return does not.
 - **What the owner is told** (Hassan, review of 0.1). The owner gets the real reason (`minimum-spend`,
-  `ended`, `own-limit-reached`, `no-saving`), never `not-usable`, so the attempt limit does not count the
+  `ended`, `own-limit-reached`, `no-saving`, `delivery-not-chosen`), never `not-usable`, so the attempt limit does not count the
   try. Everybody else gets `not-usable`, the same as for an unknown text, and it counts.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,

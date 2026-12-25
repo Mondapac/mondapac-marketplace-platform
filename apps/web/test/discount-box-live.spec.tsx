@@ -361,7 +361,7 @@ describe("the buyer's coupons in the cart", () => {
     await main().findByRole('heading', { name: 'Your coupons' });
     const [row] = list().getAllByRole('listitem');
     expect(row!.querySelector('b')!.textContent).toBe('Free delivery from one store');
-    expect(row!.textContent).toContain('It works when you choose delivery at checkout.');
+    expect(row!.textContent).toContain('Use it at checkout, on an order with a delivery fee.');
   });
 
   it('lists what each saves in the order of the server, and why one cannot be used', async () => {

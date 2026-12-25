@@ -102,7 +102,20 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
       const own = real.settings(of);
       if (own === null) return null;
       const { gstRulingConfirmed, most } = rules;
-      return { ...own, rules: { ...own.rules, gstRulingConfirmed }, pointsRewardMaxMinor: most };
+      return {
+        ...own,
+        rules: { ...own.rules, gstRulingConfirmed },
+        pointsRewardMaxMinor: most,
+        firstOrderDefaults: {
+          enabled: true,
+          kind: 'FIXED',
+          percentBps: null,
+          amountMinor: 800n,
+          capMinor: null,
+          minSpendMinor: 3000n,
+          monthlyBudgetMinor: 100_000n,
+        },
+      };
     },
   };
 
@@ -365,6 +378,11 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
       chosen: { reason: 'delivery-not-chosen', remaining: null },
       listed: { usable: false, reason: 'delivery-not-chosen', remaining: null },
     });
+    // The first-order discount gives way to the coupon, so it does not count against the minimum.
+    const first = cart(await made({ gift: { ...DELIVERY, minSpendMinor: 4000n } }));
+    const waiting = await priced({ ...first, shipping: [], isFirstOrder: true });
+    expect(waiting.applied.map((one) => one.promotionId)).toEqual(['first-order']);
+    expect(waiting.codeRefusal).toMatchObject({ reason: 'delivery-not-chosen' });
     expect(await ask(5000n, id(0x82))).toEqual({
       chosen: { reason: 'minimum-spend', remaining: 600n },
       listed: { usable: false, reason: 'minimum-spend', remaining: money(600n, currency) },
