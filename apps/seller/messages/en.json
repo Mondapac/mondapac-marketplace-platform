@@ -6583,8 +6583,8 @@
         "who": "Who",
         "dates": "Dates",
         "no-end": "no end date",
-        "pending": "This discount is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this discount. Only MondaPac can resume it.",
+        "pending": "This discount is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this discount. Only Mondapac can resume it.",
         "edit": "Edit…",
         "pause": "Pause…",
         "resume": "Resume…"
@@ -6609,10 +6609,10 @@
         "percent": "Cashback",
         "cap": "Most per order",
         "since": "Since",
-        "terms": "Credit is added after delivery from that store's order amount and can be spent at any MondaPac store. It is paid from your payout.",
+        "terms": "Credit is added after delivery from that store's order amount and can be spent at any Mondapac store. It is paid from your payout.",
         "wallet-off": "Cashback needs the customer wallet, which is off in your Market.",
-        "pending": "This cashback is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this cashback. Only MondaPac can resume it.",
+        "pending": "This cashback is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this cashback. Only Mondapac can resume it.",
         "form": {
           "title-create": "Create exclusive cashback",
           "title-edit": "Edit exclusive cashback",
@@ -7282,7 +7282,8 @@
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
-          "You choose the discount and the cashback; the lower commission is applied automatically."
+          "You choose the discount and the cashback; the lower commission is applied automatically.",
+          "A team member sees the discount and the cashback with access to promotions, and the commission with access to earnings."
         ],
         "related": []
       },

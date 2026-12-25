@@ -29,7 +29,7 @@ import {
   type DisputeMoneyState,
   type SellerOrderDecision,
 } from '../domain/dispute';
-import { SellerOrderDisputed } from '../domain/events';
+import { SellerOrderDisputed, SellerOrderDisputeDecided } from '../domain/events';
 import {
   sellerDisputeDeadline,
   sellerDisputeReasonOf,
@@ -701,6 +701,14 @@ export async function decideDispute(
         },
       ]);
     }
+    await deps.outbox.append(context, [
+      SellerOrderDisputeDecided.record({
+        aggregateId: decision.id,
+        aggregateVersion: 1,
+        occurredAt: now,
+        payload: { decisionId: decision.id, disputeId, orderId: c.orderId, sellerOrderId },
+      }),
+    ]);
     await deps.audit.record(
       context,
       DisputeDecided.entry(decision.id, {

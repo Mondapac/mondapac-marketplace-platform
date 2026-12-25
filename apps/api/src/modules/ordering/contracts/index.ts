@@ -14,6 +14,7 @@ export {
   ORDERING_SELLER_ORDER_VIEW,
 } from './permissions';
 export {
+  LedgerMarked,
   ORDERING_EVENTS,
   OrderCancelled,
   OrderPaid,
