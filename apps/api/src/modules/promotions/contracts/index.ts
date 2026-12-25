@@ -49,6 +49,7 @@ export {
   type CartQuote,
   type CodeRefusal,
   type CodeRefusalReason,
+  type CouponOffer,
   type PromotionsFacade,
   type FreeDeliveryTerms,
   type OfferAudience,

@@ -914,6 +914,31 @@ site page yet.
   with the account and nobody else can take it.
 - **Deploy and rollback.** An API node without this version does not know that a code is tied, so until all
   nodes run it a tied code still works for whoever types it. `down.sql` refuses while a code is tied.
+## Choosing a coupon in the cart and at checkout (marketing phase 1, PR 1.3, 2026-12-25)
+
+- **What the buyer sees.** "Your coupons" above the discount code box, in the cart and at checkout: what
+  each coupon saves on this cart, the biggest saving first, with Use. A coupon that cannot be used now
+  says why in one line and has no button. Nothing is chosen for the buyer. A coupon takes the place of a
+  typed code and the other way round: one of either per order.
+- **Where the savings come from.** The facade method `couponOffers`, use case
+  `promotions.list-coupon-offers` (own resources, customers only, never a controller or an AI tool). It
+  reads the cart once and prices it once per coupon with the same `priceCart` as the quote and the
+  redemption. The saving is what more comes off than with no code. At most 50 coupons, those that end
+  first; used, cancelled, ended, paused and test coupons are left out.
+- **Added codes too.** The codes a customer added to their account (PR 1.2, part 2) are in the same list:
+  a public one with its text, a generated one by its reference (`SAVED-<id>`).
+- **Where the page gets them.** Every `POST orders/summary` answers `coupons` (`null` when they could not
+  be read: the summary still answers). The site asks no summary per coupon: summaries have a limit per
+  buyer and ask the couriers too. Pay is unchanged and checks the coupon again.
+- **Its name.** The page names a coupon by what it gives ("A$5.00 off") and never shows its reference
+  (`COUPON-<id>`, `SAVED-<id>`): not in the chip, the total lines, the refusal at Pay or the confirmation.
+- **Known limits.** A coupon with a platform share is priced with the commission the order
+  had with the code sent beside it, so a cap by commission can differ a little; the summary asked with the coupon is what counts. A cart
+  below a seller's minimum order gets no summary, so no coupons either
+  (FE-20261130-cart-discount-below-minimum-and-line-discounts).
+- **While `gstRulingConfirmed` is false** what the platform pays for is for tests only, so buyers see no
+  coupon of it; a code paid by a seller can show.
+- **Deploy.** The API before the site. An older API sends no `coupons` and the site then shows no list.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 

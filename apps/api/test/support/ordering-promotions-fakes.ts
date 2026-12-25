@@ -8,6 +8,7 @@ import type {
   BuyerDiscount,
   CartQuote,
   CodeRefusal,
+  CouponOffer,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteLine,
@@ -76,6 +77,20 @@ export class FakePromotions implements PromotionsFacade {
     this.quotes.push({ context, request });
     if (this.quoteFailure !== null) return Promise.resolve(err(this.quoteFailure));
     return Promise.resolve(ok(this.calculate(request)));
+  }
+
+  /** The coupons the fake's customer has; `null`: they cannot be read. */
+  coupons: readonly CouponOffer[] | null = [];
+  readonly couponAsks: QuoteRequest[] = [];
+
+  couponOffers(
+    _context: CallContext,
+    request: QuoteRequest,
+  ): Promise<Result<readonly CouponOffer[], PromotionsFacadeFailure>> {
+    this.couponAsks.push(request);
+    return Promise.resolve(
+      this.coupons === null ? err({ code: 'promotions.unavailable' as const }) : ok(this.coupons),
+    );
   }
 
   redeem(

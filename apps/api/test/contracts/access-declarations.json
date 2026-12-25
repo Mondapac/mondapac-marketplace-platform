@@ -1119,6 +1119,11 @@
   { "name": "promotions.forget-coupon-owner", "rule": "system" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
   {
+    "name": "promotions.list-coupon-offers",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "promotions.list-my-coupons",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

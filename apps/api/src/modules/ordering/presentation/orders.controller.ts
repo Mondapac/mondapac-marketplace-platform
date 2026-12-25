@@ -51,7 +51,7 @@ import { ViewOrderDocument } from '../application/use-cases/view-order-document.
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
-import { closedBody, codeAnswerBody, moneyBody, refusal } from './http-answers';
+import { closedBody, codeAnswerBody, couponOfferBody, moneyBody, refusal } from './http-answers';
 import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
@@ -267,6 +267,7 @@ export class OrdersController {
       })),
       code: answer === null ? null : codeAnswerBody(answer),
       discountCodes: result.value.discountCodes,
+      coupons: result.value.coupons?.map(couponOfferBody) ?? null,
     };
   }
 

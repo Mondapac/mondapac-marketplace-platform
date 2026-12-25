@@ -23,6 +23,7 @@ import { CreateOwnPromotion } from '../../src/modules/promotions/application/use
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { CancelCoupon } from '../../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
 import { ForgetCouponOwner } from '../../src/modules/promotions/application/use-cases/forget-coupon-owner.use-case';
+import { ListCouponOffers } from '../../src/modules/promotions/application/use-cases/list-coupon-offers.use-case';
 import { GrantCoupon } from '../../src/modules/promotions/application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from '../../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
 import { ViewBatchCodeSummary } from '../../src/modules/promotions/application/use-cases/view-batch-code-summary.use-case';
@@ -512,6 +513,42 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(await usesOf(mine.hash)).toEqual({ uses: 0, orders: { [winner]: 'RELEASED' } });
     expect(await couponState(account, mine.id)).toBe('ready');
     expect(await usage(mine.promotionId)).toEqual({ uses_count: 0, spent: '0' });
+  });
+
+  it('offers a cart the coupons of its owner with what each saves; a test coupon is not offered', async () => {
+    const account = ids.next<'Account'>();
+    const owned = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'customer',
+        accountId: account,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'redeem-db-customer-1',
+    );
+    const mine = await coupon(await couponPromotion(), account);
+    const held = await coupon(await couponPromotion(), account);
+    await coupon(await couponPromotion(), ids.next<'Account'>());
+    const cart = { ...cartWith(held.code), testMode: !rules.gstRulingConfirmed };
+    expect((await (await pricedOrder(cart, account)).redeem()).ok).toBe(true);
+
+    const offers = await make(ListCouponOffers).execute(owned, {
+      ...cart,
+      code: null,
+      customerAccountId: account,
+      testMode: false,
+    });
+    if (!offers.ok) throw new Error(`offers failed: ${JSON.stringify(offers.error)}`);
+    // Platform money waits for the tax ruling: until then its coupons are test coupons.
+    expect(offers.value.map(({ use, outcome }) => [use, outcome])).toEqual(
+      rules.gstRulingConfirmed
+        ? [
+            [mine.code, { usable: true, saving: money(500n, currency) }],
+            [held.code, { usable: false, reason: 'held', remaining: null }],
+          ]
+        : [],
+    );
   });
 
   it('keeps a personal coupon to its owner, in the quote and under the lock of its code', async () => {

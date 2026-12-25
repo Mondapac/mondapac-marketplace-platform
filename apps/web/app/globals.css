@@ -7370,6 +7370,71 @@ a.strig {
 .svd .cqp {
   flex-wrap: wrap;
 }
+/* The buyer's coupons above the code box: one row each, the reason in place of Use when it cannot. */
+.dbox {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cph:focus {
+  outline: none;
+}
+.cph:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.cph {
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+}
+.cpl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cpl li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+}
+.cpl li > div,
+.cpl li > div > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cpl .btn {
+  flex: none;
+  min-height: 44px;
+}
+.cpl .off {
+  background: var(--sf-mist-soft);
+}
+.cpl .off b {
+  color: var(--sf-slate);
+}
+.cps,
+.cpw {
+  font-size: calc(13px * var(--fs));
+  font-weight: 600;
+}
+.cps {
+  color: var(--sf-teal);
+}
+.cpl small {
+  color: var(--sf-slate);
+}
+.cpt {
+  justify-self: start;
+  font-size: calc(13px * var(--fs));
+}
 .dcl {
   gap: 6px;
   justify-self: start;
@@ -7418,6 +7483,11 @@ a.strig {
   min-width: 0;
   font-weight: 600;
   font-size: calc(13px * var(--fs));
+}
+/* Not a refusal: said quietly. */
+.dcq {
+  color: var(--sf-slate);
+  font-weight: 400;
 }
 .dcw:empty {
   display: none;
