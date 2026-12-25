@@ -51,6 +51,13 @@ async function apology(page) {
   await page.getByLabel('Amount (AUD)').fill('25');
   await page.getByLabel(/^What went wrong/).selectOption({ label: 'Late delivery' });
 }
+async function gift(page) {
+  await open('Give to a customer')(page);
+  await pick(page, /^Customer/, /Amina/);
+  await pick(page, /^Promotion/, /Sorry/);
+  await page.getByLabel(/^A smaller amount/).fill('12');
+  await page.getByLabel(/^Number of orders/).fill('2');
+}
 async function errors(page) {
   await open('Give to a customer')(page);
   await page.getByRole('combobox', { name: /^Promotion/ }).waitFor();
@@ -75,6 +82,7 @@ const views = [
   ['list-ruling', 'ruling', 'We are waiting for a tax ruling', nothing, true],
   ['new', 'list', 'Winter soup week', open('New coupons'), false],
   ['give-gift-errors', 'ruling', 'Winter soup week', errors, false],
+  ['give-gift', 'list', 'Winter soup week', gift, false],
   ['give-apology', 'list', 'Winter soup week', apology, false],
   [
     'cancel',
@@ -88,14 +96,22 @@ const views = [
     'approve',
     'list',
     'Winter soup week',
-    (page) => page.getByRole('button', { name: /^Approve/ }).click(),
+    (page) =>
+      page
+        .getByRole('button', { name: /^Approve/ })
+        .first()
+        .click(),
     false,
   ],
   [
     'decline',
     'list',
     'Winter soup week',
-    (page) => page.getByRole('button', { name: /^Decline/ }).click(),
+    (page) =>
+      page
+        .getByRole('button', { name: /^Decline/ })
+        .first()
+        .click(),
     false,
   ],
   ['customer-card', 'customer', 'Welcome back', nothing, true],

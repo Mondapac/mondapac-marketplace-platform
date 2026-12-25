@@ -257,6 +257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   providers: [
     PersistenceModule.auditWriterFor('languages'),
     PersistenceModule.outboxWriterFor('languages'),
+    PersistenceModule.rawReadFor('languages'),
     registerAuditActions('languages', LANGUAGES_AUDIT_ACTIONS),
     registerLists('languages', LANGUAGES_LISTS),
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },

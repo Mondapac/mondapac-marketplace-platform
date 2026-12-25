@@ -476,7 +476,7 @@ describe('seller dashboard', () => {
     );
     const card = within(screen.getByRole('region', { name: 'Stock watch' }));
     expect(card.getByRole('link', { name: /Lamb mince/ }).closest('li')?.textContent).toContain(
-      '1.200 left',
+      '1,200 left',
     );
   });
 

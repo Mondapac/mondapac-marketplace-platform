@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { MemoryCustomerPushDevices } from '../../../../test/support/customer-push-fakes';
 import { FakeBrowser } from '../../../../test/support/fake-push-service';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
@@ -17,13 +18,9 @@ import {
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import {
-  CUSTOMER_PUSH_DEVICES_PER_ACCOUNT,
-  type CustomerPushDevice,
-} from '../domain/customer-push';
+import { CUSTOMER_PUSH_DEVICES_PER_ACCOUNT } from '../domain/customer-push';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { CustomerPushDependencies } from './customer-push-flow';
-import type { CustomerPushDeviceRepository } from './ports/customer-push-devices';
 import { ConfirmCustomerPushDevice } from './use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from './use-cases/list-own-customer-push-devices.use-case';
 import { StopOwnCustomerPush } from './use-cases/stop-own-customer-push.use-case';
@@ -45,62 +42,10 @@ const id = <T extends string>(n: number): Id<T> => {
 const ALICE = id<'Account'>(0xa1);
 const BOB = id<'Account'>(0xb2);
 
-class MemoryDevices implements CustomerPushDeviceRepository {
-  rows: { market: string; hash: string; device: CustomerPushDevice }[] = [];
-  private of(market: MarketContext) {
-    return this.rows.filter((row) => row.market === market.marketId);
-  }
-  private drop(gone: (row: (typeof this.rows)[0]) => boolean) {
-    const before = this.rows.length;
-    this.rows = this.rows.filter((row) => !gone(row));
-    return before - this.rows.length;
-  }
-  ofAccount(market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
-    const devices = this.of(market).map((row) => row.device);
-    return Promise.resolve(
-      devices
-        .filter((one) => one.accountId === accountId)
-        .filter((one) => Temporal.Instant.compare(one.renewedAt, since) >= 0)
-        .reverse(),
-    );
-  }
-  findByEndpoint(market: MarketContext, hash: Uint8Array) {
-    const row = this.of(market).find((one) => one.hash === Buffer.from(hash).toString('hex'));
-    return Promise.resolve(row?.device ?? null);
-  }
-  add(market: MarketContext, device: CustomerPushDevice, hash: Uint8Array) {
-    this.rows.push({ market: market.marketId, hash: Buffer.from(hash).toString('hex'), device });
-    return Promise.resolve();
-  }
-  renew(market: MarketContext, device: CustomerPushDevice) {
-    this.rows = this.rows.map((row) =>
-      row.market === market.marketId && row.device.id === device.id ? { ...row, device } : row,
-    );
-    return Promise.resolve();
-  }
-  remove(market: MarketContext, accountId: Id<'Account'>, deviceId: Id<'CustomerPushDevice'>) {
-    const gone = this.drop(
-      ({ market: on, device }) =>
-        on === market.marketId && device.id === deviceId && device.accountId === accountId,
-    );
-    return Promise.resolve(gone > 0);
-  }
-  removeAll(market: MarketContext, accountId: Id<'Account'>) {
-    const own = ({ market: on, device }: (typeof this.rows)[0]) =>
-      on === market.marketId && device.accountId === accountId;
-    return Promise.resolve(this.drop(own));
-  }
-  purge(market: MarketContext, before: Temporal.Instant) {
-    const old = ({ market: on, device }: (typeof this.rows)[0]) =>
-      on === market.marketId && Temporal.Instant.compare(device.renewedAt, before) < 0;
-    return Promise.resolve(this.drop(old));
-  }
-}
-
 describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  let devices: MemoryDevices;
+  let devices: MemoryCustomerPushDevices;
   let clock: FixedClock;
   let units: FakeUnitOfWork;
   let deps: CustomerPushDependencies;
@@ -144,7 +89,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
   };
 
   beforeEach(() => {
-    devices = new MemoryDevices();
+    devices = new MemoryCustomerPushDevices();
     clock = new FixedClock(T0);
     units = new FakeUnitOfWork();
     enabled = true;

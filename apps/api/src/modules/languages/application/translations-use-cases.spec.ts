@@ -216,6 +216,25 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     });
   });
 
+  it('refuses a save judged against English that a sync has moved since', async () => {
+    const find = store.find.bind(store);
+    // Between the read of the key and the write, a newer release changes its English.
+    store.find = async (...args) => {
+      store.find = find;
+      manifest = manifestOf(101, { ...SITE, header: { ...SITE.header, search: 'Search all' } });
+      ok(await sync());
+      return find(...args);
+    };
+    const saved = await save({
+      language: 'fa',
+      key: 'header.search',
+      text: 'جستجو',
+      expectedVersion: 0,
+    });
+    expect(failure(saved)).toEqual({ code: 'translations.conflict' });
+    expect(await store.find(market, 'fa', 'header.search')).toBeNull();
+  });
+
   describe('page texts (storefront information pages)', () => {
     const syncPage = (prefix: unknown, texts: unknown, context = system()) =>
       new SyncPageTexts(gate, deps).execute(context, { prefix, texts });
@@ -436,6 +455,19 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
         problems: [{ code: 'claim.new-claim' }],
       });
       expect(await store.find(market, 'fa', 'header.search')).toBeNull();
+    });
+
+    it('knows the ordinary words of the language, and its claims', async () => {
+      addLanguage('ms');
+      const saveMalay = (text: string) =>
+        save({ language: 'ms', key: 'header.search', text, expectedVersion: 0 });
+      expect(failure(await saveMalay('Produk disahkan'))).toMatchObject({
+        problems: [{ code: 'claim.new-claim' }],
+      });
+      expect(ok(await saveMalay('Pesanan disahkan')).row).toMatchObject({
+        status: 'reviewed',
+        sensitive: false,
+      });
     });
 
     it('refuses what the ICU checks refuse, naming the problem and never the text', async () => {

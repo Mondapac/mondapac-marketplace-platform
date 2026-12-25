@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-session-ended-leftovers",
+  "area": "users",
+  "title": "What stays in the browser when a buyer's session ends",
+  "desc": "When a page finds that the session ended (a password changed elsewhere), the store forgets the buyer but keeps their cart, saved list and discount code on the screen, unlike Sign out. The store credit read is kept for 30 seconds, so another buyer who logs in on the same computer at once can see the first one's balance. The store credit card still offers Try again after the session ended. Google log-in from an account page comes back to the account home and not to that page.",
+  "src": "Review of the wallet history fix, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "The next change to the buyer's sign-in, or a report from a shared computer",
+  "prio": "متوسط",
+  "status": "موکول"
+}

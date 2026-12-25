@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-web-push-key-rotation",
+  "area": "infra",
+  "title": "Change the Web Push key without losing the devices",
+  "desc": "Every device is subscribed with the server's one VAPID key. A new key makes all of them unreachable until the site or panel is opened again. A rotation needs the old and the new key side by side.",
+  "src": "docs/modules/notifications/customer-push.md (marketing plan PR 5.5)",
+  "date": "2026-12-25",
+  "trig": "before the first planned or forced change of the Web Push key",
+  "prio": "متوسط",
+  "status": "موکول"
+}

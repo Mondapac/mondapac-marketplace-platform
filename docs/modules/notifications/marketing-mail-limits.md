@@ -23,6 +23,9 @@ are not limited.
   footer, from the same read (kept a minute), and its transport refuses a marketing mail without
   it, whoever sends it.
 
+Phone notifications of campaigns (PR 5.5, [customer-push.md](customer-push.md)) keep the same quiet hours
+and take the same slots: a customer gets at most two marketing messages a week, whatever carries them.
+
 The two jobs ask `marketingMailHold` at the start and before they take each stage, so a stage held
 back is not used up (at most the one under way when a hold begins). Their log line names what held the mail (`held`).
 

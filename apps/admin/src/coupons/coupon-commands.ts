@@ -26,6 +26,7 @@ const BY_CODE: Readonly<Record<string, CouponProblem>> = {
   'promotions.own-account': 'own-account',
   'promotions.tax-ruling-pending': 'tax-ruling',
   'promotions.apology-decided': 'decided',
+  'promotions.gift-coupon-decided': 'decided',
   'promotions.approver-is-requester': 'own-request',
   'promotions.unavailable': 'unavailable',
   'access.unavailable': 'unavailable',

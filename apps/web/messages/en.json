@@ -636,6 +636,38 @@
         "none": "Turn off all marketing emails"
       },
       "email-only": "We send email only. Text messages are not used.",
+      "phone": {
+        "title": "Notifications on this device",
+        "offers": "Offers and news",
+        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.",
+        "others": "{count, plural, one {On for # other device.} other {On for # other devices.}}",
+        "all-off": "Turn off on all devices",
+        "done": {
+          "on": "Notifications are on for this device.",
+          "off": "Notifications are off for this device.",
+          "all-off": "Notifications are off on all your devices."
+        },
+        "iphone": {
+          "help": "On an iPhone or iPad, first add the site to your Home Screen.",
+          "share": "Tap Share in your browser.",
+          "add": "Choose Add to Home Screen, then Add.",
+          "open": "Open the site from its new icon, log in, then go to Account > Settings and turn notifications on.",
+          "version": "It needs iOS or iPadOS 16.4 or later."
+        },
+        "reason": {
+          "unsupported": "This browser can't show notifications while the site is closed. Try Chrome, Edge, Firefox or Safari.",
+          "ios-too-old": "Update this iPhone or iPad to iOS 16.4 or later to get notifications.",
+          "not-available": "Notifications aren't available right now. Try again later.",
+          "blocked": "Notifications are blocked for this site. Allow them in the settings of your browser or phone, then come back here."
+        },
+        "problem": {
+          "dismissed": "Your browser asked for permission and got no answer. Try again and choose Allow.",
+          "limit": "You already have {limit} devices with notifications. Turn them off, then try again.",
+          "browser": "This browser couldn't turn notifications on. Try again, or use another browser.",
+          "unavailable": "Notifications weren't turned on. Try again.",
+          "off-failed": "Notifications weren't turned off. Try again."
+        }
+      },
       "emails-load-failed": "We could not load your email choices. Reload the page to try again.",
       "privacy": "Privacy and data",
       "cookies": "Cookie settings",
@@ -989,6 +1021,7 @@
       "failed": "We can’t show your invites right now.",
       "failed-received": "We can’t show the invite you joined with right now.",
       "retry": "Try again",
+      "order-first": "Place your first order to get your own invite link.",
       "off-title": "Invites are not open right now",
       "off-body": "There is nothing to do here for the moment.",
       "give-get": "Give {give}, get {get}",

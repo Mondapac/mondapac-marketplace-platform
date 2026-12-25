@@ -231,6 +231,7 @@ import { ListRegisteredSellers } from './application/use-cases/list-registered-s
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
+import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
@@ -1356,6 +1357,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(CustomerPushSessions, { unitOfWork: true, sessions: true, accounts: true }),
     useCaseProvider(OrderAlertSessions, {
       unitOfWork: true,
       sessions: true,
@@ -2616,6 +2618,7 @@ function useCaseProvider<D, U>(
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         OrderAlertSessions,
+        CustomerPushSessions,
         OwnOwnerEmail,
         OwnAdminEmail,
         RequireStepUp,
@@ -2660,6 +2663,7 @@ function useCaseProvider<D, U>(
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         orderAlertSessions: OrderAlertSessions,
+        customerPushSessions: CustomerPushSessions,
         ownOwnerEmail: OwnOwnerEmail,
         ownAdminEmail: OwnAdminEmail,
         requireStepUp: RequireStepUp,
@@ -2704,6 +2708,7 @@ function useCaseProvider<D, U>(
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           orderAlertSessions,
+          customerPushSessions,
           ownOwnerEmail,
           ownAdminEmail,
           requireStepUp,

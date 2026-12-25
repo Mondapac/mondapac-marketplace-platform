@@ -65,6 +65,7 @@ export {
   type CustomerShortName,
   type CreditSpendCheck,
   type IdentityFacade,
+  type CustomerPushSession,
   type OrderAlertSession,
   type IdentityValidationFailed,
   type SellerMembershipSummary,
