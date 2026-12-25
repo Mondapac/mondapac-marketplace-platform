@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-customer-group-page-tab-counts",
+  "area": "admin",
+  "title": "The tabs of a customer group's page count all customers, not the members",
+  "desc": "On the page of a group with 8 members the tab reads 'All 30', the number of all customers. The counts should be those of the group, as the list under them is.",
+  "src": "Second browser try on the real API, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "With the next change of the customer groups page",
+  "prio": "پایین",
+  "status": "موکول"
+}
