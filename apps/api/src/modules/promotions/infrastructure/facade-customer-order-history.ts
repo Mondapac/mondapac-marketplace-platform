@@ -38,6 +38,21 @@ export class FacadeCustomerOrderHistory implements CustomerOrderHistory {
     if (!read.ok) return { known: false };
     return { known: true, value: read.value.lastOrderAt };
   }
+
+  /** The quote asks as the system actor, or at checkout as the buyer about their own orders. */
+  async lastOrdersWith(
+    ...[context, accountId, sellerIds]: Parameters<CustomerOrderHistory['lastOrdersWith']>
+  ): ReturnType<CustomerOrderHistory['lastOrdersWith']> {
+    let read;
+    if (context.actor.kind === 'system') {
+      read = await this.customers.lastOrdersWithSellers(context, accountId, sellerIds);
+    } else if (asksAboutSelf(context, accountId)) {
+      read = await this.customers.ownLastOrdersWithSellers(context, sellerIds);
+    } else {
+      return { known: false };
+    }
+    return read.ok ? { known: true, value: read.value } : { known: false };
+  }
 }
 
 /**

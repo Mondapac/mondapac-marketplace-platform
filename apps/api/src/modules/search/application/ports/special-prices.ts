@@ -9,10 +9,16 @@ export interface UnitSpecial {
   readonly regularPrice: Money | null;
 }
 
+/** What one sell unit costs now by pricing. */
+export interface PricedNow {
+  readonly price: Money;
+  readonly taxInclusive: boolean;
+}
+
 /**
  * Pricing's effective prices of many (Offer, Variant) keys, read in parts of at most 200 (pricing's
  * batch limit). The answer holds the keys whose price now is a special, keyed `offerId/variantId`;
- * `priced` counts the keys with any price. Any part that fails makes the whole answer null: the
+ * `priced` holds the price now of every key that has one. Any part that fails makes the whole answer null: the
  * caller fails closed (Mohammad, PR 1.5 must 7).
  */
 export interface SpecialPrices {
@@ -21,7 +27,7 @@ export interface SpecialPrices {
     keys: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
   ): Promise<{
     readonly specials: ReadonlyMap<string, UnitSpecial>;
-    readonly priced: ReadonlySet<string>;
+    readonly priced: ReadonlyMap<string, PricedNow>;
   } | null>;
 }
 

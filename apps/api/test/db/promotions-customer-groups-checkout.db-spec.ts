@@ -13,6 +13,10 @@ import type { ReadDeliveryAddress } from '../../src/modules/customers/applicatio
 import type { ReadOwnLastOrder } from '../../src/modules/customers/application/use-cases/read-own-last-order.use-case';
 import { ReadCustomerGroupMembership } from '../../src/modules/customers/application/use-cases/read-customer-group-membership.use-case';
 import { ReadExclusiveSeller } from '../../src/modules/customers/application/use-cases/read-exclusive-seller.use-case';
+import { ReadCustomerSellerLastOrders } from '../../src/modules/customers/application/use-cases/read-customer-seller-last-orders.use-case';
+import { ReadOwnSellerLastOrders } from '../../src/modules/customers/application/use-cases/read-own-seller-last-orders.use-case';
+import type { SellerCustomerDependencies } from '../../src/modules/customers/application/seller-customers-flow';
+import { PrismaSellerCustomerRepository } from '../../src/modules/customers/infrastructure/prisma-seller-customers.repository';
 import { ReadOwnCustomerGroupMembership } from '../../src/modules/customers/application/use-cases/read-own-customer-group-membership.use-case';
 import { ReadOwnExclusiveSeller } from '../../src/modules/customers/application/use-cases/read-own-exclusive-seller.use-case';
 import { PrismaCustomerGroupRepository } from '../../src/modules/customers/infrastructure/prisma-customer-groups.repository';
@@ -48,6 +52,7 @@ import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastruct
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import {
   FacadeCustomerGroupMembership,
+  FacadeCustomerOrderHistory,
   FacadeExclusiveCustomers,
 } from '../../src/modules/promotions/infrastructure/facade-customer-order-history';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
@@ -72,6 +77,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
   FakeCart,
@@ -102,6 +108,7 @@ import {
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
@@ -152,9 +159,9 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   const policy: PromotionsPolicy = {
     settings: (m) => {
       const settings = own.settings(m);
-      return settings === null || !confirmed
-        ? settings
-        : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
+      if (settings === null) return null;
+      const rules = { ...settings.rules, shopCustomerGroups: true };
+      return { ...settings, rules: confirmed ? { ...rules, gstRulingConfirmed: true } : rules };
     },
   };
 
@@ -162,6 +169,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   let directory: PrismaCustomerReadModelRepository;
   let groups: PrismaCustomerGroupRepository;
   let links: PrismaInviteLinkRepository;
+  let shopCustomers: PrismaSellerCustomerRepository;
   let attributions: PrismaSellerAttributionRepository;
   let deps: PromotionsDependencies;
   let activity: FakeSellerActivity;
@@ -186,6 +194,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     directory = new PrismaCustomerReadModelRepository(db.service);
     groups = new PrismaCustomerGroupRepository(db.service);
     links = new PrismaInviteLinkRepository(db.service);
+    shopCustomers = new PrismaSellerCustomerRepository(db.service);
     attributions = new PrismaSellerAttributionRepository(db.service);
     const membership = {
       unitOfWork: db.unitOfWork,
@@ -202,6 +211,11 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       attributions,
       clock,
     } as unknown as InvitationDependencies;
+    const shopOrders = {
+      unitOfWork: db.unitOfWork,
+      readModels: directory,
+      sellerCustomers: shopCustomers,
+    } as unknown as SellerCustomerDependencies;
     // The reads this file does not ask about are absent: a call to one fails its test.
     const absent = undefined as unknown;
     const read = new CustomersReadFacadeImplementation(
@@ -211,6 +225,9 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       new ReadExclusiveSeller(gate, invitations),
       absent as SellerOrderCustomers,
       new ReadOwnCustomerGroupMembership(gate, membership),
+      undefined,
+      new ReadCustomerSellerLastOrders(gate, shopOrders),
+      new ReadOwnSellerLastOrders(gate, shopOrders),
     );
     const checkout = new CustomersCheckoutFacadeImplementation(
       absent as ReadDeliveryAddress,
@@ -235,10 +252,12 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       coupons: new PrismaCouponRepository(db.service),
       savedCodes: new PrismaSavedCodeRepository(db.service),
       groupMembership: new FacadeCustomerGroupMembership(read),
+      orderHistory: new FacadeCustomerOrderHistory(read),
       exclusiveCustomers: new FacadeExclusiveCustomers(read, checkout),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
@@ -346,6 +365,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway: new FakeGateway(),
+      wallet: new FakeOrderWallet(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,
@@ -493,6 +513,84 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     for (const secret of [groupId, promotionId, 'Butchers', 'Wholesale', 'GROUP']) {
       expect(shown).not.toContain(secret);
     }
+  });
+
+  describe("a shop's new and returning customers (marketing plan PR 2.4)", () => {
+    const shopDiscount = async (sellerId: Id<'Seller'>, segment: object) => {
+      activity.since.set(sellerId, T0.subtract({ hours: 24 * 400 }));
+      const made = await make(CreateOwnPromotion).execute(
+        as('seller', ids.next<'Account'>(), sellerId),
+        {
+          type: 'CUSTOMER_GROUP',
+          name: 'From this shop',
+          funding: 'SELLER',
+          startsAt: T0.subtract({ hours: 24 }).toString(),
+          segment,
+          reward: { kind: 'PERCENT', bps: 1000 },
+        },
+      );
+      if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made.error)}`);
+      return made.value.id;
+    };
+    let codes = 0;
+    const ordered = (accountId: Id<'Account'>, sellerId: Id<'Seller'>, daysAgo: number) => {
+      codes += 1;
+      const at = T0.subtract({ hours: 24 * daysAgo });
+      return inUnit(() =>
+        shopCustomers.upsert(
+          market,
+          {
+            sellerId,
+            accountId,
+            orderCount: 1,
+            firstOrderAt: at,
+            lastOrderAt: at,
+            spentMinor: 1_000n,
+            currency,
+            follower: false,
+            followedAt: null,
+            exclusive: false,
+          },
+          `SH7P-${codes.toString().padStart(4, '0')}`,
+          T0,
+        ),
+      );
+    };
+
+    it('gives a first order from the shop its discount once, also to a customer of other shops', async () => {
+      const shop = ids.next<'Seller'>();
+      const promotionId = await shopDiscount(shop, { kind: 'SELLER_NEW' });
+      const accountId = await buyer();
+      await ordered(accountId, ids.next<'Seller'>(), 3);
+      expect(await discountOf(accountId, shop)).toBe(1000n);
+      const checkout = checkoutOf(accountId, shop);
+      const paid = await checkout.pay();
+      if (!paid.ok) throw new Error(`pay failed: ${JSON.stringify(paid.error)}`);
+      expect(checkout.orders.rows.get(paid.value.orderId)!.lines[0]!.discountAmount).toBe(1000n);
+      const held = await inUnit(() => deps.redemptions.forOrder(market, paid.value.orderId));
+      expect(held.map((row) => row.promotionId)).toContain(promotionId);
+      // The order is not in customers' own rows yet: the one use already holds the second one.
+      expect(await discountOf(accountId, shop)).toBe(0n);
+      await ordered(accountId, shop, 0);
+      expect(await discountOf(accountId, shop)).toBe(0n);
+    });
+
+    it('gives a customer who stayed away the discount, and one who never came nothing', async () => {
+      const shop = ids.next<'Seller'>();
+      await shopDiscount(shop, { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 30 });
+      const [away, recent, stranger] = [await buyer(), await buyer(), await buyer()];
+      await ordered(away, shop, 30);
+      await ordered(recent, shop, 29);
+      expect(await discountOf(away, shop)).toBe(1000n);
+      expect(await discountOf(recent, shop)).toBe(0n);
+      expect(await discountOf(stranger, shop)).toBe(0n);
+    });
+
+    it('gives nothing to an account customers does not know yet', async () => {
+      const shop = ids.next<'Seller'>();
+      await shopDiscount(shop, { kind: 'SELLER_NEW' });
+      expect(await discountOf(ids.next<'Account'>(), shop)).toBe(0n);
+    });
   });
 
   describe('codes for one group only (marketing phase 1, PR 1.1)', () => {

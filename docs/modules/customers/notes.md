@@ -891,7 +891,9 @@ card, the storefront's invite banner and the admin list's screens follow in the 
 - **The claim**: the storefront resolves a token anonymously to the store's address only
   (`GET customers/store-invitations/:token`). After sign-up and email verification the signed-in
   customer claims it (`POST customers/me/store-invitation`). New sign-ups only: signed up within
-  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet. Then the
+  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet.
+  Since marketing plan PR 3.2 the buyer's one source is claimed from `marketing` first (ADR-0065,
+  `ACCOUNT_SOURCE_REGISTRY`): a buyer a friend's code brought is not eligible either. Then the
   store is followed for the customer (best effort, after the commit) and
   `customers.seller-attribution-changed.v1` marks the customer `exclusive` in the seller's
   customers read model (new view `referred`, filter `exclusive`).
@@ -1077,6 +1079,15 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
 - Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
   `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
+
+## A customer's last order per store (marketing plan PR 2.4, 2026-12-25)
+
+Facade reads `ownLastOrdersWithSellers` (a signed-in customer) and `lastOrdersWithSellers` (the payment
+flow): for 1 to 100 sellers, when this account last had an order confirmed there, or null for never.
+It reads `customers.seller_customers`. "Never" is only said when it is known: without a directory row,
+or while the newest order of the customer is not in the per-seller rows yet, the answer is
+`customers.customer-unknown` and promotions gives no discount for it. When both read models are behind,
+a just confirmed first order still reads as "never".
 
 ## Invite customers in the seller menu (seller panel upgrade PR 0.5, 2026-12-24)
 

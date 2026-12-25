@@ -3,6 +3,7 @@
 import { Badge, weeklyHoursText, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
+import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import type { RuleWords } from './promotion-rule.ts';
@@ -120,6 +121,7 @@ export function useRuleWords(): (currency: string) => RuleWords {
       percent: (bps) =>
         numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000),
       hours: (hours) => weeklyHoursText(hours, locale),
+      day: (date) => formatDay(date, locale),
     }),
     [t, locale],
   );

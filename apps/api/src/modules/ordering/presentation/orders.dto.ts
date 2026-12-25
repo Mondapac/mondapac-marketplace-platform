@@ -56,12 +56,27 @@ export class CardPaymentStartedView {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
 }
 
+/** The units of a cart line with a use-by or best-before date to tell the buyer. */
+export class SummaryPackDateView {
+  @ApiProperty({ enum: ['USE_BY', 'BEST_BEFORE'] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+  @ApiProperty({ description: 'How many of the units have this date.' }) units!: number;
+}
+
 /** One cart line's discount in the checkout summary. */
 export class CheckoutSummaryLineView {
   @ApiProperty({ format: 'uuid' }) offerId!: string;
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty({ type: MoneyView, description: 'Off this line; zero when none applies.' })
   discount!: MoneyView;
+  @ApiProperty({
+    type: SummaryPackDateView,
+    nullable: true,
+    description:
+      'The units a near-expiry sale sells, with the date on their pack: show it before Pay. Null ' +
+      'for ordinary stock.',
+  })
+  packDate!: SummaryPackDateView | null;
 }
 
 export class FreeDeliveryView {
@@ -82,10 +97,33 @@ export class SummaryDiscountView {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'offer only: the seller whose offer it is; null for an offer of the site.',
+    description: 'offer and gift: the seller whose offer it is; null for an offer of the site.',
   })
   sellerId!: string | null;
   @ApiProperty({ type: MoneyView }) amount!: MoneyView;
+}
+
+export class SummaryGiftView {
+  @ApiProperty({ format: 'uuid', description: 'The store of the gift.' }) sellerId!: string;
+  @ApiProperty({ format: 'uuid' }) productId!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty({
+    enum: ['given', 'earned', 'spend-more'],
+    description:
+      'given: it is in the cart and free. earned: it is free once the buyer adds it. spend-more: ' +
+      'the goods of the store that count are `remaining` short. Stock is not checked here.',
+  })
+  state!: string;
+  @ApiProperty({ description: 'The free units: those given, or those to add.' }) units!: number;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'spend-more only.' })
+  remaining!: MoneyView | null;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The highest price of one unit: a dearer size of the product is not free.',
+  })
+  maxPrice!: MoneyView;
+  @ApiProperty({ description: 'Only some goods of the store count toward the minimum.' })
+  selectedGoods!: boolean;
 }
 
 export class DiscountCodeAnswerView {
@@ -209,6 +247,11 @@ export class CheckoutSummaryView {
     description: 'Every discount by name; they add up to itemDiscount plus deliveryDiscount.',
   })
   discounts!: SummaryDiscountView[];
+  @ApiProperty({
+    type: [SummaryGiftView],
+    description: 'The gifts with purchase of the stores in the cart, at most one per store.',
+  })
+  gifts!: SummaryGiftView[];
   @ApiProperty({
     type: DiscountCodeAnswerView,
     nullable: true,

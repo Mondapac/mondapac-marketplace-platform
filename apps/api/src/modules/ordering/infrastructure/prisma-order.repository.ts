@@ -2,6 +2,7 @@ import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  CreditToFinish,
   OrderFilter,
   OrderSort,
   OrderPage,
@@ -69,6 +70,7 @@ interface OrderRow {
   readonly paymentState: string;
   readonly currency: string;
   readonly totalAmount: bigint;
+  readonly creditAmount: bigint;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
   readonly stripePaymentIntentId: string | null;
@@ -255,6 +257,7 @@ function toOrder(row: OrderRow): OrderState {
     cancelReason: row.cancelReason as CancelReason | null,
     paymentState: row.paymentState as PaymentState,
     total: money(row.totalAmount, row.currency),
+    ...(row.creditAmount === 0n ? {} : { credit: row.creditAmount }),
     reservationId: row.reservationId,
     stripeIdempotencyKey: row.stripeIdempotencyKey,
     stripePaymentIntentId: row.stripePaymentIntentId,
@@ -540,6 +543,51 @@ export class PrismaOrderRepository implements OrderRepository {
       take: limit,
     });
     return rows.map((row) => row.id as Id<'Order'>);
+  }
+
+  async scheduleCreditFinish(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
+    await this.prisma.tx(market).orderingOrder.updateMany({
+      where: { marketId: market.marketId, id: orderId, creditAmount: { gt: 0n } },
+      data: { creditFinishAt: toDate(at) },
+    });
+  }
+
+  async findCreditToFinish(market: MarketContext, now: Temporal.Instant, limit: number) {
+    // The partial index (market, credit_finish_at, id) of the orders that wait.
+    const rows = await this.prisma.tx(market).orderingOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'pending-payment',
+        paymentState: 'authorised',
+        creditFinishAt: { lte: toDate(now) },
+      },
+      select: { id: true, creditFinishAttempts: true },
+      orderBy: [{ creditFinishAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.id as Id<'Order'>,
+      attempts: row.creditFinishAttempts,
+    }));
+  }
+
+  async claimCreditFinish(
+    market: MarketContext,
+    { orderId, attempts }: CreditToFinish,
+    next: Temporal.Instant,
+  ): Promise<boolean> {
+    // Not a change of the order itself: its version stays, so a payment event under way still saves.
+    const claimed = await this.prisma.tx(market).orderingOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: orderId,
+        status: 'pending-payment',
+        paymentState: 'authorised',
+        creditFinishAttempts: attempts,
+      },
+      data: { creditFinishAt: toDate(next), creditFinishAttempts: attempts + 1 },
+    });
+    return claimed.count === 1;
   }
 
   async findPending(market: MarketContext, accountId: Id<'Account'>) {

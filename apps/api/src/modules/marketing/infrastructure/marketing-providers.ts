@@ -6,7 +6,18 @@ import {
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
-import { PROMOTIONS_CAMPAIGN_FACADE, type PromotionsCampaignFacade } from '../../promotions';
+import {
+  CUSTOMERS_CHECKOUT_FACADE,
+  CUSTOMERS_INVITED_FACADE,
+  type CustomersCheckoutFacade,
+  type CustomersInvitedFacade,
+} from '../../customers';
+import {
+  PROMOTIONS_CAMPAIGN_FACADE,
+  PROMOTIONS_REFERRAL_FACADE,
+  type PromotionsCampaignFacade,
+  type PromotionsReferralFacade,
+} from '../../promotions';
 import { STOREFRONT_CAMPAIGN_FACADE, type StorefrontCampaignFacade } from '../../storefront';
 import { CAMPAIGN_CONTENT, type CampaignContent } from '../application/ports/campaign-content';
 import { CAMPAIGN_OFFERS, type CampaignOffers } from '../application/ports/campaign-offers';
@@ -24,11 +35,15 @@ import {
   OCCASION_DATES_REPOSITORY,
   type OccasionDatesRepository,
 } from '../application/ports/occasion-dates.repository';
+import { EARLIER_SOURCES, type EarlierSources } from '../application/ports/earlier-sources';
+import { SOURCE_REPOSITORY, type SourceRepository } from '../application/ports/source.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
 import { PrismaCampaignLinkRepository } from './prisma-campaign-link.repository';
+import { FacadeEarlierSources } from './facade-earlier-sources';
 import { PrismaCampaignRepository } from './prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
+import { PrismaSourceRepository } from './prisma-source.repository';
 import { PromotionsCampaignOffers } from './promotions-campaign-offers';
 import { PromotionsOfferSpend } from './promotions-offer-spend';
 import { ServiceAreaDeliveryZones } from './service-area-delivery-zones';
@@ -80,6 +95,20 @@ export const marketingProviders: readonly FactoryProvider[] = [
     provide: MARKETING_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): MarketingPolicy => new ConfigMarketingPolicy(markets),
+  },
+  {
+    provide: SOURCE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SourceRepository => new PrismaSourceRepository(prisma),
+  },
+  {
+    provide: EARLIER_SOURCES,
+    inject: [CUSTOMERS_CHECKOUT_FACADE, CUSTOMERS_INVITED_FACADE, PROMOTIONS_REFERRAL_FACADE],
+    useFactory: (
+      checkout: CustomersCheckoutFacade,
+      invited: CustomersInvitedFacade,
+      referrals: PromotionsReferralFacade,
+    ): EarlierSources => new FacadeEarlierSources(checkout, invited, referrals),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
 ];

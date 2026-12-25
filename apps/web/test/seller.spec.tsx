@@ -11,6 +11,7 @@ import { SellerPage } from '../src/seller/seller-page.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { SELLER_RATINGS_SHOWN } from '../src/storefront/features.ts';
 import { loadSeller } from '../src/storefront/source.ts';
+import { storeOfferLinesOf } from '../src/storefront/store-offers.ts';
 import type { CompleteSellerShop, SellerShop } from '../src/storefront/types.ts';
 
 // The store read asks in the request's language.
@@ -238,6 +239,56 @@ describe('seller page tabs', () => {
     expect(within(certs).queryByRole('definition')).toBeNull();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(screen.getByRole('tabpanel', { name: 'Products (6)' })).toBeTruthy();
+  });
+
+  it('has an Offers tab only for a store with offers: its lines, then the products on offer', async () => {
+    const shop = await seller('kedron');
+    const line = storeOfferLinesOf({
+      timeZone: 'Etc/UTC',
+      storeOffers: [
+        {
+          store: 'kedron',
+          storeName: 'Kedron Halal Butchers',
+          kind: 'multi-buy',
+          reward: { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } },
+          cap: null,
+          minSpend: null,
+          buyQty: null,
+          getQty: null,
+          groupQty: 3,
+          maxShareBps: null,
+          limitedUnits: false,
+          usesPerCustomer: null,
+          timesPerOrder: 2,
+          combinable: true,
+          endsAt: null,
+          productCount: 0,
+          products: [],
+        },
+      ],
+    });
+    const items = shop.products.slice(0, 1).map((product) => ({ ...product, onSpecial: true }));
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <SellerPage
+            shop={{ ...shop, offers: { lines: line, items, hasMore: true } }}
+            ratingsShown={false}
+          />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Offers' }));
+    const panel = within(screen.getByRole('tabpanel', { name: 'Offers' }));
+    expect(panel.getByRole('heading', { name: 'Any 3 for A$10' })).toBeTruthy();
+    expect(panel.getByText('Any product from this store')).toBeTruthy();
+    expect(panel.getByText('Up to 2 times per order')).toBeTruthy();
+    // On its own page the store is not named in each line.
+    expect(panel.queryByText('Store:', { exact: false })).toBeNull();
+    expect(panel.getAllByRole('article')).toHaveLength(1);
+    expect(
+      panel.getByRole('link', { name: 'See all offers of this store' }).getAttribute('href'),
+    ).toBe('/offers?store=kedron');
   });
 
   it('says that a seller has no certificates, and makes no claim about its products', async () => {

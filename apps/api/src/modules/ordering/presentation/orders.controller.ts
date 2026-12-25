@@ -242,6 +242,7 @@ export class OrdersController {
         offerId: line.offerId,
         variantId: line.variantId,
         discount: moneyBody(line.discount),
+        packDate: line.packDate,
       })),
       freeDelivery:
         freeDelivery === null
@@ -264,6 +265,16 @@ export class OrdersController {
         kind: discount.kind,
         sellerId: discount.sellerId,
         amount: moneyBody(discount.amount),
+      })),
+      gifts: totals.gifts.map((gift) => ({
+        sellerId: gift.sellerId,
+        productId: gift.productId,
+        productName: gift.productName,
+        state: gift.state,
+        units: gift.units,
+        remaining: gift.remaining === null ? null : moneyBody(gift.remaining),
+        maxPrice: moneyBody(gift.maxPrice),
+        selectedGoods: gift.selectedGoods,
       })),
       code: answer === null ? null : codeAnswerBody(answer),
       discountCodes: result.value.discountCodes,

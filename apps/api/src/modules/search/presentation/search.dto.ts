@@ -35,6 +35,11 @@ export const SALE_DESCRIPTION =
   'Set while a sale of the seller makes this the cheapest price now (decided by promotions for ' +
   'this request): show it instead of the price. Null without one, and when it cannot be told.';
 
+export class SalePackDateBody {
+  @ApiProperty({ enum: ['USE_BY', 'BEST_BEFORE'] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+}
+
 export class CardSaleBody {
   @ApiProperty({ type: SearchMoneyBody, description: 'What the unit costs now.' })
   from!: SearchMoneyBody;
@@ -54,6 +59,14 @@ export class CardSaleBody {
     description: 'When the sale ends (UTC); null when it has no end.',
   })
   endsAt!: string | null;
+  @ApiProperty({
+    type: SalePackDateBody,
+    nullable: true,
+    description:
+      'The date on the pack of the units at this price (a near-expiry sale): show it with the ' +
+      'price. Null for ordinary stock.',
+  })
+  packDate!: SalePackDateBody | null;
 }
 
 export class SearchExactMatchBody {
@@ -392,6 +405,135 @@ export class SpecialsPageBody {
   hasMore?: boolean;
 }
 
+// Bodies of the Offers page route (marketing plan PR 2.6).
+
+export class OfferItemBody extends CardItemBody {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The Variant the offer is on: the cheapest one that costs less now.',
+  })
+  variantId!: string;
+  @ApiProperty({ type: MoneyBody, description: 'Its price: the special when it is on special.' })
+  price!: MoneyBody;
+  @ApiProperty({ description: 'Whether its prices include tax.' }) taxInclusive!: boolean;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'The price to show struck through beside `price`. Null when the product is only on sale, and ' +
+      "unless the Market's was-price rule allows it.",
+  })
+  regularPrice!: MoneyBody | null;
+  @ApiProperty({ type: CardSaleBody, nullable: true, description: SALE_DESCRIPTION })
+  sale!: CardSaleBody | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the special ends (UTC); null when the product is only on sale.',
+  })
+  specialEndsAt!: string | null;
+}
+
+export class OfferCategoryBody {
+  @ApiProperty({ format: 'uuid', description: 'A top category.' }) id!: string;
+  @ApiProperty() count!: number;
+}
+
+export class OfferAreaBody {
+  @ApiProperty() code!: string;
+  @ApiProperty({ nullable: true, type: String }) name!: string | null;
+  @ApiProperty() count!: number;
+}
+
+export class OfferFacetsBody {
+  @ApiProperty({ type: [OfferCategoryBody], description: 'Most products first.' })
+  categories!: OfferCategoryBody[];
+  @ApiProperty({
+    type: [OfferAreaBody],
+    description: "The areas of the products' stores, most products first.",
+  })
+  areas!: OfferAreaBody[];
+}
+
+export class OfferRewardBody {
+  @ApiProperty({ enum: ['percent', 'fixed'] }) kind!: 'percent' | 'fixed';
+  @ApiProperty({ nullable: true, type: Number, description: 'Basis points, for `percent`.' })
+  bps!: number | null;
+  @ApiProperty({ nullable: true, type: MoneyBody, description: 'For `fixed`.' })
+  amount!: MoneyBody | null;
+}
+
+export class OfferLineProductBody {
+  @ApiProperty({ format: 'uuid' }) productId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: Number, description: 'How many a `bundle` needs of it.' })
+  quantity!: number | null;
+}
+
+export class OfferLineBody {
+  @ApiProperty({ description: 'The store address (slug).' }) store!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({
+    enum: ['sale', 'cart', 'buy-get', 'multi-buy', 'bundle'],
+    description:
+      '`sale`: off each product; `cart`: off the goods of the store; `buy-get`: off the cheapest ' +
+      '`getQty` after `buyQty`; `multi-buy`: `groupQty` products for the fixed `reward`; `bundle`: ' +
+      'off a set of all the products, each in its `quantity`.',
+  })
+  kind!: string;
+  @ApiProperty({ type: OfferRewardBody }) reward!: OfferRewardBody;
+  @ApiProperty({ type: MoneyBody, nullable: true, description: 'The most it takes off an order.' })
+  cap!: MoneyBody | null;
+  @ApiProperty({ type: MoneyBody, nullable: true }) minSpend!: MoneyBody | null;
+  @ApiProperty({ nullable: true, type: Number }) buyQty!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) getQty!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) groupQty!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'The largest share of an item price it takes off (basis points): of a fixed `reward`, and of ' +
+      'a buy-get percent above it when the items differ.',
+  })
+  maxShareBps!: number | null;
+  @ApiProperty({ description: 'Whether only a number of units is sold at it.' })
+  limitedUnits!: boolean;
+  @ApiProperty({ nullable: true, type: Number }) usesPerCustomer!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) timesPerOrder!: number | null;
+  @ApiProperty({ description: 'Whether it can be used together with other discounts.' })
+  combinable!: boolean;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({ description: 'How many products it is for; 0: any product of the store.' })
+  productCount!: number;
+  @ApiProperty({
+    type: [OfferLineProductBody],
+    description: 'The first of them; all for a `bundle`.',
+  })
+  products!: OfferLineProductBody[];
+}
+
+export class OffersPageBody {
+  @ApiProperty({ type: [OfferItemBody] }) items!: OfferItemBody[];
+  @ApiProperty({ description: 'Whether more products follow this page.' }) hasMore!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Products under the filters; null when there are more than the list looked at.',
+  })
+  total!: number | null;
+  @ApiProperty({ type: OfferFacetsBody }) facets!: OfferFacetsBody;
+  @ApiProperty({
+    type: [OfferLineBody],
+    description:
+      "The stores' own offers that are no price of one product, at most 12; on the first page " +
+      'only, and none when a category is asked.',
+  })
+  storeOffers!: OfferLineBody[];
+  @ApiProperty({ description: "The Market's time zone (IANA), to write the ends in." })
+  timeZone!: string;
+}
+
 // Body of the product page route (storefront reads package).
 
 export class ProductDetailSpecialBody {
@@ -452,6 +594,14 @@ export class ProductDetailSaleBody {
     description: 'When the sale ends (UTC); null when it has no end.',
   })
   endsAt!: string | null;
+  @ApiProperty({
+    type: SalePackDateBody,
+    nullable: true,
+    description:
+      'The date on the pack of the units at this price (a near-expiry sale): show it with the ' +
+      'price. Null for ordinary stock.',
+  })
+  packDate!: SalePackDateBody | null;
 }
 
 export class ProductDetailUnitBody {

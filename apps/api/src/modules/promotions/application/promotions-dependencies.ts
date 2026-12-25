@@ -7,6 +7,7 @@ import type { ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { AccountSources } from '../../customers';
 import type { BatchCodeCrypto } from './ports/batch-code-crypto';
 import type { ApologyOrders } from './ports/apology-orders';
 import type { ApologyRepository } from './ports/apology.repository';
@@ -81,6 +82,8 @@ export interface PromotionsDependencies {
   readonly sellerCatalogue: SellerCatalogue;
   /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
   readonly goodsGroups: GoodsGroups;
+  /** The published names of products: those a promotion under review covers, and a buyer's gift. */
+  readonly productNames: ProductNames;
   // Phase 3.
   /** When a customer last ordered (customer-group segment; "new customer" of a referral). */
   readonly orderHistory: CustomerOrderHistory;
@@ -94,6 +97,8 @@ export interface PromotionsDependencies {
   readonly sellerCashbackLedger: SellerCashbackLedger;
   /** When a delivered seller order's payout is released: a real cashback waits for it. */
   readonly payoutAnchors: PayoutAnchors;
+  /** The one source of a buyer account, owned by marketing (ADR-0065). */
+  readonly accountSources: AccountSources;
   readonly referralSignals: ReferralSignals;
   readonly walletCredit: WalletCredit;
   readonly credits: CreditRepository;
@@ -115,8 +120,6 @@ export interface PromotionsDependencies {
 export interface PromotionListDependencies extends PromotionsDependencies {
   /** The store names of the sellers that own a promotion. */
   readonly sellerNames: SellerNames;
-  /** The names of the products a promotion under review covers. */
-  readonly productNames: ProductNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;

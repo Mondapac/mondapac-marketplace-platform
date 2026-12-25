@@ -27,7 +27,10 @@ import {
 
 /** What an admin makes here, grouped by what the promotion is for. */
 export const FORM_GROUPS = [
-  { goal: 'cart', types: ['CART_CODE', 'CART_DISCOUNT', 'TIERED_CART', 'BATCH_CODE'] },
+  {
+    goal: 'cart',
+    types: ['CART_CODE', 'CART_DISCOUNT', 'TIERED_CART', 'GIFT_WITH_PURCHASE', 'BATCH_CODE'],
+  },
   { goal: 'products', types: ['CO_FUNDED_CAMPAIGN', 'FLASH_SALE'] },
   { goal: 'delivery', types: ['FREE_SHIPPING'] },
   { goal: 'customers', types: ['CUSTOMER_GROUP'] },
@@ -46,6 +49,7 @@ export const MAX_TIERS = 10;
 export const MAX_GOODS = { PRODUCT: 500, CATEGORY: 50, BRAND: 50, COLLECTION: 10 } as const;
 export const MAX_SELLERS = 100;
 export const MAX_ZONES = 50;
+export const MAX_GIFT_UNITS = 10;
 const MAX_NAME = 120;
 const MAX_DAYS = 3650;
 const MAX_COUNT = 2_000_000_000;
@@ -56,6 +60,8 @@ export interface FormOptions {
   readonly currency: string;
   readonly timeZone: string;
   readonly testModeOnly: boolean;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
   readonly stepUpAboveMinor: string;
   readonly sellerMaxDiscountBps: number;
   readonly codeWarningBps: number;
@@ -98,6 +104,9 @@ export interface PromotionForm {
   readonly segment: Segment;
   readonly days: string;
   readonly groupId: string;
+  /** A gift with purchase: the free product and its units; `amount` is their highest price. */
+  readonly giftProductId: string;
+  readonly giftUnits: string;
   readonly unitLimit: string;
   readonly budget: string;
   readonly totalUses: string;
@@ -122,6 +131,8 @@ export type FormProblems = Readonly<Partial<Record<FormField, string>>>;
 const isDelivery = (type: FormType) => type === 'FREE_SHIPPING';
 export const hasHours = (type: FormType): boolean => type !== 'FLASH_SALE';
 export const hasTiers = (type: FormType): boolean => type === 'TIERED_CART';
+/** "Spend this much at one store, get this product free". */
+export const isGift = (type: FormType): boolean => type === 'GIFT_WITH_PURCHASE';
 export const isCode = (type: FormType): boolean => type === 'CART_CODE' || type === 'BATCH_CODE';
 /** Delivery zones belong to free delivery and to customers by zone. */
 export const hasZones = (form: Pick<PromotionForm, 'type' | 'segment'>): boolean =>
@@ -154,7 +165,7 @@ export function emptyForm(type: FormType, options: FormOptions, now: string): Pr
     type,
     name: '',
     code: '',
-    kind: 'PERCENT',
+    kind: isGift(type) ? 'FIXED' : 'PERCENT',
     percent: isDelivery(type) ? '100' : '',
     amount: '',
     tiers: [
@@ -174,6 +185,8 @@ export function emptyForm(type: FormType, options: FormOptions, now: string): Pr
     segment: 'RETURNING_CUSTOMER',
     days: options.returningDays === null ? '' : String(options.returningDays),
     groupId: '',
+    giftProductId: '',
+    giftUnits: isGift(type) ? '1' : '',
     unitLimit: '',
     budget: '',
     totalUses: '',
@@ -237,6 +250,10 @@ export function formOf(saved: PromotionDetail, options: FormOptions): PromotionF
     segment,
     days: count(saved.segment?.minDaysSinceLastOrder ?? null),
     groupId: saved.segment?.groupId ?? '',
+    giftProductId: saved.giftProductId ?? '',
+    giftUnits: isGift(isFormType(saved.type) ? saved.type : 'CART_DISCOUNT')
+      ? count(saved.getQty)
+      : '',
     unitLimit: count(saved.flash?.unitLimit ?? null),
     budget: money(saved.budgetMinor),
     totalUses: count(saved.maxTotalUses),
@@ -341,9 +358,27 @@ export function problemsOf(
 
   amount('maxPerOrder', form.maxPerOrder, false);
   if (form.kind === 'PERCENT') amount('cap', form.cap, false);
-  if (!hasTiers(type)) amount('minSpend', form.minSpend, isDelivery(type), minorOrZero);
+  if (isGift(type)) amount('minSpend', form.minSpend, true);
+  else if (!hasTiers(type)) amount('minSpend', form.minSpend, isDelivery(type), minorOrZero);
   const budget = amount('budget', form.budget, true);
   if (budget !== null && isMore(spentMinor, budget)) problems.budget = 'below-spent';
+  if (isGift(type)) {
+    if (form.giftProductId === '') problems.giftProductId = 'gift';
+    count('giftUnits', form.giftUnits, MAX_GIFT_UNITS, true);
+    if (problems.giftUnits === 'count') problems.giftUnits = 'gift-units';
+    if (form.sellerIds.length !== 1) problems.sellerIds = 'one-store';
+    const units = wholeNumber(form.giftUnits, MAX_GIFT_UNITS);
+    const price = parseAmount(form.amount, currency);
+    if (
+      budget !== null &&
+      problems.budget === undefined &&
+      units !== null &&
+      price.ok &&
+      BigInt(budget) < BigInt(price.minor) * BigInt(units)
+    ) {
+      problems.budget = 'below-one-gift';
+    }
+  }
   count('totalUses', form.totalUses, MAX_COUNT, false);
   count('usesPerCustomer', form.usesPerCustomer, MAX_COUNT, false);
   if (form.goods !== 'ALL' && form[GOODS_FIELDS[form.goods]].length === 0) {
@@ -425,7 +460,12 @@ export function requestOf(
           minSpendMinor: minSpend.ok ? minSpend.minor : undefined,
         }),
     ...(form.kind === 'PERCENT' ? { capMinor: minor(form.cap) } : {}),
-    maxPerOrderMinor: minor(form.maxPerOrder),
+    ...(isGift(type)
+      ? {
+          giftProductId: form.giftProductId === '' ? undefined : form.giftProductId,
+          getQty: wholeNumber(form.giftUnits, MAX_GIFT_UNITS) ?? undefined,
+        }
+      : { maxPerOrderMinor: minor(form.maxPerOrder) }),
     budgetMinor: minor(form.budget),
     maxTotalUses: count(form.totalUses),
     maxUsesPerCustomer: count(form.usesPerCustomer),
@@ -470,6 +510,8 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   startsAt: 'startsAt',
   endsAt: 'endsAt',
   hours: 'hours',
+  giftProductId: 'giftProductId',
+  getQty: 'giftUnits',
   'flash.unitLimit': 'unitLimit',
   'segment.minDaysSinceLastOrder': 'days',
   'segment.groupId': 'groupId',
@@ -499,6 +541,9 @@ const KNOWN = new Set([
   'below-spent',
   'too-many',
   'not-hand-picked',
+  'one-store',
+  'below-one-gift',
+  'not-sold',
 ]);
 export function problemsFromApi(
   fields: readonly { readonly path: string; readonly code: string }[],
@@ -522,12 +567,14 @@ export function previewDetail(
   zone: string,
 ): PromotionDetail | null {
   const problems = problemsOf(form, options, zone);
-  const needed = Object.keys(problems).some((field) =>
-    /^(percent|amount|tiers|split|days|unitLimit|hours)/u.test(field),
+  const needed = Object.keys(problems).some(
+    (field) =>
+      /^(percent|amount|tiers|split|days|unitLimit|giftUnits|hours)/u.test(field) ||
+      (field === 'minSpend' && isGift(form.type)),
   );
   if (needed) return null;
   const body = requestOf(form, options, null) as unknown as Partial<PromotionDetail> & {
-    readonly flash?: PromotionDetail['flash'];
+    readonly flash?: Omit<NonNullable<PromotionDetail['flash']>, 'packDate'> | null;
     readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
   };
   const full = (reward: Partial<Reward> | undefined): Reward => ({
@@ -571,11 +618,13 @@ export function previewDetail(
       reward: full(tier.reward),
     })),
     buyQty: null,
-    getQty: null,
+    getQty: body.getQty ?? null,
+    giftProductId: body.giftProductId ?? null,
     groupQty: null,
     bundleItems: [],
     maxRepeatsPerOrder: null,
-    flash: body.flash ?? null,
+    // The date on the pack is a seller's: no promotion of the platform has one.
+    flash: body.flash == null ? null : { ...body.flash, packDate: null },
     // The server puts the hours on the Market's clock.
     hours: body.hours == null ? null : { ...body.hours, timeZone: options.timeZone },
     segment:

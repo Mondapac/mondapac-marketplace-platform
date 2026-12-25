@@ -18,6 +18,7 @@ import {
 import { TEAM_MEMBER_INVITE } from '../../identity';
 import { INVENTORY_STOCK_VIEW } from '../../inventory';
 import {
+  ORDERING_ORDER_REFUND,
   ORDERING_REFUND_LIMITS_VIEW,
   ORDERING_SELLER_ORDER_VIEW,
   type OrderingFacade,
@@ -58,6 +59,7 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
@@ -312,6 +314,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who may refund an order see that a refund's store credit is stuck.
+  [ADMIN_ORDER_CREDIT_STUCK]: {
+    name: 'notifications.see-admin-order-credit-notices',
+    rule: { kind: 'permissions', allOf: [ORDERING_ORDER_REFUND.key] },
   },
   // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   [ADMIN_PAGE_SCHEDULE_ALERT]: {

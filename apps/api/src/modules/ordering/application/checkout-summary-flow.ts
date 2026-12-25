@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
-import type { BuyerDiscountKind, CouponOffer } from '../../promotions';
+import type { BuyerDiscountKind, CouponOffer, GiftOffer, PackDate } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
@@ -40,6 +40,11 @@ export interface SummaryLine {
   readonly offerId: Id<'Offer'>;
   readonly variantId: Id<'Variant'>;
   readonly discount: Money;
+  /**
+   * The units of the line a near-expiry sale sells, with the use-by or best-before date on their
+   * pack: shown before the buyer pays. Null for a line of ordinary stock only.
+   */
+  readonly packDate: (PackDate & { readonly units: number }) | null;
 }
 
 /**
@@ -99,6 +104,8 @@ export interface CheckoutSummary {
    * the amounts add up to `itemDiscount` plus `deliveryDiscount`.
    */
   readonly discounts: readonly SummaryDiscount[];
+  /** The gifts with purchase of the stores in the cart: given, earned, or how much more to spend. */
+  readonly gifts: readonly SummaryGift[];
   /** What became of the code that was asked with; null without one. */
   readonly code: CodeAnswer | null;
   /** Whether codes can work in this Market now (promotions are on): the page's code box. */
@@ -113,9 +120,17 @@ export interface CheckoutSummary {
 /** One line of the discounts; never the promotion, its group or who pays for it. */
 export interface SummaryDiscount {
   readonly kind: BuyerDiscountKind;
-  /** `offer` only: the seller whose offer it is; null for one of the platform. */
+  /** `offer` and `gift`: the seller whose offer it is; null for one of the platform. */
   readonly sellerId: Id<'Seller'> | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase as the cart shows it; whether it is in stock is on its product page. */
+export interface SummaryGift extends Omit<GiftOffer, 'remaining' | 'maxUnitPrice'> {
+  /** `spend-more` only: what is still to add to the goods that count. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
@@ -129,6 +144,10 @@ export function summaryOf(
   const lines = plan.sellers.flatMap((seller) => seller.lines);
   const lineDiscount = (line: (typeof lines)[number]) =>
     (prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount;
+  const packDateOf = (line: (typeof lines)[number]) => {
+    const found = prices.discounts.packDates.get(lineKeyOf(line));
+    return found === undefined ? null : { ...found.packDate, units: found.units };
+  };
   const sum = (values: Iterable<bigint>) => [...values].reduce((total, v) => total + v, 0n);
   return {
     items: amount(sum(plan.sellers.map((seller) => seller.subtotal))),
@@ -143,6 +162,7 @@ export function summaryOf(
       offerId: line.offerId,
       variantId: line.variantId,
       discount: amount(lineDiscount(line)),
+      packDate: packDateOf(line),
     })),
     freeDelivery: progress.freeDelivery,
     sellerFreeDelivery: progress.sellerFreeDelivery,
@@ -150,6 +170,11 @@ export function summaryOf(
       kind: discount.kind,
       sellerId: discount.sellerId as Id<'Seller'> | null,
       amount: amount(discount.amount),
+    })),
+    gifts: prices.discounts.gifts.map(({ maxUnitPrice, ...gift }) => ({
+      ...gift,
+      maxPrice: amount(maxUnitPrice),
+      remaining: gift.remaining === null ? null : amount(gift.remaining),
     })),
     code,
     discountCodes: prices.discounts.codesOn,
@@ -259,6 +284,7 @@ export async function summariseCheckout(
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
     keepsRefusedCode: true,
+    giftHints: true,
     goodsOnly,
     precheck(_total, seen) {
       priced = seen;

@@ -19,6 +19,7 @@ const AU_RULES: PromotionRules = {
   newSellerDays: 30,
   platformBudgetStepUpMinor: 200000n,
   gstRulingConfirmed: false,
+  giftWithPurchase: true,
   customerGroupReturningDays: 60,
   referral: {
     maxRewardMinor: 2000n,
@@ -36,6 +37,7 @@ const ZZ_RULES: PromotionRules = {
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
   gstRulingConfirmed: true,
+  giftWithPurchase: true,
   customerGroupReturningDays: 45,
   referral: {
     maxRewardMinor: 1500n,
@@ -398,6 +400,17 @@ const rawMulti = (over: Record<string, unknown> = {}) => ({
   groupQty: 3,
   groupPriceMinor: '1000',
   productIds: [PRODUCT],
+  ...over,
+});
+const rawGift = (over: Record<string, unknown> = {}) => ({
+  ...base,
+  type: 'GIFT_WITH_PURCHASE',
+  name: 'Free dates',
+  funding: 'SELLER',
+  giftProductId: PRODUCT,
+  getQty: 1,
+  minSpendMinor: '5000',
+  reward: { kind: 'FIXED', amountMinor: '1000' },
   ...over,
 });
 const rawBundle = (over: Record<string, unknown> = {}) => ({
@@ -1185,5 +1198,192 @@ describe.each([
     expect(issuesOf(platformRaw({ name: 'Sitewide sale', [field]: [GROUP] }), platform)).toEqual([
       { path: 'name', code: 'whole-site-claim' },
     ]);
+  });
+});
+
+describe.each([
+  ['AU', AU_RULES],
+  ['ZZ', ZZ_RULES],
+] as const)(
+  'gift with purchase (marketing phase 2, PR 2.3): checkDraft in market %s',
+  (_code, rules) => {
+    const codes = (draft: PromotionDraft, owner: Parameters<typeof checkDraft>[1] = seller) =>
+      checkDraft(draft, owner, rules).map((i) => `${i.path}:${i.code}`);
+    const platformGift = (over: Record<string, unknown> = {}) =>
+      parsed(
+        rawGift({
+          funding: 'PLATFORM',
+          budgetMinor: '100000',
+          sellerIds: [SELLER],
+          testMode: !rules.gstRulingConfirmed,
+          ...over,
+        }),
+      );
+
+    it('reads the gift, its units, its highest price and the spend that earns it', () => {
+      expect(parsed(rawGift({ getQty: 2 }))).toMatchObject({
+        giftProductId: PRODUCT,
+        getQty: 2,
+        minSpendMinor: 5000n,
+        reward: { kind: 'FIXED', amount: 1000n },
+      });
+      expect(parseDraft(rawGift({ giftProductId: 'dates' }))).toMatchObject({
+        ok: false,
+        error: [{ path: 'giftProductId', code: 'value' }],
+      });
+    });
+
+    it('is a store’s or the platform’s, in the cart layer of whoever pays for it', () => {
+      expect(codes(parsed(rawGift()))).toEqual([]);
+      expect(codes(platformGift(), platform)).toEqual([]);
+      expect(layerOf('GIFT_WITH_PURCHASE', 'seller')).toBe('SELLER_CART');
+      expect(layerOf('GIFT_WITH_PURCHASE', platform)).toBe('PLATFORM_CART');
+    });
+
+    it.each([
+      [{ giftProductId: undefined }, 'giftProductId:required'],
+      [{ getQty: undefined }, 'getQty:required'],
+      [{ getQty: 11 }, 'getQty:value'],
+      [{ minSpendMinor: undefined }, 'minSpendMinor:required'],
+      [{ reward: { kind: 'PERCENT', bps: 1000 } }, 'reward.kind:value'],
+      [{ maxPerOrderMinor: '500' }, 'maxPerOrderMinor:not-allowed'],
+      [{ getQty: 2, budgetMinor: '1999' }, 'budgetMinor:below-one-gift'],
+      [{ buyQty: 1 }, 'buyQty:not-allowed'],
+    ])('refuses %j', (over, issue) => {
+      expect(codes(parsed(rawGift(over)))).toContain(issue);
+    });
+
+    it('keeps the gift product to this type, and a platform gift to one store', () => {
+      expect(codes(parsed(rawSale({ giftProductId: PRODUCT })))).toContain(
+        'giftProductId:not-allowed',
+      );
+      for (const sellerIds of [[], [SELLER, PRODUCT]]) {
+        expect(codes(platformGift({ sellerIds }), platform)).toContain('sellerIds:one-store');
+      }
+    });
+
+    it('never spends platform money before the tax ruling', () => {
+      expect(codes(platformGift({ testMode: false }), platform).length > 0).toBe(
+        !rules.gstRulingConfirmed,
+      );
+    });
+
+    it('holds the highest price, as a share of the smallest cart that earns it, to the seller maximum', () => {
+      const at = (amount: number, spend: number) =>
+        parsed(
+          rawGift({
+            reward: { kind: 'FIXED', amountMinor: `${amount}` },
+            minSpendMinor: `${spend}`,
+          }),
+        );
+      const max = rules.sellerMaxDiscountBps;
+      expect(codes(at(max, 10000 - max))).toEqual([]);
+      expect(codes(at(max + 1, 10000 - max - 1))).toEqual([
+        'reward.amountMinor:exceeds-seller-maximum',
+      ]);
+
+      const reason = (draft: PromotionDraft) =>
+        approvalReason({ sellerActiveDays: 400, reward: approvalRewardOf(draft) }, rules);
+      const prior = rules.priorApprovalDiscountBps;
+      expect(reason(at(prior, 10000 - prior))).toBeNull();
+      expect(reason(at(prior + 1, 10000 - prior - 1))).toBe('HIGH_DISCOUNT');
+      // Every unit counts, and a share between two basis points is the higher one.
+      expect(approvalRewardOf(parsed(rawGift({ getQty: 2 })))).toEqual({
+        kind: 'PERCENT',
+        bps: 2858,
+      });
+    });
+  },
+);
+
+describe.each([
+  ['AU', AU_RULES],
+  ['ZZ', ZZ_RULES],
+] as const)("a shop's customers and near-expiry sales (PR 2.4) in market %s", (_code, own) => {
+  const rules: PromotionRules = { ...own, shopCustomerGroups: true, nearExpirySale: true };
+  const codes = (
+    draft: PromotionDraft,
+    owner: Parameters<typeof checkDraft>[1] = seller,
+    withRules: PromotionRules = rules,
+  ) => checkDraft(draft, owner, withRules).map((i) => `${i.path}:${i.code}`);
+  const shopGroup = (segment: Record<string, unknown>, over: Record<string, unknown> = {}) =>
+    withMarketDefaults(
+      parsed(
+        rawGroup({
+          funding: 'SELLER',
+          budgetMinor: undefined,
+          testMode: false,
+          segment,
+          ...over,
+        }),
+      ),
+      rules,
+    );
+  const NEW = { kind: 'SELLER_NEW' };
+  const RETURNING = { kind: 'SELLER_RETURNING' };
+  const nearExpiry = (packDate: unknown, over: Record<string, unknown> = {}) =>
+    rawFlash({ flash: { ...(rawFlash().flash as object), packDate }, ...over });
+  const DAY = { kind: 'USE_BY', date: '2026-11-01' };
+
+  it('gives a first order from the shop one use, and no days', () => {
+    expect(shopGroup(NEW)).toMatchObject({ segmentKind: 'SELLER_NEW', maxUsesPerCustomer: 1 });
+    expect(codes(shopGroup(NEW))).toEqual([]);
+    expect(codes(shopGroup(NEW, { maxUsesPerCustomer: 2 }))).toContain('maxUsesPerCustomer:value');
+    expect(codes(shopGroup({ ...NEW, minDaysSinceLastOrder: 30 }))).toContain(
+      'segment.minDaysSinceLastOrder:not-allowed',
+    );
+  });
+
+  it("takes the days of a returning customer from the seller, else from the Market's rules", () => {
+    expect(shopGroup(RETURNING).segmentMinDays).toBe(rules.customerGroupReturningDays);
+    expect(codes(shopGroup(RETURNING))).toEqual([]);
+    expect(shopGroup({ ...RETURNING, minDaysSinceLastOrder: 90 }).segmentMinDays).toBe(90);
+    const bare = parsed(rawGroup({ funding: 'SELLER', segment: RETURNING, testMode: false }));
+    expect(codes(bare)).toContain('segment.minDaysSinceLastOrder:required');
+  });
+
+  it("are a seller's only, and wait for the switch of the Market", () => {
+    for (const segment of [NEW, RETURNING]) {
+      expect(codes(shopGroup(segment), seller, own)).toContain('segment.kind:unavailable');
+      expect(codes(shopGroup(segment), platform)).toContain('segment.kind:not-allowed');
+      expect(codes(shopGroup(segment, { zones: ['BRIS-1'] }))).toContain('zones:not-allowed');
+      expect(codes(shopGroup(segment, { type: 'CASHBACK' }))).toContain('segment.kind:required');
+    }
+  });
+
+  it('reads the date on the pack and names each part that is wrong', () => {
+    expect(parsed(nearExpiry(DAY)).packDate).toEqual(DAY);
+    expect(parsed(rawFlash()).packDate).toBeNull();
+    const issues = (packDate: unknown) => {
+      const read = parseDraft(nearExpiry(packDate));
+      return read.ok ? [] : read.error.map((i) => `${i.path}:${i.code}`);
+    };
+    expect(issues('2026-11-01')).toEqual(['flash.packDate:type']);
+    expect(issues({ kind: 'SELL_BY', date: '2026-02-30' })).toEqual([
+      'flash.packDate.kind:value',
+      'flash.packDate.date:value',
+    ]);
+    expect(issues({ kind: 'USE_BY', date: '' })).toEqual(['flash.packDate.date:required']);
+  });
+
+  it('ends a near-expiry sale by the end of the date on the pack', () => {
+    // The window is 18:00 to 21:00 on 1 November in Brisbane.
+    expect(codes(parsed(nearExpiry(DAY)))).toEqual([]);
+    expect(codes(parsed(nearExpiry({ ...DAY, date: '2026-10-31' })))).toEqual([
+      'endsAt:after-pack-date',
+    ]);
+    const midnight = { ...(rawFlash().flash as object), endsLocal: '2026-11-02T00:00' };
+    expect(codes(parsed(rawFlash({ flash: { ...midnight, packDate: DAY } })))).toEqual([]);
+  });
+
+  it("is a seller's flash sale of listed products, behind its own switch", () => {
+    expect(codes(parsed(nearExpiry(DAY)), seller, own)).toContain('flash.packDate:unavailable');
+    expect(codes(parsed(nearExpiry(DAY, { funding: 'PLATFORM' })), platform)).toContain(
+      'flash.packDate:not-allowed',
+    );
+    const category = { productIds: undefined, categoryIds: [PRODUCT] };
+    expect(codes(parsed(nearExpiry(DAY, category)))).toContain('categoryIds:not-allowed');
+    const brand = { productIds: undefined, brandIds: [PRODUCT] };
+    expect(codes(parsed(nearExpiry(DAY, brand)))).toContain('brandIds:not-allowed');
   });
 });

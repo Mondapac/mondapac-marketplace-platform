@@ -17,6 +17,7 @@ import {
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -29,6 +30,7 @@ import {
   MemoryThresholds,
   MemoryFreeShipping,
   phase3Fakes,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
@@ -212,6 +214,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...p3,
       stepUp,
       audit,
@@ -368,7 +371,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(entry.after).toMatchObject({ type: 'referral', funding: 'platform' });
       expect(
         JSON.stringify(entry, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)),
-      ).not.toMatch(/accountId|segment/);
+      ).not.toMatch(/accountId|groupId|segmentGroup/i);
     });
   });
 
@@ -559,6 +562,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           segment: { kind: 'MANUAL_GROUP', groupId: GROUP },
           reward: { kind: 'PERCENT', bps: 500 },
         });
+
+      it('says in the audit row that it is for a group, never which one (PR 2.4)', async () => {
+        await adminCreate(manual());
+        const { after } = audit.entries.at(-1)!;
+        expect(after).toMatchObject({ type: 'customer-group', segmentKind: 'manual-group' });
+        expect(Object.values(after!)).not.toContain(GROUP);
+      });
 
       it('applies to a customer in the group, and asks once per group', async () => {
         await adminCreate(manual());
@@ -801,6 +811,93 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     });
   });
 
+  describe("a shop's new and returning customers (marketing plan PR 2.4)", () => {
+    const shop = (segment: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+      type: 'CUSTOMER_GROUP',
+      name: 'From this shop',
+      funding: 'SELLER',
+      startsAt: startsAt(),
+      reward: { kind: 'PERCENT', bps: 1000 },
+      segment,
+      ...extra,
+    });
+    const NEW = { kind: 'SELLER_NEW' };
+    const RETURNING = { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 30 };
+    const cart = () => request([line(1, 10000n, 1), line(2, 10000n, 1, SELLER_2)]);
+    const orders = () => p3.orderHistory;
+    const orderedDaysAgo = (sellerId: string, days: number) => {
+      orders().shopsRead.add(REFERRER);
+      orders().lastOrderAtShop.set(`${REFERRER}:${sellerId}`, T0.subtract({ hours: 24 * days }));
+    };
+    const discount = async (req = cart()) => (await quote(req)).totals.goodsDiscount;
+
+    beforeEach(() => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+    });
+
+    it("gives the shop's own money to a customer who never ordered from it, whatever they bought elsewhere", async () => {
+      const made = await sellerCreate(shop(NEW));
+      expect(made).toMatchObject({ segment: NEW, maxUsesPerCustomer: 1 });
+      orderedDaysAgo(SELLER_2, 3);
+      const out = await quote(cart());
+      expect(out.totals).toMatchObject({
+        goodsDiscount: 1000n,
+        sellerShare: 1000n,
+        platformShare: 0n,
+      });
+      // Only the shop that has such a discount is asked about, and nobody else.
+      expect(orders().shopsAsked).toEqual([[SELLER]]);
+      orderedDaysAgo(SELLER, 1);
+      expect(await discount()).toBe(0n);
+    });
+
+    it('gives a returning customer the discount from the day it names, and never a new one', async () => {
+      await sellerCreate(shop(RETURNING));
+      orderedDaysAgo(SELLER, 29);
+      expect(await discount()).toBe(0n);
+      orderedDaysAgo(SELLER, 30);
+      expect(await discount()).toBe(1000n);
+      orders().lastOrderAtShop.clear();
+      expect(await discount()).toBe(0n);
+    });
+
+    it('gives neither to a guest, or when the orders cannot be read', async () => {
+      await sellerCreate(shop(NEW));
+      await sellerCreate(shop(RETURNING));
+      // Nothing read about this customer: not the same as "never ordered".
+      expect(await discount()).toBe(0n);
+      orders().shopsRead.add(REFERRER);
+      expect(await discount()).toBe(1000n);
+      expect(await discount({ ...cart(), customerAccountId: null })).toBe(0n);
+      orders().throws = true;
+      expect(await discount()).toBe(0n);
+    });
+
+    it('asks nothing about the customer when the cart has nothing of that shop', async () => {
+      await sellerCreate(shop(NEW));
+      await quote(request([line(2, 10000n, 1, SELLER_2)]));
+      expect(orders().shopsAsked).toEqual([]);
+    });
+
+    it('stops with the switch of the Market, for those that exist too', async () => {
+      await sellerCreate(shop(NEW));
+      orders().shopsRead.add(REFERRER);
+      expect(await discount()).toBe(1000n);
+      deps = { ...deps, policy };
+      expect(await discount()).toBe(0n);
+      expect(orders().shopsAsked).toHaveLength(1);
+      const refused = await make(CreateOwnPromotion).execute(seller(), shop(NEW));
+      expect(fields(refused)).toContain('segment.kind:unavailable');
+    });
+
+    it('is not an admin’s to make', async () => {
+      for (const segment of [NEW, RETURNING]) {
+        const result = await make(CreatePromotion).execute(admin(), group({ segment }));
+        expect(fields(result)).toContain('segment.kind:not-allowed');
+      }
+    });
+  });
+
   describe('the Follow gift (store page)', () => {
     const anonymous = () => testCallContext(market, 'anonymous', 'promo3-anon-abcdef');
     const gifts = (sellerId: string, context: CallContext = anonymous()) =>
@@ -937,6 +1034,30 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(await apply(NEWBIE, referrerCode)).toEqual(notEligible);
       p3.orderHistory.lastOrder.set(NEWBIE_2, T0.subtract({ hours: 24 * 400 }));
       expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
+    });
+
+    it('claims the one source of the account first; a shop that brought it refuses the code', async () => {
+      const notEligible = { ok: false, error: { code: 'promotions.referral-not-eligible' } };
+      expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);
+      expect(p3.accountSources.rows.get(NEWBIE)).toEqual({ kind: 'FRIEND', accountId: REFERRER });
+      // Refused before any look at the code, so an unknown one gets the same answer.
+      p3.accountSources.rows.set(NEWBIE_2, { kind: 'SELLER', sellerId: SELLER });
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
+      expect(await apply(NEWBIE_2, 'A'.repeat(referrerCode.length))).toEqual(notEligible);
+      p3.accountSources.rows.delete(NEWBIE_2);
+      p3.accountSources.broken = true;
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      p3.accountSources.broken = false;
+      // A wrong code or the own code claims nothing.
+      const claims = p3.accountSources.claims.length;
+      await apply(NEWBIE_2, 'A'.repeat(referrerCode.length));
+      p3.orderHistory.lastOrder.set(REFERRER, null);
+      await apply(REFERRER, referrerCode);
+      expect(p3.accountSources.claims).toHaveLength(claims);
+      expect(p3.referrals.rows.size).toBe(1);
     });
 
     it('refuses when the order history cannot be read (fail closed)', async () => {
@@ -1984,6 +2105,32 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           value: { outcome: 'nothing' },
         });
         expect(credits()).toHaveLength(0);
+      });
+
+      it('pays only the referrer who is the one source of the buyer; an unreadable source waits', async () => {
+        const rejected = { ok: true, value: { outcome: 'rejected' } };
+        await applyAs(NEWBIE);
+        p3.accountSources.broken = true;
+        const order = deliverOrder(1, NEWBIE, 5000n);
+        expect((await qualify(order)).ok).toBe(false);
+        p3.accountSources.broken = false;
+        p3.accountSources.rows.set(NEWBIE, { kind: 'SELLER', sellerId: SELLER });
+        expect(await qualify(order)).toEqual(rejected);
+        expect([...p3.referrals.rows.values()][0]).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'OTHER_SOURCE',
+        });
+        // An older referral marketing has not copied: a shop's invite before the code wins, and one
+        // that cannot be read waits.
+        await applyAs(NEWBIE_2);
+        p3.accountSources.rows.delete(NEWBIE_2);
+        p3.exclusiveCustomers.broken = true;
+        const second = deliverOrder(2, NEWBIE_2, 5000n);
+        expect((await qualify(second)).ok).toBe(false);
+        p3.exclusiveCustomers.broken = false;
+        p3.exclusiveCustomers.sellers.set(NEWBIE_2, SELLER);
+        expect(await qualify(second)).toEqual(rejected);
+        expect(p3.walletCredit.grants).toHaveLength(0);
       });
 
       it('rejects a referral of the same household or the same payment, and never rewards it', async () => {

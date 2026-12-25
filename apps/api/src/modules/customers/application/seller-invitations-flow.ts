@@ -23,6 +23,7 @@ import {
 } from '../domain/seller-invitations';
 import type { AdminDayZone } from './ports/admin-day-zone';
 import type { CustomerReadModelRepository } from './ports/customer-read-models.repository';
+import type { AccountSources } from '../contracts/account-sources';
 import type { InvitationPeers } from './ports/invitation-peers';
 import type { SheetWriter } from './ports/sheet-writer';
 import {
@@ -64,6 +65,8 @@ export interface InvitationDependencies {
   readonly outbox: OutboxWriter;
   readonly invitationPeers: InvitationPeers;
   readonly invitationRules: InvitationRulesSource;
+  /** The one source of a buyer account, owned by marketing (ADR-0065). */
+  readonly accountSources: AccountSources;
   /** The admin export's step-up proof and its XLSX writer. */
   readonly stepUp: StepUpProofConsumer;
   readonly sheetWriter: SheetWriter;
@@ -238,7 +241,7 @@ export interface JoinedStore {
 
 /**
  * The signed-in customer claims an invite link (plan 7, "sign-up with seller link"). New sign-ups
- * only: an account attributed already, signed up longer ago than the Market's window, or with an
+ * only: an account attributed already or brought by someone else (its one source, ADR-0065), signed up longer ago than the Market's window, or with an
  * order is refused and nothing is recorded; a customer on the store's own team is recorded as
  * rejected (the admin sees it) and refused alike. Otherwise the attribution is recorded (flagged
  * `link-burst` when the link brought many customers in a day), its event drives the seller's
@@ -267,6 +270,50 @@ export async function joinStoreByInvitation(
   if (!tied.ok) return err({ code: 'customers.unavailable' });
 
   const { market } = context;
+  const factsOf = async (now: Temporal.Instant) => {
+    const signedUpAt = await deps.readModels.signedUpAtOf(market, accountId);
+    if (signedUpAt === null) return null;
+    const [existing, stats, sellerLastDay] = await Promise.all([
+      deps.attributions.findOf(market, accountId),
+      deps.readModels.findStats(market, accountId),
+      deps.attributions.countOfSellerSince(
+        market,
+        link.sellerId,
+        now.subtract({ hours: DAY_HOURS }),
+      ),
+    ]);
+    return {
+      now,
+      signedUpAt,
+      orderCount: stats?.orderCount ?? 0,
+      attributed: existing !== null,
+      sellerTeam: tied.value,
+      sellerLastDay,
+    };
+  };
+
+  // The buyer's one source is claimed (marketing owns it) only when this claim would be recorded
+  // as active, and before it is: a buyer whom a friend or another shop brought is refused. If the
+  // unit below then fails, the same link can be claimed again.
+  const expected = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const facts = await factsOf(deps.clock.now());
+      return ok(facts === null ? null : decideClaim(facts, rules));
+    },
+    { readOnly: true },
+  );
+  if (!expected.ok) return err({ code: 'customers.unavailable' });
+  const claims = expected.value?.kind === 'record' && expected.value.status === 'active';
+  if (claims) {
+    const claimed = await deps.accountSources.claimOwn(context, {
+      kind: 'SELLER',
+      sellerId: link.sellerId,
+    });
+    if (!claimed.ok) return err({ code: 'customers.unavailable' });
+    if (claimed.value === 'taken') return err({ code: 'customers.invitation-not-eligible' });
+  }
+
   const recorded = await deps.unitOfWork.run<AttributionStatus | 'refused', InvitationFailure>(
     market,
     async () => {
@@ -276,31 +323,14 @@ export async function joinStoreByInvitation(
         return err({ code: 'customers.invitation-not-found' });
       }
       const now = deps.clock.now();
-      const signedUpAt = await deps.readModels.signedUpAtOf(market, accountId);
       // The directory copies a new account within seconds; until then the claim cannot be
       // recorded (the attribution row needs the directory row) and the storefront asks again.
-      if (signedUpAt === null) return err({ code: 'customers.unavailable' });
-      const [existing, stats, sellerLastDay] = await Promise.all([
-        deps.attributions.findOf(market, accountId),
-        deps.readModels.findStats(market, accountId),
-        deps.attributions.countOfSellerSince(
-          market,
-          link.sellerId,
-          now.subtract({ hours: DAY_HOURS }),
-        ),
-      ]);
-      const decision = decideClaim(
-        {
-          now,
-          signedUpAt,
-          orderCount: stats?.orderCount ?? 0,
-          attributed: existing !== null,
-          sellerTeam: tied.value,
-          sellerLastDay,
-        },
-        rules,
-      );
+      const facts = await factsOf(now);
+      if (facts === null) return err({ code: 'customers.unavailable' });
+      const decision = decideClaim(facts, rules);
       if (decision.kind === 'refuse') return ok('refused');
+      // It became recordable since the look above, so its source is not claimed: ask again.
+      if (decision.status === 'active' && !claims) return err({ code: 'customers.unavailable' });
       const attribution: SellerAttribution = {
         accountId,
         sellerId: link.sellerId,

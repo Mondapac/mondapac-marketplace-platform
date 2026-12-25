@@ -15,7 +15,7 @@ refund or panel work is in this package.
   every role); only the target list and the zone thresholds may be deleted.
 - A pure calculation (`domain/calculation`), tested first, with no Market lookup and no I/O.
 - 25 use cases (admin, seller, a system quote for other modules, an anonymous was-price check).
-- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPriceEligible` (rule `anonymous`).
+- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
   amount, free-shipping default, new-seller days, prior-approval threshold, was-price window,
@@ -193,6 +193,10 @@ promotion data; nothing is hardcoded.
   customer who has never ordered (asked of `CustomerOrderHistory`; unknown refuses). Own code, repeat referral,
   prior orders and unreadable history all answer `promotions.referral-not-eligible` (409); an unknown or
   malformed code answers `promotions.not-found`, so the answer does not reveal which codes exist.
+  Marketing plan PR 3.2 (ADR-0065): the buyer's one source is read before the code and claimed from
+  `marketing` before the referral is written; a buyer brought by a shop's invite is not eligible, and
+  `promotions.unavailable` when the source cannot be asked. The source is read again before the reward: a
+  referrer who is not the source is `REJECTED`, `OTHER_SOURCE`.
   After the referred customer's qualifying seller order is delivered (`ordering.seller-order-delivered.v1`,
   handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`: same household,
   same payment; unknown leaves the referral pending until it expires), then the per-referrer cap and the
@@ -720,7 +724,8 @@ store list. It lists only what any buyer gets without doing anything: live, auto
 customer group, follower or credit type, no delivery-zone limit, not in test mode, uses, budget and
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
-a reward, a budget or a funding split.
+a name, a budget or a funding split. Since marketing plan PR 2.6 it carries `terms`, the public words
+of the offer, for a seller's own discount only (see "Offers page" below).
 
 ## Admin Promotions list and page (marketing plan PR 0.3, 2026-12-24)
 
@@ -1170,7 +1175,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Codes, several items, minimum spend, groups and followers** are never a price.
 - **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
   currency shows the price without a sale; the page never fails for it.
-- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+- **Struck-through price:** promotions' was-price rule (`wasPricesEligible`, one question for a page) decides, as for specials.
   `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
   its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
   window has no struck-through price. A record is exact only since its last change (`updatedAt`);
@@ -1219,3 +1224,121 @@ Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows 
 - **Deploy and roll back.** Older code ignores the columns and gives the discount all day. Create no
   promotion with hours until every API and worker node runs this version, and bring the API up before
   the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.
+
+## Gift with purchase (marketing plan PR 2.3, 2026-12-25)
+
+Migration `20261225164000_promotions_gift_with_purchase` (type `GIFT_WITH_PURCHASE`, column
+`gift_product_id`, CHECKs). **Its own switch:** Market config `promotions.giftWithPurchase`, absent
+(off) in Australia. Off, nobody can make a gift, the panels do not offer it and a stored one gives
+nothing; seller gifts wait for it too. A platform gift also waits for the GST ruling. Code: `domain/calculation/gift.ts` and `gift-offers.ts`.
+
+- **The gift is a normal cart line that the buyer adds.** The promotion takes its price off. Stock,
+  delivery, cancel and refund use the paths every line uses; the server never adds a line. The gift
+  and the goods that earn it are of one store: the seller's own, or the one store the admin names.
+- **Terms.** One product, 1 to 10 units (`get_qty`), a minimum spend and the highest LIST price of one
+  unit (`reward_amount_minor`); a unit above it is not the gift. The store must sell the product when
+  the gift is made or edited (`not-sold`). Also: goods that count, hours,
+  combinable, budget and uses. Not: a code, co-funding, `capMinor`, `maxPerOrderMinor`.
+- **Spend** is the goods that count, after item discounts and without the gift units. A line in the
+  pool of a buy X get Y, multi-buy or bundle that applied is never the gift.
+- **All or nothing.** When a line cap, the seller's maximum, the budget or (platform) the order's
+  commission does not cover the whole value, there is no gift. One gift per store and one of the
+  platform in an order; the one worth most wins, then the smaller id.
+- **The value is spread** over the goods that earned it and the gift, as a bundle is, because a line
+  of zero cannot be refunded. Goods A$50.00 with a gift of A$10.00: the goods cost A$41.67 net and the
+  gift A$8.33. A return pays back the net of its line; no other line is charged. Later offers read
+  their minimum on the goods as before the spread.
+- **Checkout.** The summary has `gifts[]` per store: `given`, `earned` (add it and it is free) or
+  `spend-more` with `remaining`. `earned` is the same engine run once more with the gift at its
+  highest price, never a second rule: every added unit must be free, every other discount must stay
+  and the buyer must pay no more. `spend-more` is said only when the same holds for the cart with
+  that much more in it. A gift that its store no longer sells is not named. The hints are worked
+  out only when a quote asks for them (`giftHints`, the summary alone); when they fail the list is
+  empty and the quote stands. The commission loop keeps the last quote that the commission covers,
+  so an all-or-nothing flip cannot block Pay.
+- **Seller limits.** The headline share is `gift / (minimum + gift)`: above 70 % refused, above 50 %
+  or from a new seller it waits for approval.
+- **Known limits.** What is left of the budget may be less than one gift while the page still says
+  Active (`FE-20261225-gift-budget-below-one-gift`). A store that cannot supply the goods leaves the
+  buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
+  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
+- **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
+  the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
+  and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),
+  and `FE-20261225-gift-kept-when-goods-unavailable`.
+- **Deploy and roll back.** Create no gift until every API and worker node runs this version, and
+  bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
+  back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an
+  ended one.
+
+## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
+
+- **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the
+  reward, the cap, the largest share of a price the cart lets it take (`maxShareBps`: a fixed amount, and
+  a "buy X get Y" whose percent is above it, see below), the minimum spend, the
+  quantities (each product of a bundle with its own), the limits per customer and per order, whether
+  the units are limited, whether it combines, and its end (with hours: the first close, when sooner). It is `null` for a platform discount, for one the seller does not pay, and for
+  a sale that `salePrices` already tells as the price of the product. Never an id, a name, a budget, a
+  number of uses or who pays.
+- **"Buy 2, get 1 free" over different items:** the cart holds each line to the seller's share. Three of
+  one item give one free; a cheaper item on a line of its own is discounted up to the share only
+  (70% in Australia). The site says so beside the offer; whether the group should share the limit
+  instead is FE-20261225-buy-get-share-over-group.
+- **`saleScopes`** (`promotions.list-sale-scopes`, rule `anonymous`, in process only) answers where a
+  sale told as a price may apply, without the used-up ones (sellers, and products, categories or brands), so that search can look
+  for the goods. It is only a hint: `salePrices` alone decides whether a unit has a sale and what it is.
+- **`wasPricesEligible`** takes up to 200 prices in one question and reads each source once.
+- Everything stays behind the Market switch: with promotions off the page lists special prices only.
+- The page is described in docs/modules/search/search.md "Offers page" and
+  docs/modules/storefront/storefront.md "Offers page".
+
+## New or returning customers of a store, and the near-expiry sale (marketing plan PR 2.4, 2026-12-25)
+
+Migration `20261225167000_promotions_shop_customers_near_expiry` (two segment kinds, columns
+`pack_date_kind` and `pack_date`, CHECKs). **Two switches of their own,** both absent (off) in
+Australia: Market config `promotions.shopCustomerGroups` and `promotions.nearExpirySale`. Off, the
+form does not offer the type, nobody can make one, a stored one gives nothing and nothing is asked
+about the customer.
+
+**New and returning customers.** Two more segments of `CUSTOMER_GROUP`, for sellers only and paid by
+the seller.
+
+- `SELLER_NEW`: the customer never had an order confirmed in this store. An order in another store
+  does not count. Always one use per customer.
+- `SELLER_RETURNING`: the last confirmed order in this store is at least `segmentMinDays` old. The form
+  starts with the Market's `customerGroupReturningDays` and one use per customer.
+- The fact is `ownLastOrdersWithSellers` of the customers facade, read from `customers.seller_customers`, once
+  per quote, for the sellers that have such a discount and only for a signed-in customer. While the
+  read model is behind the customer's newest order the answer is "unknown" and the discount is not
+  given: fail closed, never a guess.
+- The buyer sees the amount off at checkout. Cards and store pages never show it, because the price is
+  not everyone's.
+
+**Near-expiry sale.** A seller's `FLASH_SALE` with `flash.packDate` (`USE_BY` or `BEST_BEFORE`, and the
+day). Code: `domain/pack-date.ts`.
+
+- Chosen products and a number of units, as every flash sale. The sale ends by the end of the day on the
+  pack, on the clock of the sale. One sale has one date.
+- The date cannot be changed after creation (use case, and no UPDATE grant): buyers were told it.
+- It is on the seller's own clock (`packZoneOf`): another `flash.timeZone` is refused, because a zone
+  further west would sell food past its use-by day.
+- **The buyer sees the date with the sale price**: on cards, showcases and the product page
+  (`sale.packDate` of the search reads) and on the line in the signed-in cart and at checkout
+  (`lines[].packDate` of the summary, with how many of the units have it). Cards and the product page show no sale whose
+  date it cannot read. The shopping assistant has no place for the date, so it tells the ordinary price
+  (`FE-20261225-assistant-near-expiry-price`).
+- **Before the switch goes on:** `FE-20261225-pack-date-checked-at-pay` (Pay compares only the total, so
+  a sale of the same amount with another date can take over between the summary and Pay),
+  `FE-20261225-pack-date-on-order` (the order and the packing page do not keep the date),
+  `FE-20261225-near-expiry-delivery-after-date` (an order can arrive after it) and
+  `FE-20261225-pack-date-in-guest-cart`.
+
+**Known limits.** A new account gets the first-order discount again
+(`FE-20261225-first-shop-order-new-account`). Until the read models have caught up with a customer's
+first paid order, a second one can still count as new or returning; the uses per customer, counted at
+redemption under the lock, bound it, and a returning discount without that limit is the seller's choice.
+Before `shopCustomerGroups` goes on: `FE-20261225-last-order-counts-cancelled-part`. The admin's test cart does not know the two segments.
+
+**Deploy and roll back.** Switch on only when every API and worker node runs this version, API before
+panels and site: an older node skips the two segments but would sell a near-expiry sale without its
+date. To go back, switch both off or pause them, roll back the code only and keep the migration.

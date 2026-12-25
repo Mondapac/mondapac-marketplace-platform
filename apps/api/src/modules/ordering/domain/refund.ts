@@ -112,6 +112,8 @@ export interface Refund {
   readonly currency: string;
   /** Lines plus shipping, tax included: what goes back to the customer. */
   readonly gross: bigint;
+  /** The part of `gross` that goes back as store credit; the card gets the rest (marketing 3.1). */
+  readonly credit: bigint;
   readonly tax: bigint;
   /** The shipping part (gross and its tax), with the seller order's frozen rate and basis. */
   readonly shipping: {
@@ -130,6 +132,11 @@ export interface Refund {
   readonly state: RefundState;
   readonly stripeIdempotencyKey: string;
   readonly stripeRefundId: string | null;
+  /**
+   * When the card part of a refund with credit was done: Stripe confirmed it, or there was none.
+   * Always null for a refund without credit.
+   */
+  readonly cardSettledAt: Temporal.Instant | null;
   readonly attempts: number;
   readonly requestedAt: Temporal.Instant;
   readonly settledAt: Temporal.Instant | null;
@@ -169,6 +176,9 @@ export interface RefundTarget {
   readonly total: bigint;
   /** The gross of the refunds not failed (the stored running sum). */
   readonly refunded: bigint;
+  /** The part of `total` paid with store credit, and how much of it `refunded` gave back. */
+  readonly credit: bigint;
+  readonly refundedCredit: bigint;
   /** How many refunds of the seller order have not failed (the seller's page shows them). */
   readonly refundCount: number;
   /** Whether a refund of this seller order is still waiting for Stripe. */
@@ -370,6 +380,25 @@ export function planRefund(
 }
 
 /**
+ * How much of a refund goes to the card (owner decision of 25 Oct 2026: a part refund goes to the
+ * card first): what the card paid for this seller order and has not got back yet, at most. The
+ * rest is store credit. An order without credit goes back to the card whole.
+ */
+export function cardPartOf(
+  target: Pick<RefundTarget, 'total' | 'refunded' | 'credit' | 'refundedCredit'>,
+  gross: bigint,
+): bigint {
+  const cardPaid = target.total - target.credit;
+  const cardBack = target.refunded - target.refundedCredit;
+  const cardLeft = cardPaid > cardBack ? cardPaid - cardBack : 0n;
+  return gross < cardLeft ? gross : cardLeft;
+}
+
+/** Whether Stripe has nothing (more) to do for a refund: only its credit part is still open. */
+export const cardPartDone = (refund: Pick<Refund, 'cardSettledAt'>): boolean =>
+  refund.cardSettledAt !== null;
+
+/**
  * The refund's money from the plan and the tax `tax` reversed (one per line, then the shipping):
  * a tax-inclusive line gives back its unit price per unit (the tax is inside), a tax-exclusive
  * line its unit price plus the tax reversed. Null when the sum would pass what the seller order
@@ -418,6 +447,7 @@ export function priceRefund(
   const gross = lines.reduce((sum, l) => sum + l.gross, 0n) + (shipping?.gross ?? 0n);
   const tax = lines.reduce((sum, l) => sum + l.tax, 0n) + (shipping?.tax ?? 0n);
   if (gross <= 0n || target.refunded + gross > target.total) return null;
+  const card = cardPartOf(target, gross);
   return {
     ...details,
     orderId: target.orderId,
@@ -425,10 +455,12 @@ export function priceRefund(
     sellerId: target.sellerId,
     currency: target.currency,
     gross,
+    credit: gross - card,
     tax,
     shipping,
     state: 'pending',
     stripeRefundId: null,
+    cardSettledAt: card === 0n ? details.requestedAt : null,
     attempts: 0,
     settledAt: null,
     lines,
