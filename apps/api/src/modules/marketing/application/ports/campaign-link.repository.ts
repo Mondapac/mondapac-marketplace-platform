@@ -1,5 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { CampaignSourcedOrder } from '../../contracts/marketing-report.facade';
+import type {
+  CampaignSourcedOrder,
+  LinkForReport,
+  OrderSourcesWindow,
+  PeriodSourcedOrder,
+} from '../../contracts/marketing-report.facade';
 import type { CampaignRecord } from '../../domain/campaign';
 import type {
   CampaignLinkRecord,
@@ -77,6 +82,20 @@ export interface CampaignLinkRepository {
     partnerWindow: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
     limit: number,
   ): Promise<readonly CampaignSourcedOrder[]>;
+  /**
+   * The orders placed in the window with their one source, by the rules of {@link sourcedOrders} but
+   * over all campaigns; one that nothing brought is left out. Null when `limit` rows or more are there.
+   */
+  sourcesIn(
+    market: MarketContext,
+    window: OrderSourcesWindow,
+    limit: number,
+  ): Promise<readonly PeriodSourcedOrder[] | null>;
+  /** The names of the links and of their campaigns. */
+  linksForReport(
+    market: MarketContext,
+    ids: readonly Id<'CampaignLink'>[],
+  ): Promise<readonly LinkForReport[]>;
 }
 
 export const CAMPAIGN_LINK_REPOSITORY = Symbol('MARKETING_CAMPAIGN_LINK_REPOSITORY');

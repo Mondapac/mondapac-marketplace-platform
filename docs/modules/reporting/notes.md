@@ -1292,3 +1292,26 @@ reporting imports marketing, never the other way: ordering already imports marke
 - **Size.** Over 50,000 orders the answer is `too-many-orders`. `seller_orders` has no index by order,
   so it is read by the campaign's paid days (to 14 days after the end) in batches of
   25,000 ids: about one second at the limit, and the whole page about 2.5 seconds.
+
+### Sales by campaign link (marketing plan PR 4.5)
+
+**`reporting.view-marketplace-campaign-link-sales`** (both keys of `discount-cost` and
+`marketing.campaign.view`, a platform admin acting as themselves) builds the section
+`campaign-link-sales`: the orders **paid** in the period that a link, a partner code or a friend's
+invite brought.
+
+- **One order, one row**, so here the rows do add up to the total. Marketing tells the source of each
+  order (`orderSourcesForReport`); a friend's invite takes it when a seller order says it was the
+  buyer's first. An invite on a later order, without a link or a code, is no source.
+- **Not the sum of campaigns.** A campaign's results also hold the orders that only took its discount,
+  over its whole time.
+- Sales, and what is left out, are as in the results of a campaign. The share is of the period's GMV,
+  which keeps refunds and cancelled orders in, so it is a little low rather than high.
+- **Rows.** The five links that sold the most, "other links", all partner codes, all friend invites.
+  A link of 1 to 4 orders is never named, nor one that must be held back: its name alone would say five
+  or more. `shownParts` holds back as in a campaign; under five orders
+  in all there are no figures. A source without an order has no row.
+- **Placed and paid.** Marketing knows when an order was placed, so it is asked from seven days before
+  the period to an hour after it.
+- **Size.** Over 20,000 stored sources, later orders of invited buyers among them, the answer is `too-many-orders`; at that number the section
+  takes about half a second (measured beside as many other orders), of the 1.5 seconds it has.

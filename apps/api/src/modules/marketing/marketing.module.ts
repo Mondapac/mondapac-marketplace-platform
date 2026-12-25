@@ -72,6 +72,7 @@ import { SetCampaignPromotions } from './application/use-cases/set-campaign-prom
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
 import { ViewCampaignForReport } from './application/use-cases/view-campaign-for-report.use-case';
+import { ViewOrderSourcesForReport } from './application/use-cases/view-order-sources-for-report.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -271,6 +272,7 @@ function sourceUseCaseProvider<U>(
       SetCampaignPromotions,
       ViewCampaignLinks,
       ViewCampaignForReport,
+      ViewOrderSourcesForReport,
       CreateCampaignLink,
       EditCampaignLink,
       RemoveCampaignLink,
@@ -308,8 +310,9 @@ function sourceUseCaseProvider<U>(
     },
     {
       provide: MARKETING_REPORT_FACADE,
-      inject: [ViewCampaignForReport],
-      useFactory: (view: ViewCampaignForReport) => new MarketingReportFacadeImplementation(view),
+      inject: [ViewCampaignForReport, ViewOrderSourcesForReport],
+      useFactory: (view: ViewCampaignForReport, orderSources: ViewOrderSourcesForReport) =>
+        new MarketingReportFacadeImplementation(view, orderSources),
     },
     {
       provide: CheckCampaignBudgets,

@@ -1,14 +1,16 @@
 import type {
   AdminKpis,
+  CampaignLinkSalesKpis,
   CouponsKpis,
   DiscountCostKpis,
   KpiMoney,
+  LinkSalesRow,
   NewBuyersKpis,
   RunningDiscount,
   RunningFigures,
 } from '../dashboard/kpi-types.ts';
 
-// Answers of the four sections of Analytics > Marketing, for its tests and its pictures.
+// Answers of the five sections of Analytics > Marketing, for its tests and its pictures.
 
 const aud = (minor: number): KpiMoney => ({ amountMinor: String(minor), currency: 'AUD' });
 const up = (value: number) => ({ value, direction: 'up' as const, state: 'ok' as const });
@@ -110,6 +112,65 @@ export const COUPONS: Extract<CouponsKpis, { status: 'available' }> = {
 };
 const COUPONS_OFF: CouponsKpis = { status: 'off' };
 
+const linkRow = (
+  n: number,
+  label: string,
+  campaignName: string,
+  orders: number,
+  sales: number,
+): LinkSalesRow => ({
+  source: 'link',
+  link: { id: `link-${n}`, label, campaignId: `campaign-${n}`, campaignName },
+  orders,
+  sales: aud(sales),
+});
+const sourceRow = (
+  source: LinkSalesRow['source'],
+  orders: number | null,
+  sales = 0,
+): LinkSalesRow => ({ source, link: null, orders, sales: orders === null ? null : aud(sales) });
+export const LINK_SALES: Extract<CampaignLinkSalesKpis, { status: 'available' }> = {
+  status: 'available',
+  countsLinks: true,
+  orders: 331,
+  sales: aud(2_312_000),
+  gmvShareBp: 1140,
+  rows: [
+    linkRow(1, 'Instagram bio', 'Summer barbecue', 121, 842_000),
+    linkRow(2, 'Mosque noticeboard QR', 'Ramadan 2027', 64, 455_000),
+    linkRow(3, 'Community newsletter', 'Ramadan 2027', 31, 214_000),
+    sourceRow('other-links', 14, 96_000),
+    sourceRow('partner-codes', 58, 418_000),
+    sourceRow('friend-invites', 43, 287_000),
+  ],
+};
+/** Australia now: links are not counted, codes and invites are. */
+export const LINKS_OFF: CampaignLinkSalesKpis = {
+  ...LINK_SALES,
+  countsLinks: false,
+  orders: 67,
+  sales: aud(478_000),
+  gmvShareBp: 236,
+  rows: [sourceRow('partner-codes', 58, 418_000), sourceRow('friend-invites', 9, 60_000)],
+};
+/** Orders of links from before the counting was switched off, too few to show. */
+export const HELD_BACK: CampaignLinkSalesKpis = {
+  ...LINKS_OFF,
+  orders: 70,
+  sales: aud(498_000),
+  rows: [
+    sourceRow('other-links', null),
+    sourceRow('partner-codes', 58, 418_000),
+    sourceRow('friend-invites', null),
+  ],
+};
+const noSales = (none: boolean, countsLinks: boolean): CampaignLinkSalesKpis => ({
+  status: 'not-enough-data',
+  countsLinks,
+  none,
+  minimum: 5,
+});
+
 const figures = (orders: number, sales: number, cost: number): RunningFigures => ({
   status: 'available',
   orders,
@@ -203,18 +264,23 @@ export const FIRST_ORDER: RunningDiscount = {
   figures: figures(108, 812_000, 108_000),
 };
 
-type Answer = Pick<AdminKpis, 'discountCost' | 'newBuyers' | 'runningDiscounts' | 'coupons'>;
+type Answer = Pick<
+  AdminKpis,
+  'discountCost' | 'newBuyers' | 'runningDiscounts' | 'coupons' | 'campaignLinkSales'
+>;
 const answer = (
   cost: DiscountCostKpis,
   buyers: NewBuyersKpis,
   running: number,
   rows: readonly RunningDiscount[],
   coupons: CouponsKpis = COUPONS_OFF,
+  linkSales: CampaignLinkSalesKpis = noSales(true, false),
 ): Answer => ({
   discountCost: { status: 'ok', kpis: cost },
   newBuyers: { status: 'ok', kpis: buyers },
   runningDiscounts: { status: 'ok', kpis: { running, rows } },
   coupons: { status: 'ok', kpis: coupons },
+  campaignLinkSales: { status: 'ok', kpis: linkSales },
 });
 const PREPARING = { status: 'preparing' as const };
 const FEW = { status: 'not-enough-data' as const, minimum: 5 };
@@ -228,6 +294,7 @@ export const ALL_ON: Answer = answer(
   17,
   [FREE_DELIVERY, CAMPAIGN, FIRST_ORDER, LAMB, NUTS],
   COUPONS,
+  LINK_SALES,
 );
 /** The first minutes after a deploy: the older orders are still being read. */
 export const STILL_READING: Answer = answer(
@@ -240,6 +307,7 @@ export const STILL_READING: Answer = answer(
   3,
   [FIRST_ORDER, LAMB, NUTS].map((row) => ({ ...row, figures: PREPARING })),
   { ...COUPONS, refundsCounted: false },
+  LINKS_OFF,
 );
 /** 1 to 4 of everything. */
 export const TOO_FEW: Answer = answer(
@@ -268,12 +336,14 @@ export const TOO_FEW: Answer = answer(
     apology: { uses: 1, amount: null },
     now: { ready: 24, endingSoon: 2 },
   },
+  noSales(false, true),
 );
 export const FAILED: Answer = {
   discountCost: { status: 'error' },
   newBuyers: { status: 'error' },
   runningDiscounts: { status: 'error' },
   coupons: { status: 'error' },
+  campaignLinkSales: { status: 'error' },
 };
 /** Nothing sold, nothing running. */
 export const NOTHING: Answer = answer(
@@ -299,12 +369,14 @@ export const NOTHING: Answer = answer(
     apology: { uses: 0, amount: aud(0) },
     now: { ready: 24, endingSoon: 0 },
   },
+  noSales(true, true),
 );
 
 const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-all': ALL_ON,
   'mk-preparing': STILL_READING,
   'mk-empty': NOTHING,
+  'mk-held-back': { ...ALL_ON, campaignLinkSales: { status: 'ok', kpis: HELD_BACK } },
   'p2-thin': TOO_FEW,
   'p2-failed': FAILED,
 };
