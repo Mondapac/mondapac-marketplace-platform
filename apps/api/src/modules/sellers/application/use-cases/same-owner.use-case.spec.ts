@@ -116,7 +116,7 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
     expect(await ask(one, await shop('+61412345678', 'pending'))).toEqual(ok('unknown'));
     const other = await shop('+61412345678');
     const open = jest.spyOn(sealer, 'open');
-    open.mockResolvedValueOnce(err({ code: 'subject-key.destroyed' }));
+    open.mockResolvedValueOnce(err({ code: 'subject-key.destroyed' }) as never);
     expect(await ask(one, other)).toEqual(ok('unknown'));
     open.mockRejectedValueOnce(new Error('key service'));
     expect(await ask(one, other)).toEqual(err({ code: 'sellers.unavailable' }));
