@@ -917,3 +917,15 @@ Panel only (`apps/seller/src/dashboard/get-ready/`): no API change, no migration
   (FE-20261225-get-ready-choice-on-account). Hidden, the card is one line with its progress and Show. An approved
   seller has no page to change the address, so the card links to support.
 - **Markets without approval.** FE-20261225-home-health-before-seller-file, before the first one opens.
+
+## Seller map: Market settings and map files (seller map PR 1, 2026-12-25)
+
+Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; they follow in PRs 2 to 6.
+
+- **Settings.** `sellerMap` of the Market file (`platform/market-config/seller-map-config.ts`): level words, region
+  names, Coverage distances, and Mapbox off unless the Market says so.
+- **Where a postcode lies.** `loadMarketMapFile` (`platform/market-config/market-map-file.ts`) reads
+  `config/market-map/<MARKET>.json`: region, point and council per postcode. No entry = "not on the map".
+- **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
+  Load a neighbour's file when its `box` meets the view.
+- **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.

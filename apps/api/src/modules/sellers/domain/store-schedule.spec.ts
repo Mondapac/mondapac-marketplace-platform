@@ -6,6 +6,7 @@ import {
   nextOpeningAt,
   openSpans,
   openTimesPast,
+  storeBreakAt,
   storeStateAt,
   weekOfBusinessHours,
   type ClosedDays,
@@ -225,6 +226,60 @@ describe('busy and paused', () => {
     expect(local(firstOpeningOnLaterDate(paused, at('2027-01-04T10:30')))).toBe('2027-01-05T09:00');
     // Friday before the opening: Monday, not the same day.
     expect(local(firstOpeningOnLaterDate(paused, at('2027-01-08T07:00')))).toBe('2027-01-11T09:00');
+  });
+});
+
+describe('the break of a store', () => {
+  const pause = (from: string, until: string) =>
+    ({ kind: 'paused', startsAt: at(from), until: at(until) }) as const;
+
+  it('ends with the pause, or at the midnight after the last closed date', () => {
+    const paused = schedule({ shortStatus: pause('2027-01-04T10:00', '2027-01-04T12:00') });
+    expect(storeBreakAt(paused, at('2027-01-04T11:00'))).toEqual({
+      kind: 'paused',
+      until: at('2027-01-04T12:00'),
+    });
+    const closed = schedule({ closedDays: closing('2027-01-05', '2027-01-06') });
+    expect(storeBreakAt(closed, at('2027-01-05T10:00'))).toEqual({
+      kind: 'closed',
+      lastDate: date('2027-01-06'),
+      until: at('2027-01-07T00:00'),
+    });
+  });
+
+  it('is the paused and closed of the state, hour by hour', () => {
+    const night = every(18 * 60, 8 * 60);
+    const stores = [
+      schedule(),
+      schedule({ shortStatus: pause('2027-01-04T10:00', '2027-01-04T12:00') }),
+      schedule({
+        shortStatus: {
+          kind: 'busy',
+          startsAt: at('2027-01-04T10:00'),
+          until: at('2027-01-04T12:00'),
+          extraMinutes: 15,
+        },
+      }),
+      schedule({ week: night, closedDays: closing('2027-01-05', '2027-01-05') }),
+      schedule({
+        week: night,
+        closedDays: closing('2027-01-04', '2027-01-05', at('2027-01-04T20:30')),
+        shortStatus: pause('2027-01-04T19:00', '2027-01-06T01:00'),
+      }),
+      schedule({
+        week: night,
+        closedDays: closing('2027-01-05', '2027-01-05'),
+        shortStatus: pause('2027-01-04T23:00', '2027-01-05T01:00'),
+      }),
+    ];
+    for (const store of stores) {
+      for (let hour = 0; hour < 72; hour += 1) {
+        const instant = at('2027-01-04T00:00').add({ hours: hour });
+        const { status } = storeStateAt(store, instant);
+        const expected = status === 'paused' || status === 'closed' ? status : undefined;
+        expect(storeBreakAt(store, instant)?.kind).toBe(expected);
+      }
+    }
   });
 });
 

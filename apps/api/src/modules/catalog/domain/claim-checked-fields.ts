@@ -809,6 +809,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a count and a timestamp of the review queue: no text',
   },
   OfferReviewQueueFailure: { noCustomerText: 'a failure code of the queue read: no text' },
+  CatalogSellerOffersFacade: { noCustomerText: 'a facade interface of counts per seller: no text' },
   CatalogWorkQueueFacade: { noCustomerText: 'a facade interface of dashboard counts: no text' },
   CatalogPrivacyFacade: {
     noCustomerText: 'a facade interface of account erasure: an account id in, a count out',

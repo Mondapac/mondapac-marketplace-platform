@@ -279,10 +279,12 @@ import { SEARCH_FILTER_READER } from './application/ports/search-filter.reader';
 import { SearchFiltersQuery } from './application/use-cases/search-filters.use-case';
 import { CATALOG_FILTERS_FACADE } from './contracts/catalog-filters.facade';
 import { CatalogFiltersFacadeImplementation } from './presentation/catalog-filters.facade';
+import { ACTIVE_OFFER_COUNTS_READER } from './application/ports/active-offer-counts.reader';
 import { OFFER_TAX_CATEGORIES_READER } from './application/ports/offer-tax-categories.reader';
 import { OFFER_SHIPPING_SAFETY_READER } from './application/ports/offer-shipping-safety.reader';
 import { OFFER_PRIMARY_CATEGORIES_READER } from './application/ports/offer-primary-categories.reader';
 import { PENDING_PRODUCT_REVISIONS_READER } from './application/ports/pending-product-revisions.reader';
+import { ActiveOfferCountsQuery } from './application/use-cases/active-offer-counts.use-case';
 import { OfferTaxCategoriesQuery } from './application/use-cases/offer-tax-categories.use-case';
 import { OfferShippingSafetyQuery } from './application/use-cases/offer-shipping-safety.use-case';
 import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-primary-categories.use-case';
@@ -359,6 +361,8 @@ import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
 import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
 import { CATALOG_FACADE } from './contracts/catalog.facade';
 import { CATALOG_ACTIVITIES_FACADE } from './contracts/catalog-activities.facade';
+import { CATALOG_SELLER_OFFERS_FACADE } from './contracts/catalog-seller-offers.facade';
+import { CatalogSellerOffersFacadeImplementation } from './presentation/catalog-seller-offers.facade';
 import { CATALOG_CULTURES_FACADE } from './contracts/catalog-cultures.facade';
 import { CATALOG_FIXED_LISTS } from './contracts/catalog-fixed-lists';
 import { CatalogCulturesFacadeImplementation } from './presentation/catalog-cultures.facade';
@@ -1028,6 +1032,7 @@ const PORT = {
   namesReader: OFFER_NAMES_READER,
   labelsReader: SELL_UNIT_LABELS_READER,
   productSellUnitFacts: PRODUCT_SELL_UNIT_FACTS_READER,
+  activeOfferCounts: ACTIVE_OFFER_COUNTS_READER,
   taxCategoriesReader: OFFER_TAX_CATEGORIES_READER,
   shippingSafetyReader: OFFER_SHIPPING_SAFETY_READER,
   primaryCategoriesReader: OFFER_PRIMARY_CATEGORIES_READER,
@@ -1966,6 +1971,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         labels: BusinessActivityLabelsQuery,
         checklists: BusinessActivityReviewChecklistsQuery,
       ) => new CatalogActivitiesFacadeImplementation(active, labels, checklists),
+    },
+    // Seller map PR 3: active Offers per seller, for the admin reports.
+    useCaseProvider(ActiveOfferCountsQuery, { unitOfWork: true, activeOfferCounts: true }),
+    {
+      provide: CATALOG_SELLER_OFFERS_FACADE,
+      inject: [ActiveOfferCountsQuery],
+      useFactory: (counts: ActiveOfferCountsQuery) =>
+        new CatalogSellerOffersFacadeImplementation(counts),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {
@@ -5093,6 +5106,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CATALOG_SELLER_ASSISTANT_FACADE,
     CATALOG_FILTERS_FACADE,
     CATALOG_ACTIVITIES_FACADE,
+    CATALOG_SELLER_OFFERS_FACADE,
     CATALOG_CULTURES_FACADE,
     CATALOG_FIXED_LISTS,
     BRAND_CONTENT_USES,

@@ -257,6 +257,11 @@ import {
   type SellUnitLabelsReader,
 } from '../application/ports/sell-unit-labels.reader';
 import {
+  ACTIVE_OFFER_COUNTS_READER,
+  type ActiveOfferCountsReader,
+} from '../application/ports/active-offer-counts.reader';
+import { PrismaActiveOfferCountsReader } from './prisma-active-offer-counts.reader';
+import {
   OFFER_TAX_CATEGORIES_READER,
   type OfferTaxCategoriesReader,
 } from '../application/ports/offer-tax-categories.reader';
@@ -1344,6 +1349,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: OFFER_NAMES_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OfferNamesReader => new PrismaOfferNamesReader(prisma),
+  },
+  {
+    provide: ACTIVE_OFFER_COUNTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ActiveOfferCountsReader =>
+      new PrismaActiveOfferCountsReader(prisma),
   },
   {
     provide: OFFER_TAX_CATEGORIES_READER,
