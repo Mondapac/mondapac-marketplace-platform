@@ -10,6 +10,7 @@ import type {
   DeliveredPaidGoodsCursor,
   PaidGoodsRefund,
 } from '../domain/paid-goods';
+import type { ContactMatches } from '../domain/contact-match';
 import type { RefundReason } from '../domain/refund';
 
 /** A payment the provider holds on a card, as the webhook receiver reports it. */
@@ -284,6 +285,8 @@ export type DeliveredPaidGoodsFailure = AccessDenied | { readonly code: 'validat
 export interface OrderPaymentRef {
   readonly orderId: string;
   readonly paymentIntentId: string | null;
+  /** Store credit paid the whole order: no card was charged, so Stripe took no fee (marketing 3.1c). */
+  readonly withoutCard: boolean;
 }
 
 export type OrderPaymentRefFailure =
@@ -309,6 +312,26 @@ export interface CapturedPaymentsPage {
 }
 
 export type CapturedPaymentsFailure = AccessDenied | { readonly code: 'validation.failed' };
+
+/** An order, and the account whose own paid orders (the newest 20) it is compared with. */
+export interface AccountComparisonRequest {
+  readonly orderId: string;
+  readonly otherAccountId: string;
+}
+
+export type { ContactMatch, ContactMatches } from '../domain/contact-match';
+
+/** Stripe's PaymentIntent ids: the order's, and those of the other account's paid orders. */
+export interface ComparablePayments {
+  readonly order: string | null;
+  readonly otherAccount: readonly string[];
+}
+
+export type AccountComparisonFailure =
+  | AccessDenied
+  /** A bad id, or the order is the other account's own. */
+  | { readonly code: 'validation.failed' }
+  | { readonly code: 'ordering.order-not-found' };
 
 /**
  * What is still open for the calling customer: orders waiting for payment or not yet delivered in
@@ -359,6 +382,31 @@ export interface CustomerSellerStats {
   readonly lastOrderAt: Temporal.Instant;
   readonly spentMinor: bigint;
   readonly currency: string;
+}
+
+/** The newest orders, bought offers and delivery quotes {@link CustomerAudienceFacts} holds at most. */
+export const MAX_AUDIENCE_ORDERS = 20;
+export const MAX_AUDIENCE_OFFERS = 200;
+export const MAX_AUDIENCE_QUOTES = 100;
+
+/**
+ * What one customer's confirmed orders of the last year say about which rule-based customer groups
+ * they belong to (marketing plan PR 5.2). Newest first, each list cut at its maximum. Ids and
+ * instants only: no amount, no address, no personal data.
+ */
+export interface CustomerAudienceFacts {
+  /** When each of the newest orders was confirmed. */
+  readonly orderedAt: readonly Temporal.Instant[];
+  /** Each offer bought, once, with its newest order. */
+  readonly offers: readonly {
+    readonly offerId: Id<'Offer'>;
+    readonly orderedAt: Temporal.Instant;
+  }[];
+  /** The delivery quotes charged on the newest orders (a pickup has none). */
+  readonly deliveryQuotes: readonly {
+    readonly quoteId: string;
+    readonly orderedAt: Temporal.Instant;
+  }[];
 }
 
 /** The most seller orders one page of {@link OrderingFacade.sellerCustomerOrders} holds. */
@@ -435,6 +483,12 @@ export interface OrderingFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<readonly CustomerSellerStats[], CustomerOrderStatsFailure>>;
+
+  /** Rule `system`: when, what and where to one customer ordered in the last year (ids only). */
+  customerAudienceFacts(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<CustomerAudienceFacts, CustomerOrderStatsFailure>>;
 
   /**
    * Rule `permissions [ordering.seller-order.view]`: a page of the calling seller's own paid
@@ -539,6 +593,21 @@ export interface OrderingFacade {
     context: CallContext,
     request: CapturedPaymentsRequest,
   ): Promise<Result<CapturedPaymentsPage, CapturedPaymentsFailure>>;
+
+  /**
+   * Whether an order's delivery address and phone are those of another account's paid orders (R16:
+   * the check of a friend referral). Rule `system`. The contacts themselves are never answered.
+   */
+  compareOrderContact(
+    context: CallContext,
+    request: AccountComparisonRequest,
+  ): Promise<Result<ContactMatches, AccountComparisonFailure>>;
+
+  /** The payments of the same two sides, for payments' card comparison. Rule `system`; ids only. */
+  comparablePayments(
+    context: CallContext,
+    request: AccountComparisonRequest,
+  ): Promise<Result<ComparablePayments, AccountComparisonFailure>>;
 
   /**
    * The facts of one delivered seller order (rule `system`), for promotions' credits on delivery

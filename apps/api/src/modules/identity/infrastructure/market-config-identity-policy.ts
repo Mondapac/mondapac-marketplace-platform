@@ -7,6 +7,7 @@ import type {
   SignInThrottleRules,
 } from '../application/ports/identity-market-policy';
 import type { LinkPage, LinkTargets } from '../application/ports/link-secrets';
+import type { CreditConfirmationPolicy } from '../domain/credit-confirmation';
 import type { EmailCodePolicy } from '../domain/email-sign-in-code';
 import type { InvitationKind } from '../domain/invitation';
 import type { LinkPurpose } from '../domain/one-time-link';
@@ -78,6 +79,10 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
     return this.markets.get(market.marketId).identity.signInRecordRetentionDays;
   }
 
+  erasedEmailMarkDays(market: MarketContext): number {
+    return this.markets.get(market.marketId).identity.erasedEmailMarkDays;
+  }
+
   linkLifetimeMinutes(market: MarketContext, purpose: LinkPurpose): number | null {
     const lifetimes: Partial<Record<LinkPurpose, number>> = this.markets.get(market.marketId)
       .identity.links.lifetimeMinutes;
@@ -116,6 +121,15 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
     const identity = this.markets.get(market.marketId).identity;
     if (identity.emailCode === undefined || identity.challenges === undefined) return null;
     return { challenge: identity.challenges, ...identity.emailCode };
+  }
+
+  /** Marketing 3.1e: `identity.creditConfirmation` with the sign-in code's policy; null while off. */
+  creditConfirmationPolicy(market: MarketContext): CreditConfirmationPolicy | null {
+    const code = this.emailCodePolicy(market);
+    const configured = this.markets.get(market.marketId).identity.creditConfirmation;
+    if (code === null || configured === undefined || !configured.enabled) return null;
+    const { lifetimeMinutes, freshMinutes, lockHours } = configured;
+    return { code, lifetimeMinutes, freshMinutes, lockHours };
   }
 
   /** `second-factor.account` (6.8, HF2); null without admin sign-in, so its flows fail closed. */

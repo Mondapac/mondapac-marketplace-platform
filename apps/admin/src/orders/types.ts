@@ -125,6 +125,9 @@ export interface AdminOrder {
   readonly cancelReason: string | null;
   readonly paymentState: string;
   readonly total: Money;
+  /** The parts of the total paid with store credit and by card; absent from an older API. */
+  readonly storeCredit?: Money;
+  readonly cardAmount?: Money;
   /** The tax of the order; null when not recorded (orders from before tax was recorded). */
   readonly tax: Money | null;
   readonly createdAt: string;
@@ -273,6 +276,8 @@ export interface Refund {
   readonly lossBearer: string;
   readonly lossReasonCode: string | null;
   readonly amount: Money;
+  /** The part of the amount that goes back as store credit; absent from an older API. */
+  readonly storeCredit?: Money;
   readonly tax: Money;
   readonly shipping: { readonly amount: Money; readonly tax: Money } | null;
   readonly lines: readonly RefundLine[];

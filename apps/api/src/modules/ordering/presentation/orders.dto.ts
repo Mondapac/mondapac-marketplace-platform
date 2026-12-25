@@ -160,12 +160,15 @@ export class CheckoutCreditView {
     type: MoneyView,
     description:
       'What this order would use. Send it back as expectedCredit of POST /orders/pay, with ' +
-      'useCredit. It can be less than available: the card always pays at least its minimum.',
+      'useCredit. It can be less than available: a card that pays the rest pays at least its ' +
+      'minimum.',
   })
   usable!: MoneyView;
   @ApiProperty({
     type: MoneyView,
-    description: 'What the card pays when the credit is used: the total less usable.',
+    description:
+      'What the card pays when the credit is used: the total less usable. Zero: the credit pays ' +
+      'the whole order, so Pay takes no confirmationToken.',
   })
   cardAmount!: MoneyView;
   @ApiProperty({
@@ -174,6 +177,22 @@ export class CheckoutCreditView {
       "Set aside for the customer's orders that are not paid yet; part of no figure above.",
   })
   held!: MoneyView;
+  @ApiProperty({
+    enum: ['needed', 'not-needed'],
+    description:
+      'Whether Pay would ask for a confirmation code before it spends usable. The answer of Pay is ' +
+      'the one that counts.',
+  })
+  confirmation!: 'needed' | 'not-needed';
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'The sign-in details changed lately: Pay refuses store credit until then. Null when it is ' +
+      'not locked.',
+  })
+  lockedUntil!: string | null;
 }
 
 export class CouponRewardView {
@@ -564,6 +583,16 @@ export class OrderBody {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
   @ApiProperty({
     type: MoneyView,
+    description: 'The part of the total paid with store credit; zero without any.',
+  })
+  storeCredit!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The part of the total the card pays: the total less the store credit.',
+  })
+  cardAmount!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
     nullable: true,
     description: 'The tax of the order; null when any line is from before tax was recorded.',
   })
@@ -752,11 +781,14 @@ export class CheckoutRequest {
 
 export class PayByCardRequest extends CheckoutRequest {
   @ApiProperty({
+    required: false,
+    type: String,
     description:
       "The ConfirmationToken id (ctoken_...) from Stripe's Payment Element. The only thing of " +
-      'the card that reaches the server; single use.',
+      'the card that reaches the server; single use. Required, but for an order store credit pays ' +
+      'in full (useCredit with expectedCredit equal to expectedTotal), where no card is used.',
   })
-  confirmationToken!: string;
+  confirmationToken?: string;
 
   @ApiProperty({
     required: false,
@@ -1339,6 +1371,8 @@ export const orderBody = (order: OrderView): OrderBody => ({
   cancelReason: order.cancelReason,
   paymentState: order.paymentState,
   total: moneyBody(order.total),
+  storeCredit: moneyBody(order.storeCredit),
+  cardAmount: moneyBody(order.cardAmount),
   tax: order.tax === null ? null : moneyBody(order.tax),
   createdAt: order.createdAt.toString(),
   confirmedAt: order.confirmedAt?.toString() ?? null,

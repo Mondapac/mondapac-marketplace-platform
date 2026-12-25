@@ -532,6 +532,20 @@ export class PrismaOrderRepository implements OrderRepository {
     return row !== null;
   }
 
+  async creditSpentSince(market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
+    // The (market, account, created_at) index reads one account's day of orders.
+    const sum = await this.prisma.tx(market).orderingOrder.aggregate({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        createdAt: { gte: new Date(since.epochMilliseconds) },
+        status: { not: 'cancelled' },
+      },
+      _sum: { creditAmount: true },
+    });
+    return sum._sum.creditAmount ?? 0n;
+  }
+
   async findExpiredUnpaid(market: MarketContext, before: Temporal.Instant, limit: number) {
     // Few orders wait for payment at a time: the (market, status, created_at) index narrows them.
     const rows = await this.prisma.tx(market).orderingOrder.findMany({
@@ -689,6 +703,43 @@ export class PrismaOrderRepository implements OrderRepository {
         refundedMinor: refunded.get(sellerId) ?? 0n,
         currency: totals.currency,
       }));
+  }
+
+  async recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ) {
+    // The account's orders (index market, account, created_at), then the children by order.
+    const rows = await this.prisma.tx(market).orderingOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        status: 'confirmed',
+        confirmedAt: { gte: new Date(since.epochMilliseconds) },
+      },
+      orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: {
+        confirmedAt: true,
+        lines: { select: { offerId: true } },
+        sellerOrders: { select: { deliveryQuoteId: true } },
+      },
+    });
+    return rows.flatMap((row) =>
+      row.confirmedAt === null
+        ? []
+        : [
+            {
+              confirmedAt: Temporal.Instant.fromEpochMilliseconds(row.confirmedAt.getTime()),
+              offerIds: row.lines.map((line) => line.offerId as Id<'Offer'>),
+              deliveryQuoteIds: row.sellerOrders.flatMap(({ deliveryQuoteId }) =>
+                deliveryQuoteId === null ? [] : [deliveryQuoteId],
+              ),
+            },
+          ],
+    );
   }
 
   async totalsOf(market: MarketContext, accountId: Id<'Account'>) {
@@ -1730,11 +1781,7 @@ export class PrismaOrderRepository implements OrderRepository {
         readyAt: null,
         paidAt: { not: null },
         autoCancelApplies: true,
-        order: {
-          status: 'confirmed',
-          paymentState: 'captured',
-          stripePaymentIntentId: { not: null },
-        },
+        order: { status: 'confirmed', paymentState: 'captured' },
       },
       select: { orderId: true, id: true, sellerId: true, acceptBy: true },
       orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
@@ -1885,11 +1932,7 @@ export class PrismaOrderRepository implements OrderRepository {
       // 30 Nov 2026, only new orders).
       autoCancelApplies: true,
       // Only orders the core can refund, so one it always refuses never starves the batch.
-      order: {
-        status: 'confirmed',
-        paymentState: 'captured',
-        stripePaymentIntentId: { not: null },
-      },
+      order: { status: 'confirmed', paymentState: 'captured' },
     } as const;
     const select = {
       orderId: true,
@@ -1974,11 +2017,7 @@ export class PrismaOrderRepository implements OrderRepository {
       // only new orders): 20261130100000 gave it its payment time as `accepted_at`.
       autoCancelApplies: true,
       refunds: { none: { state: 'pending' } },
-      order: {
-        status: 'confirmed',
-        paymentState: 'captured',
-        stripePaymentIntentId: { not: null },
-      },
+      order: { status: 'confirmed', paymentState: 'captured' },
     } as const;
     const select = { orderId: true, id: true, readyAt: true } as const;
     const [stored, unstored] = await Promise.all([

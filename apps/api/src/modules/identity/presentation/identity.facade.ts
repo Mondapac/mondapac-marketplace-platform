@@ -18,6 +18,7 @@ import type { CustomerAccountSummaries } from '../application/use-cases/customer
 import type { CustomerShortNames } from '../application/use-cases/customer-short-names.use-case';
 import type { ReviewerShortNames } from '../application/use-cases/reviewer-short-names.use-case';
 import type { CustomerAccountIsOwn } from '../application/use-cases/customer-account-is-own.use-case';
+import type { OwnAccountReturned } from '../application/use-cases/own-account-returned.use-case';
 import type { OwnAccountTiedToSeller } from '../application/use-cases/own-account-tied-to-seller.use-case';
 import type { CustomerAccountsTiedToStaff } from '../application/use-cases/customer-accounts-tied-to-staff.use-case';
 import type { CustomerDirectoryPage } from '../application/use-cases/customer-directory-page.use-case';
@@ -35,6 +36,7 @@ import type { EndAllCustomerSessions } from '../application/use-cases/end-all-cu
 import type { EndOtherCustomerSessions } from '../application/use-cases/end-other-customer-sessions.use-case';
 import type { EraseCustomerAccount } from '../application/use-cases/erase-customer-account.use-case';
 import type { DescribeActor } from '../application/use-cases/describe-actor.use-case';
+import type { CheckCreditSpend } from '../application/use-cases/check-credit-spend.use-case';
 import type { RequireStepUp } from '../application/use-cases/require-step-up.use-case';
 import type { MembershipOf } from '../application/use-cases/membership-of.use-case';
 import type { ChangeActorLabels } from '../application/use-cases/change-actor-labels.use-case';
@@ -44,6 +46,8 @@ import type {
   ActorDescription,
   ConfirmSecondFactorFailure,
   ContactEmailTarget,
+  CreditSpendCheck,
+  CreditSpendCheckFailure,
   CustomerAccountOfFailure,
   CustomerAccountRef,
   CustomerAccountSummary,
@@ -74,6 +78,7 @@ export interface IdentityFacadeUseCases {
   readonly orderAlertSessions: OrderAlertSessions;
   readonly ownOwnerEmail: OwnOwnerEmail;
   readonly requireStepUp: RequireStepUp;
+  readonly checkCreditSpend: CheckCreditSpend;
   readonly customerAccountOf: CustomerAccountOf;
   readonly customerAccountSummaries: CustomerAccountSummaries;
   readonly searchCustomerAccounts: SearchCustomerAccounts;
@@ -89,6 +94,7 @@ export interface IdentityFacadeUseCases {
   readonly customerDirectoryPage: CustomerDirectoryPage;
   readonly customerAccountIsOwn: CustomerAccountIsOwn;
   readonly ownAccountTiedToSeller: OwnAccountTiedToSeller;
+  readonly ownAccountReturned: OwnAccountReturned;
   readonly customerAccountsTiedToStaff: CustomerAccountsTiedToStaff;
   readonly eraseCustomerAccount: EraseCustomerAccount;
   readonly adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange;
@@ -191,6 +197,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
   ): Promise<Result<void, StepUpFailure>> {
     const result = await this.useCases.requireStepUp.execute(context, { actionKey });
     return result.ok ? ok(undefined) : err(result.error);
+  }
+
+  creditSpendCheck(
+    context: CallContext,
+    input: { readonly aboveLimit: boolean },
+  ): Promise<Result<CreditSpendCheck, CreditSpendCheckFailure>> {
+    return this.useCases.checkCreditSpend.execute(context, input);
   }
 
   customerAccountOf(
@@ -339,6 +352,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>> {
     const result = await this.useCases.ownAccountTiedToSeller.execute(context, { sellerId });
     return result.ok ? ok(result.value) : err(result.error);
+  }
+
+  ownAccountReturned(context: CallContext) {
+    return this.useCases.ownAccountReturned.execute(context, {});
   }
 
   customerAccountsTiedToStaff(context: CallContext) {

@@ -1,4 +1,10 @@
-import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import {
+  Inject,
+  Module,
+  type FactoryProvider,
+  type InjectionToken,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -16,9 +22,12 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
+import { CommissionPayoutsModule } from '../commission-payouts';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
+import { SellersModule } from '../sellers';
 import { CAMPAIGN_DISPLAY, StorefrontModule, type CampaignDisplayRegistry } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { CampaignLinkDependencies } from './application/campaign-link-flow';
@@ -30,10 +39,14 @@ import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { DELIVERY_ZONES } from './application/ports/delivery-zones';
 import { MARKETING_POLICY } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
+import { EARLIER_SOURCES } from './application/ports/earlier-sources';
+import { SOURCE_REPOSITORY } from './application/ports/source.repository';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
 import { AddCampaignPartner } from './application/use-cases/add-campaign-partner.use-case';
 import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
+import { ClaimOwnAccountSource } from './application/use-cases/claim-own-account-source.use-case';
+import { ClaimOwnSellerSource } from './application/use-cases/claim-own-seller-source.use-case';
 import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
 import { CreateCampaignLink } from './application/use-cases/create-campaign-link.use-case';
@@ -49,6 +62,10 @@ import { RecordOrderSource } from './application/use-cases/record-order-source.u
 import { RemoveCampaignLink } from './application/use-cases/remove-campaign-link.use-case';
 import { RemoveCampaignPartner } from './application/use-cases/remove-campaign-partner.use-case';
 import { RenameCampaignPartner } from './application/use-cases/rename-campaign-partner.use-case';
+import { MoveAccountSources } from './application/use-cases/move-account-sources.use-case';
+import { ReadAccountSource } from './application/use-cases/read-account-source.use-case';
+import { ReadOwnAccountSource } from './application/use-cases/read-own-account-source.use-case';
+import { ReadSellerSource } from './application/use-cases/read-seller-source.use-case';
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
 import { SetCampaignContent } from './application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
@@ -60,7 +77,36 @@ import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
 import { ViewContentTimesSystem } from './application/use-cases/view-content-times-system.use-case';
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
+import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
+import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
+import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
+import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import { PublishReferralTerms } from './application/use-cases/publish-referral-terms.use-case';
+import { ViewOwnReferralProgress } from './application/use-cases/view-own-referral-progress.use-case';
+import { ViewOwnReferrals } from './application/use-cases/view-own-referrals.use-case';
+import { ViewReferralTerms } from './application/use-cases/view-referral-terms.use-case';
+import { ViewSellerReferral } from './application/use-cases/view-seller-referral.use-case';
+import { CheckSellerReferrals } from './application/use-cases/check-seller-referrals.use-case';
+import type { SellerReferralDependencies } from './application/seller-referral-dependencies';
+import {
+  REFERRAL_BANK_ACCOUNTS,
+  REFERRAL_SALES,
+  REFERRAL_SHOPS,
+} from './application/ports/referral-facts';
+import {
+  REFERRAL_CODES,
+  SELLER_REFERRAL_REPOSITORY,
+} from './application/ports/seller-referral.repository';
+import { AdminSellerReferralsController } from './presentation/admin-seller-referrals.controller';
+import { checkSellerReferralsJob } from './presentation/jobs/check-seller-referrals.job';
+import { SellerReferralCodeController } from './presentation/seller-referral-code.controller';
+import { SellerReferralsController } from './presentation/seller-referrals.controller';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
+import type { SourceDependencies } from './application/source-flow';
+import {
+  MARKETING_SOURCES_FACADE,
+  type MarketingSourcesFacade,
+} from './contracts/marketing-sources.facade';
 import { MARKETING_PERMISSIONS } from './contracts/permissions';
 import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
@@ -74,6 +120,7 @@ import { CampaignLinksController } from './presentation/campaign-links.controlle
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 import { MarketingOrderSourceFacadeImplementation } from './presentation/marketing-order-source.facade';
 import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
+import { moveAccountSourcesJob } from './presentation/jobs/move-account-sources.job';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: CampaignLinkDependencies) => U;
 
@@ -111,6 +158,55 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['referrals', SELLER_REFERRAL_REPOSITORY],
+  ['sources', SOURCE_REPOSITORY],
+  ['codes', REFERRAL_CODES],
+  ['shops', REFERRAL_SHOPS],
+  ['sales', REFERRAL_SALES],
+  ['bankAccounts', REFERRAL_BANK_ACCOUNTS],
+  ['policy', MARKETING_POLICY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The use cases of the shop referral (PR 3.5) share one dependency object too. */
+function referralUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SellerReferralDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...REFERRAL_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          REFERRAL_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SellerReferralDependencies,
+      ),
+  };
+}
+
+/** The source use cases: their own, smaller dependency set. */
+function sourceUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SourceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, SOURCE_REPOSITORY, EARLIER_SOURCES, CLOCK],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: SourceDependencies['unitOfWork'],
+      sources: SourceDependencies['sources'],
+      earlier: SourceDependencies['earlier'],
+      clock: SourceDependencies['clock'],
+    ) => new type(gate, { unitOfWork, sources, earlier, clock }),
+  };
+}
+
 /**
  * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
@@ -120,15 +216,30 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Market switches it on, storefront shows those popups, slides and showcases to buyers only while a
  * planned campaign that holds them runs.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
+ *
+ * It also owns who brought each buyer account and each shop (PR 3.2; ADR-0065). `customers` and
+ * `promotions`, which it imports, claim a source through the registry it joins at start. A shop
+ * that invites another (PR 3.5) claims here; `MarketingPaymentsModule` binds the one read of payments.
  */
 @Module({
-  imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
+  imports: [
+    CommissionPayoutsModule,
+    CustomersModule,
+    IdentityModule,
+    ListsModule,
+    PromotionsModule,
+    SellersModule,
+    StorefrontModule,
+  ],
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
     AdminMarketingCalendarController,
     AdminCampaignLinksController,
     CampaignLinksController,
+    AdminSellerReferralsController,
+    SellerReferralsController,
+    SellerReferralCodeController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('marketing'),
@@ -218,7 +329,58 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerJobsFrom('marketing', [CheckCampaignBudgets], (check: CheckCampaignBudgets) => [
       checkCampaignBudgetsJob(check),
     ]),
+    sourceUseCaseProvider(ClaimOwnAccountSource),
+    sourceUseCaseProvider(ReadOwnAccountSource),
+    sourceUseCaseProvider(ReadAccountSource),
+    sourceUseCaseProvider(ClaimOwnSellerSource),
+    sourceUseCaseProvider(ReadSellerSource),
+    sourceUseCaseProvider(MoveAccountSources),
+    registerJobsFrom('marketing', [MoveAccountSources], (move: MoveAccountSources) => [
+      moveAccountSourcesJob(move),
+    ]),
+    referralUseCaseProvider(ViewReferralTerms),
+    referralUseCaseProvider(PublishReferralTerms),
+    referralUseCaseProvider(ViewSellerReferral),
+    referralUseCaseProvider(DecideSellerReferral),
+    referralUseCaseProvider(ViewOwnReferrals),
+    referralUseCaseProvider(DrawOwnReferralLink),
+    referralUseCaseProvider(ViewOwnReferralProgress),
+    referralUseCaseProvider(JoinByReferralCode),
+    referralUseCaseProvider(OpenReferralCode),
+    referralUseCaseProvider(CheckSellerReferrals),
+    registerJobsFrom('marketing', [CheckSellerReferrals], (check: CheckSellerReferrals) => [
+      checkSellerReferralsJob(check),
+    ]),
+    {
+      provide: MARKETING_SOURCES_FACADE,
+      inject: [ClaimOwnSellerSource, ReadSellerSource],
+      useFactory: (
+        claim: ClaimOwnSellerSource,
+        read: ReadSellerSource,
+      ): MarketingSourcesFacade => ({
+        claimOwnSellerSource: (context, referringSellerId) =>
+          claim.execute(context, { referringSellerId }),
+        sellerSourceOf: (context, sellerId) => read.execute(context, { sellerId }),
+      }),
+    },
   ],
-  exports: [MARKETING_ORDER_SOURCE_FACADE],
+  // REFERRAL_BANK_ACCOUNTS is for the binding module of the same folder only.
+  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_SOURCES_FACADE, REFERRAL_BANK_ACCOUNTS],
 })
-export class MarketingModule {}
+export class MarketingModule implements OnModuleInit {
+  constructor(
+    @Inject(ACCOUNT_SOURCE_REGISTRY) private readonly accountSources: AccountSourceRegistry,
+    private readonly claim: ClaimOwnAccountSource,
+    private readonly own: ReadOwnAccountSource,
+    private readonly read: ReadAccountSource,
+  ) {}
+
+  /** `customers` and `promotions` claim through the registry, so neither imports marketing. */
+  onModuleInit(): void {
+    this.accountSources.register({
+      ownSource: (context) => this.own.execute(context, {}),
+      claimOwn: (context, source) => this.claim.execute(context, source),
+      sourceOf: (context, accountId) => this.read.execute(context, { accountId }),
+    });
+  }
+}

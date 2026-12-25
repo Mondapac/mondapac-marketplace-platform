@@ -324,6 +324,20 @@ export function shippingGross(target: RefundTarget): bigint | null {
 }
 
 /**
+ * Whether the order was paid and there is somewhere to give the money back to: its PaymentIntent, or
+ * store credit alone when credit paid the seller order in full.
+ */
+export const isRefundable = (
+  target: Pick<
+    RefundTarget,
+    'orderStatus' | 'paymentState' | 'paymentIntentId' | 'total' | 'credit'
+  >,
+): boolean =>
+  target.orderStatus === 'confirmed' &&
+  target.paymentState === 'captured' &&
+  (target.paymentIntentId !== null || target.credit === target.total);
+
+/**
  * Checks a request against what the seller order took and what earlier refunds gave back, and
  * says which units and which part of the shipping fee `tax` must reverse. Fails closed: a line or
  * a fee without frozen tax is never refunded on a guess.
@@ -334,11 +348,7 @@ export function planRefund(
 ):
   | { readonly ok: true; readonly plan: RefundPlan }
   | { readonly ok: false; readonly error: RefundRefusal } {
-  if (
-    target.orderStatus !== 'confirmed' ||
-    target.paymentState !== 'captured' ||
-    target.paymentIntentId === null
-  ) {
+  if (!isRefundable(target)) {
     return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
   }
   if (target.pending) return { ok: false, error: { code: 'ordering.refund-in-progress' } };

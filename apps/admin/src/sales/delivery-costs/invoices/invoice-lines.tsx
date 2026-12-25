@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
+import type { AdminOrderPage } from '../../../orders/types.ts';
 import { PagedSuperList } from '../../../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -180,11 +181,11 @@ export function InvoiceLines({
 
   const openOrder = useCallback(
     async (reference: string) => {
-      const result = await callApi<{ readonly items: readonly { readonly orderId: string }[] }>(
+      const result = await callApi<Pick<AdminOrderPage, 'orders'>>(
         'GET',
-        `ordering/admin/orders?q=${encodeURIComponent(reference)}&pageSize=1`,
+        `ordering/admin/orders?q=${encodeURIComponent(reference)}&page=1&pageSize=1`,
       );
-      const order = result.ok ? result.body.items[0] : undefined;
+      const order = result.ok ? result.body.orders[0] : undefined;
       if (order === undefined) toast.error(t('no-order', { reference }));
       else router.push(`/orders/${encodeURIComponent(order.orderId)}`);
     },

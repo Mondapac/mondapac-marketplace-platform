@@ -156,6 +156,7 @@ function route(over: Handler = () => undefined, country = 'AU') {
             channel: 'email',
             granted: true,
             source: 'account',
+            kinds: ['offers', 'cart-reminders'],
             changedAt: '2026-11-01T02:30:00.000Z',
           },
         ],
@@ -172,6 +173,7 @@ function route(over: Handler = () => undefined, country = 'AU') {
             channel: 'email',
             granted: true,
             source: 'sign-up',
+            kinds: ['news'],
             occurredAt: '2026-10-01T02:30:00.000Z',
           },
         ],
@@ -683,6 +685,14 @@ describe('the sign-ins and consent history lists', () => {
     // The consent history has the one Export; sign-ins has none (owner decision).
     expect(await screen.findAllByRole('button', { name: 'Export…' })).toHaveLength(1);
     expect(call.mock.calls.some((args) => String(args[1]).includes('sign-ins/export'))).toBe(false);
+  });
+
+  it('names the kinds of mail agreed to, now and at each change', async () => {
+    route();
+    render(security());
+    expect(await screen.findByText('Kinds: Offers and coupons, Cart reminders')).toBeTruthy();
+    const history = await screen.findByRole('table', { name: 'Consent history' });
+    expect(within(history).getByText('News')).toBeTruthy();
   });
 
   it('sends the result and the admin’s day range as instants on the admin’s clock', async () => {

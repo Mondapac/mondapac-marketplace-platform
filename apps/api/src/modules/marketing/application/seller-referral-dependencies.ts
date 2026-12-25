@@ -1,0 +1,64 @@
+import type { CallContext, Clock, Id, IdGenerator } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { PublishedReferralTerms, SellerReferral } from '../domain/seller-referral';
+import type { MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
+import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
+import type {
+  ReferralCodes,
+  ReferralUpdate,
+  SellerReferralRepository,
+} from './ports/seller-referral.repository';
+import type { SourceRepository } from './ports/source.repository';
+
+/** What the use cases of the shop referral need (marketing plan PR 3.5). */
+export interface SellerReferralDependencies {
+  readonly unitOfWork: UnitOfWork;
+  readonly referrals: SellerReferralRepository;
+  /** The one source of a shop (ADR-0065), claimed together with its referral. */
+  readonly sources: SourceRepository;
+  readonly codes: ReferralCodes;
+  readonly shops: ReferralShops;
+  readonly sales: ReferralSales;
+  readonly bankAccounts: ReferralBankAccounts;
+  readonly policy: MarketingPolicy;
+  readonly stepUp: StepUpProofConsumer;
+  readonly audit: AuditWriter;
+  readonly ids: IdGenerator;
+  readonly clock: Clock;
+}
+
+/** The Market's settings when it lets shops invite shops; else null: the feature is off. */
+export function referralSettings(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+): (MarketingSettings & { readonly commissionRateBps: number }) | null {
+  const settings = deps.policy.settings(context.market);
+  if (settings === null || !settings.sellerReferral) return null;
+  const { commissionRateBps } = settings;
+  return commissionRateBps === null ? null : { ...settings, commissionRateBps };
+}
+
+/** Marks a referral whose goal is reached as earned, within the referring shop's yearly limit. */
+export async function reachReferral(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  terms: PublishedReferralTerms,
+  timeZone: string,
+  decidedBy: Id<'Account'> | null,
+): Promise<{ readonly next: SellerReferral; readonly outcome: ReferralUpdate }> {
+  const now = deps.clock.now();
+  const { year } = now.toZonedDateTimeISO(timeZone);
+  const reward = await deps.referrals.nextSlot(context.market, referral.referringSellerId, year);
+  const next: SellerReferral = {
+    ...referral,
+    status: 'REACHED',
+    referrerReward: reward.slot <= terms.yearlyLimit ? reward : null,
+    decidedAt: now,
+    decidedByAccountId: decidedBy,
+    version: referral.version + 1,
+  };
+  return { next, outcome: await deps.referrals.update(context.market, next) };
+}

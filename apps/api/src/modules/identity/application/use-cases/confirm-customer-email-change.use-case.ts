@@ -5,6 +5,8 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { AccountEmailChangedAudit } from '../../domain/audit';
 import type { LinkPurpose } from '../../domain/one-time-link';
+import type { EmailMarks } from '../accounts/email-marks';
+import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { LinkTokens } from '../ports/link-secrets';
 import {
@@ -40,9 +42,12 @@ export type ConfirmCustomerEmailChangeFailure =
 
 export interface ConfirmCustomerEmailChangeDependencies
   extends SignInDependencies, LinkSignInDependencies {
+  /** Marketing 3.1e: a change of the sign-in details locks the buyer's store credit for a while. */
+  readonly creditConfirmations: CreditConfirmationRepository;
   readonly linkTokens: LinkTokens;
   readonly audit: AuditWriter;
   readonly emailChanges: EmailChangeStore;
+  readonly emailMarks: EmailMarks;
 }
 
 /** The account's other links that stop working when its address changes (Hassan's answer 2). */
@@ -173,6 +178,7 @@ export class ConfirmCustomerEmailChange extends UseCase<
     }
     // The unique key decides a concurrent holder: `AccountEmailTakenError` rolls everything back.
     await deps.accounts.save(market, account);
+    await deps.creditConfirmations.recordSignInChange(market, accountId, now);
     // Hassan M1: one notice per change, keyed by the version this change produced (the event's
     // aggregate version), with both addresses of this change; a later change keeps its own.
     await deps.emailChanges.recordNotice(
@@ -182,6 +188,8 @@ export class ConfirmCustomerEmailChange extends UseCase<
       { previousEmail: confirmed.value.typed, newEmail: account.state.email.typed },
       now,
     );
+    // The former address counts when the account is erased later (marketing 3.2, R22).
+    await deps.emailMarks.keepFormer(market, accountId, confirmed.value.normalized);
     const revokedSessions = await deps.sessions.revokeAllOf(
       market,
       accountId,

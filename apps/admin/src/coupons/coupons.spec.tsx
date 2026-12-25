@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { BulkCancelDialog } from './cancel-coupon.tsx';
 import { CouponsView, type CouponGates } from './coupons-view.tsx';
 import { CustomerCouponsCard } from './customer-coupons-card.tsx';
@@ -23,6 +24,9 @@ import {
   type CouponRow,
   type PendingApology,
 } from './types.ts';
+
+/** The orders list as the API names it: its rows are `orders`, not `items`. */
+type OrdersAnswer = Record<keyof Pick<AdminOrderPage, 'orders'>, readonly Partial<AdminOrderRow>[]>;
 
 const call = vi.mocked(callApi);
 const id = (n: string) => `0190a000-0000-7000-8000-0000000000${n}`;
@@ -231,7 +235,7 @@ beforeEach(() => {
       }
       if (path.startsWith('ordering/')) {
         return ok({
-          items: [
+          orders: [
             {
               orderId: ORDER,
               reference: 'MP-7K3D-9QXA',
@@ -239,7 +243,7 @@ beforeEach(() => {
               total: { amount: '8000', currency: 'AUD' },
             },
           ],
-        });
+        } satisfies OrdersAnswer);
       }
       if (path.includes('/customers/')) return ok({ items: reply.coupons, next: null });
       if (path.includes('/counts')) {
@@ -430,6 +434,31 @@ describe('giving a coupon', () => {
       'csrf-1',
     ]);
     expect(second?.[2]).toEqual(first?.[2]);
+  });
+
+  it('finds an order by a part of its number, and asks the API only for a whole one', async () => {
+    card();
+    fireEvent.click(await screen.findByRole('button', { name: 'Give an apology coupon' }));
+    fireEvent.click(await screen.findByRole('combobox', { name: /^Order/ }));
+    await screen.findByRole('option', { name: /MP-7K3D-9QXA/ });
+    const search = async (text: string) => {
+      const before = reads('ordering/').length;
+      fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+        target: { value: text },
+      });
+      await waitFor(() => expect(reads('ordering/').length).toBe(before + 1));
+      return reads('ordering/').at(-1);
+    };
+    expect(await search('7k3d')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('mp-7k3d-9')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('MP7K3D9Q')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('ZZZZ')).not.toContain('q=');
+    await waitFor(() => expect(screen.queryByRole('option', { name: /MP-/ })).toBeNull());
+    expect(await search('7k3d 9qxa')).toContain('q=7k3d+9qxa');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
   });
 
   it('gives an apology for a paid order and says beforehand that it needs a second admin', async () => {

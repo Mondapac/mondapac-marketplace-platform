@@ -1,6 +1,7 @@
 import type { MarketContext, Population } from '@mondapac/shared-kernel';
 import type { InvitationKind } from '../../domain/invitation';
 import type { LinkPurpose } from '../../domain/one-time-link';
+import type { CreditConfirmationPolicy } from '../../domain/credit-confirmation';
 import type { EmailCodePolicy } from '../../domain/email-sign-in-code';
 import type { ChallengePolicy } from '../../domain/sign-in-challenge';
 import type { PasswordRules } from '../../domain/password-policy';
@@ -54,6 +55,8 @@ export interface IdentityMarketPolicy {
   mailThrottles(market: MarketContext): MailThrottleRules;
   /** Sign-in records are deleted this many days after the attempt (H3). */
   signInRecordRetentionDays(market: MarketContext): number;
+  /** The mark of an erased customer's address is deleted this many days after the erasure. */
+  erasedEmailMarkDays(market: MarketContext): number;
   /**
    * A link's lifetime from its issue (identity design 6.6; HF15: verification 24 hours), or
    * null when the Market configures none for the purpose: such a link is never issued.
@@ -127,6 +130,12 @@ export interface IdentityMarketPolicy {
    * null when the Market offers no sign-in code, so its routes answer `email-code.unavailable`.
    */
   emailCodePolicy(market: MarketContext): EmailCodePolicy | null;
+
+  /**
+   * Marketing 3.1e: the buyer's confirmation before spending store credit; null while the Market
+   * has it off, so its routes answer 404 and no credit can be spent.
+   */
+  creditConfirmationPolicy(market: MarketContext): CreditConfirmationPolicy | null;
 }
 
 /** The `From` of a Market's mail. */

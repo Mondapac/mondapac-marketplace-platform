@@ -34,11 +34,11 @@ afterEach(() => {
 });
 
 describe('Seller Help panel', () => {
-  it('tells the seller MondaPac never sees their bank details', () => {
+  it('tells the seller Mondapac never sees their bank details', () => {
     mount('Australia/Brisbane');
     fireEvent.click(screen.getByRole('button', { name: 'Help' }));
     expect(screen.getByRole('dialog').textContent).toContain(
-      'MondaPac never sees your bank details',
+      'Mondapac never sees your bank details',
     );
   });
 

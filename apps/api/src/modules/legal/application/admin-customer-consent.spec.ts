@@ -16,6 +16,7 @@ import type { ConsentSource } from '../domain/marketing-consent';
 import { CustomerConsentFacadeImplementation } from '../presentation/customer-consent.facade';
 import type { LegalDependencies } from './legal-dependencies';
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
+import type { MarketingConsentRecord } from './ports/marketing-consent.repository';
 import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consents';
 import { AdminCustomerConsentHistory } from './use-cases/admin-customer-consent-history.use-case';
 import { AdminCustomerConsent } from './use-cases/admin-customer-consent.use-case';
@@ -58,6 +59,7 @@ describe.each([['AU'], ['ZZ']] as const)(
       const deps: LegalDependencies = {
         unitOfWork: new FakeUnitOfWork(),
         consents,
+        policy: { emailKindsEnabled: () => true },
         ids: new SequenceIdGenerator(clock),
         clock,
         outbox: new RecordingLegalOutbox(),
@@ -73,6 +75,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         granted: boolean,
         source: ConsentSource,
         hours: number,
+        chosen: Pick<MarketingConsentRecord, 'kinds' | 'wording'> = { kinds: null, wording: null },
       ) => {
         n += 1;
         const at = T0.add({ hours });
@@ -84,6 +87,7 @@ describe.each([['AU'], ['ZZ']] as const)(
             channel: 'email',
             granted,
             source,
+            ...chosen,
             changedAt: at,
             createdAt: at,
           },
@@ -93,6 +97,7 @@ describe.each([['AU'], ['ZZ']] as const)(
             channel: 'email',
             granted,
             source,
+            ...chosen,
             occurredAt: at,
           },
         );
@@ -113,6 +118,7 @@ describe.each([['AU'], ['ZZ']] as const)(
               channel: 'email',
               granted: false,
               source: 'unsubscribe-link',
+              kinds: [],
               changedAt: T0.add({ hours: 2 }).toString(),
             },
           ],
@@ -120,7 +126,11 @@ describe.each([['AU'], ['ZZ']] as const)(
       });
       expect(await facade.adminCustomerConsent(admin(), OTHER)).toEqual({
         ok: true,
-        value: { channels: [{ channel: 'email', granted: false, source: null, changedAt: null }] },
+        value: {
+          channels: [
+            { channel: 'email', granted: false, source: null, kinds: [], changedAt: null },
+          ],
+        },
       });
     });
 
@@ -128,7 +138,10 @@ describe.each([['AU'], ['ZZ']] as const)(
       const { facade, change } = setUp();
       await change(market, CUSTOMER, true, 'sign-up', 1);
       await change(market, CUSTOMER, false, 'unsubscribe-link', 2);
-      await change(market, CUSTOMER, true, 'account', 3);
+      await change(market, CUSTOMER, true, 'account', 3, {
+        kinds: ['news'],
+        wording: 'kinds-1',
+      });
       await change(elsewhere, CUSTOMER, true, 'account', 4);
       await change(market, OTHER, true, 'account', 5);
       const first = await facade.adminCustomerConsentHistory(admin(), {
@@ -147,12 +160,16 @@ describe.each([['AU'], ['ZZ']] as const)(
               channel: 'email',
               granted: true,
               source: 'account',
+              kinds: ['news'],
+              wording: 'kinds-1',
               occurredAt: T0.add({ hours: 3 }).toString(),
             },
             {
               channel: 'email',
               granted: false,
               source: 'unsubscribe-link',
+              kinds: [],
+              wording: null,
               occurredAt: T0.add({ hours: 2 }).toString(),
             },
           ],
@@ -167,7 +184,10 @@ describe.each([['AU'], ['ZZ']] as const)(
       });
       expect(oldest).toMatchObject({
         ok: true,
-        value: { total: null, rows: [{ source: 'sign-up' }] },
+        value: {
+          total: null,
+          rows: [{ source: 'sign-up', kinds: ['offers', 'news'], wording: null }],
+        },
       });
       const unknown = await facade.adminCustomerConsentHistory(admin(), {
         accountId: CUSTOMER,

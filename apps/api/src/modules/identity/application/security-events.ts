@@ -39,7 +39,8 @@ const FAILED_REASONS = {
  * docs/design/data/platform.md 13.2.1), or null for an outcome that is not one:
  * a step towards a session (a challenge issued, a factor enrolment started), a refusal of the
  * account's own state that is not an attack signal (email not verified, no membership), a busy
- * hasher. The address goes with the event; the email, the password and the code never do.
+ * hasher. A wrong credit confirmation code (marketing 3.1e) is a second factor that failed: the
+ * session was already open. The address goes with the event; the email, the password and the code never do.
  */
 export function securityEventOfSignIn(record: SignInOutcome): SecurityEventInput | null {
   const { population, accountId, outcome, address } = record;
@@ -62,9 +63,9 @@ export function securityEventOfSignIn(record: SignInOutcome): SecurityEventInput
   // The remaining types are about one known account.
   if (accountId === null) return null;
   const definition =
-    outcome === 'second-factor.invalid'
+    outcome === 'second-factor.invalid' || outcome === 'credit-code.invalid'
       ? SecondFactorFailed
-      : outcome === 'second-factor.locked'
+      : outcome === 'second-factor.locked' || outcome === 'credit-code.locked'
         ? SecondFactorLocked
         : outcome === 'password.current-incorrect'
           ? PasswordConfirmFailed

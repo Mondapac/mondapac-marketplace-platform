@@ -299,6 +299,8 @@ export class OrdersController {
           : {
               ...creditBody(credit),
               cardAmount: moneyBody(subtractMoney(totals.total, credit.usable)),
+              confirmation: credit.needsConfirmation ? 'needed' : 'not-needed',
+              lockedUntil: credit.lockedUntil?.toString() ?? null,
             },
       coupons: result.value.coupons?.map(couponOfferBody) ?? null,
     };
@@ -317,7 +319,9 @@ export class OrdersController {
       'prices everything again; the client never sends a price, fee, discount or tax. Visa and ' +
       'Mastercard only (read from Stripe, not from the client). The money is only held here ' +
       '(manual capture); the order is confirmed and captured when the signed Stripe event ' +
-      'arrives. A customer has a few attempts per ten minutes.',
+      'arrives. Store credit can pay a part, or the whole order: then no card is used, no ' +
+      'ConfirmationToken is sent, and the order is confirmed a moment later all the same. A ' +
+      'customer has a few attempts per ten minutes.',
   })
   @ApiHeader(CSRF)
   @ApiHeader({
@@ -333,7 +337,7 @@ export class OrdersController {
     ...ERROR,
     description:
       'validation.failed (details.fields: confirmationToken required, format or invalid; ' +
-      'expectedTotal format; useCredit type; expectedCredit required or format; addressId required or format; sellerNotes type, range, format or ' +
+      'expectedTotal required (with useCredit) or format; useCredit type; expectedCredit required or format; addressId required or format; sellerNotes type, range, format or ' +
       'length; deliveryMethods.<sellerId>.method, windowStart, windowEnd or quoteId; code format)',
   })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -345,6 +349,10 @@ export class OrdersController {
       'held when they were redeemed, then the order was cancelled and nothing was charged), ' +
       'ordering.credit-changed (details.credit: available and usable now, or null when no store ' +
       'credit can be used; nothing was charged), ' +
+      'ordering.credit-locked (details.until: the sign-in details changed lately, so no store ' +
+      'credit before then; paying by card alone works), ordering.credit-confirmation-required ' +
+      '(ask for a code at POST /identity/customer/credit-confirmation, verify it, then Pay again; ' +
+      'nothing was reserved or charged), ' +
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
       'sellerId, reason below-minimum or check-unavailable, minimum), ' +
       'ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; ' +

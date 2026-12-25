@@ -250,6 +250,7 @@ import { MembershipOf } from './application/use-cases/membership-of.use-case';
 import { NotifyAccessReviewers } from './application/use-cases/notify-access-reviewers.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { CustomerAccountIsOwn } from './application/use-cases/customer-account-is-own.use-case';
+import { OwnAccountReturned } from './application/use-cases/own-account-returned.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
 import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { CustomerDirectoryPage } from './application/use-cases/customer-directory-page.use-case';
@@ -292,14 +293,24 @@ import {
   SIGN_IN_PROVIDERS_PORT,
 } from './application/ports/sign-in-providers';
 import { socialSignInProviders } from './infrastructure/social/social-sign-in-providers';
+import { emailMarkProviders } from './infrastructure/email-marks/email-mark-providers';
 import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
 import { EMAIL_CODES } from './application/ports/email-code-secrets';
+import { EMAIL_MARKS } from './application/ports/email-marks';
 import { EMAIL_SIGN_IN_CODE_REPOSITORY } from './application/ports/email-sign-in-code.repository';
 import { StartEmailSignIn } from './application/use-cases/start-email-sign-in.use-case';
 import { VerifyEmailSignInCode } from './application/use-cases/verify-email-sign-in-code.use-case';
 import { CompleteEmailSignUp } from './application/use-cases/complete-email-sign-up.use-case';
 import { SendEmailSignInCodeMail } from './application/use-cases/send-email-sign-in-code-mail.use-case';
 import { CustomerEmailCodeController } from './presentation/customer-email-code.controller';
+import { creditConfirmationProviders } from './infrastructure/credit-confirmation/credit-confirmation-providers';
+import { CREDIT_CONFIRMATION_CODES } from './application/ports/credit-confirmation-secrets';
+import { CREDIT_CONFIRMATION_REPOSITORY } from './application/ports/credit-confirmation.repository';
+import { CheckCreditSpend } from './application/use-cases/check-credit-spend.use-case';
+import { SendCreditConfirmationMail } from './application/use-cases/send-credit-confirmation-mail.use-case';
+import { StartCreditConfirmation } from './application/use-cases/start-credit-confirmation.use-case';
+import { VerifyCreditConfirmation } from './application/use-cases/verify-credit-confirmation.use-case';
+import { CustomerCreditConfirmationController } from './presentation/customer-credit-confirmation.controller';
 import { CustomerSocialSignInController } from './presentation/customer-social-sign-in.controller';
 import { SignInSeller } from './application/use-cases/sign-in-seller.use-case';
 import { SignOut } from './application/use-cases/sign-out.use-case';
@@ -428,7 +439,10 @@ const PORT = {
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
   emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
+  emailMarks: EMAIL_MARKS,
   emailCodes: EMAIL_CODES,
+  creditConfirmations: CREDIT_CONFIRMATION_REPOSITORY,
+  creditCodes: CREDIT_CONFIRMATION_CODES,
   languages: BUYER_LANGUAGES,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -675,6 +689,7 @@ function useCaseProvider<D, U>(
     CustomerSessionController,
     CustomerSocialSignInController,
     CustomerEmailCodeController,
+    CustomerCreditConfirmationController,
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
     SellerSignUpController,
@@ -725,6 +740,8 @@ function useCaseProvider<D, U>(
     ...secondFactorProviders,
     ...socialSignInProviders,
     ...emailCodeProviders,
+    ...emailMarkProviders,
+    ...creditConfirmationProviders,
     adminAccountReaderProvider,
     sellerAccountReaderProvider,
     {
@@ -891,8 +908,52 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
     }),
+    // The buyer's confirmation before spending store credit (marketing 3.1e).
+    useCaseProvider(CheckCreditSpend, {
+      unitOfWork: true,
+      creditConfirmations: true,
+      stepUp: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(StartCreditConfirmation, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(VerifyCreditConfirmation, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      creditCodes: true,
+      stepUp: true,
+      throttles: true,
+      keys: true,
+      records: true,
+      securityEvents: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendCreditConfirmationMail, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      creditCodes: true,
+      composer: true,
+      transport: true,
+      policy: true,
+      clock: true,
+    }),
     useCaseProvider(LinkSignInProvider, {
       unitOfWork: true,
+      creditConfirmations: true,
       accounts: true,
       externalIdentities: true,
       signInProviders: true,
@@ -923,6 +984,8 @@ function useCaseProvider<D, U>(
       clock: true,
       emailChanges: true,
       emailSignInCodes: true,
+      emailMarks: true,
+      creditConfirmations: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).
     useCaseProvider(AdminRequestCustomerEmailChange, {
@@ -962,6 +1025,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ConfirmCustomerEmailChange, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       sessions: true,
@@ -979,6 +1043,7 @@ function useCaseProvider<D, U>(
       linkTokens: true,
       audit: true,
       emailChanges: true,
+      emailMarks: true,
     }),
     useCaseProvider(CustomerPendingEmailOf, {
       unitOfWork: true,
@@ -1385,6 +1450,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(ResetPassword, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       challenges: true,
@@ -1404,6 +1470,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ChangePassword, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       challenges: true,
@@ -1541,10 +1608,18 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       accounts: true,
     }),
+    useCaseProvider(OwnAccountReturned, {
+      unitOfWork: true,
+      accounts: true,
+      emailMarks: true,
+      clock: true,
+    }),
     useCaseProvider(EraseCustomerAccount, {
       unitOfWork: true,
       accounts: true,
       audit: true,
+      emailMarks: true,
+      clock: true,
     }),
     useCaseProvider(SendOtherSessionsSignedOutMail, {
       unitOfWork: true,
@@ -2536,6 +2611,7 @@ function useCaseProvider<D, U>(
         OrderAlertSessions,
         OwnOwnerEmail,
         RequireStepUp,
+        CheckCreditSpend,
         CustomerAccountOf,
         CustomerAccountSummaries,
         SearchCustomerAccounts,
@@ -2551,6 +2627,7 @@ function useCaseProvider<D, U>(
         CustomerDirectoryPage,
         CustomerAccountIsOwn,
         OwnAccountTiedToSeller,
+        OwnAccountReturned,
         CustomerAccountsTiedToStaff,
         EraseCustomerAccount,
         AdminRequestCustomerEmailChange,
@@ -2576,6 +2653,7 @@ function useCaseProvider<D, U>(
         orderAlertSessions: OrderAlertSessions,
         ownOwnerEmail: OwnOwnerEmail,
         requireStepUp: RequireStepUp,
+        checkCreditSpend: CheckCreditSpend,
         customerAccountOf: CustomerAccountOf,
         customerAccountSummaries: CustomerAccountSummaries,
         searchCustomerAccounts: SearchCustomerAccounts,
@@ -2591,6 +2669,7 @@ function useCaseProvider<D, U>(
         customerDirectoryPage: CustomerDirectoryPage,
         customerAccountIsOwn: CustomerAccountIsOwn,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
+        ownAccountReturned: OwnAccountReturned,
         customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
         eraseCustomerAccount: EraseCustomerAccount,
         adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange,
@@ -2616,6 +2695,7 @@ function useCaseProvider<D, U>(
           orderAlertSessions,
           ownOwnerEmail,
           requireStepUp,
+          checkCreditSpend,
           customerAccountOf,
           customerAccountSummaries,
           searchCustomerAccounts,
@@ -2631,6 +2711,7 @@ function useCaseProvider<D, U>(
           customerDirectoryPage,
           customerAccountIsOwn,
           ownAccountTiedToSeller,
+          ownAccountReturned,
           customerAccountsTiedToStaff,
           eraseCustomerAccount,
           adminRequestCustomerEmailChange,
@@ -2716,6 +2797,7 @@ function useCaseProvider<D, U>(
         SendEmailChangeRequestedMail,
         SendEmailChangedMail,
         SendEmailSignInCodeMail,
+        SendCreditConfirmationMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -2729,6 +2811,7 @@ function useCaseProvider<D, U>(
         sendEmailChangeRequestedMail: SendEmailChangeRequestedMail,
         sendEmailChangedMail: SendEmailChangedMail,
         sendEmailSignInCodeMail: SendEmailSignInCodeMail,
+        sendCreditConfirmationMail: SendCreditConfirmationMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -2742,6 +2825,7 @@ function useCaseProvider<D, U>(
           sendEmailChangeRequestedMail,
           sendEmailChangedMail,
           sendEmailSignInCodeMail,
+          sendCreditConfirmationMail,
         ),
     ),
     // Counts for the languages Turn off impact line (language module build phase 10).

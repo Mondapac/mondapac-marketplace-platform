@@ -29,14 +29,14 @@ import { useStepUpProof } from '../step-up/step-up.tsx';
 import { timeOf } from './format.ts';
 import { ACTIVITY_MAX_ROWS } from './groups-types.ts';
 import { EXPORT_PERMISSION } from './list-types.ts';
-import type { ConsentChange, SectionPage } from './security-types.ts';
+import { kindsText, type ConsentChange, type SectionPage } from './security-types.ts';
 
 const PAGE_SIZES = [25, 50, 100] as const;
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const OPTIONAL = ['source'] as const;
+const OPTIONAL = ['kinds', 'source'] as const;
 type Optional = (typeof OPTIONAL)[number];
-const DEFAULT_OPTIONAL: readonly Optional[] = ['source'];
+const DEFAULT_OPTIONAL: readonly Optional[] = ['kinds', 'source'];
 
 interface Query {
   readonly direction: 'asc' | 'desc';
@@ -68,7 +68,7 @@ function exportFailureOf(failure: ApiFailure): ExportFailure {
 
 /**
  * The changes of a customer's marketing consent as a super list (customers management phase 2b,
- * Privacy): time, channel, granted or withdrawn and its source; the sort by time, the column
+ * Privacy): time, channel, granted or withdrawn, the kinds of mail and its source; the sort by time, the column
  * picker, Export (CSV or XLSX behind the export key and a fresh two-step code) and the footer of
  * the Market's List paging setting. The API filters only by channel (one value today), and has no
  * search, saved filters or selection: recorded as rule 14 exceptions in the PR.
@@ -287,8 +287,13 @@ export function CustomerConsentHistory({
     },
     ...columns.map((id): SuperColumn<ConsentChange> => ({
       id,
-      header: t('col.source'),
-      cell: (row) => sourceText(row.source),
+      header: t(`col.${id}`),
+      cell: (row) =>
+        id === 'source'
+          ? sourceText(row.source)
+          : (row.kinds ?? []).length === 0
+            ? t('no-kinds')
+            : kindsText(row.kinds ?? [], (kind) => ts(`email-kind.${kind}`), locale),
     })),
   ];
 

@@ -20,7 +20,7 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import { localToInstant } from '../content/slides/zone-time.ts';
 import { searchOf } from '../customers/list-types.ts';
-import type { AdminOrderRow } from '../orders/types.ts';
+import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { shortDateInZone, shortInstantInZone } from '../shared/format.ts';
 import { MoneyField } from '../wallet/money-field.tsx';
 import {
@@ -492,6 +492,27 @@ interface FoundCustomer {
   readonly displayName: string | null;
 }
 const CHOICES = 20;
+/** One full page: a part of an order number is looked for in the customer's latest orders. */
+const ORDER_CHOICES = 100;
+/** An order number as it is compared: case, dashes and spaces do not matter, O is 0, I and L are 1. */
+const orderKey = (text: string): string =>
+  text
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/gu, '')
+    .replace(/O/gu, '0')
+    .replace(/[IL]/gu, '1');
+/** The API finds an order only by its whole number, with or without the seller's part, or its id. */
+const isWholeOrderNumber = (text: string): boolean =>
+  // "MP" and six characters are the start of a number typed without dashes.
+  (!/^\s*MP[\s-]*[0-9A-Z]{6}\s*$/iu.test(text) &&
+    /^\s*(?:MP)?[\s-]*[0-9A-Z]{4}[\s-]*[0-9A-Z]{4}(?:[\s-]+[1-9]\d{0,2})?\s*$/iu.test(text)) ||
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(text.trim());
+/** The orders a part of a number names; every order the API answered for a whole one or none. */
+function ordersOf(orders: readonly AdminOrderRow[], text: string): readonly AdminOrderRow[] {
+  if (isWholeOrderNumber(text)) return orders;
+  const typed = orderKey(text);
+  return orders.filter((row) => orderKey(row.reference).includes(typed));
+}
 
 function CustomerField({
   value,
@@ -572,19 +593,23 @@ function OrderField({
   const locale = useLocale();
   const labels = useSelectLabels();
   const ask = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const query = new URLSearchParams({
         accountId,
         paymentState: 'captured',
-        ...(text === '' ? {} : { q: text }),
+        ...(isWholeOrderNumber(text) ? { q: text } : {}),
         page: '1',
-        pageSize: String(CHOICES),
+        pageSize: String(ORDER_CHOICES),
         paging: 'prev-next',
       });
-      return callApi<{ readonly items: readonly AdminOrderRow[] }>(
+      const result = await callApi<Pick<AdminOrderPage, 'orders'>>(
         'GET',
         `ordering/admin/orders?${query.toString()}`,
       );
+      // The orders list names its rows `orders`, not `items`.
+      return result.ok
+        ? { ...result, body: { items: ordersOf(result.body.orders, text) } }
+        : result;
     },
     [accountId],
   );

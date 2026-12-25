@@ -3,6 +3,7 @@
 import { Tabs } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type { RuleNameGates } from '../promotions/rule-name-gates.ts';
 import { PromotionReviews } from '../promotions/review/reviews-view.tsx';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { OffersList, RevisionsList } from './review-lists.tsx';
@@ -28,6 +29,7 @@ export function ReviewQueueView({
   products,
   promotions,
   canOpenSellers,
+  ruleNames,
 }: {
   /** One of the tabs the admin may open. */
   readonly tab: QueueTab;
@@ -42,6 +44,8 @@ export function ReviewQueueView({
   /** The open entries of the promotions queue; null: no such tab for this admin or this Market. */
   readonly promotions: { readonly open: number | null } | null;
   readonly canOpenSellers: boolean;
+  /** Which names of goods and groups the rule in words may read. */
+  readonly ruleNames: RuleNameGates;
 }) {
   const t = useTranslations('catalog.queue');
   const [totals, setTotals] = useState<Totals | null>(null);
@@ -71,7 +75,7 @@ export function ReviewQueueView({
           marketId={marketId}
           csrfToken={csrfToken}
           zone={zone}
-          gates={{ sellers: canOpenSellers, products }}
+          gates={{ ...ruleNames, sellers: canOpenSellers }}
           onOpenCount={setOpenPromotions}
         />
       ) : tab === 'revision' ? (

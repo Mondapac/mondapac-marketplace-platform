@@ -15,7 +15,7 @@ export type CreditStatus = (typeof CREDIT_STATUSES)[number];
 export const CREDIT_SOURCE_KINDS = ['SELLER_ORDER', 'REFERRAL'] as const;
 export type CreditSourceKind = (typeof CREDIT_SOURCE_KINDS)[number];
 
-export const REFERRAL_STATUSES = ['PENDING', 'QUALIFIED', 'REJECTED', 'EXPIRED'] as const;
+export const REFERRAL_STATUSES = ['PENDING', 'HELD', 'QUALIFIED', 'REJECTED', 'EXPIRED'] as const;
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
 
 export const REFERRAL_REJECT_REASONS = [
@@ -23,8 +23,20 @@ export const REFERRAL_REJECT_REASONS = [
   'SAME_PAYMENT',
   'CAP_REACHED',
   'BUDGET_EXHAUSTED',
+  // Someone else brought the buyer: the account has one source (ADR-0065).
+  'OTHER_SOURCE',
 ] as const;
 export type ReferralRejectReason = (typeof REFERRAL_REJECT_REASONS)[number];
+
+/** Why a referral waits for a person: what is shared, and what could not be compared. */
+export const REFERRAL_HOLD_REASONS = [
+  'SAME_ADDRESS',
+  'SAME_PHONE',
+  'ADDRESS_UNKNOWN',
+  'PHONE_UNKNOWN',
+  'CARD_UNKNOWN',
+] as const;
+export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
 
 /** One credit the platform owes or has paid. */
 /**
@@ -99,6 +111,9 @@ export interface ReferralRecord {
   readonly refereeAccountId: Id<'Account'>;
   readonly status: ReferralStatus;
   readonly rejectReason: ReferralRejectReason | null;
+  /** Set together when the referral was held for a person, and kept after the decision. */
+  readonly holdReasons: readonly ReferralHoldReason[] | null;
+  readonly heldAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
   readonly expiresAt: Temporal.Instant;
   readonly decidedAt: Temporal.Instant | null;
@@ -161,3 +176,30 @@ export function wholeDaysBetween(earlier: Temporal.Instant, later: Temporal.Inst
 /** The idempotency key of a credit: stable per kind and source, within the wallet's key alphabet. */
 export const creditKey = (kind: CreditKind, sourceId: string): string =>
   `promotions:${kind.toLowerCase().replaceAll('_', '-')}:${sourceId}`;
+
+/** What a comparison of two accounts may say; nothing else leaves the module that owns the data. */
+export type Match = 'same' | 'different' | 'unknown';
+
+/** The new customer's qualifying order against the referrer's own paid orders. */
+export interface ReferralMatches {
+  readonly address: Match;
+  readonly phone: Match;
+  readonly card: Match;
+}
+
+/**
+ * What the abuse check of a referral decides (R16): one card for both accounts is refused; anything
+ * else that is shared, or could not be compared, is a reason for a person to look. No reason: clear.
+ */
+export function checkReferral(
+  matches: ReferralMatches,
+): 'same-card' | readonly ReferralHoldReason[] {
+  if (matches.card === 'same') return 'same-card';
+  const reasons: ReferralHoldReason[] = [];
+  if (matches.address === 'same') reasons.push('SAME_ADDRESS');
+  if (matches.phone === 'same') reasons.push('SAME_PHONE');
+  if (matches.address === 'unknown') reasons.push('ADDRESS_UNKNOWN');
+  if (matches.phone === 'unknown') reasons.push('PHONE_UNKNOWN');
+  if (matches.card === 'unknown') reasons.push('CARD_UNKNOWN');
+  return reasons;
+}

@@ -31,6 +31,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
@@ -47,6 +48,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'catalog.photo-studio.change', // setPhotoStudioSettings: every change but switching the studio off
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 
 /**

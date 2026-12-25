@@ -17,12 +17,14 @@ import type {
   SendSellerAccessMailInput,
 } from '../../application/use-cases/send-seller-access-mail.use-case';
 import type { SendWelcomeMail } from '../../application/use-cases/send-welcome-mail.use-case';
+import type { SendCreditConfirmationMail } from '../../application/use-cases/send-credit-confirmation-mail.use-case';
 import type { SendEmailSignInCodeMail } from '../../application/use-cases/send-email-sign-in-code-mail.use-case';
 import {
   AccountEmailChanged,
   AccountEmailChangeRequested,
   AccountOtherSessionsSignedOut,
   AccountPasswordChanged,
+  CreditConfirmationRequested,
   EmailSignInCodeRequested,
   InvitationIssued,
   InvitationIssuedV2,
@@ -58,6 +60,7 @@ export const EMAIL_CHANGE_REQUESTED_MAIL_SUBSCRIBER = 'identity.email-change-req
 export const EMAIL_CHANGED_MAIL_SUBSCRIBER = 'identity.email-changed-mail';
 /** Buyer sign-in phase 1: the sign-in code mail. */
 export const EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER = 'identity.email-sign-in-code-mail';
+export const CREDIT_CONFIRMATION_MAIL_SUBSCRIBER = 'identity.credit-confirmation-mail';
 
 /**
  * Identity's subscriptions to its own events for mail (identity design 8, 9; decided by Ali,
@@ -78,6 +81,7 @@ export function identityMailSubscriptions(
   sendEmailChangeRequestedMail: SendEmailChangeRequestedMail,
   sendEmailChangedMail: SendEmailChangedMail,
   sendEmailSignInCodeMail: SendEmailSignInCodeMail,
+  sendCreditConfirmationMail: SendCreditConfirmationMail,
 ): RegisteredSubscription[] {
   /** One decision event's delivery to the decision mail handler. */
   const decisionMail = async (
@@ -96,6 +100,19 @@ export function identityMailSubscriptions(
     if (!result.ok) throw new Error(`${name} refused: ${result.error.code}`);
   };
   return [
+    subscription({
+      name: CREDIT_CONFIRMATION_MAIL_SUBSCRIBER,
+      event: CreditConfirmationRequested,
+      async handle(event, delivery, context) {
+        const result = await sendCreditConfirmationMail.execute(context, {
+          delivery,
+          codeId: event.payload.codeId,
+        });
+        if (!result.ok) {
+          throw new Error(`${CREDIT_CONFIRMATION_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
     subscription({
       name: EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER,
       event: EmailSignInCodeRequested,

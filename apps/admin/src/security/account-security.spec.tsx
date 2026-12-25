@@ -19,7 +19,7 @@ const wrap = (node: ReactNode) => (
   </NextIntlClientProvider>
 );
 const URI =
-  'otpauth://totp/MondaPac:a@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MondaPac&algorithm=SHA1&digits=6&period=30';
+  'otpauth://totp/Mondapac:a@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Mondapac&algorithm=SHA1&digits=6&period=30';
 const mount = (active = true) => render(wrap(<AccountSecurity active={active} csrfToken="csrf" />));
 const typeCode = (digits: string) =>
   digits.split('').forEach((digit, index) => {

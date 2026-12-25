@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-stop-copying-older-sources",
+  "area": "infra",
+  "title": "End the copy of older referral sources",
+  "desc": "The job marketing.move-account-sources walks every friend referral and every active attribution four times a day to copy them into marketing.account_sources (ADR-0065). After every API node runs marketing plan PR 3.2 it only repairs. Missing: remove the job, the two paged reads and the older-row check in a claim, once a run has added 0 rows for a week in every Market; a restored attribution must then write its source itself, only when the buyer has none.",
+  "src": "Marketing plan PR 3.2, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "after one week of runs with added = 0 in production, or when a run takes over a minute",
+  "prio": "پایین",
+  "status": "موکول"
+}

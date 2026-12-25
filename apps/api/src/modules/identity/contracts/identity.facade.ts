@@ -189,11 +189,16 @@ export type CustomerEmailChangeCancelFailure =
 /** Why {@link IdentityFacade.endOtherCustomerSessions} refused. */
 export type EndOtherCustomerSessionsFailure = AccessDenied | { readonly code: 'session.invalid' };
 
-/**
- * The public facade of `identity` (identity design 8.1). Every method takes the caller's
- * `CallContext` first, unchanged, and is a thin call of one use case, so the gate runs (PF 6.4
- * row 2). Other modules inject {@link IDENTITY_FACADE}; they never read identity's tables.
- */
+/** The answer of {@link IdentityFacade.creditSpendCheck}. */
+export type CreditSpendCheck =
+  | { readonly code: 'allowed' }
+  /** This session needs a code: `POST identity/customer/credit-confirmation`. */
+  | { readonly code: 'confirmation-required' }
+  /** The sign-in details changed lately: no credit before `until`, whatever the code. */
+  | { readonly code: 'locked'; readonly until: Temporal.Instant };
+
+export type CreditSpendCheckFailure = AccessDenied;
+
 /** Who turned phone notifications on ({@link IdentityFacade.orderAlertSessions}): the account, the session it was signed in with, and the seller. */
 export interface OrderAlertSession {
   readonly accountId: Id<'Account'>;
@@ -201,6 +206,11 @@ export interface OrderAlertSession {
   readonly sellerId: Id<'Seller'>;
 }
 
+/**
+ * The public facade of `identity` (identity design 8.1). Every method takes the caller's
+ * `CallContext` first, unchanged, and is a thin call of one use case, so the gate runs (PF 6.4
+ * row 2). Other modules inject {@link IDENTITY_FACADE}; they never read identity's tables.
+ */
 export interface IdentityFacade {
   /** Rule `own-resources`, allowed when the seller is not approved. */
   describeActor(context: CallContext): Promise<Result<ActorDescription, AccessDenied>>;
@@ -242,6 +252,18 @@ export interface IdentityFacade {
    * action refuses it itself).
    */
   requireStepUp(context: CallContext, actionKey: string): Promise<Result<void, StepUpFailure>>;
+
+  /**
+   * Whether the signed-in buyer may spend store credit now (marketing 3.1e). Call it with the
+   * buyer's `CallContext` unchanged, before anything is reserved or held. `aboveLimit`: the
+   * caller's own count of the credit is above the Market's limit, so the confirmation must be
+   * recent. Only `allowed` lets the credit through; any failure refuses it. Rule `own-resources`,
+   * customers only, never an acting-as session. Nothing is used up by asking.
+   */
+  creditSpendCheck(
+    context: CallContext,
+    input: { readonly aboveLimit: boolean },
+  ): Promise<Result<CreditSpendCheck, CreditSpendCheckFailure>>;
 
   /**
    * The address to mail a notice to, for the `system` caller only (the order emails): a customer
@@ -345,6 +367,16 @@ export interface IdentityFacade {
   ownAccountTiedToSeller(
     context: CallContext,
     sellerId: Id<'Seller'>,
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * Whether the signed-in customer's address is that of an account erased within the Market's
+   * retention (marketing 3.2, R22). Only for refusing a second welcome or friend reward; never tell
+   * the customer. The account is the session's; an acting-as session is `access.denied`.
+   * `access.unavailable` when it cannot be told: give no reward.
+   */
+  ownAccountReturned(
+    context: CallContext,
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**

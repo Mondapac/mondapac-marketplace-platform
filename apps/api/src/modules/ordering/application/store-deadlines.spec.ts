@@ -15,6 +15,7 @@ import {
   FakeGateway,
   FakeInventory,
   FakeLabels,
+  FakeCreditGuard,
   FakeOrderWallet,
   FakeOrderSources,
   FakePickupVault,
@@ -60,7 +61,9 @@ import { NO_DEADLINE_ATTEMPTS } from './payment-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { CancelUnreadyOrders } from './use-cases/cancel-unready-orders.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
+import { ConfirmCreditOrder } from './use-cases/confirm-credit-order.use-case';
 import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
+import { SettleCancelledCredit } from './use-cases/settle-cancelled-credit.use-case';
 import { OwnOpenOrdersBetween } from './use-cases/own-open-orders-between.use-case';
 import { ExpireUnansweredOrders } from './use-cases/expire-unanswered-orders.use-case';
 import { PayByCard } from './use-cases/pay-by-card.use-case';
@@ -210,6 +213,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       audit: NO_AUDIT,
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: new Rules({}),
       cart,
       customers,
@@ -599,6 +603,33 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
         expect(gateway.voided).toHaveLength(status === 'cancelled' ? 1 : 0);
       },
     );
+
+    it('cancels an order credit pays in full, also once the credit is taken: it goes back whole', async () => {
+      use(store());
+      const orderId = await place(PICKUP);
+      const placed = orders.rows.get(orderId)!;
+      orders.rows.set(orderId, {
+        ...placed,
+        credit: placed.total.amount,
+        paymentState: 'authorised',
+        stripePaymentIntentId: null,
+      });
+      const wallet = deps.wallet as FakeOrderWallet;
+      wallet.holds.set(orderId, { amount: placed.total, status: 'captured' });
+      inventory.releaseCommitted = true;
+      use(neverOpen());
+      const confirm = (attempt: number) =>
+        new ConfirmCreditOrder(gate, deps).execute(system, { orderId, attempt });
+
+      expect(await confirm(1)).toEqual(err({ code: 'ordering.try-again' }));
+      expect(await confirm(NO_DEADLINE_ATTEMPTS)).toEqual(ok('voided'));
+      expect(orders.rows.get(orderId)!.status).toBe('cancelled');
+      expect(gateway.voided).toEqual([]);
+      expect(await new SettleCancelledCredit(gate, deps).execute(system, { orderId })).toEqual(
+        ok('returned'),
+      );
+      expect(wallet.returns.map((r) => r.request.amount)).toEqual([placed.total]);
+    });
 
     it('keeps the deadline of the check when none is left at the payment instant', async () => {
       // Open once more, for exactly the minutes the seller has at the check.

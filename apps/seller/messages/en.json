@@ -1,7 +1,7 @@
 {
   "panel": {
     "name": "Seller",
-    "market": "MondaPac {marketName}",
+    "market": "Mondapac {marketName}",
     "support": "Need help? Email {supportEmail}."
   },
   "toast": {
@@ -566,7 +566,7 @@
       }
     },
     "sign-in": {
-      "page-title": "Sign in – Seller account – MondaPac",
+      "page-title": "Sign in – Seller account – Mondapac",
       "title": "Sign in to your seller account",
       "note": {
         "separate": "Seller and customer accounts are separate. Each has its own password."
@@ -574,7 +574,7 @@
       "action": {
         "submit": "Sign in",
         "forgot": "Forgot password?",
-        "sign-up": "New to MondaPac? Create a seller account"
+        "sign-up": "New to Mondapac? Create a seller account"
       },
       "label": {
         "keep-signed-in": "Keep me signed in on this device"
@@ -591,16 +591,16 @@
       }
     },
     "sign-up": {
-      "page-title": "Create account – Seller account – MondaPac",
+      "page-title": "Create account – Seller account – Mondapac",
       "title": "Create a seller account",
-      "body": "First confirm your email. Then MondaPac reviews your application before you can sell.",
+      "body": "First confirm your email. Then Mondapac reviews your application before you can sell.",
       "action": {
         "submit": "Create account",
         "sign-in": "Already have a seller account? Sign in"
       }
     },
     "check-email": {
-      "page-title": "Check your email – Seller account – MondaPac",
+      "page-title": "Check your email – Seller account – Mondapac",
       "title": "Check your email",
       "body": "We've sent an email to {email}. Open it and follow the link to continue.",
       "body-no-address": "We've sent you an email. Open it and follow the link to continue.",
@@ -615,7 +615,7 @@
       }
     },
     "confirm-email": {
-      "page-title": "Confirm your email – Seller account – MondaPac",
+      "page-title": "Confirm your email – Seller account – Mondapac",
       "title": "Confirm your email",
       "body": "Enter your password to confirm your email. Then you'll see the status of your application.",
       "action": {
@@ -626,18 +626,18 @@
       }
     },
     "confirm-reset": {
-      "page-title": "Turn off two-step sign-in – Seller account – MondaPac",
+      "page-title": "Turn off two-step sign-in – Seller account – Mondapac",
       "title": "Turn off two-step sign-in",
-      "body": "MondaPac support started turning off two-step sign-in on your store owner account, because you could not use your authenticator app or recovery codes.",
+      "body": "Mondapac support started turning off two-step sign-in on your store owner account, because you could not use your authenticator app or recovery codes.",
       "warning": "If you confirm, two-step sign-in is turned off and you are signed out everywhere. You then sign in with your password alone until you set two-step sign-in up again.",
       "action": {
         "submit": "Turn off two-step sign-in"
       },
-      "not-you": "Didn't ask for this? Don't press the button: nothing changes, and the link stops working after 24 hours. Someone may be trying to reach your account, so tell MondaPac support and change your password.",
+      "not-you": "Didn't ask for this? Don't press the button: nothing changes, and the link stops working after 24 hours. Someone may be trying to reach your account, so tell Mondapac support and change your password.",
       "status": {
         "checking": "Checking your link…"
       },
-      "rejected": "It may have expired, already been used, or been replaced by a newer link. Ask MondaPac support to send a new one.",
+      "rejected": "It may have expired, already been used, or been replaced by a newer link. Ask Mondapac support to send a new one.",
       "done": {
         "title": "Two-step sign-in is off",
         "body": "You have been signed out everywhere. Sign in with your password, then set up two-step sign-in again under Security."
@@ -658,7 +658,7 @@
       }
     },
     "forgot-password": {
-      "page-title": "Reset your password – Seller account – MondaPac",
+      "page-title": "Reset your password – Seller account – Mondapac",
       "title": "Reset your seller account password",
       "action": {
         "submit": "Send reset link"
@@ -669,7 +669,7 @@
       }
     },
     "reset-password": {
-      "page-title": "Choose a new password – Seller account – MondaPac",
+      "page-title": "Choose a new password – Seller account – Mondapac",
       "title": "Choose a new password",
       "body": "Changing your password signs you out everywhere.",
       "action": {
@@ -677,9 +677,9 @@
       }
     },
     "two-step": {
-      "page-title": "Two-step verification – Seller account – MondaPac",
+      "page-title": "Two-step verification – Seller account – Mondapac",
       "title": "Enter your 6-digit code",
-      "body": "Open your authenticator app and enter the code for MondaPac.",
+      "body": "Open your authenticator app and enter the code for Mondapac.",
       "title-backup": "Enter a backup code",
       "body-backup": "Each backup code works once.",
       "label": {
@@ -704,7 +704,7 @@
       "bookkeeper": "Bookkeeper"
     },
     "accept": {
-      "page-title": "Accept your invitation – Seller account – MondaPac",
+      "page-title": "Accept your invitation – Seller account – Mondapac",
       "title": "Accept your invitation",
       "status": {
         "checking": "Checking your invitation…"
@@ -944,7 +944,7 @@
       "status-waiting": "Waiting",
       "account-created": "Account created",
       "email-confirmed": "Email confirmed",
-      "review": "MondaPac reviews your application",
+      "review": "Mondapac reviews your application",
       "detail-fields-left": "{count, plural, one {# field left} other {# fields left}}",
       "detail-not-in-area": "Not in your area yet",
       "badge": {
@@ -983,7 +983,7 @@
       },
       "steps": "Steps",
       "submitted-on": "Submitted on {dateTime}",
-      "withdrawn": "Your submission was withdrawn on {date} because MondaPac edited your details. Submit again when you're ready.",
+      "withdrawn": "Your submission was withdrawn on {date} because Mondapac edited your details. Submit again when you're ready.",
       "withdrawn-self": "You withdrew your submission on {date}. Submit again when you're ready.",
       "submit-done": "Submitted",
       "review-link": "Review and submit",
@@ -1041,7 +1041,7 @@
       "help": {
         "store-name": "Customers see this name. Don't use words that claim a certification, and don't copy another brand.",
         "business-name": "The legal name of your business.",
-        "contact-email": "For customers and MondaPac to reach your business. You still sign in with {signInEmail}."
+        "contact-email": "For customers and Mondapac to reach your business. You still sign in with {signInEmail}."
       }
     },
     "address": {
@@ -1050,7 +1050,7 @@
       "different": "My registered business address is different",
       "help": {
         "scope": "Only the address where your shop works from sets your service area and time zone.",
-        "zone": "We use this to work out your local time for cut-offs and certificate dates. Only MondaPac can change it."
+        "zone": "We use this to work out your local time for cut-offs and certificate dates. Only Mondapac can change it."
       },
       "result": {
         "zone": "Your work time zone is {zoneName} ({zoneId}).",
@@ -1090,7 +1090,7 @@
     "slug": {
       "label": "Shop web address",
       "help": "Lowercase letters, numbers and hyphens. {min} to {max} characters.",
-      "help-later": "You can only change this later by asking MondaPac.",
+      "help-later": "You can only change this later by asking Mondapac.",
       "suggested": "Suggested from your store name. You can change it.",
       "status": {
         "checking": "Checking…",
@@ -1135,7 +1135,7 @@
       "file": {
         "change-request-required": "Use Request a change for these details.",
         "incomplete": "Some required details are missing. They're listed below.",
-        "decision-in-progress": "MondaPac is recording a decision. Try again in a moment.",
+        "decision-in-progress": "Mondapac is recording a decision. Try again in a moment.",
         "already-submitted": "Your application is already waiting for review."
       },
       "timezone": {
@@ -1163,12 +1163,12 @@
     },
     "page": {
       "unavailable": "We couldn't load this page. Try again in a moment.",
-      "title-suffix": "Seller account – MondaPac"
+      "title-suffix": "Seller account – Mondapac"
     },
     "withdraw": {
       "open": "Withdraw submission",
       "title": "Withdraw your submission?",
-      "body": "It leaves MondaPac's review queue. Your details stay saved.",
+      "body": "It leaves Mondapac's review queue. Your details stay saved.",
       "action": "Withdraw submission",
       "keep": "Keep submission",
       "done": "Your submission was withdrawn."
@@ -1176,7 +1176,7 @@
     "submit": {
       "title": "Review and submit",
       "back": "Back to your seller account",
-      "banner": "MondaPac reviews these details before you can sell. You'll get an email when there's a decision.",
+      "banner": "Mondapac reviews these details before you can sell. You'll get an email when there's a decision.",
       "action": {
         "submit": "Submit for review",
         "again": "Submit again"
@@ -1554,7 +1554,7 @@
       "author": "Submitted by",
       "author-kind": {
         "seller": "You",
-        "admin": "MondaPac team",
+        "admin": "Mondapac team",
         "unknown": "Unknown"
       },
       "sensitive": "Review",
@@ -3922,7 +3922,7 @@
       "until": "until {day}"
     },
     "loading": "Loading orders…",
-    "intro": "Paid orders for your store, newest first. Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+    "intro": "Paid orders for your store, newest first. Open an order and mark it ready when it is packed. Mondapac arranges the delivery.",
     "not-found": {
       "title": "Order not found",
       "body": "This order does not exist, or it belongs to another store."
@@ -4055,7 +4055,7 @@
       "code": "Customer code",
       "first-name": "First name",
       "pending": "The customer's code is not ready yet. Check again in a minute.",
-      "hint": "You see the customer's code and first name only. MondaPac's courier has the delivery address.",
+      "hint": "You see the customer's code and first name only. Mondapac's courier has the delivery address.",
       "hint-pickup": "You see the customer's code and first name only. The customer comes to you in person."
     },
     "totals": "Totals",
@@ -4096,13 +4096,13 @@
     },
     "ready": {
       "submit": "Mark ready",
-      "hint": "Tell MondaPac this order is packed. MondaPac chooses the courier and delivers it, so you don't need to.",
-      "hint-pickup": "Tell MondaPac this order is packed. The customer collects it from you with a pickup code.",
+      "hint": "Tell Mondapac this order is packed. Mondapac chooses the courier and delivers it, so you don't need to.",
+      "hint-pickup": "Tell Mondapac this order is packed. The customer collects it from you with a pickup code.",
       "done": "You marked this order ready {when}.",
       "pickup": "The customer collects it from you in person. They will show you a 4-digit pickup code to type in here.",
-      "collect-by": "The customer must collect it by {when}. After that MondaPac cancels the order.",
-      "arranged": "MondaPac is arranging the delivery. You do not need to do anything else.",
-      "attention": "MondaPac is still assigning a courier. Keep the order packed and ready. No action needed."
+      "collect-by": "The customer must collect it by {when}. After that Mondapac cancels the order.",
+      "arranged": "Mondapac is arranging the delivery. You do not need to do anything else.",
+      "attention": "Mondapac is still assigning a courier. Keep the order packed and ready. No action needed."
     },
     "not-ready": "This order is not marked ready yet.",
     "method": {
@@ -4231,19 +4231,19 @@
       "summary-line": "{quantity} × {name}",
       "summary-all": "Nothing is left to send, so the customer also gets back the rest of the shipping fee.",
       "summary-some": "Each unit is refunded at the price the customer paid.",
-      "final": "The refund goes out immediately and cannot be undone. MondaPac works out the exact amount, including tax, and takes it from your earnings.",
+      "final": "The refund goes out immediately and cannot be undone. Mondapac works out the exact amount, including tax, and takes it from your earnings.",
       "done": "Marked unavailable. {amount} is being refunded to the customer.",
       "error": {
         "refunded": "This order was refunded or changed since you opened it. Reload the page to see its current state.",
         "conflict": "These items can no longer be marked unavailable, for example because the order is already ready. Reload the page.",
-        "limit-reached": "You have reached your refund limit for today. Contact MondaPac support to refund this order.",
-        "limit-unset": "Refunds by sellers are not set up for your store yet. Contact MondaPac support.",
-        "disabled": "Refunds are switched off right now. Contact MondaPac support.",
-        "not-allowed": "This order cannot be refunded here. Contact MondaPac support.",
+        "limit-reached": "You have reached your refund limit for today. Contact Mondapac support to refund this order.",
+        "limit-unset": "Refunds by sellers are not set up for your store yet. Contact Mondapac support.",
+        "disabled": "Refunds are switched off right now. Contact Mondapac support.",
+        "not-allowed": "This order cannot be refunded here. Contact Mondapac support.",
         "in-progress": "Another refund of this order is still being processed. Reload the page in a moment.",
         "exceeds": "You chose more units than are left. Check the numbers and try again.",
         "tax": "The refund tax could not be worked out right now. Try again shortly.",
-        "rejected": "The payment provider refused the refund. Nothing was refunded. Contact MondaPac support.",
+        "rejected": "The payment provider refused the refund. Nothing was refunded. Contact Mondapac support.",
         "invalid": "Choose at least one unit, and no more than are left.",
         "not-found": "We could not find this order.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -4293,7 +4293,7 @@
       "by": {
         "customer": "Customer",
         "seller": "Your store",
-        "admin": "MondaPac"
+        "admin": "Mondapac"
       },
       "reason": {
         "item-unavailable": "Item unavailable"
@@ -4443,7 +4443,7 @@
         "hours": "{hours} h {minutes} min left",
         "minutes": "{minutes} min left",
         "soon": "Less than a minute left",
-        "overdue": "Overdue. MondaPac cancels and refunds the order if you do not answer.",
+        "overdue": "Overdue. Mondapac cancels and refunds the order if you do not answer.",
         "overdue-short": "Overdue",
         "within-hours": "Answer within {hours} h {minutes} min",
         "within-minutes": "Answer within {minutes} min",
@@ -4452,7 +4452,7 @@
       "strip": {
         "label": "Answer needed",
         "by": "Answer by {by}",
-        "overdue-note": "MondaPac cancels and refunds the order if you do not answer."
+        "overdue-note": "Mondapac cancels and refunds the order if you do not answer."
       }
     },
     "reject": {
@@ -4474,14 +4474,14 @@
       "error": {
         "refunded": "This order was cancelled or changed since you opened it. Reload the page to see its current state.",
         "conflict": "This order was answered or changed since you opened it. Reload the page to see its current state.",
-        "limit-reached": "Refunds are not available for this store right now. Contact MondaPac support.",
-        "limit-unset": "Refunds by sellers are not set up for your store yet. Contact MondaPac support.",
-        "disabled": "Refunds are switched off right now. Contact MondaPac support.",
-        "not-allowed": "This order cannot be refunded here. Contact MondaPac support.",
+        "limit-reached": "Refunds are not available for this store right now. Contact Mondapac support.",
+        "limit-unset": "Refunds by sellers are not set up for your store yet. Contact Mondapac support.",
+        "disabled": "Refunds are switched off right now. Contact Mondapac support.",
+        "not-allowed": "This order cannot be refunded here. Contact Mondapac support.",
         "in-progress": "Another refund of this order is still being processed. Reload the page in a moment.",
-        "exceeds": "This order cannot be refunded here. Contact MondaPac support.",
+        "exceeds": "This order cannot be refunded here. Contact Mondapac support.",
         "tax": "The refund tax could not be worked out right now. Try again shortly.",
-        "rejected": "The payment provider refused the refund. Nothing was refunded. Contact MondaPac support.",
+        "rejected": "The payment provider refused the refund. Nothing was refunded. Contact Mondapac support.",
         "invalid": "Choose a reason and try again.",
         "not-found": "We could not find this order.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -4722,7 +4722,7 @@
   },
   "security": {
     "title": "Security",
-    "page-title": "Security – Seller account – MondaPac",
+    "page-title": "Security – Seller account – Mondapac",
     "error": {
       "unavailable": "We couldn't load this page. Try again."
     },
@@ -6118,7 +6118,7 @@
       "note": "The amount can change before payout day if an order is refunded or disputed.",
       "block": {
         "below-minimum": "Your balance is under the minimum payout, so it moves to next week.",
-        "awaiting-approval": "Your first payout is waiting for a check by MondaPac.",
+        "awaiting-approval": "Your first payout is waiting for a check by Mondapac.",
         "account-not-ready": "Your payout account is not ready, so nothing can be paid out yet.",
         "cooling-off": "You changed your bank account recently. Payouts start again once the waiting period ends.",
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
@@ -6496,7 +6496,7 @@
       "healthy": "Your store is healthy. {metric} is your lowest of the six measures.",
       "at-risk": "Your score is in the at-risk range. {metric} is the measure that pulls your score down most, so that is the one to work on first.",
       "unhealthy": "Your store needs attention. {metric} is the measure that pulls your score down most, so that is the one to work on first. If you would like help, the platform team is happy to talk.",
-      "new": "You are new on MondaPac: you have {orders} orders in the counting window, and a score appears once you have enough.",
+      "new": "You are new on Mondapac: you have {orders} orders in the counting window, and a score appears once you have enough.",
       "no-data": "There is not enough data to score your store yet."
     },
     "summary-plain": {
@@ -6919,7 +6919,7 @@
         "body": "Create one to share with customers.",
         "create": "Create link"
       },
-      "no-origin": "The storefront address is not set for this panel, so the link cannot be shown. Ask MondaPac support.",
+      "no-origin": "The storefront address is not set for this panel, so the link cannot be shown. Ask Mondapac support.",
       "qr": {
         "alt": "QR code for your invite link",
         "download": "Download QR…"
@@ -6927,7 +6927,7 @@
       "signups": {
         "title": "Sign-ups",
         "label": "{count, plural, one {customer joined through your links} other {customers joined through your links}}",
-        "hint": "Includes sign-ups that were not counted as exclusive (your own team, or removed by MondaPac)."
+        "hint": "Includes sign-ups that were not counted as exclusive (your own team, or removed by Mondapac)."
       },
       "how": {
         "title": "How it works",
@@ -7237,7 +7237,7 @@
         "title": "Orders",
         "about": "Paid orders for your store, newest first.",
         "good": [
-          "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "Open an order and mark it ready when it is packed. Mondapac arranges the delivery.",
           "Dates and times are in your store's time zone ({zone})."
         ],
         "related": [
@@ -7251,7 +7251,7 @@
         "title": "Order",
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
-          "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "Open an order and mark it ready when it is packed. Mondapac arranges the delivery.",
           "If the payment is disputed, a notice at the top shows the reason and how to contact us.",
           "Dates and times are in your store's time zone ({zone}).",
           "When the customer picks up, their order page shows your approved store address from payment until they collect it."
@@ -7267,7 +7267,7 @@
         "title": "Packing slip",
         "about": "The slip to print and put in the parcel.",
         "good": [
-          "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "Open an order and mark it ready when it is packed. Mondapac arranges the delivery.",
           "Dates and times are in your store's time zone ({zone})."
         ],
         "related": [
@@ -7281,7 +7281,7 @@
         "title": "Packing slips",
         "about": "Print the slips of several orders at once.",
         "good": [
-          "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "Open an order and mark it ready when it is packed. Mondapac arranges the delivery.",
           "Dates and times are in your store's time zone ({zone})."
         ],
         "related": [
@@ -7549,7 +7549,7 @@
       "accounting-payout-account": {
         "title": "Payout account",
         "about": "Where your payouts go.",
-        "good": ["You add your bank account on Stripe. MondaPac never sees your bank details."],
+        "good": ["You add your bank account on Stripe. Mondapac never sees your bank details."],
         "related": [
           {
             "label": "Earnings",
@@ -7712,7 +7712,7 @@
       },
       "account-setup-web-address": {
         "title": "Web address",
-        "about": "The address of your store page on MondaPac.",
+        "about": "The address of your store page on Mondapac.",
         "good": [],
         "related": []
       },
@@ -7744,7 +7744,7 @@
       },
       "settings-certificates": {
         "title": "Certificates",
-        "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
+        "about": "The certificates you send to Mondapac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
         "good": [
           "You don't need a certificate to submit your seller application.",
           "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
@@ -7756,7 +7756,7 @@
         "title": "Certificate requirements",
         "about": "What this certificate asks for, which issuers we accept and what happens after approval. Read it before you start.",
         "good": [
-          "Starting creates a draft. Nothing is sent to MondaPac until you submit it.",
+          "Starting creates a draft. Nothing is sent to Mondapac until you submit it.",
           "If your issuer isn't listed, you can suggest it."
         ],
         "related": []
@@ -7783,7 +7783,7 @@
       "settings-certificates-certificateId-review": {
         "title": "Review your certificate",
         "about": "Check every value before you submit. Edit takes you back to that field.",
-        "good": ["MondaPac reviews the certificate and emails you when there's a decision."],
+        "good": ["Mondapac reviews the certificate and emails you when there's a decision."],
         "related": []
       },
       "offers-bulk-edit": {
@@ -8096,7 +8096,7 @@
       "gone": "We couldn't find this. It may have been removed.",
       "stale": "This certificate has changed. We've loaded its latest state.",
       "validation": "Check the highlighted fields.",
-      "unavailable": "We couldn't reach MondaPac. Try again.",
+      "unavailable": "We couldn't reach Mondapac. Try again.",
       "limit-of-type": {
         "validity": "This certificate runs longer than we accept. It can be valid for {max, plural, one {# month} other {# months}} at most. Check the issue and expiry dates.",
         "validity-plain": "This certificate runs longer than we accept. Check the issue and expiry dates.",
@@ -8179,7 +8179,7 @@
     },
     "review": {
       "title": "Review your certificate",
-      "banner": "MondaPac reviews this certificate before you can use it on offers. You'll get an email when there's a decision.",
+      "banner": "Mondapac reviews this certificate before you can use it on offers. You'll get an email when there's a decision.",
       "action": {
         "submit": "Submit for review",
         "renew": "Submit renewal",
@@ -8241,12 +8241,12 @@
       "body": "Offers with this badge can't be bought until it's approved."
     },
     "revoked": {
-      "title": "MondaPac revoked this certificate",
+      "title": "Mondapac revoked this certificate",
       "body": "Offers with this badge can't be bought. You can add a new certificate."
     },
     "issuer-not-recognised": {
-      "title": "{issuer} is no longer recognised by MondaPac",
-      "title-plain": "Your issuer is no longer recognised by MondaPac",
+      "title": "{issuer} is no longer recognised by Mondapac",
+      "title-plain": "Your issuer is no longer recognised by Mondapac",
       "body": "This certificate no longer counts, so offers with this badge can't be bought. Submit a certificate from a recognised issuer.",
       "action": "Submit a replacement"
     },
@@ -8261,7 +8261,7 @@
     },
     "withdraw": {
       "title": "Withdraw your submission?",
-      "body": "It leaves MondaPac's review queue. Your details stay saved.",
+      "body": "It leaves Mondapac's review queue. Your details stay saved.",
       "action": "Withdraw submission",
       "done": "Submission withdrawn"
     },
@@ -8284,7 +8284,7 @@
       "check-location-scope": "Add a certificate whose location and scope cover your business.",
       "check-dates": "Correct the dates, or upload the right document.",
       "choose-issuer": "Choose the correct issuer, or upload the right document.",
-      "contact-support": "If you have questions, contact MondaPac support.",
+      "contact-support": "If you have questions, contact Mondapac support.",
       "add-new-certificate": "Add a new certificate when you have one."
     },
     "available": {

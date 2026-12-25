@@ -18,6 +18,7 @@ import {
 } from '../domain/customer-list';
 import { emailSearchKey } from '../domain/customer-read-models';
 import { localDayEnd, localDayStart } from '../domain/local-day';
+import { ruleWhere, storedRule } from './customer-rule-where';
 
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -208,7 +209,16 @@ export class PrismaCustomerListReader implements CustomerListReader {
     }
     if (selector.status !== null) and.push({ status: selector.status });
     if (selector.group !== null) {
-      and.push({ groupMemberships: { some: { groupId: selector.group } } });
+      const group = await this.prisma.tx(market).customersCustomerGroup.findFirst({
+        where: { marketId: market.marketId, id: selector.group },
+        select: { kind: true, rule: true },
+      });
+      if (group?.kind === 'rule') {
+        const rule = storedRule(group);
+        and.push(...(rule === null ? [{ accountId: { in: [] } }] : ruleWhere(rule, now)));
+      } else {
+        and.push({ groupMemberships: { some: { groupId: selector.group } } });
+      }
     }
     if (selector.verified !== null) and.push({ emailVerified: selector.verified });
     if (selector.joinedFrom !== null || selector.joinedTo !== null) {

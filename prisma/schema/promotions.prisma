@@ -545,8 +545,8 @@ model PromotionsReferralCode {
 
 /// A new customer who applied a referrer's code. At most one per referred customer in a Market.
 /// PENDING until the referred customer's first qualifying order is delivered; then QUALIFIED
-/// (the two credits are issued), or REJECTED (an abuse check failed) or EXPIRED (no qualifying
-/// order in time). Never deleted.
+/// (the two credits are issued), REJECTED (an abuse check failed), HELD (the check was not clear: a
+/// person then releases or rejects it) or EXPIRED (no qualifying order in time). Never deleted.
 model PromotionsReferral {
   id                      String              @id @db.Uuid
   marketId                String              @map("market_id") @db.VarChar(8)
@@ -555,14 +555,20 @@ model PromotionsReferral {
   promotionId             String              @map("promotion_id") @db.Uuid
   referrerAccountId       String              @map("referrer_account_id") @db.Uuid
   refereeAccountId        String              @map("referee_account_id") @db.Uuid
-  /// PENDING, QUALIFIED, REJECTED or EXPIRED (CHECK).
+  /// PENDING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
   status                  String
-  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED or BUDGET_EXHAUSTED (CHECK); null otherwise.
+  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED or OTHER_SOURCE (CHECK); null otherwise.
   rejectReason            String?             @map("reject_reason")
   createdAt               DateTime            @map("created_at") @db.Timestamptz(6)
   expiresAt               DateTime            @map("expires_at") @db.Timestamptz(6)
   decidedAt               DateTime?           @map("decided_at") @db.Timestamptz(6)
-  /// The delivered seller order that qualified the referral (ids only).
+  /// When the referral was held for a person, and why: codes of what is shared or could not be
+  /// compared (CHECK). Kept after the decision; empty when it was never held.
+  heldAt                  DateTime?           @map("held_at") @db.Timestamptz(6)
+  holdReasons             String[]            @default([]) @map("hold_reasons")
+  /// The delivered seller order that qualified the referral, or that it was held at (ids only).
+  /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
+  /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.
   qualifyingOrderId       String?             @map("qualifying_order_id") @db.Uuid
   qualifyingSellerOrderId String?             @map("qualifying_seller_order_id") @db.Uuid
   promotion               PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)

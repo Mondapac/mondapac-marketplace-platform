@@ -4,6 +4,13 @@ import { REDEMPTION_KINDS, type RedemptionKind, type RedemptionStatus } from './
 export const DISCOUNT_COST_KINDS = ['PROMOTION', 'FIRST_ORDER', 'FREE_SHIPPING'] as const;
 export type DiscountCostKind = (typeof DISCOUNT_COST_KINDS)[number];
 
+/** `public`: one code anybody may type. `generated`: codes made one by one, and personal coupons. */
+export type PromotionCodeKind = 'public' | 'generated';
+
+/** How a promotion of this type is used; null when it needs no code. A type never changes. */
+export const codeKindOf = (type: string): PromotionCodeKind | null =>
+  type === 'CART_CODE' ? 'public' : type === 'BATCH_CODE' ? 'generated' : null;
+
 /** Money in minor units of the asked currency: the whole discount and who funded it. */
 export interface DiscountCostAmounts {
   readonly amount: bigint;
@@ -18,6 +25,16 @@ export interface DiscountCostByKind extends DiscountCostAmounts {
 }
 
 /**
+ * The part of the `PROMOTION` discounts that came with a code or a coupon (marketing plan PR 1.6).
+ * It is inside that kind, never beside it.
+ */
+export interface DiscountCostCodes extends DiscountCostAmounts {
+  readonly uses: number;
+  /** Of `uses`, those of a code anybody may type; the rest are generated codes and coupons. */
+  readonly publicUses: number;
+}
+
+/**
  * The discounts of the orders whose payment was confirmed in a window, in one currency
  * (dashboards v2, phase 2: the admin's discount cost). Totals only: no order, customer, code or
  * promotion leaves the module.
@@ -28,13 +45,16 @@ export interface DiscountCostByKind extends DiscountCostAmounts {
 export interface DiscountCostTotals {
   readonly kept: DiscountCostAmounts & { readonly orders: number };
   readonly byKind: readonly DiscountCostByKind[];
+  readonly codes: DiscountCostCodes;
   readonly released: DiscountCostAmounts & { readonly orders: number };
 }
 
-/** One group of redemptions confirmed in a window, as the store sums them (kind and status). */
+/** One group of redemptions confirmed in a window, as the store sums them. */
 export interface DiscountCostGroup {
   readonly kind: RedemptionKind;
   readonly status: RedemptionStatus;
+  /** How a promotion of a code type is used; null for every other discount. */
+  readonly code: PromotionCodeKind | null;
   readonly rows: number;
   readonly amount: bigint;
   readonly platformShare: bigint;
@@ -64,6 +84,7 @@ export function discountCostOf(groups: readonly DiscountCostGroup[]): DiscountCo
   let released = ZERO;
   let keptOrders = 0;
   let releasedOrders = 0;
+  let codes: DiscountCostCodes = { ...ZERO, uses: 0, publicUses: 0 };
   const byKind = new Map<DiscountCostKind, DiscountCostAmounts & { uses: number }>(
     DISCOUNT_COST_KINDS.map((kind) => [kind, { ...ZERO, uses: 0 }]),
   );
@@ -84,6 +105,13 @@ export function discountCostOf(groups: readonly DiscountCostGroup[]): DiscountCo
       kept = plus(kept, group);
       const row = byKind.get(group.kind)!;
       byKind.set(group.kind, { ...plus(row, group), uses: row.uses + group.rows });
+      if (group.code !== null) {
+        codes = {
+          ...plus(codes, group),
+          uses: codes.uses + group.rows,
+          publicUses: codes.publicUses + (group.code === 'public' ? group.rows : 0),
+        };
+      }
     } else {
       released = plus(released, group);
     }
@@ -91,6 +119,7 @@ export function discountCostOf(groups: readonly DiscountCostGroup[]): DiscountCo
   return {
     kept: { ...kept, orders: keptOrders },
     byKind: DISCOUNT_COST_KINDS.map((kind) => ({ kind, ...byKind.get(kind)! })),
+    codes,
     released: { ...released, orders: releasedOrders },
   };
 }

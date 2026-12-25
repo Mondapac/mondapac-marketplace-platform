@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-referral-compare-referred-accounts",
+  "area": "infra",
+  "title": "Compare the accounts one referrer brought with each other",
+  "desc": "The check of a friend referral (marketing plan PR 3.2) compares a new customer with the referrer only. One person with several new accounts that share a second card, address or phone passes it each time, up to the referrer's cap and the budget. Missing: ordering and payments also compare the qualifying order with the orders of the referrer's other rewarded and held referrals, and a match holds the referral for a person (new hold reasons).",
+  "src": "Marketing plan PR 3.2, Hassan's review, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "with marketing plan PR 3.3, and before a refer-a-friend program pays real credit in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

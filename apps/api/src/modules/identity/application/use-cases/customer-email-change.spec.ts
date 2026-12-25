@@ -228,9 +228,11 @@ function setUp(code: string) {
       clock,
     }),
     confirm: new ConfirmCustomerEmailChange(gate, {
+      creditConfirmations: fakes.creditConfirmationRepository,
       ...signInDeps,
       audit: fakes.audit,
       emailChanges: fakes.emailChangeStore,
+      emailMarks: fakes.emailMarks,
     }),
     confirmEmail: new ConfirmCustomerEmail(gate, signInDeps),
     resetRequest: new RequestPasswordReset(gate, {
@@ -647,6 +649,8 @@ describe.each(TEST_MARKETS)('admin email change in market %s', (code) => {
       expect(state.email).toEqual({ typed: NEW_EMAIL, normalized: NEW_EMAIL.toLowerCase() });
       expect(state.emailVerifiedAt).toEqual(START);
       expect(state.pendingEmail ?? null).toBeNull();
+      // Store credit is locked from the change on, not from the request (marketing 3.1e).
+      expect(s.fakes.signInChanges.get(CUSTOMER)).toEqual(START);
       expect(live(s, sessionA)).toBe(false);
       expect(live(s, sessionB)).toBe(false);
       expect([...s.fakes.sessions.values()].filter((x) => x.session.revokedAt === null)).toEqual(
@@ -673,6 +677,9 @@ describe.each(TEST_MARKETS)('admin email change in market %s', (code) => {
       expect(
         JSON.stringify([s.fakes.events, s.fakes.audits, s.fakes.records]).toLowerCase(),
       ).not.toContain('maryam');
+
+      // The former address stays as a mark on the account (marketing 3.2, R22).
+      expect(s.fakes.emailMarkRows).toMatchObject([{ accountId: CUSTOMER, expiresAt: null }]);
 
       // The notice to the previous address, the new one masked; that notice row is deleted.
       expect(s.fakes.emailChangeNotices.size).toBe(1);

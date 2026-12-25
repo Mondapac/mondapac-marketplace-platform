@@ -1,3 +1,4 @@
+import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
@@ -55,10 +56,7 @@ import type {
   DeliveredOrderFacts,
   DeliveredSellerOrderFacts,
 } from '../../src/modules/promotions/application/ports/order-facts';
-import type {
-  ReferralSignals,
-  ReferralVerdict,
-} from '../../src/modules/promotions/application/ports/referral-signals';
+import type { ReferralSignals } from '../../src/modules/promotions/application/ports/referral-signals';
 import type {
   WalletCredit,
   WalletCreditFailure,
@@ -66,6 +64,8 @@ import type {
 import type {
   CreditKind,
   CreditRecord,
+  ReferralHoldReason,
+  ReferralMatches,
   ReferralRecord,
   ReferralRejectReason,
   ReferralStatus,
@@ -117,7 +117,11 @@ import type {
   ShippingThresholdRecord,
   ShippingThresholdRepository,
 } from '../../src/modules/promotions/application/ports/settings.repository';
-import { discountCostOf } from '../../src/modules/promotions/domain/discount-cost';
+import {
+  codeKindOf,
+  discountCostOf,
+  type DiscountCostGroup,
+} from '../../src/modules/promotions/domain/discount-cost';
 import { displayStatusOf } from '../../src/modules/promotions/domain/display-status';
 import {
   RedemptionTakenError,
@@ -1141,6 +1145,11 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   isOwnAccount() {
     return Promise.resolve(this.own);
   }
+  /** False for a person whose earlier account was erased, or when it cannot be told. */
+  newPerson = true;
+  isNewPerson() {
+    return Promise.resolve(this.newPerson);
+  }
 }
 
 /** The apologies in memory; the locks are the database test's. */
@@ -1286,25 +1295,17 @@ export class MemoryRedemptions implements RedemptionRepository {
     window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   ) {
     if (this.failDiscountCost) return Promise.reject(new Error('store down'));
-    const groups = new Map<
-      string,
-      {
-        kind: RedemptionRecord['kind'];
-        status: RedemptionRecord['status'];
-        rows: number;
-        amount: bigint;
-        platformShare: bigint;
-        sellerShare: bigint;
-      }
-    >();
+    const groups = new Map<string, DiscountCostGroup>();
     for (const row of this.rows) {
       if (row.confirmedAt === null || row.currency !== currency) continue;
       if (Temporal.Instant.compare(row.confirmedAt, window.from) < 0) continue;
       if (Temporal.Instant.compare(row.confirmedAt, window.to) >= 0) continue;
-      const key = `${row.kind}|${row.status}`;
+      const key = `${row.kind}|${row.status}|${row.promotionId ?? ''}`;
+      const type = row.promotionId === null ? '' : (this.types.get(row.promotionId) ?? '');
       const group = groups.get(key) ?? {
         kind: row.kind,
         status: row.status,
+        code: codeKindOf(type),
         rows: 0,
         amount: 0n,
         platformShare: 0n,
@@ -1320,6 +1321,8 @@ export class MemoryRedemptions implements RedemptionRepository {
     }
     return Promise.resolve(discountCostOf([...groups.values()]));
   }
+  /** Promotion types by id, for {@link discountCost} (a test sets them). */
+  readonly types = new Map<string, string>();
   /** Promotion names by id, for {@link forCustomer} (a test sets them). */
   readonly names = new Map<string, string>();
   forCustomer(
@@ -1770,12 +1773,14 @@ export class FakeSellerCashbackLedger implements SellerCashbackLedger {
   }
 }
 
+const CLEAR: ReferralMatches = { address: 'different', phone: 'different', card: 'different' };
+
 export class FakeReferralSignals implements ReferralSignals {
-  verdict: ReferralVerdict = 'clear';
+  matches: ReferralMatches = CLEAR;
   calls = 0;
   compare() {
     this.calls += 1;
-    return Promise.resolve(this.verdict);
+    return Promise.resolve(this.matches);
   }
 }
 
@@ -2136,6 +2141,14 @@ export class MemoryReferrals implements ReferralRepository {
       [...this.rows.values()].find((r) => r.refereeAccountId === refereeAccountId) ?? null,
     );
   }
+  listAfter(_market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => after === null || r.refereeAccountId > after)
+        .sort((a, b) => (a.refereeAccountId < b.refereeAccountId ? -1 : 1))
+        .slice(0, limit),
+    );
+  }
   insert(_market: MarketContext, record: ReferralRecord) {
     if ([...this.rows.values()].some((r) => r.refereeAccountId === record.refereeAccountId)) {
       return Promise.resolve('duplicate' as const);
@@ -2152,6 +2165,12 @@ export class MemoryReferrals implements ReferralRepository {
           readonly orderId: Id<'Order'>;
           readonly sellerOrderId: Id<'SellerOrder'>;
         }
+      | {
+          readonly status: 'HELD';
+          readonly orderId: Id<'Order'>;
+          readonly sellerOrderId: Id<'SellerOrder'>;
+          readonly reasons: readonly ReferralHoldReason[];
+        }
       | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
       | { readonly status: 'EXPIRED' },
     at: Temporal.Instant,
@@ -2162,9 +2181,12 @@ export class MemoryReferrals implements ReferralRepository {
       ...row,
       status: decision.status,
       rejectReason: decision.status === 'REJECTED' ? decision.reason : null,
-      qualifyingOrderId: decision.status === 'QUALIFIED' ? decision.orderId : null,
-      qualifyingSellerOrderId: decision.status === 'QUALIFIED' ? decision.sellerOrderId : null,
-      decidedAt: at,
+      ...('orderId' in decision
+        ? { qualifyingOrderId: decision.orderId, qualifyingSellerOrderId: decision.sellerOrderId }
+        : {}),
+      ...(decision.status === 'HELD'
+        ? { heldAt: at, holdReasons: decision.reasons }
+        : { decidedAt: at }),
     });
     return Promise.resolve(true);
   }
@@ -2232,6 +2254,7 @@ export function phase3Fakes() {
     exclusiveCustomers: new FakeExclusiveCustomers(),
     orderFacts,
     payoutAnchors,
+    accountSources: new MemoryAccountSources(),
     referralSignals: new FakeReferralSignals(),
     walletCredit: new FakeWalletCredit(),
     sellerCashbackLedger: new FakeSellerCashbackLedger(),

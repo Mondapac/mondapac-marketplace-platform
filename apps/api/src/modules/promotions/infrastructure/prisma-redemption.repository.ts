@@ -9,7 +9,7 @@ import {
   type UsageDelta,
 } from '../application/ports/redemption.repository';
 import { LockContendedError } from '../application/ports/promotion.repository';
-import { discountCostOf, type DiscountCostTotals } from '../domain/discount-cost';
+import { codeKindOf, discountCostOf, type DiscountCostTotals } from '../domain/discount-cost';
 import { ORDER_KEY } from '../domain/redemption';
 import type {
   RedemptionKind,
@@ -512,11 +512,12 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   ): Promise<DiscountCostTotals> {
     // Through redemptions_confirmed_idx (market, confirmed_at) WHERE confirmed_at IS NOT NULL: a
-    // range scan of the window's confirmed rows, head rows included (they count the orders); at
-    // most 8 groups (4 kinds x CONFIRMED or RELEASED) come back. The tenant and currency are
-    // filters on those rows.
-    const groups = await this.prisma.tx(market).promotionsRedemption.groupBy({
-      by: ['kind', 'status'],
+    // range scan of the window's confirmed rows, head rows included (they count the orders); one
+    // group per kind and per promotion used in the window comes back, by status. The tenant and
+    // currency are filters on those rows.
+    const tx = this.prisma.tx(market);
+    const groups = await tx.promotionsRedemption.groupBy({
+      by: ['kind', 'status', 'promotionId'],
       where: {
         marketId: market.marketId,
         tenantId: market.tenantId,
@@ -526,9 +527,21 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       _count: { _all: true },
       _sum: { amountMinor: true, platformShareMinor: true, sellerShareMinor: true },
     });
+    const used = [...new Set(groups.flatMap((group) => group.promotionId ?? []))];
+    const types = new Map(
+      used.length === 0
+        ? []
+        : (
+            await tx.promotionsPromotion.findMany({
+              where: { marketId: market.marketId, id: { in: used } },
+              select: { id: true, type: true },
+            })
+          ).map((row) => [row.id, row.type]),
+    );
     return discountCostOf(
       groups.map((group) => ({
         kind: group.kind as RedemptionKind,
+        code: group.promotionId === null ? null : codeKindOf(types.get(group.promotionId) ?? ''),
         status: group.status as RedemptionStatus,
         rows: group._count._all,
         amount: group._sum.amountMinor ?? 0n,

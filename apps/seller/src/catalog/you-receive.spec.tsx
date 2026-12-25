@@ -178,7 +178,7 @@ describe('You receive (est.) in the sizes table', () => {
     expect(cellOf('500 g').textContent).toBe('≈ $13.52');
     expect(cellOf('1 kg').textContent).toBe('—');
     expect(screen.getByText(/They are not counted in “You receive”/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/MondaPac|%/);
+    expect(document.body.textContent).not.toMatch(/Mondapac|%/);
   });
 
   it('reads again once, after a pause, for a typed price', async () => {

@@ -27,6 +27,8 @@ const sources = [join(root, 'src'), join(root, 'app')].flatMap((dir) => files(di
 
 /** Pages that only redirect: they show nothing, so they have no Help text. */
 const REDIRECT_ONLY = new Set([
+  // An unknown address: it only answers with the shell's not-found page.
+  '/[...missing]',
   '/security',
   '/catalog/feature-sets',
   '/catalog/feature-sets/[code]',

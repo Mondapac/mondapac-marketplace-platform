@@ -74,6 +74,7 @@ import { RecordRefundLedger } from '../../src/modules/ordering/application/use-c
 import { DeliveredPaidGoodsQuery } from '../../src/modules/ordering/application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from '../../src/modules/ordering/application/use-cases/delivered-seller-order-facts.use-case';
 import type { DeliveredPaidGoodsCursor } from '../../src/modules/ordering/domain/paid-goods';
+import { CustomerAudienceFactsQuery } from '../../src/modules/ordering/application/use-cases/customer-audience-facts.use-case';
 import { CustomerSellerStatsQuery } from '../../src/modules/ordering/application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from '../../src/modules/ordering/application/use-cases/seller-customer-orders.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -96,6 +97,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
+  FakeCreditGuard,
   FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAdminNoteCipher,
@@ -285,6 +287,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ),
       gateway,
       wallet: new FakeOrderWallet(),
+      identity: new FakeCreditGuard(),
       policy: new RefundsOn(
         markets,
         new FixedServiceAreaReader(testAreas),
@@ -2298,7 +2301,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(gateway.refunds).toHaveLength(0);
         });
 
-        it('leaves out of the queue an order the core could never refund, so it cannot starve the batch', async () => {
+        it('never queues an order the core could not refund: the database keeps the PaymentIntent of a card', async () => {
           const o = await waiting();
           const queued = async () => {
             const due = await db.unitOfWork.run(
@@ -2310,15 +2313,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return due.ok && due.value.some((r) => r.sellerOrderId === o.sellerOrderId);
           };
           expect(await queued()).toBe(true);
-          await sql.query(
-            'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
-            [market.marketId, o.orderId],
-          );
+          // Such an order would be refused for ever and starve the batch.
+          await expect(
+            sql.query(
+              'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
+              [market.marketId, o.orderId],
+            ),
+          ).rejects.toMatchObject({ constraint: 'orders_captured_source_check' });
+          expect(await queued()).toBe(true);
+          expect((await expire(o)).ok).toBe(true);
           expect(await queued()).toBe(false);
-          expect(await expire(o)).toEqual({
-            ok: false,
-            error: { code: 'ordering.refund-not-allowed' },
-          });
         });
 
         it('lets the acceptance win when the seller accepts between the read and the write', async () => {
@@ -5055,6 +5059,53 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ]);
     });
 
+    it('tells when and what a customer ordered in the last year, once per offer (PR 5.2)', async () => {
+      const account = ids.next<'Account'>();
+      const seller = ids.next<'Seller'>();
+      const first = await paidOrder(seller, true, account);
+      const second = await paidOrder(seller, true, account);
+      // An unpaid order and another customer's do not count.
+      await paidOrder(seller, false, account);
+      await paidOrder(seller, true);
+      const offersOf = async (orderId: string) =>
+        (
+          await sql.query<{ offer_id: string }>(
+            'SELECT offer_id FROM ordering.order_lines WHERE order_id = $1',
+            [orderId],
+          )
+        ).rows.map((line) => line.offer_id);
+      const read = await new CustomerAudienceFactsQuery(gate, deps).execute(system, {
+        accountId: account,
+      });
+      if (!read.ok) throw new Error(read.error.code);
+      expect(read.value.orderedAt).toHaveLength(2);
+      expect(read.value.offers.map((offer) => offer.offerId).sort()).toEqual(
+        [
+          ...new Set([...(await offersOf(first.orderId)), ...(await offersOf(second.orderId))]),
+        ].sort(),
+      );
+      const none = { ok: true, value: { orderedAt: [], offers: [], deliveryQuotes: [] } };
+      // More than a year later the same orders say nothing any more.
+      const later = { ...deps, clock: new FixedClock(T0.add({ hours: 366 * 24 })) };
+      expect(
+        await new CustomerAudienceFactsQuery(gate, later).execute(system, { accountId: account }),
+      ).toEqual(none);
+      const elsewhere = marketOf(TEST_MARKETS.find((other) => other !== code)!);
+      expect(
+        await new CustomerAudienceFactsQuery(gate, deps).execute(
+          testCallContext(elsewhere, 'system'),
+          { accountId: account },
+        ),
+      ).toEqual(none);
+      expect(
+        (
+          await new CustomerAudienceFactsQuery(gate, deps).execute(sellerMember(seller), {
+            accountId: account,
+          })
+        ).ok,
+      ).toBe(false);
+    });
+
     it('answers nothing for another Market, and refuses a bad account id', async () => {
       const account = ids.next<'Account'>();
       await paidOrder(ids.next<'Seller'>(), true, account);
@@ -5280,6 +5331,46 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ]);
       expect(after.refunds[1]!.credit_amount).toBe(after.refunds[1]!.gross_amount);
       expect(after.refunded_credit_amount).toBe(after.refunds[1]!.gross_amount);
+    });
+
+    it('refunds an order credit paid in full without Stripe: a part, then the rest', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(await refund(o, 1)).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 2 });
+      expect(
+        await refund(o, 2, (shipping + (inclusive ? 0n : shippingTax)).toString()),
+      ).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 4 });
+
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).reduce((sum, r) => sum + r.request.amount.amount, 0n)).toBe(total);
+      expect(await creditOf(o.sellerOrderId)).toMatchObject({
+        refunded_amount: total.toString(),
+        refunded_credit_amount: total.toString(),
+        refunds: [{ state: 'succeeded' }, { state: 'succeeded' }],
+      });
+      expect(await inFull(o.sellerOrderId)).toBe(true);
+    });
+
+    it('lets an admin cancel an order credit paid in full', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(
+        await new AdminCancelOrder(gate, deps).execute(admin, {
+          orderId: o.orderId,
+          reason: 'other',
+        }),
+      ).toMatchObject({ ok: true, value: { refunds: [{ state: 'pending' }] } });
+      await settleAt({ minutes: 2 });
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).map((r) => r.request.amount.amount)).toEqual([total]);
     });
 
     it('moves no credit when Stripe refuses the card part, and frees both sums', async () => {

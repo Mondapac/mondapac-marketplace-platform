@@ -193,9 +193,13 @@ promotion data; nothing is hardcoded.
   customer who has never ordered (asked of `CustomerOrderHistory`; unknown refuses). Own code, repeat referral,
   prior orders and unreadable history all answer `promotions.referral-not-eligible` (409); an unknown or
   malformed code answers `promotions.not-found`, so the answer does not reveal which codes exist.
+  Marketing plan PR 3.2 (ADR-0065): the buyer's one source is read before the code and claimed from
+  `marketing` before the referral is written; a buyer brought by a shop's invite is not eligible, and
+  `promotions.unavailable` when the source cannot be asked. The source is read again before the reward: a
+  referrer who is not the source is `REJECTED`, `OTHER_SOURCE`.
   After the referred customer's qualifying seller order is delivered (`ordering.seller-order-delivered.v1`,
-  handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`: same household,
-  same payment; unknown leaves the referral pending until it expires), then the per-referrer cap and the
+  handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`, see
+  "The check of a friend referral"), then the per-referrer cap and the
   budget (a referral the budget cannot cover whole is rejected `BUDGET_EXHAUSTED`), then both credits are
   reserved in one unit and paid through the wallet facade.
 - **Cashback to wallet** (platform, admin only): X percent of the goods the delivered seller order was paid
@@ -220,14 +224,50 @@ program can still reward the referee later. A real platform promotion in a Marke
 nothing (skipped, nothing recorded); creation already requires test mode there. A test order never earns real
 credit.
 
-Fail-closed ports (no module publishes these yet; the adapters in `unknown-customer-facts.ts` answer
+Fail-closed ports (no module publishes these yet; their adapters answer
 "unknown"): `CustomerOrderHistory` (last order, ever ordered), `StoreFollows`, `DeliveredOrderFacts` (customer,
-goods paid, placed time, test flag of a delivered seller order) and `ReferralSignals`. Consequences while they
+goods paid, placed time, test flag of a delivered seller order). Consequences while they
 stay unknown: no customer-group or follower discount is ever offered, no referral can be applied, and the
 delivery handlers retry a delivery whose facts are unknown (dead-lettered with an alert after the last
 attempt) when a live promotion needs them, so turning the switch on before the owning modules publish these
 reads is loud, not silent. With the switch off, or no live promotion of the type, a delivery is recorded as
 handled without reading anything.
+
+### The check of a friend referral (marketing 3.2, R16)
+
+- The module that owns the data compares it, and only `same`, `different` or `unknown` comes out.
+  `ordering.compareOrderContact`: the address and phone of the referred customer's qualifying order against
+  the referrer's newest 20 paid orders (opened in memory). The match is generous: spelling, a missing or added
+  unit and a country code do not hide a match, since it only leads to a person.
+  `payments.compareOrderCard`: Stripe's card fingerprint of the same order against the referrer's newest 10
+  payments, read from Stripe at that moment (6 s for the whole check) and never stored. "Different" needs every
+  one of them to be readable; one that is not makes the answer "unknown". Older orders are not looked at: a
+  referrer could push a card out of view with ten paid orders, which costs more than the reward (accepted). Nothing is answered about whom or what matched.
+- One card for both is `REJECTED`, `SAME_PAYMENT`. A shared address or phone may be a family, so it is `HELD`;
+  so is anything unknown: a referrer who never ordered, a pickup or purged address, an erased account, Stripe out
+  of reach, or a card behind Apple Pay or Google Pay (its fingerprint is not the card's: it can prove "same",
+  never "different").
+- `HELD` keeps the seller order, the instant and the reasons (`SAME_ADDRESS`, `SAME_PHONE`, `ADDRESS_UNKNOWN`,
+  `PHONE_UNKNOWN`, `CARD_UNKNOWN`). It does not expire and no later order decides it: a person releases or
+  refuses it (marketing 3.3, which checks the caps and the budget again: a hold reserves nothing). The referrer
+  sees it as pending. A referral whose program is paused or whose order is under the minimum spend is not
+  compared. In test mode it is compared, but never held or refused. One whose cap or budget is reached is never
+  held; one card for both is still recorded as `SAME_PAYMENT` first.
+- A comparison that fails is logged as `promotions.referral-comparison-failed` with a code, the Market and the
+  correlation id only. Many of them at once mean a fault of ours, not of the buyers.
+- **A deleted account (R22).** Somebody whose earlier account was erased may not apply a friend's code, is
+  promised no first-order discount and gets none in a quote or a redemption (`CustomerAccounts.isNewPerson` on
+  identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
+  no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
+- **Before a program goes live:** marketing 3.3 is merged (without it nobody can decide a held referral), and
+  FE-20261225-referral-compare-referred-accounts is decided (several new accounts that share a card or address
+  with each other, not with the referrer, are not noticed).
+- **For 3.3:** `decide` moves PENDING rows only, so a held one needs its own method. Check the source, the
+  accounts, refunds, caps and budget again, under the promotion's lock. Make the release safe to repeat: no job
+  finishes a referral credit left PENDING. Say what happens to a hold whose program ended (Mohammad: pay if it was
+  live at `held_at`). A refusal by a person needs its own reject reason. A held referral still counts as pending
+  after its window, so decide it before then. Offer "compare again" for a hold made while Stripe was down.
+- Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
 Not built here: refund or clawback of cashback and referral credit when an order is returned or refunded (T3,
 out of scope: nothing is reversed today), a sweep that retries credits left PENDING (the delivery retry and the
@@ -280,7 +320,7 @@ place) and the promotions module.
 - **Do NOT turn the switch on in any Market that has a cashback or referral program configured until refund
   reversal (T3) is merged.** Until then nothing claws a credit back when an order is returned or refunded.
 - **Switch-on order:** wallet on, then the fact ports published (`CustomerOrderHistory`, `StoreFollows`,
-  `DeliveredOrderFacts`, `ReferralSignals`), then promotions. Otherwise the delivery handlers retry and the
+  `DeliveredOrderFacts`), then promotions. Otherwise the delivery handlers retry and the
   deliveries dead-letter (alert after the last attempt).
 - `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET).
 - `wholeDaysBetween` counts elapsed UTC 24-hour blocks, not calendar days or the customer's local days.
@@ -656,6 +696,24 @@ case and one read-only unit. None of them returns a customer or a code.
   budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
   Both are empty while promotions are off.
 
+Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), both with the keys
+`commission-payouts.settlement.view` and `promotions.promotion.manage`, for a platform admin acting as
+themselves:
+
+- `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
+  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
+  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+- `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
+  coupons without one use whose own end or promotion's end, whichever came first, is in the window and
+  has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
+  of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
+  is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
+  the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+
+Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
+run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
+totals are needed before coupons grow past about 400,000 (FE-20261225-coupons-list-stored-totals).
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
@@ -830,6 +888,8 @@ platform's money, so no Market pays them before `gstRulingConfirmed`.
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+  Since marketing plan PR 5.2 a group may have conditions instead of members added by hand; nothing
+  changes here (docs/modules/customers/notes.md, "Groups with conditions").
 - **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
   reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
   and the worker up together and leave no older node running.
@@ -1262,9 +1322,10 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
   store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
 - **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
-  the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
-  and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),
-  and `FE-20261225-gift-kept-when-goods-unavailable`.
+  the reverse (`FE-20261225-gift-mixed-gst`), and
+  `FE-20261225-gift-kept-when-goods-unavailable`. Decided by the owner on 25 December 2026: a buyer
+  who returns the goods and keeps the gift gets back the net of the line, so only the gift's share is
+  not returned (`FE-20261225-gift-kept-after-return`).
 - **Deploy and roll back.** Create no gift until every API and worker node runs this version, and
   bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
   back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an

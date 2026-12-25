@@ -18,7 +18,7 @@ const body = (fields: Record<string, unknown> = {}) => ({
     id: 'pm_1',
     object: 'payment_method',
     type: 'card',
-    card: { brand: 'visa', last4: '4242' },
+    card: { brand: 'visa', last4: '4242', fingerprint: 'fp_unit', wallet: { type: 'apple_pay' } },
   },
   latest_charge: 'ch_secretish',
   ...fields,
@@ -58,6 +58,8 @@ describe('StripePaymentIntentReader.readPaymentIntent', () => {
         metadataPaymentFlow: 'card-intent',
         paymentMethodType: 'card',
         cardBrand: 'visa',
+        cardFingerprint: 'fp_unit',
+        cardIsWallet: true,
       },
     });
     // Nothing else of the card is kept.

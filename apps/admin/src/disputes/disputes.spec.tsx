@@ -278,7 +278,7 @@ describe('decision dialog', () => {
     ]);
     const save = within(dialog).getByRole('button', { name: 'Save decision' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(dialog).getByLabelText('MondaPac bears the loss'));
+    fireEvent.click(within(dialog).getByLabelText('Mondapac bears the loss'));
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(reason, { target: { value: 'other' } });
     expect((save as HTMLButtonElement).disabled).toBe(false);
@@ -291,7 +291,7 @@ describe('decision dialog', () => {
     const save = within(dialog).getByRole('button', { name: 'Save decision' });
     const help = within(dialog).getByText('Choose who bears the loss and a reason.');
     expect(save.getAttribute('aria-describedby')).toBe(help.id);
-    fireEvent.click(within(dialog).getByLabelText('MondaPac bears the loss'));
+    fireEvent.click(within(dialog).getByLabelText('Mondapac bears the loss'));
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'other' } });
     expect((save as HTMLButtonElement).disabled).toBe(false);
     expect(within(dialog).queryByText('Choose who bears the loss and a reason.')).toBeNull();
@@ -371,7 +371,7 @@ describe('decision dialog', () => {
 
   it('posts the platform option without an amount', async () => {
     const dialog = open();
-    fireEvent.click(within(dialog).getByLabelText('MondaPac bears the loss'));
+    fireEvent.click(within(dialog).getByLabelText('Mondapac bears the loss'));
     expect(within(dialog).queryByLabelText(/Amount/)).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'other' } });
     call.mockResolvedValueOnce({ ok: true, status: 201, body: {} });
@@ -409,7 +409,7 @@ describe('decision dialog', () => {
 
   it('asks for the code in the step-up dialog and leaves this dialog open when it is cancelled', async () => {
     const dialog = open();
-    fireEvent.click(within(dialog).getByLabelText('MondaPac bears the loss'));
+    fireEvent.click(within(dialog).getByLabelText('Mondapac bears the loss'));
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'other' } });
     call.mockResolvedValueOnce({
       ok: false,
@@ -432,7 +432,7 @@ describe('decision dialog', () => {
 
   it('says the case changed when it was decided meanwhile, and reads it again', async () => {
     const dialog = open();
-    fireEvent.click(within(dialog).getByLabelText('MondaPac bears the loss'));
+    fireEvent.click(within(dialog).getByLabelText('Mondapac bears the loss'));
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'other' } });
     call.mockResolvedValueOnce({
       ok: false,

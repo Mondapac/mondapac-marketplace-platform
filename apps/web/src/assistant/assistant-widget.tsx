@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom';
 import * as customerApi from '../account/customer-api.ts';
 import { useDialog } from '../account/use-dialog.ts';
+import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { under } from '../shell/breakpoints.ts';
@@ -262,7 +263,6 @@ export function AssistantWidget({
   readonly photo?: PhotoApi;
 }) {
   const t = useTranslations('assistant');
-  const format = useFormatter();
   const locale = useLocale();
   const money = (value: CardMoney) => formatMoney(value, locale);
   const router = useRouter();
@@ -1334,7 +1334,7 @@ export function AssistantWidget({
         <ul className="ashl" aria-label={t('history-title')}>
           {history.items.map((item) => {
             const title = item.title === '' ? t('history-untitled') : item.title;
-            const when = format.dateTime(new Date(item.lastMessageAt), { dateStyle: 'medium' });
+            const when = formatInstantDay(item.lastMessageAt, locale, true, 'UTC');
             return (
               <li
                 key={item.id}

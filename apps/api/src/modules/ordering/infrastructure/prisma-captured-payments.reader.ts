@@ -3,7 +3,10 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { CapturedPaymentsReader } from '../application/ports/captured-payments.reader';
 import type { CapturedPaymentsPage, CapturedPaymentsRequest } from '../contracts/ordering.facade';
 
-/** {@link CapturedPaymentsReader} on `ordering.orders`, through its (market_id, id) key. Ids only. */
+/**
+ * {@link CapturedPaymentsReader} on `ordering.orders`, through its (market_id, id) key. Ids only,
+ * and whether a card paid at all.
+ */
 export class PrismaCapturedPaymentsReader implements CapturedPaymentsReader {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -23,13 +26,14 @@ export class PrismaCapturedPaymentsReader implements CapturedPaymentsReader {
       },
       orderBy: { id: 'asc' },
       take: limit + 1,
-      select: { id: true, stripePaymentIntentId: true },
+      select: { id: true, stripePaymentIntentId: true, totalAmount: true, creditAmount: true },
     });
     const page = rows.slice(0, limit);
     return {
       items: page.map((row) => ({
         orderId: row.id,
         paymentIntentId: row.stripePaymentIntentId,
+        withoutCard: row.creditAmount === row.totalAmount,
       })),
       next: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
     };

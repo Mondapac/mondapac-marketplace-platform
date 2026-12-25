@@ -203,6 +203,13 @@ export interface AccountSellerTotals {
   readonly currency: string;
 }
 
+/** One confirmed order as the audience facts read it: ids and an instant. */
+export interface RecentPurchase {
+  readonly confirmedAt: Temporal.Instant;
+  readonly offerIds: readonly Id<'Offer'>[];
+  readonly deliveryQuoteIds: readonly string[];
+}
+
 export interface CreditToFinish {
   readonly orderId: Id<'Order'>;
   /** The worker's tries so far. */
@@ -218,6 +225,17 @@ export interface OrderRepository {
     market: MarketContext,
     accountId: Id<'Account'>,
   ): Promise<readonly AccountSellerTotals[]>;
+
+  /**
+   * The account's confirmed orders since an instant, newest first, at most `limit`, each with the
+   * offers of its lines and the delivery quotes of its seller orders.
+   */
+  recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly RecentPurchase[]>;
 
   /** The totals of one account's confirmed orders and succeeded refunds, read in one unit. */
   totalsOf(market: MarketContext, accountId: Id<'Account'>): Promise<AccountOrderTotals>;
@@ -259,6 +277,16 @@ export interface OrderRepository {
    * "is this the customer's first order" for promotions (package T2). Ordering's own history only.
    */
   hasPaidOrder(market: MarketContext, accountId: Id<'Account'>): Promise<boolean>;
+
+  /**
+   * The store credit of the account's orders placed at or after `since`, in minor units, cancelled
+   * ones left out: how much it spent lately, for the buyer's confirmation (marketing 3.1e).
+   */
+  creditSpentSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<bigint>;
 
   /** The account's orders still waiting for payment (to supersede on a new checkout). */
   findPending(market: MarketContext, accountId: Id<'Account'>): Promise<readonly OrderState[]>;

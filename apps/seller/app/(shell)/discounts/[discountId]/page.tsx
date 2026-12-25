@@ -19,14 +19,14 @@ export default async function DiscountDetailPage({
   const gate = await catalogGate(DISCOUNTS_MANAGE);
   return discountsPage(
     gate,
-    ({ session, discount, marketId }) =>
+    ({ session, zone, discount, marketId }) =>
       discount === null ? null : (
         <DiscountPage
           initial={discount}
           marketId={marketId}
           canReadProducts={session.permissionKeys.includes(OFFERS_VIEW)}
           csrfToken={session.csrfToken}
-          timeZone={session.timezone}
+          timeZone={zone}
         />
       ),
     discountId,

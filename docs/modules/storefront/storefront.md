@@ -296,6 +296,13 @@ left) is published per Market by an admin (W3) and chosen only in the signed-in 
 - Latin digits and the Gregorian calendar in every language: the request locale carries
   `-u-ca-gregory-nu-latn` (`intlLocale`), and `formatMoney`, `formatClock` and `formatDate` apply
   it. New Intl code must go through them.
+- Dates and clock times are written the way of the Market's country ("25 Dec 2026", "2:30 pm" in
+  Australia), while the language stays the page's: the request locale also carries the region of the
+  Market of the host (`-rg-auzzzz`, `requestLocale`), and `dateLocale` reads it. Hand `dateLocale(locale)`,
+  never `intlLocale`, to `Intl.DateTimeFormat`, and do not use next-intl's `format.dateTime`. Money keeps
+  the language's own form ("A$8").
+- Checkout before every delivery is chosen shows the server's price of the goods alone, as the cart does
+  (`POST orders/summary` without an address), plus the deliveries chosen so far (`withGoodsSummary`).
 - `<html lang dir>` come from the locale (`directionOf`); the stylesheet uses logical properties
   and mirrors the rest under `:dir(rtl)`. Persian loads Vazirmatn and Arabic Noto Sans Arabic,
   after the Latin brand fonts, only on their own pages (`src/i18n/fonts.ts`).

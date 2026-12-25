@@ -385,7 +385,7 @@ describe.each(markets)(
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refund…' }).disabled).toBe(
         true,
       );
-      expect(screen.getByText('A refund is still waiting for Stripe.')).toBeTruthy();
+      expect(screen.getByText('A refund is not finished yet.')).toBeTruthy();
     });
 
     it('is not shown without the refund key', () => {

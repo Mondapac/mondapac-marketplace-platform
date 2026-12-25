@@ -1,8 +1,10 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CustomerGroupRule } from './customer-group-rule';
 
-// The admin's manual customer groups (customers management phase 2, PR 2a): a named list of
-// customers kept by hand. Pure: reading a name and a description, and the limits. A group is never
+// The admin's customer groups (customers management phase 2, PR 2a): a named list of customers kept
+// by hand (manual), or a name with conditions that its members meet at the moment of asking (rule,
+// marketing plan PR 5.2). Pure: reading a name and a description, and the limits. A group is never
 // deleted (a promotion may still name it); it is archived, and an archived group takes no new
 // members and is not offered to a promotion.
 
@@ -52,12 +54,19 @@ export function parseGroupDescription(value: unknown): Result<string | null, Gro
   return ok(text);
 }
 
+/** How a group gets its members; fixed when it is made. */
+export const GROUP_KINDS = ['manual', 'rule'] as const;
+export type CustomerGroupKind = (typeof GROUP_KINDS)[number];
+
 /** A group as stored. */
 export interface CustomerGroup {
   readonly id: Id<'CustomerGroup'>;
   readonly name: string;
   readonly description: string | null;
-  readonly kind: 'manual';
+  readonly kind: CustomerGroupKind;
+  /** The conditions of a rule group. Null for a manual one, and for a rule this version cannot
+   * read, which matches nobody. */
+  readonly rule: CustomerGroupRule | null;
   readonly archivedAt: Temporal.Instant | null;
   readonly createdByAccountId: Id<'Account'>;
   readonly createdAt: Temporal.Instant;
@@ -65,7 +74,7 @@ export interface CustomerGroup {
   readonly version: number;
 }
 
-/** A group with how many customers it holds. */
+/** A group with how many customers it holds; null for a rule group until its members are counted. */
 export interface CustomerGroupWithCount extends CustomerGroup {
-  readonly memberCount: number;
+  readonly memberCount: number | null;
 }

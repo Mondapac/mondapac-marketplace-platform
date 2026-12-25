@@ -52,7 +52,9 @@ while the assistant is off.
   most absolute; identity design 6.1), `signInThrottles` (`accountOrigin`, `account`, `origin`)
   and `mailThrottles` (`account`, `origin`), each a `limit`, a `windowMinutes` and a
   `blockMinutes` (0: no block, the window alone refuses; identity design 6.8), and
-  `signInRecordRetentionDays` (how long sign-in records are kept; data design 3.6). Slice 3
+  `signInRecordRetentionDays` (how long sign-in records are kept; data design 3.6). Marketing 3.2
+  adds `erasedEmailMarkDays` (how long the one-way mark of an erased customer's address is kept, so
+  that the same person gets no second welcome or friend reward). Slice 3
   adds `links.lifetimeMinutes` (per link purpose; `verify-email` 1 to 1440, 1440 for AU;
   identity design 3.7), `links.targets` (per population, the storefront page of each mail: `verify-email`, where
   the token is appended as the URL fragment, and `sign-in`; an https URL, plain http only for a
@@ -337,6 +339,9 @@ and an audit row. A Market without the section shows no address until an admin s
 `<page>?token=<token>` (same URL rules). `oneClickUnsubscribeUrl`: the API's one-click route of this
 Market, `.../notifications/unsubscribe/<MARKET>`, sent in the `List-Unsubscribe` header (RFC 8058)
 as `<url>?token=<token>`. A Market without both sends no marketing mail (personalization 1b).
+`emailKinds.enabled`: whether a customer chooses the kinds of marketing email in Settings (offers,
+news, cart reminders, review invitations; read by `legal`). Off (AU) or absent, there is one choice
+for all; the kinds a customer already chose are respected either way (marketing plan PR 5.1).
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).

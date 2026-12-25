@@ -1577,6 +1577,8 @@ export interface AccountOrder {
   /** The delivery address, as one line with its label. */
   readonly deliveredTo: string;
   readonly parts: readonly [OrderPart, ...OrderPart[]];
+  /** How it was paid, when store credit paid a part or all of it; absent for a card alone. */
+  readonly paid?: { readonly credit: Money; readonly card: Money };
   /** The GST included in the total, as the order's tax record gives it. */
   readonly includedTax: Money;
   /** False for a real order without a tax record (placed before tax was frozen): no GST line. */

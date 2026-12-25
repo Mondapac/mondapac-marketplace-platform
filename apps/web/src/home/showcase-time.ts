@@ -1,4 +1,4 @@
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 
 // What a showcase says about when a special ends. The countdown is the last 24 hours only; before
 // that the card says the end date. The end is the special's real end from the API: no time is ever
@@ -34,7 +34,7 @@ export function timeLeftOf(endsAt: number, now: number): TimeLeft {
 
 /** The end date as "28 Dec" (day first), in the buyer's own time zone, Latin digits. */
 export function endDateOf(endsAt: number, locale: string, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat(intlLocale(locale), {
+  const parts = new Intl.DateTimeFormat(dateLocale(locale), {
     day: 'numeric',
     month: 'short',
     ...(timeZone === undefined ? {} : { timeZone }),

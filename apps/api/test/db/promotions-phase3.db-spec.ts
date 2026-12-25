@@ -746,6 +746,119 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
     });
   });
 
+  describe('a referral held for a person (marketing 3.2)', () => {
+    const at = new Date('2026-10-26T10:00:00Z');
+    let promotionId: string;
+    beforeAll(async () => {
+      const row = promotionRow(referralTerms);
+      await sql.query(...(insert('promotions', row).slice(0, 2) as [string, unknown[]]));
+      promotionId = row.id;
+    });
+    const newReferral = () => ({
+      id: ids.next<'Referral'>(),
+      market_id: mk,
+      tenant_id: 'default',
+      promotion_id: promotionId,
+      referrer_account_id: ids.next<'Account'>(),
+      referee_account_id: ids.next<'Account'>(),
+      status: 'PENDING',
+      created_at: new Date('2026-10-25T10:00:00Z'),
+      expires_at: new Date('2026-11-25T10:00:00Z'),
+    });
+    const update = (id: string, set: string, values: unknown[] = []) =>
+      state(
+        sql.query(`UPDATE promotions.referrals SET ${set} WHERE market_id = $1 AND id = $2`, [
+          mk,
+          id,
+          ...values,
+        ]),
+      );
+
+    it('is held once with its order and reasons, then only decided', async () => {
+      const row = newReferral();
+      await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
+      const hold = {
+        status: 'HELD',
+        orderId: ids.next<'Order'>(),
+        sellerOrderId: ids.next<'SellerOrder'>(),
+        reasons: ['SAME_ADDRESS', 'CARD_UNKNOWN'],
+      } as const;
+      const held = () =>
+        db.unitOfWork.run(market, async () =>
+          ok(await deps.referrals.decide(market, row.id, hold, clock.now())),
+        );
+      expect([await held(), await held()]).toEqual([ok(true), ok(false)]);
+      const read = await db.unitOfWork.run(market, async () =>
+        ok(await deps.referrals.findByReferee(market, row.referee_account_id)),
+      );
+      expect(read).toMatchObject({
+        ok: true,
+        value: {
+          status: 'HELD',
+          holdReasons: hold.reasons,
+          heldAt: clock.now(),
+          decidedAt: null,
+          qualifyingSellerOrderId: hold.sellerOrderId,
+        },
+      });
+      // Neither expiry nor a way back, and what it was held for stays.
+      expect(await update(row.id, `status = 'EXPIRED', decided_at = $3`, [at])).toBe(RESTRICT);
+      expect(await update(row.id, `status = 'PENDING'`)).toBe(RESTRICT);
+      expect(
+        await update(
+          row.id,
+          `status = 'QUALIFIED', decided_at = $3, hold_reasons = '{SAME_PHONE}'`,
+          [at],
+        ),
+      ).toBe(RESTRICT);
+      expect(await update(row.id, `status = 'QUALIFIED', decided_at = $3`, [at])).toBe('allowed');
+    });
+
+    it('is refused with a reason, and keeps the order it was held at', async () => {
+      const row = {
+        ...newReferral(),
+        status: 'HELD',
+        held_at: at,
+        hold_reasons: ['ADDRESS_UNKNOWN'],
+        qualifying_order_id: ids.next<'Order'>(),
+        qualifying_seller_order_id: ids.next<'SellerOrder'>(),
+      };
+      await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
+      const refuse = `status = 'REJECTED', reject_reason = 'SAME_HOUSEHOLD', decided_at = $3`;
+      expect(
+        await update(row.id, `${refuse}, qualifying_seller_order_id = $4`, [
+          at,
+          ids.next<'SellerOrder'>(),
+        ]),
+      ).toBe(RESTRICT);
+      expect(await update(row.id, refuse, [at])).toBe('allowed');
+    });
+
+    it('refuses a hold without a known reason, an instant or an order', async () => {
+      const held = {
+        status: 'HELD',
+        held_at: at,
+        hold_reasons: ['SAME_PHONE'],
+        qualifying_order_id: ids.next<'Order'>(),
+        qualifying_seller_order_id: ids.next<'SellerOrder'>(),
+      };
+      expect(await attempt(insert('referrals', { ...newReferral(), ...held }))).toBe('allowed');
+      for (const wrong of [
+        { hold_reasons: [] },
+        { hold_reasons: ['MAGIC'] },
+        { hold_reasons: [null] },
+        { held_at: null },
+        { qualifying_order_id: null, qualifying_seller_order_id: null },
+        { status: 'PENDING' },
+        { decided_at: at },
+      ]) {
+        expect(await attempt(insert('referrals', { ...newReferral(), ...held, ...wrong }))).toBe(
+          CHECK,
+        );
+      }
+    });
+  });
+
   describe('referral transitions', () => {
     let promotionId: string;
     beforeAll(async () => {

@@ -18,7 +18,13 @@ import { WORK_QUEUE_PAGE, queueRowHref } from './queues.ts';
 
 const ID = 'dash-needs-action';
 
-function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
+function Card({
+  widget,
+  zone,
+}: {
+  readonly widget: Widget<WorkQueueAnswer>;
+  readonly zone: string;
+}) {
   const t = useTranslations('work-queue');
   const td = useTranslations('dashboard');
   const locale = useLocale();
@@ -42,6 +48,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
       labels={labels}
       locale={locale}
       now={Number.isNaN(generated) ? Date.now() : generated}
+      zone={zone}
       open={{
         href: WORK_QUEUE_PAGE,
         label: t('open', { count: rows.filter(needsAction).length }),
@@ -58,9 +65,12 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
  */
 export function NeedsAction({
   source,
+  zone,
   layout,
 }: {
   readonly source: DashboardSource<Widget<WorkQueueAnswer> | null> | null;
+  /** The IANA zone of the viewer's times (ADR-0005). */
+  readonly zone: string;
   /** Places the card in a DashboardGrid; without it the card adds no wrapper. */
   readonly layout?: GridLayout;
 }) {
@@ -81,7 +91,7 @@ export function NeedsAction({
         />
       }
     >
-      {(widget) => (widget === null ? null : <Card widget={widget} />)}
+      {(widget) => (widget === null ? null : <Card widget={widget} zone={zone} />)}
     </DashboardSlot>
   );
 }

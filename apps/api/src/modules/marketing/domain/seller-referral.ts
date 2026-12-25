@@ -1,0 +1,308 @@
+import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { FieldIssue } from './campaign';
+
+// A shop that brings another shop (marketing plan PR 3.5): the terms the admin publishes, and the
+// life of one referral. The reward itself (a lower commission, or an amount off it) is PR 3.6. One
+// level only: who brought the referring shop is never asked. Pure.
+
+// ---------------------------------------------------------------------------------------------
+// The terms
+
+/** Model 1: a lower commission rate for a time, saving at most `capMinor` (null: no limit). */
+export interface ReferralRateReward {
+  readonly rateBps: number;
+  readonly months: number;
+  readonly capMinor: bigint | null;
+}
+/** Model 2: an amount off the commission, to use within some months. */
+export interface ReferralAmountReward {
+  readonly amountMinor: bigint;
+  readonly months: number;
+}
+/** What one side gets: either model, both or neither. */
+export interface ReferralReward {
+  readonly rate: ReferralRateReward | null;
+  readonly amount: ReferralAmountReward | null;
+}
+
+export const RATE_STARTS = ['GOAL', 'APPROVAL'] as const;
+/** When the new shop's lower rate starts: at its goal, or already at its approval. */
+export type RateStart = (typeof RATE_STARTS)[number];
+
+export interface SellerReferralTerms {
+  /** Off: nobody new is invited. The referrals that exist go on by their own terms. */
+  readonly open: boolean;
+  /** What the new shop must sell, within `goalDays` after its approval. */
+  readonly goalMinor: bigint;
+  readonly goalDays: number;
+  /** The most referrals one shop is rewarded for in a calendar year of the Market. */
+  readonly yearlyLimit: number;
+  readonly referrer: ReferralReward;
+  readonly shop: ReferralReward;
+  readonly shopRateStart: RateStart;
+}
+
+/** A published version; it never changes. */
+export interface PublishedReferralTerms extends SellerReferralTerms {
+  readonly id: Id<'SellerReferralTerms'>;
+  /** 1, 2, 3, … within the Market. */
+  readonly version: number;
+  readonly currency: string;
+  readonly publishedAt: Temporal.Instant;
+  readonly publishedByAccountId: Id<'Account'>;
+}
+
+/** The keys of the terms as an admin sends them. */
+export const REFERRAL_TERM_KEYS = [
+  'open',
+  'goalMinor',
+  'goalDays',
+  'yearlyLimit',
+  'referrer',
+  'shop',
+  'shopRateStart',
+] as const;
+
+/** The largest amount of any term, in minor units; far above any real one. */
+const MAX_AMOUNT = 100_000_000_000n;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Reads the terms of a request; every issue names its field. `maxRateBps`: the Market's rate. */
+export function readTerms(
+  raw: unknown,
+  maxRateBps: number,
+): { readonly terms: SellerReferralTerms } | { readonly issues: readonly FieldIssue[] } {
+  const issues: FieldIssue[] = [];
+  const input = isRecord(raw) ? raw : {};
+  const refuse = (path: string, code: string) => void issues.push({ path, code });
+
+  const integer = (value: unknown, path: string, min: number, max: number): number => {
+    if (typeof value !== 'number' || !Number.isInteger(value)) refuse(path, 'type');
+    else if (value < min || value > max) refuse(path, 'range');
+    else return value;
+    return min;
+  };
+  const amount = (value: unknown, path: string): bigint => {
+    if (typeof value !== 'string' || !/^\d{1,15}$/.test(value)) refuse(path, 'type');
+    else if (BigInt(value) < 1n || BigInt(value) > MAX_AMOUNT) refuse(path, 'range');
+    else return BigInt(value);
+    return 1n;
+  };
+  /** A closed object, or null; a missing one is an issue, so "no reward" is always said. */
+  const part = (value: unknown, path: string, keys: readonly string[]) => {
+    if (value === null) return null;
+    if (!isRecord(value)) {
+      refuse(path, 'type');
+      return null;
+    }
+    const stray = Object.keys(value).some((key) => !keys.includes(key));
+    if (stray) refuse(path, 'unknown-field');
+    return value;
+  };
+  const reward = (value: unknown, path: string): ReferralReward => {
+    const side = part(value, path, ['rate', 'amount']);
+    if (side === null) {
+      if (value === null) refuse(path, 'type');
+      return { rate: null, amount: null };
+    }
+    const rate = part(side.rate, `${path}.rate`, ['rateBps', 'months', 'capMinor']);
+    const off = part(side.amount, `${path}.amount`, ['amountMinor', 'months']);
+    return {
+      rate: rate && {
+        rateBps: integer(rate.rateBps, `${path}.rate.rateBps`, 0, maxRateBps),
+        months: integer(rate.months, `${path}.rate.months`, 1, 24),
+        capMinor: rate.capMinor === null ? null : amount(rate.capMinor, `${path}.rate.capMinor`),
+      },
+      amount: off && {
+        amountMinor: amount(off.amountMinor, `${path}.amount.amountMinor`),
+        months: integer(off.months, `${path}.amount.months`, 1, 24),
+      },
+    };
+  };
+
+  if (typeof input.open !== 'boolean') refuse('open', 'type');
+  const goalMinor = amount(input.goalMinor, 'goalMinor');
+  const goalDays = integer(input.goalDays, 'goalDays', 7, 365);
+  const yearlyLimit = integer(input.yearlyLimit, 'yearlyLimit', 1, 100);
+  const referrer = reward(input.referrer, 'referrer');
+  const shop = reward(input.shop, 'shop');
+  const start = RATE_STARTS.find((one) => one === input.shopRateStart);
+  if (start === undefined) refuse('shopRateStart', 'value');
+  if (start === 'APPROVAL' && shop.rate === null) refuse('shopRateStart', 'needs-rate');
+  if (issues.length > 0) return { issues };
+  return {
+    terms: {
+      open: input.open === true,
+      goalMinor,
+      goalDays,
+      yearlyLimit,
+      referrer,
+      shop,
+      shopRateStart: start ?? 'GOAL',
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The invite code
+
+/** 12 symbols of Crockford base32 (60 random bits): short enough to type at sign-up. */
+export const REFERRAL_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const REFERRAL_CODE_LENGTH = 12;
+const REFERRAL_CODE = /^[0-9A-HJKMNP-TV-Z]{12}$/;
+
+/** A code as a person typed or a link carried it; null when it cannot be one. */
+export function normalizeReferralCode(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 40) return null;
+  const code = raw.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return REFERRAL_CODE.test(code) ? code : null;
+}
+
+export interface SellerReferralLink {
+  readonly id: Id<'SellerReferralLink'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly code: string;
+  readonly createdByAccountId: Id<'Account'>;
+  readonly createdAt: Temporal.Instant;
+}
+
+// ---------------------------------------------------------------------------------------------
+// One referral
+
+export const REFERRAL_STATUSES = [
+  /** The new shop signed up with the code; an admin has not approved it yet. */
+  'JOINED',
+  /** Approved: it has until `goalEndsAt` to reach the goal. */
+  'RUNNING',
+  /** The goal is reached, and a person must look at it first. */
+  'HELD',
+  /** The goal is reached: both sides have earned their reward (PR 3.6 gives it). */
+  'REACHED',
+  'EXPIRED',
+  'REJECTED',
+] as const;
+export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
+
+/** Why a person must look at a referral (R16: what cannot be compared is never a silent yes). */
+export const REFERRAL_HOLD_REASONS = [
+  'BUSINESS_UNKNOWN',
+  'BANK_ACCOUNT_UNKNOWN',
+  'SHOP_NOT_SELLING',
+  'REFERRER_NOT_SELLING',
+] as const;
+export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
+
+/** Found by the check itself. */
+export const REFERRAL_MATCH_REASONS = ['SAME_BUSINESS', 'SAME_BANK_ACCOUNT'] as const;
+/** What an admin may give; the first two too, when they see what the check could not compare. */
+export const REFERRAL_REJECT_REASONS = [
+  ...REFERRAL_MATCH_REASONS,
+  'SAME_OWNER',
+  'FRAUD',
+  'OTHER_SOURCE',
+  'OTHER',
+] as const;
+export type ReferralRejectReason = (typeof REFERRAL_REJECT_REASONS)[number];
+
+/** The referring shop's reward counts as its `slot`-th of a calendar year of the Market. */
+export interface ReferrerReward {
+  readonly year: number;
+  readonly slot: number;
+}
+
+export interface SellerReferral {
+  readonly id: Id<'SellerReferral'>;
+  /** The new shop. */
+  readonly sellerId: Id<'Seller'>;
+  readonly referringSellerId: Id<'Seller'>;
+  readonly linkId: Id<'SellerReferralLink'>;
+  /** The terms of the day it joined; later versions never touch it. */
+  readonly termsVersion: number;
+  readonly status: ReferralStatus;
+  readonly joinedAt: Temporal.Instant;
+  readonly approvedAt: Temporal.Instant | null;
+  readonly goalEndsAt: Temporal.Instant | null;
+  /** The delivered and released sales, as last read. */
+  readonly countedMinor: bigint;
+  readonly countedAt: Temporal.Instant | null;
+  readonly goalReachedAt: Temporal.Instant | null;
+  readonly holdReasons: readonly ReferralHoldReason[];
+  readonly rejectReason: ReferralRejectReason | null;
+  /** Null until the goal, and also after it when the referring shop had used its yearly limit. */
+  readonly referrerReward: ReferrerReward | null;
+  readonly decidedAt: Temporal.Instant | null;
+  /** Null when the check decided it. */
+  readonly decidedByAccountId: Id<'Account'> | null;
+  readonly version: number;
+}
+
+/** A sign-up that no admin approved for this long is not waited for any more. */
+export const REFERRAL_APPROVAL_WAIT_DAYS = 365;
+
+/**
+ * A delivery is written to the ledger a little after it happened (later still after a fault), so a
+ * referral ends only this many days after its time. What counts is still what was delivered in time.
+ */
+export const REFERRAL_LATE_DAYS = 7;
+/** How old the last whole check of a held referral may be when an admin approves it. */
+export const REFERRAL_CHECK_FRESH_HOURS = 24;
+
+/** Whether an admin may still close it: it has not been given a reward. */
+export const isOpenReferral = (status: ReferralStatus): boolean =>
+  status === 'JOINED' || status === 'RUNNING' || status === 'HELD';
+
+/** `days` calendar days after an instant, in the Market's zone. */
+export const daysAfter = (
+  from: Temporal.Instant,
+  days: number,
+  timeZone: string,
+): Temporal.Instant => from.toZonedDateTimeISO(timeZone).add({ days }).toInstant();
+
+/** What the comparisons of the two shops said. */
+export type ReferralMatch = 'same' | 'different' | 'unknown';
+export interface ReferralFacts {
+  readonly business: ReferralMatch;
+  readonly bankAccount: ReferralMatch;
+  readonly shopSells: boolean;
+  readonly referrerSells: boolean;
+}
+
+export type ReferralVerdict =
+  | { readonly status: 'REACHED' }
+  | { readonly status: 'HELD'; readonly holdReasons: readonly ReferralHoldReason[] }
+  | { readonly status: 'REJECTED'; readonly rejectReason: ReferralRejectReason };
+
+/** What becomes of a referral whose goal is reached. */
+export function verdictOf(facts: ReferralFacts): ReferralVerdict {
+  if (facts.business === 'same') return { status: 'REJECTED', rejectReason: 'SAME_BUSINESS' };
+  if (facts.bankAccount === 'same') {
+    return { status: 'REJECTED', rejectReason: 'SAME_BANK_ACCOUNT' };
+  }
+  const holdReasons: ReferralHoldReason[] = [];
+  if (facts.business === 'unknown') holdReasons.push('BUSINESS_UNKNOWN');
+  if (facts.bankAccount === 'unknown') holdReasons.push('BANK_ACCOUNT_UNKNOWN');
+  if (!facts.shopSells) holdReasons.push('SHOP_NOT_SELLING');
+  if (!facts.referrerSells) holdReasons.push('REFERRER_NOT_SELLING');
+  return holdReasons.length > 0 ? { status: 'HELD', holdReasons } : { status: 'REACHED' };
+}
+
+/** What the referring shop is told; never why, how much the other shop sold, or its name. */
+export const REFERRAL_PROGRESS = ['waiting', 'on-the-way', 'reached', 'ended'] as const;
+export type ReferralProgress = (typeof REFERRAL_PROGRESS)[number];
+export function progressOf(status: ReferralStatus): ReferralProgress {
+  switch (status) {
+    case 'JOINED':
+      return 'waiting';
+    // One an admin looks at must not look different: only a held one would ever change back.
+    case 'RUNNING':
+    case 'HELD':
+      return 'on-the-way';
+    case 'REACHED':
+      return 'reached';
+    case 'EXPIRED':
+    case 'REJECTED':
+      return 'ended';
+  }
+}

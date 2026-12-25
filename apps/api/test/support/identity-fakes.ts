@@ -53,6 +53,13 @@ import {
   REVIEWER_CANDIDATE_READER,
   type ReviewerCandidateReader,
 } from '../../src/modules/identity/application/ports/access-reviewers';
+import { EmailMarks } from '../../src/modules/identity/application/accounts/email-marks';
+import {
+  EMAIL_MARKS,
+  type EmailMark,
+  type EmailMarkRepository,
+} from '../../src/modules/identity/application/ports/email-marks';
+import { HmacEmailMarkKeys } from '../../src/modules/identity/infrastructure/email-marks/hmac-email-mark-keys';
 import {
   ACCOUNT_REPOSITORY,
   AccountEmailTakenError,
@@ -78,6 +85,7 @@ import {
   type SessionRepository,
 } from '../../src/modules/identity/application/ports/session.repository';
 import {
+  CREDIT_CONFIRMATION_OUTCOMES,
   customerSignInResultOf,
   SIGN_IN_RECORD_REPOSITORY,
   type CustomerSignInQuery,
@@ -141,6 +149,14 @@ import {
   EMAIL_SIGN_IN_CODE_REPOSITORY,
   type EmailSignInCodeRepository,
 } from '../../src/modules/identity/application/ports/email-sign-in-code.repository';
+import {
+  CREDIT_CONFIRMATION_REPOSITORY,
+  type CreditConfirmationRepository,
+} from '../../src/modules/identity/application/ports/credit-confirmation.repository';
+import {
+  CREDIT_SPEND_ACTION,
+  type CreditConfirmationCode,
+} from '../../src/modules/identity/domain/credit-confirmation';
 import type { EmailSignInCode } from '../../src/modules/identity/domain/email-sign-in-code';
 import {
   SIGN_IN_CHALLENGE_REPOSITORY,
@@ -243,6 +259,12 @@ export class IdentityFakes {
     string,
     { code: EmailSignInCode; browserTokenHash: string; codeHash: string | null }
   >();
+  /** Credit confirmation codes by id (marketing 3.1e), and when an account's sign-in changed. */
+  readonly creditCodes = new Map<
+    string,
+    { code: CreditConfirmationCode; codeHash: string | null }
+  >();
+  readonly signInChanges = new Map<string, Temporal.Instant>();
   /** The invitations whose acceptance lock was taken, in order (Hassan M2). */
   readonly invitationLocks: string[] = [];
   /** Seller step-up rules by "market|seller|action", and proofs by "market|session|action". */
@@ -305,6 +327,7 @@ export class IdentityFakes {
     this.provider.exchanges.length = 0;
     this.accounts.clear();
     this.emailChangeNotices.clear();
+    this.emailMarkRows.length = 0;
     this.sessions.clear();
     this.throttles.clear();
     this.records.length = 0;
@@ -322,6 +345,8 @@ export class IdentityFakes {
     this.factors.clear();
     this.challenges.clear();
     this.emailCodes.clear();
+    this.creditCodes.clear();
+    this.signInChanges.clear();
     this.invitations.clear();
     this.stepUpPolicies.clear();
     this.stepUpProofs.clear();
@@ -1278,6 +1303,74 @@ export class IdentityFakes {
     },
   };
 
+  /** The marks of customers' addresses (marketing 3.2), as `identity.email_marks` holds them. */
+  readonly emailMarkRows: {
+    readonly marketId: string;
+    accountId: string | null;
+    expiresAt: Temporal.Instant | null;
+    readonly mark: EmailMark;
+  }[] = [];
+
+  readonly emailMarkRepository: EmailMarkRepository = (() => {
+    const same = (a: EmailMark, b: EmailMark) =>
+      a.keyVersion === b.keyVersion && Buffer.from(a.hmac).equals(Buffer.from(b.hmac));
+    const erased = (market: MarketContext, now: Temporal.Instant) =>
+      this.emailMarkRows.filter(
+        (row) =>
+          row.marketId === market.marketId &&
+          row.expiresAt !== null &&
+          Temporal.Instant.compare(row.expiresAt, now) > 0,
+      );
+    const of = (market: MarketContext, accountId: string) =>
+      this.emailMarkRows.filter(
+        (row) => row.marketId === market.marketId && row.accountId === accountId,
+      );
+    return {
+      keep: (market, accountId, mark) => {
+        this.emailMarkRows.push({ marketId: market.marketId, accountId, expiresAt: null, mark });
+        return Promise.resolve();
+      },
+      ofAccount: (market, accountId) =>
+        Promise.resolve(of(market, accountId).map((row) => row.mark)),
+      cutFrom: (market, accountId, versions, expiresAt) => {
+        for (const row of of(market, accountId)) {
+          if (versions.includes(row.mark.keyVersion)) {
+            Object.assign(row, { accountId: null, expiresAt });
+          } else {
+            this.emailMarkRows.splice(this.emailMarkRows.indexOf(row), 1);
+          }
+        }
+        return Promise.resolve();
+      },
+      anyErased: (market, marks, now) =>
+        Promise.resolve(
+          erased(market, now).some((row) => marks.some((mark) => same(mark, row.mark))),
+        ),
+      anyErasedUnder: (market, versions, now) =>
+        Promise.resolve(erased(market, now).some((row) => versions.includes(row.mark.keyVersion))),
+      purgeExpired: (market, now) => {
+        const kept = this.emailMarkRows.filter(
+          (row) =>
+            row.marketId !== market.marketId ||
+            row.expiresAt === null ||
+            Temporal.Instant.compare(row.expiresAt, now) > 0,
+        );
+        const count = this.emailMarkRows.length - kept.length;
+        this.emailMarkRows.splice(0, this.emailMarkRows.length, ...kept);
+        return Promise.resolve(count);
+      },
+    };
+  })();
+
+  /** Under another key ring than the usual one (version 1): a rotation, or no key at all. */
+  emailMarksWith(keys: Readonly<Record<number, string>>, current: number | null): EmailMarks {
+    return new EmailMarks(new HmacEmailMarkKeys(keys, current), this.emailMarkRepository, {
+      erasedEmailMarkDays: () => 730,
+    });
+  }
+
+  readonly emailMarks = this.emailMarksWith({ 1: 'email-mark-test-key-0123456789abcdef' }, 1);
+
   /** The notices of confirmed changes, by `${accountId}|${accountVersion}` (sealed in the real store). */
   readonly emailChangeNotices = new Map<string, EmailChangeNotice>();
 
@@ -1780,6 +1873,7 @@ export class IdentityFakes {
         record.marketId === marketId &&
         record.accountId === query.accountId &&
         record.population === 'customer' &&
+        !(CREDIT_CONFIRMATION_OUTCOMES as readonly string[]).includes(record.outcome) &&
         Temporal.Instant.compare(record.occurredAt, query.from) >= 0 &&
         (query.to === null || Temporal.Instant.compare(record.occurredAt, query.to) < 0) &&
         (query.results === null || query.results.includes(customerSignInResultOf(record.outcome))),
@@ -1940,6 +2034,85 @@ export class IdentityFakes {
       (entry) => entry.code.id === id && entry.code.marketId === marketId,
     );
   }
+
+  private creditCodeEntry(marketId: string, id: string) {
+    const entry = this.creditCodes.get(id);
+    return entry !== undefined && entry.code.marketId === marketId ? entry : undefined;
+  }
+
+  readonly creditConfirmationRepository: CreditConfirmationRepository = {
+    signInStateOf: (market, accountId) => {
+      const state = this.accounts.get(accountId);
+      return Promise.resolve(
+        state === undefined || state.marketId !== market.marketId || state.population !== 'customer'
+          ? null
+          : {
+              active: state.status === 'active',
+              emailVerified: state.emailVerifiedAt !== null,
+              signInChangedAt: this.signInChanges.get(accountId) ?? null,
+            },
+      );
+    },
+    recordSignInChange: (market, accountId, now) => {
+      this.signInChanges.set(accountId, now);
+      for (const [id, { session }] of this.sessions) {
+        if (session.accountId === accountId) {
+          this.stepUpProofs.delete(`${market.marketId}|${id}|${CREDIT_SPEND_ACTION}`);
+        }
+      }
+      for (const [id, { code }] of this.creditCodes) {
+        if (code.accountId === accountId) this.creditCodes.delete(id);
+      }
+      return Promise.resolve();
+    },
+    findBySession: (market, sessionId) =>
+      Promise.resolve(
+        [...this.creditCodes.values()].find(
+          ({ code }) => code.sessionId === sessionId && code.marketId === market.marketId,
+        )?.code ?? null,
+      ),
+    findById: (market, id) =>
+      Promise.resolve(this.creditCodeEntry(market.marketId, id)?.code ?? null),
+    replace: (_market, code) => {
+      for (const [id, entry] of this.creditCodes) {
+        if (entry.code.sessionId === code.sessionId) this.creditCodes.delete(id);
+      }
+      this.creditCodes.set(code.id, { code, codeHash: null });
+      return Promise.resolve();
+    },
+    storeCode: (market, id, codeHash, now) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash !== null ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.codeHash = hex(codeHash);
+      entry.code = { ...entry.code, mailed: true };
+      return Promise.resolve(true);
+    },
+    reserveAttempt: (market, id, maxAttempts, now) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash === null ||
+        entry.code.attempts >= maxAttempts ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.code = { ...entry.code, attempts: entry.code.attempts + 1 };
+      return Promise.resolve(true);
+    },
+    codeMatches: (market, id, codeHash) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      return Promise.resolve(entry?.codeHash != null && entry.codeHash === hex(codeHash));
+    },
+    remove: (_market, id) => Promise.resolve(this.creditCodes.delete(id)),
+    purgeExpired: () => Promise.resolve(0),
+  };
 
   readonly emailSignInCodeRepository: EmailSignInCodeRepository = {
     findByEmail: (market, emailNormalized) =>
@@ -2326,6 +2499,8 @@ export class IdentityFakes {
       .useValue(this.accountRepository)
       .overrideProvider(EMAIL_CHANGE_STORE)
       .useValue(this.emailChangeStore)
+      .overrideProvider(EMAIL_MARKS)
+      .useValue(this.emailMarks)
       .overrideProvider(SESSION_REPOSITORY)
       .useValue(this.sessionRepository)
       .overrideProvider(STEP_UP_REPOSITORY)
@@ -2368,6 +2543,8 @@ export class IdentityFakes {
       .useValue(this.factorRepository)
       .overrideProvider(SIGN_IN_CHALLENGE_REPOSITORY)
       .useValue(this.challengeRepository)
+      .overrideProvider(CREDIT_CONFIRMATION_REPOSITORY)
+      .useValue(this.creditConfirmationRepository)
       .overrideProvider(EMAIL_SIGN_IN_CODE_REPOSITORY)
       .useValue(this.emailSignInCodeRepository)
       .overrideProvider(INVITATION_REPOSITORY)

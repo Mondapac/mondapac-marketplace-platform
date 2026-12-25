@@ -322,3 +322,66 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   like sign-in, carry no CSRF token (the API checks their origin).
 - Deferred: the storefront's "Forgot password?" is still sample and `/account/reset-password` does
   not exist (register item `FE-20261127-storefront-password-reset`).
+
+## The mark of an erased customer's address (marketing 3.2, R22)
+
+- **Why.** Somebody who deletes the account and signs up again gets no second first-order discount and
+  no second friend reward. Nothing else may be decided with it: sign-up, sign-in and orders never ask.
+- **What stays.** `identity.email_marks`: an HMAC-SHA-256 of the normalised address under its own key
+  ring (`IDENTITY_EMAIL_MARK_HMAC_KEY_K1` to `K3`, `.env.example`), with the purpose and the Market in
+  the input, the key version and the expiry. No account id, no address, a random row id. It is
+  pseudonymous, not anonymous: who holds the key can test an address against it.
+- **When.** In the unit that erases the account, for its address and the former ones (a confirmed
+  email change keeps the old address as a mark on the living account; the cut turns it into a one-way
+  row). An address nobody confirmed leaves none, so nobody can mark somebody else. Accounts purged
+  unverified leave none.
+- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
+  back to the start of that month: the exact instant would lead to the erased account through its
+  audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
+  lawyer confirms the period and the privacy notice names the mark.
+- **Who asks.** `IDENTITY_FACADE.ownAccountReturned(context)`: the session's own account, yes or no.
+  `access.unavailable` when no key is set, or a kept mark was made with a key that is no longer set: no
+  reward then. The customer is never told that an earlier account existed. A later loyalty module asks
+  the same method, in a customer session.
+- **The key** is a release condition: API and worker need the same ring before the first real erasure.
+  Without one an erasure goes on and leaves no mark, for good, and nobody gets a first-order discount
+  or a friend reward (`identity.email-marks.not-configured` at start). A development stack that shows
+  the first-order discount sets the example key.
+- **Rotation.** Add the next version and make it the current one. Drop the old key once no row with an
+  expiry has its version; marks of living accounts' former addresses under it are then lost, and are
+  deleted when such an account is erased.
+- **Not covered.** A new address (or `name+1@`) is a new person here; the card, phone and address
+  comparisons of the friend referral catch part of that. An older mark of a former address and a newer
+  one under another key are not matched with each other. Shops' own discounts for their new customers,
+  coupons, cashback and public offers do not ask.
+- Migration `20261225173100_identity_email_marks`; its `down` loses the marks for good. A version
+  before this one does not purge the table: after a long rollback delete the expired rows by hand.
+
+## The buyer's confirmation before spending store credit (marketing 3.1e, ADR-0066)
+
+- `POST identity/customer/credit-confirmation` mails a code to the signed-in buyer's verified
+  address; `POST identity/customer/credit-confirmation/verify` `{ code }` confirms this session.
+  Both need the session cookie and its CSRF token. No request or answer holds an address.
+- Rules: Market config `identity.creditConfirmation` (`enabled`, `lifetimeMinutes`, `freshMinutes`,
+  `lockHours`); the code's own rules are those of `identity.emailCode`. Australia ships with
+  `enabled: false`: the routes answer 404 `credit-confirmation.unavailable` and the check refuses.
+- `IdentityFacade.creditSpendCheck(context, { aboveLimit })` is the only way another module asks.
+  Call it before anything is reserved or held, and let credit through only on `allowed`. It uses
+  nothing up. `ordering` calls it at checkout (docs/modules/wallet/notes.md).
+- `identity.accounts.sign_in_changed_at` starts the lock. A new way to sign in, or a new way to
+  change one, must call `CreditConfirmationRepository.recordSignInChange` in its own unit; today:
+  change password, reset password (also the first one), confirm an email change, connect a
+  provider. Making an account and a silent re-hash do not count.
+- `recordSignInChange` and the check of a code both take the account's row first, so whichever
+  comes second sees the other: no confirmation outlives a change.
+- `identity.credit_confirmation_codes` holds one row per session with the HMAC only. Rows are
+  purged by `identity.purge-expired` and go with their session.
+- Every check of a code writes a sign-in record (`CREDIT_CONFIRMATION_OUTCOMES`) for security. The
+  customer's sign-ins in the admin panel leave them out: nobody signed in or failed to.
+- The hourly cap of mailed codes (`email-code.global`) is shared with the sign-in code. Review its
+  number before the switch goes on, or a busy sale could stop sign-in mails.
+- Deployment: switch it on only when every API and worker node runs this version. An older node
+  does not record a change of the sign-in details, so it would start no lock.
+- The owner approved the text of the code mail and of the sentence about the lock in the "password
+  changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
+  spent.

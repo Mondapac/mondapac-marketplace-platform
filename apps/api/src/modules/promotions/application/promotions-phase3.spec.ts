@@ -1036,6 +1036,41 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
     });
 
+    it('refuses somebody whose earlier account was erased, in the words of any other refusal', async () => {
+      p3.customerAccounts.newPerson = false;
+      expect(await apply(NEWBIE, referrerCode)).toEqual({
+        ok: false,
+        error: { code: 'promotions.referral-not-eligible' },
+      });
+      expect(p3.accountSources.claims).toHaveLength(0);
+      p3.customerAccounts.newPerson = true;
+      expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);
+    });
+
+    it('claims the one source of the account first; a shop that brought it refuses the code', async () => {
+      const notEligible = { ok: false, error: { code: 'promotions.referral-not-eligible' } };
+      expect((await apply(NEWBIE, referrerCode)).ok).toBe(true);
+      expect(p3.accountSources.rows.get(NEWBIE)).toEqual({ kind: 'FRIEND', accountId: REFERRER });
+      // Refused before any look at the code, so an unknown one gets the same answer.
+      p3.accountSources.rows.set(NEWBIE_2, { kind: 'SELLER', sellerId: SELLER });
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual(notEligible);
+      expect(await apply(NEWBIE_2, 'A'.repeat(referrerCode.length))).toEqual(notEligible);
+      p3.accountSources.rows.delete(NEWBIE_2);
+      p3.accountSources.broken = true;
+      expect(await apply(NEWBIE_2, referrerCode)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      p3.accountSources.broken = false;
+      // A wrong code or the own code claims nothing.
+      const claims = p3.accountSources.claims.length;
+      await apply(NEWBIE_2, 'A'.repeat(referrerCode.length));
+      p3.orderHistory.lastOrder.set(REFERRER, null);
+      await apply(REFERRER, referrerCode);
+      expect(p3.accountSources.claims).toHaveLength(claims);
+      expect(p3.referrals.rows.size).toBe(1);
+    });
+
     it('refuses when the order history cannot be read (fail closed)', async () => {
       p3.orderHistory.broken = true;
       expect(await apply(NEWBIE, referrerCode)).toEqual({
@@ -1999,6 +2034,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       }
     });
 
+    const programOf = (type: string) =>
+      [...promotions.records.values()].find((record) => record.type === type)!;
+    const change = (type: string, over: Record<string, unknown>) => {
+      const record = programOf(type);
+      promotions.records.set(record.id, { ...record, ...over });
+    };
+
     describe('referral reward on delivery', () => {
       let referrerCode: string;
       const qualify = (facts: Parameters<typeof input>[0], d?: EventDelivery) =>
@@ -2083,40 +2125,116 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         expect(credits()).toHaveLength(0);
       });
 
-      it('rejects a referral of the same household or the same payment, and never rewards it', async () => {
-        for (const [verdict, reason, who, n] of [
-          ['same-household', 'SAME_HOUSEHOLD', NEWBIE, 1],
-          ['same-payment', 'SAME_PAYMENT', NEWBIE_2, 2],
-        ] as const) {
-          await applyAs(who);
-          p3.referralSignals.verdict = verdict;
-          expect(await qualify(deliverOrder(n, who, 5000n))).toEqual({
-            ok: true,
-            value: { outcome: 'rejected' },
-          });
-          expect(
-            [...p3.referrals.rows.values()].find((r) => r.refereeAccountId === who),
-          ).toMatchObject({
-            status: 'REJECTED',
-            rejectReason: reason,
-          });
-        }
-        expect(credits()).toHaveLength(0);
+      it('pays only the referrer who is the one source of the buyer; an unreadable source waits', async () => {
+        const rejected = { ok: true, value: { outcome: 'rejected' } };
+        await applyAs(NEWBIE);
+        p3.accountSources.broken = true;
+        const order = deliverOrder(1, NEWBIE, 5000n);
+        expect((await qualify(order)).ok).toBe(false);
+        p3.accountSources.broken = false;
+        p3.accountSources.rows.set(NEWBIE, { kind: 'SELLER', sellerId: SELLER });
+        expect(await qualify(order)).toEqual(rejected);
+        expect([...p3.referrals.rows.values()][0]).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'OTHER_SOURCE',
+        });
+        // An older referral marketing has not copied: a shop's invite before the code wins, and one
+        // that cannot be read waits.
+        await applyAs(NEWBIE_2);
+        p3.accountSources.rows.delete(NEWBIE_2);
+        p3.exclusiveCustomers.broken = true;
+        const second = deliverOrder(2, NEWBIE_2, 5000n);
+        expect((await qualify(second)).ok).toBe(false);
+        p3.exclusiveCustomers.broken = false;
+        p3.exclusiveCustomers.sellers.set(NEWBIE_2, SELLER);
+        expect(await qualify(second)).toEqual(rejected);
+        expect(p3.walletCredit.grants).toHaveLength(0);
       });
 
-      it('keeps the referral pending when the abuse check cannot tell (fail closed)', async () => {
+      const clear = { address: 'different', phone: 'different', card: 'different' } as const;
+      const nothing = { address: 'unknown', phone: 'unknown', card: 'unknown' } as const;
+
+      const statusOf = () => [...p3.referrals.rows.values()][0]!.status;
+
+      it('refuses a referral paid with the referrer own card, whatever else is known', async () => {
         await applyAs(NEWBIE);
-        p3.referralSignals.verdict = 'unknown';
+        p3.referralSignals.matches = { ...nothing, card: 'same' };
+        const answer = await qualify(deliverOrder(1, NEWBIE, 5000n));
+        expect(credits()).toHaveLength(0);
+        // A test-mode run decides nothing: two test orders share the test card.
+        expect(answer).toEqual({
+          ok: true,
+          value: { outcome: confirmed ? 'rejected' : 'pending' },
+        });
+        expect([...p3.referrals.rows.values()][0]).toMatchObject(
+          confirmed
+            ? { status: 'REJECTED', rejectReason: 'SAME_PAYMENT' }
+            : { status: 'PENDING', rejectReason: null },
+        );
+      });
+
+      it('neither compares nor decides a referral the program would not pay for', async () => {
+        await applyAs(NEWBIE);
+        p3.referralSignals.matches = { ...clear, card: 'same' };
+        change('REFERRAL', { minSpendMinor: 9000n });
         expect(await qualify(deliverOrder(1, NEWBIE, 5000n))).toEqual({
           ok: true,
           value: { outcome: 'pending' },
         });
-        expect(credits()).toHaveLength(0);
-        expect([...p3.referrals.rows.values()][0]!.status).toBe('PENDING');
-        p3.referralSignals.verdict = 'clear';
+        expect([p3.referralSignals.calls, statusOf()]).toEqual([0, 'PENDING']);
+        if (!confirmed) return;
+        // Nothing left in the budget: refused as such, not held for a person who could not pay it.
+        change('REFERRAL', { minSpendMinor: null, budgetMinor: 1n });
+        p3.referralSignals.matches = nothing;
         expect((await qualify(deliverOrder(2, NEWBIE, 5000n))).ok).toBe(true);
-        expect(credits()).toHaveLength(2);
+        expect([...p3.referrals.rows.values()][0]).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'BUDGET_EXHAUSTED',
+        });
       });
+
+      it.each([
+        ['one address', { ...clear, address: 'same' }, ['SAME_ADDRESS']],
+        ['one phone', { ...clear, phone: 'same' }, ['SAME_PHONE']],
+        ['nothing known', nothing, ['ADDRESS_UNKNOWN', 'PHONE_UNKNOWN', 'CARD_UNKNOWN']],
+      ] as const)(
+        'holds a referral for a person on %s: no credit, no expiry, pending to the referrer',
+        async (_name, matches, reasons) => {
+          await applyAs(NEWBIE);
+          p3.referralSignals.matches = matches;
+          const order = deliverOrder(1, NEWBIE, 5000n);
+          const answer = await qualify(order);
+          const row = () => [...p3.referrals.rows.values()][0]!;
+          if (!confirmed) {
+            // A test-mode run decides nothing.
+            expect(answer).toEqual({ ok: true, value: { outcome: 'pending' } });
+            expect(row().status).toBe('PENDING');
+            return;
+          }
+          expect(answer).toEqual({ ok: true, value: { outcome: 'held' } });
+          expect(row()).toMatchObject({
+            status: 'HELD',
+            holdReasons: reasons,
+            decidedAt: null,
+            qualifyingSellerOrderId: order.sellerOrderId,
+          });
+          // Neither a later order nor the end of the window decides it: only a person does.
+          p3.referralSignals.matches = clear;
+          clock.advance(
+            Temporal.Duration.from({ hours: 24 * (rules.referral!.qualifyWithinDays + 1) }),
+          );
+          expect(await qualify(deliverOrder(2, NEWBIE, 5000n))).toEqual({
+            ok: true,
+            value: { outcome: 'nothing' },
+          });
+          expect(row().status).toBe('HELD');
+          expect(credits()).toHaveLength(0);
+          expect(await make(ViewMyReferral).execute(customerOf(REFERRER), {})).toMatchObject({
+            ok: true,
+            value: { pending: 1, qualified: 0 },
+          });
+        },
+      );
 
       it('expires a referral whose order is delivered after the window', async () => {
         await applyAs(NEWBIE);
@@ -2231,12 +2349,6 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         p3.orderHistory.lastOrder.set(who, null);
         const result = await make(ApplyReferralCode).execute(customerOf(who), { code });
         expect(result.ok).toBe(true);
-      };
-      const programOf = (type: string) =>
-        [...promotions.records.values()].find((record) => record.type === type)!;
-      const change = (type: string, over: Record<string, unknown>) => {
-        const record = programOf(type);
-        promotions.records.set(record.id, { ...record, ...over });
       };
       /** The next settle throws once, as a crash after the wallet call and before the settlement. */
       const crashOnSettle = () => {

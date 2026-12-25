@@ -83,7 +83,9 @@ import { PAYMENTS_AUDIT_ACTIONS } from '../../src/modules/payments/domain/audit'
 import type { ConfirmSecondFactorFailure, IdentityFacade } from '../../src/modules/identity';
 import type {
   AuthorisedPayment,
+  AccountComparisonRequest,
   CapturedPaymentsRequest,
+  ComparablePayments,
   OrderingFacade,
   PaymentFailure,
 } from '../../src/modules/ordering';
@@ -308,9 +310,11 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(
       paymentIntentId === undefined
         ? err({ code: 'ordering.order-not-found' })
-        : ok({ orderId, paymentIntentId }),
+        : ok({ orderId, paymentIntentId, withoutCard: this.withoutCard.has(orderId) }),
     );
   }
+  /** Orders store credit paid in full. */
+  readonly withoutCard = new Set<string>();
   readonly capturedRequests: CapturedPaymentsRequest[] = [];
   capturedPayments(
     _context: CallContext,
@@ -318,7 +322,11 @@ export class FakeOrderingFacade implements OrderingFacade {
   ): ReturnType<OrderingFacade['capturedPayments']> {
     this.capturedRequests.push(request);
     const all = [...this.payments]
-      .map(([orderId, paymentIntentId]) => ({ orderId, paymentIntentId }))
+      .map(([orderId, paymentIntentId]) => ({
+        orderId,
+        paymentIntentId,
+        withoutCard: this.withoutCard.has(orderId),
+      }))
       .filter(({ orderId }) => request.after === null || orderId > request.after)
       .sort((a, b) => (a.orderId < b.orderId ? -1 : 1));
     const items = all.slice(0, request.limit);
@@ -327,6 +335,21 @@ export class FakeOrderingFacade implements OrderingFacade {
   }
   ownOrderStatuses(): ReturnType<OrderingFacade['ownOrderStatuses']> {
     return Promise.resolve(ok([]));
+  }
+
+  /** What `comparablePayments` answers, by order id. */
+  readonly comparable = new Map<string, ComparablePayments>();
+  comparablePayments(
+    _context: CallContext,
+    { orderId }: AccountComparisonRequest,
+  ): ReturnType<OrderingFacade['comparablePayments']> {
+    const refs = this.comparable.get(orderId);
+    return Promise.resolve(
+      refs === undefined ? err({ code: 'ordering.order-not-found' }) : ok(refs),
+    );
+  }
+  compareOrderContact(): ReturnType<OrderingFacade['compareOrderContact']> {
+    return Promise.resolve(ok({ address: 'unknown', phone: 'unknown' }));
   }
 
   deliveredSellerOrderFacts(): ReturnType<OrderingFacade['deliveredSellerOrderFacts']> {
@@ -387,6 +410,10 @@ export class FakeOrderingFacade implements OrderingFacade {
 
   customerSellerStats(): ReturnType<OrderingFacade['customerSellerStats']> {
     return Promise.resolve(ok([]));
+  }
+
+  customerAudienceFacts(): ReturnType<OrderingFacade['customerAudienceFacts']> {
+    return Promise.resolve(ok({ orderedAt: [], offers: [], deliveryQuotes: [] }));
   }
 
   sellerCustomerOrders(): ReturnType<OrderingFacade['sellerCustomerOrders']> {

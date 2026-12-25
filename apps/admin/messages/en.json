@@ -5,7 +5,7 @@
   },
   "panel": {
     "name": "Admin",
-    "market": "MondaPac {marketName}",
+    "market": "Mondapac {marketName}",
     "support": "Need help? Email {supportEmail}."
   },
   "toast": {
@@ -329,6 +329,37 @@
           "of": "{orders, number} of {buyers, number} new buyers"
         }
       },
+      "coupons": {
+        "title": "Coupons",
+        "action": "View coupons",
+        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
+        "unit": "used",
+        "too-few": "Shown once codes and coupons were used {minimum} or more times.",
+        "public": "{count, number} of them with a code anybody can type",
+        "bar": {
+          "title": "Used or ended",
+          "used": "Used",
+          "ended": "Ended without use",
+          "other": "Other",
+          "none": "No coupon was used or ended in this period.",
+          "no-public": "Codes anybody can type are not in the bar.",
+          "too-few": "Shown once each part has {minimum} or more coupons.",
+          "table": "View as table",
+          "chart": "View as chart",
+          "col": { "kind": "Coupons", "count": "Count", "share": "Share" }
+        },
+        "amount": { "label": "Discount given", "part": "Part of Marketing cost" },
+        "refunds-not-counted": "Older orders are still being read, so discounts given back by refunds are still in the amounts.",
+        "apology": {
+          "label": "Apology coupons",
+          "of": "{count, plural, one {# order} other {# orders}}, part of the amount above"
+        },
+        "now": {
+          "title": "Now",
+          "ready": "Ready to use",
+          "ending": "End within {days, plural, one {# day} other {# days}}"
+        }
+      },
       "running": {
         "title": "Running discounts and campaigns",
         "action": "View all",
@@ -456,7 +487,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -784,17 +815,18 @@
         "not-enough-hint": "The split is shown once {minimum} or more orders were paid."
       },
       "discounts": {
-        "title": "Discount cost",
+        "title": "Marketing cost",
         "scope": "Incl. GST",
         "orders": "{count, plural, one {# discounted order} other {# discounted orders}}",
         "platform": "Mondapac funded",
         "sellers": "Sellers funded",
         "of-total": "{share} of the total",
-        "by-kind": "Discount cost by kind",
+        "by-kind": "Marketing cost by kind",
         "kind": {
           "promotion": "Promotions",
           "first-order": "First-order discount",
-          "free-shipping": "Free delivery"
+          "free-shipping": "Free delivery",
+          "coupon": "Coupons"
         },
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
@@ -850,7 +882,7 @@
         "minimum": "Shown once {count} or more people viewed a product."
       },
       "marketing": {
-        "what": "Discount cost",
+        "what": "Marketing cost",
         "of": "{share} of GMV",
         "minimum": "Shown once {count} or more orders were paid."
       },
@@ -1072,7 +1104,7 @@
   },
   "identity": {
     "enrol": {
-      "page-title": "Set up two-step verification – Admin account – MondaPac",
+      "page-title": "Set up two-step verification – Admin account – Mondapac",
       "title": "Set up two-step verification",
       "status": {
         "checking": "Checking your link…"
@@ -1168,7 +1200,7 @@
       }
     },
     "sign-in": {
-      "page-title": "Sign in – Admin account – MondaPac",
+      "page-title": "Sign in – Admin account – Mondapac",
       "title": "Sign in to your admin account",
       "action": {
         "submit": "Sign in",
@@ -1184,7 +1216,7 @@
     },
     "two-step": {
       "title": "Enter your 6-digit code",
-      "body": "Open your authenticator app and enter the code for MondaPac.",
+      "body": "Open your authenticator app and enter the code for Mondapac.",
       "label": {
         "code": "6-digit code",
         "digit": "Digit {position} of {total}",
@@ -1200,14 +1232,14 @@
       "help": {
         "admin": "No phone and no backup codes? Ask another admin who manages admin accounts to reset it."
       },
-      "page-title": "Two-step verification – Admin account – MondaPac"
+      "page-title": "Two-step verification – Admin account – Mondapac"
     },
     "check-email": {
       "title": "Check your email",
       "body": {
         "re-enrol": "Your two-step verification was reset. We've sent a link to {email} to set it up again. The link works for 60 minutes. Signing in again sends a new one."
       },
-      "page-title": "Check your email – Admin account – MondaPac"
+      "page-title": "Check your email – Admin account – Mondapac"
     },
     "members": {
       "title": {
@@ -1355,7 +1387,7 @@
       "viewer": "Viewer"
     },
     "forgot-password": {
-      "page-title": "Reset your password – Admin account – MondaPac",
+      "page-title": "Reset your password – Admin account – Mondapac",
       "title": "Reset your admin account password",
       "action": {
         "submit": "Send reset link"
@@ -1366,7 +1398,7 @@
       }
     },
     "reset-password": {
-      "page-title": "Choose a new password – Admin account – MondaPac",
+      "page-title": "Choose a new password – Admin account – Mondapac",
       "title": "Choose a new password",
       "body": "Changing your password signs you out everywhere. Two-step verification stays on.",
       "status": {
@@ -1385,7 +1417,7 @@
       }
     },
     "accept": {
-      "page-title": "Accept your invitation – Admin account – MondaPac",
+      "page-title": "Accept your invitation – Admin account – Mondapac",
       "title": "Set up your admin account",
       "status": {
         "checking": "Checking your invitation…"
@@ -1460,7 +1492,7 @@
       "back": "Back to roles",
       "read-only": {
         "system": "System role. It always has every permission in this panel and can't be changed or deleted.",
-        "default": "Default role from MondaPac. It can't be changed."
+        "default": "Default role from Mondapac. It can't be changed."
       },
       "selected": "{selected} of {total} permissions selected",
       "included": "Included:",
@@ -1563,7 +1595,7 @@
         "unavailable": "Unavailable"
       },
       "unnamed": "No store name yet",
-      "invited": "Invited by MondaPac",
+      "invited": "Invited by Mondapac",
       "owner-unnamed": "No name given",
       "status": {
         "details-incomplete": "Details incomplete",
@@ -1702,7 +1734,7 @@
         "origin": "Joined",
         "origin-value": {
           "self": "Signed up",
-          "invitation": "Invited by MondaPac"
+          "invitation": "Invited by Mondapac"
         },
         "slug": "Shop address",
         "started": "Started",
@@ -3920,7 +3952,7 @@
         "description": "Description for customers (required)",
         "description-help": "Up to {max} characters. Say what the platform checked. Don't claim a ruling or an outcome about the product.",
         "terms": "Claim terms (at least one, in any language)",
-        "terms-help": "Words people use for this claim in product text. One per line. People write these. MondaPac doesn't generate them. Once the type is active, text that uses them can't be saved anywhere in the Market.",
+        "terms-help": "Words people use for this claim in product text. One per line. People write these. Mondapac doesn't generate them. Once the type is active, text that uses them can't be saved anywhere in the Market.",
         "reason": "Reason",
         "optional": "optional",
         "reason-help": "Up to {max} characters. The admin who approves sees it.",
@@ -12511,11 +12543,14 @@
       "customer-name": "Customer name",
       "customer-email": "Customer email",
       "payment-intent": "Payment reference",
+      "no-card": "None: no card was used",
       "tax": "Tax",
       "tax-strategy": "Tax strategy",
       "tax-included": "Tax in prices",
       "tax-added": "Tax added",
       "total": "Order total",
+      "store-credit": "Paid with store credit",
+      "card": "Paid by card",
       "seller": "Seller",
       "fulfilment": "Fulfilment",
       "carrier": "Carrier",
@@ -12686,6 +12721,7 @@
     },
     "refund-state": {
       "pending": "Waiting for Stripe",
+      "pending-credit": "Not finished yet",
       "succeeded": "Refunded",
       "failed": "Refused by Stripe",
       "unknown": "Unknown"
@@ -12696,6 +12732,7 @@
       "none-disabled": "No refunds. Refunds are switched off for this Market.",
       "units": "{units, plural, =0 {no items} one {# item} other {# items}}",
       "with-shipping": "with delivery",
+      "store-credit": "{amount} as store credit",
       "loss": {
         "seller": "Seller bears the loss",
         "platform": "Platform bears the loss",
@@ -12812,16 +12849,17 @@
         "open": "Cancel and refund",
         "title": "Cancel and refund this order?",
         "body": "Every item not yet refunded and the delivery fee go back to the customer's card, for {sellers, plural, one {the seller} other {all # sellers}}. The sellers can no longer mark their part ready.",
+        "body-credit": "Every item not yet refunded and the delivery fee go back to the customer the way they paid (card or store credit), for {sellers, plural, one {the seller} other {all # sellers}}. The sellers can no longer mark their part ready.",
         "sure": "I understand the customer gets this money back and it can't be undone.",
         "confirm": "Cancel and refund",
         "done": "The order was cancelled and refunded.",
-        "done-pending": "The order was cancelled. {count, plural, one {# refund is} other {# refunds are}} waiting for Stripe and will be retried.",
+        "done-pending": "The order was cancelled. {count, plural, one {# refund is} other {# refunds are}} not finished yet and will be retried.",
         "done-failed": "Stripe refused {count, plural, one {# refund} other {# refunds}}. Nothing went back for {count, plural, one {it} other {them}}; refund that seller by hand.",
         "block": {
           "disabled": "Refunds are switched off for this Market.",
           "not-paid": "Only a paid order can be cancelled and refunded.",
           "too-late": "A seller has started on this order. Refund each seller instead.",
-          "in-progress": "A refund is still waiting for Stripe.",
+          "in-progress": "A refund is not finished yet.",
           "nothing-left": "Everything was refunded already."
         },
         "keep": "Don't cancel"
@@ -12844,7 +12882,7 @@
         "block": {
           "disabled": "Refunds are switched off for this Market.",
           "not-paid": "Only a paid order can be refunded.",
-          "in-progress": "A refund is still waiting for Stripe.",
+          "in-progress": "A refund is not finished yet.",
           "nothing-left": "Everything was refunded already."
         },
         "keep": "Don't refund",
@@ -12854,7 +12892,7 @@
       "problem": {
         "ordering-cancel-too-late": "A seller started on this order a moment ago. Refund each seller instead.",
         "ordering-cancel-nothing-left": "Everything was refunded already.",
-        "ordering-refund-in-progress": "A refund is still waiting for Stripe. Try again in a few minutes.",
+        "ordering-refund-in-progress": "A refund is not finished yet. Try again in a few minutes.",
         "ordering-refund-disabled": "Refunds are switched off for this Market.",
         "ordering-refund-not-allowed": "This order can't be refunded: it isn't paid or the payment wasn't captured.",
         "ordering-refund-tax-unknown": "This order has no recorded tax for an item or the delivery fee, so it can't be refunded here. Ask finance.",
@@ -13506,6 +13544,11 @@
           "never-ordered": "Every customer has ordered",
           "disabled": "No disabled accounts",
           "pending-deletion": "No accounts waiting for deletion"
+        },
+        "group": "No customers in this group",
+        "group-help": {
+          "rule": "Customers appear here when they meet the conditions.",
+          "manual": "Add customers from the Customers list or a customer’s page."
         }
       },
       "select": {
@@ -14027,9 +14070,100 @@
       "new": "New group…",
       "new-title": "New group",
       "rename-title": "Rename group",
+      "edit-title": "Edit group",
       "name": "Name",
       "description": "Description",
       "description-help": "What the group is for. Seen by admins only.",
+      "kind": {
+        "legend": "Who is in the group",
+        "manual": "Added by hand",
+        "manual-help": "You add and remove customers yourself.",
+        "rule": "By conditions",
+        "rule-help": "Whoever meets the conditions is in it, and leaves it when they no longer do.",
+        "note": "You can’t change this after the group is created."
+      },
+      "rule": {
+        "start": "Start from",
+        "start-placeholder": "Choose a starting point",
+        "start-help": "This fills in the conditions below and replaces what is there. You can change every value.",
+        "start-option": {
+          "newcomer": "Newcomer",
+          "bought-once": "Bought once",
+          "loyal": "Loyal",
+          "leaving": "Leaving",
+          "region": "Region",
+          "category": "Category interest"
+        },
+        "start-option-help": {
+          "newcomer": "Starts with: signed up, no order yet.",
+          "bought-once": "Starts with: exactly 1 order, more than 14 days ago.",
+          "loyal": "Starts with: at least 3 orders in the last 90 days.",
+          "leaving": "Starts with: last order more than 60 days ago.",
+          "region": "Starts with: an order delivered to one of the areas you choose.",
+          "category": "Starts with: bought from one of the categories you choose."
+        },
+        "legend": "Conditions",
+        "help": "A customer must meet every condition that is on. Never use a group to guess religion, ethnicity or health.",
+        "page-help": "A customer is in the group while every condition below is met.",
+        "unreadable": "The conditions can’t be read, so no one is in this group now. Edit the group and set them again.",
+        "condition": {
+          "orders": "Number of orders",
+          "recentOrders": "Recent orders",
+          "lastOrder": "Time since the last order",
+          "areas": "Delivery area",
+          "categories": "Bought from a category"
+        },
+        "field": {
+          "ordersMin": "At least",
+          "ordersMax": "At most",
+          "recentMin": "At least this many orders",
+          "recentDays": "In the last (days)",
+          "olderThanDays": "More than this many days ago",
+          "withinDays": "Within this many days",
+          "areaCodes": "Areas",
+          "areaDays": "Delivered there in the last (days)",
+          "categoryIds": "Categories",
+          "categoryDays": "Bought in the last (days)"
+        },
+        "areas-help": "Any one of them is enough. The area is saved from new orders only, so older orders don’t count.",
+        "areas-no-access": "{count, plural, one {# area is chosen} other {# areas are chosen}}. You need access to sellers to change them.",
+        "categories-help": "Any one of them is enough. Categories below them count too.",
+        "error": {
+          "required": "Enter a whole number.",
+          "range": "Enter a whole number from {min, number} to {max, number}.",
+          "below": "This can’t be less than the other number.",
+          "not-more": "This must be more than the other number.",
+          "one-of": "Fill in at least one of the two.",
+          "pick": "Choose at least one.",
+          "none-on": "Turn on at least one condition."
+        },
+        "preview": {
+          "incomplete": "Fill in the conditions to see how many customers meet them.",
+          "loading": "Counting customers…",
+          "count": "{count, plural, =0 {No customer meets} one {# customer meets} other {# customers meet}} these conditions now.",
+          "failed": "The customers could not be counted. You can still save.",
+          "retry": "Count again",
+          "live-some": "A promotion that is live, waiting or paused uses this group. Saving changes who gets it right away.",
+          "live-unknown": "We couldn’t check whether a promotion uses this group. If one does, saving changes who gets it right away."
+        },
+        "summary": {
+          "orders-none": "No order yet",
+          "orders-exactly": "{count, plural, one {Exactly # order} other {Exactly # orders}}",
+          "orders-between": "From {min, number} to {max, number} orders",
+          "orders-min": "{count, plural, one {At least # order} other {At least # orders}}",
+          "orders-max": "{count, plural, one {At most # order} other {At most # orders}}",
+          "recent": "{count, plural, one {At least # order} other {At least # orders}} in the last {days, plural, one {day} other {# days}}",
+          "older": "Last order more than {days, plural, one {# day} other {# days}} ago",
+          "within": "Last order within the last {days, plural, one {day} other {# days}}",
+          "areas": "Order delivered in the last {days, plural, one {day} other {# days}} to: {names}",
+          "categories": "Bought in the last {days, plural, one {day} other {# days}} from: {names}",
+          "unnamed": {
+            "areas": "{count, plural, one {# area} other {# areas}} (names not available)",
+            "categories": "{count, plural, one {# category} other {# categories}} (names not available)"
+          },
+          "and-unnamed": "{list} and {count, number} more"
+        }
+      },
       "optional": "Optional",
       "create": "Create group",
       "save": "Save",
@@ -14040,17 +14174,21 @@
       "restored": "Group {name} restored.",
       "archive-title": "Archive {name}?",
       "archive-body": "The {count, plural, one {# member stays} other {# members stay}} in the group, but no one can be added, and no promotion reaches the group any more. You can restore it later.",
+      "archive-body-rule": "No promotion reaches the group any more. You can restore it later.",
       "archive-confirm": "Archive group",
       "restore-title": "Restore {name}?",
       "restore-body": "Customers can be added again, and promotions that name the group reach its members again.",
+      "restore-body-rule": "Promotions that name the group reach the customers who meet its conditions again.",
       "restore-confirm": "Restore group",
       "archived-badge": "Archived",
       "archived-on": "Archived {date}",
       "archived-name": "{name} (archived)",
       "archived-banner": "This group is archived. Its members stay, but no one can be added. Restore it from More to use it again.",
+      "archived-banner-rule": "This group is archived, so no promotion reaches it. Restore it from More to use it again.",
       "col": {
         "name": "Name",
         "members": "Members",
+        "kind": "Type",
         "description": "Description",
         "created": "Created",
         "archived": "Status",
@@ -14059,6 +14197,7 @@
       "row": {
         "open": "Open",
         "rename": "Rename…",
+        "edit": "Edit…",
         "archive": "Archive…",
         "restore": "Restore…",
         "menu": "Actions for {name}"
@@ -14070,7 +14209,7 @@
       "retry": "Retry",
       "empty": {
         "live": "No groups yet",
-        "live-help": "Make a group, then add customers from the Customers list or a customer’s page.",
+        "live-help": "Make a group with conditions, or make one by hand and add customers from the Customers list or a customer’s page.",
         "archived": "No archived groups"
       },
       "back": "Back to customer groups",
@@ -14086,7 +14225,7 @@
       "show-all": "Show all {count, number}",
       "remove-from": "Remove from {name}",
       "card-title": "Groups",
-      "card-empty": "Not in any group.",
+      "card-empty": "Not in any group made by hand. Groups with conditions aren’t shown here.",
       "add-to": "Add to group…",
       "add-title": "{count, plural, one {Add # customer to a group} other {Add # customers to a group}}",
       "remove-title": "{count, plural, one {Remove # customer from a group} other {Remove # customers from a group}}",
@@ -14105,6 +14244,7 @@
         "pick": "Choose a group.",
         "not-found": "That group no longer exists. Reload the page.",
         "archived": "That group is archived and takes no new members.",
+        "has-rule": "This group has conditions, so its members can’t be changed by hand.",
         "too-large": "Up to {max, number} customers can be changed at once; this list has {total, number}. Narrow it first.",
         "denied": "You don’t have access to change groups.",
         "csrf": "Your session changed. Reload the page and try again.",
@@ -14112,9 +14252,9 @@
         "name-required": "Enter a name.",
         "name-long": "Use up to {max, number} characters.",
         "name-taken": "A group with this name already exists.",
-        "limit": "This Market has the most groups it can hold ({max, number}). Archive one you no longer use.",
+        "limit": "This Market has the most groups of this type it can hold ({max, number}), archived ones included.",
         "conflict": "Another admin changed this group. Reload to see their change.",
-        "invalid": "Check the name and description."
+        "invalid": "Check what you entered and try again."
       },
       "more-chips": "+{count, number}",
       "groups-failed": "The groups could not be loaded."
@@ -14368,7 +14508,14 @@
         "never": "Never changed",
         "changed": "Changed {time}",
         "granted": "Granted",
-        "not-granted": "Not granted"
+        "not-granted": "Not granted",
+        "kinds": "Kinds: {kinds}"
+      },
+      "email-kind": {
+        "offers": "Offers and coupons",
+        "news": "News",
+        "cart-reminders": "Cart reminders",
+        "review-requests": "Review invitations"
       },
       "personalization": {
         "title": "Personalisation",
@@ -14395,6 +14542,7 @@
         "empty": "No consent changes yet.",
         "granted": "Granted",
         "withdrawn": "Withdrawn",
+        "no-kinds": "None",
         "sorted": "Sorted by time, {order}",
         "range-open": "{from}–{to}",
         "row": {
@@ -14404,6 +14552,7 @@
           "time": "Time",
           "channel": "Channel",
           "change": "Change",
+          "kinds": "Kinds",
           "source": "Source"
         },
         "source": {
@@ -15448,6 +15597,11 @@
       "title": "This page is taking too long to load",
       "message": "Check your connection and try again. Nothing you saved was lost."
     },
+    "not-found": {
+      "title": "Page not found",
+      "message": "It may have been removed, or the link is wrong.",
+      "home": "Go to the dashboard"
+    },
     "error": {
       "title": "This page could not be shown",
       "message": "Something went wrong on our side. Try again, or go back to the dashboard. Nothing you saved was lost.",
@@ -15647,7 +15801,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
-      "order-credit-stuck": "{step, select, payment {<strong>An order paid partly with store credit</strong> is not finished yet: the card holds the money, but the credit or the payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
+      "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -16006,6 +16160,9 @@
       "marketing": {
         "campaign-budget": {
           "approve": "plan a campaign with this budget"
+        },
+        "seller-referral-terms": {
+          "publish": "publish the seller referral terms"
         }
       },
       "blog": {
@@ -16533,7 +16690,7 @@
       "decided-at": "Decided",
       "option": "Option",
       "option-seller": "Recovered from the seller",
-      "option-platform": "MondaPac bears it",
+      "option-platform": "Mondapac bears it",
       "reason": "Reason",
       "amount": "Amount",
       "amount-none": "None",
@@ -16560,11 +16717,11 @@
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
       "about": "{store}, seller order {order}.",
-      "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and MondaPac bears the loss.",
+      "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
         "seller": "Recover from the seller",
-        "platform": "MondaPac bears the loss"
+        "platform": "Mondapac bears the loss"
       },
       "nothing-to-recover": "Nothing is left to recover from this seller.",
       "amount": {
@@ -26927,7 +27084,7 @@
       "unknown": "Unknown"
     },
     "fleet": {
-      "mondapac_drive": "MondaPac Drive",
+      "mondapac_drive": "Mondapac Drive",
       "uber_direct": "Uber Direct",
       "zoom2u": "Zoom2u",
       "doordash_drive": "DoorDash Drive",
@@ -28490,13 +28647,14 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, and which discounts running now sell the most.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, which discounts running now sell the most, and how coupons are used.",
         "good": [
-          "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
+          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
+          "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
           "A figure from fewer than 5 orders or buyers is not shown.",
           "The page needs access to both sales figures and promotions management."
         ],
@@ -29025,7 +29183,7 @@
       "payout-accounts": {
         "title": "Seller accounts",
         "about": "The Stripe payout accounts of the sellers. Read only.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {
             "label": "Payouts",
@@ -29040,7 +29198,7 @@
       "payout-accounts-sellerId": {
         "title": "Seller account",
         "about": "One seller's Stripe account: whether it can receive payouts and what Stripe still needs.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {
             "label": "Payouts",
@@ -29319,9 +29477,10 @@
       },
       "customers-groups": {
         "title": "Customer groups",
-        "about": "Manual groups of customers, for promotions and follow-up.",
+        "about": "Groups of customers, for promotions and follow-up: made by hand, or by conditions on their orders.",
         "good": [
-          "A group is a label for admins: do not put personal details in its name or description."
+          "A group is a label for admins: do not put personal details in its name or description.",
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -29336,9 +29495,10 @@
       },
       "customers-groups-groupId": {
         "title": "Customer group",
-        "about": "One group and its members. Add or remove customers here.",
+        "about": "One group and its members. In a group made by hand you add and remove customers; in a group with conditions you edit the conditions.",
         "good": [
-          "A group is a label for admins: do not put personal details in its name or description."
+          "A group is a label for admins: do not put personal details in its name or description.",
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -35195,25 +35355,25 @@
     },
     "rule": {
       "off": "{amount} off",
-      "cart": "{discount} the cart.",
-      "code": "{discount} the cart with the code {code}.",
+      "cart": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}}.",
+      "code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}.",
       "sale": "{discount} the chosen products.",
       "free-delivery": "Free delivery.",
       "delivery": "{discount} delivery.",
       "campaign": "{discount}, shared with the sellers who join.",
-      "tier": "{discount} carts of {threshold} or more.",
+      "tier": "{discount} {scope, select, chosen {the chosen products when the cart has {threshold} or more of them} store {the store’s products when the cart has {threshold} or more of them} other {carts of {threshold} or more}}.",
       "buy-get": "Buy {buy}, get {discount} the next {get}.",
       "buy-get-free": "Buy {buy}, get {get} free.",
       "multi-buy": "{count} for {price}.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
-      "code-group": "{discount} the cart with the code {code}, only for the customers of one customer group.",
-      "batch-code": "{discount} the cart with one of the unique codes.",
-      "batch-code-group": "{discount} the cart with one of the unique codes, only for the customers of one customer group.",
+      "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
+      "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
-        "MANUAL_GROUP": "{discount} for the customers of a customer group.",
+        "MANUAL_GROUP": "{discount} for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
         "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
         "SELLER_NEW": "{discount} the customer’s first order from this store.",
         "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
@@ -35224,10 +35384,18 @@
       "gift": "Spend {spend} at the store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "goods": {
         "ALL": "Any product",
+        "STORE": "Any product of this store",
         "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
         "CATEGORY": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
         "BRAND": "{count, plural, one {# chosen brand} other {# chosen brands}}",
         "COLLECTION": "{count, plural, one {# chosen collection} other {# chosen collections}}"
+      },
+      "goods-named": {
+        "PRODUCT": "{count, plural, one {Product} other {# products}}: {names}",
+        "CATEGORY": "{count, plural, one {Category} other {# categories}}: {names}, with the categories under {count, plural, one {it} other {them}}",
+        "BRAND": "{count, plural, one {Brand} other {# brands}}: {names}",
+        "COLLECTION": "{count, plural, one {Collection} other {# collections}}: {names}",
+        "more": "{names} and {more, number} more"
       },
       "sellers": "{count, plural, =0 {Any seller} one {# chosen seller} other {# chosen sellers}}",
       "any-zone": "All zones",
@@ -35502,7 +35670,8 @@
         "unknown": "The chosen group",
         "archived": "Archived",
         "members": "{count, plural, one {# customer} other {# customers}}",
-        "no-access": "You need access to customers to choose a group."
+        "no-access": "You need access to customers to choose a group.",
+        "by-conditions": "By conditions"
       },
       "min-spend": "Minimum spend ({currency})",
       "goods": {
@@ -36035,7 +36204,7 @@
       },
       "order": {
         "label": "Order",
-        "help": "Paid orders of this customer, newest first.",
+        "help": "Paid orders of this customer, newest first. To find an order older than the latest 100, type its full number.",
         "choose": "Search by order number",
         "empty": "This customer has no paid order.",
         "failed": "The orders could not be loaded."
@@ -36754,6 +36923,7 @@
       "plan": "Plan a campaign",
       "confirm": "Confirm dates…",
       "change": "Change dates…",
+      "no-occasions": "No occasions left this year",
       "waiting": "Waiting for dates",
       "unconfirmed": "Dates not confirmed",
       "prepare": "Start preparing on {day}",

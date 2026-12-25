@@ -27,6 +27,8 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.delivery-quote-changed': 409,
   'ordering.price-changed': 409,
   'ordering.credit-changed': 409,
+  'ordering.credit-locked': 409,
+  'ordering.credit-confirmation-required': 409,
   'ordering.discount-code-not-applied': 422,
   'ordering.card-not-accepted': 422,
   'ordering.card-declined': 402,
@@ -138,6 +140,7 @@ const DETAILS = [
   'reason',
   'remaining',
   'credit',
+  'until',
 ] as const;
 
 /** The sellers of `ordering.cart-not-ready`: the public minimum leaves as a money body. */
@@ -190,7 +193,9 @@ export function refusal(
             ? moneyBody(error[key] as Money)
             : key === 'credit' && error[key] !== null
               ? creditBody(error[key] as CheckoutCredit)
-              : error[key],
+              : key === 'until'
+                ? String(error[key])
+                : error[key],
     ]),
   );
   return Object.keys(details).length === 0

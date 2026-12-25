@@ -497,7 +497,7 @@ async function cancelPart(
 
   let refundAnswer: RefundView | null = null;
   if (refund !== null) {
-    const settled = await settle(deps, context, refund, target.paymentIntentId!);
+    const settled = await settle(deps, context, refund, target.paymentIntentId);
     refundAnswer = refundView(settled.refund, settled.creditNoteId);
     outcome = `cancelled-refund-${settled.state}`;
   }

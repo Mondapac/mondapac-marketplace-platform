@@ -18,8 +18,10 @@ import { dayInZone, formatInstantInZone, shortInstantInZone } from '../../shared
 import type { PromotionProblem } from '../promotion-commands.ts';
 import { PromotionConfirmDialog } from '../promotion-dialogs.tsx';
 import { useOwnerName, useRuleWords } from '../promotion-labels.tsx';
-import { ruleRows, ruleSentences } from '../promotion-rule.ts';
-import { GOODS_FIELDS, canPause, goodsKindOf, promotionHref } from '../types.ts';
+import { goodsWords, ruleRows, ruleSentences } from '../promotion-rule.ts';
+import type { RuleNameGates } from '../rule-name-gates.ts';
+import { useRuleNames } from '../rule-names.ts';
+import { canPause, goodsKindOf, promotionHref } from '../types.ts';
 import { useReviewDecision } from './review-commands.ts';
 import { RejectPromotionDialog } from './review-dialogs.tsx';
 import { ReviewReasonLabel, ReviewStatusBadge, useRejectionLabel } from './review-labels.tsx';
@@ -28,10 +30,9 @@ import { reviewPath, targetOf, type ReviewDetail } from './types.ts';
 /** The products named at first; the rest open with a button. */
 const PRODUCTS_SHOWN = 10;
 
-export interface ReviewPanelGates {
+/** The names of the products open them with `products` (`catalog.product.view`). */
+export interface ReviewPanelGates extends RuleNameGates {
   readonly sellers: boolean;
-  /** Holds `catalog.product.view`: the names of the products open them. */
-  readonly products: boolean;
 }
 
 /**
@@ -118,9 +119,9 @@ function ReviewBody({
   const tt = useTranslations('promotions.type');
   const tr = useTranslations('promotions.rule.label');
   const te = useTranslations('promotions.detail');
-  const tg = useTranslations('promotions.rule.goods');
   const locale = useLocale();
   const wordsOf = useRuleWords();
+  const names = useRuleNames(entry?.promotion ?? null, gates);
   const ownerName = useOwnerName();
   const rejectionLabel = useRejectionLabel();
   const command = useReviewDecision(csrfToken);
@@ -166,7 +167,7 @@ function ReviewBody({
 
   const { review, promotion, displayStatus, seller, products, history } = entry;
   const target = targetOf(entry);
-  const words = wordsOf(promotion.currency);
+  const words = { ...wordsOf(promotion.currency), names };
   const terms = { ...promotion, seller };
   const open = review.status === 'OPEN';
   const instant = (at: string) => formatInstantInZone(at, locale, zone);
@@ -285,7 +286,7 @@ function ReviewBody({
               <p className="text-fg-muted">
                 {goods === null || goods === 'PRODUCT'
                   ? tp('products-all')
-                  : tg(goods, { count: promotion[GOODS_FIELDS[goods]].length })}
+                  : goodsWords(terms, words)}
               </p>
             ) : (
               <>

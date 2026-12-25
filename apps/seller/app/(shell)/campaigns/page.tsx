@@ -13,10 +13,10 @@ export async function generateMetadata() {
 /** The open campaigns Mondapac shares with sellers. */
 export default async function CampaignsPage() {
   const t = await getTranslations('campaigns');
-  return campaignsPage(await catalogGate(DISCOUNTS_MANAGE), ({ session, campaigns }) => (
+  return campaignsPage(await catalogGate(DISCOUNTS_MANAGE), ({ zone, campaigns }) => (
     <>
       <PageHeader title={t('title')} className="mb-4" />
-      <CampaignsList campaigns={campaigns} timeZone={session.timezone} />
+      <CampaignsList campaigns={campaigns} timeZone={zone} />
     </>
   ));
 }

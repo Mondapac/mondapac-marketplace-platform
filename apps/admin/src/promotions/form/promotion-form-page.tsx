@@ -39,6 +39,7 @@ import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
 import { MoneyField } from '../../wallet/money-field.tsx';
 import { exampleAmount, formatMinor } from '../../wallet/money.ts';
 import { problemOf, type PromotionProblem } from '../promotion-commands.ts';
+import { useRuleNames } from '../rule-names.ts';
 import { ruleRows, ruleSentences, type RuleWords } from '../promotion-rule.ts';
 import {
   GOODS_FIELDS,
@@ -289,7 +290,9 @@ export function PromotionFormPage({
     />
   );
   const detail = previewDetail(form, options, zone);
+  const names = useRuleNames(detail, gates);
   const words: RuleWords = {
+    names,
     t: (key, values) => tr(key, values),
     money,
     percent,
@@ -815,7 +818,7 @@ function share(bps: number, currency: string): string {
   return ((10n * 10n ** BigInt(decimals) * BigInt(bps)) / 10_000n).toString();
 }
 
-/** One of the Market's manual customer groups, by name. */
+/** One of the Market’s customer groups, by name. */
 function GroupField({
   value,
   allowed,
@@ -846,7 +849,8 @@ function GroupField({
   const optionOf = (group: CustomerGroup) => ({
     value: group.groupId,
     label: group.name,
-    description: t('members', { count: group.memberCount }),
+    description:
+      group.memberCount === null ? t('by-conditions') : t('members', { count: group.memberCount }),
     ...(group.archived ? { note: t('archived') } : {}),
   });
   const chosen = rows.find((group) => group.groupId === value);

@@ -20,7 +20,7 @@ const started = {
     challengeToken: 'the-challenge',
     expiresAt: '2026-12-22T01:30:00Z',
     secret: 'ABCDEFGHIJKLMNOP',
-    otpauthUri: 'otpauth://totp/MondaPac?secret=ABCDEFGHIJKLMNOP',
+    otpauthUri: 'otpauth://totp/Mondapac?secret=ABCDEFGHIJKLMNOP',
   },
 };
 const confirmed = {

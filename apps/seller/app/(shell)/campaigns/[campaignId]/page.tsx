@@ -19,7 +19,7 @@ export default async function CampaignDetailPage({
   const { campaignId } = await params;
   return campaignsPage(
     await catalogGate(DISCOUNTS_MANAGE),
-    ({ session, campaign, marketId }) =>
+    ({ session, zone, campaign, marketId }) =>
       campaign === null ? null : (
         <CampaignPage
           initial={campaign}
@@ -27,7 +27,7 @@ export default async function CampaignDetailPage({
           canReadProducts={session.permissionKeys.includes(OFFERS_VIEW)}
           canReadPrices={session.permissionKeys.includes(PRICE_VIEW_PERMISSION)}
           csrfToken={session.csrfToken}
-          timeZone={session.timezone}
+          timeZone={zone}
         />
       ),
     campaignId,

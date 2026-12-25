@@ -4,9 +4,16 @@
 export {
   MARKETING_CAMPAIGN_MANAGE,
   MARKETING_CAMPAIGN_VIEW,
+  MARKETING_OWN_SELLER_REFERRAL_MANAGE,
   MARKETING_PERMISSIONS,
+  MARKETING_SELLER_REFERRAL_MANAGE,
+  MARKETING_SELLER_REFERRAL_VIEW,
 } from './permissions';
-export { MARKETING_CAMPAIGN_BUDGET_STEP_UP, MARKETING_STEP_UP_ACTIONS } from './step-up';
+export {
+  MARKETING_CAMPAIGN_BUDGET_STEP_UP,
+  MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
+  MARKETING_STEP_UP_ACTIONS,
+} from './step-up';
 export { CampaignBudgetAlerted } from '../domain/events';
 export {
   MARKETING_ORDER_SOURCE_FACADE,
@@ -14,3 +21,8 @@ export {
   type OrderSourceFacts,
 } from './marketing-order-source.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';
+export {
+  MARKETING_SOURCES_FACADE,
+  type MarketingSourcesFacade,
+  type SellerSourceFailure,
+} from './marketing-sources.facade';

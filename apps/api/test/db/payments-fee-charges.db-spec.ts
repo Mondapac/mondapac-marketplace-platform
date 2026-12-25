@@ -221,6 +221,19 @@ describe.each(TEST_MARKETS)('fee store in market %s (database)', (code) => {
     ).toEqual(['failed', 'failed']);
   });
 
+  it('lets a payment without a card be read, but never wait for Stripe', async () => {
+    const orderId = randomUUID();
+    const subject = { kind: 'payment-processing' as const, subjectId: orderId };
+    await value(market, () =>
+      store.enqueue(market, [{ ...subject, orderId, providerRef: null }], T0),
+    );
+    expect(await value(market, () => store.markRead(market, subject, T0))).toBe(true);
+    expect((await value(market, () => store.readsOfOrders(market, [orderId])))[0]).toMatchObject({
+      state: 'read',
+      providerRef: null,
+    });
+  });
+
   it('refuses a queue row that contradicts itself, and changing what it reads', async () => {
     const orderId = randomUUID();
     const insert = (kind: string, subject: string, provider: string | null, state: string) =>

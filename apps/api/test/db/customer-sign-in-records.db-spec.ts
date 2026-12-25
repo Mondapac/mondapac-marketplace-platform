@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
-import type { SignInRecord } from '../../src/modules/identity/application/ports/sign-in-record.repository';
+import {
+  CREDIT_CONFIRMATION_OUTCOMES,
+  type SignInRecord,
+} from '../../src/modules/identity/application/ports/sign-in-record.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -107,6 +110,40 @@ describe('customer sign-in records (database integration)', () => {
       expect(changes.ok && changes.value.map((r) => r.id)).toEqual([reset.id, success.id]);
       const elsewhere = await read(other, () => records.countOfCustomer(other, query(null)));
       expect(elsewhere).toEqual({ ok: true, value: 1 });
+    });
+
+    it('leaves the credit confirmations out of the list and its count, whatever the filter', async () => {
+      const buyer = randomUUID() as Id<'Account'>;
+      const signedIn = record({ accountId: buyer });
+      await add(market, signedIn);
+      for (const outcome of CREDIT_CONFIRMATION_OUTCOMES) {
+        await add(market, record({ accountId: buyer, outcome }));
+      }
+
+      for (const [results, expected] of [
+        [null, [signedIn.id]],
+        [['success'], [signedIn.id]],
+        [['failure'], []],
+        [['credential-change'], []],
+        [['success', 'failure', 'credential-change'], [signedIn.id]],
+      ] as const) {
+        const asked = { ...query(null), accountId: buyer, results };
+        const page = await read(market, () =>
+          records.pageOfCustomer(market, asked, 'desc', { offset: 0, limit: 10 }),
+        );
+        expect(page.ok && page.value.map((r) => r.id)).toEqual(expected);
+        expect(await read(market, () => records.countOfCustomer(market, asked))).toEqual({
+          ok: true,
+          value: expected.length,
+        });
+      }
+      // Still recorded, for security.
+      const { rows } = await pg.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM identity.sign_in_records
+         WHERE market_id = $1 AND account_id = $2`,
+        [market.marketId, buyer],
+      );
+      expect(rows).toEqual([{ count: 1 + CREDIT_CONFIRMATION_OUTCOMES.length }]);
     });
 
     it('reads the address of the customer’s own record of the window only', async () => {

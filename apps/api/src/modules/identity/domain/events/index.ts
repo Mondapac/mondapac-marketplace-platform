@@ -96,6 +96,16 @@ export const EmailSignInCodeRequested = defineEvent({
 });
 
 /**
+ * A signed-in customer asked for a code before spending store credit (marketing 3.1e). The id
+ * only: neither the account, the address nor the code is in it. The mail handler mints the code.
+ */
+export const CreditConfirmationRequested = defineEvent({
+  type: 'identity.credit-confirmation-requested.v1',
+  aggregateType: 'credit-confirmation-code',
+  payload: { codeId: eventField.id() },
+});
+
+/**
  * The account's email was confirmed through its link and password (identity design 3.2, 8.2).
  * Consumers: the seller welcome mail only (slice 5, sent on `identity.seller-registered.v1`,
  * recorded in the same unit). The reviewer notice is not sent on it: it follows a seller's
@@ -533,6 +543,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   SignUpRepeated,
   OneTimeLinkRequested,
   EmailSignInCodeRequested,
+  CreditConfirmationRequested,
   AccountEmailVerified,
   AccountEmailChangeRequested,
   AccountEmailChanged,

@@ -226,6 +226,8 @@ describe.each(['AU', 'ZZ'] as const)('customer page activity sections in market 
         channel: 'email',
         granted: true,
         source: 'account',
+        kinds: ['offers', 'news'],
+        wording: 'kinds-1',
         occurredAt: at(n),
       }),
       filters: { channel: ['email'] },

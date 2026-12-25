@@ -26,6 +26,8 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
   mode, a fee whose lines do not add up) is `failed` after 12 attempts and logged as an error
   `payments.read-fees.failed`. Nothing tries a `failed` row again: fix the cause, then set the row
   to `pending` by hand.
+- **No card, no fee.** An order store credit paid in full has no PaymentIntent and nothing to read: its
+  row is `read` at once, without a reference (marketing 3.1c).
 - **Never guessed.** The amount and the tax are Stripe's own numbers; `tax` is null when Stripe
   lists none. The currency is the Stripe balance's and can differ from the order's: the reader of
   the facade decides what to do then.
@@ -42,3 +44,12 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
 - **Known gap.** A dispute event that Stripe cannot be read for ends `failed` after 12 tries, with an
   error log but without the security event `payments.dispute.unmatched` that a `rejected` one raises.
   Net revenue then misses that dispute (register item FE-20261224-failed-dispute-event-alert).
+
+## Whether two shops share a bank account (marketing plan PR 3.5, 2026-12-25)
+
+`PAYMENTS_ACCOUNT_MATCH_FACADE.samePayoutAccount` (use case `payments.same-payout-account`, rule
+`system`) answers `same`, `different` or `unknown` for marketing's shop referral. It reads both
+connected accounts from Stripe at that moment and compares the `fingerprint` of their external
+accounts; one shared account is `same`. No fingerprint is stored, logged or returned. A shop without
+a connected account, an account Stripe refuses or a list that is not complete or holds a debit card is `unknown`, never
+`different`. Stripe not answering is `payments.unavailable`, and the caller asks again later.
