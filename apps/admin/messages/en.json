@@ -36372,9 +36372,11 @@
       },
       "blocked-fixable": "It cannot be approved now. Fix this first, then choose Check again.",
       "outcome": {
-        "paid": "Both rewards are paid.",
+        "approved": "Approved. The rewards are on their way.",
         "stopped": "The approval was stopped and nothing was paid. See why it waits below.",
+        "decided": "This referral was decided meanwhile.",
         "checked": "The check is finished.",
+        "recent": "It was checked less than a minute ago. Wait a minute, then check again.",
         "slow": "It is still being checked. You can close this and come back later."
       }
     },

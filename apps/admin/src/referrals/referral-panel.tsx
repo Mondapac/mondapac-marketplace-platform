@@ -37,13 +37,17 @@ import {
 /** After an ask the worker needs a moment: the panel reads the referral again this often. */
 const LOOK_EVERY_MS = 3000;
 const LOOKS = 10;
+/** The worker does not look twice within this time (as the API has it). */
+const CHECK_AGAIN_MS = 60_000;
 
 /** How the worker answered what was asked here. */
-type Outcome = 'paid' | 'stopped' | 'checked' | 'slow';
+type Outcome = 'approved' | 'stopped' | 'decided' | 'checked' | 'recent' | 'slow';
 const OUTCOME_TONE = {
-  paid: 'success',
+  approved: 'success',
   stopped: 'attention',
+  decided: 'info',
   checked: 'info',
+  recent: 'info',
   slow: 'info',
 } as const;
 
@@ -120,34 +124,53 @@ export function ReferralPanel({
   useEffect(() => {
     if (waiting === null) return;
     let looks = 0;
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    // The next look waits for the one before, so an older answer never replaces a newer one.
+    const look = async () => {
       looks += 1;
-      void read().then((now) => {
-        const answered =
-          now !== null &&
-          (now.status !== 'HELD' ||
-            (now.releaseRequestedAt === null && (now.lastCheck?.at ?? null) !== waiting.before));
-        if (answered || looks >= LOOKS) {
-          setWaiting(null);
-          setOutcome(
-            !answered
-              ? 'slow'
-              : now.status === 'QUALIFIED'
-                ? 'paid'
-                : waiting.release
-                  ? 'stopped'
-                  : 'checked',
-          );
-          onChanged();
-        }
-      });
-    }, LOOK_EVERY_MS);
-    return () => clearInterval(timer);
+      const now = await read();
+      if (stopped) return;
+      const answered =
+        now !== null &&
+        (now.status !== 'HELD' ||
+          (now.releaseRequestedAt === null && (now.lastCheck?.at ?? null) !== waiting.before));
+      if (!answered && looks < LOOKS) {
+        timer = setTimeout(() => void look(), LOOK_EVERY_MS);
+        return;
+      }
+      setWaiting(null);
+      setOutcome(
+        !answered
+          ? 'slow'
+          : now.status === 'QUALIFIED'
+            ? 'approved'
+            : now.status !== 'HELD'
+              ? 'decided'
+              : waiting.release
+                ? 'stopped'
+                : 'checked',
+      );
+      onChanged();
+    };
+    timer = setTimeout(() => void look(), LOOK_EVERY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [waiting, read, onChanged]);
 
   async function ask(path: 'check' | 'release' | 'refuse', body: object) {
     setProblem(null);
     setOutcome(null);
+    if (
+      path === 'check' &&
+      lastCheck !== null &&
+      Date.now() - Date.parse(lastCheck.at) < CHECK_AGAIN_MS
+    ) {
+      setOutcome('recent');
+      return;
+    }
     const answer = await command.run(`${REFERRALS_PATH}/${encodeURIComponent(id)}/${path}`, body);
     if (answer.kind === 'silent') return;
     if (answer.kind === 'failed') {
@@ -162,11 +185,11 @@ export function ReferralPanel({
     }
     setDialog(null);
     toast.success(tp(`done.${path}`));
-    await read();
-    onChanged();
     if (path !== 'refuse') {
       setWaiting({ before: lastCheck?.at ?? null, release: path === 'release' });
     }
+    await read();
+    onChanged();
   }
 
   const instant = (at: string) => formatInstantInZone(at, locale, zone);

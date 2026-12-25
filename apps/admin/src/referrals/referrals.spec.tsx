@@ -298,6 +298,17 @@ describe('the reward', () => {
     );
   });
 
+  it('does not publish without the cost check', async () => {
+    page();
+    fireEvent.click(screen.getByRole('switch', { name: /^Test mode/ }));
+    reply.cost = { ...COST, cost: null, fields: [{ path: 'referrer', code: 'too-much' }] };
+    fireEvent.click(button('Publish changes'));
+    expect(await dialog().findByText('Check the marked fields.')).toBeTruthy();
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(
+      true,
+    );
+  });
+
   it('turns the reward on with its first version, in test mode until the tax ruling', () => {
     page('rewards', {}, { ...PROGRAM, current: null, testModeOnly: true });
     expect(screen.queryByRole('switch', { name: /^New invites/ })).toBeNull();
@@ -427,7 +438,8 @@ describe('one referral', () => {
 
   it.each([
     ['stopped', 'HELD', /^The approval was stopped and nothing was paid/],
-    ['paid', 'QUALIFIED', 'Both rewards are paid.'],
+    ['given', 'QUALIFIED', 'Approved. The rewards are on their way.'],
+    ['too late', 'REJECTED', 'This referral was decided meanwhile.'],
   ] as const)('says that an approval was %s', async (_name, status, words) => {
     reply.command = () => {
       reply.rows = [
@@ -467,6 +479,14 @@ describe('one referral', () => {
         [`promotions/admin/referrals/${id('a1')}/refuse`, { reason: 'NOT_GENUINE' }],
       ]),
     );
+  });
+
+  it('does not wait for a check that would not run so soon after the last one', async () => {
+    reply.rows = [row('a1', { lastCheck: { at: new Date().toISOString(), findings: [] } })];
+    await open();
+    fireEvent.click(button('Check again'));
+    expect(await screen.findByText(/^It was checked less than a minute ago/)).toBeTruthy();
+    expect(commands()).toEqual([]);
   });
 
   it('says that the admin is one of the two buyers', async () => {

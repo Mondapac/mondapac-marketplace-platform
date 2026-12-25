@@ -102,6 +102,10 @@ export function ReferralsView({
     for (const [at, row] of rows.entries()) {
       setComparing({ at: at + 1, count: rows.length });
       const answer = await command.run(`${REFERRALS_PATH}/${encodeURIComponent(row.id)}/check`, {});
+      if (answer.kind === 'silent') {
+        setComparing(null);
+        return;
+      }
       if (answer.kind === 'done') asked += 1;
     }
     setComparing(null);

@@ -6,6 +6,7 @@ import {
   Card,
   ConfirmAction,
   Dialog,
+  LoadError,
   SwitchRow,
   TextField,
   toast,
@@ -171,6 +172,7 @@ function ProgramEditor({
   const tp = useTranslations('buyer-referral.program');
   const tf = useTranslations('buyer-referral.form');
   const tc = useTranslations('buyer-referral.cost');
+  const tl = useTranslations('load');
   const locale = useLocale();
   const command = useCouponCommand(csrfToken);
   const { read, retry } = useRead<CouponOptions>(`${PROGRAM_PATH}/options`);
@@ -297,7 +299,7 @@ function ProgramEditor({
         ? tc('total', {
             amount: formatMinor(cost.state.check.cost.totalMinor, currency, locale),
           })
-        : tc('failed');
+        : tc('none');
   const reloadButton =
     problem === 'program-changed' ? (
       <Button variant="secondary" onClick={onReload}>
@@ -436,7 +438,7 @@ function ProgramEditor({
                 {reloadButton ?? (
                   <Button
                     loading={command.pending}
-                    disabled={cost.state.kind === 'loading'}
+                    disabled={!(cost.state.kind === 'ready' && cost.state.check.cost !== null)}
                     onClick={() => void run()}
                   >
                     {tp('dialog.publish')}
@@ -449,7 +451,13 @@ function ProgramEditor({
               {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
               <ProgramBadges {...asked.draft} />
               <TermsSummary terms={asked.draft} currency={currency} nameOf={nameOf} />
-              <p className="font-medium">{costLine}</p>
+              {cost.state.kind === 'failed' ? (
+                <LoadError message={tc('failed')} retryLabel={tl('retry')} onRetry={cost.retry} />
+              ) : Object.keys(found).length > 0 ? (
+                <Banner tone="critical">{t('problem.check')}</Banner>
+              ) : (
+                <p className="font-medium">{costLine}</p>
+              )}
               {turnsOn && dirty ? <p>{tp('dialog.with-changes')}</p> : null}
               {leavesTestMode(current, asked.draft) ? (
                 <Banner tone="attention">{tp('dialog.leaves-test')}</Banner>
