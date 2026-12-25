@@ -281,7 +281,25 @@ class EmptyRefunds implements RefundRepository {
   }
 }
 /** Identity's answer to "may this buyer spend store credit now" (marketing 3.1e): yes, unless set. */
-export class FakeCreditGuard implements Pick<IdentityFacade, 'creditSpendCheck'> {
+export class FakeCreditGuard implements Pick<
+  IdentityFacade,
+  'creditSpendCheck' | 'ownAccountTiedToSeller'
+> {
+  /** The shops whose team the buyer belongs to; `down` when identity cannot say. */
+  tiedTo: readonly Id<'Seller'>[] | 'down' = [];
+
+  ownAccountTiedToSeller(
+    _context: CallContext,
+    sellerId: Id<'Seller'>,
+    members: 'active' | 'ever' = 'active',
+  ) {
+    // Checkout must ask for removed members too.
+    if (members !== 'ever') throw new Error('checkout asks with ever');
+    return this.tiedTo === 'down'
+      ? Promise.resolve(err({ code: 'access.unavailable' as const }))
+      : Promise.resolve(ok(this.tiedTo.includes(sellerId)));
+  }
+
   answer: CreditSpendCheck | 'denied' | 'down' = { code: 'allowed' };
   /** What each ask said about the Market's limit. */
   readonly aboveLimit: boolean[] = [];
@@ -310,6 +328,8 @@ export class FakeOrderWallet implements Pick<
 > {
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
   spendable: Money | null = null;
+  /** The part of `spendable` that is promo credit. */
+  promo = 0n;
   /** Runs before the next hold answers (another tab spending the credit meanwhile). */
   beforeHold: (() => void) | null = null;
   readonly heldRequests: HoldOwnCreditRequest[] = [];
@@ -321,7 +341,13 @@ export class FakeOrderWallet implements Pick<
     const held = [...this.holds.values()]
       .filter((hold) => hold.status === 'held')
       .reduce((sum, hold) => sum + hold.amount.amount, 0n);
-    return Promise.resolve(ok({ spendable: this.spendable, held: { amount: held, currency } }));
+    return Promise.resolve(
+      ok({
+        spendable: this.spendable,
+        withoutPromo: { amount: this.spendable.amount - this.promo, currency },
+        held: { amount: held, currency },
+      }),
+    );
   }
 
   holdOwnCredit(

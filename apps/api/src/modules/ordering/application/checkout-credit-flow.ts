@@ -20,6 +20,10 @@ interface CreditDependencies {
   readonly wallet: Pick<WalletFacade, 'ownSpendableCredit' | 'holdOwnCredit' | 'releaseOwnCredit'>;
 }
 
+interface CreditReadDependencies extends CreditDependencies {
+  readonly identity: Pick<IdentityFacade, 'ownAccountTiedToSeller'>;
+}
+
 /** The most the buyer could use on a checkout of this total, with what they have. */
 export interface CheckoutCredit {
   /** What the wallet lets them spend now. */
@@ -28,6 +32,8 @@ export interface CheckoutCredit {
   readonly usable: Money;
   /** Held already for orders they have not finished paying. */
   readonly held: Money;
+  /** The hold may take no promo credit: `available` and `usable` hold none. Never shown. */
+  readonly withoutPromo: boolean;
 }
 
 /**
@@ -40,11 +46,17 @@ const HOLD_AFTER_WINDOW = Temporal.Duration.from({ hours: 3 });
  * What the buyer could use on an order of `total`. Null when credit cannot be used at all: the
  * Market has not switched it on, or no wallet of theirs may spend now. `unreadable` when the wallet
  * did not answer.
+ *
+ * A buyer who belongs to the team of one of `sellerIds`, the shops of the order, uses no promo credit
+ * on any part of it (R7): the platform pays promo credit, and a shop must not sell to itself with it.
+ * Credit from refunds is the buyer's own money and stays usable. `unreadable` too when identity cannot
+ * say whether they belong to one.
  */
 export async function readCheckoutCredit(
-  deps: CreditDependencies,
+  deps: CreditReadDependencies,
   context: CallContext,
   total: Money,
+  sellerIds: readonly Id<'Seller'>[],
 ): Promise<CheckoutCredit | null | 'unreadable'> {
   const rules = deps.policy.storeCredit(context.market);
   if (rules === null) return null;
@@ -53,16 +65,46 @@ export async function readCheckoutCredit(
   // An admin acting as the buyer never sees or spends the buyer's credit.
   if (!read.ok) return read.error.code === 'access.denied' ? null : 'unreadable';
   if (read.value === null) return null;
-  const { spendable, held } = read.value;
+  const { spendable, withoutPromo, held } = read.value;
   if (spendable.currency !== total.currency) return 'unreadable';
+  // Without promo credit there is nothing to ask, and the hold takes none that arrives meanwhile.
+  const tied =
+    spendable.amount === withoutPromo.amount || (await tiedToOneOf(deps, context, sellerIds));
+  if (tied === 'unknown') return 'unreadable';
+  const available = tied ? withoutPromo : spendable;
   return {
-    available: spendable,
+    available,
     usable: money(
-      usableCredit(spendable.amount, total.amount, rules.minimumCardMinor),
+      usableCredit(available.amount, total.amount, rules.minimumCardMinor),
       total.currency,
     ),
     held,
+    withoutPromo: tied,
   };
+}
+
+/** Whether the buyer belongs, or belonged, to the team of one of these shops; `unknown` when identity cannot say. */
+async function tiedToOneOf(
+  deps: CreditReadDependencies,
+  context: CallContext,
+  sellerIds: readonly Id<'Seller'>[],
+): Promise<boolean | 'unknown'> {
+  for (const sellerId of sellerIds) {
+    // `ever`: a removed member is not an outside buyer either, as in the sales ranks.
+    const tied = await deps.identity
+      .ownAccountTiedToSeller(context, sellerId, 'ever')
+      .catch(() => null);
+    if (tied === null || !tied.ok) {
+      logger.warn({
+        msg: 'ordering.checkout-credit.linked-shop-unknown',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return 'unknown';
+    }
+    if (tied.value) return true;
+  }
+  return false;
 }
 
 interface CreditSpendDependencies {
@@ -77,9 +119,10 @@ interface CreditSpendDependencies {
 const SPENT_WITHIN = Temporal.Duration.from({ hours: 24 });
 
 /**
- * Whether the buyer may spend `amount` of their credit now (marketing 3.1e): identity answers it
+ * Whether the buyer may spend `amount` more of their credit now (marketing 3.1e): identity answers it
  * from their session's confirmation and the last change of their sign-in details; ordering only adds
- * up the credit of the last 24 hours, so that several orders do not pass the Market's limit.
+ * up the credit of the last 24 hours, so that several orders do not pass the Market's limit. A stored
+ * order is in that sum already, so it is asked again with an `amount` of zero.
  * `unavailable` when either could not be read: the caller refuses the credit, never allows it.
  */
 export async function checkCreditSpend(
@@ -130,12 +173,14 @@ export async function holdCheckoutCredit(
   deps: CreditDependencies,
   context: CallContext,
   order: OrderState,
+  withoutPromo: boolean,
 ): Promise<'held' | 'refused' | 'unknown'> {
   const held = await deps.wallet
     .holdOwnCredit(context, {
       orderId: order.id,
       amount: money(creditOf(order), order.total.currency),
       expiresAt: order.paymentExpiresAt.add(HOLD_AFTER_WINDOW),
+      withoutPromo,
       idempotencyKey: `ordering:${order.id}:credit-hold`,
     })
     .catch(() => null);
