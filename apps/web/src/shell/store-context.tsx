@@ -659,6 +659,7 @@ export function StoreProvider({
     clearPendingCode();
     const read = await readCustomer();
     if (!read) return 'failed';
+    setAccountCart(false);
     customerRef.current = read;
     setCustomer(read);
     // The relay moved this browser's guest cart into the account: show the account's cart and
