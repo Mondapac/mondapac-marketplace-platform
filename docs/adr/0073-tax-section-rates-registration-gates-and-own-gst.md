@@ -26,10 +26,11 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 ## Decision
 
 ### 1. A rate is a dated version, owned by `tax`
-1. A **rate version** holds a rate for every tax category of the Market, one for delivery booked by
-   Mondapac (decision 5), one for Mondapac's commission (decision 7) and one for a line in no category. It is
-   a draft, then scheduled. A draft can be edited or discarded. From scheduling on, nothing in it changes and nobody can delete it. The database
-   enforces this with rights and a trigger: a scheduled version accepts only its cancellation, before its start.
+1. A **rate version** holds a rate for every tax category of the Market, one for delivery booked by Mondapac
+   (decision 5), one for Mondapac's commission (decision 7) and one for a line in no category. It is a draft,
+   then scheduled. A draft can be edited or discarded. From scheduling on, nothing in it changes and nobody
+   can delete it. The database enforces this with rights and a trigger: a scheduled version accepts only its
+   cancellation, before its start.
 2. The version **in force** at an instant is the uncancelled scheduled one with the latest start not after
    that instant. "In force" and "ended" are worked out, never stored, so no job switches a rate. Two
    uncancelled versions of a Market never share a start. All writes of a Market take one lock row.
@@ -136,13 +137,15 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 
    A reader with more than one subject needs all its topics.
 5. **Real payments** open only when every topic is open (tax design 13.1) and the switch of 3.4 is on.
-   Checkout accepts only test keys today. The PR that changes this keeps a lock in its place: start-up
-   refuses a live key while the switch is off in a hosted Market, and with real payments checkout refuses when
-   a seller's registration or Mondapac's status is unknown or cannot be read, or when a topic that decides the
-   tax of that sale is closed (`own-registration`, `delivery`, `accounting-method`, `commission`
-   while Mondapac is registered, and `unregistered-sellers` for such a seller).
-   Test mode comes only from the server's validated payment key, never from a request; what is not proven to
-   be test is real.
+   Checkout accepts only test keys today. The PR that changes this keeps a lock in its place: start-up refuses
+   a live key while the switch is off in a hosted Market, and with real payments checkout refuses when a
+   seller's registration or Mondapac's status is unknown or cannot be read, or when a topic that decides the
+   tax of that sale is closed (`own-registration`, `delivery`, `accounting-method`, `commission` while
+   Mondapac is registered, and `unregistered-sellers` for such a seller). The same PR adds a recorded opening
+   per Market, written under decision 10 and accepted only while every topic is open and the switch of 3.4 is
+   on. Without it, or if it cannot be read, checkout refuses real payments. A topic that closes later does not
+   withdraw it; the checks above then apply. Test mode comes only from the server's validated payment key,
+   never from a request; what is not proven to be test is real.
 
 ### 5. Who supplies the delivery (assumption)
 1. Delivery **booked by Mondapac** is Mondapac's supply. Its GST follows Mondapac's status, never the
@@ -158,12 +161,12 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 1. **`tax` owns it**, as dated periods: registered or not registered; no period is **unknown**. An admin
    records it with a code and a reason, and corrects it as in decision 2.7. `MarketConfig.legalEntity` never
    holds it. The company's name and ABN stay in Business details.
-2. ADR-0026 stands. By its decision 6 rates, statuses and adviser answers are dated records of their module, so
-   they are **never settings**: not in the settings store, no default, no seeding (its decision 9). Only
-   these are settings (ADR-0042): the seller's warning threshold and percentage, the report period, the
-   days to settle a difference, and "second admin required". The days
-   have a hard maximum in code and a safe value of 0, and need a protected key, a code and a reason. The
-   invoice limits, and the limit used for Mondapac's own income, stay in Market configuration.
+2. ADR-0026 stands. By its decision 6 rates, statuses and adviser answers are dated records of their module,
+   so they are **never settings**: not in the settings store, no default, no seeding (its decision 9). Only
+   these are settings (ADR-0042): the seller's warning threshold and percentage, the report period, the days
+   to settle a difference, and "second admin required". The days have a hard maximum in code and a safe value
+   of 0, and need a protected key, a code and a reason. The invoice limits, and the limit used for Mondapac's
+   own income, stay in Market configuration.
 3. While the status is unknown, no real payout is sent. Test payouts go on.
 4. The order freezes Mondapac's status and period beside the seller's, null when unknown, and the
    commission's tax rate under decision 7.3.
@@ -198,14 +201,14 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 
 ### 10. Sensitive changes
 1. One admin, a protected permission, a reason, and a two-step code bound to `<record id>:<version>`, spent
-   inside the unit. This covers: scheduling, cancelling or starting a rate version; recording, correcting or confirming a
-   seller's registration; Mondapac's status; an adviser answer and its withdrawal; the category rule and a
-   move that changes an inherited one; a bulk product correction (bound to the stored batch and its digest);
-   the invoice switch once it is in the panel; the days to settle; and "second admin required", in both
-   directions. Each action accepts only an admin's session, is locked and bound to its subject, and is refused
-   in an acting-as session. New values are stored as a draft first, so the code covers exactly what the admin
-   saw; where no record exists yet, the subject is that draft or a stored parent with a version. Every write
-   raises the version.
+   inside the unit. This covers: scheduling, cancelling or starting a rate version; recording, correcting or
+   confirming a seller's registration; Mondapac's status; an adviser answer and its withdrawal; the category
+   rule and a move that changes an inherited one; a bulk product correction (bound to the stored batch and its
+   digest); the invoice switch once it is in the panel; the opening of real payments (4.5); the days to
+   settle; and "second admin required", in both directions. Each action accepts only an admin's session, is
+   locked and bound to its subject, and is refused in an acting-as session. New values are stored as a draft
+   first, so the code covers exactly what the admin saw; where no record exists yet, the subject is that draft
+   or a stored parent with a version. Every write raises the version.
 2. "Second admin required" is one setting, off at first. If it cannot be read it counts as on. While
    it is on, the proposer cannot approve, and an action with no proposal step is refused. Two actions that only
    keep or close things stay with one admin: withdrawing an adviser answer, and cancelling a version that has
