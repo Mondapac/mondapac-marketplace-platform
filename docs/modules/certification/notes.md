@@ -301,7 +301,11 @@ without any.
 - **Submit refusals** of the limits have their own words with the number of the type
   (`certification.error.limit-of-type.*`).
 - **Offer page:** the Badges card links each badge whose certificate the seller does not have to that
-  type's requirements.
+  type's requirements; self-declared types have their own line, since no certificate is needed.
+- **Dates:** the list and the page name the issue date only when the type has a longest validity; the
+  form still shows the field for every type, and there the API doesn't need it.
+- **A refused start** moves the focus to its message at the top. The Review page's submit does not
+  yet: FE-20261225-certificate-review-refusal-focus.
 - Texts of the Market keep their language (`marketText` gives the locale for `lang`).
 - Not built: Covers (phase 4), business licences and the badge or licence filter (phase 3), "My
   certificate isn't listed" (PR 2.1), the requirements inside the form (PR 1.5). Later:

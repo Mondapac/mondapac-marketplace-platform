@@ -13,7 +13,7 @@ import {
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { REQUEST_CHANGE_HREF } from '../store-profile/business-activities.ts';
 import { certificateProblemOf } from './errors.ts';
@@ -63,6 +63,13 @@ export function CertificateRequirements({
   const [starting, setStarting] = useState<'draft' | 'suggest' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
+  const notices = useRef<HTMLDivElement>(null);
+
+  // Start is at the end of a long page and its refusal is at the top: the focus goes there, which
+  // also scrolls to it. A layout effect moves it in the commit that adds the message.
+  useLayoutEffect(() => {
+    if (problem !== null) notices.current?.focus();
+  }, [problem]);
 
   const name = typeName(type.names, type.code, locale);
   const self = type.verificationMode === 'SELF_DECLARATION';
@@ -115,10 +122,11 @@ export function CertificateRequirements({
         </SettingsViewOnlyBanner>
       </div>
     ),
-    problem === null ? null : (
-      <div key="problem" aria-live="polite">
-        <Banner tone="critical">{problem}</Banner>
-      </div>
+    // Once the page knows of the open certificate, its own message with the link says it.
+    problem === null || existing !== null ? null : (
+      <Banner key="problem" tone="critical">
+        {problem}
+      </Banner>
     ),
     existing === null ? null : (
       <Banner
@@ -196,7 +204,15 @@ export function CertificateRequirements({
     <SettingsPage
       title={t('certification.form.page-title', { type: name })}
       banner={
-        banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
+        banners.length === 0 ? undefined : (
+          <div
+            ref={notices}
+            tabIndex={-1}
+            className="flex scroll-mt-24 flex-col gap-3 outline-none"
+          >
+            {banners}
+          </div>
+        )
       }
       saveBar={
         startable || waiting ? (
