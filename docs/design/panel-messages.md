@@ -51,7 +51,7 @@ t.has(field.labelKey) ? t(field.labelKey) : field.key;
 - It does not ask when a whole path from the API is read with `t(…)` alone. Ask with `t.has` first:
   the panel may not have that text anyway.
 - It does ask when a key is put together from parts and the first part is unknown, also in a
-  constant or with `join`.
+  constant or with `join`. A key built in a `let` is not seen: use `const`.
 - A text, a section or a comment that names a path `en.json` does not have fails the check. A helper
   that gets a translator calls it `t` or `tSomething`, or the check does not see its reads.
 - `app/global-error.tsx`, if a panel gets one, has no texts: it replaces the root layout.

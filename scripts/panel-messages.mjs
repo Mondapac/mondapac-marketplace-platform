@@ -144,14 +144,8 @@ export class PanelTexts {
     if (expression === undefined || depth > 6) return null;
     const node = unwrap(expression);
     if (ts.isStringLiteralLike(node)) return [exact(node.text)];
-    if (ts.isConditionalExpression(node))
-      return this.#both(file, node.whenTrue, node.whenFalse, depth);
-    if (
-      ts.isBinaryExpression(node) &&
-      (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
-        node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
-    )
-      return this.#both(file, node.left, node.right, depth);
+    const choices = choicesOf(node);
+    if (choices) return this.#both(file, ...choices, depth);
     if (isComposed(node)) {
       let heads = [''];
       for (const part of partsOf(node)) {
@@ -184,7 +178,10 @@ export class PanelTexts {
   #isBuilt(file, expression, depth = 0) {
     const node = unwrap(expression);
     if (isComposed(node) || isJoined(node)) return true;
-    if (!ts.isIdentifier(node) || depth > 6) return false;
+    if (depth > 6) return false;
+    const choices = choicesOf(node);
+    if (choices) return choices.some((choice) => this.#isBuilt(file, choice, depth + 1));
+    if (!ts.isIdentifier(node)) return false;
     const value = this.#valueOf(file, node);
     return value !== null && this.#isBuilt(value.file, value.node, depth + 1);
   }
@@ -397,6 +394,16 @@ export class PanelTexts {
 
 const isConst = (list) => (list.flags & ts.NodeFlags.Const) !== 0;
 
+/** The two values of `a ? b : c`, `a ?? b` or `a || b`; null for anything else. */
+const choicesOf = (node) => {
+  if (ts.isConditionalExpression(node)) return [node.whenTrue, node.whenFalse];
+  const either =
+    ts.isBinaryExpression(node) &&
+    (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken);
+  return either ? [node.left, node.right] : null;
+};
+
 const isSum = (node) =>
   ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
 /** `` `status.${status}` `` or `'status.' + status`. */
@@ -415,6 +422,8 @@ const isJoined = (node) =>
 const SECTION_NAME = /^(ns|listNs)$/;
 /** The value of `{ ns: 'discounts' }` or `ns="discounts"`: a section for the component that reads it. */
 const sectionGiven = (node) => {
+  if (ts.isShorthandPropertyAssignment(node))
+    return SECTION_NAME.test(node.name.text) ? node.name : null;
   if (!ts.isPropertyAssignment(node) && !ts.isJsxAttribute(node)) return null;
   if (!SECTION_NAME.test(node.name.getText()) || !node.initializer) return null;
   return ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
@@ -510,20 +519,21 @@ function referencesOf(declaration) {
 }
 
 /**
- * Whether a layout sends the texts of its folder: `<RouteTexts folder="…">` is around everything it
- * renders; the root layout calls `textsOf('')`.
+ * Whether a layout sends the texts of its folder: every outermost element in the file is
+ * `<RouteTexts folder="…">`; the root layout calls `textsOf('')`.
  */
 export function layoutSends(file, folder) {
   const text = readFileSync(file, 'utf8');
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let sends = false;
+  let other = false;
   const visit = (node) => {
     if (folder === '') {
       if (ts.isCallExpression(node) && node.expression.getText() === 'textsOf')
         sends ||= ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === '';
     } else if (ts.isJsxElement(node)) {
       const { tagName, attributes } = node.openingElement;
-      sends ||=
+      const wraps =
         tagName.getText() === 'RouteTexts' &&
         attributes.properties.some(
           (item) =>
@@ -531,10 +541,15 @@ export function layoutSends(file, folder) {
             item.name.getText() === 'folder' &&
             item.initializer?.text === folder,
         );
+      sends ||= wraps;
+      other ||= !wraps;
       return;
-    } else if (ts.isJsxFragment(node)) return;
+    } else if (ts.isJsxFragment(node) || ts.isJsxSelfClosingElement(node)) {
+      other = true;
+      return;
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return sends;
+  return sends && !other;
 }

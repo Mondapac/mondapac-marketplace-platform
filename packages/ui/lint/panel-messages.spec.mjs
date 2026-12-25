@@ -108,6 +108,7 @@ describe('panel messages check', () => {
     ['a template in a constant', 'const key = `${row.section}.title`; t(key);'],
     ['a sum that starts with an unknown part', "t(row.section + '.title');"],
     ['a joined key', "t([row.section, 'title'].join('.'));"],
+    ['one of two keys', "t(row.x ? `${row.section}.title` : 'orders.title');"],
     ['a section given from data', 'return <Table ns={row.section} />;'],
   ])('asks for a comment on %s', (_, body) => {
     const problems = problemsOf(
@@ -123,6 +124,7 @@ describe('panel messages check', () => {
     ['a section in braces', "return <Table ns={'sellers'} />;"],
     ['one of two sections', "return <Table ns={row.x ? 'sellers' : 'orders'} />;"],
     ['a section in a constant', "const S = 'sellers'; return <Table listNs={S} />;"],
+    ['a section in the short form', "const ns = 'sellers'; return table({ ns });"],
   ])('reads %s', (_, body) => {
     const used = "const o = useTranslations('orders'); o('title');\n";
     expect(problemsOf(inList(used + body)).join()).toMatch(/does not send: .*sellers\.title/);
@@ -153,6 +155,7 @@ describe('panel messages check', () => {
       'only in a comment',
       '// <RouteTexts folder="(shell)/orders">\nexport default () => children;',
     ],
+    ['around one of two results', `const a = x ? ${layout('(shell)/orders')} : <div />;`],
     ['beside other parts', `<><Bar />${layout('(shell)/orders')}</>`],
   ])('refuses a layout with the texts %s', (_, text) => {
     const problems = problemsOf(
