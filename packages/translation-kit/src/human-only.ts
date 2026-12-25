@@ -42,6 +42,7 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'product.declared-chip',
   'seller.certificate',
   'seller-panel.catalog.badges.status.',
+  'seller-panel.sellers.submit.agree.',
   'sellers.certificate-checked',
 ];
 

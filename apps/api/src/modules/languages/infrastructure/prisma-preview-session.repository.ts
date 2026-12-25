@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type { PreviewSurface } from '../domain/preview';
 import type {
   PreviewSessionRecord,
   PreviewSessionRepository,
@@ -14,6 +15,7 @@ const toInstant = (date: Date): Temporal.Instant =>
 const SELECT = {
   id: true,
   language: true,
+  surface: true,
   adminAccountId: true,
   adminSessionId: true,
   createdAt: true,
@@ -27,6 +29,7 @@ const SELECT = {
 interface Row {
   readonly id: string;
   readonly language: string;
+  readonly surface: string;
   readonly adminAccountId: string;
   readonly adminSessionId: string;
   readonly createdAt: Date;
@@ -38,6 +41,7 @@ interface Row {
 const recordOf = (row: Row): PreviewSessionRecord => ({
   id: row.id as Id<'LanguagePreview'>,
   language: row.language,
+  surface: row.surface as PreviewSurface,
   adminAccountId: row.adminAccountId as Id<'Account'>,
   adminSessionId: row.adminSessionId as Id<'Session'>,
   createdAt: toInstant(row.createdAt),
@@ -70,6 +74,7 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
         marketId: market.marketId,
         tenantId: market.tenantId,
         language: record.language,
+        surface: record.surface,
         adminAccountId: record.adminAccountId,
         adminSessionId: record.adminSessionId,
         tokenHash: hash32(tokenHash, 'add'),
@@ -85,6 +90,7 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
 
   async redeem(
     market: MarketContext,
+    surface: PreviewSurface,
     tokenHash: Uint8Array,
     cookieHash: Uint8Array,
     at: Temporal.Instant,
@@ -94,6 +100,7 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
     const { count } = await db.languagesPreviewSession.updateMany({
       where: {
         marketId: market.marketId,
+        surface,
         tokenHash: presented,
         redeemedAt: null,
         endedAt: null,
@@ -111,6 +118,7 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
 
   async findLive(
     market: MarketContext,
+    surface: PreviewSurface,
     cookieHash: Uint8Array,
     at: Temporal.Instant,
   ): Promise<PreviewSessionRecord | null> {
@@ -118,6 +126,7 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
     const row = await this.prisma.tx(market).languagesPreviewSession.findFirst({
       where: {
         marketId: market.marketId,
+        surface,
         cookieHash: presented,
         redeemedAt: { not: null },
         endedAt: null,
@@ -128,10 +137,16 @@ export class PrismaPreviewSessionRepository implements PreviewSessionRepository 
     return row === null || !same(row.cookieHash, presented) ? null : recordOf(row);
   }
 
-  async end(market: MarketContext, cookieHash: Uint8Array, at: Temporal.Instant) {
+  async end(
+    market: MarketContext,
+    surface: PreviewSurface,
+    cookieHash: Uint8Array,
+    at: Temporal.Instant,
+  ) {
     const { count } = await this.prisma.tx(market).languagesPreviewSession.updateMany({
       where: {
         marketId: market.marketId,
+        surface,
         cookieHash: hash32(cookieHash, 'end'),
         endedAt: null,
       },

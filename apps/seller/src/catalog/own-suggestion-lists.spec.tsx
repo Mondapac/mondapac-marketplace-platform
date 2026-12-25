@@ -117,9 +117,9 @@ const props = {
   canSuggest: true,
   sent: false,
 };
-const mount = (node: React.ReactNode) =>
+const mount = (node: React.ReactNode, locale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       {node}
     </NextIntlClientProvider>,
   );
@@ -321,7 +321,7 @@ describe.each(MARKETS)('tag suggestions list in market $code', ({ locale, names 
       ],
       locale,
     );
-    mount(<OwnTagSuggestionsList {...props} />);
+    mount(<OwnTagSuggestionsList {...props} />, locale);
     await screen.findByText('One');
     expect(rowOf('One').getByText('Waiting for review')).toBeTruthy();
     expect(rowOf('Two').getByText('New tag “Eid gifts” created')).toBeTruthy();

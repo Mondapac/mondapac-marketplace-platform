@@ -12,13 +12,23 @@ interface Config {
   readonly webpack?: unknown;
 }
 
+export interface PanelMessageOptions {
+  /** Text values in a right-to-left sentence keep their own order (icu-messages-isolated.ts). */
+  readonly isolateValues?: boolean;
+}
+
 /** The two module names and the files they stand for, for a panel in `appDir`. */
-export function panelMessageAliases(appDir: string): Record<string, string> {
+export function panelMessageAliases(
+  appDir: string,
+  { isolateValues = false }: PanelMessageOptions = {},
+): Record<string, string> {
   const fromApp = createRequire(path.join(appDir, 'package.json'));
   // use-intl is next-intl's own dependency, so it is found from there.
   const original = createRequire(fromApp.resolve('next-intl')).resolve('use-intl/format-message');
   return {
-    'use-intl/format-message': fromApp.resolve('@mondapac/ui/icu-messages'),
+    'use-intl/format-message': fromApp.resolve(
+      isolateValues ? '@mondapac/ui/icu-messages-isolated' : '@mondapac/ui/icu-messages',
+    ),
     // `require` finds the production build; the dev server keeps next-intl's own dev messages.
     'use-intl-format-message':
       process.env.NODE_ENV === 'development'
@@ -27,8 +37,12 @@ export function panelMessageAliases(appDir: string): Record<string, string> {
   };
 }
 
-export function withPanelMessages<T extends Config>(config: T, appDir = process.cwd()): T {
-  const aliases = panelMessageAliases(appDir);
+export function withPanelMessages<T extends Config>(
+  config: T,
+  appDir = process.cwd(),
+  options: PanelMessageOptions = {},
+): T {
+  const aliases = panelMessageAliases(appDir, options);
   // Turbopack takes paths relative to the app, webpack absolute ones.
   const relative = Object.fromEntries(
     Object.entries(aliases).map(([name, file]) => {

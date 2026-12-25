@@ -10,8 +10,9 @@ import { Select } from '../form/select.tsx';
 import { SwitchRow } from '../form/switch-row.tsx';
 import { TextAreaField } from '../form/text-area-field.tsx';
 import { TextField } from '../form/text-field.tsx';
+import { localizedEntry } from '../format/index.ts';
 import { FOOD_FIELDS, LEGAL_CLAIM_DIETS, NUTRIENT_CODES } from './food-facts-codes.ts';
-import { FOOD_FACTS_COPY as COPY } from './food-facts-copy.ts';
+import { FOOD_FACTS_COPY, type FoodFactsCopy } from './food-facts-copy.ts';
 import {
   markOf,
   marked,
@@ -71,10 +72,12 @@ export interface FoodFactsSectionProps {
     readonly allergens: readonly string[];
     readonly fields: readonly string[];
   };
+  /** The card's words; English without it. */
+  readonly copy?: FoodFactsCopy;
 }
 
 const labelOf = (map: Readonly<Record<string, string>>, locale: string, fallback: string) =>
-  map[locale] ?? Object.values(map)[0] ?? fallback;
+  localizedEntry(map, locale)?.text ?? fallback;
 
 const MARKS: readonly Exclude<AllergenMark, ''>[] = ['contains', 'may-contain', 'none'];
 
@@ -98,6 +101,7 @@ export function FoodFactsSection({
   notice,
   marksResetKey = 0,
   fromLabel,
+  copy = FOOD_FACTS_COPY,
 }: FoodFactsSectionProps) {
   const [noneMarks, setNoneMarks] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
@@ -115,7 +119,7 @@ export function FoodFactsSection({
     ...new Set(
       issues
         .filter((issue) => paths.includes(issue.path))
-        .map((issue) => COPY.issues[issue.code] ?? COPY.issueFallback),
+        .map((issue) => copy.issues[issue.code] ?? copy.issueFallback),
     ),
   ];
   const set = (code: string, value: FoodValue | undefined) => onChange([{ code, value }]);
@@ -123,7 +127,7 @@ export function FoodFactsSection({
   const labelFields = fromLabel?.fields ?? [];
   const labelNote = (...codes: readonly string[]) =>
     codes.some((code) => labelFields.includes(code)) ? (
-      <p className="text-sm text-attention-fg">{COPY.fromLabelNote}</p>
+      <p className="text-sm text-attention-fg">{copy.fromLabelNote}</p>
     ) : null;
   const text = (code: string) => {
     const value = values[code];
@@ -139,7 +143,7 @@ export function FoodFactsSection({
   const count = markedCount(values, offered, noneMarks);
   const markOptions = MARKS.map((mark) => ({
     value: mark,
-    label: COPY.marks[mark],
+    label: copy.marks[mark],
     ...(mark === 'contains' ? { tone: 'critical' as const } : {}),
   }));
   const unoffered = unofferedOf(values, offered);
@@ -187,7 +191,7 @@ export function FoodFactsSection({
         type="text"
         inputMode={code === FOOD_FIELDS.shelfLife ? 'numeric' : 'decimal'}
         dir="ltr"
-        optionalLabel={COPY.optional}
+        optionalLabel={copy.optional}
         value={text(code)}
         disabled={disabled}
         error={errorOf(code)}
@@ -196,24 +200,24 @@ export function FoodFactsSection({
     );
 
   return (
-    <Card title={COPY.title}>
+    <Card title={copy.title}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="m-0 text-sm text-fg-secondary">{COPY.intro}</p>
+        <p className="m-0 text-sm text-fg-secondary">{copy.intro}</p>
         {tools ?? null}
       </div>
       {notice ?? null}
 
       {diet === undefined ? null : (
         <fieldset className="flex flex-col gap-2" disabled={disabled}>
-          <legend className="text-sm font-medium text-fg">{COPY.diet}</legend>
-          <p className="text-sm text-fg-muted">{COPY.dietHelp}</p>
+          <legend className="text-sm font-medium text-fg">{copy.diet}</legend>
+          <p className="text-sm text-fg-muted">{copy.dietHelp}</p>
           {diet.options.map((option) => (
             <CheckboxRow
               key={option.code}
               name={`attribute.${FOOD_FIELDS.diet}.${option.code}`}
               label={labelOf(option.labels, defaultLocale, option.code)}
               {...((LEGAL_CLAIM_DIETS as readonly string[]).includes(option.code)
-                ? { help: COPY.legalClaim }
+                ? { help: copy.legalClaim }
                 : {})}
               touch
               checked={chosenDiets.includes(option.code)}
@@ -230,11 +234,11 @@ export function FoodFactsSection({
       )}
 
       <fieldset className="flex flex-col gap-3" disabled={disabled}>
-        <legend className="text-sm font-medium text-fg">{COPY.allergens}</legend>
-        <p className="text-sm text-fg-muted">{COPY.allergensHelp}</p>
+        <legend className="text-sm font-medium text-fg">{copy.allergens}</legend>
+        <p className="text-sm text-fg-muted">{copy.allergensHelp}</p>
         <div className="flex max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-sm text-fg-secondary" aria-live="polite">
-            {COPY.progress(count, offered.length)}
+            {copy.progress(count, offered.length)}
           </span>
           <Button
             type="button"
@@ -246,14 +250,14 @@ export function FoodFactsSection({
               onChange(noneOfThese());
             }}
           >
-            {COPY.noneOfThese}
+            {copy.noneOfThese}
           </Button>
         </div>
         <p id={noneHelpId} className="text-sm text-fg-muted">
-          {COPY.noneOfTheseHelp}
+          {copy.noneOfTheseHelp}
         </p>
         <p className={noneOnScreen ? 'text-sm text-attention-fg' : 'sr-only'} aria-live="polite">
-          {noneOnScreen ? COPY.noneKeptOnlyComplete : ''}
+          {noneOnScreen ? copy.noneKeptOnlyComplete : ''}
         </p>
         <ul className="flex max-w-3xl flex-col divide-y divide-line rounded-md border border-line">
           {allergens.map((allergen) => (
@@ -265,12 +269,12 @@ export function FoodFactsSection({
                 {allergen.label}
                 {labelAllergens.includes(allergen.code) ? (
                   <span className="rounded-sm border border-attention-solid px-1.5 py-0.5 text-xs text-attention-fg">
-                    {COPY.fromLabel}
+                    {copy.fromLabel}
                   </span>
                 ) : null}
               </span>
               <SegmentedControl
-                label={COPY.markLabel(allergen.label)}
+                label={copy.markLabel(allergen.label)}
                 value={markOf(values, allergen.code, noneMarks)}
                 options={markOptions}
                 disabled={disabled}
@@ -283,7 +287,7 @@ export function FoodFactsSection({
         </ul>
         {unoffered.length === 0 ? null : (
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-fg">{COPY.notOffered}</p>
+            <p className="text-sm font-medium text-fg">{copy.notOffered}</p>
             <ul className="flex flex-wrap gap-2">
               {unoffered.map((code) => (
                 <li key={code}>
@@ -292,10 +296,10 @@ export function FoodFactsSection({
                     variant="secondary"
                     size="sm"
                     disabled={disabled}
-                    aria-label={COPY.remove(code)}
+                    aria-label={copy.remove(code)}
                     onClick={() => onChange(marked(values, code, ''))}
                   >
-                    {code} · {COPY.removeShort}
+                    {code} · {copy.removeShort}
                   </Button>
                 </li>
               ))}
@@ -309,8 +313,8 @@ export function FoodFactsSection({
         {field(FOOD_FIELDS.statementComplete) === undefined ? null : (
           <SwitchRow
             name={`attribute.${FOOD_FIELDS.statementComplete}`}
-            label={COPY.complete}
-            help={COPY.completeHelp}
+            label={copy.complete}
+            help={copy.completeHelp}
             checked={complete}
             disabled={disabled}
             onCheckedChange={(checked) =>
@@ -322,7 +326,7 @@ export function FoodFactsSection({
         {!complete && offered.length > 0 && count === offered.length ? (
           <Banner tone="info">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{COPY.allMarked}</span>
+              <span>{copy.allMarked}</span>
               <Button
                 type="button"
                 variant="secondary"
@@ -330,7 +334,7 @@ export function FoodFactsSection({
                 disabled={disabled}
                 onClick={() => set(FOOD_FIELDS.statementComplete, true)}
               >
-                {COPY.completeOn}
+                {copy.completeOn}
               </Button>
             </div>
           </Banner>
@@ -341,7 +345,7 @@ export function FoodFactsSection({
         <TextAreaField
           name={`attribute.${FOOD_FIELDS.ingredients}`}
           label={name(FOOD_FIELDS.ingredients)}
-          optionalLabel={COPY.optional}
+          optionalLabel={copy.optional}
           rows={4}
           value={text(FOOD_FIELDS.ingredients)}
           disabled={disabled}
@@ -355,13 +359,13 @@ export function FoodFactsSection({
 
       {nutrients.length === 0 && basis === undefined ? null : (
         <fieldset className="flex flex-col gap-3" disabled={disabled}>
-          <legend className="text-sm font-medium text-fg">{COPY.nutrition}</legend>
-          <p className="text-sm text-fg-muted">{COPY.nutritionHelp}</p>
+          <legend className="text-sm font-medium text-fg">{copy.nutrition}</legend>
+          <p className="text-sm text-fg-muted">{copy.nutritionHelp}</p>
           {basis === undefined ? null : (
             <Select
               name={`attribute.${FOOD_FIELDS.basis}`}
               label={name(FOOD_FIELDS.basis)}
-              placeholder={COPY.basisPlaceholder}
+              placeholder={copy.basisPlaceholder}
               options={basis.options.map((option) => ({
                 value: option.code,
                 label: labelOf(option.labels, defaultLocale, option.code),
@@ -388,7 +392,7 @@ export function FoodFactsSection({
           </div>
           {labelNote(FOOD_FIELDS.servingSize)}
           {servings === null ? null : (
-            <p className="text-sm text-fg-secondary">{COPY.servings(servings)}</p>
+            <p className="text-sm text-fg-secondary">{copy.servings(servings)}</p>
           )}
         </div>
       )}

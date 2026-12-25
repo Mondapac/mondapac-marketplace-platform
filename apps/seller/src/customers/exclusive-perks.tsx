@@ -351,7 +351,9 @@ export function ExclusivePerks({
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold">{promotion.name}</h3>
+                <h3 className="text-base font-semibold">
+                  <bdi>{promotion.name}</bdi>
+                </h3>
                 <Badge tone={STATUS_TONE[status ?? ''] ?? 'neutral'}>
                   {t(`status.${status ?? ''}`)}
                 </Badge>

@@ -97,21 +97,43 @@ const clock = (text: string, locale: string): string => {
   }).format(inWeek(1, hour * 60 + minute));
 };
 
+/** The sentence of {@link weeklyHoursText}, in parts. */
+export interface WeeklyHoursWords {
+  readonly everyDay: string;
+  readonly allDay: string;
+  readonly toMidnight: (from: string) => string;
+  readonly between: (from: string, until: string) => string;
+  readonly nextDay: (from: string, until: string) => string;
+  readonly whole: (days: string, times: string, zone: string) => string;
+}
+
+export const ENGLISH_WEEKLY_HOURS_WORDS: WeeklyHoursWords = {
+  everyDay: 'Every day',
+  allDay: 'all day',
+  toMidnight: (from) => `${from} to midnight`,
+  between: (from, until) => `${from} to ${until}`,
+  nextDay: (from, until) => `${from} to ${until} the next day`,
+  whole: (days, times, zone) => `${days}, ${times} (${zone} time)`,
+};
+
 /** "Tue and Fri, 6:00 pm to 9:00 pm (Australia/Brisbane time)". */
-export function weeklyHoursText(hours: WeeklyHours, locale: string): string {
+export function weeklyHoursText(
+  hours: WeeklyHours,
+  locale: string,
+  words: WeeklyHoursWords = ENGLISH_WEEKLY_HOURS_WORDS,
+): string {
   const days =
     hours.weekdays.length === ISO_WEEKDAYS.length
-      ? 'Every day'
+      ? words.everyDay
       : listFormat(locale, { type: 'conjunction' }).format(
           hours.weekdays.map((day) => weekdayName(day, locale, 'short')),
         );
-  return `${days}, ${timesText(hours, locale)} (${hours.timeZone} time)`;
+  return words.whole(days, timesText(hours, locale, words), hours.timeZone);
 }
 
-function timesText({ from, until }: WeeklyHours, locale: string): string {
-  if (from === null || until === null) return 'all day';
+function timesText({ from, until }: WeeklyHours, locale: string, words: WeeklyHoursWords): string {
+  if (from === null || until === null) return words.allDay;
   const start = clock(from, locale);
-  if (until === '00:00') return `${start} to midnight`;
-  const nextDay = until < from ? ' the next day' : '';
-  return `${start} to ${clock(until, locale)}${nextDay}`;
+  if (until === '00:00') return words.toMidnight(start);
+  return (until < from ? words.nextDay : words.between)(start, clock(until, locale));
 }

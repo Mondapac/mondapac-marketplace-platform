@@ -104,8 +104,8 @@ const publish = () => screen.getByRole('button', { name: 'Publish' });
 
 describe('PanelLanguagePanel', () => {
   it('keeps Publish and "pages seen" off while nobody can preview the panel, even with a green gate', () => {
-    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': false, 'admin-panel': false });
-    const { unmount } = show(ready);
+    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': true, 'admin-panel': false });
+    const { unmount } = show(ready, { ready: false });
     expect(screen.getByText('Do not publish this yet')).toBeTruthy();
     expect(screen.getByText(/Nobody can open the Seller panel in Persian/)).toBeTruthy();
     expect(publish().getAttribute('aria-disabled')).toBe('true');
@@ -115,9 +115,37 @@ describe('PanelLanguagePanel', () => {
     fireEvent.click(publish());
     expect(screen.queryByRole('dialog')).toBeNull();
     unmount();
-    show(gateOf());
+    show(gateOf(), { ready: false });
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I saw the pages' })).toBeNull();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('opens the panel in the language in a new tab with a one-time address', async () => {
+    const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const url = 'https://seller.test/language-preview?token=mlp1_x';
+    call.mockResolvedValueOnce(ok({ url, expiresAt: '2026-12-25T02:00:00Z' }));
+    show(gateOf());
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(url));
+    expect(tab.opener).toBeNull();
+    expect(call.mock.calls).toEqual([
+      ['POST', 'languages/admin/preview', { language: 'fa', surface: 'seller-panel' }, 'csrf'],
+    ]);
+    // Refused: the tab is closed and the page says why, by the code.
+    call.mockResolvedValueOnce(refused('languages.preview-unavailable', 503));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(
+      await screen.findByText('Preview is not set up for the Seller panel of this Market yet.'),
+    ).toBeTruthy();
+    expect(tab.close).toHaveBeenCalledOnce();
+    open.mockRestore();
+  });
+
+  it('offers no preview of a published language', () => {
+    show(gateOf({ state: 'published' }));
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
   });
 
   it('lists the three checks of the panel with their progress', () => {
@@ -162,7 +190,7 @@ describe('PanelLanguagePanel', () => {
   it('keeps the focus on the page when a change takes its button away', async () => {
     call.mockResolvedValueOnce(ok({}));
     call.mockResolvedValueOnce(ok(gateOf({ version: 3 })));
-    show(gateOf({ pagesSeen: SEEN }));
+    show(gateOf({ pagesSeen: SEEN }), { ready: false });
     const back = screen.getByRole('button', { name: 'Take back' });
     back.focus();
     fireEvent.click(back);

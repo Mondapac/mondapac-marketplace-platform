@@ -20,6 +20,7 @@ import { callApi, type ApiResult } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
 import { HistoryList } from './history-list.tsx';
+import { openPreview } from './open-preview.ts';
 import { LanguageStateBadge } from './state-badge.tsx';
 import { SurfaceTabs } from './surface-tabs.tsx';
 import {
@@ -127,6 +128,30 @@ export function PanelLanguagePanel({
     }
   }
 
+  /** The panel in this language as staff see it before it is published, in a new tab. */
+  async function preview() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setProblem(null);
+    try {
+      const opened = await openPreview(language.code, csrfToken, surface);
+      if (opened.ok) return;
+      if (opened.failure?.status === 401) {
+        window.location.assign('/session-ended');
+        return;
+      }
+      setProblem(
+        opened.failure?.code === 'languages.preview-unavailable'
+          ? p('preview-unavailable', { panel })
+          : errors(opened.failure === null ? 'unknown' : languageProblemOf(opened.failure)),
+      );
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
   const write = (action: string, body: object) => (expectedVersion: number) =>
     callApi<unknown>(
       'POST',
@@ -142,6 +167,11 @@ export function PanelLanguagePanel({
       statusBadge={gate === null ? undefined : <LanguageStateBadge state={gate.state} />}
       actions={
         <>
+          {previewReady && !published ? (
+            <Button variant="secondary" disabled={pending} onClick={() => void preview()}>
+              {p('preview')}
+            </Button>
+          ) : null}
           {published || !canManage ? null : (
             <Button
               softDisabled={!canPublish}
@@ -183,6 +213,9 @@ export function PanelLanguagePanel({
                 {p('no-preview', { panel, name })}
               </Banner>
             )}
+            {previewReady && !published ? (
+              <p className="text-fg-secondary">{p('preview-help', { panel, name })}</p>
+            ) : null}
             {gate === null ? null : (
               <p className="text-fg-secondary">
                 {t('page.checks-left', { count: gate.checksLeft })}

@@ -12,6 +12,86 @@ export type ServerGet<T> =
   | { readonly kind: 'not-found'; readonly code?: string }
   | { readonly kind: 'unavailable' };
 
+interface ServerCall {
+  /** A public route: the visitor's session cookie stays here. */
+  readonly anonymous?: boolean;
+  readonly timeoutMs?: number;
+  /** More headers of our own, such as `if-none-match`; never one the browser sent. */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** A POST with a JSON body (null: no body), as the panel's own page would send it. */
+  readonly post?: Readonly<Record<string, string>> | null;
+}
+
+/** The API's answer as it is, or null when the host is unknown. Throws what `fetch` throws. */
+async function callFromServer(path: string, call: ServerCall): Promise<Response | null> {
+  const config = panelConfig();
+  const incoming = await headers();
+  const host = panelHostFor(config, incoming.get('host'));
+  if (host === undefined) return null;
+  const request = new Request(`${host.origin}/`, {
+    headers: {
+      // An anonymous read (a public route) never carries the visitor's session cookie.
+      cookie: call.anonymous === true ? '' : (incoming.get('cookie') ?? ''),
+      accept: 'application/json',
+      // Set by server.mjs on every request; the signer reads only this name (ADR-0037).
+      ...(incoming.has(INTERNAL_ADDRESS_HEADER)
+        ? { [INTERNAL_ADDRESS_HEADER]: incoming.get(INTERNAL_ADDRESS_HEADER) ?? '' }
+        : {}),
+    },
+  });
+  const outgoing = upstreamHeaders(request, host, config);
+  for (const [name, value] of Object.entries(call.headers ?? {})) outgoing.set(name, value);
+  if (call.post !== undefined) {
+    // The API refuses an unsafe method of a panel route without both headers a browser of the
+    // panel's own host would send.
+    outgoing.set('origin', host.origin);
+    outgoing.set('sec-fetch-site', 'same-origin');
+    if (call.post !== null) outgoing.set('content-type', 'application/json');
+  }
+  return fetch(`${config.apiBaseUrl}/${path}`, {
+    headers: outgoing,
+    cache: 'no-store',
+    redirect: 'manual',
+    ...(call.post === undefined
+      ? {}
+      : { method: 'POST', ...(call.post === null ? {} : { body: JSON.stringify(call.post) }) }),
+    ...(call.timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(call.timeoutMs) }),
+  });
+}
+
+function logFailure(error: unknown, path: string): void {
+  if (error instanceof MissingClientAddressError) {
+    console.log(JSON.stringify({ msg: 'panel.server-get.client-address-missing' }));
+  }
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
+    console.log(JSON.stringify({ msg: 'panel.server-get.timeout', path: path.split('?')[0] }));
+  }
+}
+
+/** Status, ETag and the body of a 200, for a caller that reads them itself; null: no answer. */
+export async function serverCall(
+  path: string,
+  call: ServerCall & { readonly timeoutMs: number },
+): Promise<{
+  readonly status: number;
+  readonly etag: string | null;
+  readonly body: unknown;
+} | null> {
+  try {
+    const response = await callFromServer(path, call);
+    if (response === null) return null;
+    const { status } = response;
+    if (status === 200) {
+      return { status, etag: response.headers.get('etag'), body: await response.json() };
+    }
+    await response.body?.cancel();
+    return { status, etag: null, body: null };
+  } catch (error) {
+    logFailure(error, path);
+    return null;
+  }
+}
+
 /**
  * A GET from a server component to the API, with the same mapping and header code as the relay
  * (ADR-0034 decision 4): the browser's cookie, the Market of the host and the signed client
@@ -25,30 +105,9 @@ export async function serverGet<T>(
     readonly timeoutMs?: number;
   } = {},
 ): Promise<ServerGet<T>> {
-  const config = panelConfig();
-  const incoming = await headers();
-  const host = panelHostFor(config, incoming.get('host'));
-  if (host === undefined) return { kind: 'unavailable' };
-  const request = new Request(`${host.origin}/`, {
-    headers: {
-      // An anonymous read (a public route) never carries the visitor's session cookie.
-      cookie: options.anonymous === true ? '' : (incoming.get('cookie') ?? ''),
-      accept: 'application/json',
-      // Set by server.mjs on every request; the signer reads only this name (ADR-0037).
-      ...(incoming.has(INTERNAL_ADDRESS_HEADER)
-        ? { [INTERNAL_ADDRESS_HEADER]: incoming.get(INTERNAL_ADDRESS_HEADER) ?? '' }
-        : {}),
-    },
-  });
   try {
-    const response = await fetch(`${config.apiBaseUrl}/${path}`, {
-      headers: upstreamHeaders(request, host, config),
-      cache: 'no-store',
-      redirect: 'manual',
-      ...(options.timeoutMs === undefined
-        ? {}
-        : { signal: AbortSignal.timeout(options.timeoutMs) }),
-    });
+    const response = await callFromServer(path, options);
+    if (response === null) return { kind: 'unavailable' };
     if (response.status === 401) return { kind: 'signed-out' };
     if (response.status === 403) return { kind: 'forbidden' };
     if (response.status === 404) {
@@ -64,12 +123,7 @@ export async function serverGet<T>(
     if (!response.ok) return { kind: 'unavailable' };
     return { kind: 'ok', body: (await response.json()) as T };
   } catch (error) {
-    if (error instanceof MissingClientAddressError) {
-      console.log(JSON.stringify({ msg: 'panel.server-get.client-address-missing' }));
-    }
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      console.log(JSON.stringify({ msg: 'panel.server-get.timeout', path: path.split('?')[0] }));
-    }
+    logFailure(error, path);
     return { kind: 'unavailable' };
   }
 }

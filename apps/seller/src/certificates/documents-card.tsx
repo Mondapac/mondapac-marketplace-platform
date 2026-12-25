@@ -12,6 +12,7 @@ import {
   type CertificateDocumentLimits,
   type CertificateDocumentUploaded,
 } from './types.ts';
+import { numberFormat } from '@mondapac/ui/format';
 
 // The Documents card of the certificate form (seller certificates design section 7, CS3). A file
 // goes to the server the moment it is chosen; each row has its own state: uploading (a bar and a
@@ -534,9 +535,7 @@ function DocumentRow({
     row.pageCount === null ? null : t('certification.upload.pages', { count: row.pageCount }),
     row.byteSize > 0 ? sizeText(row.byteSize, locale) : null,
   ].filter((part): part is string => part !== null);
-  const percentText = new Intl.NumberFormat(locale, { style: 'percent' }).format(
-    Math.min(1, row.progress),
-  );
+  const percentText = numberFormat(locale, { style: 'percent' }).format(Math.min(1, row.progress));
 
   return (
     <li className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-3">
