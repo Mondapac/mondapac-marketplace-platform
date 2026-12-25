@@ -5,7 +5,7 @@
   "desc": "A preview and a test mail of each automatic email from the admin page, as campaign emails have.",
   "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
   "date": "2026-12-25",
-  "trig": "with the Settings > Emails page",
+  "trig": "before the automatic emails go live",
   "prio": "پایین",
   "status": "موکول"
 }

@@ -282,6 +282,13 @@ export async function sendAutomaticMail(
   }
 
   let outcome: MarketingMailOutcome;
+  let handedOver = false;
+  const transport: AutomaticMailDependencies['transport'] = {
+    send: (mail) => {
+      handedOver = true;
+      return deps.transport.send(mail);
+    },
+  };
   try {
     const translated = await buyerTexts(deps, context, accountId);
     const mail = renderAutomaticMail(
@@ -290,7 +297,7 @@ export async function sendAutomaticMail(
       moment.values,
       translated,
     );
-    outcome = await sendMarketingMail(deps, context, {
+    outcome = await sendMarketingMail({ ...deps, transport }, context, {
       accountId,
       kind: 'offers',
       topic: 'offers',
@@ -299,7 +306,11 @@ export async function sendAutomaticMail(
       text: mail.text,
     });
   } catch (error) {
-    if (!(error instanceof MailSendError)) throw error;
+    if (!(error instanceof MailSendError)) {
+      // A failed read before the mail reached the provider: it surely did not leave.
+      if (!handedOver) await write(null);
+      throw error;
+    }
     switch (error.code) {
       case 'mail.transport-refused':
         await write('failed');
