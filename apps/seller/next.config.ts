@@ -18,6 +18,10 @@ export const settingsRedirects = [
   // redirect to /settings/payout-account, so both lead here.
   { source: '/payout-account', destination: PAYOUT_ACCOUNT_PATH },
   { source: '/settings/payout-account', destination: PAYOUT_ACCOUNT_PATH },
+  // Both left Settings for the Marketing menu group (seller panel upgrade PR 0.5, 24 Dec 2026).
+  // Same as INVITE_CUSTOMERS_HREF and EXCLUSIVE_PERKS_HREF in src/customers/types.ts.
+  { source: '/settings/invite-customers', destination: '/invite-customers' },
+  { source: '/settings/exclusive-perks', destination: '/exclusive-perks' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {

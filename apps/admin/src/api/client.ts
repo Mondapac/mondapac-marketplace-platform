@@ -20,7 +20,14 @@ export interface ApiFailure {
     /** `system-requests.already-pending`: the number of the proposal that waits (SR-n). */
     readonly pendingNumber?: number;
     /** `revision.not-ready`: what the draft still lacks. */
-    readonly issues?: readonly { readonly path: string; readonly code: string }[];
+    readonly issues?: readonly {
+      readonly path: string;
+      readonly code: string;
+      /** `type.revision-invalid`: the position in the list that was sent, from 0, and the language. */
+      readonly requirement?: number;
+      readonly check?: number;
+      readonly locale?: string;
+    }[];
     /** `batch.too-large`: the cap of one request and how many products the request named. */
     readonly max?: number;
     /** `brand.alias-taken`: the name or spelling another brand has. */

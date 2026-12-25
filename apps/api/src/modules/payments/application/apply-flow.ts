@@ -228,6 +228,7 @@ async function applyCardPaymentEvent(
   deps: PaymentsDependencies,
   context: CallContext,
   event: PendingEvent,
+  attempt: number,
 ): Promise<Applied> {
   const read = await deps.reader.readPaymentIntent(event.objectId);
   if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';
@@ -263,6 +264,8 @@ async function applyCardPaymentEvent(
           amount: money(amount, intent.currency.toUpperCase()),
           // Read from Stripe now: ordering voids a hold that is not an accepted card.
           card: { methodType: intent.paymentMethodType ?? '', brand: intent.cardBrand },
+          captured: intent.status === 'succeeded',
+          attempt,
         }),
       );
     }
@@ -290,6 +293,7 @@ async function applyOne(
   deps: PaymentsDependencies,
   context: CallContext,
   event: PendingEvent,
+  attempt: number,
 ): Promise<Applied> {
   if (isAccountEventType(event.type)) {
     return applyAccountEvent(deps, context, event);
@@ -301,7 +305,7 @@ async function applyOne(
     return applyTransferEvent(deps, context, event);
   }
   if (isCardPaymentEventType(event.type)) {
-    return applyCardPaymentEvent(deps, context, event);
+    return applyCardPaymentEvent(deps, context, event, attempt);
   }
   logger.warn({
     msg: `${JOB}.retired-type`,
@@ -415,7 +419,7 @@ export async function applyStripeEvents(
     if (!claimed) continue;
     let result: Applied;
     try {
-      result = await applyOne(deps, context, event);
+      result = await applyOne(deps, context, event, attempts);
     } catch (error) {
       threw += 1;
       logThrown(context, event, attempts, 'apply', error);

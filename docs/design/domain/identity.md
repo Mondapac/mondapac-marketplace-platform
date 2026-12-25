@@ -415,6 +415,39 @@ carry `marketId` (R9), so rows cannot come from a migration (I9): a `system` use
 hosted Market at deploy and at worker start, creates missing roles and applies a newer seed to
 default roles only, with an audit row per change. System roles: slice 5 (audit rows from 6b); default roles and the seed-version upgrade of system roles: 8a-1.
 
+**Additions: a key a default seller role gains later (seller panel upgrade 0.3; Hassan R15).** The
+rows of the default seller roles are shared by every store of the Market, so a key put in a role's
+`permissionKeys` would reach every current member at once. From 25 December 2026 such a key is an
+*addition* instead: `{key, revision}` in the seed file and in `identity.role_access_additions`.
+- A store has a **team access revision**: its highest row in `identity.seller_team_access`, 0 without
+  one. `RoleGrantReader` adds to a member's keys the additions of its default role up to the revision
+  of the store of its active membership, so the gate, the lists and the dashboard agree. Custom and
+  system roles have no additions.
+- A **new store** (self-registered or invited) starts at the newest revision of the seed. An
+  **existing store** has no row: its members keep their keys until its Seller Owner confirms.
+- `GET identity/seller/team-access-update` lists, per role, every key that waits and how many members
+  hold the role; `POST` with the `revision` read confirms it once. Rule: `identity.seller-role.edit`
+  (protected) and the Seller Owner role itself, with the step-up action `identity.team.change-role`.
+  A list that grew since answers `team-access.changed` (409) and writes nothing; a second
+  confirmation writes nothing. Audit: `identity.role.additions-seeded` (the seed) and
+  `identity.team-access.confirmed` (the owner).
+- A build that does not declare a waiting key offers nothing, and an older API node reads only
+  `role_permissions`: during a rolling deploy or a rollback members hold less, never more.
+- **A released revision is closed.** The next addition (1.1: the hours keys) takes revision 2: add the
+  entries to `additions`, raise the roles' `seedVersion`, append the snapshot entries and pins, and
+  add the revision to `TEAM_ACCESS_RELEASES` in `role-seed.contract.spec.ts`. The panel needs the
+  words of each new key (`identity.team.access-update.ability`), which a test checks.
+
+| Seller role | Revision 1 adds |
+|---|---|
+| Store Manager | `ordering.seller-order.view`, `.mark-ready`, `.confirm-pickup`, `.mark-delivered`, `.note`; `inventory.stock.view`, `.edit`; `pricing.price.view`, `.edit`; `promotions.own-promotion.manage`; `reviews.seller.view`, `.reply`, `.report`; `customers.seller-customers.view`; `sellers.store-profile.view`, `.edit` |
+| Catalogue and Stock | `inventory.stock.view`, `.edit`; `pricing.price.view`, `.edit` |
+| Customer Service | `ordering.seller-order.view`, `.note`; `customers.seller-customers.view`; `reviews.seller.view`, `.reply`, `.report` |
+| Bookkeeper | `reporting.seller-report.export` |
+
+Never by default: `pricing.cost.view`, `customers.seller-customers.export`, and every protected key,
+`ordering.seller-order.mark-unavailable` (declining an order refunds the buyer, R14) among them.
+
 ## 6. Sessions and credentials
 
 Every number in this section is Hassan's (G2 review, 14.2) and lives in a per-population policy

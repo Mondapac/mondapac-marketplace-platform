@@ -92,7 +92,7 @@ export class PrismaCommissionPayoutsWorkQueueCountReader implements CommissionPa
   async sellerDisputesNeedingReply(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    now: Temporal.Instant,
+    passedBefore: Temporal.Instant,
   ): Promise<WorkQueueCount> {
     const tx = this.prisma.tx(market);
     const holds = await tx.commissionPayoutsPayoutHold.findMany({
@@ -113,7 +113,7 @@ export class PrismaCommissionPayoutsWorkQueueCountReader implements CommissionPa
         _min: { evidenceDueBy: true },
       }),
       tx.commissionPayoutsDisputeCase.count({
-        where: { ...where, evidenceDueBy: { lt: toDate(now) } },
+        where: { ...where, evidenceDueBy: { lt: toDate(passedBefore) } },
       }),
     ]);
     const count = all._count._all;

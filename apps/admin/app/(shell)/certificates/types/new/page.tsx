@@ -1,9 +1,10 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
+import { readActivities } from '../../../../../src/certificates/type-registry/read-activities.ts';
 import { TypeNewForm } from '../../../../../src/certificates/type-registry/type-new-form.tsx';
 import {
   API_NEW_OPTIONS,
@@ -51,10 +52,15 @@ export default async function TypeNewPage() {
         retryLabel={t('load.retry')}
       />,
     );
+  const activities = await readActivities(keys, await getLocale());
   return shell(
     <>
       <h2 className="mb-1 text-xl font-semibold">{t('certificates.types.fields.title')}</h2>
-      <TypeNewForm options={options.body} csrfToken={gate.session.csrfToken} />
+      <TypeNewForm
+        options={options.body}
+        activities={activities}
+        csrfToken={gate.session.csrfToken}
+      />
     </>,
   );
 }

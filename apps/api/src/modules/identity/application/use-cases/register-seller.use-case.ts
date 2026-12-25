@@ -13,6 +13,9 @@ import { checkNewPassword, type PasswordRejected } from '../../domain/password-p
 import { RoleAssignment } from '../../domain/role';
 import { SellerAccess } from '../../domain/seller-access';
 import { SellerMembership } from '../../domain/seller-membership';
+import type { RoleSeed } from '../ports/role-seed';
+import type { TeamAccessRepository } from '../ports/team-access.repository';
+import { foundTeamAccess } from '../sellers/team-access';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -50,6 +53,8 @@ export interface RegisterSellerDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly sellerAccess: SellerAccessRepository;
+  readonly teamAccess: Pick<TeamAccessRepository, 'add'>;
+  readonly seed: RoleSeed;
   readonly memberships: SellerMembershipRepository;
   readonly roles: RoleRepository;
   readonly assignments: RoleAssignmentRepository;
@@ -232,6 +237,7 @@ export class RegisterSeller extends UseCase<
             now,
           });
           await this.deps.sellerAccess.add(market, access);
+          await foundTeamAccess(this.deps, market, access.state.sellerId, now);
           const added = await accounts.add(market, account);
           if (!added.ok) {
             // An error result rolls the unit back, the seller access and its key with it.

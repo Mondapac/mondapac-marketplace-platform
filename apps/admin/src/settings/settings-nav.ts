@@ -623,5 +623,11 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     labelKey: 'palette.setting.promotions-switch',
     keywordsKey: 'palette.setting.promotions-switch-words',
   },
+  {
+    id: 'type-approval-rule',
+    pageId: 'review-policy',
+    labelKey: 'palette.setting.type-approval-rule',
+    keywordsKey: 'palette.setting.type-approval-rule-words',
+  },
   { id: 'two-step', pageId: 'account-security', labelKey: 'palette.setting.two-step' },
 ];

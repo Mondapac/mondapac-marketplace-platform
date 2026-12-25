@@ -3,8 +3,10 @@ import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel'
 import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
 import {
   AUTHORISATION_CHECK,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type AuthorisationCheck,
+  type StepUpProofConsumer,
   type UseCaseGate,
 } from '../../../platform/authz';
 import { CLOCK } from '../../../platform/clock/clock.module';
@@ -23,6 +25,10 @@ import {
   SELLER_OWNER_CONTACT,
   type SellerOwnerContact,
 } from '../application/ports/decision-mail.ports';
+import {
+  CATALOG_REFERENCES,
+  type CatalogReferences,
+} from '../application/ports/catalog-references';
 import { REGISTRY_CIPHER, type RegistryCipher } from '../application/ports/registry-cipher';
 import {
   CERTIFICATION_TYPE_SEED,
@@ -57,6 +63,8 @@ import {
   SendDerecognitionMail,
   type DerecognitionMailDependencies,
 } from '../application/use-cases/send-derecognition-mail.use-case';
+import { TypeApprovalRuleChange } from '../application/use-cases/type-approval-rule-change.use-case';
+import { TypeApprovalRuleRead } from '../application/use-cases/type-approval-rule-read.use-case';
 import { TypeApproveCreation } from '../application/use-cases/type-approve-creation.use-case';
 import { TypeApproveReactivation } from '../application/use-cases/type-approve-reactivation.use-case';
 import { TypeApproveRelaxation } from '../application/use-cases/type-approve-relaxation.use-case';
@@ -91,6 +99,8 @@ export const registryUseCases = [
   TypeProposalWithdraw,
   TypeApproveCreation,
   TypeNewOptions,
+  TypeApprovalRuleRead,
+  TypeApprovalRuleChange,
   IssuersList,
   IssuerRead,
   IssuerExpertReferenceRead,
@@ -146,27 +156,32 @@ export const registryProviders: readonly Provider[] = [
       UNIT_OF_WORK,
       CERTIFICATION_REGISTRY_REPOSITORY,
       REGISTRY_CIPHER,
+      STEP_UP_CONSUMER,
       AUDIT_WRITER,
       OUTBOX_WRITER,
       CLOCK,
       ID_GENERATOR,
       MARKET_LOCALES,
       SYSTEM_REQUEST_RECORDER,
+      CATALOG_REFERENCES,
     ],
     useFactory: (
       unitOfWork: UnitOfWork,
       registry: CertificationRegistryRepository,
       cipher: RegistryCipher,
+      stepUp: StepUpProofConsumer,
       audit: AuditWriter,
       outbox: OutboxWriter,
       clock: Clock,
       ids: IdGenerator,
       locales: MarketLocales,
       review: SystemRequestRecorder,
+      catalog: CatalogReferences,
     ): RegistryDependencies => ({
       unitOfWork,
       registry,
       cipher,
+      stepUp,
       audit,
       outbox,
       clock,
@@ -175,6 +190,7 @@ export const registryProviders: readonly Provider[] = [
       supportedLocales: (market: MarketContext) => locales.published(market),
       writableLocales: (market: MarketContext) => locales.writable(market),
       badgeArtworkKeys: loadBadgeArtworkKeys(),
+      catalog,
     }),
   },
   {

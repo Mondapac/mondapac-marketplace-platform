@@ -2,7 +2,15 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_OWN_CERTIFICATE_VIEW } from '../../contracts/permissions';
+import {
+  answersThatFit,
+  answerValuesOf,
+  requirementChanges,
+  type AnswerValue,
+  type RequirementChange,
+} from '../../domain/requirement-answer';
 import { isDraftEditable } from '../../domain/seller-certificate';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import {
   detailExtrasOf,
   factsOf,
@@ -16,22 +24,46 @@ import {
   ownerOf,
   parseCertificateId,
   storeFailure,
-  expiringWithinDaysOf,
   summaryOf,
   type DocumentView,
   type OwnCertificateDependencies,
   type ValidationFailure,
 } from '../own/own-certificate.shared';
+import { openAnswers } from '../own/requirement-answers';
 import type { DraftView } from './own-certificate-save-draft.use-case';
 
 export interface OwnCertificateReadInput {
   readonly certificateId: unknown;
 }
 
+/**
+ * What the type asks besides the certificate, and the seller's answers (build brief 1.3). The
+ * draft keeps the revision the seller has seen; `changed` is true while the published one is
+ * another, and then a submit is refused until the seller saves the draft with the published one
+ * (R8). A pending submission keeps its own revision, whatever this says.
+ */
+export interface CertificateRequirementsView {
+  readonly publishedRevisionId: string;
+  /** Null for a draft older than the requirements. */
+  readonly seenRevisionId: string | null;
+  readonly changed: boolean;
+  /** What is new since the seen revision; empty when only the type's other texts changed. */
+  readonly changes: readonly RequirementChange[];
+  /** The published revision's requirements, in the order shown. */
+  readonly items: readonly TypeRequirement[];
+  /**
+   * The stored answers by requirement key that still answer `items`: one to a removed requirement,
+   * of another kind or for a choice no longer offered is left out. A file requirement is answered
+   * by the `documents` with its `requirementKey`.
+   */
+  readonly answers: Readonly<Record<string, AnswerValue>>;
+}
+
 export interface OwnCertificateReadOutput extends CertificateDetailExtras {
   readonly certificate: SellerCertificateListItem;
   readonly draft: DraftView;
   readonly documents: readonly DocumentView[];
+  readonly requirements: CertificateRequirementsView;
 }
 
 export type OwnCertificateReadFailure =
@@ -44,7 +76,8 @@ export type OwnCertificateReadFailure =
 /**
  * `own-certificate.read` (certification design 7.2, 3.3): one of the seller's own certificates
  * with its draft (the number and the note decrypted under the seller's key) and the files on the
- * draft, and what the status page needs (seller pages design 13): the latest decision with the
+ * draft, what the type asks with the seller's answers and what is new in it since the draft was
+ * last saved, and what the status page needs (seller pages design 13): the latest decision with the
  * Market's reason label, next step and the reviewer's text to the seller, a short history (no
  * admin, no note) and the approved values beside a renewal. Rule: key
  * `certification.own-certificate.view`; another seller's certificate and an
@@ -95,8 +128,16 @@ export class OwnCertificateRead extends UseCase<
         async () => {
           const stored = await deps.certificates.findOwn(market, owner.sellerId, certificateId);
           if (stored === null) return ok(null);
+          const type = await deps.types.typeById(market, stored.typeId);
+          const seenId = stored.draft.typeRevisionId;
           return ok({
             stored,
+            type,
+            seen:
+              seenId === null || seenId === type?.revisionId
+                ? null
+                : await deps.types.requirementsOfRevision(market, stored.typeId, seenId),
+            answers: await deps.certificates.listAnswers(market, certificateId),
             documents: await deps.certificates.listDocuments(market, certificateId),
             facts: await deps.certificates.viewFacts(market, owner.sellerId, [stored], {
               detail: true,
@@ -110,7 +151,8 @@ export class OwnCertificateRead extends UseCase<
       );
     if (!read.ok) return read;
     if (read.value === null) return err({ code: 'certificate.not-found' });
-    const { stored, documents } = read.value;
+    const { stored, documents, type } = read.value;
+    if (type === null) return err({ code: 'access.unavailable' });
     const facts = factsOf(read.value.facts, stored.id);
 
     const number =
@@ -133,13 +175,25 @@ export class OwnCertificateRead extends UseCase<
             stored.draft.selfDeclarationNoteCiphertext,
           );
     if (!note.ok) return err({ code: 'access.denied' });
+    const answers = await openAnswers(
+      deps.cipher,
+      market,
+      owner.sellerId,
+      'draft-answer-text',
+      read.value.answers,
+    );
+    if (!answers.ok) return err({ code: 'access.denied' });
+    const seenRevisionId = stored.draft.typeRevisionId;
+    // A draft that has seen no revision has seen no requirement: all of them are new to it.
+    const changed =
+      seenRevisionId === null ? type.requirements.length > 0 : seenRevisionId !== type.revisionId;
 
     const now = deps.clock.now();
     const summary = summaryOf(
       stored,
       isDraftEditable(stored.status, stored.pendingSubmissionId),
       now,
-      expiringWithinDaysOf(expiry),
+      expiry,
     );
     // Decrypted outside any unit, as the draft's fields are.
     const extras = await detailExtrasOf(
@@ -162,6 +216,14 @@ export class OwnCertificateRead extends UseCase<
         selfDeclarationNote: note.value,
       },
       documents: documents.map(documentViewOf),
+      requirements: {
+        publishedRevisionId: type.revisionId,
+        seenRevisionId,
+        changed,
+        changes: changed ? requirementChanges(read.value.seen ?? [], type.requirements) : [],
+        items: type.requirements,
+        answers: answerValuesOf(answersThatFit(answers.value, type.requirements)),
+      },
       ...extras.value,
     });
   }

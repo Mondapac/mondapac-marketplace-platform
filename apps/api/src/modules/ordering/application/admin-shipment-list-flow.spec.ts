@@ -153,6 +153,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     acceptedAt: T0,
     acceptBy: null,
     readyAt: null,
+    collectDeadlineAt: null,
     cancelledAt: null,
     cancelKind: null,
     rejectReason: null,
@@ -557,6 +558,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     const cancelled = record({
       deliveryMethod: 'pickup',
       readyAt: T0,
+      collectDeadlineAt: null,
       cancelledAt: T0.add({ hours: 25 }),
       cancelKind: 'uncollected',
     });

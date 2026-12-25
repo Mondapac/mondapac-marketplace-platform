@@ -8,6 +8,7 @@ import type {
   MethodOption,
   MethodPrice,
   MethodReason,
+  OpenTime,
   Money,
   PickupCode,
   SavedAddress,
@@ -681,6 +682,22 @@ function optionOf(json: unknown): MethodOption | undefined {
   return { method, available: json.available, reason, price };
 }
 
+/** The open times of an answer; an API before PR 1.2 of the store hours sends none: no limit. */
+function openTimesOf(json: unknown): readonly OpenTime[] | null | undefined {
+  if (json === null || json === undefined) return null;
+  if (!Array.isArray(json)) return undefined;
+  const times: OpenTime[] = [];
+  for (const time of json as unknown[]) {
+    if (!isRecord(time)) return undefined;
+    const start = text(time.start);
+    const end = text(time.end);
+    if (start === undefined || Number.isNaN(Date.parse(start))) return undefined;
+    if (end === undefined || Number.isNaN(Date.parse(end))) return undefined;
+    times.push({ start, end });
+  }
+  return times;
+}
+
 function optionsOf(
   json: Record<string, unknown>,
 ): Record<string, SellerDeliveryOptions> | undefined {
@@ -698,6 +715,7 @@ function optionsOf(
     const minutes = seller.scheduledWindowMinutes;
     const pickup = seller.pickupPostcode;
     const earliest = seller.earliestWindowStart ?? null;
+    const openTimes = openTimesOf(seller.scheduledOpenTimes);
     if (
       id === undefined ||
       zone === undefined ||
@@ -713,6 +731,7 @@ function optionsOf(
         earliest === null ||
         (typeof earliest === 'string' && !Number.isNaN(Date.parse(earliest)))
       ) ||
+      openTimes === undefined ||
       !Array.isArray(seller.methods)
     )
       return undefined;
@@ -725,6 +744,7 @@ function optionsOf(
       scheduledWindowMinutes: minutes,
       pickupPostcode: pickup,
       earliestWindowStart: earliest,
+      scheduledOpenTimes: openTimes,
       methods,
     };
   }

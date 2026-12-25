@@ -204,6 +204,25 @@ export class FakeCatalogReferences implements CatalogReferences {
     return Promise.resolve(new Set(categoryIds.filter((id) => known.has(id))));
   }
 
+  /** Active business activities per Market. */
+  readonly activities = new Map<string, Set<string>>();
+
+  addActivity(market: MarketContext, activityId: Id<'BusinessActivity'>): void {
+    const set = this.activities.get(market.marketId) ?? new Set<string>();
+    set.add(activityId);
+    this.activities.set(market.marketId, set);
+  }
+
+  activeBusinessActivities(
+    market: MarketContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<ReadonlySet<Id<'BusinessActivity'>>> {
+    this.calls.push([...activityIds]);
+    if (this.fail) return Promise.reject(new Error('catalog unavailable'));
+    const known = this.activities.get(market.marketId) ?? new Set<string>();
+    return Promise.resolve(new Set(activityIds.filter((id) => known.has(id))));
+  }
+
   /** Published products per Market: product id -> current published revision id. */
   readonly published = new Map<string, Map<string, string>>();
   /** Published variants per `${marketId}|${productId}|${revisionId}`. */

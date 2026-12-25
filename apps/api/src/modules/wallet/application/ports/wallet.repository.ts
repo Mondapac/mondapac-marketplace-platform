@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { Lot, LotSource, Take } from '../../domain/lots';
+import type { CapturedTake, GiveBack, Lot, LotSource, Take } from '../../domain/lots';
 
 export type InternalAccountKind =
   'promo_expense' | 'refund_clearing' | 'order_clearing' | 'holds' | 'breakage_income';
@@ -12,6 +12,7 @@ export type JournalKind =
   | 'release'
   | 'expire'
   | 'clawback'
+  | 'return'
   | 'reverse';
 
 export interface WalletAccountRecord {
@@ -36,7 +37,7 @@ export interface JournalRecord {
 export interface NewJournal {
   readonly id: Id<'WalletJournal'>;
   readonly kind: JournalKind;
-  /** The hold of a hold, capture or release journal; null otherwise. */
+  /** The hold of a hold, capture, release or return journal; null otherwise. */
   readonly holdId: Id<'WalletHold'> | null;
   /** The lot an `expire` or `clawback` journal takes credit from; null for every other kind. */
   readonly lotId: Id<'WalletLot'> | null;
@@ -212,6 +213,16 @@ export interface WalletRepository {
     holdId: Id<'WalletHold'>,
     status: 'captured' | 'released' | 'expired',
     now: Temporal.Instant,
+  ): Promise<void>;
+
+  /** What a captured hold took from each lot, with what earlier returns gave back of it. */
+  capturedTakes(market: MarketContext, holdId: Id<'WalletHold'>): Promise<readonly CapturedTake[]>;
+  /** Writes what a `return` journal gives back, lot by lot; before the lots are raised. */
+  addReturns(
+    market: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
   ): Promise<void>;
 
   history(

@@ -4,6 +4,7 @@ import {
   ADMIN_CREDIT_REJECT_REASONS,
   APPROVAL_REASONS,
 } from './admin-credit';
+import { RETURN_REASONS } from './return-reasons';
 import { WALLET_STATUS_REASONS, WALLET_STATUSES } from './wallet-status';
 
 // The audited action of wallet (the Market switch), registered at boot with
@@ -131,6 +132,26 @@ export const AdminCreditExpired = defineAuditAction({
   after: { status: auditField.enumOf(['expired'] as const), requestedBy: auditField.id() },
 });
 
+/** The audit target type of the credit an order spent; the target id is its hold's. */
+export const ORDER_CREDIT_TARGET = 'wallet.order-credit';
+
+/**
+ * The credit an order spent went back to the customer, wholly or in part (marketing 3.1a).
+ * `expired` is the part whose lots had expired: it did not come back.
+ */
+export const OrderCreditReturned = defineAuditAction({
+  action: 'wallet.order-credit.returned',
+  targetType: ORDER_CREDIT_TARGET,
+  actors: ['system'],
+  after: {
+    orderId: auditField.id(),
+    journalId: auditField.id(),
+    amount: auditField.money(),
+    expired: auditField.optional(auditField.money()),
+    reasonCode: auditField.enumOf(RETURN_REASONS),
+  },
+});
+
 export const WALLET_AUDIT_ACTIONS = [
   WalletStatusChanged,
   WalletStatusReverted,
@@ -139,4 +160,5 @@ export const WALLET_AUDIT_ACTIONS = [
   AdminCreditApproved,
   AdminCreditRejected,
   AdminCreditExpired,
+  OrderCreditReturned,
 ] as const;

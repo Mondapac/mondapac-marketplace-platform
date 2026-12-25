@@ -365,6 +365,25 @@ describe('reading the delivery options through the relay', () => {
     expect(seller.methods[2]).toMatchObject({ available: false, reason: 'past-cut-off' });
   });
 
+  it('reads the open times of a store, and no limit from an API that sends none', async () => {
+    const withTimes = (scheduledOpenTimes: unknown) => ({
+      sellers: [{ ...body.sellers[0]!, scheduledOpenTimes }],
+    });
+    const timesOf = async (answer: unknown) => {
+      answerWith(200, answer);
+      const result = await readDeliveryOptions('22222222-2222-4222-8222-222222222222');
+      return result.kind === 'ok' ? result.value['seller-1']!.scheduledOpenTimes : result.kind;
+    };
+    const times = [{ start: '2026-10-26T23:00:00Z', end: '2026-10-27T07:00:00Z' }];
+    expect(await timesOf(withTimes(times))).toEqual(times);
+    expect(await timesOf(withTimes([]))).toEqual([]);
+    expect(await timesOf(withTimes(null))).toBeNull();
+    expect(await timesOf(body)).toBeNull();
+    // Anything else fails the whole answer: a limit that cannot be read is not "no limit".
+    expect(await timesOf(withTimes([{ start: 'soon', end: times[0]!.end }]))).toBe('failed');
+    expect(await timesOf(withTimes('always'))).toBe('failed');
+  });
+
   it('refuses an answer of the wrong shape, and tells a signed-out session', async () => {
     const broken = structuredClone<typeof body>(body);
     (broken.sellers[0]!.methods[1]!.price as { total: unknown }).total = {

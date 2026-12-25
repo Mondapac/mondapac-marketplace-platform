@@ -23,14 +23,15 @@ import { FakeCarrierProgress, FakeLabels, testReference } from '../support/order
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { orderingShipmentsTestDatabaseUrl } from './test-database';
 
 // The admin Shipments list on PostgreSQL, as the application role, for both Market fixtures: only
 // paid orders' seller orders, the stages (to prepare, ready, shipped, delivered), the filters, the
 // exact references (seller order, order, tracking), the search by customer or store, the sorts
 // with their tie and the not-yet times last, the paging with its total, the row actions, and that
-// another Market's shipments never show. Other files write orders into the same database at the
-// same time, so every read here is scoped to this file's own sellers, and the per-stage counts are
-// only compared with a lower bound.
+// another Market's shipments never show. The file runs on its own copy of the run database
+// (global-setup.ts), because it compares the Needs action count of a whole Market before and after
+// a cancellation. Its tests share that copy, so every other read is scoped to a test's own sellers.
 
 const T0 = Temporal.Instant.from('2026-11-15T10:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -67,7 +68,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
   let admin: CallContext;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: orderingShipmentsTestDatabaseUrl() });
     orders = new PrismaOrderRepository(db.service);
     reader = new PrismaAdminShipmentListReader(db.service);
     admin = testCallContext(
@@ -169,6 +170,8 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
           acceptedAt: paid ? now : null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,

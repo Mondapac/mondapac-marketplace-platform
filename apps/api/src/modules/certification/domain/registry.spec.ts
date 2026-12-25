@@ -1,5 +1,6 @@
 import {
   accreditationNumberIn,
+  approvalMode,
   approveTypeCreation,
   changeReasonIn,
   closeProposal,
@@ -10,9 +11,11 @@ import {
   isLiveTypeStatus,
   newTypeCodeIn,
   MAX_CHANGE_REASON_LENGTH,
+  PROPOSAL_SUBJECTS,
   reactivateType,
   requestTypeReactivation,
-  type ProposalRecord,
+  selfApprovalSubject,
+  type ApprovableProposal,
 } from './registry';
 
 // The registry rules of certification slice 12 (design 3.5, 3.6, 3.7, 7.6; H1): issuer fields,
@@ -23,11 +26,15 @@ import {
 const A = '01990000-0000-7000-8000-00000000a001';
 const B = '01990000-0000-7000-8000-00000000a002';
 
-const pending = (overrides: Partial<ProposalRecord> = {}): ProposalRecord => ({
+const pending = (overrides: Partial<ApprovableProposal> = {}): ApprovableProposal => ({
   state: 'pending',
+  subject: 'type-reactivation',
   proposerAccountId: A,
   ...overrides,
 });
+/** The Market's rule "New certificate types need a second admin". */
+const ON = { secondAdminRequired: true };
+const OFF = { secondAdminRequired: false };
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? null : r.error!.code);
 
 describe('issuer fields', () => {
@@ -109,12 +116,15 @@ describe('type status (design 3.6; CERT-03)', () => {
   it('reactivates only through a proposal approved by a second admin (H1)', () => {
     expect(code(requestTypeReactivation('active'))).toBe('type.already-active');
     expect(requestTypeReactivation('inactive')).toEqual({ ok: true, value: true });
-    expect(code(reactivateType('active', pending(), B))).toBe('type.already-active');
-    expect(code(reactivateType('inactive', pending(), A))).toBe('review.second-admin-required');
-    expect(code(reactivateType('inactive', pending({ state: 'withdrawn' }), B))).toBe(
+    expect(code(reactivateType('active', pending(), B, ON))).toBe('type.already-active');
+    expect(code(reactivateType('inactive', pending(), A, ON))).toBe('review.second-admin-required');
+    expect(code(reactivateType('inactive', pending({ state: 'withdrawn' }), B, ON))).toBe(
       'review.proposal-closed',
     );
-    expect(reactivateType('inactive', pending(), B)).toEqual({ ok: true, value: 'active' });
+    expect(reactivateType('inactive', pending(), B, ON)).toEqual({
+      ok: true,
+      value: 'second-admin',
+    });
   });
 });
 
@@ -159,18 +169,71 @@ describe('a new type (FE-091)', () => {
   });
 
   it('is approved by a second admin only while proposed', () => {
-    expect(approveTypeCreation('proposed', pending(), B)).toEqual({ ok: true, value: 'active' });
-    expect(code(approveTypeCreation('proposed', pending(), A))).toBe(
+    expect(approveTypeCreation('proposed', pending(), B, ON)).toEqual({
+      ok: true,
+      value: 'second-admin',
+    });
+    expect(code(approveTypeCreation('proposed', pending(), A, ON))).toBe(
       'review.second-admin-required',
     );
-    expect(code(approveTypeCreation('active', pending(), B))).toBe('type.not-proposed');
+    expect(code(approveTypeCreation('active', pending(), B, ON))).toBe('type.not-proposed');
     for (const closed of ['rejected', 'withdrawn'] as const) {
-      expect(code(approveTypeCreation(closed, pending(), B))).toBe('type.proposal-closed');
+      expect(code(approveTypeCreation(closed, pending(), B, ON))).toBe('type.proposal-closed');
     }
   });
 
   it('counts only active and inactive types as live', () => {
     const all = ['proposed', 'active', 'inactive', 'rejected', 'withdrawn'];
     expect(all.filter(isLiveTypeStatus)).toEqual(['active', 'inactive']);
+  });
+});
+
+describe('one admin approves their own type (owner decision 24 Dec 2026)', () => {
+  it('only a new type or a type reactivation, and only while the rule is off', () => {
+    for (const subject of PROPOSAL_SUBJECTS) {
+      const own = pending({ subject });
+      expect(code(approvalMode(own, A, ON))).toBe('review.second-admin-required');
+      const off = approvalMode(own, A, OFF);
+      if (subject === 'type-creation' || subject === 'type-reactivation') {
+        expect(off).toEqual({ ok: true, value: 'single-admin' });
+      } else {
+        expect(code(off)).toBe('review.second-admin-required');
+      }
+      // Another admin is a second admin whatever the rule says.
+      expect(approvalMode(own, B, OFF)).toEqual({ ok: true, value: 'second-admin' });
+    }
+  });
+
+  it('keeps every other refusal while the rule is off', () => {
+    const own = pending({ subject: 'type-creation' });
+    expect(approveTypeCreation('proposed', own, A, OFF)).toEqual({
+      ok: true,
+      value: 'single-admin',
+    });
+    expect(code(approveTypeCreation('active', own, A, OFF))).toBe('type.not-proposed');
+    expect(code(approveTypeCreation('withdrawn', own, A, OFF))).toBe('type.proposal-closed');
+    expect(reactivateType('inactive', pending(), A, OFF)).toEqual({
+      ok: true,
+      value: 'single-admin',
+    });
+    expect(code(reactivateType('active', pending(), A, OFF))).toBe('type.already-active');
+    for (const state of ['approved', 'rejected', 'withdrawn', 'superseded'] as const) {
+      expect(code(approvalMode(pending({ state }), A, OFF))).toBe('review.proposal-closed');
+    }
+    // An actor without an id is nobody's proposer, and the proposer still cannot reject.
+    expect(code(approvalMode(pending({ proposerAccountId: '' }), '', OFF))).toBe(
+      'review.second-admin-required',
+    );
+    expect(code(closeProposal(own, 'reject', A))).toBe('review.proposer-cannot-reject');
+  });
+
+  it('names the type, the proposal and its version as what a code is given for', () => {
+    const subject = selfApprovalSubject({ id: B, subjectId: A, version: 1 });
+    expect(subject).toBe(`${A}:${B}:1`);
+    expect(subject).not.toBe(selfApprovalSubject({ id: B, subjectId: A, version: 2 }));
+    // The longest version still fits identity's rule for a subject.
+    expect(selfApprovalSubject({ id: B, subjectId: A, version: 2_147_483_646 })).toMatch(
+      /^[a-z0-9][a-z0-9._:-]{0,127}$/,
+    );
   });
 });

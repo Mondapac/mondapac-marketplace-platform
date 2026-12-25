@@ -58,6 +58,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -68,6 +69,7 @@ import {
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { orderingReportingReadsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // What reporting reads of ordering on PostgreSQL (dashboards upgrade phase 3), for both Market
@@ -99,7 +101,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   let audit: AuditWriter;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: orderingReportingReadsTestDatabaseUrl() });
     admin = testCallContext(
       market,
       testAuthenticatedActor(market, {
@@ -148,6 +150,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -227,6 +230,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -265,6 +270,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     if (!stored.ok) throw new Error('could not store the order');
     if (options.pay === false) return { orderId, sellerOrderId, lineId, accountId };
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },
