@@ -252,7 +252,7 @@ export function CommandPalette({
               >
                 <p
                   id={`${base}-heading-${section.id}`}
-                  className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-fg-muted"
+                  className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide rtl:tracking-normal text-fg-muted"
                 >
                   {section.heading}
                 </p>

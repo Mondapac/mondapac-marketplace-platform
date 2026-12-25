@@ -21,8 +21,11 @@ export interface CustomerPushDeviceRepository {
 
   add(market: MarketContext, device: CustomerPushDevice, endpointHash: Uint8Array): Promise<void>;
 
-  /** Writes the session, sealed subscription, device and `renewedAt` of a kept row. */
-  renew(market: MarketContext, device: CustomerPushDevice): Promise<void>;
+  /**
+   * Writes the session, sealed subscription, device and `renewedAt` of a kept row; false when it
+   * was deleted since it was read.
+   */
+  renew(market: MarketContext, device: CustomerPushDevice): Promise<boolean>;
 
   /** Deletes the account's own device; false when it has none with this id. */
   remove(
@@ -30,6 +33,19 @@ export interface CustomerPushDeviceRepository {
     accountId: Id<'Account'>,
     id: Id<'CustomerPushDevice'>,
   ): Promise<boolean>;
+
+  /** Those of these accounts with a device renewed at or after `since`. */
+  accountsWithDevices(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    since: Temporal.Instant,
+  ): Promise<ReadonlySet<Id<'Account'>>>;
+
+  /** Deletes these devices unless one was renewed since it was read; answers how many. */
+  removeSeen(
+    market: MarketContext,
+    seen: readonly Pick<CustomerPushDevice, 'id' | 'accountId' | 'renewedAt'>[],
+  ): Promise<number>;
 
   /** Deletes every device of the account; answers how many. */
   removeAll(market: MarketContext, accountId: Id<'Account'>): Promise<number>;

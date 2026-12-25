@@ -4,6 +4,10 @@ import { xlsxParser } from '../../../platform/xlsx-import/isolated-xlsx-parser';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
+  RAW_READ_PORT,
+  type RawReadPort,
+} from '../../../platform/persistence/raw-reads/raw-read-port';
+import {
   MARKET_DEFAULT_LANGUAGE,
   type MarketDefaultLanguage,
 } from '../application/ports/market-default-language';
@@ -71,9 +75,9 @@ export const languagesProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TRANSLATION_REPOSITORY,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): TranslationRepository =>
-      new PrismaTranslationRepository(prisma),
+    inject: [PrismaService, RAW_READ_PORT],
+    useFactory: (prisma: PrismaService, rawReads: RawReadPort): TranslationRepository =>
+      new PrismaTranslationRepository(prisma, rawReads),
   },
   {
     provide: TRANSLATION_MANIFEST_SOURCE,

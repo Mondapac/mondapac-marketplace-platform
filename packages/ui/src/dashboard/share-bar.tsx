@@ -100,10 +100,10 @@ export function ShareBar({
                   <th scope="col" className="px-3 py-2 text-start font-medium">
                     {labels.categoryColumn}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {labels.valueColumn}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {labels.shareColumn}
                   </th>
                 </tr>
@@ -134,11 +134,11 @@ export function ShareBar({
                         )}
                       </span>
                     </th>
-                    <td className="px-3 py-2 text-end text-fg tabular-nums">
-                      {formatValue(s.value)}
+                    <td className="px-3 py-2 text-end rtl:text-start text-fg tabular-nums">
+                      <bdi>{formatValue(s.value)}</bdi>
                     </td>
-                    <td className="px-3 py-2 text-end text-fg-secondary tabular-nums">
-                      {formatShare(s.share)}
+                    <td className="px-3 py-2 text-end rtl:text-start text-fg-secondary tabular-nums">
+                      <bdi>{formatShare(s.share)}</bdi>
                     </td>
                   </tr>
                 ))}
@@ -186,15 +186,15 @@ export function ShareBar({
                     </span>
                     <span
                       id={`${tableId}-v${i}`}
-                      className="min-w-20 text-end font-medium text-fg tabular-nums"
+                      className="min-w-20 text-end rtl:text-start font-medium text-fg tabular-nums"
                     >
-                      {formatValue(s.value)}
+                      <bdi>{formatValue(s.value)}</bdi>
                     </span>
                     <span
                       id={`${tableId}-s${i}`}
-                      className="w-14 text-end text-fg-muted tabular-nums"
+                      className="w-14 text-end rtl:text-start text-fg-muted tabular-nums"
                     >
-                      {formatShare(s.share)}
+                      <bdi>{formatShare(s.share)}</bdi>
                     </span>
                   </>
                 );

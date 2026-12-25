@@ -83,11 +83,11 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   week they answer exactly as ordering's own functions do (tested).
 - **Effect on orders.** Checkout reads the schedules behind the Market's switch, off by default (PR 1.2;
   `docs/modules/ordering/notes.md`). For it the contract also exports `deliverySpans`: the time a
-  scheduled window may lie in. On the Market's week that is everything except what the store's own
-  special days, closed days and pause cover. The deadlines after payment (PR 1.3) also use
-  `nextWorkingDayEnd`: when the first later local date on which the store opens ends.
-  `sellers.storeHours.pickupDaysAheadMax` of the Market file
-  is how many local days ahead a closed store may open and still take a pickup.
+  scheduled window may lie in, which is the open time, on the Market's week too (ADR-0069).
+  `isWeekKeptBetween` says whether no special day, closed days or pause of the store closes a time.
+  The deadlines after payment (PR 1.3) also use `nextWorkingDayEnd`: when the first later local date on
+  which the store opens ends. `sellers.storeHours.pickupDaysAheadMax` of the Market file is how many
+  local days ahead a closed store may open and still take a pickup.
 - **Limits** are admin settings of the Market (Settings › Orders › Order acceptance, PR 1.7), read by the port
   `StoreHoursLimitsPolicy` through `SettingsFacade.storeHoursLimits`; `sellers.storeHours` of the Market
   file is only their initial value. `daysAheadMax` stays in the Market file. Unreadable limits refuse

@@ -192,7 +192,9 @@ export function StatCard({
       </span>
       {error === undefined ? (
         <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-          <span className={`text-2xl font-semibold sm:text-3xl ${TONE[tone]}`}>{value}</span>
+          <span className={`text-2xl font-semibold sm:text-3xl ${TONE[tone]}`}>
+            <bdi>{value}</bdi>
+          </span>
           {sparkline === undefined ? null : <Sparkline values={sparkline} />}
         </span>
       ) : (
@@ -363,7 +365,7 @@ export function DistributionBar({
           focusable="false"
           viewBox="0 0 100 4"
           preserveAspectRatio="none"
-          className="h-3 w-full overflow-hidden rounded-full bg-muted"
+          className="h-3 w-full overflow-hidden rounded-full bg-muted rtl:-scale-x-100"
         >
           {parts.map((part) => {
             const width = (part.value / total) * 100;

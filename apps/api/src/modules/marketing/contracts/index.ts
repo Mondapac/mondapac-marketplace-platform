@@ -24,6 +24,15 @@ export {
   type CampaignMailSampleOutcome,
   type CampaignMailSender,
 } from './campaign-mail';
+export {
+  CAMPAIGN_PUSH_REGISTRY,
+  CampaignPushRegistry,
+  type CampaignPush,
+  type CampaignPushOutcome,
+  type CampaignPushReadiness,
+  type CampaignPushSampleOutcome,
+  type CampaignPushSender,
+} from './campaign-push';
 export { CampaignBudgetAlerted } from '../domain/events';
 export {
   MARKETING_ORDER_SOURCE_FACADE,

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { CouponView } from '../application/use-cases/grant-coupon.use-case';
+import type { CouponView } from '../application/use-cases/cancel-coupon.use-case';
 import type { CouponPage } from '../application/use-cases/list-customer-coupons.use-case';
 import type { MyCoupon, MyRewards } from '../application/use-cases/list-my-coupons.use-case';
 import type { SaveCodeAnswer } from '../application/use-cases/save-code.use-case';
@@ -40,6 +40,14 @@ export class GrantCouponRequest {
     description: "The coupon's own end, not after its promotion's.",
   })
   endsAt?: string;
+  @ApiProperty({
+    required: false,
+    maxLength: 500,
+    description:
+      'For the admins only, never shown to the customer. Needed when the gift is above a limit: ' +
+      'validation.failed with note required otherwise.',
+  })
+  note?: string;
   @ApiProperty({
     minLength: 8,
     maxLength: 100,
@@ -179,7 +187,7 @@ export const couponBody = ({ coupon, promotion, state }: CouponView): CouponBody
   source: coupon.source,
   sourceRef: coupon.sourceRef,
   state,
-  reward: rewardBody(withCouponAmount(promotion, coupon.amountMinor).reward),
+  reward: rewardBody(withCouponAmount(promotion, coupon).reward),
   currency: promotion.currency,
   maxUses: coupon.maxUses,
   uses: coupon.uses,

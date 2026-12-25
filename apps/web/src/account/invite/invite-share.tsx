@@ -3,15 +3,21 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../icons/icon.tsx';
+import type { FriendOffer } from '../../invite/friend-offer.ts';
 import { useInviteWords } from '../../invite/use-invite-words.ts';
 import { qrPng, ShareQr } from '../../seller/share-qr.tsx';
-import type { MyInvites } from './invite-api.ts';
 
 /**
  * The buyer's link, code and QR code. They share it themselves: the platform writes to nobody they
  * name, so it asks for no friend's address or number.
  */
-export function InviteShare({ invites: { code, friend } }: { readonly invites: MyInvites }) {
+export function InviteShare({
+  code,
+  friend,
+}: {
+  readonly code: string;
+  readonly friend: FriendOffer;
+}) {
   const t = useTranslations('account.invite');
   const shop = useTranslations('seller');
   const store = useTranslations('store')('title');

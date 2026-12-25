@@ -152,3 +152,28 @@ export interface PushMessage {
   readonly kind: PushKind;
   readonly waiting: number;
 }
+
+/**
+ * A marketing notification to a customer (marketing plan PR 5.5): the admin's own words and the
+ * campaign link a tap opens. Nothing about the customer, nor why they get it.
+ */
+export interface CampaignPushMessage {
+  /** The version of this shape. */
+  readonly v: 1;
+  readonly kind: 'campaign';
+  readonly title: string;
+  readonly body: string;
+  /** `/go/<slug>`: a path, so the service worker opens its own site only. */
+  readonly path: string;
+  /** The language of the texts, for their direction and the notification's own buttons. */
+  readonly language: string;
+}
+
+/** How a push service treats a notification it cannot hand over at once (RFC 8030). */
+export interface PushDelivery {
+  /** How long it is kept for a device that is off. */
+  readonly ttlSeconds: number;
+  /** At most 32 characters of base64url: a newer one replaces an undelivered older one. */
+  readonly topic: string;
+  readonly urgency: 'normal' | 'high';
+}

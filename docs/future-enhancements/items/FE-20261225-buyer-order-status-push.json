@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-buyer-order-status-push",
+  "area": "storefront",
+  "title": "Tell a buyer about their order on the phone",
+  "desc": "A buyer who turned notifications on gets offers and news only. Order steps (accepted, ready, shipped) come by email. They need a switch and words of their own, because they are not marketing.",
+  "src": "docs/modules/notifications/customer-push.md (marketing plan PR 5.5)",
+  "date": "2026-12-25",
+  "trig": "when buyers use phone notifications and ask for order news there",
+  "prio": "متوسط",
+  "status": "موکول"
+}

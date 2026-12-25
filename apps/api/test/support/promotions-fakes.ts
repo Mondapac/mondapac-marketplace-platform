@@ -19,6 +19,11 @@ import type {
   ApologyDecision,
   ApologyRepository,
 } from '../../src/modules/promotions/application/ports/apology.repository';
+import type {
+  GiftCouponRepository,
+  GiftDecision,
+} from '../../src/modules/promotions/application/ports/gift-coupon.repository';
+import type { GiftCouponRecord } from '../../src/modules/promotions/domain/gift-coupon';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type {
   CouponGrantFilter,
@@ -1241,6 +1246,77 @@ export class MemoryApologies implements ApologyRepository {
   }
 }
 
+/** The Market's policy with gift limits nobody reaches, for tests that are not about them. */
+export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    const giftLimits = {
+      perCustomerMonthlyMinor: 1_000_000_000_000n,
+      monthlyPerStaffMinor: 1_000_000_000_000n,
+    };
+    return own === null ? null : { ...own, giftLimits };
+  },
+});
+
+/** The gift coupons in memory; the locks are the database test's. */
+export class MemoryGiftCoupons implements GiftCouponRepository {
+  readonly rows = new Map<string, GiftCouponRecord>();
+  /** The coupons, to leave out one that was cancelled before its use. */
+  constructor(private readonly coupons: () => MemoryCoupons = () => new MemoryCoupons()) {}
+  private counted(match: (row: GiftCouponRecord) => boolean): Promise<bigint> {
+    const rows = [...this.rows.values()].filter((row) => {
+      const coupon = row.couponId === null ? undefined : this.coupons().rows.get(row.couponId);
+      const uses = coupon === undefined ? 0 : this.coupons().codes.rows.get(coupon.codeHash)!.uses;
+      const isGivenBack = coupon !== undefined && coupon.cancelledAt !== null && uses === 0;
+      return COUNTED_APOLOGY_STATUSES.includes(row.status) && !isGivenBack && match(row);
+    });
+    return Promise.resolve(rows.reduce((sum, row) => sum + row.valueMinor, 0n));
+  }
+  lockLimits() {
+    return Promise.resolve();
+  }
+  usedByCustomer(_market: MarketContext, accountId: Id<'Account'>, localMonth: string) {
+    return this.counted(
+      (row) => row.customerAccountId === accountId && row.localMonth === localMonth,
+    );
+  }
+  usedInMonth(_market: MarketContext, requestedBy: Id<'Account'>, localMonth: string) {
+    return this.counted((row) => row.requestedBy === requestedBy && row.localMonth === localMonth);
+  }
+  findByIssueKey(_market: MarketContext, issueKey: string) {
+    return Promise.resolve([...this.rows.values()].find((r) => r.issueKey === issueKey) ?? null);
+  }
+  async insert(market: MarketContext, gift: GiftCouponRecord) {
+    if ((await this.findByIssueKey(market, gift.issueKey)) !== null) return 'duplicate' as const;
+    this.rows.set(gift.id, gift);
+    return 'inserted' as const;
+  }
+  find(_market: MarketContext, id: Id<'GiftCoupon'>) {
+    return Promise.resolve(this.rows.get(id) ?? null);
+  }
+  findForUpdate(market: MarketContext, id: Id<'GiftCoupon'>) {
+    return this.find(market, id);
+  }
+  decide(_market: MarketContext, id: Id<'GiftCoupon'>, decision: GiftDecision) {
+    this.rows.set(id, { ...this.rows.get(id)!, ...decision });
+    return Promise.resolve();
+  }
+  listPending(_market: MarketContext, limit: number) {
+    const all = [...this.rows.values()]
+      .filter((row) => row.status === 'PENDING')
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    return Promise.resolve({ items: all.slice(0, limit), total: all.length });
+  }
+  forgetCustomer(_market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {
+    for (const row of this.rows.values()) {
+      if (row.customerAccountId !== accountId) continue;
+      const closed = row.status === 'PENDING' ? { status: 'CLOSED' as const, decidedAt: now } : {};
+      this.rows.set(row.id, { ...row, ...closed, note: null });
+    }
+    return Promise.resolve();
+  }
+}
+
 /** The orders an apology may be for; `known = false` is a read that failed or was refused. */
 export class FakeApologyOrders implements ApologyOrders {
   readonly orders = new Map<string, ApologyOrderFacts>();
@@ -2442,6 +2518,7 @@ export function phase3Fakes() {
     codeTries: new FakeCodeTries(),
     apologies: new MemoryApologies(() => coupons),
     apologyOrders: new FakeApologyOrders(),
+    gifts: new MemoryGiftCoupons(() => coupons),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),
