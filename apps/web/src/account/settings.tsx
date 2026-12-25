@@ -601,7 +601,10 @@ function EmailsCard() {
           <button
             type="button"
             className="btn ghost"
-            onClick={() =>
+            // Not `disabled`: the button keeps the focus after it turned everything off.
+            aria-disabled={!choices.marketing}
+            onClick={() => {
+              if (!choices.marketing) return;
               save(
                 {
                   marketing: false,
@@ -613,8 +616,8 @@ function EmailsCard() {
                   },
                 },
                 { marketing: false },
-              )
-            }
+              );
+            }}
           >
             {t('email-kinds.none')}
           </button>

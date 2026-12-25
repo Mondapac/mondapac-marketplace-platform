@@ -304,6 +304,11 @@ describe('the marketing email choice per kind', () => {
     expect(await within(main()).findByText('Saved')).toBeTruthy();
     expect(called('PUT', PATH)[0]?.body).toEqual({ marketing: false, source: 'account' });
     expect(await toggle('News')).toHaveProperty('checked', false);
+    // Nothing is left to turn off: the button says so and saves nothing.
+    const none = within(main()).getByRole('button', { name: 'Turn off all marketing emails' });
+    expect(none.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(none);
+    expect(called('PUT', PATH)).toHaveLength(1);
   });
 
   it('puts a switch back when the save fails', async () => {

@@ -116,6 +116,10 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 
 - A `legal` read that lists the accounts holding a kind, with its index; at most two marketing mails a
   week and none from 20:00 to 09:00 in the customer's zone.
+- While the switch is off, a customer who only ticked the sign-up box sees the one switch on, and its
+  text also names cart reminders and review invitations, which that consent does not cover. Nobody
+  gets a mail without consent, but the text says too much: switch the kinds on before the send, or
+  make the text exact (Hassan and Reza, review of PR 2341).
 - The open points under "Before the first real marketing send" above.
 - A sign-up for visitors without an account needs a confirmation mail:
   `FE-20261219-storefront-footer-newsletter`.
