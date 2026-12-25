@@ -1203,6 +1203,8 @@ shop or was brought. It is no discount, so no buyer paid less and `orders` does 
   which has the amount of each order.
 - The amounts show from five discounted orders, or, without any discounted order, from five orders with such
   a reward. One to four discounted orders keep the whole card closed.
+- When only one to four orders of the period before had a cost, its amount is left out and the change is
+  "n/a" (also on the dashboard's highlight).
 - The ledger read holds one row per rewarded seller order in memory. Past about 50,000 in a window it has to
   become one SQL sum.
 - The row is absent where the Market gives no rewards (the tax key) and the period has none.

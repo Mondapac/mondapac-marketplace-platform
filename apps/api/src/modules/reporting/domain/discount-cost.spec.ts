@@ -157,6 +157,23 @@ describe('discountCostOf', () => {
       });
     });
 
+    it('never tells the amount of one to four orders of the period before', () => {
+      const against = (previous: DiscountTotals, before = NO_REWARDS) => {
+        const out = discountCostOf(totals(0, {}), previous, 100_000n, {
+          current: rewards(6, 90_000n),
+          previous: before,
+        });
+        if (out.status !== 'available') throw new Error('expected an answer');
+        return [out.previousAmount, out.change.state];
+      };
+      const few = totals(4, { firstOrder: 20_000n });
+      expect(against(few)).toEqual([null, 'na']);
+      expect(against(few, rewards(9, 20_000n))).toEqual([null, 'na']);
+      expect(against(totals(0, {}), rewards(4, 20_000n))).toEqual([null, 'na']);
+      expect(against(totals(0, {}), rewards(5, 20_000n))).toEqual([20_000n, 'ok']);
+      expect(against(totals(5, { firstOrder: 20_000n }))).toEqual([20_000n, 'ok']);
+    });
+
     it('refuses sums that cannot be', () => {
       expect(() => cost(rewards(6, -1n))).toThrow(RangeError);
       expect(() => cost(rewards(6, 1n, true, 7))).toThrow(RangeError);

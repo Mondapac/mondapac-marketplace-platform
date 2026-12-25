@@ -135,7 +135,8 @@ export type DiscountCost =
       readonly gmvShareBp: number | null;
       /** amount against the period before; `na` below 100.00 of the currency before. */
       readonly change: Delta;
-      readonly previousAmount: bigint;
+      /** Null, and `change` is `na`: only one to four orders of the period before had a cost. */
+      readonly previousAmount: bigint | null;
       /**
        * Every kind, zeros included, in {@link COST_KINDS} order; `seller-referral` only where the
        * Market gives such rewards or the period has some.
@@ -225,7 +226,10 @@ export function discountCostOf(
   const now = checked(current);
   const before = checked(previous);
   const given = checkedRewards(rewards.current);
-  const previousAmount = before.kept.amount + checkedRewards(rewards.previous).amount;
+  const givenBefore = checkedRewards(rewards.previous);
+  const fewBefore =
+    heldBack(before.kept.orders) || (before.kept.orders === 0 && heldBack(givenBefore.orders));
+  const previousAmount = fewBefore ? null : before.kept.amount + givenBefore.amount;
   const { orders, sellerShare } = now.kept;
   const amount = now.kept.amount + given.amount;
   const platformShare = now.kept.platformShare + given.amount;
@@ -264,7 +268,7 @@ export function discountCostOf(
     sellerShare,
     platformShareBp: ratioBp(platformShare, amount),
     gmvShareBp: ratioBp(amount, gmv),
-    change: delta(amount, previousAmount, MIN_MONEY_BASE),
+    change: delta(amount, previousAmount ?? 0n, MIN_MONEY_BASE),
     previousAmount,
     byKind: rows.map((row, index) =>
       heldBack(row.uses)

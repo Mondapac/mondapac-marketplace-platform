@@ -815,7 +815,8 @@ export interface AnalyticsHighlights {
         readonly status: 'available';
         readonly orders: number;
         readonly amount: KpiMoney;
-        readonly previousAmount: KpiMoney;
+        /** Absent: too few orders in the period before to tell. */
+        readonly previousAmount?: KpiMoney;
         readonly change: KpiDelta;
       }
   > | null;

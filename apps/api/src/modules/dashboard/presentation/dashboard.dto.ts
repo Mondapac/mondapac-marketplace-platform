@@ -518,7 +518,13 @@ export class DiscountCostKpiBody {
     description: '`amount` against the period before.',
   })
   change?: DeltaBody;
-  @ApiProperty({ required: false, type: MoneyBody }) previousAmount?: MoneyBody;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    description:
+      'Left out, with `change` `na`, when 1 to 4 orders of the period before had a cost.',
+  })
+  previousAmount?: MoneyBody;
   @ApiProperty({
     required: false,
     type: [DiscountKindCostBody],
@@ -1607,7 +1613,9 @@ function discountCostSection(
       platformShareBp: cost.platformShareBp,
       gmvShareBp: cost.gmvShareBp,
       change: { ...cost.change },
-      previousAmount: money(cost.previousAmount, currency),
+      ...(cost.previousAmount === null
+        ? {}
+        : { previousAmount: money(cost.previousAmount, currency) }),
       byKind: cost.byKind.map((row) => ({
         kind: row.kind,
         uses: row.uses,
