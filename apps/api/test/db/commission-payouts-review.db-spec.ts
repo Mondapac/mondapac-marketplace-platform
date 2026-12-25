@@ -23,6 +23,7 @@ import { SetSellerPayoutTerms } from '../../src/modules/commission-payouts/appli
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
+import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
@@ -101,6 +102,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
       rates: new PrismaSellerRateRepository(prisma),
       ledger: new PrismaLedgerRepository(prisma),
+      rewards: new PrismaCommissionRewardRepository(prisma),
       policy: new ConfigCommissionPolicy(markets),
       termsOverrides,
       terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),

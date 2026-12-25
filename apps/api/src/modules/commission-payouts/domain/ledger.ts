@@ -79,6 +79,12 @@ export interface LedgerEntry {
   readonly standardRateBps?: number | null;
   readonly savedAmount?: bigint | null;
   /**
+   * `commission` and `refund-commission` only: the part of the commission a reward took off, so
+   * `amount` is what is really taken (a reversal: the part that went back to the reward). Absent
+   * means null.
+   */
+  readonly rewardAmount?: bigint | null;
+  /**
    * The refund (or dispute) a reversal comes from, or the promotions credit of a seller's
    * cashback; null for the three original kinds.
    */
