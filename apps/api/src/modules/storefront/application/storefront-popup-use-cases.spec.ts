@@ -483,9 +483,9 @@ describe.each([
     it('is never served, resumed or changed in kind while a part of its row is damaged', async () => {
       const popup = await plantedForm();
       const row = popups.versionRows.get(popup.live!.id)!;
-      const { holdoutPercent: _none, ...targeting } = signUp().targeting;
+      const targeting = { audience: 'guests', pages: [{ scope: 'home' }] };
       const everyone = { pages: [{ scope: 'home' }] };
-      const { pageNumber: _page, ...timing } = signUp().timing;
+      const timing = { trigger: 'page-number', delaySeconds: 5, restDays: 14 };
       const before = popups.popups.get(popup.id)!;
       const damaged = [
         { targeting },

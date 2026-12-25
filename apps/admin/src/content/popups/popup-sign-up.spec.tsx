@@ -115,9 +115,9 @@ describe('a sign-up form in the editor', () => {
   it('starts from its template, filled, and is saved without an end or an offer', async () => {
     show(<PopupNew gates={gates} csrfToken="csrf-1" zone={ZONE} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Top bar' }));
-    expect(
-      (screen.getByRole('radio', { name: 'Guest sign-up' }) as HTMLInputElement).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Guest sign-up' }).disabled).toBe(
+      true,
+    );
     fireEvent.click(screen.getByRole('radio', { name: 'Popup window' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Guest sign-up' }));
     press('Continue');
@@ -176,8 +176,8 @@ describe('a sign-up form in the editor', () => {
     expect(screen.getByText(/with no end date\./u)).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: /^No end date/u }));
     // It started long ago, so it starts again now: an end is at most 90 days after the start.
-    expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe('2027-06-01T10:00');
-    expect((screen.getByLabelText('Ends') as HTMLInputElement).value).toBe('2027-07-01T10:00');
+    expect(screen.getByLabelText<HTMLInputElement>('Starts').value).toBe('2027-06-01T10:00');
+    expect(screen.getByLabelText<HTMLInputElement>('Ends').value).toBe('2027-07-01T10:00');
     press('Save to draft');
     await waitFor(() => expect(sent('PUT')).toBeDefined());
     expect(sent('PUT')).toMatchObject({ endsAt: '2027-07-01T00:00:00.000Z' });

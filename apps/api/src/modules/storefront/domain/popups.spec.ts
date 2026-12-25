@@ -613,9 +613,10 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
   };
   const guests = { audience: 'guests', pages: [{ scope: 'home' }] };
   const form = ({ content, targeting, timing, ...rest }: Record<string, object> = {}) => {
-    const { endsAt: _endsAt, ...base } = draft();
+    // Undefined is left out by JSON, so the body has no `endsAt`.
     return {
-      ...base,
+      ...draft(),
+      endsAt: undefined,
       noEnd: true,
       content: { ...signUp, ...content },
       targeting: { ...guests, ...targeting },
