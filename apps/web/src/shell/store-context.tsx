@@ -13,6 +13,7 @@ import {
   type SetStateAction,
 } from 'react';
 import * as api from '../account/customer-api.ts';
+import { clearPendingCode } from '../account/pending-code.ts';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '../checkout/checkout-draft.ts';
 import {
   addMany as addManyUnits,
@@ -634,6 +635,7 @@ export function StoreProvider({
   }, [live]);
   // The API has just started a session (sign-in or email confirmation): read who it is.
   const startSession = useCallback(async (): Promise<'ok' | 'failed'> => {
+    clearPendingCode();
     const read = await readCustomer();
     if (!read) return 'failed';
     customerRef.current = read;
@@ -686,6 +688,8 @@ export function StoreProvider({
     // An invitation kept for this browser's sign-up must not carry over to the next person who
     // signs in on it (a shared computer).
     clearInvite();
+    // Nor the address a sign-in code was asked for.
+    clearPendingCode();
     // Nor a discount code: it may be the account's own. (A session that ran out at Pay keeps it.)
     setDiscount(null);
     setCustomer(null);

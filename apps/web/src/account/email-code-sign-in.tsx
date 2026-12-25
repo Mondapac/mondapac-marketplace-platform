@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import {
@@ -14,6 +13,8 @@ import {
 } from './customer-api.ts';
 import { CodeBoxes } from './code-boxes.tsx';
 import { AcField } from './fields.tsx';
+import { useLegalLinks } from './legal-links.tsx';
+import { clearPendingCode, keepPendingCode, readPendingCode } from './pending-code.ts';
 
 type Step = 'email' | 'code' | 'welcome';
 
@@ -29,11 +30,6 @@ type Problem =
   | { readonly kind: 'locked'; readonly hours: number }
   | { readonly kind: 'disabled' }
   | { readonly kind: 'name-invalid' };
-
-const legalLinks = {
-  terms: (chunks: ReactNode) => <Link href="/terms">{chunks}</Link>,
-  privacy: (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>,
-};
 
 /** The digits of what was typed or pasted (spaces and dashes are allowed), at most six. */
 export const digitsOf = (value: string): string => value.replace(/\D/gu, '').slice(0, 6);
@@ -52,6 +48,9 @@ const hoursOf = (seconds: number | undefined): number =>
  * it is on). `source` says where on the site the form is, for the limits of the API.
  * `onUnavailable`: the Market has no code sign-in; the parent shows the password form with the
  * address the buyer typed, so the switch does not read as the same page asking again.
+ * `inline`: the form is a part of a page that has its own title (checkout's Account step). The email
+ * step then draws no title, a code this tab asked for that may still work opens the code step at
+ * once, a new step is scrolled into view, and Terms and Privacy open in a new tab.
  */
 export function EmailCodeSignIn({
   heading,
@@ -61,6 +60,7 @@ export function EmailCodeSignIn({
   onResetPassword,
   onUnavailable,
   source,
+  inline = false,
   children,
 }: {
   /** Draws a step's title; `back` is given on the code step (back to the email). */
@@ -68,26 +68,30 @@ export function EmailCodeSignIn({
   readonly onSignedIn: () => void;
   /** Reads the session the API just opened and sets the signed-in customer. */
   readonly finishSignIn: () => Promise<'ok' | 'failed'>;
-  readonly onUsePassword: () => void;
+  /** Shows the password form, with the address typed so far. */
+  readonly onUsePassword: (email: string) => void;
   /** Opens Forgot password with the address filled in: the way in while codes are locked. */
   readonly onResetPassword: (email: string) => void;
   readonly onUnavailable: (email: string) => void;
   readonly source?: EmailCodeSource;
+  readonly inline?: boolean;
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('account.auth.code');
   const tAuth = useTranslations('account.auth');
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState('');
+  const legalLinks = useLegalLinks(inline);
+  const [pendingCode] = useState(() => (inline ? readPendingCode() : null));
+  const [step, setStep] = useState<Step>(pendingCode === null ? 'email' : 'code');
+  const [email, setEmail] = useState(pendingCode?.email ?? '');
   const [digits, setDigits] = useState('');
   const [firstName, setFirstName] = useState('');
   const [marketing, setMarketing] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
   // Seconds until "Send it again" works, and what the last send said.
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(pendingCode?.resendIn ?? 0);
   const [resent, setResent] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [readyNote, setReadyNote] = useState(false);
   // The address the Welcome step creates the account for (the API's own answer).
@@ -103,8 +107,11 @@ export function EmailCodeSignIn({
     const first = shown.current === null;
     shown.current = step;
     if (first) return;
-    box.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
-  }, [step]);
+    const field = box.current?.querySelector<HTMLElement>('input');
+    // In a page the shorter step may leave the field off screen; what is in view does not move.
+    if (inline) field?.scrollIntoView?.({ block: 'nearest' });
+    field?.focus({ preventScroll: true });
+  }, [step, inline]);
 
   // Codes are locked: the code boxes are gone, so the message that says why takes the keyboard.
   const locked = step === 'code' && problem?.kind === 'locked';
@@ -154,6 +161,7 @@ export function EmailCodeSignIn({
     void startEmailCode(to, source).then((result) => {
       setPending(false);
       if (result.kind === 'ok') {
+        keepPendingCode(to, result.value);
         setEmail(to);
         setDigits('');
         setWait(result.value.resendAfterSeconds);
@@ -195,8 +203,13 @@ export function EmailCodeSignIn({
       setPending(false);
       const next = refuse(result);
       setProblem(next);
+      // No code of this request works any more: a reload starts from the email.
+      if (['expired', 'exhausted', 'locked', 'disabled'].includes(next.kind)) clearPendingCode();
       // A wrong code is retyped from the start.
-      if (next.kind === 'invalid') setDigits('');
+      if (next.kind === 'invalid') {
+        setDigits('');
+        box.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -209,6 +222,7 @@ export function EmailCodeSignIn({
         const next = refuse(result);
         if (next.kind === 'expired') {
           // The window closed: start again from the email, with the reason said there.
+          clearPendingCode();
           setStep('email');
           setDigits('');
         }
@@ -226,6 +240,7 @@ export function EmailCodeSignIn({
 
   /** Back from the code step to the email (Change email and the dialog's back arrow). */
   function changeEmail() {
+    clearPendingCode();
     setProblem(null);
     setDigits('');
     setStep('email');
@@ -297,7 +312,7 @@ export function EmailCodeSignIn({
         {heading(t('locked-title'), changeEmail)}
         <div className="ac-f">
           {alert}
-          <button className="btn" type="button" onClick={onUsePassword}>
+          <button className="btn" type="button" onClick={() => onUsePassword(email)}>
             {t('use-password')}
           </button>
           <p id={`${id}-reset`}>{t('reset-hint')}</p>
@@ -377,7 +392,7 @@ export function EmailCodeSignIn({
             </div>
           </div>
           <p>{t('no-email')}</p>
-          <button className="lnk" type="button" onClick={onUsePassword}>
+          <button className="lnk" type="button" onClick={() => onUsePassword(email)}>
             {t('use-password')}
           </button>
           {children}
@@ -387,7 +402,7 @@ export function EmailCodeSignIn({
 
   return (
     <div ref={box} className="ac-dc">
-      {heading(t('start-title'))}
+      {inline ? null : heading(t('start-title'))}
       <form
         className="ac-f"
         noValidate
@@ -418,7 +433,7 @@ export function EmailCodeSignIn({
           {pending ? t('sending') : t('continue')}
         </button>
         {children}
-        <button className="lnk" type="button" onClick={onUsePassword}>
+        <button className="lnk" type="button" onClick={() => onUsePassword(email)}>
           {t('use-password')}
         </button>
         <div className="ac-note">

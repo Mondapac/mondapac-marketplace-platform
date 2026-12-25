@@ -49,6 +49,8 @@ import { payOrder } from './actions.ts';
 import { orderBody, payLive } from './live-pay.ts';
 import { useCheckoutSummary, withGoodsSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
+import { AuthForms } from '../account/auth-forms.tsx';
+import { readPendingCode } from '../account/pending-code.ts';
 import { forgetWallet } from '../account/wallet-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { CreditBox, CreditConfirm } from './credit-box.tsx';
@@ -115,6 +117,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     live,
     refreshCart,
     setLoginOpen,
+    sessionReady,
   } = useStore();
   const sellerIds = viewCart(cart, cartSource)?.groups.map((g) => g.seller.id) ?? [];
   const addresses = customer?.addresses ?? [];
@@ -279,7 +282,12 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   // Signed in from the Log in step: the address section takes the focus (the form is gone).
   const wasGuest = useRef(customer === null);
   useLayoutEffect(() => {
-    if (customer === null || !wasGuest.current) return;
+    if (customer === null) {
+      // Also a session that ended at Pay: the next log-in moves on the same way.
+      wasGuest.current = true;
+      return;
+    }
+    if (!wasGuest.current) return;
     wasGuest.current = false;
     document.querySelector<HTMLElement>('#checkout-address h2')?.focus();
   }, [customer]);
@@ -543,8 +551,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         <div className="cgrid">
           <div className="clist">
             {live ? (
-              // Live: the real log-in (the shell's dialog); the session then gives the customer.
-              <LiveAccountStep onLogIn={() => setLoginOpen(true)} />
+              // Live: the real log-in in the page itself; the session then gives the customer.
+              <LiveAccountStep ready={sessionReady} />
             ) : (
               <AccountStep
                 // The local preview's sample log-in.
@@ -876,28 +884,51 @@ function HelpCard() {
   );
 }
 
-/** The guest's Log in step, live: the real log-in dialog; the cart is kept and merged. */
-function LiveAccountStep({ onLogIn }: { readonly onLogIn: () => void }) {
+/**
+ * The guest's Account step, live: the email, the code and Welcome in the page itself (guest sign-up
+ * PR 2.1); the cart is kept and merged. Until the session is read (`ready`) it shows no form, so a
+ * signed-in buyer never sees one. A session that ends at Pay still opens the log-in dialog, over
+ * this step.
+ */
+function LiveAccountStep({ ready }: { readonly ready: boolean }) {
   const t = useTranslations('checkout');
+  const { loginOpen, signIn, finishCodeSignIn } = useStore();
   const id = useId();
+  // A code asked for in the dialog replaces the one asked for here (one code per browser): when the
+  // dialog closes without a sign-in, the step starts again from the code that is waited for.
+  const [round, setRound] = useState(0);
+  const wasOpen = useRef(loginOpen);
+  useEffect(() => {
+    const closed = wasOpen.current && !loginOpen;
+    wasOpen.current = loginOpen;
+    if (closed && readPendingCode() !== null) setRound((n) => n + 1);
+  }, [loginOpen]);
   return (
-    <section className="stp cur" aria-labelledby={`${id}-h`}>
+    <section className="stp cur" aria-labelledby={`${id}-h`} aria-busy={!ready || undefined}>
       <div className="sth">
         <span className="stn" aria-hidden="true">
           1
         </span>
         <h2 id={`${id}-h`}>{t('account')}</h2>
       </div>
-      <div className="stb">
-        <div className="infob">
-          <Icon name="info" />
-          <span>{t('cart-kept')}</span>
-        </div>
-        <div>
-          <button className="btn" type="button" onClick={onLogIn}>
-            {t('log-in-continue')}
-          </button>
-        </div>
+      <div className="stb ckacc">
+        {ready ? (
+          <AuthForms
+            key={round}
+            inline
+            codeSource="checkout"
+            heading={(title) => <h3>{title}</h3>}
+            signIn={signIn}
+            finishCodeSignIn={finishCodeSignIn}
+            // The store holds the signed-in customer already: the page draws the next step.
+            onSignedIn={() => undefined}
+          />
+        ) : (
+          <>
+            <div className="skel line" aria-hidden="true" />
+            <div className="skel title" aria-hidden="true" />
+          </>
+        )}
       </div>
     </section>
   );

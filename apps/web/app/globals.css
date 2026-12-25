@@ -6295,6 +6295,27 @@ a.strig {
 .stb.flush {
   padding: 0;
 }
+/* Checkout's Account step for a guest: the log-in form in the page. A field stays short on a wide
+   page; a field brought into view keeps its title and clears the bars. */
+.ckacc {
+  box-sizing: border-box;
+  max-width: 512px;
+}
+.ckacc h3 {
+  font-size: calc(17px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  font-weight: 800;
+}
+.ckacc input {
+  scroll-margin-block: 200px 96px;
+}
+/* The boxes keep their left-to-right order, so in a right-to-left page the start is on the right. */
+.ckacc .ac-code-row {
+  justify-content: start;
+}
+[dir='rtl'] .ckacc .ac-code-row {
+  justify-content: end;
+}
 .aopts {
   display: grid;
   gap: 10px;
