@@ -742,7 +742,7 @@ The Market's rule "New certificate types need a second admin": `market_id` (PK),
 admin is needed, so a Market is closed until an admin opens it. One row per Market, read by its key.
 Not the `certification` area of system-requests' `policy_areas`.
 
-Migration `20261225141000_certification_single_admin_activation` is expand only. Its `down.sql`
+Migration `20261225161880_certification_single_admin_activation` is expand only. Its `down.sql`
 deletes the `single-admin` proposals, because the old CHECK refuses them and a decided proposal is
 frozen; the types they activated stay active and the audit log keeps each decision.
 The reasons and the Market's rule are lost, so before a `down` on a real environment count these rows
