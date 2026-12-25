@@ -143,8 +143,12 @@ export function FunnelChart({ title, steps, labels, view, panelId }: FunnelChart
                     <th scope="row" className="px-3 py-2 text-start font-normal text-fg-secondary">
                       {step.label}
                     </th>
-                    <td className="px-3 py-2 text-end text-fg">{step.display}</td>
-                    <td className="px-3 py-2 text-end text-fg-secondary">{conv}</td>
+                    <td className="px-3 py-2 text-end text-fg">
+                      <bdi>{step.display}</bdi>
+                    </td>
+                    <td className="px-3 py-2 text-end text-fg-secondary">
+                      <bdi>{conv}</bdi>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -157,10 +161,10 @@ export function FunnelChart({ title, steps, labels, view, panelId }: FunnelChart
                 <span className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="min-w-0 break-words text-fg">{step.label}</span>
                   <span className="shrink-0 font-medium text-fg">
-                    {step.display}
+                    <bdi>{step.display}</bdi>
                     <span className="ms-2 text-xs font-normal text-fg-muted">
                       <span className="sr-only">{labels.conversionColumn}: </span>
-                      {conv}
+                      <bdi>{conv}</bdi>
                     </span>
                   </span>
                 </span>

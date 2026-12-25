@@ -135,10 +135,10 @@ export function ShareBar({
                       </span>
                     </th>
                     <td className="px-3 py-2 text-end text-fg tabular-nums">
-                      {formatValue(s.value)}
+                      <bdi>{formatValue(s.value)}</bdi>
                     </td>
                     <td className="px-3 py-2 text-end text-fg-secondary tabular-nums">
-                      {formatShare(s.share)}
+                      <bdi>{formatShare(s.share)}</bdi>
                     </td>
                   </tr>
                 ))}
@@ -188,13 +188,13 @@ export function ShareBar({
                       id={`${tableId}-v${i}`}
                       className="min-w-20 text-end font-medium text-fg tabular-nums"
                     >
-                      {formatValue(s.value)}
+                      <bdi>{formatValue(s.value)}</bdi>
                     </span>
                     <span
                       id={`${tableId}-s${i}`}
                       className="w-14 text-end text-fg-muted tabular-nums"
                     >
-                      {formatShare(s.share)}
+                      <bdi>{formatShare(s.share)}</bdi>
                     </span>
                   </>
                 );

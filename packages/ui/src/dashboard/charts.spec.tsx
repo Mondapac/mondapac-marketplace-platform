@@ -760,6 +760,8 @@ describe('StackedBarChart', () => {
     ]);
     expect(cols[5]!.values).toEqual([3, 6, 9]);
     const { container } = render(stacked());
+    // Left to right on every page, like the line chart (direction.spec.tsx).
+    expect(container.querySelector('svg.mp-chart')).not.toBeNull();
     expect(screen.getByRole('img', { name: 'Orders by source' })).toBeTruthy();
     expect(container.querySelectorAll('rect.fill-chart-cat-1')).toHaveLength(3);
     expect(container.querySelectorAll('rect.fill-chart-cat-other')).toHaveLength(3);

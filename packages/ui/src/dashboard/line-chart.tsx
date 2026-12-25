@@ -266,7 +266,7 @@ export function LineAreaChart({
               onKeyDown={key}
               onBlur={() => setActive(null)}
               // Out of the flow when it fills: the drawing must not hold open the box it measures.
-              className={`${fill ? 'absolute inset-0' : 'block'} overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
+              className={`${fill ? 'absolute inset-0' : 'block'} mp-chart overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
               data-chart="line"
             >
               {ticks.map((t) => (

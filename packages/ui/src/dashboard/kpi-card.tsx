@@ -139,7 +139,7 @@ export function KpiCard({
               value.length > 9 ? 'lg:max-xl:text-xl' : ''
             }`}
           >
-            {value}
+            <bdi>{value}</bdi>
           </span>
           {sparkline === undefined ? null : (
             <span

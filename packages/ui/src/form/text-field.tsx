@@ -34,6 +34,9 @@ export interface TextFieldProps extends Omit<
   readonly announceError?: boolean;
 }
 
+/** What these hold is Latin and reads left to right, also half typed ("+61"). */
+const LATIN_TYPES: ReadonlySet<string> = new Set(['email', 'tel', 'url']);
+
 /** A labelled input with help and error text wired through aria-describedby (WCAG 2.2 AA). */
 export function TextField({
   label,
@@ -90,6 +93,8 @@ export function TextField({
         </label>
       )}
       <div
+        // A currency or an address start reads before what is typed after it, in every language.
+        {...(prefix ? { dir: 'ltr' } : {})}
         className={
           prefix && framedPrefix
             ? [
@@ -101,23 +106,18 @@ export function TextField({
         }
       >
         {prefix && framedPrefix ? (
-          <span
-            dir="ltr"
-            className="flex h-(--mp-size-control) items-center border-e border-line bg-subtle px-3 text-fg-muted"
-          >
+          <span className="flex h-(--mp-size-control) items-center border-e border-line bg-subtle px-3 text-fg-muted">
             {prefix}
           </span>
         ) : prefix ? (
-          <span
-            dir="ltr"
-            className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted"
-          >
+          <span className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted">
             {prefix}
           </span>
         ) : null}
         <input
           id={id}
           type={isPassword && revealed ? 'text' : type}
+          {...(type !== undefined && LATIN_TYPES.has(type) ? { dir: 'ltr' } : {})}
           aria-invalid={bad ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[

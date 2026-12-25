@@ -1,4 +1,5 @@
 import type { SettingsChangeRow } from './settings-history.tsx';
+import { formatNumber } from '../format/index.ts';
 
 /**
  * Readable before and after values of a settings history (revision history phase 3). The API
@@ -72,7 +73,7 @@ export function formatChangeValue(
   if (own !== undefined) return own;
   const one = (item: string | number | boolean): string => {
     if (typeof item === 'boolean') return item ? words.on : words.off;
-    if (typeof item === 'number') return new Intl.NumberFormat(words.locale).format(item);
+    if (typeof item === 'number') return formatNumber(item, words.locale);
     if (item === '') return words.empty;
     return words.humanizeCodes === false ? item : humanCode(item);
   };

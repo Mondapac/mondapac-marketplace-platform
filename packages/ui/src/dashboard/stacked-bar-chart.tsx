@@ -275,7 +275,7 @@ export function StackedBarChart({
                 onPointerLeave={() => setActive(null)}
                 onKeyDown={key}
                 onBlur={() => setActive(null)}
-                className="block overflow-visible outline-none focus-visible:outline-2 focus-visible:outline-focus"
+                className="block mp-chart overflow-visible outline-none focus-visible:outline-2 focus-visible:outline-focus"
                 data-chart="stacked-bar"
               >
                 {ticks.map((t) => (

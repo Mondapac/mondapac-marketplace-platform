@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CARD_TABLE } from '../data/card-table.ts';
+import { formatNumber, ltr } from '../format/index.ts';
 
 export interface ActivityColumn<Row> {
   readonly id: string;
@@ -95,6 +96,6 @@ export function ActivityTable<Row>({
  * and more exist. Never a wrong exact number.
  */
 export function formatCount(count: number, hasMore: boolean, locale: string): string {
-  const text = new Intl.NumberFormat(locale).format(count);
-  return hasMore ? `${text}+` : text;
+  const text = formatNumber(count, locale);
+  return hasMore ? ltr(`${text}+`, locale) : text;
 }

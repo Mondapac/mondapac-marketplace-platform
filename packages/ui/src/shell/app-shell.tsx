@@ -124,10 +124,7 @@ export function AppShell({
           }}
           className={`absolute top-[calc(var(--mp-size-topbar)/2)] z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border border-line-control bg-surface text-fg-secondary transition-[inset-inline-start] duration-200 hover:bg-muted hover:text-fg motion-reduce:transition-none ${rail ? 'start-[calc(var(--mp-size-sidebar-collapsed)-0.875rem)]' : 'start-[calc(var(--mp-size-sidebar)-0.875rem)]'}`}
         >
-          <Icon
-            name="chevrons-left"
-            className={collapsed ? 'rotate-180 rtl:rotate-0' : 'rtl:rotate-180'}
-          />
+          <Icon name="chevrons-left" className={collapsed ? 'rotate-180' : ''} />
         </button>
         <div
           data-rail={rail}
