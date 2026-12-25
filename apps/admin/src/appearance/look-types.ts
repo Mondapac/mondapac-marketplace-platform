@@ -54,6 +54,12 @@ export interface LookAnswer {
   readonly fonts: Readonly<Record<string, string>>;
   /** The font ids the API accepts per role (`default` first). */
   readonly fontChoices: Readonly<Record<string, readonly string[]>>;
+  /** Whether the buyer site's header has a language picker. */
+  readonly languagePicker: boolean;
+  /** The languages ticked for the picker, without the site's default language. */
+  readonly pickerLanguages: readonly string[];
+  /** The languages published on the site, the default one first; null: they could not be read. */
+  readonly siteLanguages: readonly string[] | null;
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/u;
@@ -96,6 +102,9 @@ function paletteOf(value: unknown): PaletteRow | null {
     colors,
   };
 }
+
+const codesOf = (value: unknown): readonly string[] | null =>
+  Array.isArray(value) ? value.filter((code): code is string => typeof code === 'string') : null;
 
 /** The look as the API answers it, or null when the answer is not that shape. */
 export function lookAnswerOf(body: unknown): LookAnswer | null {
@@ -147,6 +156,9 @@ export function lookAnswerOf(body: unknown): LookAnswer | null {
     radii: { card: radii.card, tile: radii.tile, hero: radii.hero },
     fonts,
     fontChoices,
+    languagePicker: row.languagePicker === true,
+    pickerLanguages: codesOf(row.pickerLanguages) ?? [],
+    siteLanguages: codesOf(row.siteLanguages),
   };
 }
 

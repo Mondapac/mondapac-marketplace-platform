@@ -254,6 +254,7 @@ import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { CustomerAccountIsOwn } from './application/use-cases/customer-account-is-own.use-case';
 import { CustomerAccountReturned } from './application/use-cases/customer-account-returned.use-case';
 import { OwnAccountReturned } from './application/use-cases/own-account-returned.use-case';
+import { CustomerOwnSellers } from './application/use-cases/customer-own-sellers.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
 import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { CustomerDirectoryPage } from './application/use-cases/customer-directory-page.use-case';
@@ -1609,6 +1610,10 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       accounts: true,
     }),
+    useCaseProvider(CustomerOwnSellers, {
+      unitOfWork: true,
+      accounts: true,
+    }),
     useCaseProvider(CustomerAccountsTiedToStaff, {
       unitOfWork: true,
       accounts: true,
@@ -2640,6 +2645,7 @@ function useCaseProvider<D, U>(
         CustomerDirectoryPage,
         CustomerAccountIsOwn,
         OwnAccountTiedToSeller,
+        CustomerOwnSellers,
         OwnAccountReturned,
         CustomerAccountReturned,
         CustomerAccountsTiedToStaff,
@@ -2685,6 +2691,7 @@ function useCaseProvider<D, U>(
         customerDirectoryPage: CustomerDirectoryPage,
         customerAccountIsOwn: CustomerAccountIsOwn,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
+        customerOwnSellers: CustomerOwnSellers,
         ownAccountReturned: OwnAccountReturned,
         customerAccountReturned: CustomerAccountReturned,
         customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
@@ -2730,6 +2737,7 @@ function useCaseProvider<D, U>(
           customerDirectoryPage,
           customerAccountIsOwn,
           ownAccountTiedToSeller,
+          customerOwnSellers,
           ownAccountReturned,
           customerAccountReturned,
           customerAccountsTiedToStaff,

@@ -10,7 +10,6 @@ import {
   ReferralReleaseStopped,
 } from '../domain/audit';
 import {
-  checkReferral,
   isReferralBlock,
   REFERRAL_REFUSAL_REASONS,
   type CreditRecord,
@@ -37,6 +36,7 @@ import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import type { PayoutAnchor } from './ports/payout-anchors';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import {
   capReached,
   lockProgram,
@@ -235,7 +235,7 @@ interface Facts {
   readonly order: DeliveredSellerOrderFacts;
   readonly anchor: PayoutAnchor;
   readonly broughtBy: 'yes' | 'no';
-  readonly check: ReturnType<typeof checkReferral>;
+  readonly check: ReferralCheck;
 }
 
 /** Decides in one unit: pays when a release is wanted and nothing stands against it. */
@@ -407,10 +407,7 @@ export async function checkHeldReferral(
     });
     return tryAgain();
   }
-  const { referrerAccountId, refereeAccountId } = referral;
-  const check = checkReferral(
-    await deps.referralSignals.compare(context, { referrerAccountId, refereeAccountId, orderId }),
-  );
+  const check = await compareAccounts(deps, context, referral, orderId);
   const looked = await deps.unitOfWork.run(market, () =>
     lookInUnit(
       deps,

@@ -1,17 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, type Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import { checkReferral } from '../domain/credit';
+import { checkReferral, sharedWithFriends } from '../domain/credit';
 import { BoundReferralSignals } from './bound-referral-signals';
 import { FacadeReferralSignals } from './facade-referral-signals';
 
 const context = testCallContext(testMarketContext('ZZ', 'default'), 'system', 'signals-0001');
 const request = {
-  referrerAccountId: 'referrer' as Id<'Account'>,
-  refereeAccountId: 'referee' as Id<'Account'>,
+  otherAccountId: 'referrer' as Id<'Account'>,
   orderId: 'order' as Id<'Order'>,
 };
-const nothing = { address: 'unknown', phone: 'unknown', card: 'unknown' };
+const nothing = { address: 'unread', phone: 'unread', card: 'unread' };
 
 describe('the referral check on the facades of ordering and payments', () => {
   it('asks both about the order and the referrer, and passes on their three answers', async () => {
@@ -62,6 +61,12 @@ describe('the referral check on the facades of ordering and payments', () => {
       'SAME_ADDRESS',
       'SAME_PHONE',
       'CARD_UNKNOWN',
+    ]);
+    // Between friends too little to tell is no doubt; a comparison that did not happen is one.
+    expect(sharedWithFriends([{ ...clear, card: 'unknown' }], true)).toEqual([]);
+    expect(sharedWithFriends([clear], false)).toEqual(['FRIENDS_NOT_COMPARED']);
+    expect(sharedWithFriends([clear, { ...clear, card: 'unread' }], true)).toEqual([
+      'FRIENDS_NOT_COMPARED',
     ]);
   });
 });

@@ -19,6 +19,12 @@ try {
     problems.push('the manifest has no release ordinal');
   } else if (new Set(MANIFEST.keys.map((entry) => entry.key)).size !== MANIFEST.keys.length) {
     problems.push('the manifest has a key twice');
+  } else {
+    for (const kind of ['site', 'email', 'admin', 'seller']) {
+      if (!MANIFEST.keys.some((entry) => entry.kind === kind)) {
+        problems.push(`the manifest has no ${kind} keys`);
+      }
+    }
   }
 } catch (error) {
   problems.push(

@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { ListProgramChoices } from '../application/use-cases/list-program-choices.use-case';
 import type { ReadOwnEntitlements } from '../application/use-cases/read-own-entitlements.use-case';
 import type { ReadPreviewProgram } from '../application/use-cases/read-preview-program.use-case';
@@ -6,6 +6,7 @@ import type { ReadPublicProgram } from '../application/use-cases/read-public-pro
 import type { ReadSellerEntitlements } from '../application/use-cases/read-seller-entitlements.use-case';
 import type { ReadBuyerLevel } from '../application/use-cases/read-buyer-level.use-case';
 import type { ReadMemberBenefits } from '../application/use-cases/read-member-benefits.use-case';
+import type { ReadBuyerPlanAt } from '../application/use-cases/read-buyer-plan-at.use-case';
 import type { ReadBuyerPlans } from '../application/use-cases/read-buyer-plans.use-case';
 import type { ReadBuyersOnPlan } from '../application/use-cases/read-buyers-on-plan.use-case';
 import type { ReadOwnBuyerLevel } from '../application/use-cases/read-own-buyer-level.use-case';
@@ -13,6 +14,7 @@ import type { ReadOwnMemberBenefits } from '../application/use-cases/read-own-me
 import {
   emptyEntitlements,
   type BuyerLevel,
+  type BuyerPlanAt,
   type MemberBenefits,
   type MemberSubject,
   type MembershipsFacade,
@@ -32,6 +34,7 @@ export interface MembershipsReads {
   readonly program: ReadPublicProgram;
   readonly preview: ReadPreviewProgram;
   readonly choices: ListProgramChoices;
+  readonly planAt: ReadBuyerPlanAt;
   readonly buyerPlans: ReadBuyerPlans;
   readonly buyersOnPlan: ReadBuyersOnPlan;
 }
@@ -64,6 +67,15 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
   async buyerLevel(context: CallContext, accountId: Id<'Account'>): Promise<BuyerLevel> {
     const read = context.actor.kind === 'system' ? this.reads.levelOf : this.reads.ownLevel;
     const result = await read.execute(context, { accountId });
+    return result.ok ? result.value : { state: 'unknown' };
+  }
+
+  async buyerPlanAt(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    at: Temporal.Instant,
+  ): Promise<BuyerPlanAt> {
+    const result = await this.reads.planAt.execute(context, { accountId, at });
     return result.ok ? result.value : { state: 'unknown' };
   }
 

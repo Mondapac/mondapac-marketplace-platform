@@ -22,6 +22,7 @@ import type { ReviewerShortNames } from '../application/use-cases/reviewer-short
 import type { CustomerAccountIsOwn } from '../application/use-cases/customer-account-is-own.use-case';
 import type { CustomerAccountReturned } from '../application/use-cases/customer-account-returned.use-case';
 import type { OwnAccountReturned } from '../application/use-cases/own-account-returned.use-case';
+import type { CustomerOwnSellers } from '../application/use-cases/customer-own-sellers.use-case';
 import type { OwnAccountTiedToSeller } from '../application/use-cases/own-account-tied-to-seller.use-case';
 import type { CustomerAccountsTiedToStaff } from '../application/use-cases/customer-accounts-tied-to-staff.use-case';
 import type { CustomerDirectoryPage } from '../application/use-cases/customer-directory-page.use-case';
@@ -101,6 +102,7 @@ export interface IdentityFacadeUseCases {
   readonly customerDirectoryPage: CustomerDirectoryPage;
   readonly customerAccountIsOwn: CustomerAccountIsOwn;
   readonly ownAccountTiedToSeller: OwnAccountTiedToSeller;
+  readonly customerOwnSellers: CustomerOwnSellers;
   readonly ownAccountReturned: OwnAccountReturned;
   readonly customerAccountReturned: CustomerAccountReturned;
   readonly customerAccountsTiedToStaff: CustomerAccountsTiedToStaff;
@@ -372,6 +374,14 @@ export class IdentityFacadeImplementation implements IdentityFacade {
       members,
     });
     return result.ok ? ok(result.value) : err(result.error);
+  }
+
+  customerOwnSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ) {
+    return this.useCases.customerOwnSellers.execute(context, { accountId, sellerIds });
   }
 
   ownAccountReturned(context: CallContext) {

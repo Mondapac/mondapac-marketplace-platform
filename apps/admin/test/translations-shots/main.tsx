@@ -38,6 +38,7 @@ const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
   updatedAt: null,
   mine: false,
   approvableByYou: false,
+  newClaim: false,
   ...over,
 });
 

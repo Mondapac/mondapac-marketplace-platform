@@ -1,8 +1,8 @@
 import type { ApiFailure } from '../api/client.ts';
 import { campaignPath } from './types.ts';
 
-// The emails of a campaign as the API answers them (marketing plan PR 5.3): numbers and texts,
-// never who gets one.
+// The emails of a campaign as the API answers them (marketing plan PR 5.3), and its phone
+// notifications, which are the same but for their texts (PR 5.5): numbers and texts, never who gets one.
 
 /** The limits of the API. */
 export const MAX_EMAILS = 20;
@@ -11,7 +11,11 @@ export const MAX_HEADING = 80;
 export const MAX_PARAGRAPH = 500;
 export const MAX_PARAGRAPHS = 4;
 export const MAX_BUTTON = 30;
+export const MAX_PUSH_TITLE = 50;
+export const MAX_PUSH_BODY = 120;
 
+/** How it reaches the customer. It never changes once a draft is saved. */
+export type EmailChannel = 'email' | 'push';
 /** The kinds of mail a customer agrees to that a campaign may send. */
 export const EMAIL_KINDS = ['offers', 'news'] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
@@ -52,11 +56,19 @@ export interface EmailRecipients {
   readonly uncertain: number;
 }
 
+/** What a phone shows, one line each. */
+export interface PushTexts {
+  readonly title: string;
+  readonly body: string;
+}
+export const isPushTexts = (texts: EmailTexts | PushTexts): texts is PushTexts => 'title' in texts;
+
 export interface CampaignEmail {
   readonly id: string;
+  readonly channel: EmailChannel;
   readonly kind: EmailKind;
   /** By language; the first language of the Market is always there. */
-  readonly texts: Readonly<Record<string, EmailTexts>>;
+  readonly texts: Readonly<Record<string, EmailTexts | PushTexts>>;
   readonly linkId: string;
   /** Null: everybody who agreed to the kind. */
   readonly groupId: string | null;
@@ -83,9 +95,18 @@ export const blockerWords = (
 ): EmailBlocker | 'count-old' =>
   blocker === 'not-counted' && audience !== null ? 'count-old' : blocker;
 
+export type SendingMode = 'off' | 'test' | 'live';
+/** The mode of a channel. */
+export const modeOf = (
+  { mode, pushMode }: Pick<CampaignEmails, 'mode' | 'pushMode'>,
+  channel: EmailChannel,
+): SendingMode => (channel === 'push' ? pushMode : mode);
+
 export interface CampaignEmails {
   /** `off`: drafts only. `test`: only the test accounts of the staff get one. */
-  readonly mode: 'off' | 'test' | 'live';
+  readonly mode: SendingMode;
+  /** The same for phone notifications. */
+  readonly pushMode: SendingMode;
   readonly languages: readonly string[];
   /** Above this many customers a second admin approves. */
   readonly approvalAbove: number | null;
@@ -104,7 +125,8 @@ export const sendProof = ({ id, version }: Pick<CampaignEmail, 'id' | 'version'>
 });
 
 /** The fields of the email form, and where the API may find something in them. */
-export type EmailField = 'subject' | 'heading' | 'text' | 'button' | 'linkId' | 'groupId';
+export type EmailField =
+  'subject' | 'heading' | 'text' | 'button' | 'title' | 'body' | 'linkId' | 'groupId';
 export interface FieldProblem {
   /** Null for the link and the group, which are the same in every language. */
   readonly language: string | null;
@@ -130,7 +152,11 @@ export function fieldProblemsOf(failure: ApiFailure): readonly FieldProblem[] | 
       const paragraph = place === undefined ? null : Number(place) + 1;
       return [{ language, field: 'text', code: known, paragraph }];
     }
-    return field === 'subject' || field === 'heading' || field === 'button'
+    return field === 'subject' ||
+      field === 'heading' ||
+      field === 'button' ||
+      field === 'title' ||
+      field === 'body'
       ? [{ language, field, code: known, paragraph: null }]
       : [];
   });

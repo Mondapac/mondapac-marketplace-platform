@@ -16,6 +16,8 @@ export interface OpenLayers {
   readonly login: boolean;
   readonly account: boolean;
   readonly deliver: boolean;
+  /** The language list of the header: a small panel, or a sheet on a phone, that locks the page itself. */
+  readonly language: boolean;
   /** A page's own modal dialog (`dialogOpen`). A modal popup switches it on too. */
   readonly dialog: boolean;
   /** A window that keeps the page inert by itself, such as an enlarged photo (`usePageWindow`). */
@@ -47,6 +49,7 @@ export const LAYER_RULES: Readonly<Record<keyof OpenLayers, LayerRule>> = {
   login: OVERLAY,
   account: OVERLAY,
   deliver: OVERLAY,
+  language: BESIDE_PAGE,
   dialog: OVERLAY,
   pageWindow: BESIDE_PAGE,
   assistant: BESIDE_PAGE,

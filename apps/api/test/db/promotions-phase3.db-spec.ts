@@ -859,7 +859,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       expect(await decide(expired, { status: 'EXPIRED' })).toBe(true);
       expect(await find(expired)).toMatchObject({ qualifyingOrderId: null });
       const held = await waiting();
-      expect(await decide(held, { status: 'HELD', ...order, reasons: ['SAME_ADDRESS'] })).toBe(
+      expect(await decide(held, { status: 'HELD', ...order, reasons: ['FRIENDS_SAME_CARD'] })).toBe(
         true,
       );
       expect(await update(held, `status = 'WAITING', due_at = $3`, [at])).toBe(RESTRICT);

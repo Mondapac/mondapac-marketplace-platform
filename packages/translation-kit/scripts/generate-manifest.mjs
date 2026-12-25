@@ -5,7 +5,8 @@
 // Sources: the buyer site's English (apps/web/messages/en.json), the buyer mails of the identity
 // catalogue (config/locales/en/identity.json) and the buyer-facing order and cart mail templates
 // (apps/api/src/modules/notifications/domain/message-templates.ts, read as TypeScript by Node's
-// own type stripping: that file imports nothing).
+// own type stripping: that file imports nothing), and the English of the two panels
+// (apps/admin/messages/en.json, apps/seller/messages/en.json).
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -52,6 +53,10 @@ const manifest = buildManifest({
   site: readJson('apps/web/messages/en.json'),
   identityMail: readJson('config/locales/en/identity.json'),
   notifications,
+  panels: {
+    admin: readJson('apps/admin/messages/en.json'),
+    seller: readJson('apps/seller/messages/en.json'),
+  },
   release: releaseOrdinal(),
 });
 

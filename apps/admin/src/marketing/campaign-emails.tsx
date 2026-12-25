@@ -33,11 +33,15 @@ import {
   campaignEmailsPath,
   emailPath,
   emailProblemOf,
+  isPushTexts,
+  modeOf,
   type CampaignEmail,
   type CampaignEmails,
+  type EmailChannel,
   type EmailStatus,
 } from './email-types.ts';
 import { campaignLinksPath, type CampaignLink, type CampaignLinks } from './link-types.ts';
+import { useMessageWords } from './use-message-words.ts';
 import { canEditCampaign, type CampaignDetail } from './types.ts';
 
 const STATUS_TONE: Readonly<Record<EmailStatus, BadgeTone>> = {
@@ -50,21 +54,26 @@ const STATUS_TONE: Readonly<Record<EmailStatus, BadgeTone>> = {
 };
 /** A count and a send are the work of a job that runs every minute. */
 const POLL_MS = 20_000;
-const isMoving = (email: CampaignEmail, mode: CampaignEmails['mode']) =>
+const isMoving = (email: CampaignEmail, modes: Pick<CampaignEmails, 'mode' | 'pushMode'>) =>
   email.status === 'SENDING' ||
-  (email.status === 'DRAFT' && email.audience === null && mode !== 'off');
+  (email.status === 'DRAFT' && email.audience === null && modeOf(modes, email.channel) !== 'off');
 
 interface Read extends CampaignEmails {
   readonly links: readonly CampaignLink[];
   readonly groups: readonly CustomerGroup[] | null;
 }
 type Open =
-  | { readonly step: 'write'; readonly email: CampaignEmail | null }
+  | {
+      readonly step: 'write';
+      readonly channel: EmailChannel;
+      readonly email: CampaignEmail | null;
+    }
   | { readonly step: EmailStep; readonly email: CampaignEmail };
 
 /**
  * The emails of a campaign (marketing plan PR 5.3): who gets each, when, and what became of it, in
- * numbers. A draft is counted by a job, tried on the admin's own address and then scheduled.
+ * numbers. A draft is counted by a job, tried on the admin's own address and then scheduled. Its
+ * phone notifications (PR 5.5) are in the same list; nothing says so while the Market has them off.
  */
 export function CampaignEmailsSection({
   campaign,
@@ -79,6 +88,7 @@ export function CampaignEmailsSection({
   readonly zone: string;
 }) {
   const t = useTranslations('campaigns.emails');
+  const words = { email: useMessageWords('email'), push: useMessageWords('push') };
   const locale = useLocale();
   const [read, setRead] = useState<Read | 'loading' | 'failed'>('loading');
   const [open, setOpen] = useState<Open | null>(null);
@@ -115,9 +125,7 @@ export function CampaignEmailsSection({
   }, [load, campaign.state]);
   // While a job works on one of them the numbers are read again, but never under an open dialog.
   const moving =
-    typeof read !== 'string' &&
-    open === null &&
-    read.emails.some((email) => isMoving(email, read.mode));
+    typeof read !== 'string' && open === null && read.emails.some((email) => isMoving(email, read));
   useEffect(() => {
     if (!moving) return undefined;
     const timer = setInterval(() => {
@@ -143,8 +151,9 @@ export function CampaignEmailsSection({
     const result = await callApi('POST', `${emailPath(email.id)}/${step}`, body, csrfToken);
     await load();
     setBusy(false);
-    if (result.ok) toast.success(t(`done.${step}`));
-    else toast.error(t(`problem.${emailProblemOf(result.failure)}`));
+    const w = words[email.channel];
+    if (result.ok) toast.success(w(`done.${step}`));
+    else toast.error(w(`problem.${emailProblemOf(result.failure)}`));
   }
 
   if (typeof read === 'string') {
@@ -165,10 +174,15 @@ export function CampaignEmailsSection({
       </Card>
     );
   }
-  const { emails, languages, links, groups, mode } = read;
+  const { emails, languages, links, groups } = read;
+  const withPush = read.pushMode !== 'off' || emails.some(({ channel }) => channel === 'push');
+  const general = words[withPush ? 'push' : 'email'];
   const first = languages[0] ?? '';
-  const nameOf = (email: CampaignEmail) =>
-    (email.texts[first] ?? Object.values(email.texts)[0])?.subject ?? '';
+  const nameOf = (email: CampaignEmail) => {
+    const texts = email.texts[first] ?? Object.values(email.texts)[0];
+    if (texts === undefined) return '';
+    return isPushTexts(texts) ? texts.title : texts.subject;
+  };
   const audienceOf = ({ kind, groupId }: CampaignEmail) =>
     groupId === null
       ? t('goes-to.everyone', { kind: t(`kind.${kind}`) })
@@ -186,7 +200,7 @@ export function CampaignEmailsSection({
   const columns: readonly SuperColumn<CampaignEmail>[] = [
     {
       id: 'email',
-      header: t('col.email'),
+      header: general('col.email'),
       primary: true,
       headClassName: 'min-w-52',
       cell: (email) => (
@@ -194,7 +208,10 @@ export function CampaignEmailsSection({
           <span dir="auto" className="font-semibold wrap-anywhere">
             {nameOf(email)}
           </span>
-          <span className="text-sm wrap-anywhere text-fg-muted">{audienceOf(email)}</span>
+          <span className="text-sm wrap-anywhere text-fg-muted">
+            {withPush ? `${t(`channel.${email.channel}`)} · ` : null}
+            {audienceOf(email)}
+          </span>
         </span>
       ),
     },
@@ -208,7 +225,7 @@ export function CampaignEmailsSection({
           {email.halt === null ? null : (
             <span className="text-sm">
               {email.status === 'DRAFT' ? `${t('back')} ` : null}
-              {t(`halt.${email.halt}`)}
+              {words[email.channel](`halt.${email.halt}`)}
             </span>
           )}
           {email.status === 'DRAFT' && email.blockers.length === 0 ? (
@@ -221,7 +238,7 @@ export function CampaignEmailsSection({
                 .filter((one) => one !== 'switched-off' && one !== 'campaign-not-planned')
                 .map((blocker) => (
                   <span key={blocker} className="text-sm text-fg-muted">
-                    {t(`blocker.${blockerWords(email, blocker)}`)}
+                    {words[email.channel](`blocker.${blockerWords(email, blocker)}`)}
                   </span>
                 ))
             : null}
@@ -252,7 +269,7 @@ export function CampaignEmailsSection({
       header: t('col.sent'),
       numeric: true,
       headClassName: 'min-w-40',
-      cell: ({ recipients, startedAt }) => {
+      cell: ({ channel, recipients, startedAt }) => {
         if (startedAt === null) return '—';
         const others = (
           ['heldOut', 'weeklyLimit', 'noConsent', 'noAddress', 'failed', 'uncertain'] as const
@@ -262,7 +279,9 @@ export function CampaignEmailsSection({
             <span className="font-semibold">{number(recipients.sent)}</span>
             {others.map((state) => (
               <span key={state} className="text-sm text-fg-muted">
-                {t(`result.${state}`, { count: recipients[state] })}
+                {(state === 'weeklyLimit' ? general : words[channel])(`result.${state}`, {
+                  count: recipients[state],
+                })}
               </span>
             ))}
           </span>
@@ -271,12 +290,13 @@ export function CampaignEmailsSection({
     },
   ];
   const itemsOf = (email: CampaignEmail): readonly MenuItem[] => {
-    const { status } = email;
+    const { status, channel } = email;
+    const w = words[channel];
     const item = (step: Open['step'], label: string, tone?: 'critical'): MenuItem => ({
       id: step,
       label,
       ...(tone === undefined ? {} : { tone }),
-      onSelect: () => setOpen({ step, email }),
+      onSelect: () => setOpen({ step, channel, email }),
     });
     const view = item('view', t('view.open'));
     if (!manage) return [view];
@@ -286,13 +306,13 @@ export function CampaignEmailsSection({
         ...(writable
           ? [
               item('write', t('edit')),
-              ...(mode === 'off'
+              ...(modeOf(read, channel) === 'off'
                 ? []
                 : [
                     {
                       id: 'sample',
                       label: t('sample'),
-                      help: t('sample-help'),
+                      help: w('sample-help'),
                       disabled: busy,
                       onSelect: () => void ask(email, 'sample'),
                     },
@@ -320,14 +340,20 @@ export function CampaignEmailsSection({
         : []),
     ];
   };
+  const channels: readonly EmailChannel[] = read.pushMode === 'off' ? ['email'] : ['email', 'push'];
   const add = canAdd ? (
-    <Button
-      variant="secondary"
-      disabled={!usable || emails.length >= MAX_EMAILS}
-      onClick={() => setOpen({ step: 'write', email: null })}
-    >
-      {t('add')}
-    </Button>
+    <div className="flex flex-wrap items-center gap-3">
+      {channels.map((channel) => (
+        <Button
+          key={channel}
+          variant="secondary"
+          disabled={!usable || emails.length >= MAX_EMAILS}
+          onClick={() => setOpen({ step: 'write', channel, email: null })}
+        >
+          {words[channel]('add')}
+        </Button>
+      ))}
+    </div>
   ) : null;
   const waiting = emails.some((email) => email.status === 'AWAITING_APPROVAL');
   const dialog =
@@ -342,34 +368,48 @@ export function CampaignEmailsSection({
 
   return (
     <>
-      <Card title={t('title')}>
+      <Card title={general('title')}>
         <p className="text-fg-muted">
-          {t('help', {
+          {general('help', {
             part: numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
               read.holdOutBps / 10_000,
             ),
           })}
         </p>
-        {mode === 'live' ? null : <Banner tone="info">{t(`mode-${mode}`)}</Banner>}
+        {(withPush ? (['email', 'push'] as const) : (['email'] as const)).map((channel) => {
+          const mode = modeOf(read, channel);
+          return mode === 'live' ? null : (
+            <Banner
+              key={channel}
+              tone="info"
+              {...(withPush ? { title: t(`channels.${channel}`) } : {})}
+            >
+              {words[channel](`mode-${mode}`)}
+            </Banner>
+          );
+        })}
         {campaign.state === 'DRAFT' && emails.length > 0 ? (
-          <Banner tone="info">{t('blocker.campaign-not-planned')}</Banner>
+          <Banner tone="info">{general('blocker.campaign-not-planned')}</Banner>
         ) : null}
-        {waiting ? <Banner tone="attention">{t('waiting')}</Banner> : null}
+        {waiting ? <Banner tone="attention">{general('waiting')}</Banner> : null}
         {emails.length === 0 ? (
           <EmptyState
             size="compact"
             icon="mail"
-            title={t('empty')}
-            body={!canAdd ? undefined : t(usable ? 'empty-help' : 'no-link')}
+            title={general('empty')}
+            body={!canAdd ? undefined : general(usable ? 'empty-help' : 'no-link')}
             action={usable ? add : null}
           />
         ) : (
           <>
             <SuperTable
-              caption={t('title')}
+              caption={general('title')}
               rows={emails}
               rowId={(email) => email.id}
-              rowName={nameOf}
+              rowName={(email) =>
+                // An email and a notification can say the same.
+                withPush ? `${nameOf(email)}, ${t(`channel.${email.channel}`)}` : nameOf(email)
+              }
               columns={columns}
               actions={{
                 header: t('actions'),
@@ -382,7 +422,7 @@ export function CampaignEmailsSection({
                 {add}
                 {!usable || emails.length >= MAX_EMAILS ? (
                   <p className="text-sm text-fg-muted">
-                    {t(usable ? 'problem.too-many' : 'no-link')}
+                    {general(usable ? 'problem.too-many' : 'no-link')}
                   </p>
                 ) : null}
               </div>
@@ -394,6 +434,7 @@ export function CampaignEmailsSection({
       {open?.step === 'write' ? (
         <EmailFormDialog
           campaignId={campaign.id}
+          channel={open.channel}
           email={open.email}
           languages={languages}
           links={links}
@@ -405,10 +446,14 @@ export function CampaignEmailsSection({
       ) : dialog === null || open === null ? null : open.step === 'schedule' ? (
         <EmailScheduleDialog
           {...dialog}
-          around={read}
+          around={{ approvalAbove: read.approvalAbove, mode: modeOf(read, dialog.email.channel) }}
           zone={zone}
           onDone={(email) =>
-            done(t(email?.status === 'AWAITING_APPROVAL' ? 'done.waits' : 'done.schedule'))
+            done(
+              words[dialog.email.channel](
+                email?.status === 'AWAITING_APPROVAL' ? 'done.waits' : 'done.schedule',
+              ),
+            )
           }
         />
       ) : open.step === 'approve' || open.step === 'view' ? (
@@ -419,13 +464,17 @@ export function CampaignEmailsSection({
           page={pageOf(dialog.email)}
           zone={zone}
           languages={languages}
-          onDone={() => done(t('done.approve'))}
+          onDone={() => done(words[dialog.email.channel]('done.approve'))}
         />
       ) : (
         <EmailConfirmDialog
           {...dialog}
           step={open.step}
-          onDone={() => done(t(`done.${open.step as 'unschedule' | 'stop' | 'delete'}`))}
+          onDone={() =>
+            done(
+              words[dialog.email.channel](`done.${open.step as 'unschedule' | 'stop' | 'delete'}`),
+            )
+          }
         />
       )}
     </>
