@@ -3165,6 +3165,32 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       ]);
     });
 
+    describe('that runs only in some hours (PR 2.2)', () => {
+      const local = T0.toZonedDateTimeISO(config.timezone);
+      const at = (hours: number) =>
+        local.add({ hours }).toPlainTime().toString({ smallestUnit: 'minute' });
+      const today = local.dayOfWeek;
+
+      it('is shown in them, until they close or the sale ends', async () => {
+        const id = await own({
+          hours: { weekdays: [1, 2, 3, 4, 5, 6, 7], from: at(-1), until: at(2) },
+          endsAt: T0.add({ hours: 48 }).toString(),
+        });
+        const ends = async () => [...(await ask()).values()].map((found) => found.endsAt);
+        expect(await ends()).toEqual([T0.add({ hours: 2 })]);
+        change(id, { endsAt: null });
+        expect(await ends()).toEqual([T0.add({ hours: 2 })]);
+        change(id, { endsAt: T0.add({ hours: 1 }) });
+        expect(await ends()).toEqual([T0.add({ hours: 1 })]);
+      });
+
+      it('is not shown outside them, on that day or on another', async () => {
+        await own({ hours: { weekdays: [today], from: at(2), until: at(3) } });
+        await own({ hours: { weekdays: [today === 7 ? 1 : today + 1] } });
+        expect(await priceOf()).toBeNull();
+      });
+    });
+
     it('is the price the quote of a cart with one unit gives', async () => {
       await own({ reward: { kind: 'PERCENT', bps: 1234 } });
       await own({ reward: { kind: 'FIXED', amountMinor: '101' } });

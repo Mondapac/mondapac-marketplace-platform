@@ -976,7 +976,9 @@ Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows 
 - "Try a cart" and "You receive" price the draft as if it were running now.
 - A change of the hours of a shared campaign takes its sellers out, as other changed terms do. The
   seller sees the hours, with the Market's zone, in the terms and before joining.
-- `closesAt` answers when a running promotion closes for the first time: a sale price is good until then.
+- **Sale price on the site.** Shown only while the sale is in its hours. `endsAt` of the price is the
+  first close of the hours (`closesAt`) or the end of the sale, whichever is sooner. For the
+  struck-through price every day between its dates counts as a day on sale.
 - **Deploy and roll back.** Older code ignores the columns and gives the discount all day. Create no
   promotion with hours until every API and worker node runs this version, and bring the API up before
   the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.
