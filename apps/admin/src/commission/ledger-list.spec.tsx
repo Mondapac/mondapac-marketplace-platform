@@ -262,6 +262,45 @@ describe('Ledger list: page numbers', () => {
     }
   });
 
+  it('shows the tax on the commission and its return, with no tile while there is none', async () => {
+    // An API from before these totals existed: no tile, and no crash.
+    serve(() => pageOf([row()]));
+    mount();
+    await firstRow();
+    expect(screen.queryByText('Tax on commission')).toBeNull();
+    cleanup();
+    for (const currency of ['AUD', 'JPY']) {
+      serve(() =>
+        pageOf(
+          [
+            row(1, { kind: 'commission-tax', direction: 'debit', amount: '500' }),
+            row(2, { kind: 'refund-commission-tax', direction: 'credit', amount: '200' }),
+            row(3, { kind: 'refund-cashback-seller', direction: 'credit', amount: '100' }),
+          ],
+          {
+            currency,
+            totals: { ...TOTALS, commissionTax: '500', refundedCommissionTax: '200' },
+          },
+        ),
+      );
+      mount({ currency });
+      await firstRow();
+      for (const [label, value] of [
+        ['Tax on commission', currency === 'AUD' ? /\$5\.00/ : /(?<![\d,.])500(?![\d,.])/],
+        ['Tax on commission returned', currency === 'AUD' ? /\$2\.00/ : /(?<![\d,.])200(?![\d,.])/],
+      ] as const) {
+        const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
+        expect(term?.nextElementSibling?.textContent).toMatch(value);
+      }
+      const table = within(screen.getByRole('table'));
+      expect(table.getByText('Tax on commission')).toBeTruthy();
+      expect(table.getByText('Tax on commission returned')).toBeTruthy();
+      expect(table.getByText('Cashback returned')).toBeTruthy();
+      expect(table.getAllByText(/^−/)).toHaveLength(1);
+      cleanup();
+    }
+  });
+
   it('has no button in a row; its menu offers Open order when the row names it, and goes to the order', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { assign, href: 'http://admin.localhost/sellers' });

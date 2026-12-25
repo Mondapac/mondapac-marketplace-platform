@@ -4673,7 +4673,9 @@
       "refunds": "Refunds",
       "refunded-commission": "Commission returned",
       "disputes": "Disputes",
-      "seller-cashback": "Cashback to exclusive customers"
+      "seller-cashback": "Cashback to exclusive customers",
+      "commission-tax": "Tax on commission",
+      "refunded-commission-tax": "Tax on commission returned"
     },
     "col": {
       "when": "Date",
@@ -4690,7 +4692,10 @@
       "refund-commission": "Commission returned",
       "dispute-debit": "Dispute: amount recovered",
       "dispute-reinstate": "Dispute: amount returned",
-      "cashback-seller": "Cashback to exclusive customers"
+      "cashback-seller": "Cashback to exclusive customers",
+      "refund-cashback-seller": "Cashback returned",
+      "commission-tax": "Tax on commission",
+      "refund-commission-tax": "Tax on commission returned"
     },
     "more": "Load more",
     "more-failed": "More rows could not be loaded. Try again.",

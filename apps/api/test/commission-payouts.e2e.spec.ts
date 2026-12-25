@@ -81,6 +81,8 @@ const ledger = (currency: string) => ({
     disputeDebits: 0n,
     disputeReinstated: 0n,
     sellerCashback: 0n,
+    commissionTax: 0n,
+    refundedCommissionTax: 0n,
     balance: 1434n,
   },
   entries: [
@@ -552,6 +554,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         disputeDebits: '0',
         disputeReinstated: '0',
         sellerCashback: '0',
+        commissionTax: '0',
+        refundedCommissionTax: '0',
         balance: '1434',
       },
       entries: [
