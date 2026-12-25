@@ -619,6 +619,26 @@ export class FirstOrderEffectBody {
   shareBp?: number;
 }
 
+export class FriendInvitesBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'unavailable'],
+    description:
+      '`not-enough-data`: 1 to `minimum` - 1 buyers, held back. `unavailable`: it could not be ' +
+      'read now, the rest of the section stands.',
+  })
+  status!: string;
+  @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
+  minimum?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: "New buyers whose first order a friend's invite brought.",
+  })
+  buyers?: number;
+  @ApiProperty({ required: false, type: Number, description: 'Their share, basis points.' })
+  shareBp?: number;
+}
+
 export class NewBuyersKpiBody {
   @ApiProperty({
     description: 'Buyers whose first order was paid in the period, each checkout once.',
@@ -641,6 +661,14 @@ export class NewBuyersKpiBody {
       'two figures out.',
   })
   firstOrderDiscount!: FirstOrderEffectBody | null;
+  @ApiProperty({
+    type: FriendInvitesBody,
+    nullable: true,
+    description:
+      'Null when no invite brought a new buyer, without `marketing.campaign.view`, or in a Market ' +
+      'without marketing: leave the line out.',
+  })
+  friendInvites!: FriendInvitesBody | null;
 }
 
 export class NewBuyersSectionBody {
@@ -1612,6 +1640,7 @@ function newBuyersSection(section: AdminKpisAnswer['newBuyers']): NewBuyersSecti
         effect?.status === 'available'
           ? { ...effect, costPerNewBuyer: money(effect.costPerNewBuyer, currency) }
           : effect,
+      friendInvites: buyers.friendInvites,
     },
   };
 }

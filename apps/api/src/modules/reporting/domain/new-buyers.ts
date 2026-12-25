@@ -101,6 +101,30 @@ export function firstOrderEffectOf(input: {
   return { status: 'available', costPerNewBuyer, orders: shown, shareBp };
 }
 
+/** How many of the period's new buyers a friend's invite brought (marketing plan PR 3.4). */
+export type FriendInvites =
+  | { readonly status: 'unavailable' }
+  /** 1 to 4: how many is not told. */
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | {
+      readonly status: 'available';
+      readonly buyers: number;
+      /** Their share of the new buyers, basis points. */
+      readonly shareBp: number;
+    };
+
+/** `buyers` null: it could not be read. Null when invites brought nobody: then there is no line. */
+export function friendInvitesOf(buyers: number | null, newBuyers: number): FriendInvites | null {
+  if (buyers === null) return { status: 'unavailable' };
+  if (buyers === 0) return null;
+  // As above: the two counts are read apart.
+  const shown = Math.min(buyers, newBuyers);
+  const shareBp = ratioBp(shown, newBuyers);
+  return shown < MIN_COUNT_BASE || shareBp === null
+    ? { status: 'not-enough-data', minimum: MIN_COUNT_BASE }
+    : { status: 'available', buyers: shown, shareBp };
+}
+
 /** The new buyers of a period (marketing plan PR 0.8). */
 export interface NewBuyers {
   readonly newBuyers: number;
@@ -115,6 +139,8 @@ export interface NewBuyers {
   };
   readonly boughtAgain: BoughtAgain;
   readonly firstOrderDiscount: FirstOrderEffect | null;
+  /** Null: nobody came by an invite, or it is not for this caller or this Market. */
+  readonly friendInvites: FriendInvites | null;
 }
 
 export function newBuyersOf(
@@ -122,6 +148,7 @@ export function newBuyersOf(
   previous: BuyerCounts,
   boughtAgain: BoughtAgain,
   firstOrderDiscount: FirstOrderEffect | null,
+  friendInvites: FriendInvites | null,
 ): NewBuyers {
   return {
     newBuyers: current.newBuyers,
@@ -134,5 +161,6 @@ export function newBuyersOf(
     },
     boughtAgain,
     firstOrderDiscount,
+    friendInvites,
   };
 }

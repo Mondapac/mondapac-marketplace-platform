@@ -35,7 +35,6 @@ import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketpl
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
 import type { DiscountUsesDependencies } from './application/discount-uses-sync';
-import type { MarketingDependencies } from './application/marketing-flow';
 import {
   DISCOUNT_USE_SOURCES,
   type DiscountUseSources,
@@ -989,8 +988,40 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           clock,
         }),
     },
-    ...[ViewMarketplaceNewBuyers, ViewMarketplaceRunningDiscounts].map((type) => ({
-      provide: type,
+    {
+      provide: ViewMarketplaceNewBuyers,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        CAMPAIGN_SOURCES,
+        CAMPAIGN_REPORT_READER,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        origins: CampaignSources,
+        orders: CampaignReportReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) =>
+        new ViewMarketplaceNewBuyers(gate, {
+          unitOfWork,
+          reader,
+          sources,
+          origins,
+          orders,
+          zone,
+          clock,
+        }),
+    },
+    {
+      provide: ViewMarketplaceRunningDiscounts,
       inject: [
         USE_CASE_GATE,
         UNIT_OF_WORK,
@@ -1006,11 +1037,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         sources: MarketingSources,
         zone: MarketZone,
         clock: Clock,
-      ) => {
-        const deps: MarketingDependencies = { unitOfWork, reader, sources, zone, clock };
-        return new type(gate, deps);
-      },
-    })),
+      ) => new ViewMarketplaceRunningDiscounts(gate, { unitOfWork, reader, sources, zone, clock }),
+    },
     {
       provide: DISCOUNT_USE_SOURCES,
       inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
