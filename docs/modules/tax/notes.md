@@ -1,7 +1,7 @@
 # tax: notes
 
 What the code does and what later slices rely on. The design is `docs/design/domain/tax.md`; admin
-strategies are ADR-0039.
+strategies are ADR-0039, amended by ADR-0073.
 
 ## The built-in strategy has a rate per tax category (tax section PR 0.2, 25 Dec 2026)
 
