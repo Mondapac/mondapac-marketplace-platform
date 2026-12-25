@@ -378,6 +378,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The campaigns that decide when popups, slides or showcases show, for their lists and editors
     // (marketing plan PR 4.2; query: `kind`, `ids`; the read key of the kind).
     'marketing/admin/content-campaigns',
+    // The terms of the seller referral with their versions, and the referrals with their tab counts
+    // and file (marketing plan PR 3.7; `marketing.seller-referral.view`).
+    'marketing/admin/seller-referral-terms',
+    'marketing/admin/seller-referral-list',
+    'marketing/admin/seller-referral-list/counts',
+    'marketing/admin/seller-referral-list/export',
     'marketing/admin/calendar',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
@@ -733,6 +739,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referral-program/preview',
     'promotions/admin/referral-program/publish',
     'promotions/admin/referral-program/turn-off',
+    // The next version of the seller referral terms (asks a fresh two-step code) and the cost check
+    // before it (marketing plan PR 3.7).
+    'marketing/admin/seller-referral-terms',
+    'marketing/admin/seller-referral-terms/preview',
     // The next version of the points program: its check, publishing it and taking back one that waits
     // to start (both ask a fresh two-step code; marketing plan PR 6.2).
     'loyalty/admin/program/preview',
@@ -1013,6 +1023,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/referrals/:id/check',
     'promotions/admin/referrals/:id/release',
     'promotions/admin/referrals/:id/refuse',
+    // A seller referral approved, or closed with a reason, with the version seen (marketing,
+    // marketing plan PR 3.7).
+    'marketing/admin/seller-referrals/:id/decision',
     // A campaign planned (a large budget asks a fresh two-step code), taken back to a draft or
     // ended now, each with the version seen (marketing, marketing plan PR 4.1).
     'marketing/admin/campaigns/:id/schedule',
@@ -1776,6 +1789,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id/sellers',
     // The page of one campaign (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
+    // One seller referral with its own terms (marketing plan PR 3.7).
+    'marketing/admin/seller-referrals/:id',
     'marketing/admin/campaigns/:id/links',
     'marketing/admin/campaigns/:id/emails',
     // What one campaign brought and cost (reporting, marketing plan PR 4.4).
@@ -2430,6 +2445,31 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'goal',
     'kind',
     'occasion',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
+  'marketing/admin/seller-referral-list': [
+    'view',
+    'q',
+    'reason',
+    'refusal',
+    'shop',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'marketing/admin/seller-referral-list/counts': ['q', 'reason', 'refusal', 'shop'],
+  'marketing/admin/seller-referral-list/export': [
+    'view',
+    'q',
+    'reason',
+    'refusal',
+    'shop',
     'sort',
     'direction',
     'format',
@@ -3548,6 +3588,23 @@ const REFERRAL_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+const SELLER_REFERRAL_REASON =
+  '(BUSINESS_UNKNOWN|BANK_ACCOUNT_UNKNOWN|BANK_ACCOUNT_CHANGED|OWNER_MAYBE_SAME|OWNER_UNKNOWN|SHOP_NOT_SELLING|REFERRER_NOT_SELLING)';
+const SELLER_REFERRAL_REFUSAL =
+  '(SAME_BUSINESS|SAME_BANK_ACCOUNT|SAME_OWNER|FRAUD|OTHER_SOURCE|OTHER)';
+const SELLER_REFERRAL_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  reason: new RegExp(`^${SELLER_REFERRAL_REASON}(,${SELLER_REFERRAL_REASON}){0,6}$`),
+  refusal: new RegExp(`^${SELLER_REFERRAL_REFUSAL}(,${SELLER_REFERRAL_REFUSAL}){0,5}$`),
+  shop: UUID,
+};
+const SELLER_REFERRAL_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...SELLER_REFERRAL_FILTER_SHAPES,
+  view: /^(all|waiting|running|review|reached|expired|rejected)$/,
+  sort: /^(joined|ends|reached)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const REVIEW_REASON = '(NEW_SELLER|HIGH_DISCOUNT|POST_REVIEW)';
 const PROMOTION_REVIEW_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
@@ -3611,6 +3668,30 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ...REFERRAL_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
     columns: exportColumns(['people', 'status', 'reasons', 'order', 'cost', 'joined', 'decided']),
+    ids: EXPORT_IDS,
+  },
+  'marketing/admin/seller-referral-list': {
+    ...SELLER_REFERRAL_LIST_SHAPES,
+    // The last page of 10,000 rows, as the API has it.
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'marketing/admin/seller-referral-list/counts': SELLER_REFERRAL_FILTER_SHAPES,
+  'marketing/admin/seller-referral-list/export': {
+    ...SELLER_REFERRAL_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'invited-by',
+      'status',
+      'reasons',
+      'sales',
+      'joined',
+      'ends',
+      'reached',
+      'reward',
+      'decided',
+    ]),
     ids: EXPORT_IDS,
   },
   'promotions/admin/customers/:id/coupons': { limit: /^[0-9]{1,3}$/, after: UUID },
@@ -5409,6 +5490,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'promotions/admin/coupons/list/export:ids': 7400,
   'promotions/admin/referrals/export:ids': 7400,
   'marketing/admin/campaign-list/export:ids': 7400,
+  'marketing/admin/seller-referral-list/export:ids': 7400,
   'promotions/admin/reviews/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,
@@ -5514,6 +5596,10 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/referrals',
   'promotions/admin/referrals/counts',
   'promotions/admin/referrals/export',
+  // The seller referrals: the same.
+  'marketing/admin/seller-referral-list',
+  'marketing/admin/seller-referral-list/counts',
+  'marketing/admin/seller-referral-list/export',
   // The Campaigns list, its counts, its file and the marketing year: the same.
   'marketing/admin/campaign-list',
   'marketing/admin/campaign-list/counts',
