@@ -155,6 +155,28 @@ model NotificationsAutomaticMail {
   @@schema("notifications")
 }
 
+/// One buyer's mail about one change of the points program (marketing plan R20): an attempt is taken
+/// before the send, `sent_at` closes it. Ids, a count and instants: no address, no content. Deleted
+/// 500 days after it was made. The CHECKs and the grants are hand-written in the migration.
+model NotificationsPointsChangeNotice {
+  marketId       String    @map("market_id") @db.VarChar(8)
+  /// The version of the points program in `loyalty` (a plain number, no foreign key).
+  programVersion Int       @map("program_version")
+  /// The buyer's account (a plain id, no foreign key).
+  accountId      String    @map("account_id") @db.Uuid
+  tenantId       String    @map("tenant_id")
+  attempts       Int       @db.SmallInt
+  nextTryAt      DateTime  @map("next_try_at") @db.Timestamptz(6)
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, programVersion, accountId])
+  /// The retention purge.
+  @@index([marketId, createdAt])
+  @@map("points_change_notices")
+  @@schema("notifications")
+}
+
 /// Whether an admin has an automatic email switched on; no row is off. The CHECKs and the grants are
 /// hand-written in the migration.
 model NotificationsAutomaticMailSwitch {

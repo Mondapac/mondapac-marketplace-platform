@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Logger, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -9,6 +20,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -28,7 +40,8 @@ import { TurnOffLanguage } from '../application/use-cases/turn-off-language.use-
 import { ViewLanguageHistory } from '../application/use-cases/view-language-history.use-case';
 import { ViewMarketLanguages } from '../application/use-cases/view-market-languages.use-case';
 import { LANGUAGES_PUBLISH_STEP_UP } from '../contracts/step-up';
-import { closedBody, refusal } from './http-answers';
+import { LANGUAGE_SURFACES } from '../domain/surfaces';
+import { closedBody, closedQuery, refusal } from './http-answers';
 import {
   AddLanguageRequest,
   LanguageChangeBody,
@@ -112,23 +125,28 @@ export class AdminLanguagesController {
     summary: 'The history of one buyer language of the Market (admin)',
     description:
       'Needs languages.language.view. The newest 100 changes first, removed Drafts included: ' +
-      'from and to state, the turn-off reason, who and when.',
+      'from and to state, the turn-off reason, who and when. `surface` picks the site (the ' +
+      'default) or one of the panels.',
   })
   @ApiParam(LANGUAGE)
+  @ApiQuery({ name: 'surface', required: false, enum: LANGUAGE_SURFACES })
   @ApiOkResponse({ type: LanguageHistoryBody })
   @ApiBadRequestResponse({
     ...ERROR,
-    description: 'validation.failed (a language not in the registry)',
+    description: 'validation.failed (a language not in the registry, or an unknown surface)',
   })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   async history(
     @Call() context: CallContext,
     @Param('language') language: string,
+    @Query() query: Record<string, unknown>,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.viewHistory.execute(context, { language });
+    const invalid = closedQuery(query, ['surface']);
+    if (invalid !== null) throw invalid;
+    const result = await this.viewHistory.execute(context, { language, surface: query.surface });
     logRoute(
       this.#logger,
       'languages.view-language-history-route',

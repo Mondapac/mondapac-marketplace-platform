@@ -14,6 +14,7 @@ import {
   FakeChangeActors,
   InMemoryAuditTrail,
 } from '../../../../../test/support/change-trail-fakes';
+import { FakeDrafting } from '../../../../../test/support/drafting-fakes';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
 import { InMemoryCounters } from '../../../../../test/support/sellers-submit-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
@@ -113,7 +114,9 @@ function setUp() {
   const gate = createUseCaseGate(markets, authorisation);
   const unitOfWork: UnitOfWork = { run: (_market, work) => work(), runOnce: noRunOnce };
   const localesPolicy = new MarketConfigStoreProfileLocales(markets);
+  const drafting = new FakeDrafting();
   const reading = {
+    ...drafting.ports,
     unitOfWork,
     storeProfiles: profiles,
     storeContent,
@@ -188,6 +191,7 @@ function setUp() {
       clock,
     }),
     readImage: new StoreImageReadOwn(gate, {
+      ...drafting.ports,
       unitOfWork,
       storeProfiles: profiles,
       storeImages,

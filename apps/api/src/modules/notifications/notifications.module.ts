@@ -29,6 +29,7 @@ import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import type { Clock } from '@mondapac/shared-kernel';
 import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
+import { LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
@@ -58,6 +59,12 @@ import type { AutomaticMailAdminDependencies } from './application/automatic-mai
 import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
 import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
+import { POINTS_CHANGE_NOTICE_REPOSITORY } from './application/ports/points-change-notice.repository';
+import {
+  SendPointsChangeNotices,
+  type PointsChangeNoticeDependencies,
+} from './application/use-cases/send-points-change-notices.use-case';
+import { sendPointsChangeNoticesJob } from './presentation/jobs/send-points-change-notices.job';
 import { sendAutomaticMailsJob } from './presentation/jobs/send-automatic-mails.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
@@ -315,6 +322,30 @@ const automaticMailProvider: FactoryProvider<SendAutomaticMails> = {
       Object.fromEntries(
         AUTOMATIC_MAIL_PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as AutomaticMailDependencies,
+    ),
+};
+
+const POINTS_CHANGE_PORTS: readonly [keyof PointsChangeNoticeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['loyalty', LOYALTY_NOTICE_FACADE],
+  ['notices', POINTS_CHANGE_NOTICE_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** The mail about a change of the points program (marketing plan R20, PR 6.2). */
+const pointsChangeProvider: FactoryProvider<SendPointsChangeNotices> = {
+  provide: SendPointsChangeNotices,
+  inject: [USE_CASE_GATE, ...POINTS_CHANGE_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendPointsChangeNotices(
+      gate,
+      Object.fromEntries(
+        POINTS_CHANGE_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as PointsChangeNoticeDependencies,
     ),
 };
 
@@ -595,6 +626,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
  * deadline, per device and only while the member may see orders; the admins are alerted when a push
  * service refuses our key or does not answer.
+ * Marketing PR 6.2: the mail to buyers with points before a change of the points program takes something
+ * away (`notifications.points-change-notices`).
  * Marketing plan PR 5.5: the devices a customer turned marketing notifications on for.
  */
 @Module({
@@ -607,6 +640,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CartModule,
     CustomersModule,
     PromotionsModule,
+    LoyaltyModule,
     SellersModule,
     SettingsModule,
     ReviewsModule,
@@ -711,6 +745,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     },
     cartReminderProvider,
     automaticMailProvider,
+    pointsChangeProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
     {
@@ -864,6 +899,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         RaisePushDeliveryAlert,
         PurgeMarketingMailSlots,
         SendAutomaticMails,
+        SendPointsChangeNotices,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -875,6 +911,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         pushDeliveryAlert: RaisePushDeliveryAlert,
         purgeMarketingSlots: PurgeMarketingMailSlots,
         automaticMails: SendAutomaticMails,
+        pointsChanges: SendPointsChangeNotices,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -885,6 +922,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         raisePushDeliveryAlertJob(pushDeliveryAlert),
         purgeMarketingMailSlotsJob(purgeMarketingSlots),
         sendAutomaticMailsJob(automaticMails),
+        sendPointsChangeNoticesJob(pointsChanges),
       ],
     ),
     {

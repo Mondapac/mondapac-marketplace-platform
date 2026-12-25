@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { OBSERVED_REGISTER_OUTCOMES } from '../domain/review-check';
+import { MAX_EXTRA_ACTIVITIES } from '../domain/seller-business-activities';
+
+export class RequestedActivities {
+  @ApiProperty({ format: 'uuid' }) mainActivityId!: string;
+  @ApiProperty({ type: [String], maxItems: MAX_EXTRA_ACTIVITIES }) extraActivityIds!: string[];
+}
 
 export class ApproveRequest {
   @ApiProperty({
@@ -15,6 +21,15 @@ export class ApproveRequest {
       'activities (GET …/review/checklist). Left out is none.',
   })
   checklistItemIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: () => RequestedActivities,
+    description:
+      'The activities the seller asked for, as the reviewer read them (GET …/review/checklist with ' +
+      'source requested). The approval assigns them to a seller that carries none. Refused with ' +
+      'review.checklist-changed when the seller asks for another set now or already carries one.',
+  })
+  requestedActivities?: RequestedActivities;
 }
 
 export class RejectRequest {

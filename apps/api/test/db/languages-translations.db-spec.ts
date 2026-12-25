@@ -8,8 +8,8 @@ import {
 import { buildManifest, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
+import { fullTranslatorAccess } from '../../src/modules/languages/application/testing/in-memory-translator-scopes';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
-import { SITE_KINDS } from '../../src/modules/languages/domain/translation';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
@@ -98,6 +98,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       clock,
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
+      translators: fullTranslatorAccess,
     };
     languages.rows.set(market.marketId, [
       {
@@ -301,8 +302,6 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         value: [
           [...(await deps.translations.reviewedTexts(market, 'fa')).keys()],
           [...(await deps.translations.previewTexts(market, 'fa')).keys()],
-          (await deps.translations.keys(market, SITE_KINDS)).map((row) => row.key),
-          (await deps.translations.ofLanguage(market, 'fa', SITE_KINDS)).map((row) => row.key),
         ],
       }),
       { readOnly: true },

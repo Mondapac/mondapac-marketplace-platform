@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-notice-switched-off-club",
+  "area": "users",
+  "title": "Points change mail while the buyers' club is switched off",
+  "desc": "While a buyers' program is off, a plan counts as known only when a member is on it now. A paused member, or one whose higher plan hides it, is not counted, and a program switched on after the mails went out does not send the rate of its plans again.",
+  "src": "marketing PR 6.2",
+  "date": "2026-12-25",
+  "trig": "before a buyers' program is switched off or on while a points change waits",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -255,8 +255,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Market's buyer languages (languages, ADR-0057): the list. One language's history is
     // read by its code (LANGUAGE_ROUTES).
     'languages/admin/languages',
-    // The translation coverage of every added language (languages, ADR-0057), read-only.
-    'languages/admin/translations/coverage',
+    // Every added language on the site and on both panels, with its state and the checks left
+    // (languages, ADR-0068), and the accounts limited to some languages (manage key).
+    'languages/admin/language-surfaces',
+    'languages/admin/translator-scopes',
     // The keys of one language, one row per key (languages, phase 5; query: `language`, `area`,
     // `search`, `pageSize`): a showcase's Translations window reads its own texts with it.
     'languages/admin/translations',
@@ -351,6 +353,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals',
     'promotions/admin/referrals/counts',
     'promotions/admin/referrals/export',
+    // The points program: its rates, rewards and name, and its versions (loyalty, marketing plan PR 6.2).
+    'loyalty/admin/program',
+    'loyalty/admin/program/versions',
     // The automatic emails to customers, their switches and counts (notifications, marketing plan
     // PR 5.4).
     'notifications/admin/automatic-emails',
@@ -538,6 +543,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/social-media',
     // The Business details (settings; keys settings.business-details.view / .manage).
     'settings/admin/business-details',
+    // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
+    'settings/admin/seller-sign-up',
     // The storefront Product listings tab (settings; keys settings.storefront-listing.view / .manage).
     'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
@@ -570,6 +577,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // The name of the points (loyalty, marketing plan PR 6.2).
+    'loyalty/admin/program/name',
     // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
     // version seen (notifications, marketing plan PR 5.4). A closed list, each path spelled out.
     'notifications/admin/automatic-emails/welcome',
@@ -662,6 +671,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Business details (settings): every changed field with its `expectedVersion`, all or
     // nothing; protected key settings.business-details.manage.
     'settings/admin/business-details',
+    // The Seller sign-up switch (settings; keys settings.seller-sign-up.view / .manage).
+    'settings/admin/seller-sign-up',
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -729,6 +740,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // before it (marketing plan PR 3.7).
     'marketing/admin/seller-referral-terms',
     'marketing/admin/seller-referral-terms/preview',
+    // The next version of the points program: its check, publishing it and taking back one that waits
+    // to start (both ask a fresh two-step code; marketing plan PR 6.2).
+    'loyalty/admin/program/preview',
+    'loyalty/admin/program/publish',
+    'loyalty/admin/program/cancel',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
@@ -836,8 +852,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // (sellers, ADR-0060 phase 3).
     'sellers/admin/service-areas',
     'sellers/admin/service-areas/check',
-    // Add a buyer language to the Market as a Draft (languages, ADR-0057). Publishing is not
-    // relayed yet (build phase 10); remove and history are by code (PAGE_ROUTES).
+    // Add a language to the Market as a Draft (languages, ADR-0057); every other change of a
+    // language is by its code (PAGE_ROUTES).
     'languages/admin/languages',
     // One translation saved, and a sensitive one approved by a second person (languages, phase 5).
     'languages/admin/translations/save',
@@ -2474,6 +2490,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   // The same for the buyer referrals; the versions of the reward go by page.
   'promotions/admin/referral-program/versions': ['before'],
+  'loyalty/admin/program/versions': ['before'],
   'promotions/admin/referrals': [
     'view',
     'q',
@@ -3629,6 +3646,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: EXPORT_IDS,
   },
   'promotions/admin/referral-program/versions': { before: /^[1-9][0-9]{0,8}$/ },
+  'loyalty/admin/program/versions': { before: /^[1-9][0-9]{0,8}$/ },
   'promotions/admin/referrals': {
     ...REFERRAL_LIST_SHAPES,
     page: /^([1-9][0-9]?|100)$/,
@@ -5555,6 +5573,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/coupons/list/export',
   // The buyer referrals: the same; and an unknown `before` would answer the newest versions.
   'promotions/admin/referral-program/versions',
+  'loyalty/admin/program/versions',
   'promotions/admin/referrals',
   'promotions/admin/referrals/counts',
   'promotions/admin/referrals/export',
@@ -5632,6 +5651,14 @@ const CLOSED_QUERY_TARGETS: ReadonlySet<string> = new Set(['catalog/admin/produc
 const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | undefined =>
   DELETE_QUERY_KEYS_OF_PAGE_ROUTE[pageRouteOf('DELETE', target.split('/')) ?? ''];
 
+/** The shaped query keys of a GET of one page route (a path with a segment of its own check). */
+const QUERY_SHAPES_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  // Without it the API answers the history of the site.
+  'languages/admin/languages/:language/history': { surface: /^(site|seller-panel|admin-panel)$/ },
+};
+const pageGetShapes = (target: string): Readonly<Record<string, RegExp>> | undefined =>
+  QUERY_SHAPES_OF_PAGE_ROUTE[pageRouteOf('GET', target.split('/')) ?? ''];
+
 /** The first known key of a strict target whose value cannot cross, or null. */
 function strictQueryRefusal(method: string, target: string, requestUrl: string): string | null {
   if (method === 'DELETE') {
@@ -5673,7 +5700,12 @@ const deleteQueryShapes = (method: string, target: string) =>
     : undefined;
 
 function queryKeysOfRequest(method: string, target: string): readonly string[] | undefined {
-  if (method === 'GET') return QUERY_KEYS[target] ?? QUERY_KEYS_WITH_ID[templateOf(target)];
+  if (method === 'GET') {
+    const known = QUERY_KEYS[target] ?? QUERY_KEYS_WITH_ID[templateOf(target)];
+    if (known !== undefined) return known;
+    const ofPage = pageGetShapes(target);
+    return ofPage === undefined ? undefined : Object.keys(ofPage);
+  }
   const shapes = deleteQueryShapes(method, target);
   return shapes === undefined ? undefined : Object.keys(shapes);
 }
@@ -5689,7 +5721,11 @@ function upstreamQuery(method: string, target: string, requestUrl: string): stri
   const keys = queryKeysOfRequest(method, target);
   if (keys === undefined) return '';
   const source = new URL(requestUrl).searchParams;
-  const shapes = deleteKeys ?? QUERY_SHAPES[target] ?? QUERY_SHAPES[template];
+  const shapes =
+    deleteKeys ??
+    QUERY_SHAPES[target] ??
+    QUERY_SHAPES[template] ??
+    (method === 'GET' ? pageGetShapes(target) : undefined);
   const kept = new URLSearchParams();
   for (const key of keys) {
     const value = source.get(key);
@@ -5728,6 +5764,9 @@ const PAGE_KEYS = [
   'order-confirmation',
   'account',
 ];
+/** The two panels as the languages module names them. */
+const PANEL_SURFACE = /^(seller|admin)-panel$/;
+
 const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
   // A landing page, which has an id and no key.
@@ -5742,6 +5781,10 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':layout': (value) => UUID.test(value),
   // A code of the supported-language registry: a bare language code (en, fa, ar).
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
+  // A panel a language is published on (languages, ADR-0068). The site has routes of its own.
+  ':panelSurface': (value) => PANEL_SURFACE.test(value),
+  // The account of a translator (languages, ADR-0068).
+  ':translator': (value) => UUID.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
   // An occasion template of the Market and one of its years (marketing plan PR 4.1).
@@ -5759,6 +5802,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The publish gate of one language, and the approval file (a PDF attachment) of one lawyer
     // sign-off, an audited read (languages, phase 10).
     'languages/admin/languages/:language/gate',
+    // The publish gate of one language on one panel (languages, ADR-0068).
+    'languages/admin/languages/:language/panels/:panelSurface/gate',
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
     'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
@@ -5813,6 +5858,13 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/turn-off',
     'languages/admin/languages/:language/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
+    // The same for one panel (languages, ADR-0068): "pages seen", publish (two-step code) and turn
+    // off (a reason); and what a translator's account may work on, set or taken away.
+    'languages/admin/languages/:language/panels/:panelSurface/pages-seen',
+    'languages/admin/languages/:language/panels/:panelSurface/publish',
+    'languages/admin/languages/:language/panels/:panelSurface/turn-off',
+    'languages/admin/translator-scopes/:translator',
+    'languages/admin/translator-scopes/:translator/remove',
     // One service area archived (sellers, ADR-0060 phase 3; step-up).
     'sellers/admin/service-areas/:area/archive',
   ],

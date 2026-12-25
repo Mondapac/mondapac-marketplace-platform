@@ -884,3 +884,24 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
+
+## "Get ready to sell" on the seller Home (seller sign-up PR 3.3, 2026-12-25)
+
+Panel only (`apps/seller/src/dashboard/get-ready/`): no API change, no migration.
+
+- **Who and when.** The Seller Owner (the two protected keys `identity.seller-role.edit` and
+  `sellers.business-identity.edit`), until an Offer of the shop has been published once (a taken-down one counts). The Offer counts are read first
+  and alone, so a shop that sells pays one read. When they cannot be read there is no card: nobody who may be
+  selling is told to get ready.
+- **Six steps, in this order:** two-step sign-in, opening hours (left out while the Market's store hours are
+  off), first product, bank account, pickup address, stock. `steps.ts` holds the rules. A step whose read fails
+  says so and the others stay as they are. A step that needs an earlier one has no button.
+- **First product.** An own product brings a draft Offer along that cannot be sent before the product is
+  approved, so only draft Offers beyond the draft products are called ready to send. Approving the product does not send the
+  Offer: the step then goes back to "to do", and its text says so beforehand.
+- **Notices.** While the card is open, the payout and stock-location notices do not show. They are back when the
+  card is hidden and after the first product is live. Certificate and health notices never wait for it.
+- **Hide and the address.** Both are the owner's choice in the `mp-get-ready` cookie, for one shop on one browser
+  (FE-20261225-get-ready-choice-on-account). Hidden, the card is one line with its progress and Show. An approved
+  seller has no page to change the address, so the card links to support.
+- **Markets without approval.** FE-20261225-home-health-before-seller-file, before the first one opens.

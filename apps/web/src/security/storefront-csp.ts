@@ -10,6 +10,8 @@
 // (force-static, revalidate, generateStaticParams, 'use cache') would serve Next's scripts without
 // one, and under 'strict-dynamic' the browser would block them all.
 
+import { STAND_IN_ORIGIN } from '../checkout/stripe-stand-in.ts';
+
 /** Paths whose responses are not documents (Next.js build files): no policy, no nonce. */
 export function policyPath(pathname: string): boolean {
   return !pathname.startsWith('/_next/');
@@ -22,6 +24,8 @@ export function makeNonce(): string {
 }
 
 const STRIPE_SCRIPTS = 'https://js.stripe.com https://*.js.stripe.com';
+// The local Stripe stand-in (src/checkout/stripe-stand-in.ts), in `next dev` only.
+const DEV_CONNECT = `ws: ${STAND_IN_ORIGIN}`;
 // Google Analytics 4 (SEO package 7), added only for a Market with a measurement ID. The tag is
 // loaded with the nonce and 'strict-dynamic' covers what it loads, so script-src stays as it is.
 const GA_CONNECT =
@@ -57,7 +61,7 @@ export function storefrontCsp(
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://*.stripe.com${imageOrigin ? ` ${imageOrigin}` : ''}${analytics ? ` ${GA_IMG}` : ''}`,
     "font-src 'self' data:",
-    `connect-src 'self' https://api.stripe.com https://merchant-ui-api.stripe.com${analytics ? ` ${GA_CONNECT}` : ''}${map ? ` ${MAP_CONNECT}` : ''}${dev ? ' ws:' : ''}`,
+    `connect-src 'self' https://api.stripe.com https://merchant-ui-api.stripe.com${analytics ? ` ${GA_CONNECT}` : ''}${map ? ` ${MAP_CONNECT}` : ''}${dev ? ` ${DEV_CONNECT}` : ''}`,
     `frame-src ${STRIPE_SCRIPTS} https://hooks.stripe.com`,
     // PWA (package M5). A service worker is governed by worker-src, which would otherwise fall back
     // to script-src, where 'strict-dynamic' makes the browser ignore 'self': the worker would be

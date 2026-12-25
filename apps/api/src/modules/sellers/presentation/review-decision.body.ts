@@ -5,25 +5,36 @@ import { isRecord, unknownFields, type FieldProblem } from './my-file.body';
 // use case; a value is never echoed.
 
 /**
- * The body of `POST …/review/approve`: revision N and, from business activities v2 phase 5, the
- * ticked review checklist items (an array; its ids are judged by the use case).
+ * The body of `POST …/review/approve`: revision N, from business activities v2 phase 5 the ticked
+ * review checklist items (an array; its ids are judged by the use case), and the activities the
+ * seller asked for when the approval assigns them (an object the use case reads).
  */
-export function parseApproveBody(
-  body: unknown,
-):
-  | { readonly revisionId: string; readonly checklistItemIds?: readonly unknown[] }
+export function parseApproveBody(body: unknown):
+  | {
+      readonly revisionId: string;
+      readonly checklistItemIds?: readonly unknown[];
+      readonly requestedActivities?: Readonly<Record<string, unknown>>;
+    }
   | readonly FieldProblem[] {
   if (!isRecord(body)) return [{ path: '', code: 'type' }];
-  const problems = unknownFields(body, ['revisionId', 'checklistItemIds']);
+  const problems = unknownFields(body, ['revisionId', 'checklistItemIds', 'requestedActivities']);
   const revisionId = requiredString(body, 'revisionId', problems);
   const ticked = Object.hasOwn(body, 'checklistItemIds') ? body['checklistItemIds'] : undefined;
   if (ticked !== undefined && !Array.isArray(ticked)) {
     problems.push({ path: 'checklistItemIds', code: 'type' });
   }
+  const requested = Object.hasOwn(body, 'requestedActivities')
+    ? body['requestedActivities']
+    : undefined;
+  if (requested !== undefined && !isRecord(requested)) {
+    problems.push({ path: 'requestedActivities', code: 'type' });
+  }
   if (problems.length > 0) return problems;
-  return Array.isArray(ticked)
-    ? { revisionId: revisionId!, checklistItemIds: ticked as readonly unknown[] }
-    : { revisionId: revisionId! };
+  return {
+    revisionId: revisionId!,
+    ...(Array.isArray(ticked) ? { checklistItemIds: ticked as readonly unknown[] } : {}),
+    ...(isRecord(requested) ? { requestedActivities: requested } : {}),
+  };
 }
 
 /** The body of `POST …/review/reject`: revision N and the reason. */

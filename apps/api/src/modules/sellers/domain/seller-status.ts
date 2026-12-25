@@ -79,6 +79,7 @@ export interface OnboardingStep {
 }
 
 const BUSINESS_PARTS: readonly DraftPart[] = ['storeName', 'businessName', 'phone'];
+const ACTIVITY_PARTS: readonly DraftPart[] = ['activity'];
 const ADDRESS_PARTS: readonly DraftPart[] = ['address', 'timezone'];
 
 /**
@@ -110,6 +111,7 @@ export function onboardingStepsOf(
   };
   const steps = [
     step('business', BUSINESS_PARTS, false),
+    step('activity', ACTIVITY_PARTS, false),
     step('address', ADDRESS_PARTS, input.outsideServiceArea === true),
     step('number', ['identifier'], input.registerNegative),
     step('slug', ['slug'], false),

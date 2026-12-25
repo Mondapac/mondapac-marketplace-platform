@@ -2,7 +2,7 @@
 // identity/seller/sign-up` and `POST identity/seller/verification-email`. The API takes them from
 // the storefront only when the request is same-origin from the Market's storefront origin and its
 // client address is proved under a storefront key (ADR-0037), so this side sends exactly that.
-// Answers are mapped to invalid, throttled or failed only; no API text reaches the page, and
+// Answers are mapped to invalid, throttled, closed or failed only; no API text reaches the page, and
 // nothing personal is logged (Hassan, PR #442).
 import 'server-only';
 import {
@@ -51,6 +51,28 @@ export function signUpHeaders(call: SellerSignUpCall): Headers {
       nowSeconds: Math.floor(now() / 1000),
     }),
   });
+}
+
+/** The Market's sign-up switch and form rules (`GET identity/seller/sign-up`). */
+export interface SellerSignUpRules {
+  readonly open: boolean;
+  readonly password: { readonly min: number; readonly max: number };
+  readonly businessIdentifier: string | null;
+}
+
+/** The rules in an API answer, or null when it is not one: then sign-up counts as closed. */
+export function signUpRulesOf(body: unknown): SellerSignUpRules | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { open, password, businessIdentifierScheme } = body as Record<string, unknown>;
+  if (typeof open !== 'boolean' || typeof password !== 'object' || password === null) return null;
+  const { minLength: min, maxLength: max } = password as Record<string, unknown>;
+  if (typeof min !== 'number' || typeof max !== 'number' || !(min >= 1 && max >= min)) return null;
+  return {
+    open,
+    password: { min, max },
+    businessIdentifier:
+      typeof businessIdentifierScheme === 'string' ? businessIdentifierScheme : null,
+  };
 }
 
 interface ApiError {
@@ -107,7 +129,7 @@ function retryAfter(body: ApiError | null, header: string | null): number {
 
 /**
  * Maps an API answer. 202 is accepted (the same for every address, AC 21); 429 throttled; a 400
- * the form can show is invalid; everything else, `request.busy`, `request.csrf` and
+ * the form can show is invalid; `seller-sign-up.closed` is closed; everything else, `request.busy`, `request.csrf` and
  * `access.unavailable` included, is failed.
  */
 export function mapSignUpAnswer(
@@ -120,6 +142,7 @@ export function mapSignUpAnswer(
   if (status === 202) return { kind: 'accepted' };
   if (status === 429)
     return { kind: 'throttled', retryAfterSeconds: retryAfter(body, retryAfterHeader) };
+  if (status === 403 && body?.code === 'seller-sign-up.closed') return { kind: 'closed' };
   if (status !== 400 || route !== 'sign-up') return { kind: 'failed' };
   if (body?.code === 'validation.failed')
     return fieldErrors(body.details?.fields) ?? { kind: 'failed' };

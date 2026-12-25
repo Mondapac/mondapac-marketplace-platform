@@ -242,6 +242,24 @@ export const SETTINGS_STOREFRONT_LISTING_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/** See the Seller sign-up page (Settings › Sellers): whether the Market takes new sellers. */
+export const SETTINGS_SELLER_SIGN_UP_VIEW = definePermission('settings', {
+  key: 'settings.seller-sign-up.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Open or close seller sign-up. Protected: opening it lets anyone create a seller account, closing
+ * it stops every new seller. Every change needs a fresh two-step code
+ * (`settings.seller-sign-up.change`), is audited and reviewed where the Market reviews the area.
+ */
+export const SETTINGS_SELLER_SIGN_UP_MANAGE = definePermission('settings', {
+  key: 'settings.seller-sign-up.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * See and change the Orders › Order alerts page (panel sound phase 1): how the seller panel rings
  * for a waiting order. Protected like the other settings keys given through a role.
@@ -388,6 +406,8 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_SOCIAL_MEDIA_VIEW,
   SETTINGS_BUSINESS_DETAILS_MANAGE,
   SETTINGS_BUSINESS_DETAILS_VIEW,
+  SETTINGS_SELLER_SIGN_UP_MANAGE,
+  SETTINGS_SELLER_SIGN_UP_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
   SETTINGS_ORDER_ALERTS_MANAGE,

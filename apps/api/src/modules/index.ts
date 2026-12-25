@@ -43,6 +43,7 @@ import { MembershipsModule } from './memberships';
 import { AgentsModule } from './agents';
 import { LoyaltyModule } from './loyalty';
 import { LoyaltyOrderEventsModule } from './loyalty/loyalty-order-events.module';
+import { LoyaltyProgramModule } from './loyalty/loyalty-program.module';
 import { MarketingModule } from './marketing';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
@@ -108,8 +109,10 @@ export const CORE_MODULES = [
  * to the languages publish gate (catalog reaches languages). `CourierInvoiceOrdersModule` binds
  * ordering's references and frozen quotes to the check of a courier's invoice in shipping (ordering
  * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
- * (ordering imports customers, which imports loyalty). `SignInSwitchesBindingModule` binds the buyer
- * sign-in provider switches kept by settings to identity (settings imports identity).
+ * (ordering imports customers, which imports loyalty). `LoyaltyProgramModule` binds the club's plans, the
+ * sales and the admins' names to the admin side of the points program the same way.
+ * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
+ * (settings imports identity).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -125,5 +128,6 @@ export const BINDING_MODULES = [
   LanguagesGateBindingModule,
   CourierInvoiceOrdersModule,
   LoyaltyOrderEventsModule,
+  LoyaltyProgramModule,
   SignInSwitchesBindingModule,
 ];

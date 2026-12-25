@@ -94,7 +94,14 @@
     "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 },
     "giftCoupons": { "perCustomerMonthlyMinor": 3000 }
   },
-  "loyalty": { "enabled": true },
+  "loyalty": {
+    "enabled": true,
+    "maxRewardMinor": 2000,
+    "maxReturnBps": 1000,
+    "lossNoticeOn": true,
+    "minDeliveryPoints": 300,
+    "minPlanMonthPoints": 300
+  },
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },
@@ -151,6 +158,7 @@
     "customerOrderPage": "https://storefront.zz.test/account/orders",
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
+    "pointsPage": "https://storefront.zz.test/account/rewards",
     "emailKinds": { "enabled": true },
     "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
@@ -323,6 +331,9 @@
       }
     },
     "signOutOthersThrottle": { "limit": 3, "windowMinutes": 30, "blockMinutes": 0 },
+    "sellerSignUp": {
+      "open": true
+    },
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
     "sellerMemberLimit": 25,

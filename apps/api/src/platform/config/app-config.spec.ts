@@ -65,6 +65,7 @@ describe('loadAppConfig', () => {
       aiKillSwitch: false,
       storefrontIndexing: { ceiling: 'off', sampleData: true },
       seedJobsOff: [],
+      sellerDraftingBeforeApproval: false,
       fakeTestFleetWebhookSecret: null,
       assistantModels: {
         apiKeys: {},
@@ -283,6 +284,32 @@ describe('loadAppConfig', () => {
           loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV: 'test', AI_TEST_ROUTES: value }),
         ).toThrow(/AI_TEST_ROUTES: must be distinct names among anthropic-api/);
       }
+    });
+  });
+
+  describe('drafting before approval (SELLER_DRAFTING_BEFORE_APPROVAL, ADR-0071)', () => {
+    const on = { HOSTED_MARKETS: 'AU', SELLER_DRAFTING_BEFORE_APPROVAL: 'on' };
+
+    it('is off when unset or off, and on only when asked for in development and test', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).sellerDraftingBeforeApproval).toBe(false);
+      expect(
+        loadAppConfig({ ...on, SELLER_DRAFTING_BEFORE_APPROVAL: 'off' })
+          .sellerDraftingBeforeApproval,
+      ).toBe(false);
+      for (const NODE_ENV of ['development', 'test']) {
+        expect(loadAppConfig({ ...on, NODE_ENV }).sellerDraftingBeforeApproval).toBe(true);
+      }
+    });
+
+    it('fails boot in production, without an explicit NODE_ENV and on any other value', () => {
+      const refused = /SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV/;
+      expect(() => loadAppConfig({ ...on, NODE_ENV: 'production', CLAMD_HOST: 'clamav' })).toThrow(
+        refused,
+      );
+      expect(() => loadAppConfig(on)).toThrow(refused);
+      expect(() =>
+        loadAppConfig({ ...on, NODE_ENV: 'test', SELLER_DRAFTING_BEFORE_APPROVAL: 'yes' }),
+      ).toThrow(/SELLER_DRAFTING_BEFORE_APPROVAL/);
     });
   });
 

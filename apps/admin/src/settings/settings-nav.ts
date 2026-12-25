@@ -85,6 +85,11 @@ import {
 } from '../social-media/types.ts';
 import { LISTING_MANAGE_PERMISSION, LISTING_VIEW_PERMISSION } from '../storefront-listing/types.ts';
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
+import {
+  SELLER_SIGN_UP_HREF,
+  SELLER_SIGN_UP_MANAGE_PERMISSION,
+  SELLER_SIGN_UP_VIEW_PERMISSION,
+} from '../seller-sign-up-setting/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 import {
@@ -174,6 +179,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: BUSINESS_DETAILS_HREF,
         view: [BUSINESS_DETAILS_VIEW_PERMISSION],
         manage: [BUSINESS_DETAILS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'sellers',
+    labelKey: 'settings.hub.group.sellers',
+    icon: 'store',
+    links: [
+      {
+        id: 'seller-sign-up',
+        labelKey: 'settings.hub.link.seller-sign-up',
+        descriptionKey: 'settings.hub.about.seller-sign-up',
+        keywordsKey: 'settings.hub.words.seller-sign-up',
+        href: SELLER_SIGN_UP_HREF,
+        view: [SELLER_SIGN_UP_VIEW_PERMISSION],
+        manage: [SELLER_SIGN_UP_MANAGE_PERMISSION],
       },
     ],
   },

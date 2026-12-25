@@ -1081,6 +1081,16 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         [code, state, sellerId],
       );
 
+    /** The seller's own choice of activities (plain ids, no foreign key), as the activity step stores it. */
+    const chooseActivity = (sellerId: string) =>
+      owner.query(
+        `INSERT INTO sellers.seller_activity_requests
+           (market_id, tenant_id, seller_id, main_activity_id, extra_activity_ids, requested_by, requested_at)
+         SELECT market_id, tenant_id, seller_id, $3::uuid, '{}', $4::uuid, now()
+           FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
+        [code, sellerId, randomUUID(), randomUUID()],
+      );
+
     /** A registered seller (AU: `pending`; ZZ: `approved` at registration) and its owner's context. */
     async function draftSeller(): Promise<{ sellerId: Id<'Seller'>; context: CallContext }> {
       const sellerId = await registerSeller(code);
@@ -1155,14 +1165,14 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           version: 2,
           draftComplete: false,
           submissionWithdrawn: false,
-          missing: parts('address', 'timezone', 'identifier', 'slug'),
+          missing: parts('activity', 'address', 'timezone', 'identifier', 'slug'),
         },
       });
       const saved = await app.get(MyFileSaveAddress).execute(context, {
         address: FIXTURE.address,
         timezone: FIXTURE.zones[1],
       });
-      expect(saved.ok && saved.value.missing).toEqual(parts('identifier', 'slug'));
+      expect(saved.ok && saved.value.missing).toEqual(parts('activity', 'identifier', 'slug'));
       expect(saved.ok && saved.value.draftComplete).toBe(false);
 
       const stored = await row(sellerId);
@@ -1275,7 +1285,11 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         (await app.get(MyFileSaveSlug).execute(context, { slug: `al-noor-${code.toLowerCase()}` }))
           .ok,
       ).toBe(true);
-      expect(await row(sellerId)).toMatchObject({ draft_complete: true, version: 5 });
+      // Every other part is there: without the choice of activities the draft is not complete.
+      expect(await row(sellerId)).toMatchObject({ draft_complete: false, version: 5 });
+      await chooseActivity(sellerId);
+      expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
+      expect(await row(sellerId)).toMatchObject({ draft_complete: true, version: 6 });
 
       // `suspended` and `approved` do not freeze the draft by themselves either. (A suspended
       // seller has no session in identity; the draft rule is the file's alone.)
@@ -1283,7 +1297,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         await setAccessState(sellerId, state);
         expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
       }
-      expect((await row(sellerId)).version).toBe(7);
+      expect((await row(sellerId)).version).toBe(8);
     });
 
     it('proves only the read-to-write guard: a save writes over the version it read, a lost race is conflict.stale', async () => {
@@ -1368,7 +1382,15 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           version: 2,
           draftComplete: false,
           submissionWithdrawn: false,
-          missing: parts('storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier'),
+          missing: parts(
+            'storeName',
+            'businessName',
+            'phone',
+            'activity',
+            'address',
+            'timezone',
+            'identifier',
+          ),
         },
       });
       expect(await row(sellerId)).toMatchObject({ draft_slug: `noor-${suffix}`, version: 2 });
@@ -1718,7 +1740,15 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             version: 2,
             draftComplete: false,
             submissionWithdrawn: false,
-            missing: parts('storeName', 'businessName', 'phone', 'address', 'timezone', 'slug'),
+            missing: parts(
+              'storeName',
+              'businessName',
+              'phone',
+              'activity',
+              'address',
+              'timezone',
+              'slug',
+            ),
             registerResult: null,
           },
         });
@@ -1795,6 +1825,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
 
       it('completes the draft with the number only where the Market requires it, and clears it', async () => {
         const { sellerId, context } = await draftSeller();
+        await chooseActivity(sellerId);
         await app.get(MyFileSaveGeneral).execute(context, GENERAL);
         await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address });
         await app.get(MyFileSaveSlug).execute(context, { slug: `noor-${code.toLowerCase()}` });

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-change-cancelled-mail",
+  "area": "users",
+  "title": "Tell members when an announced points change is cancelled",
+  "desc": "Members who were told of a lower rate or a dearer reward hear nothing when an admin cancels it; they only see that nothing changed.",
+  "src": "marketing PR 6.2",
+  "date": "2026-12-25",
+  "trig": "before the first change that takes something away",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -180,7 +180,14 @@
       "monthlyBudgetMinor": 100000
     }
   },
-  "loyalty": { "enabled": false },
+  "loyalty": {
+    "enabled": false,
+    "maxRewardMinor": 2000,
+    "maxReturnBps": 1000,
+    "lossNoticeOn": true,
+    "minDeliveryPoints": 300,
+    "minPlanMonthPoints": 300
+  },
   "marketing": {
     "budgetStepUpMinor": 200000,
     "campaignEmails": {
@@ -265,6 +272,7 @@
     "unsubscribePage": "https://storefront.au.mondapac.test/email/unsubscribe",
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
+    "pointsPage": "https://storefront.au.mondapac.test/account/rewards",
     "emailKinds": { "enabled": false },
     "customerPush": { "enabled": false },
     "marketingMail": { "quietFrom": "20:00", "quietUntil": "09:00" },
@@ -455,6 +463,9 @@
       }
     },
     "signOutOthersThrottle": { "limit": 5, "windowMinutes": 60, "blockMinutes": 0 },
+    "sellerSignUp": {
+      "open": false
+    },
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
     "sellerMemberLimit": 25,

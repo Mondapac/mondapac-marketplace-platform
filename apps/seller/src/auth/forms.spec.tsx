@@ -244,12 +244,12 @@ describe('SignInForm', () => {
 });
 
 describe('UserMenu', () => {
-  const menu = (approved = true) => (
+  const menu = (security = true) => (
     <UserMenu
       name="Sam Lee"
       email="sam@example.test"
       theme="system"
-      approved={approved}
+      security={security}
       csrfToken="csrf-1"
     />
   );
@@ -270,7 +270,7 @@ describe('UserMenu', () => {
     expect(screen.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('leaves Security out until the seller is approved', () => {
+  it('leaves Security out while it is not open to the seller', () => {
     render(wrap(menu(false)));
     open();
     expect(screen.queryByRole('link', { name: 'Security' })).toBeNull();

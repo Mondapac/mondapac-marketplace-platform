@@ -73,6 +73,7 @@
   ],
   "(shell)/account": ["profile", "security", "sessions", "settings.bar", "settings.leave"],
   "(shell)/content": [
+    "catalog.import",
     "confirm-remove",
     "content.blocked-words-warning",
     "content.footer",
@@ -121,6 +122,7 @@
     "catalog.tax",
     "lists-settings",
     "refund-limits",
+    "seller-sign-up-setting",
     "settings.bar",
     "settings.drawer",
     "settings.errors",
@@ -358,18 +360,9 @@
     "settings.danger"
   ],
   "(shell)/wallet/credits": ["wallet"],
-  "(shell)/seller-referral": [
-    "bulk-decide",
-    "catalog.queue.bulk",
-    "catalog.review",
-    "catalog.version.decision",
-    "offer-review.age",
-    "offer-review.bulk",
-    "offer-review.edits",
-    "offer-review.first",
-    "offer-review.reason",
+  "(shell)/points-program": [
+    "points-program",
     "promotions.unavailable",
-    "seller-referral",
     "settings.bar",
     "settings.leave"
   ],
@@ -395,6 +388,21 @@
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
   "(shell)/settings/wallet": ["settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
+  "(shell)/seller-referral": [
+    "bulk-decide",
+    "catalog.queue.bulk",
+    "catalog.review",
+    "catalog.version.decision",
+    "offer-review.age",
+    "offer-review.bulk",
+    "offer-review.edits",
+    "offer-review.first",
+    "offer-review.reason",
+    "promotions.unavailable",
+    "seller-referral",
+    "settings.bar",
+    "settings.leave"
+  ],
   "(shell)/automatic-emails": [
     "automatic-emails",
     "campaigns.emails.result",
@@ -512,7 +520,7 @@
   "(shell)/settings/ai-models": ["ai-models", "confirm-remove", "setting-history"],
   "(shell)/settings/assistant": ["settings.assistant"],
   "(shell)/settings/food-data": ["food-data-settings"],
-  "(shell)/settings/languages": ["languages"],
+  "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
   "(shell)/settings/promotions": [
     "customers.seller-picker",
@@ -639,7 +647,7 @@
   ],
   "(shell)/settings/order-acceptance": ["order-acceptance-settings"],
   "(shell)/settings/seller-assistant": ["settings.seller-assistant"],
-  "(shell)/content/translations/import": ["catalog.import"],
+  "(shell)/content/translations/import": [],
   "(shell)/catalog/business-activities": [
     "bulk-decide",
     "business-activities",

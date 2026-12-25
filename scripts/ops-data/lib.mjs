@@ -339,22 +339,56 @@ export async function ensureStarterActivities(admin, locale, activities = STARTE
   return byCode;
 }
 
+/** The activity of a code, creating the starter set (or the scenario's own set) when it is missing. */
+async function activityOf(
+  admin,
+  locale,
+  { activities = STARTER_ACTIVITIES, code = MAIN_ACTIVITY_CODE },
+) {
+  const activity = (await ensureStarterActivities(admin, locale, activities)).get(code);
+  if (activity === undefined) throw new Error(`no business activity ${code} for the seller`);
+  return activity;
+}
+
+/**
+ * The seller's own choice of its main business activity, which its application needs before it can
+ * be submitted. The admin makes sure the Market has the activity.
+ */
+export async function chooseMainActivity(admin, session, locale, choice = {}) {
+  const activity = await activityOf(admin, locale, choice);
+  await session.ok('PUT', '/sellers/my-file/activities', {
+    mainActivityId: activity.id,
+    extraActivityIds: [],
+  });
+}
+
+/**
+ * The business activities an approval names: the ones the seller asked for, which it then assigns.
+ * An application submitted before the choice was mandatory has none: the admin sets the activity
+ * first and the approval names nothing.
+ */
+export async function approvalActivities(admin, secret, sellerId, revisionId, locale, choice = {}) {
+  const checklist = await admin.ok(
+    'GET',
+    `/sellers/admin/${sellerId}/review/checklist?revisionId=${revisionId}`,
+  );
+  if (checklist.source === 'requested') {
+    const of = (main) =>
+      checklist.activities.filter((row) => row.main === main).map((row) => row.activityId);
+    return { requestedActivities: { mainActivityId: of(true)[0], extraActivityIds: of(false) } };
+  }
+  if (checklist.source === 'none') await setMainActivity(admin, secret, sellerId, locale, choice);
+  return {};
+}
+
 /**
  * Gives a seller its main business activity (ADR-0040 decision 4: an approval needs one): the
  * "General store" activity, found by its code. The change needs a fresh two-step code for its
  * action, and a code is accepted once, so a code is never sent twice (freshCode), and one proof
  * serves every seller for 4 minutes.
  */
-export async function setMainActivity(
-  admin,
-  secret,
-  sellerId,
-  locale,
-  { activities = STARTER_ACTIVITIES, code = MAIN_ACTIVITY_CODE } = {},
-) {
-  const activity = (await ensureStarterActivities(admin, locale, activities)).get(code);
-  if (activity === undefined) throw new Error(`no business activity ${code} for the seller`);
-  const activityId = activity.id;
+async function setMainActivity(admin, secret, sellerId, locale, choice) {
+  const activityId = (await activityOf(admin, locale, choice)).id;
   const actionKey = 'sellers.business-activity.change';
   const proofs = stepUpProofs.get(admin) ?? new Map();
   stepUpProofs.set(admin, proofs);

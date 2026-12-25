@@ -54,6 +54,7 @@ export default async function StoreHoursPage() {
         canEdit={page.canEdit}
         status={page.status}
         canClose={page.canClose}
+        beforeApproval={page.beforeApproval}
       />
     </SettingsShell>
   );
