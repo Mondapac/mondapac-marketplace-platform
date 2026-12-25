@@ -30907,10 +30907,11 @@
       },
       "campaigns-campaignId": {
         "title": "Campaign",
-        "about": "One campaign: its promotions and what is not ready yet, its links and partner codes, what it has spent, its goal and its time.",
+        "about": "One campaign: what it brought and cost, its promotions and what is not ready yet, its links and partner codes, what it has spent, its goal and its time.",
         "good": [
           "Spent here counts what the platform paid through a promotion while this campaign ran. The sellers’ part is not in it.",
           "The budget is checked every 5 minutes, so a campaign can go a little over it.",
+          "Discount cost under Results can differ from the budget. It is what the discounts of its orders cost in the end, with the sellers’ part, and less what refunds gave back.",
           "Ending a campaign does not stop its promotions.",
           "Openings are counted while the link is on and the campaign runs. They are numbers only: no buyer is stored.",
           "An order counts for the partner whose code the buyer typed, else for the last campaign link they opened in the 7 days before.",
@@ -36694,7 +36695,9 @@
         "counts": "Counting",
         "partner": "Partner",
         "code": "Code",
-        "promotion": "Promotion"
+        "promotion": "Promotion",
+        "orders": "Orders",
+        "sales": "Sales"
       },
       "counts-for": "Count {name}",
       "on": "On",
@@ -37008,6 +37011,82 @@
       "hidden": "You need permission to choose: {kinds}. They stay as they are.",
       "slides-failed": "The slides could not be read.",
       "save": "Save site content"
+    },
+    "report": {
+      "title": "Results",
+      "help": "What this campaign brought and what it cost.",
+      "definition": "Orders that a partner code or link of this campaign brought, or that used one of its discounts while it ran. Each counts once here, but it can also count in another campaign, so do not add campaigns together. Sales are what was paid, not extra sales caused by the campaign. Net revenue already has Mondapac’s discount cost taken off.",
+      "loading": "Loading the results",
+      "unavailable": "The results can’t be read right now. The rest of the page works.",
+      "retry": "Try again",
+      "links-off": "Link counting is off in this market. Only orders with a partner code or a discount of this campaign are included.",
+      "goal": "The goal of this campaign",
+      "goal-sellers": "The goal is new sellers. These results do not measure it.",
+      "goal-category": "The goal is sales of a category. Sales here are of all goods in these orders, not of one category.",
+      "orders": "Orders",
+      "sales": "Sales",
+      "sales-hint": "Goods with GST, less refunds",
+      "sales-incomplete": "Goods with GST, less refunds. Some older orders are missing",
+      "average": "Average order",
+      "new-buyers": "New buyers",
+      "repeat": "Repeat orders",
+      "unknown-buyers": "{count, plural, one {Not known for # order} other {Not known for # orders}}",
+      "cost": "Discount cost",
+      "cost-hint": "Mondapac {platform} · Sellers {sellers}",
+      "net": "Net revenue",
+      "net-hint": "{amount} an order, before GST. From {counted, number} of {orders, number} paid orders, including cancelled and refunded",
+      "net-unavailable": "Couldn’t load",
+      "not-yet": "Not yet",
+      "not-enough": "Not enough data yet",
+      "withheld": {
+        "history-not-loaded": "Older orders are still being read",
+        "ledger-not-ready": "The accounts are still being checked",
+        "too-few-orders": "Too many of the orders still wait for a cost"
+      },
+      "source": {
+        "title": "Where the orders came from",
+        "links": "Campaign links",
+        "partners": "Partner codes",
+        "discount": "Only a discount of the campaign"
+      },
+      "left-out": "Not counted: {reasons}.",
+      "left": {
+        "cancelled": "{count, number} cancelled",
+        "refunded": "{count, number} fully refunded",
+        "waiting": "{count, number} not paid yet"
+      },
+      "as-of": "As of {at}. Late orders and refunds can still change these figures.",
+      "state": {
+        "none": {
+          "title": "No orders yet",
+          "body": "Paid orders of this campaign show here within a few minutes."
+        },
+        "not-enough-data": {
+          "title": "Not enough data yet",
+          "body": "Figures show from {minimum} orders, so no single buyer can be recognised."
+        },
+        "not-started": {
+          "title": "Not started yet",
+          "body": "Results start when the campaign starts."
+        },
+        "preparing": {
+          "title": "Still being counted",
+          "body": "Discounts of older orders are still being read. Come back later."
+        },
+        "too-many-orders": {
+          "title": "Too many orders to add up here",
+          "body": "This page adds up at most 50,000 orders. See Analytics for the totals of the market."
+        },
+        "none-ended": {
+          "title": "No orders",
+          "body": "No paid orders came from this campaign."
+        }
+      },
+      "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
+      "average-incomplete": "Some older sales are missing",
+      "buyers-few": "Shown when new buyers and repeat orders are each 0, or at least 5",
+      "held-back": "Held back",
+      "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small."
     }
   }
 }

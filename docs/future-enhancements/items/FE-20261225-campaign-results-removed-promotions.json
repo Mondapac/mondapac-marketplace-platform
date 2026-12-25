@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-results-removed-promotions",
+  "area": "admin",
+  "title": "Results keep a promotion that left the campaign",
+  "desc": "The results use the promotions that are in the campaign now. A promotion taken out of a running campaign takes its discount-only orders and its cost out of the results as well. Remember since when and until when a promotion was in the campaign, and count its discounts for that time.",
+  "src": "Marketing PR 4.4",
+  "date": "2026-12-25",
+  "trig": "The first time an admin takes a used promotion out of a running campaign",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -7,6 +7,7 @@ import type {
   LinkWithCampaign,
   Removal,
 } from '../application/ports/campaign-link.repository';
+import type { CampaignSourcedOrder } from '../contracts/marketing-report.facade';
 import type { CampaignStatus } from '../domain/campaign';
 import type {
   CampaignLinkRecord,
@@ -253,6 +254,66 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
       ],
       skipDuplicates: true,
     });
+  }
+
+  async sourcedOrders(
+    market: MarketContext,
+    campaignId: Id<'Campaign'>,
+    partnerWindow: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    limit: number,
+  ): Promise<readonly CampaignSourcedOrder[]> {
+    const tx = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    const own = { where: { marketId, campaignId }, select: { id: true } };
+    const linkIds = (await tx.marketingCampaignLink.findMany(own)).map(({ id }) => id);
+    const partnerIds = (await tx.marketingCampaignPartner.findMany(own)).map(({ id }) => id);
+    // By (market_id, partner_id, recorded_at) and (market_id, link_id, recorded_at).
+    const byCode = await tx.marketingOrderSource.findMany({
+      where: {
+        marketId,
+        tenantId,
+        partnerId: { in: partnerIds },
+        recordedAt: { gte: toDate(partnerWindow.from), lt: toDate(partnerWindow.to) },
+      },
+      select: { orderId: true, partnerId: true },
+      take: limit,
+    });
+    const opened = await tx.marketingOrderSource.findMany({
+      where: { marketId, tenantId, linkId: { in: linkIds } },
+      select: { orderId: true, linkId: true, partnerId: true, recordedAt: true },
+      take: limit,
+    });
+    // An order with a partner's code is that partner's, whatever link came before it, but only while
+    // the campaign of the code ran: before and after it the code is nobody's, and the link counts.
+    const partners = await tx.marketingCampaignPartner.findMany({
+      where: {
+        marketId,
+        id: { in: [...new Set(opened.flatMap(({ partnerId }) => partnerId ?? []))] },
+      },
+      select: { id: true, campaign: { select: { status: true, startsAt: true, endsAt: true } } },
+    });
+    const campaignOf = new Map(partners.map(({ id, campaign }) => [id, campaign]));
+    const byLink = opened.filter(({ partnerId, recordedAt }) => {
+      // At the limit some rows were not read: too many, whatever a filter would leave.
+      if (opened.length === limit) return true;
+      const other = partnerId === null ? undefined : campaignOf.get(partnerId);
+      return (
+        other === undefined ||
+        other.status === 'DRAFT' ||
+        recordedAt < other.startsAt ||
+        recordedAt >= other.endsAt
+      );
+    });
+    return [
+      ...byCode.map(({ orderId, partnerId }) => ({
+        orderId: orderId as Id<'Order'>,
+        source: { kind: 'PARTNER_CODE' as const, id: partnerId as Id<'CampaignPartner'> },
+      })),
+      ...byLink.map(({ orderId, linkId }) => ({
+        orderId: orderId as Id<'Order'>,
+        source: { kind: 'CAMPAIGN_LINK' as const, id: linkId as Id<'CampaignLink'> },
+      })),
+    ].slice(0, limit);
   }
 }
 
