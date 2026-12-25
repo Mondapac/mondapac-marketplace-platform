@@ -1088,6 +1088,8 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   buyer shares the link.
 - **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
   "on your account" when the buyer has an invite.
+- **A link during an outage.** Only the API's own `promotions.not-found` or `promotions.disabled` leads home with "no
+  longer valid". Any other failure keeps the visitor at the link's address with "try the link again in a moment".
 - **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
   link that leaves the site, and theirs holds the code.
 - **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with

@@ -20,7 +20,10 @@ vi.mock('next-intl/server', () => ({
       values === undefined ? `${namespace}.${key}` : `${key} ${values.store}`,
     ),
 }));
-vi.mock('../src/invite/friend-invite.tsx', () => ({ FriendInvite: () => null }));
+vi.mock('../src/invite/friend-invite.tsx', () => ({
+  FriendInvite: () => null,
+  FriendInviteUnread: () => 'unread',
+}));
 vi.mock('../src/seo/metadata.ts', () => ({
   seoDescription: () => Promise.resolve('words'),
   pageMetadata: (page: object) =>
@@ -81,12 +84,29 @@ describe('/invite/friend/<code>', () => {
   });
 
   it.each([
-    ['no program is on', 404, { code: 'promotions.not-found' }],
-    ['the API is away', 503, {}],
-    ['the answer cannot be read', 200, { ...OFFER, currency: null }],
-  ])('leads home with a note while %s', async (_name, status, body) => {
-    answer(status, body);
+    ['no program is on', { code: 'promotions.not-found' }],
+    ['promotions are off', { code: 'promotions.disabled' }],
+  ])('leads home with a note while %s', async (_name, body) => {
+    answer(404, body);
     await expect(page('ABCDEFGH2345')).rejects.toThrow('REDIRECT /?invite=invalid');
+  });
+
+  it.each([
+    ['the API is away', 503, {}],
+    ['the API has no key for codes', 503, { code: 'promotions.unavailable' }],
+    ['the route is not there', 404, {}],
+    ['there are too many requests', 429, { code: 'request.throttled' }],
+    ['the answer cannot be read', 200, { ...OFFER, currency: null }],
+  ])('stays at the link and says to try again while %s', async (_name, status, body) => {
+    answer(status, body);
+    const drawn = await page('ABCDEFGH2345');
+    expect((drawn.type as () => unknown)()).toBe('unread');
+    expect(JSON.stringify(drawn.props)).not.toContain('ABCDEFGH2345');
+  });
+
+  it('stays at the link when the API cannot be reached', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+    expect(((await page('ABCDEFGH2345')).type as () => unknown)()).toBe('unread');
   });
 
   it('asks nothing for a text that can be no code', async () => {
