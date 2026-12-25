@@ -949,6 +949,7 @@
     "invite": {
       "loading": "Loading your invites…",
       "failed": "We can’t show your invites right now.",
+      "failed-received": "We can’t show the invite you joined with right now.",
       "retry": "Try again",
       "off-title": "Invites are not open right now",
       "off-body": "There is nothing to do here for the moment.",
@@ -962,9 +963,9 @@
       "said": {
         "link": "Link copied.",
         "code": "Code copied.",
-        "failed": "We could not copy it. Select the link and copy it yourself."
+        "failed": "We could not copy it. Select it and copy it yourself."
       },
-      "message": "Join me on {store} and get {amount} after your first order.",
+      "message": "Join me on {store} and get {amount} in rewards after your first order is delivered. Conditions apply.",
       "subject": "An invite to {store}",
       "qr": "QR code of your invite link",
       "yours": "Your invites",
@@ -2916,7 +2917,7 @@
     },
     "friend": {
       "title": "A friend invited you to {store}",
-      "lead": "Get {amount} after your first order.",
+      "lead": "Get {amount} in rewards after your first order is delivered.",
       "how": "How it works",
       "step-account": "Create your account and choose to use the invite.",
       "within": "{days, plural, one {It must be delivered within # day of using the invite.} other {It must be delivered within # days of using the invite.}}",
@@ -2930,10 +2931,11 @@
       "using": "One moment…",
       "see": "See your invite",
       "joined": "The invite is on your account.",
-      "not-eligible": "This account can’t use the invite. Invites are for new customers, once each.",
+      "not-eligible": "This account can’t use this invite.",
       "not-found": "This invite link is no longer valid.",
       "throttled": "Too many tries. Wait a moment and try again.",
-      "failed": "We could not use the invite just now. Try again."
+      "failed": "We could not use the invite just now. Try again.",
+      "signed-out": "Sign in again to use the invite."
     }
   },
   "popup-preview": {

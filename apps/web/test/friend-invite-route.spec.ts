@@ -14,6 +14,12 @@ vi.mock('next/navigation', () => ({
     throw new Error(`REDIRECT ${to}`);
   },
 }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: string) =>
+    Promise.resolve((key: string, values?: { store: string }) =>
+      values === undefined ? `${namespace}.${key}` : `${key} ${values.store}`,
+    ),
+}));
 vi.mock('../src/invite/friend-invite.tsx', () => ({ FriendInvite: () => null }));
 vi.mock('../src/seo/metadata.ts', () => ({
   seoDescription: () => Promise.resolve('words'),
@@ -91,7 +97,11 @@ describe('/invite/friend/<code>', () => {
   it('is not indexed, and its address is not printed, passed on or asked a menu for', async () => {
     const { generateMetadata } = await import('../app/invite/friend/[code]/page.tsx');
     const head = await generateMetadata();
-    expect(head).toMatchObject({ noindex: true, referrer: 'no-referrer' });
+    expect(head).toMatchObject({
+      name: 'friend.title store.title',
+      noindex: true,
+      referrer: 'no-referrer',
+    });
     expect(head.alternates).toBeUndefined();
     expect(head.openGraph).toBeUndefined();
     expect(menuPathOf('/invite/friend/ABCDEFGH2345')).toBe('/other');

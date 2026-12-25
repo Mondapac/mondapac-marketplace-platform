@@ -144,10 +144,8 @@ export function RewardsPage() {
   // Known to have nothing here yet: not a member whose level could not be read, nor one with a past.
   const invites = friends.state.kind === 'ok' ? friends.state.value : null;
   // An invite the buyer came by is here while there is something to do about it.
-  const invited =
-    received.state.kind === 'ok' && received.state.value.invite?.state === 'waiting'
-      ? received.state.value.invite
-      : null;
+  const own = received.state.kind === 'ok' ? received.state.value.invite : null;
+  const invited = own?.state === 'waiting' && own.expiresAt !== null ? own : null;
   const isNew = !hasCard && rewards?.coupons.length === 0 && clubState.kind !== 'unknown';
   return (
     <AccountFrame title={title}>
@@ -180,7 +178,7 @@ export function RewardsPage() {
           ) : null}
         </div>
       )}
-      {invited === null ? null : <ReceivedCard invite={invited} />}
+      {invited === null ? null : <ReceivedCard invite={invited} quiet />}
       {mine.kind === 'failed' ? (
         <CouponsFailed
           retry={() => {
@@ -194,6 +192,7 @@ export function RewardsPage() {
       {invites === null ? null : <InviteCard invites={invites} />}
       {friends.state.kind === 'failed' || received.state.kind === 'failed' ? (
         <InvitesFailed
+          part={friends.state.kind === 'failed' ? 'failed' : 'failed-received'}
           next={['ivp-card-h', 'ivp-got-h', 'coupons']}
           retry={() => Promise.all([friends.reload(), received.reload()])}
         />

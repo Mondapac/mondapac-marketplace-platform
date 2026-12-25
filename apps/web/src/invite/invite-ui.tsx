@@ -198,9 +198,11 @@ export function InviteJoiner() {
     if (!sessionReady) return;
     if (wasSignedIn.current && !signedIn) clearInvite();
     wasSignedIn.current = signedIn;
-    setInvite(live && signedIn ? readInvite() : null);
-    setFriendCode(live && signedIn ? readFriendCode() : null);
-  }, [live, signedIn, sessionReady]);
+    // Read again once the banner of a link's page goes: what was used or refused there is over.
+    const asks = live && signedIn && !banner;
+    setInvite(asks ? readInvite() : null);
+    setFriendCode(asks ? readFriendCode() : null);
+  }, [live, signedIn, sessionReady, banner]);
 
   if (banner) return null;
   if (friendCode !== null) {

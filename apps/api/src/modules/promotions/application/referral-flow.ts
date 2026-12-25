@@ -160,18 +160,19 @@ export async function viewMyReferral(
   if (!switched.ok) return switched;
   const rules = switched.value.rules.referral ?? null;
   if (rules === null) return err({ code: 'promotions.not-found' });
-  if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
   const now = deps.clock.now();
-  const code = deps.codeCrypto.referralCode(
-    subjectOf(context, customer.accountId),
-    rules.alphabet,
-    rules.codeLength,
-  );
-  const hash = deps.codeCrypto.referralHash(code);
 
   return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
     const program = await offerOf(deps, context, switched.value, rules, now);
+    // Before the code: a Market without a program needs no key for codes.
     if (program === null) return err({ code: 'promotions.not-found' });
+    if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+    const code = deps.codeCrypto.referralCode(
+      subjectOf(context, customer.accountId),
+      rules.alphabet,
+      rules.codeLength,
+    );
+    const hash = deps.codeCrypto.referralHash(code);
     const stored = await deps.referrals.findCode(context.market, customer.accountId);
     if (stored === null) {
       const inserted = await deps.referrals.insertCode(context.market, {
@@ -243,13 +244,13 @@ export async function viewReferralOffer(
   if (!switched.ok) return switched;
   const rules = switched.value.rules.referral ?? null;
   if (rules === null) return err({ code: 'promotions.not-found' });
-  if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
   const now = deps.clock.now();
   return deps.unitOfWork.run<ReferralOfferView, PromotionsFailure>(
     context.market,
     async () => {
       const program = await offerOf(deps, context, switched.value, rules, now);
       if (program === null || program.testMode) return err({ code: 'promotions.not-found' });
+      if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
       return ok({
         refereeRewardMinor: rewardValue(program.referee),
         referee: await offeredReward(deps, context, program.referee),
@@ -281,8 +282,11 @@ export interface ReceivedInviteView {
     readonly referee: OfferedReward;
     readonly currency: string;
     readonly minFirstOrderMinor: bigint;
-    /** The instant by which the order must be delivered. */
-    readonly expiresAt: Temporal.Instant;
+    /**
+     * The instant by which the order must be delivered; null once there is no order left to place.
+     * A past one beside `waiting`, or one to come beside `ended`, would tell of a check.
+     */
+    readonly expiresAt: Temporal.Instant | null;
   } | null;
 }
 
@@ -328,16 +332,19 @@ export async function viewReceivedInvite(
       if (program === null || pay?.mode !== 'REAL') {
         return ok({ joined: true, live: false, invite: null });
       }
+      const state = stateOf(referral, now);
+      const isOpen =
+        state === 'waiting' && referral.expiresAt.epochMilliseconds > now.epochMilliseconds;
       return ok({
         joined: true,
         live: false,
         invite: {
-          state: stateOf(referral, now),
+          state,
           refereeRewardMinor: rewardValue(pay.referee),
           referee: await offeredReward(deps, context, pay.referee),
           currency: settings.currency,
           minFirstOrderMinor: minFirstOrderOf(program),
-          expiresAt: referral.expiresAt,
+          expiresAt: isOpen ? referral.expiresAt : null,
         },
       });
     },

@@ -36,6 +36,16 @@ export function InviteShare({ invites: { code, friend } }: { readonly invites: M
       () => setSaid('failed'),
     );
   };
+  // Buttons, not links: an analytics tag may report the address of a link that leaves the site, and
+  // these hold the buyer's code.
+  const text = encodeURIComponent(`${message} ${url}`);
+  const whatsapp = () =>
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+  const email = () =>
+    window.open(
+      `mailto:?subject=${encodeURIComponent(t('subject', { store }))}&body=${text}`,
+      '_self',
+    );
   const download = () => {
     void qrPng(url).then((blob) => {
       if (blob === null) return;
@@ -70,26 +80,18 @@ export function InviteShare({ invites: { code, friend } }: { readonly invites: M
             {t('copy-code')}
           </button>
         </p>
-        <p className="rw-added" role="status">
+        <p className={said === 'failed' ? 'rw-err' : 'rw-added'} role="status">
           {said === null ? null : t(`said.${said}`)}
         </p>
         <div className="ac-acts">
-          <a
-            className="btn ghost"
-            href={`https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <button type="button" className="btn ghost" onClick={whatsapp}>
             <Icon name="chat" />
             {shop('whatsapp')}
-          </a>
-          <a
-            className="btn ghost"
-            href={`mailto:?subject=${encodeURIComponent(t('subject', { store }))}&body=${encodeURIComponent(`${message} ${url}`)}`}
-          >
+          </button>
+          <button type="button" className="btn ghost" onClick={email}>
             <Icon name="mail" />
             {shop('email')}
-          </a>
+          </button>
           {canShare ? (
             <button
               type="button"

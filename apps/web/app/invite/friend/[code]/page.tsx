@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { FriendInvite } from '../../../../src/invite/friend-invite.tsx';
 import { FRIEND_CODE_SHAPE } from '../../../../src/invite/friend-offer.ts';
@@ -15,7 +16,9 @@ interface Props {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  const [t, store] = await Promise.all([getTranslations('invite'), getTranslations('store')]);
   const base = await pageMetadata({
+    name: t('friend.title', { store: store('title') }),
     description: await seoDescription('home'),
     path: '/',
     noindex: true,

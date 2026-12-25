@@ -10278,6 +10278,12 @@ button.login {
   border: 1.5px solid var(--sf-teal);
   color: var(--sf-teal);
 }
+.ivp-enter > div {
+  flex-wrap: wrap;
+}
+.ivp-enter input {
+  flex: 1 1 180px;
+}
 .ac-card p.rw-err {
   color: var(--sf-error);
   text-align: start;

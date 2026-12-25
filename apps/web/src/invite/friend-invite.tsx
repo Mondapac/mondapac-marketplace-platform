@@ -66,13 +66,14 @@ export function FriendInvite({
             {terms === '' ? null : <span className="invf-terms">{terms}</span>}
           </li>
         </ol>
-        <p className="rw-note">{t('friend.new-only')}</p>
+        <p className="rw-note ivp-text">{t('friend.new-only')}</p>
       </section>
     </div>
   );
 }
 
-type Outcome = Exclude<JoinAnswer, 'signed-out'>;
+/** The answers after which the same code can be tried once more. */
+const AGAIN: ReadonlySet<string> = new Set<JoinAnswer>(['failed', 'throttled', 'signed-out']);
 
 /**
  * "Use the invite" for a signed-in buyer. A buyer who cannot use one is told at once, not after a
@@ -81,7 +82,8 @@ type Outcome = Exclude<JoinAnswer, 'signed-out'>;
  */
 export function FriendPanel({ code, frame }: { readonly code: string; readonly frame?: string }) {
   const t = useTranslations('invite');
-  const [state, setState] = useState<'checking' | 'ask' | 'busy' | 'gone' | Outcome>('checking');
+  const { setLoginOpen } = useStore();
+  const [state, setState] = useState<'checking' | 'ask' | 'busy' | 'gone' | JoinAnswer>('checking');
   const said = useRef<HTMLParagraphElement>(null);
   const forget = () => {
     // On the link's own page a signed-in buyer has no kept code, or another one: only this one goes.
@@ -106,16 +108,15 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
   const use = async () => {
     setState('busy');
     const answer = await joinByFriend(code);
-    if (answer === 'signed-out') return setState('ask');
-    // Kept after a fault, so that the buyer can try again.
-    if (answer !== 'failed' && answer !== 'throttled') forget();
+    // Kept while the buyer can try again.
+    if (!AGAIN.has(answer)) forget();
     setState(answer);
     // The button is gone: what became of it takes the focus.
     requestAnimationFrame(() => said.current?.focus());
   };
 
   if (state === 'gone' || (state === 'checking' && frame !== undefined)) return null;
-  const isOpen = state === 'ask' || state === 'busy' || state === 'failed' || state === 'throttled';
+  const isOpen = state === 'ask' || state === 'busy' || AGAIN.has(state);
   const body = (
     <div className="inv-join" role="group" aria-label={t('friend.panel')}>
       {state === 'checking' ? <p>{t('friend.checking')}</p> : null}
@@ -135,6 +136,11 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
             onClick={state === 'busy' ? undefined : () => void use()}
           >
             {t(state === 'busy' ? 'friend.using' : 'friend.use')}
+          </button>
+        ) : null}
+        {state === 'signed-out' ? (
+          <button className="btn ghost" type="button" onClick={() => setLoginOpen(true)}>
+            {t('sign-in')}
           </button>
         ) : null}
         {state === 'joined' ? (

@@ -1074,9 +1074,15 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
   (`gstRulingConfirmed`); the site then shows nothing.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
-  sentence. The page says that every invite is checked. `canJoin` leaves out the earlier account of R22 on
-  purpose: it would tell that there was one. No friend is named, and the platform writes to no friend: the
+  sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
+  so a day gone by beside `waiting` tells of no check. `canJoin` leaves out the earlier account of R22 on
+  purpose. A signed-in buyer who had one can still infer it for themselves: `apply` answers `not-eligible`
+  before it looks at the code. No friend is named, and the platform writes to no friend: the
   buyer shares the link.
+- **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
+  "on your account" when the buyer has an invite.
+- **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
+  link that leaves the site, and theirs holds the code.
 - **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
   the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
   that still end as `CAP_REACHED`.

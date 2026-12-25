@@ -35,10 +35,13 @@ export function InviteCounts({ invites }: { readonly invites: MyInvites }) {
 export function ReceivedCard({
   invite: { state, reward, minOrder, expiresAt },
   focus = false,
+  quiet = false,
 }: {
   readonly invite: ReceivedInvite;
   /** Take the focus when it appears: it took the place of the code box. */
   readonly focus?: boolean;
+  /** Beside another main button. */
+  readonly quiet?: boolean;
 }) {
   const t = useTranslations('account.invite.received');
   const locale = useLocale();
@@ -50,7 +53,9 @@ export function ReceivedCard({
   }, [focus]);
   // No day rather than a wrong one, for a moment after signing in on the page.
   const day =
-    marketTimezone === null ? null : formatInstantDay(expiresAt, locale, true, marketTimezone);
+    marketTimezone === null || expiresAt === null
+      ? null
+      : formatInstantDay(expiresAt, locale, true, marketTimezone);
   const terms = couponTermsOf(reward);
   return (
     <section className="rw-side ivp-got" aria-labelledby="ivp-got-h">
@@ -59,17 +64,21 @@ export function ReceivedCard({
       </h2>
       {state === 'waiting' ? (
         <>
-          <p>
-            {orderOf(minOrder)} {day === null ? null : t('by', { day })}
-          </p>
+          {expiresAt === null ? null : (
+            <p>
+              {orderOf(minOrder)} {day === null ? null : t('by', { day })}
+            </p>
+          )}
           <p>
             {t('reward')} <b>{rewardOf(reward)}</b>
           </p>
           {terms === '' ? null : <p>{terms}</p>}
           <p>{t('check')}</p>
-          <Link className="btn" href="/">
-            {t('shop')}
-          </Link>
+          {expiresAt === null ? null : (
+            <Link className={quiet ? 'btn ghost' : 'btn'} href="/">
+              {t('shop')}
+            </Link>
+          )}
         </>
       ) : state === 'rewarded' ? (
         <p>
@@ -84,9 +93,12 @@ export function ReceivedCard({
 
 /** The invites could not be read. The button stays while they are read again, so the focus does too. */
 export function InvitesFailed({
+  part = 'failed',
   retry,
   next,
 }: {
+  /** `failed-received`: only the invite the buyer came by could not be read. */
+  readonly part?: 'failed' | 'failed-received';
   readonly retry: () => Promise<unknown>;
   /** The headings, best first, one of which takes the focus when this goes with its button. */
   readonly next: readonly string[];
@@ -110,7 +122,7 @@ export function InvitesFailed({
     <section className="ac-card rw-coupons" aria-labelledby="ivp-failed-h">
       <h2 id="ivp-failed-h">{t('card-title')}</h2>
       <p className="rw-note" role="status">
-        {t(retrying ? 'loading' : 'failed')}
+        {t(retrying ? 'loading' : part)}
       </p>
       <button
         ref={button}

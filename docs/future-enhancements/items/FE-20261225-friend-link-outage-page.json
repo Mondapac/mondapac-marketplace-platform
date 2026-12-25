@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-friend-link-outage-page",
+  "area": "infra",
+  "title": "A friend link during an outage",
+  "desc": "When the API does not answer, the page of a friend's invite link leads to the home page with the note that the link is no longer valid, although it is. A friend may give up a good link. Missing: a note of its own that says to try the link again in a moment.",
+  "src": "Marketing plan PR 3.4 review, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "before a refer-a-friend program pays real credit in any Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

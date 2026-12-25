@@ -1269,8 +1269,13 @@ export class ReceivedInviteItem {
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty({ description: 'The least the first order must keep, in goods; 0: any order.' })
   minFirstOrderMinor!: string;
-  @ApiProperty({ description: 'The instant by which that order must be delivered.' })
-  expiresAt!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The instant by which that order must be delivered; null once there is no order left to place.',
+  })
+  expiresAt!: string | null;
 }
 
 export class ReceivedInviteBody {
@@ -1290,7 +1295,7 @@ export function receivedInviteBody({ canJoin, invite }: ReceivedInviteView): Rec
             referee: myReferralRewardBody(invite.referee),
             currency: invite.currency,
             minFirstOrderMinor: minor(invite.minFirstOrderMinor),
-            expiresAt: iso(invite.expiresAt),
+            expiresAt: invite.expiresAt === null ? null : iso(invite.expiresAt),
           },
   };
 }

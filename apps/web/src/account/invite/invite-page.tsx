@@ -61,6 +61,8 @@ function CodeBox({ onJoined }: { readonly onJoined: () => Promise<void> }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<'empty' | Exclude<JoinAnswer, 'joined'> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isJoined, setIsJoined] = useState(false);
+  const done = useRef<HTMLParagraphElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const submit = async (event: FormEvent) => {
@@ -72,16 +74,28 @@ function CodeBox({ onJoined }: { readonly onJoined: () => Promise<void> }) {
     const answer = text === '' ? 'empty' : await joinByFriend(text);
     if (answer === 'joined') {
       clearInvite();
-      return onJoined();
+      await onJoined();
+      // Still here only when the invite could not be read again: it is on the account all the same.
+      setIsJoined(true);
+      requestAnimationFrame(() => done.current?.focus());
+      return;
     }
     setBusy(false);
     setError(answer);
     input.current?.focus();
   };
+  if (isJoined) {
+    return (
+      <p className="ac-note" role="status" ref={done} tabIndex={-1}>
+        <Icon name="check" />
+        <span>{said('joined')}</span>
+      </p>
+    );
+  }
   return (
     <section className="ac-card" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>{t('enter-title')}</h2>
-      <form className="rw-add" noValidate onSubmit={(event) => void submit(event)}>
+      <form className="rw-add ivp-enter" noValidate onSubmit={(event) => void submit(event)}>
         <label htmlFor={id}>{t('enter')}</label>
         <div>
           <input
@@ -143,12 +157,16 @@ export function InvitePage() {
   const invites = mine.state.kind === 'ok' ? mine.state.value : null;
   const got = received.state.kind === 'ok' ? received.state.value : null;
   const isFull = invites !== null && invites.rewarded >= invites.maxRewarded;
+  const card = got?.invite ? <ReceivedCard invite={got.invite} focus={joined} /> : null;
+  // One that asks for something stands first; one that is over stands after the buyer's own link.
+  const isFirst = got?.invite?.state === 'waiting';
   const isFailed = mine.state.kind === 'failed' || received.state.kind === 'failed';
   return (
     <AccountFrame title={title}>
-      {got?.invite ? <ReceivedCard invite={got.invite} focus={joined} /> : null}
+      {isFirst ? card : null}
       {isFailed ? (
         <InvitesFailed
+          part={mine.state.kind === 'failed' ? 'failed' : 'failed-received'}
           next={['ivp-h', 'ivp-got-h', 'ivp-off-h']}
           retry={() =>
             Promise.all([
@@ -193,6 +211,7 @@ export function InvitePage() {
           <Terms invites={invites} />
         </>
       )}
+      {isFirst ? null : card}
       {got?.canJoin ? (
         <CodeBox
           onJoined={async () => {

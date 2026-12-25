@@ -707,6 +707,18 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect((await invite()).canJoin).toBe(false);
     });
 
+    it('needs no key for codes until a program is on', async () => {
+      const keyless = { ...deps, codeCrypto: new FakeBatchCodeCrypto() };
+      keyless.codeCrypto.available = false;
+      const mine = () => viewMyReferral(keyless, as('customer', REFERRER));
+      expect(await mine()).toEqual(notFound);
+      expect(await viewReferralOffer(keyless, visitor)).toEqual(notFound);
+      await publish();
+      const unavailable = { ok: false, error: { code: 'promotions.unavailable' } };
+      expect(await mine()).toEqual(unavailable);
+      expect(await viewReferralOffer(keyless, visitor)).toEqual(unavailable);
+    });
+
     it('lets only a customer join who has not ordered and was brought by nobody', async () => {
       await publish();
       // An unread order history offers nothing.
@@ -735,22 +747,27 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       await publish({ minFirstOrderMinor: '9000', enabled: false });
       expect(await invite()).toEqual({ canJoin: false, invite: { state: 'waiting', ...own } });
       expect(await deliver(FRIEND)).toBe('issued');
-      expect(await invite()).toEqual({ canJoin: false, invite: { state: 'rewarded', ...own } });
+      expect(await invite()).toEqual({
+        canJoin: false,
+        invite: { state: 'rewarded', ...own, expiresAt: null },
+      });
     });
 
     it('says neither that a person looks at it nor why it ended', async () => {
       await publish();
-      await joined(FRIEND);
+      const { expiresAt } = await joined(FRIEND);
       p3.referralSignals.matches = { ...CLEAR, address: 'same' };
       expect(await deliver(FRIEND)).toBe('held');
-      expect((await invite()).invite?.state).toBe('waiting');
+      expect((await invite()).invite).toMatchObject({ state: 'waiting', expiresAt });
       await joined(FRIEND_2);
       p3.referralSignals.matches = { ...CLEAR, card: 'same' };
       expect(await deliver(FRIEND_2)).toBe('rejected');
-      expect((await invite(FRIEND_2)).invite?.state).toBe('ended');
+      expect((await invite(FRIEND_2)).invite).toMatchObject({ state: 'ended', expiresAt: null });
       await joined(FRIEND_3);
       clock.advance(Temporal.Duration.from({ hours: 24 * 10 }));
-      expect((await invite(FRIEND_3)).invite?.state).toBe('ended');
+      expect((await invite(FRIEND_3)).invite).toMatchObject({ state: 'ended', expiresAt: null });
+      // The held one has no order left to place either: a day gone by is not told.
+      expect((await invite()).invite).toMatchObject({ state: 'waiting', expiresAt: null });
       expect(Object.keys((await invite(FRIEND_2)).invite!).sort()).toEqual([
         'currency',
         'expiresAt',

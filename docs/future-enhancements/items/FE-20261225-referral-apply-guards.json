@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-referral-apply-guards",
+  "area": "infra",
+  "title": "Guards of using a friend code",
+  "desc": "POST promotions/referral/apply has three small gaps. It has no limit of its own on wrong codes (only the general request limit; a code has about 60 bits). A direct call can still join a program in test mode, which the site never offers. When the referrer reaches the cap between the first check and the write, the account's source is already claimed for that friend and no other friend's code can be used. Missing: a count of tries with its own key, as discount codes have; a rule for who may join in test mode; a second check of the cap before the source is claimed for good.",
+  "src": "Marketing plan PR 3.4 review, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "before a refer-a-friend program pays real credit in any Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

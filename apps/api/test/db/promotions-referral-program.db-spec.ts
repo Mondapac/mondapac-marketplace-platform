@@ -440,6 +440,48 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
     ).toEqual([{ source: 'INVITE', issue_key: `referral:${one.id}:referee`, by: null }]);
   });
 
+  it('counts the coupons a referrer got for friends, until one is cancelled', async () => {
+    const terms = await publish({
+      referrer: {
+        creditMinor: null,
+        coupon: { promotionId: couponPromotionId, amountMinor: '400', days: 10 },
+      },
+    });
+    const one = await friend();
+    const two = await friend(one.referrer);
+    const earned = async () =>
+      (await valueOf(make(ViewMyReferral).execute(as('customer', one.referrer), {}))).earnedMinor;
+    expect(await deliver(one)).toBe('issued');
+    expect(await earned()).toBe(400n);
+    expect(await deliver(two)).toBe('issued');
+    expect(await earned()).toBe(800n);
+    expect(
+      await valueOf(
+        db.unitOfWork.run<bigint, never>(market, async () =>
+          ok(await deps.credits.referrerCreditTotal(market, terms.promotionId, one.referrer)),
+        ),
+      ),
+    ).toBe(0n);
+    const [coupon] = await rows(
+      `SELECT id::text AS id FROM promotions.promotion_coupon_grants
+       WHERE market_id = $1 AND customer_account_id = $2 AND issue_key = $3`,
+      [mk, one.referrer, `referral:${two.id}:referrer`],
+    );
+    await valueOf(
+      db.unitOfWork.run<boolean, never>(market, async () =>
+        ok(
+          await deps.coupons.cancel(
+            market,
+            coupon!.id as Id<'Coupon'>,
+            ids.next<'Account'>(),
+            clock.now(),
+          ),
+        ),
+      ),
+    );
+    expect(await earned()).toBe(400n);
+  });
+
   it('spends the budget of a month once when two orders are delivered together', async () => {
     const { usedInMonthMinor } = await valueOf(make(ViewReferralProgram).execute(as('admin'), {}));
     // Room for one more.

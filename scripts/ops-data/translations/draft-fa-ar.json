@@ -4287,12 +4287,12 @@
       [
         "seo.descriptions.account-invite",
         "a50377bbb804",
-        "لینک دعوت شما برای دوستان در {store} و وضعیت دعوت‌هایتان."
+        "پیوند دعوت شما برای دوستان در {store} و وضعیت دعوت‌هایتان."
       ],
       ["account.titles.invite", "2614b42d8452", "دعوت از دوستان"],
       ["invite.reward.credit", "0660480c306e", "{amount} اعتبار فروشگاهی"],
-      ["invite.reward.coupon", "3348ae2cfe60", "کوپن {amount} تخفیف"],
-      ["invite.reward.both", "077f9720cfcd", "{credit} اعتبار فروشگاهی و کوپن {coupon} تخفیف"],
+      ["invite.reward.coupon", "3348ae2cfe60", "کوپن تخفیف {amount}"],
+      ["invite.reward.both", "077f9720cfcd", "{credit} اعتبار فروشگاهی و کوپن تخفیف {coupon}"],
       ["invite.reward.coupon-min", "9fb639b090c5", "کوپن برای سفارش {amount} یا بیشتر است."],
       [
         "invite.reward.coupon-days",
@@ -4306,7 +4306,7 @@
       ],
       ["invite.reward.order-any", "d6551ceba96e", "اولین سفارش را ثبت کنید."],
       ["invite.friend.title", "a8a0afaf6558", "یک دوست شما را به {store} دعوت کرده است"],
-      ["invite.friend.lead", "08e67646018e", "بعد از اولین سفارش، {amount} بگیرید."],
+      ["invite.friend.lead", "789bd69c7d6b", "بعد از تحویل اولین سفارش، {amount} پاداش بگیرید."],
       ["invite.friend.how", "9c870aa6e5e9", "روش کار"],
       [
         "invite.friend.step-account",
@@ -4340,12 +4340,8 @@
       ["invite.friend.using", "7ce83d453683", "یک لحظه…"],
       ["invite.friend.see", "ec0251aa0462", "دیدن دعوت"],
       ["invite.friend.joined", "bf9fd6aa1097", "دعوت به حساب شما اضافه شده است."],
-      [
-        "invite.friend.not-eligible",
-        "3619879d72f2",
-        "این حساب نمی‌تواند از دعوت استفاده کند. دعوت برای مشتریان تازه است، برای هر نفر یک بار."
-      ],
-      ["invite.friend.not-found", "742c55b5b3e1", "این لینک دعوت دیگر معتبر نیست."],
+      ["invite.friend.not-eligible", "0f2c0198e4c0", "این حساب نمی‌تواند از این دعوت استفاده کند."],
+      ["invite.friend.not-found", "742c55b5b3e1", "این پیوند دعوت دیگر معتبر نیست."],
       [
         "invite.friend.throttled",
         "8c6dd9f3369a",
@@ -4356,8 +4352,14 @@
         "1b6363b263a5",
         "الان نتوانستیم از دعوت استفاده کنیم. دوباره امتحان کنید."
       ],
+      ["invite.friend.signed-out", "770f9eaa620b", "برای استفاده از دعوت دوباره وارد شوید."],
       ["account.invite.loading", "652a65f1d0cc", "در حال دریافت دعوت‌ها…"],
       ["account.invite.failed", "c1e0615843a0", "الان نمی‌توانیم دعوت‌هایتان را نشان دهیم."],
+      [
+        "account.invite.failed-received",
+        "894282725cb9",
+        "الان نمی‌توانیم دعوتی را که با آن آمده‌اید نشان دهیم."
+      ],
       ["account.invite.retry", "d8b8392e2c54", "تلاش دوباره"],
       ["account.invite.off-title", "e43efdc00065", "دعوت از دوستان فعلاً باز نیست"],
       ["account.invite.off-body", "a03d36acab1a", "فعلاً کاری در این صفحه نیست."],
@@ -4365,39 +4367,39 @@
       [
         "account.invite.lead",
         "b7c53967246b",
-        "لینکتان را برای یک دوست بفرستید. وقتی اولین سفارش دوستتان تحویل شد، هر دو پاداش می‌گیرید."
+        "پیوندتان را برای یک دوست بفرستید. وقتی اولین سفارش دوستتان تحویل شد، هر دو پاداش می‌گیرید."
       ],
       [
         "account.invite.full",
         "347cdb1fd952",
         "{count, plural, one {شما برای # دوست پاداش گرفته‌اید که بیشترین تعداد برای هر نفر است. ممنونیم!} other {شما برای # دوست پاداش گرفته‌اید که بیشترین تعداد برای هر نفر است. ممنونیم!}}"
       ],
-      ["account.invite.link", "1ed61b786730", "لینک دعوت شما"],
-      ["account.invite.copy-link", "dbf362d4f210", "کپی لینک"],
+      ["account.invite.link", "1ed61b786730", "پیوند دعوت شما"],
+      ["account.invite.copy-link", "dbf362d4f210", "کپی پیوند"],
       ["account.invite.code", "77ed10a2d34b", "کد شما"],
       ["account.invite.copy-code", "49a0053f3b0d", "کپی کد"],
-      ["account.invite.said.link", "71af38a2d56b", "لینک کپی شد."],
+      ["account.invite.said.link", "71af38a2d56b", "پیوند کپی شد."],
       ["account.invite.said.code", "dca935799d4f", "کد کپی شد."],
       [
         "account.invite.said.failed",
-        "9441c15724d7",
-        "کپی نشد. لینک را انتخاب کنید و خودتان کپی کنید."
+        "7ab6cedaba8e",
+        "کپی نشد. آن را انتخاب کنید و خودتان کپی کنید."
       ],
       [
         "account.invite.message",
-        "eb3d37e4b3a4",
-        "در {store} به من بپیوندید و بعد از اولین سفارش {amount} بگیرید."
+        "e4d8db5a957c",
+        "با دعوت من به {store} بیایید و بعد از تحویل اولین سفارش {amount} پاداش بگیرید. شرایط دارد."
       ],
       ["account.invite.subject", "1d0c0df58634", "دعوت به {store}"],
-      ["account.invite.qr", "1a9f6af041e6", "کد QR لینک دعوت شما"],
+      ["account.invite.qr", "1a9f6af041e6", "کد QR پیوند دعوت شما"],
       ["account.invite.yours", "7006e7bfc8a7", "دعوت‌های شما"],
-      ["account.invite.count.waiting", "56e4a79fe370", "پیوسته‌اند، پاداش در راه است"],
-      ["account.invite.count.rewarded", "2620b6a37f1a", "پاداش داده شد"],
+      ["account.invite.count.waiting", "56e4a79fe370", "پیوسته، در انتظار پاداش"],
+      ["account.invite.count.rewarded", "2620b6a37f1a", "پاداش‌گرفته"],
       ["account.invite.count.earned", "1e5c08f2a2c1", "پاداش شما"],
       ["account.invite.count.left", "1d7e22d758e0", "پاداش‌های باقی‌مانده"],
       ["account.invite.how", "9c870aa6e5e9", "روش کار"],
-      ["account.invite.friend-gets", "9acda9a05343", "دوست شما می‌گیرد"],
-      ["account.invite.you-get", "e43e588294b8", "شما برای هر دوست می‌گیرید"],
+      ["account.invite.friend-gets", "9acda9a05343", "پاداش دوست شما"],
+      ["account.invite.you-get", "e43e588294b8", "پاداش شما برای هر دوست"],
       [
         "account.invite.rule-new",
         "5710ce9134f6",
@@ -4446,7 +4448,7 @@
       [
         "account.invite.card-body",
         "476c98065611",
-        "دوست شما بعد از اولین سفارش {give} می‌گیرد و شما {get}."
+        "دوست شما بعد از اولین سفارش {give} می‌گیرد و شما هم {get} می‌گیرید."
       ],
       ["account.invite.step-title", "b28584c506e5", "یک دوست را دعوت کنید و {get} بگیرید"],
       ["account.invite.step-body", "fcdb6e9848c2", "دوست شما بعد از اولین سفارش {give} می‌گیرد."],
@@ -8535,7 +8537,11 @@
       ],
       ["invite.reward.order-any", "d6551ceba96e", "قدّم أول طلب."],
       ["invite.friend.title", "a8a0afaf6558", "دعاك صديق إلى {store}"],
-      ["invite.friend.lead", "08e67646018e", "احصل على {amount} بعد أول طلب لك."],
+      [
+        "invite.friend.lead",
+        "789bd69c7d6b",
+        "احصل على مكافآت بقيمة {amount} بعد تسليم أول طلب لك."
+      ],
       ["invite.friend.how", "9c870aa6e5e9", "كيف تعمل الدعوة"],
       ["invite.friend.step-account", "d3d518a8ea0c", "أنشئ حسابك واختر استخدام الدعوة."],
       [
@@ -8565,11 +8571,7 @@
       ["invite.friend.using", "7ce83d453683", "لحظة…"],
       ["invite.friend.see", "ec0251aa0462", "عرض دعوتك"],
       ["invite.friend.joined", "bf9fd6aa1097", "أُضيفت الدعوة إلى حسابك."],
-      [
-        "invite.friend.not-eligible",
-        "3619879d72f2",
-        "لا يمكن لهذا الحساب استخدام الدعوة. الدعوات للعملاء الجدد، مرة واحدة لكل عميل."
-      ],
+      ["invite.friend.not-eligible", "0f2c0198e4c0", "لا يمكن لهذا الحساب استخدام هذه الدعوة."],
       ["invite.friend.not-found", "742c55b5b3e1", "لم يعد رابط الدعوة هذا صالحًا."],
       [
         "invite.friend.throttled",
@@ -8577,8 +8579,14 @@
         "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى."
       ],
       ["invite.friend.failed", "1b6363b263a5", "تعذّر استخدام الدعوة الآن. حاول مرة أخرى."],
+      ["invite.friend.signed-out", "770f9eaa620b", "سجّل الدخول مرة أخرى لاستخدام الدعوة."],
       ["account.invite.loading", "652a65f1d0cc", "جارٍ تحميل دعواتك…"],
       ["account.invite.failed", "c1e0615843a0", "لا يمكننا عرض دعواتك الآن."],
+      [
+        "account.invite.failed-received",
+        "894282725cb9",
+        "لا يمكننا الآن عرض الدعوة التي انضممت بها."
+      ],
       ["account.invite.retry", "d8b8392e2c54", "حاول مرة أخرى"],
       ["account.invite.off-title", "e43efdc00065", "الدعوات غير متاحة الآن"],
       ["account.invite.off-body", "a03d36acab1a", "لا يوجد ما تفعله هنا في الوقت الحالي."],
@@ -8599,11 +8607,11 @@
       ["account.invite.copy-code", "49a0053f3b0d", "نسخ الرمز"],
       ["account.invite.said.link", "71af38a2d56b", "تم نسخ الرابط."],
       ["account.invite.said.code", "dca935799d4f", "تم نسخ الرمز."],
-      ["account.invite.said.failed", "9441c15724d7", "تعذّر النسخ. حدّد الرابط وانسخه بنفسك."],
+      ["account.invite.said.failed", "7ab6cedaba8e", "تعذّر النسخ. حدّده وانسخه بنفسك."],
       [
         "account.invite.message",
-        "eb3d37e4b3a4",
-        "انضم إليّ في {store} واحصل على {amount} بعد أول طلب لك."
+        "e4d8db5a957c",
+        "انضم إليّ على {store} واحصل على مكافآت بقيمة {amount} بعد تسليم أول طلب لك. تُطبَّق الشروط."
       ],
       ["account.invite.subject", "1d0c0df58634", "دعوة إلى {store}"],
       ["account.invite.qr", "1a9f6af041e6", "رمز QR لرابط دعوتك"],
@@ -8615,11 +8623,7 @@
       ["account.invite.how", "9c870aa6e5e9", "كيف تعمل الدعوة"],
       ["account.invite.friend-gets", "9acda9a05343", "يحصل صديقك على"],
       ["account.invite.you-get", "e43e588294b8", "تحصل أنت عن كل صديق على"],
-      [
-        "account.invite.rule-new",
-        "5710ce9134f6",
-        "أن يكون صديقك جديدًا هنا، وينشئ حسابًا، ويستخدم دعوتك."
-      ],
+      ["account.invite.rule-new", "5710ce9134f6", "صديقك جديد هنا، وينشئ حسابًا ويستخدم دعوتك."],
       [
         "account.invite.rule-from",
         "0e3a7940f8d1",
@@ -8646,7 +8650,7 @@
       ],
       ["account.invite.refused.signed-out", "2fd5ecbfeec7", "سجّل الدخول مرة أخرى لاستخدام الرمز."],
       ["account.invite.received.waiting-title", "3ae16e2bb8e5", "انضممت بدعوة من صديق"],
-      ["account.invite.received.by", "ddef26a23f61", "يجب تسليم الطلب حتى {day}."],
+      ["account.invite.received.by", "ddef26a23f61", "يجب تسليم الطلب في موعد أقصاه {day}."],
       ["account.invite.received.reward", "d6bd369d4b88", "مكافأتك:"],
       [
         "account.invite.received.check",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { AccountArea } from '../src/account/account-area.tsx';
@@ -290,7 +290,9 @@ describe('the page of a friend’s link', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'A friend invited you to Mondapac',
     );
-    expect(screen.getByText('Get A$8 after your first order.')).toBeTruthy();
+    expect(
+      screen.getByText('Get A$8 in rewards after your first order is delivered.'),
+    ).toBeTruthy();
     const how = await region('How it works');
     expect(how.textContent).toContain('A$50 or more of products from one store');
     expect(how.textContent).toContain('within 30 days');
@@ -327,7 +329,7 @@ describe('the page of a friend’s link', () => {
 
   it('tells a buyer who cannot use it at once, without a reason', async () => {
     show(page());
-    expect(await screen.findByText(/This account can’t use the invite\./)).toBeTruthy();
+    expect(await screen.findByText('This account can’t use this invite.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Use the invite' })).toBeNull();
     expect(applied()).toEqual([]);
   });
@@ -358,7 +360,8 @@ describe('the prompt after a sign-up', () => {
   });
 
   it.each([
-    ['a refusal', NOT_ELIGIBLE, /This account can’t use the invite\./, null],
+    ['a refusal', NOT_ELIGIBLE, 'This account can’t use this invite.', null],
+    ['a session that ended', signedOut, 'Sign in again to use the invite.', CODE],
     ['a code nobody has', NONE, 'This invite link is no longer valid.', null],
     ['an outage', { status: 503 }, 'We could not use the invite just now. Try again.', CODE],
     ['too many tries', { status: 429 }, 'Too many tries. Wait a moment and try again.', CODE],
@@ -371,6 +374,48 @@ describe('the prompt after a sign-up', () => {
     expect(await screen.findByText(text)).toBeTruthy();
     expect(readFriendCode()).toBe(kept);
     expect(screen.queryByRole('button', { name: 'Use the invite' }) !== null).toBe(kept !== null);
+  });
+
+  it('knows an invite whose answer was lost on the way', async () => {
+    keepFriendCode(CODE);
+    answers[INVITE] = received(null, true);
+    answers[APPLY] = () => {
+      answers[INVITE] = received('waiting');
+      answers[APPLY] = NOT_ELIGIBLE;
+      return { status: 503 };
+    };
+    show(<InviteJoiner />);
+    fireEvent.click(await button('Use the invite'));
+    await screen.findByText('We could not use the invite just now. Try again.');
+    fireEvent.click(await button('Use the invite'));
+    expect(await screen.findByText('The invite is on your account.')).toBeTruthy();
+    expect(readFriendCode()).toBeNull();
+  });
+
+  it('does not come back for a code that was used or refused on the page of the link', async () => {
+    keepFriendCode(CODE);
+    answers[INVITE] = received(null, true);
+    answers[APPLY] = NONE;
+    function Visit() {
+      const [isThere, setIsThere] = useState(true);
+      return (
+        <>
+          <InviteJoiner />
+          {isThere ? <FriendInvite code={CODE} offer={friendOfferOf(offer)!} /> : null}
+          <button type="button" onClick={() => setIsThere(false)}>
+            Go on
+          </button>
+        </>
+      );
+    }
+    show(<Visit />);
+    fireEvent.click(await button('Use the invite'));
+    await screen.findByText('This invite link is no longer valid.');
+    fetchMock.mockClear();
+    fireEvent.click(await button('Go on'));
+    expect(screen.queryByRole('button', { name: 'Use the invite' })).toBeNull();
+    // Nothing is even asked again.
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('still asks when it cannot be read whether the buyer may', async () => {
@@ -409,10 +454,24 @@ describe('/account/invite', () => {
     writeText.mockRejectedValue(new Error('denied'));
     fireEvent.click(within(share).getByRole('button', { name: 'Copy link' }));
     expect(await within(share).findByText(/We could not copy it\./)).toBeTruthy();
-    const whatsapp = within(share).getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
-    expect(decodeURIComponent(whatsapp!)).toBe(
-      `https://wa.me/?text=Join me on Mondapac and get A$8 after your first order. ${link}`,
+  });
+
+  it('opens WhatsApp and the mail app with the link, and has no link that holds the code', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await account(<InvitePage />);
+    const share = await region('Give A$8, get A$10');
+    fireEvent.click(within(share).getByRole('button', { name: 'WhatsApp' }));
+    fireEvent.click(within(share).getByRole('button', { name: 'Email' }));
+    const text = `Join me on Mondapac and get A$8 in rewards after your first order is delivered. Conditions apply. ${link}`;
+    expect(open.mock.calls.map(([to, target]) => [decodeURIComponent(String(to)), target])).toEqual(
+      [
+        [`https://wa.me/?text=${text}`, '_blank'],
+        [`mailto:?subject=An invite to Mondapac&body=${text}`, '_self'],
+      ],
     );
+    const addresses = [...document.querySelectorAll('a')].map((one) => one.href);
+    expect(addresses.filter((one) => one.includes(CODE))).toEqual([]);
+    open.mockRestore();
   });
 
   it('counts the invites and says the terms, naming no friend and no reason', async () => {
@@ -483,7 +542,7 @@ describe('/account/invite', () => {
   });
 
   it.each([
-    ['its own code or any other refusal', NOT_ELIGIBLE, /This account can’t use the invite\./],
+    ['its own code or any other refusal', NOT_ELIGIBLE, 'This account can’t use this invite.'],
     ['a code nobody has', NONE, 'We don’t know this code. Check it and try again.'],
     ['no answer', { status: 503 }, 'We could not use the invite just now. Try again.'],
   ])('keeps %s in the box with the words under it', async (_name, answer, text) => {
@@ -497,6 +556,39 @@ describe('/account/invite', () => {
     const alert = await within(box).findByRole('alert');
     expect(alert.textContent).toMatch(text);
     expect(input.value).toBe('WRONG');
+  });
+
+  it('says that the code is used also when the invite cannot be read again', async () => {
+    answers[INVITE] = received(null, true);
+    answers[APPLY] = () => {
+      answers[INVITE] = { status: 503 };
+      return { status: 200, body: { status: 'PENDING' } };
+    };
+    await account(<InvitePage />);
+    const box = await region('Did a friend invite you?');
+    fireEvent.change(within(box).getByLabelText('Your friend’s code'), { target: { value: CODE } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Use the invite' }));
+    const said = await screen.findByText('The invite is on your account.');
+    await waitFor(() => expect(document.activeElement?.contains(said)).toBe(true));
+    expect(screen.queryByRole('region', { name: 'Did a friend invite you?' })).toBeNull();
+  });
+
+  it('asks for no order once the day has gone by', async () => {
+    const late = received('waiting');
+    (late.body as { invite: Record<string, unknown> }).invite.expiresAt = null;
+    answers[INVITE] = late;
+    await account(<InvitePage />);
+    const got = await region('You joined with a friend’s invite');
+    expect(got.textContent).toContain('We check every invite before a reward');
+    expect(got.textContent).not.toMatch(/Place a first order|delivered by/);
+    expect(within(got).queryByRole('link')).toBeNull();
+  });
+
+  it('says which part cannot be read when the buyer’s own invites are there', async () => {
+    answers[INVITE] = { status: 503 };
+    await account(<InvitePage />);
+    await region('Give A$8, get A$10');
+    expect(screen.getByText('We can’t show the invite you joined with right now.')).toBeTruthy();
   });
 
   it('says that the invites cannot be read, and reads them again', async () => {

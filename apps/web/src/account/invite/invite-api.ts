@@ -70,8 +70,8 @@ export interface ReceivedInvite {
   readonly state: 'waiting' | 'rewarded' | 'ended';
   readonly reward: InviteReward;
   readonly minOrder: Money | null;
-  /** The instant by which the order must be delivered. */
-  readonly expiresAt: string;
+  /** The instant by which the order must be delivered; null when there is no order left to place. */
+  readonly expiresAt: string | null;
 }
 export interface Received {
   /** The buyer may still use a friend's code; using it has the last word. */
@@ -89,7 +89,12 @@ export function receivedOf(json: Record<string, unknown>): Received | undefined 
   const reward = rewardOf(invite.refereeRewardMinor, invite.referee, currency);
   const minOrder = minOrderOf(invite.minFirstOrderMinor, currency);
   if (state !== 'waiting' && state !== 'rewarded' && state !== 'ended') return undefined;
-  if (typeof expiresAt !== 'string' || Number.isNaN(Date.parse(expiresAt))) return undefined;
+  if (
+    expiresAt !== null &&
+    (typeof expiresAt !== 'string' || Number.isNaN(Date.parse(expiresAt)))
+  ) {
+    return undefined;
+  }
   return reward === undefined || minOrder === undefined
     ? undefined
     : { canJoin, invite: { state, reward, minOrder, expiresAt } };
@@ -113,7 +118,10 @@ export type JoinAnswer =
   | 'signed-out'
   | 'failed';
 
-/** `POST promotions/referral/apply`. Safe to repeat with the same code. */
+/**
+ * `POST promotions/referral/apply`. The API refuses a buyer who joined already, also when the answer
+ * to their first try was lost on the way: so a refusal looks for an invite before it is told.
+ */
 export async function joinByFriend(code: string): Promise<JoinAnswer> {
   const result = await call('POST', 'promotions/referral/apply', { code }, (json) =>
     json.status === 'PENDING' ? true : undefined,
@@ -121,7 +129,8 @@ export async function joinByFriend(code: string): Promise<JoinAnswer> {
   if (result.kind === 'ok') return 'joined';
   if (result.kind === 'signed-out' || result.kind === 'throttled') return result.kind;
   if (result.kind === 'invalid' && result.code === 'promotions.referral-not-eligible') {
-    return 'not-eligible';
+    const own = await readReceived();
+    return own.kind === 'ok' && own.value.invite !== null ? 'joined' : 'not-eligible';
   }
   return result.kind === 'invalid' && (result.code === 'validation.failed' || isOff(result.code))
     ? 'not-found'
