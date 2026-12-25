@@ -375,7 +375,8 @@ campaign: docs/modules/marketing/campaign-emails.md.
   `storefront.campaign-display.unavailable` (FE-20261225-campaign-display-unavailable-alert).
 - FE-20261225-seller-referral-default-roles, FE-20261225-seller-referral-buyer-check,
   FE-20261225-seller-referral-own-link-history and FE-20261225-seller-referral-notices: what the shop
-  referral leaves for later. Before the switch: FE-20261225-seller-referral-sign-up-code.
+  referral leaves for later. Before the switch: FE-20261225-seller-referral-sign-up-code
+  and FE-20261225-seller-referral-rejected-date.
 - Before PR 3.6 pays a reward: FE-20261225-seller-referral-reward-guards and
   FE-20261225-seller-referral-platform-refunds. Before the switch: FE-20261225-seller-referral-check-alert.
 - FE-20261225-stop-copying-older-sources: end the copy job once no older row is left.

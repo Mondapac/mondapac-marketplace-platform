@@ -18,7 +18,8 @@ export interface ReferralSideReward {
   readonly rate: {
     readonly rateBps: number;
     readonly months: number;
-    readonly capMinor: string;
+    /** null: no limit. */
+    readonly capMinor: string | null;
   } | null;
   readonly amount: { readonly amountMinor: string; readonly months: number } | null;
 }

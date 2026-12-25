@@ -159,7 +159,7 @@ describe('the invite', () => {
       ),
     );
     fireEvent.click(create);
-    expect(await screen.findByText(/closed to new shops now/)).toBeTruthy();
+    expect(await screen.findByText(/does not work while the program is closed/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create code' })).toBeNull();
   });
 });
@@ -242,7 +242,7 @@ describe('the shops it brought', () => {
 
   it('stays while the program is closed to new shops', async () => {
     show(ok(own({ terms: null, total: 1, referrals: [shop({})] })));
-    expect(await screen.findByText(/closed to new shops now/)).toBeTruthy();
+    expect(await screen.findByText(/does not work while the program is closed/)).toBeTruthy();
     expect(await row('Shop 1')).toBeTruthy();
     expect(screen.queryByLabelText('Invite code')).toBeNull();
   });
@@ -257,10 +257,28 @@ describe('a store that was invited itself', () => {
     expect(screen.getByText('None yet')).toBeTruthy();
   });
 
-  it('is told only that Mondapac has a step to finish while it waits', async () => {
+  it('is told only that it has nothing to do while it waits', async () => {
     show(ok(own()), ok({ referral: membership({ progress: 'waiting', countedMinor: '100000' }) }));
-    expect(await screen.findByText(/Mondapac has a step to finish first/)).toBeTruthy();
+    expect(await screen.findByText(/nothing for you to do\. The status changes/)).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  it('sees what the terms of its own day give, also a lower rate that does not wait', async () => {
+    const terms: ReferralTerms = {
+      ...TERMS,
+      shop: { rate: { rateBps: 700, months: 4, capMinor: null }, amount: null },
+      shopRateStart: 'APPROVAL',
+    };
+    show(ok(own()), ok({ referral: membership({ terms }) }));
+    expect(await screen.findByText('7% commission for 4 months')).toBeTruthy();
+    expect(screen.getByText(/does not wait for the goal/)).toBeTruthy();
+    expect(screen.queryByText(/Reach the goal to get your reward/)).toBeNull();
+  });
+
+  it('is not promised more once it ended', async () => {
+    show(ok(own()), ok({ referral: membership({ progress: 'ended' }) }));
+    expect(await screen.findByText('None')).toBeTruthy();
+    expect(screen.queryByText('None yet')).toBeNull();
   });
 
   it('fails on its own, with a retry', async () => {

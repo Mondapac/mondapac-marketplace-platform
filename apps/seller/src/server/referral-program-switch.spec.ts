@@ -17,6 +17,7 @@ vi.mock('./server-fetch.ts', () => ({ serverGet: mocks.serverGet }));
 import {
   forgetReferralProgram,
   PROGRAM_KEPT_MAX,
+  PROGRAM_RETRY_MS,
   PROGRAM_TTL_MS,
   withReferralProgram,
 } from './referral-program-switch.ts';
@@ -71,10 +72,14 @@ describe('the key of Refer a seller', () => {
     expect(await keysOf([KEY])).toEqual([]);
   });
 
-  it('goes when the answer cannot be read, and is asked for again at the next page', async () => {
+  it('goes when the answer cannot be read, and is asked for again a few seconds later', async () => {
     for (const answer of [{ kind: 'unavailable' }, { kind: 'forbidden' }, shown('yes')]) {
       mocks.serverGet.mockResolvedValueOnce(answer);
       expect(await keysOf([KEY])).toEqual([]);
+      const reads = mocks.serverGet.mock.calls.length;
+      expect(await keysOf([KEY])).toEqual([]);
+      expect(mocks.serverGet).toHaveBeenCalledTimes(reads);
+      vi.advanceTimersByTime(PROGRAM_RETRY_MS);
     }
     mocks.serverGet.mockResolvedValue(shown(true));
     expect(await keysOf([KEY])).toEqual([KEY]);

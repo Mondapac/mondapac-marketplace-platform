@@ -33,6 +33,7 @@ function Terms({ terms }: { readonly terms: ReferralTerms }) {
   return (
     <Card title={t('title')}>
       <DataList missing="" rows={useTermsRows(terms)} />
+      <p className="text-sm text-fg-muted">{t('from-now')}</p>
       <p className="text-sm text-fg-muted">{t('new-only')}</p>
       <p className="text-sm text-fg-muted">{t('before-rewards')}</p>
     </Card>
@@ -149,7 +150,7 @@ export function ReferSeller({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-fg-muted">{t('intro')}</p>
+      <p className="text-fg-muted">{t(terms === null ? 'intro-closed' : 'intro')}</p>
       {terms === null ? (
         <Banner tone="info">{t('invite.closed')}</Banner>
       ) : (

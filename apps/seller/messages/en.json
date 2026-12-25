@@ -9527,7 +9527,7 @@
       "draw-failed": "The new code could not be created. Try again.",
       "changed": "Your code was just changed somewhere else. This page now shows the latest one.",
       "closed-now": "The program just closed to new shops.",
-      "closed": "The program is closed to new shops now. The shops you already invited go on as before.",
+      "closed": "Your invite code does not work while the program is closed. Shops that already joined go on as before.",
       "none": {
         "title": "You have no invite code yet.",
         "body": "Create one to share with a shop that wants to join.",
@@ -9549,7 +9549,9 @@
       "start-approval": "The new shop's lower commission starts when it is approved. Everything else starts at the goal.",
       "limit-text": "You are rewarded for up to {count, plural, one {# shop} other {# shops}} in a calendar year. Shops after that still get their own reward.",
       "new-only": "Only a shop that is new to Mondapac can use your code, while it signs up. It cannot be your own second shop.",
-      "before-rewards": "“You receive” amounts on your discounts and campaigns are shown before these rewards."
+      "before-rewards": "“You receive” amounts on your discounts and campaigns are shown before these rewards.",
+      "rate-no-cap": "{rate} commission for {months, plural, one {# month} other {# months}}",
+      "from-now": "These terms are for shops that join now. Shops that joined earlier keep the terms of that day."
     },
     "progress": {
       "waiting": "Waiting",
@@ -9574,15 +9576,19 @@
       "counted-at": "Counted {when}",
       "not-counted": "Not counted yet",
       "goal-by": "Goal by",
-      "reward": "Your reward",
-      "none": "None yet",
+      "reward": "Received so far",
+      "none": "None",
       "reward-failed": "Couldn't be loaded now",
       "text": {
-        "waiting": "Mondapac has a step to finish first. There is nothing for you to do.",
+        "waiting": "There is nothing for you to do. The status changes by itself.",
         "on-the-way": "Reach the goal to get your reward. Only delivered sales that can no longer be returned count.",
         "reached": "You reached the goal.",
-        "ended": "This invitation has ended."
-      }
+        "ended": "This invitation has ended.",
+        "early": "Your lower commission does not wait for the goal. It starts after Mondapac's checks."
+      },
+      "promised": "You get",
+      "none-yet": "None yet",
+      "no-date": "–"
     },
     "shops": {
       "title": "Shops you invited",
@@ -9600,7 +9606,7 @@
       "reward-failed": "Couldn't be loaded now",
       "newest": "Showing the newest {shown} of {total} shops.",
       "privacy": "To protect the other shop, you see a number and never its name or its sales.",
-      "waiting-hint": "Waiting means that Mondapac has a step to finish first. There is nothing for you to do.",
+      "waiting-hint": "Waiting: there is nothing for you to do. The status changes by itself.",
       "empty": {
         "title": "No shops yet",
         "body": "A shop appears here after it signs up with your code."
@@ -9608,9 +9614,10 @@
     },
     "confirm": {
       "title": "Create a new code?",
-      "body": "The old code, link and QR code stop working at once. Shops that already joined stay yours.",
+      "body": "The old code, link and QR code stop working at once. Shops that already joined stay on your list.",
       "confirm": "Create new code",
       "cancel": "Cancel"
-    }
+    },
+    "intro-closed": "The program is closed to new shops now."
   }
 }

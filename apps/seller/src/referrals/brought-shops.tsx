@@ -41,7 +41,12 @@ export function BroughtShops({
   return (
     <Card title={t('title')}>
       {referrals.length === 0 ? (
-        <EmptyState size="compact" icon="store" title={t('empty.title')} body={t('empty.body')} />
+        <EmptyState
+          size="compact"
+          icon="store"
+          title={t('empty.title')}
+          body={own.terms === null ? undefined : t('empty.body')}
+        />
       ) : (
         <>
           <div className="overflow-hidden rounded-md border border-line lg:overflow-x-auto">

@@ -7,7 +7,7 @@ import { callApi } from '../api/client.ts';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
-import { EarnedRewards, ProgressBadge } from './referral-words.tsx';
+import { EarnedRewards, ProgressBadge, SideReward } from './referral-words.tsx';
 import { OWN_REFERRAL_PATH, type OwnMembership } from './types.ts';
 
 /**
@@ -25,6 +25,7 @@ export function OwnReferralCard({ timeZone }: { readonly timeZone: string | null
     setFailed(false);
     const result = await callApi<{ referral: OwnMembership | null }>('GET', OWN_REFERRAL_PATH);
     if (result.ok) setOwn(result.body.referral);
+    else if (result.failure.status === 401) window.location.assign('/session-ended');
     else setFailed(true);
   }, []);
   useEffect(() => {
@@ -42,12 +43,15 @@ export function OwnReferralCard({ timeZone }: { readonly timeZone: string | null
     terms.goalMinor === '0'
       ? 100
       : Number((BigInt(own.countedMinor) * 100n) / BigInt(terms.goalMinor));
+  // By these terms the lower rate does not wait for the goal, only for Mondapac's comparison.
+  const early =
+    progress === 'on-the-way' && terms.shopRateStart === 'APPROVAL' && terms.shop.rate !== null;
   const counted = t('counted', { counted: money(own.countedMinor), goal: money(terms.goalMinor) });
   return (
     <Card title={t('title')}>
       <div className="flex flex-col items-start gap-2">
         <ProgressBadge progress={progress} />
-        <p className="text-fg-muted">{t(`text.${progress}`)}</p>
+        <p className="text-fg-muted">{t(early ? 'text.early' : `text.${progress}`)}</p>
       </div>
       <div className="flex max-w-md flex-col gap-1">
         <span className="tabular-nums">{counted}</span>
@@ -69,11 +73,18 @@ export function OwnReferralCard({ timeZone }: { readonly timeZone: string | null
         </span>
       </div>
       <DataList
-        missing={t('none')}
+        missing={t(progress === 'ended' ? 'none' : 'none-yet')}
         rows={[
           {
             label: t('goal-by'),
-            value: own.goalEndsAt === null ? null : shortInstant(own.goalEndsAt, locale, timeZone),
+            value:
+              own.goalEndsAt === null
+                ? t('no-date')
+                : shortInstant(own.goalEndsAt, locale, timeZone),
+          },
+          {
+            label: t('promised'),
+            value: <SideReward reward={terms.shop} currency={terms.currency} />,
           },
           {
             label: t('reward'),

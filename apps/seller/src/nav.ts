@@ -119,7 +119,7 @@ export const sellerNav: NavConfig = {
     },
     {
       id: 's_refer_seller',
-      icon: 'store',
+      icon: 'briefcase',
       labelKey: 'nav.referSeller',
       keywordsKey: 'nav.referSellerWords',
       href: REFER_SELLER_HREF,

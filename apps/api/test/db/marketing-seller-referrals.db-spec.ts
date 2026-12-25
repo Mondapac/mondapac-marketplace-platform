@@ -1164,13 +1164,21 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         await new DrawOwnReferralLink(gate, deps).execute(context, undefined),
         await new ViewOwnReferrals(gate, deps).execute(context, undefined),
         await new ViewOwnReferralProgress(gate, deps).execute(context, undefined),
+        await new ViewOwnReferralProgram(gate, deps).execute(context, undefined),
         await new JoinByReferralCode(gate, deps).execute(context, {
           code: '000000000000',
           termsVersion: 1,
         }),
       ];
-      expect(answers.map((one) => one.ok)).toEqual([false, false, false, false]);
+      expect(answers.map((one) => one.ok)).toEqual([false, false, false, false, false]);
     }
+    const pending = {
+      ...as('seller', sellerId),
+      actor: { ...as('seller', sellerId).actor, sellerAccessState: 'pending' },
+    } as unknown as CallContext;
+    expect((await new ViewOwnReferralProgram(gate, deps).execute(pending, undefined)).ok).toBe(
+      false,
+    );
     const seller = as('seller', sellerId);
     expect((await new ViewReferralTerms(gate, deps).execute(seller, undefined)).ok).toBe(false);
     expect(

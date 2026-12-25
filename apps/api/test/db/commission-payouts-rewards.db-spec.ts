@@ -405,7 +405,18 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     expect(await own(asShop(ids.next<'Seller'>()))).toEqual(ok([]));
     expect(await own(asShop(sellerId, other))).toEqual(ok([]));
     expect(await own(asShop(sellerId), [])).toEqual(ok([]));
-    for (const context of [system, customer]) expect((await own(context)).ok).toBe(false);
+    const shop = asShop(sellerId);
+    const loginAs = {
+      ...shop,
+      actor: { ...shop.actor, actingAs: { adminAccountId: ids.next() } },
+    } as unknown as CallContext;
+    const pending = {
+      ...shop,
+      actor: { ...shop.actor, sellerAccessState: 'pending' },
+    } as unknown as CallContext;
+    for (const context of [system, customer, loginAs, pending]) {
+      expect((await own(context)).ok).toBe(false);
+    }
     const invalid = err({ code: 'validation.failed' });
     expect(await own(asShop(sellerId), ['x'])).toEqual(invalid);
     expect(await own(asShop(sellerId), Array<string>(201).fill(source.id))).toEqual(invalid);

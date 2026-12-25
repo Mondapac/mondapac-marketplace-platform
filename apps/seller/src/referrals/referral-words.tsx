@@ -2,6 +2,7 @@
 
 import { Badge, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { shortInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
@@ -25,44 +26,60 @@ function usePercent(): (bps: number) => string {
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
 }
 
-/** The terms an admin published, as sentences. */
-export function useTermsRows(
-  terms: ReferralTerms,
-): readonly { readonly label: string; readonly value: React.ReactNode }[] {
+/** What one side gets by the terms, one line for each part. */
+export function SideReward({
+  reward: { rate, amount },
+  currency,
+}: {
+  readonly reward: ReferralSideReward;
+  readonly currency: string;
+}) {
   const t = useTranslations('referrals.terms');
   const locale = useLocale();
   const percent = usePercent();
-  const money = (minor: string) => formatMinor(minor, terms.currency, locale);
-  const side = ({ rate, amount }: ReferralSideReward) => {
-    const lines = [
-      ...(amount === null
-        ? []
-        : [t('amount', { amount: money(amount.amountMinor), months: amount.months })]),
-      ...(rate === null
-        ? []
-        : [
-            t('rate', {
-              rate: percent(rate.rateBps),
-              months: rate.months,
-              cap: money(rate.capMinor),
-            }),
-          ]),
-    ];
-    if (lines.length === 0) return t('nothing');
-    return (
-      <span className="flex flex-col gap-1">
-        {lines.map((line) => (
-          <span key={line}>{line}</span>
-        ))}
-      </span>
-    );
-  };
+  const money = (minor: string) => formatMinor(minor, currency, locale);
+  const lines = [
+    ...(amount === null
+      ? []
+      : [t('amount', { amount: money(amount.amountMinor), months: amount.months })]),
+    ...(rate === null
+      ? []
+      : [
+          rate.capMinor === null
+            ? t('rate-no-cap', { rate: percent(rate.rateBps), months: rate.months })
+            : t('rate', {
+                rate: percent(rate.rateBps),
+                months: rate.months,
+                cap: money(rate.capMinor),
+              }),
+        ]),
+  ];
+  if (lines.length === 0) return t('nothing');
+  return (
+    <span className="flex flex-col gap-1">
+      {lines.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+    </span>
+  );
+}
+
+/** The terms an admin published, as sentences. */
+export function useTermsRows(
+  terms: ReferralTerms,
+): readonly { readonly label: string; readonly value: ReactNode }[] {
+  const t = useTranslations('referrals.terms');
+  const locale = useLocale();
+  const { currency } = terms;
   return [
-    { label: t('you-get'), value: side(terms.referrer) },
-    { label: t('shop-gets'), value: side(terms.shop) },
+    { label: t('you-get'), value: <SideReward reward={terms.referrer} currency={currency} /> },
+    { label: t('shop-gets'), value: <SideReward reward={terms.shop} currency={currency} /> },
     {
       label: t('goal'),
-      value: t('goal-text', { goal: money(terms.goalMinor), days: terms.goalDays }),
+      value: t('goal-text', {
+        goal: formatMinor(terms.goalMinor, currency, locale),
+        days: terms.goalDays,
+      }),
     },
     {
       label: t('start'),
