@@ -1,10 +1,10 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../../platform/authz';
-import type { CodeKind, DiscountTotals } from '../../domain/discount-cost';
+import type { CodeKind, DiscountTotals, RewardTotals } from '../../domain/discount-cost';
 import type { InstantWindow } from '../../domain/period';
 
 /**
- * What the discount cost reads of promotions (dashboards v2, phase 2): the totals of the orders
+ * What the discount cost reads of promotions, and of commission-payouts (dashboards v2, phase 2): the totals of the orders
  * whose payment was confirmed in a window, in one currency, under the caller's own context (the
  * owner checks its key again). Totals only; no order or promotion comes back.
  */
@@ -21,6 +21,12 @@ export interface DiscountSources {
   ): Promise<
     Result<ReadonlyMap<string, CodeKind>, AccessDenied | { readonly code: 'access.unavailable' }>
   >;
+  /** The commission not taken from shops that brought a shop or were brought (PR 3.6). */
+  rewardsOf(
+    context: CallContext,
+    currency: string,
+    window: InstantWindow,
+  ): Promise<Result<RewardTotals, AccessDenied | { readonly code: 'access.unavailable' }>>;
 }
 
 export const DISCOUNT_SOURCES = Symbol('reporting.DiscountSources');

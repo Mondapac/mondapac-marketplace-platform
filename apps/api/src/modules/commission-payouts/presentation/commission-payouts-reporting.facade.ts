@@ -1,4 +1,5 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CommissionRewardCostQuery } from '../application/use-cases/commission-reward-cost.use-case';
 import type { DeliveryCreditsQuery } from '../application/use-cases/delivery-credits.use-case';
 import type { LedgerEntriesRecordedQuery } from '../application/use-cases/ledger-entries-recorded.use-case';
 import type { LedgerNetRevenueEntriesQuery } from '../application/use-cases/ledger-net-revenue-entries.use-case';
@@ -15,6 +16,7 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
     private readonly recorded: LedgerEntriesRecordedQuery,
     private readonly credits: DeliveryCreditsQuery,
     private readonly netRevenue: LedgerNetRevenueEntriesQuery,
+    private readonly rewardCost: CommissionRewardCostQuery,
   ) {}
 
   ledgerReportEntries(
@@ -47,5 +49,12 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
     },
   ) {
     return this.recorded.execute(context, request);
+  }
+
+  commissionRewardCost(
+    context: CallContext,
+    request: Parameters<CommissionPayoutsReportingFacade['commissionRewardCost']>[1],
+  ) {
+    return this.rewardCost.execute(context, request);
   }
 }

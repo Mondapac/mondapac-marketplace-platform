@@ -1,10 +1,10 @@
-import { ok } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
 import { discountCostOf, type DiscountCost } from '../../domain/discount-cost';
-import type { ResolvedPeriod } from '../../domain/period';
+import { windowOf, type ResolvedPeriod } from '../../domain/period';
 import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
 import { costTotals, type CostTotalsDependencies } from '../cost-totals';
 import { marketingSection, readRows, type MarketingDependencies } from '../marketing-flow';
@@ -28,7 +28,8 @@ export interface DiscountCostAnswer {
  * against the period before and against the period's GMV, less what cancelled orders and the
  * sellers' refunds gave back (marketing plan PR 0.8; `reporting.discount_uses`). Until that table
  * holds the older uses the totals come from promotions (`promotions.sum-discount-cost`), which does
- * not know refunds: the answer then says so. Keys `commission-payouts.settlement.view` and
+ * not know refunds: the answer then says so. The commission not taken because of a shop referral (PR
+ * 3.6) is a kind of its own, read from the seller ledger. Keys `commission-payouts.settlement.view` and
  * `promotions.promotion.manage` (a promotions Viewer sees no spend), a platform admin acting as
  * themselves. `not-enough-data` below five discounted orders.
  */
@@ -54,20 +55,32 @@ export class ViewMarketplaceDiscountCost extends UseCase<KpiInput, DiscountCostA
   ): Promise<Result<DiscountCostAnswer, KpiFailure>> {
     const { market } = context;
     return marketingSection('discount-cost', this.deps, context, input, async (scope) => {
-      const { period, currency } = scope;
-      const [totals, sales] = await Promise.all([
+      const { period, currency, zone } = scope;
+      const rewards = (range: typeof period.current) =>
+        this.deps.sources.rewardsOf(context, currency, windowOf(range, zone));
+      const [totals, current, previous, sales] = await Promise.all([
         costTotals(this.deps, context, scope),
+        rewards(period.current),
+        rewards(period.previous),
         readRows({ ...this.deps, reader: this.deps.sales }, context, (reader) =>
           reader.dailyTotals(market, currency, period.current),
         ),
       ]);
       const gmv = sales.days.reduce((sum, day) => sum + day.goodsAmount, 0n);
       if (!totals.ok) return totals;
+      // Without the rewards the total would look right and be too low.
+      if (!current.ok) return err(current.error);
+      if (!previous.ok) return err(previous.error);
       return ok({
         period,
         generatedAt: scope.generatedAt,
         currency,
-        cost: discountCostOf(totals.value.current, totals.value.previous, gmv),
+        cost: discountCostOf(
+          totals.value.current,
+          totals.value.previous,
+          { current: current.value, previous: previous.value },
+          gmv,
+        ),
       });
     });
   }

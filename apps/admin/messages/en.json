@@ -574,7 +574,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -913,15 +913,19 @@
           "promotion": "Promotions",
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
-          "coupon": "Coupons"
+          "coupon": "Coupons",
+          "seller-referral": "Shop referrals"
         },
+        "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
+        "seller-referral-uses": "{count, plural, one {# order} other {# orders}}",
+        "seller-referral-held-back": "Fewer than 5 orders",
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
         "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders used a discount.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",

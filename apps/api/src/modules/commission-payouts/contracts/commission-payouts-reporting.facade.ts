@@ -94,9 +94,23 @@ export interface LedgerReportPage {
   readonly next: string | null;
 }
 
+/** The longest window one {@link CommissionPayoutsReportingFacade.commissionRewardCost} covers. */
+export const MAX_REWARD_COST_WINDOW_DAYS = 400;
+
+/** The commission that rewards took off the seller orders paid in a window (marketing plan PR 3.6). */
+export interface CommissionRewardCost {
+  /** Whether the Market lets rewards be given now (the tax answer). */
+  readonly allowed: boolean;
+  readonly orders: number;
+  /** Seller orders that still have some of it. */
+  readonly uses: number;
+  /** Minor units, less everything refunds have given back to the rewards since, whenever. */
+  readonly amount: bigint;
+}
+
 /**
  * What `reporting` may read of the seller ledger (dashboards v2, phase 1, PR 4). Every method is
- * rule `system`: only reporting's event worker and ledger backfill call it, as the Market's
+ * rule `system`, but {@link commissionRewardCost}: only reporting's event worker and ledger backfill call it, as the Market's
  * system actor. Not exposed over HTTP. Read only.
  */
 export interface CommissionPayoutsReportingFacade {
@@ -143,6 +157,19 @@ export interface CommissionPayoutsReportingFacade {
       readonly limit: number;
     },
   ): Promise<Result<LedgerReportPage, LedgerReportFailure>>;
+
+  /**
+   * The row Shop referrals of the Marketing cost card. Asked by the admin who opens the page, with
+   * the key `commission-payouts.settlement.view`; totals only, no seller or order.
+   */
+  commissionRewardCost(
+    context: CallContext,
+    request: {
+      /** Payment confirmations in `[from, to)`, at most {@link MAX_REWARD_COST_WINDOW_DAYS} days. */
+      readonly window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant };
+      readonly currency: string;
+    },
+  ): Promise<Result<CommissionRewardCost, LedgerReportFailure>>;
 }
 
 /**
