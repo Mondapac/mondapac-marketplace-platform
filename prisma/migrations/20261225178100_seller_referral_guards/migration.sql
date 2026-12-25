@@ -1,5 +1,7 @@
 -- Marketing plan PR 3.6, part 2: what must be right before a shop referral is rewarded. Additive: the
 -- running version writes neither the new column (its default is "nothing waits") nor the new table.
+-- Turn `marketing.sellerReferral` on only once every API and worker runs this version: the one before
+-- marks a refund Mondapac paid for as handled without keeping its goods.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -39,6 +41,11 @@ ALTER TABLE "marketing"."seller_referrals"
       'OWNER_UNKNOWN']::TEXT[]
     AND ("status" <> 'HELD' OR "identity_holds" <@ "hold_reasons")
     AND ("status" <> 'REACHED' OR cardinality("identity_holds") = 0));
+
+-- What is held now for such a doubt waits for an admin from here on.
+UPDATE "marketing"."seller_referrals"
+  SET "identity_holds" = array_remove(array_remove("hold_reasons", 'SHOP_NOT_SELLING'), 'REFERRER_NOT_SELLING')
+  WHERE "status" = 'HELD';
 
 ALTER TABLE "commission_payouts"."platform_borne_refunds"
   ADD CONSTRAINT "platform_borne_refunds_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),

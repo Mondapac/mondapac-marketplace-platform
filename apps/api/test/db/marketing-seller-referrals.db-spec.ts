@@ -202,6 +202,14 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
   const codeOf = async (sellerId: Id<'Seller'>) => valueOf(await draw(sellerId)).link!.code;
   const mine = async (sellerId: Id<'Seller'>) =>
     valueOf(await new ViewOwnReferrals(gate, deps).execute(as('seller', sellerId), undefined));
+  /** The same list while the switch is off, which hides it from the shop. */
+  const mineEvenOff = async (sellerId: Id<'Seller'>) => {
+    const before = enabled;
+    enabled = true;
+    const { referrals } = await mine(sellerId);
+    enabled = before;
+    return referrals;
+  };
   const progress = async (sellerId: Id<'Seller'>) =>
     valueOf(
       await new ViewOwnReferralProgress(gate, deps).execute(as('seller', sellerId), undefined),
@@ -475,14 +483,14 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await outcome(() => (bank = 'unavailable'))).toEqual(['RUNNING', null, []]);
     expect((await mine(referrer)).referrals.map((one) => one.progress)).toEqual([
       'on-the-way',
-      // This one only waited until the inviting shop sold again; the bank account waits for an admin.
-      'reached',
+      // Reached or held: the inviting shop cannot tell.
+      'on-the-way',
       'on-the-way',
       'ended',
       'ended',
     ]);
     await check();
-    expect((await mine(referrer)).referrals[0]!.progress).toBe('reached');
+    expect((await mine(referrer)).referrals[0]!.progress).toBe('on-the-way');
   });
 
   it('compares a held one again every time, and approves only over a fresh comparison', async () => {
@@ -655,6 +663,22 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       valueOf(await decide(sellerId, { decision: 'approve' }));
       expect(await rowOf(sellerId)).toMatchObject({ status: 'REACHED', identity_holds: [] });
     }
+    // One the version before held, without the column: the next check keeps its doubt.
+    const old = await running(referrer, 1000n);
+    await check();
+    bank = 'unknown';
+    await check();
+    await sql.query(
+      "UPDATE marketing.seller_referrals SET identity_holds = '{}' WHERE seller_id = $1",
+      [old],
+    );
+    await check();
+    bank = 'different';
+    await check();
+    expect(await rowOf(old)).toMatchObject({
+      status: 'HELD',
+      identity_holds: ['BANK_ACCOUNT_UNKNOWN'],
+    });
     owner = 'unavailable';
     const blind = await running(referrer, 1000n);
     await check();
@@ -726,6 +750,11 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     const slot = (await rowOf(first)).referrer_reward_slot;
     enabled = false;
     const { id: referralId } = await rowOf(first);
+    const seen = (await mineEvenOff(referrer)).map((one) => [one.progress, one.rewarded]);
+    expect(seen).toEqual([
+      ['on-the-way', false],
+      ['on-the-way', false],
+    ]);
     expect((await new ViewSellerReferral(gate, deps).execute(admin, { referralId })).ok).toBe(true);
     expect(await decide(first, { decision: 'approve' })).toEqual(refusal('marketing.unavailable'));
     valueOf(await decide(first, { decision: 'reject', reason: 'FRAUD' }));

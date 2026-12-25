@@ -232,7 +232,8 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   reason; also a `REACHED` one until its reward is given, which frees its place of the year. Viewing
   and closing work while the switch is off.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
-  and dates. Never the other shop's name or sales, and a held one looks like one on its way.
+  and dates. Never the other shop's name or sales. One that is held, or reached but not rewarded yet,
+  looks like one on its way.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
@@ -242,7 +243,8 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   compared at the goal, so compare them before an early rate starts too. Commission is changed by
   commission-payouts, not here. No event is published yet.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
-- **Deploy**: migration, then API and worker together. Before the switch goes on: PR 3.6, the pages,
+- **Deploy**: migration, then API and worker together. Before the switch goes on: every API and worker on
+  the version of 20261225178100 (one before it loses the refunds Mondapac pays for), PR 3.6, the pages,
   and the owner's terms.
 
 ## Occasions

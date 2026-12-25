@@ -308,14 +308,11 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     });
   }
 
-  async nextSlot(market: MarketContext, referringSellerId: Id<'Seller'>, year: number) {
+  async takenSlots(market: MarketContext, referringSellerId: Id<'Seller'>, year: number) {
     const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: { marketId: market.marketId, referringSellerId, referrerRewardYear: year },
       select: { referrerRewardSlot: true },
     });
-    const taken = new Set(rows.map((row) => row.referrerRewardSlot));
-    let slot = 1;
-    while (taken.has(slot)) slot += 1;
-    return { year, slot };
+    return rows.flatMap((row) => row.referrerRewardSlot ?? []);
   }
 }

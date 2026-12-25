@@ -225,6 +225,14 @@ export interface ReferrerReward {
   readonly slot: number;
 }
 
+/** The lowest free place of a year, or null when `limit` rewards are counted already. */
+export function freeSlotOf(taken: readonly number[], limit: number): number | null {
+  if (taken.length >= limit) return null;
+  let slot = 1;
+  while (taken.includes(slot)) slot += 1;
+  return slot;
+}
+
 export interface SellerReferral {
   readonly id: Id<'SellerReferral'>;
   /** The new shop. */
@@ -329,12 +337,12 @@ export function progressOf(status: ReferralStatus): ReferralProgress {
   switch (status) {
     case 'JOINED':
       return 'waiting';
-    // One an admin looks at must not look different: only a held one would ever change back.
+    // One an admin looks at, or can still close, must not look different: `reached` is said only once
+    // the reward was given, which nothing does yet.
     case 'RUNNING':
     case 'HELD':
-      return 'on-the-way';
     case 'REACHED':
-      return 'reached';
+      return 'on-the-way';
     case 'EXPIRED':
     case 'REJECTED':
       return 'ended';

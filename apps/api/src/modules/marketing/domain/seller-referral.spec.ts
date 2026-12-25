@@ -3,6 +3,7 @@ import {
   REFERRAL_CODE_ALPHABET,
   REFERRAL_STATUSES,
   daysAfter,
+  freeSlotOf,
   canReject,
   normalizeReferralCode,
   progressOf,
@@ -182,10 +183,18 @@ describe('one referral', () => {
       ['JOINED', 'waiting', true],
       ['RUNNING', 'on-the-way', true],
       ['HELD', 'on-the-way', true],
-      ['REACHED', 'reached', true],
+      ['REACHED', 'on-the-way', true],
       ['EXPIRED', 'ended', false],
       ['REJECTED', 'ended', false],
     ]);
+  });
+
+  it('takes the lowest free place, and none past the limit of its own terms', () => {
+    expect(freeSlotOf([], 2)).toBe(1);
+    expect(freeSlotOf([2, 1, 4], 5)).toBe(3);
+    expect(freeSlotOf([1, 2], 2)).toBeNull();
+    // Five were rewarded, one was closed, and the newer terms allow two.
+    expect(freeSlotOf([2, 3, 4, 5], 2)).toBeNull();
   });
 
   it('counts calendar days in the Market’s zone, also over a change of the clock', () => {

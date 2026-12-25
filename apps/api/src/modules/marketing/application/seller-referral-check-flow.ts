@@ -232,7 +232,11 @@ async function judge(
   };
   const version = counted.version + 1;
   if (verdict.status === 'HELD') {
-    if (counted.status === 'HELD' && sameReasons(counted.holdReasons, verdict.holdReasons)) {
+    if (
+      counted.status === 'HELD' &&
+      sameReasons(counted.holdReasons, verdict.holdReasons) &&
+      sameReasons(counted.identityHolds, verdict.identityHolds)
+    ) {
       await deps.unitOfWork.run(context.market, async () => {
         await deps.referrals.recordCount(context.market, counted, counted.countedMinor, now);
         return ok(null);

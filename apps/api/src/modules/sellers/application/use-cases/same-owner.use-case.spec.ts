@@ -40,8 +40,11 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
   });
 
   /** A shop whose file, approved or still pending, names this phone. */
-  const shop = async (phone: string, status: 'approved' | 'pending' = 'approved') => {
-    const sellerId = ids.next<'Seller'>();
+  const shop = async (
+    phone: string,
+    status: 'approved' | 'pending' | 'superseded' = 'approved',
+    { sellerId = ids.next<'Seller'>(), revisionNo = 1 } = {},
+  ) => {
     const content: BusinessFileContent = {
       schemaVersion: 1,
       storeName: 'Al Noor Grocer',
@@ -59,7 +62,7 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
       id: ids.next<'BusinessFileRevision'>(),
       sellerId,
       kind: 'onboarding',
-      revisionNo: 1,
+      revisionNo,
       authorKind: 'seller',
       authorAccountId: ids.next<'Account'>(),
       snapshot: {
@@ -91,6 +94,21 @@ describe.each(['AU', 'ZZ'] as const)('sameOwner in Market %s', (code) => {
     expect(await ask(one, two)).toEqual(ok('same'));
     expect(await ask(one, third)).toEqual(ok('different'));
     expect(await ask(one, one)).toEqual(ok('same'));
+  });
+
+  it('remembers a contact the file had before, and stays inside its Market', async () => {
+    const one = await shop('+61412345678');
+    const changed = await shop('+61412345678', 'superseded');
+    expect(await ask(one, changed)).toEqual(ok('unknown'));
+    await shop('+61733334444', 'approved', { sellerId: changed, revisionNo: 2 });
+    expect(await ask(one, changed)).toEqual(ok('same'));
+    const elsewhere = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+    expect(
+      await useCase.execute(testCallContext(elsewhere, 'system', 'same-owner-0002'), {
+        first: one,
+        second: changed,
+      }),
+    ).toEqual(ok('unknown'));
   });
 
   it('does not know without an approved file or with a destroyed key, and says when it cannot read', async () => {

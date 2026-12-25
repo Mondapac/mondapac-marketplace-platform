@@ -1,6 +1,7 @@
 -- Reverses 20261225178100_seller_referral_guards. The version before it counts a sale Mondapac refunded
 -- as sold, and lets a comparison settle what an admin must: the down refuses while a referral that is
--- not over depends on either. The refunds themselves stay in ordering.
+-- not over depends on either; an admin settles or closes those first. The refunds themselves stay in
+-- ordering, but nothing fills the table again.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

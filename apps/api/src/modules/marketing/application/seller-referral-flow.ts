@@ -100,7 +100,7 @@ async function readOwnReferrals(
         progress,
         joinedAt: progress === 'waiting' ? null : referral.joinedAt,
         goalEndsAt: progress === 'on-the-way' ? referral.goalEndsAt : null,
-        rewarded: referral.referrerReward !== null,
+        rewarded: progress === 'reached' && referral.referrerReward !== null,
       };
     }),
   };

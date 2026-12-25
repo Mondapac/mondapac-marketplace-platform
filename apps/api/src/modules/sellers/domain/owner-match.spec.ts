@@ -26,8 +26,13 @@ describe('looksLikeOneOwner', () => {
   it('knows one phone, email or address in another spelling', () => {
     expect(looksLikeOneOwner(contact(), other({ phone: '0412345678' }))).toBe(true);
     expect(looksLikeOneOwner(contact(), other({ contactEmail: ' Amina@Example.com' }))).toBe(true);
-    const address = { postcode: '4105', line1: '12, KING ST.', suburb: 'moorooka', line2: '' };
-    expect(looksLikeOneOwner(contact(), other({ address }))).toBe(true);
+    expect(looksLikeOneOwner(contact(), other({ contactEmail: 'amina+shop@example.com' }))).toBe(
+      true,
+    );
+    for (const line1 of ['12, KING ST.', '12 King Street']) {
+      const address = { postcode: '4105', line1, suburb: 'moorooka', line2: '' };
+      expect(looksLikeOneOwner(contact(), other({ address }))).toBe(true);
+    }
   });
 
   it('compares the registered address with the operating one too', () => {

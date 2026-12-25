@@ -187,4 +187,8 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 `SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares
 the keyed index of the business identifier in both approved revisions, for marketing's shop referral.
 It answers `same`, `different` or `unknown` (a shop without an approved revision or an identifier).
-Nothing is decrypted and the index does not leave the module.
+Nothing is decrypted and the index does not leave the module. Revisions that were in force before count too.
+
+`sameOwner` (use case `sellers.same-owner`, rule `system`; PR 3.6) opens the approved revisions of both shops
+and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
+answer leaves the module; what was opened is never returned, logged or audited.
