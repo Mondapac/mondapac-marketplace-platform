@@ -1736,6 +1736,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brandAssigner: true,
       sellerCategories: true,
       aiSuggestions: true,
+      photoStudio: true,
     }),
     useCaseProvider(OwnDescriptionWriterStatus, {
       unitOfWork: true,
@@ -4217,6 +4218,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       offers: true,
       offerFinder: true,
+      workingCopies: true,
+      sellUnits: true,
       images: true,
       objectStore: true,
       drafting: true,

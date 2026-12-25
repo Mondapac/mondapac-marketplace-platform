@@ -38,6 +38,11 @@ import {
   RecordingReevaluationRequests,
 } from '../../../../../test/support/catalog-tag-fakes';
 import type { OfferAddRefusal, OfferRepository } from '../ports/offer.repository';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  type StudioJobRequest,
+  type UncheckedPhotoQueue,
+} from '../ports/photo-studio.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { TopicBrief } from '../ports/topic.reader';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -64,6 +69,7 @@ const FIXTURES = [
   { code: 'ZZ', locales: { default: 'zz', supported: ['zz', 'en'] }, tax: 'STD' },
 ] as const;
 const T0 = Temporal.Instant.from('2026-10-08T00:00:00Z');
+const UNCHECKED_PHOTO = '01990000-0000-7000-8000-00000000d0d0' as Id<'ProductImage'>;
 const HIT = { typeCode: 'type-a', span: { fromToken: 0, toToken: 0 } };
 
 describe.each(FIXTURES)(
@@ -167,6 +173,8 @@ describe.each(FIXTURES)(
         offerRefusal?: OfferAddRefusal;
         /** The seller's Offer on the product (by product id at seed time). */
         offer?: (productId: Id<'Product'>) => OfferState;
+        /** The photo studio with one photo that never had a job: on or off. */
+        studio?: 'on' | 'off';
         offerTags?: OfferTagState[];
         refuse?: string;
         unavailable?: boolean;
@@ -370,6 +378,7 @@ describe.each(FIXTURES)(
         },
       });
       const fanOut = new RecordingReevaluationRequests();
+      const studioJobs: StudioJobRequest[] = [];
       const submit = new SubmitProduct({
         unitOfWork,
         products,
@@ -383,6 +392,24 @@ describe.each(FIXTURES)(
         ids,
         offers: NO_OFFERS_ON_PRODUCT,
         requests: fanOut,
+        ...(options.studio === undefined
+          ? {}
+          : {
+              photoStudio: {
+                photosWithoutJob: () => Promise.resolve([UNCHECKED_PHOTO]),
+                currentSettings: () =>
+                  Promise.resolve({
+                    ...DEFAULT_STUDIO_SETTINGS,
+                    version: 7,
+                    enabled: options.studio === 'on',
+                  }),
+                enqueue: (_m, job) => {
+                  if (openUnits === 0) throw new Error('queued outside the submit unit');
+                  studioJobs.push(job);
+                  return Promise.resolve(true);
+                },
+              } satisfies UncheckedPhotoQueue,
+            }),
         ...(options.activityScope === 'unwired'
           ? {}
           : {
@@ -518,6 +545,7 @@ describe.each(FIXTURES)(
         matched,
         events,
         seed,
+        studioJobs,
         evaluator,
         savedOffers,
         ownOffer: () => ownOffer,
@@ -595,6 +623,31 @@ describe.each(FIXTURES)(
       expect(submitted.ok).toBe(true);
       expect(outside.revisions.size + down.revisions.size).toBe(0);
     });
+
+    // ADR-0071 decision 2: a photo uploaded before the approval was never checked by the studio.
+    it.each([
+      ['on', 1],
+      ['off', 0],
+    ] as const)(
+      'queues the unchecked photos of a submit while the studio is %s',
+      async (studio, jobs) => {
+        const r = rig(undefined, { studio });
+        const product = newProduct();
+        r.seed(product);
+        expect(
+          await r.useCase.execute(contextOf('seller'), request(product.state.id)),
+        ).toMatchObject({ ok: true });
+        expect(r.studioJobs).toHaveLength(jobs);
+        for (const job of r.studioJobs) {
+          expect(job).toMatchObject({
+            imageId: UNCHECKED_PHOTO,
+            productId: product.state.id,
+            settingsVersion: 7,
+            priority: 0,
+          });
+        }
+      },
+    );
 
     it('refuses a seller submit built without the activity scope, failing closed', async () => {
       const unwired = rig(undefined, { activityScope: 'unwired' });

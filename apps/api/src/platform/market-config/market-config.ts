@@ -1661,7 +1661,7 @@ const catalogSchema = z
      * of their own. Approval ends the limit. Optional: a Market without it lets a seller that is not
      * approved prepare none (fail closed).
      */
-    maxProductsBeforeApproval: z.number().int().min(0).max(200).optional(),
+    maxProductsBeforeApproval: z.number().int().min(0).max(50).optional(),
     /**
      * The most variant (option) attributes one product may vary on (attributes plan A2; AU 2). A
      * configurable product whose feature set marks more option attributes is refused by the

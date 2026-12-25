@@ -10,6 +10,7 @@ import type { CheckClaimText } from '../../src/modules/catalog/application/claim
 import type { AttributeRepository } from '../../src/modules/catalog/application/ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../../src/modules/catalog/application/ports/catalog-market-policy';
 import type { ProductRepository } from '../../src/modules/catalog/application/ports/product.repository';
+import { SaveWorkingCopy } from '../../src/modules/catalog/application/working-copy/save-working-copy.service';
 import { OwnProductCreate } from '../../src/modules/catalog/application/use-cases/own-product-create.use-case';
 import { OwnProductDelete } from '../../src/modules/catalog/application/use-cases/own-product-delete.use-case';
 import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
@@ -19,6 +20,8 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import { PrismaOfferSellUnitRepository } from '../../src/modules/catalog/infrastructure/prisma-offer-sell-unit.repository';
+import { PrismaWorkingCopyRepository } from '../../src/modules/catalog/infrastructure/prisma-working-copy.repository';
 import { SharpImageProcessor } from '../../src/modules/catalog/infrastructure/sharp-image-processor';
 import type { AuthorisationCheck } from '../../src/platform/authz';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -52,6 +55,8 @@ describe.each(TEST_MARKETS)('product drafts before approval in market %s (databa
   let products: PrismaProductRepository;
   let offers: PrismaOfferRepository;
   let images: PrismaProductImageRepository;
+  let copies: PrismaWorkingCopyRepository;
+  let sellUnits: PrismaOfferSellUnitRepository;
   let store: MemoryObjectStore;
   let events: PendingEvent[];
   let seller: Id<'Seller'>;
@@ -67,6 +72,8 @@ describe.each(TEST_MARKETS)('product drafts before approval in market %s (databa
     products = new PrismaProductRepository(persistence.service);
     offers = new PrismaOfferRepository(persistence.service, ids);
     images = new PrismaProductImageRepository(persistence.service);
+    copies = new PrismaWorkingCopyRepository(persistence.service);
+    sellUnits = new PrismaOfferSellUnitRepository(persistence.service, ids);
     store = new MemoryObjectStore();
   });
   afterAll(() => persistence.close());
@@ -129,6 +136,8 @@ describe.each(TEST_MARKETS)('product drafts before approval in market %s (databa
       products: repository,
       offers,
       offerFinder: offers,
+      workingCopies: copies,
+      sellUnits,
       images,
       objectStore: store,
       drafting: draftingAnswers(drafting),
@@ -224,6 +233,101 @@ describe.each(TEST_MARKETS)('product drafts before approval in market %s (databa
     });
     expect((await create('SKU-0')).ok).toBe(true);
     expect((await create('SKU-10')).ok).toBe(false);
+  });
+
+  /** The real save, whose read of the product may wait for something else to happen first. */
+  const saver = (afterRead: () => Promise<void> = () => Promise.resolve()) => {
+    const reading = Object.create(products) as ProductRepository;
+    reading.findById = async (m, id) => {
+      const product = await products.findById(m, id);
+      await afterRead();
+      return product;
+    };
+    return new SaveWorkingCopy({
+      unitOfWork: persistence.unitOfWork,
+      products: reading,
+      workingCopies: copies,
+      policy: { maxVariantsPerProduct: () => 3 },
+      outbox,
+      clock,
+      ids,
+    } as unknown as ConstructorParameters<typeof SaveWorkingCopy>[0]);
+  };
+  const saveDraft = async (
+    { productId, variantIds }: { productId: string; variantIds: readonly Id<'Variant'>[] },
+    via = saver(),
+  ) =>
+    via.execute(
+      as(seller),
+      { productId: productId as Id<'Product'>, content: { texts: {} }, variantIds },
+      { savesReserved: true },
+    );
+  const copyOf = (productId: string) => read(() => copies.find(market, productId as Id<'Product'>));
+
+  it('deletes the draft content, and a save that read the product before does not bring it back', async () => {
+    const result = await create('SKU-COPY');
+    if (!result.ok) throw new Error(result.error.code);
+    const product = result.value;
+    expect(await saveDraft(product)).toMatchObject({ ok: true });
+    expect(await copyOf(product.productId)).not.toBeNull();
+
+    // The late save reads the product, then waits until the delete has committed.
+    let wasRead!: () => void;
+    const hasRead = new Promise<void>((resolve) => (wasRead = resolve));
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const late = saveDraft(
+      product,
+      saver(() => {
+        wasRead();
+        return held;
+      }),
+    );
+    await Promise.race([hasRead, late]);
+    expect(await deleter().execute(as(seller), { productId: product.productId })).toEqual(
+      ok({ deleted: true }),
+    );
+    release();
+    expect(await late).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+    expect(await copyOf(product.productId)).toBeNull();
+  });
+
+  it('frees the variant SKUs of the deleted Offer', async () => {
+    const made = async (sku: string) => {
+      const result = await create(sku);
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+    const nameSize = async (product: Awaited<ReturnType<typeof made>>) => {
+      const written = await persistence.unitOfWork.run(market, async () =>
+        ok(
+          await sellUnits.save(
+            market,
+            {
+              id: product.offerId as Id<'Offer'>,
+              sellerId: seller,
+              productId: product.productId as Id<'Product'>,
+            },
+            [
+              {
+                variantId: product.variantIds[0] as Id<'Variant'>,
+                variantSku: 'TEE-S',
+                selling: true,
+              },
+            ],
+            T0,
+          ),
+        ),
+      );
+      if (!written.ok) throw new Error('unit failed');
+      return written.value.refusal;
+    };
+    const first = await made('TEE');
+    expect(await nameSize(first)).toBeNull();
+    expect(await deleter().execute(as(seller), { productId: first.productId })).toEqual(
+      ok({ deleted: true }),
+    );
+    expect(await nameSize(await made('TEE'))).toBeNull();
   });
 
   it('never deletes a product that was submitted once, also of an approved seller', async () => {

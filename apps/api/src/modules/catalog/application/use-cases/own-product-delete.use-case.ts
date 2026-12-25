@@ -11,8 +11,10 @@ import { ownedProduct } from '../images/own-product-access';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { OwnOfferFinder } from '../ports/own-offer-finder';
 import { imageFileKeys, type ProductImageRepository } from '../ports/product-image.repository';
+import type { OfferSkuReleaser } from '../ports/offer-sell-unit.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
+import type { WorkingCopyRemover } from '../ports/working-copy.repository';
 import { productIdOf } from '../products/product-lifecycle';
 
 export interface OwnProductDeleteInput {
@@ -32,6 +34,8 @@ export interface OwnProductDeleteDependencies {
   readonly products: ProductRepository;
   readonly offers: OfferRepository;
   readonly offerFinder: OwnOfferFinder;
+  readonly workingCopies: WorkingCopyRemover;
+  readonly sellUnits: OfferSkuReleaser;
   readonly images: ProductImageRepository;
   readonly objectStore: ObjectStore;
   /** An approved seller, or one that drafts before approval (ADR-0071). */
@@ -43,9 +47,9 @@ export interface OwnProductDeleteDependencies {
 /**
  * `own-product.delete` (catalog design 4.1, `draft` to `discarded`; ADR-0071 decision 2): a seller
  * deletes a product of its own that was never submitted. In one unit the product is discarded (its
- * variants retire, one event each), its Offer is deleted, which frees the SKU and ends any price of
- * it, and the photos leave; their files go after the unit, as for one photo. The product's row stays
- * with its code. A product that was ever submitted is `product.not-a-draft`: it leaves the shop by a
+ * variants retire, one event each), its draft content is deleted, its Offer is deleted, which frees
+ * its SKU and the variant SKUs and ends any price of it, and the photos leave; their files go after
+ * the unit, as for one photo. The product's row stays with its code. A product that was ever submitted is `product.not-a-draft`: it leaves the shop by a
  * pause or by the platform's withdrawal.
  *
  * Rule: key `catalog.own-product.edit`, the seller population and a seller that is approved or drafts
@@ -116,9 +120,14 @@ export class OwnProductDelete extends UseCase<
           if (!product.discard(now).ok) return err({ code: 'product.not-a-draft' } as const);
           await deps.products.save(market, product);
           await deps.outbox.append(context, product.pendingEvents);
+          await deps.workingCopies.delete(market, productId);
           const offer = await deps.offerFinder.findOwnOnProduct(market, sellerId, productId);
-          if (offer !== null && offer.delete({ now, actor: by }).ok) {
+          if (offer !== null) {
+            // An open Offer can always be deleted; a refusal ends the unit, so none stays behind.
+            const deleted = offer.delete({ now, actor: by });
+            if (!deleted.ok) throw new Error(`own-product.delete: ${deleted.error.code}`);
             await deps.offers.save(market, offer, by);
+            await deps.sellUnits.releaseSkus(market, offer.state.id, now);
             await deps.outbox.append(context, offer.pendingEvents);
           }
           const files: string[] = [];

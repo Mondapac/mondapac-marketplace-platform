@@ -7,6 +7,8 @@ import type {
   Id,
   IdGenerator,
   Result,
+  MarketContext,
+  Temporal,
 } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
@@ -24,6 +26,7 @@ import type { AiListingSuggestionRepository } from '../ports/ai-listing-suggesti
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { BrandAssigner } from '../ports/brand-assigner';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import { STUDIO_ENGINE_VERSION, type UncheckedPhotoQueue } from '../ports/photo-studio.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { WorkingCopyRepository } from '../ports/working-copy.repository';
@@ -148,6 +151,11 @@ export interface SubmitProductDependencies {
    * stores no provenance.
    */
   readonly aiSuggestions?: Pick<AiListingSuggestionRepository, 'forProduct'>;
+  /**
+   * Queues the photos a seller uploaded before its approval (ADR-0071 decision 2): the studio job
+   * also finds the quality flags and the copied-photo hint the reviewer reads. The module wires it.
+   */
+  readonly photoStudio?: UncheckedPhotoQueue;
 }
 
 /** A PLATFORM publish marks every Offer of the product in its unit: room for a large product. */
@@ -411,6 +419,7 @@ export class SubmitProduct {
           };
           await revisions.add(market, revision);
           await products.save(market, product);
+          if (author.kind === 'seller') await this.#queueUnchecked(market, product.state.id, now);
           const publishedAtOnce = submitted.value.published;
           if (publishedAtOnce) {
             // The brand entity follows the published `brand` text (it stays readable meanwhile).
@@ -470,6 +479,31 @@ export class SubmitProduct {
         return err({ code: 'conflict.stale' });
       }
       throw error;
+    }
+  }
+
+  /** One ordinary upload job for every photo of the product that never had one; none while off. */
+  async #queueUnchecked(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    createdAt: Temporal.Instant,
+  ): Promise<void> {
+    const { photoStudio, ids } = this.deps;
+    if (photoStudio === undefined) return;
+    const photos = await photoStudio.photosWithoutJob(market, productId);
+    if (photos.length === 0) return;
+    const settings = await photoStudio.currentSettings(market);
+    if (settings?.enabled !== true) return;
+    for (const imageId of photos) {
+      await photoStudio.enqueue(market, {
+        id: ids.next<'PhotoStudioJob'>(),
+        imageId,
+        productId,
+        settingsVersion: settings.version,
+        engineVersion: STUDIO_ENGINE_VERSION,
+        priority: 0,
+        createdAt,
+      });
     }
   }
 

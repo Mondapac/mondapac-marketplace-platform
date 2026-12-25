@@ -10,7 +10,7 @@ import { formatInstant } from './format.ts';
 import type { ProductRow } from './products-list-types.ts';
 import type { ProductOptions } from './types.ts';
 
-/** The API's page maximum, above any Market's limit before approval as it stands (20). */
+/** The API's page maximum, which is also the highest limit a Market may set. */
 const LIST = 'catalog/seller/products?limit=50';
 
 /**
