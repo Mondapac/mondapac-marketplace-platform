@@ -7,7 +7,8 @@ export type { OwnDisputeView };
 
 /**
  * `commission-payouts.list-own-disputes`: the signed-in seller's seller orders a dispute holds or
- * held (own resources). No reason, evidence date, provider id or buyer data.
+ * held (own resources). While it is open, a reason category of our own closed list and the seller's
+ * own deadline; never the bank's reason code or date, a provider id or buyer data.
  */
 export class ListOwnDisputes extends UseCase<void, readonly OwnDisputeView[], DisputeFailure> {
   static override readonly access: AccessDeclaration = {

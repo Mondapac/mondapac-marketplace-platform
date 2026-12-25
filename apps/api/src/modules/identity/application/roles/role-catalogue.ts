@@ -81,6 +81,8 @@ export interface RoleCatalogueInput {
   readonly held: ReadonlySet<Id<'Role'>>;
   readonly editKey: string;
   readonly deleteKey: string;
+  /** Seller scope: the team access revision the store has reached (R15). */
+  readonly teamAccessRevision?: number;
   readonly deps: RoleGrantDependencies & {
     readonly permissions: Pick<SealedPermissionCatalogue, 'get' | 'list'>;
   };
@@ -98,7 +100,7 @@ export function buildRoleCatalogue(input: RoleCatalogueInput): RoleCatalogue {
   const items = roles
     .filter((role) => role.state.scope === scope && roleIsInActorsReach(role, subject))
     .map((role): RoleEntry => {
-      const permissionKeys = conferredKeysOf(role, deps);
+      const permissionKeys = conferredKeysOf(role, deps, input.teamAccessRevision);
       return {
         roleId: role.state.id,
         kind: role.state.kind,

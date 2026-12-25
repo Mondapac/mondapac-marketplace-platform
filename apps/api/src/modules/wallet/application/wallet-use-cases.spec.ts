@@ -38,6 +38,7 @@ import { ClawBackCredit } from './use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
 import { ReleaseHold } from './use-cases/release-hold.use-case';
+import { ReturnCredit } from './use-cases/return-credit.use-case';
 import { SetWalletStatus } from './use-cases/set-wallet-status.use-case';
 import { ViewMyHistory } from './use-cases/view-my-history.use-case';
 import { ViewMyWallet } from './use-cases/view-my-wallet.use-case';
@@ -977,6 +978,195 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     });
   });
 
+  describe('return of credit an order spent (marketing 3.1a)', () => {
+    beforeEach(() => open());
+
+    const give = (
+      minor: bigint,
+      idempotencyKey = key('return'),
+      overrides: Record<string, unknown> = {},
+      context = system,
+    ) =>
+      new ReturnCredit(gate, deps).execute(context, {
+        customerAccountId: CUSTOMER,
+        orderId: ORDER_1,
+        amount: amount(minor),
+        reasonCode: 'order-refund',
+        idempotencyKey,
+        ...overrides,
+      });
+    const spend = async (minor: bigint, orderId = ORDER_1) => {
+      expect((await hold(minor, orderId)).ok).toBe(true);
+      expect((await settle('capture', orderId)).ok).toBe(true);
+    };
+    const total = (kind: string) => {
+      const ids = [...wallet.accounts.values()].filter((a) => a.kind === kind).map((a) => a.id);
+      return wallet.journals
+        .flatMap((j) => j.postings)
+        .filter((p) => ids.includes(p.accountId))
+        .reduce((sum, p) => sum + p.amountMinor, 0n);
+    };
+
+    it('puts the credit back into the lots it came from: the longest lasting first, no new lot', async () => {
+      await grant(300n, 'promo');
+      await grant(500n, 'refund');
+      const before = [...wallet.lots.values()].map((l) => l.expiresAt);
+      await spend(600n);
+      expect(lotsOf()).toEqual([
+        ['promo', 0n],
+        ['refund', 200n],
+      ]);
+      expect(await give(350n)).toMatchObject({
+        ok: true,
+        value: {
+          amount: amount(350n),
+          expired: amount(0n),
+          balance: { available: amount(550n), held: amount(0n) },
+        },
+      });
+      expect(lotsOf()).toEqual([
+        ['promo', 50n],
+        ['refund', 500n],
+      ]);
+      expect((await give(250n)).ok).toBe(true);
+      expect(lotsOf()).toEqual([
+        ['promo', 300n],
+        ['refund', 500n],
+      ]);
+      expect([...wallet.lots.values()].map((l) => l.expiresAt)).toEqual(before);
+      expect(total('order_clearing')).toBe(0n);
+    });
+
+    it('never gives back more in all than the hold captured', async () => {
+      await grant(1000n);
+      await spend(600n);
+      expect((await give(400n)).ok).toBe(true);
+      const before = snapshot();
+      expect(await give(201n)).toEqual(err({ code: 'wallet.return-exceeds' }));
+      expect(snapshot()).toBe(before);
+      expect((await give(200n)).ok).toBe(true);
+      expect(await give(1n)).toEqual(err({ code: 'wallet.return-exceeds' }));
+      expect((await balance()).available).toEqual(amount(1000n));
+    });
+
+    it('credit that expired meanwhile does not come back: it goes to breakage income', async () => {
+      await grant(300n, 'promo');
+      await grant(500n, 'refund');
+      await spend(600n);
+      clock.advance(Temporal.Duration.from({ hours: 24 * 31 * (promoMonths + 1) }));
+      expect(await give(600n)).toMatchObject({
+        ok: true,
+        value: {
+          amount: amount(600n),
+          expired: amount(300n),
+          balance: { available: amount(500n) },
+        },
+      });
+      expect(lotsOf()).toEqual([
+        ['promo', 0n],
+        ['refund', 500n],
+      ]);
+      expect(total('breakage_income')).toBe(300n);
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'wallet.order-credit.returned',
+        after: { amount: amount(600n), expired: amount(300n), reasonCode: 'order-refund' },
+      });
+      // The sweep finds nothing left to expire.
+      await sweep();
+      expect(total('breakage_income')).toBe(300n);
+    });
+
+    it('a lot partly clawed back gets back what was spent of it, and no more', async () => {
+      const granted = await grant(100n, 'promo');
+      if (!granted.ok) throw new Error(granted.error.code);
+      await spend(60n);
+      const clawed = await new ClawBackCredit(gate, deps).execute(system, {
+        customerAccountId: CUSTOMER,
+        grantJournalId: granted.value.journalId,
+        amount: amount(100n),
+        reasonCode: 'cashback-refund',
+        idempotencyKey: key('claw'),
+      });
+      expect(clawed).toMatchObject({ ok: true, value: { clawedBack: amount(40n) } });
+      expect((await give(60n)).ok).toBe(true);
+      expect((await balance()).available).toEqual(amount(60n));
+    });
+
+    it('answers a repeat with the first result and refuses a reused key for another request', async () => {
+      await grant(1000n);
+      await spend(600n);
+      const first = await give(100n, 'return-key-1');
+      const journals = wallet.journals.length;
+      const audited = audit.entries.length;
+      expect(await give(100n, 'return-key-1')).toEqual(first);
+      expect(wallet.journals).toHaveLength(journals);
+      expect(audit.entries).toHaveLength(audited);
+      expect(await give(200n, 'return-key-1')).toEqual(err({ code: 'idempotency.key-reused' }));
+    });
+
+    it('is owed whatever the Market switch says, on a frozen customer wallet and over the cap', async () => {
+      await grant(cap, 'refund');
+      await spend(500n);
+      await grant(500n, 'refund');
+      expect((await turn('paused', 'maintenance')).ok).toBe(true);
+      expect((await give(100n)).ok).toBe(true);
+      expect((await turn('frozen', 'maintenance')).ok).toBe(true);
+      expect((await give(100n)).ok).toBe(true);
+      setting.record = { ...setting.record!, status: 'off', reason: null };
+      expect((await give(100n)).ok).toBe(true);
+      const account = [...wallet.accounts.values()].find((a) => a.kind === 'credit_liability')!;
+      wallet.accounts.set(account.id, { ...account, status: 'frozen' });
+      expect((await give(100n)).ok).toBe(true);
+      expect((await balance()).available).toEqual(amount(cap + 400n));
+    });
+
+    it('a closed customer wallet refuses it and nothing changes', async () => {
+      await grant(1000n);
+      await spend(600n);
+      const account = [...wallet.accounts.values()].find((a) => a.kind === 'credit_liability')!;
+      wallet.accounts.set(account.id, { ...account, status: 'closed' });
+      const before = snapshot();
+      expect(await give(100n)).toEqual(err({ code: 'wallet.account-not-active' }));
+      expect(snapshot()).toBe(before);
+    });
+
+    it('only for an order of this customer whose credit was captured', async () => {
+      await grant(1000n);
+      expect(await give(100n)).toEqual(err({ code: 'wallet.not-found' }));
+      await hold(600n);
+      expect(await give(100n)).toEqual(err({ code: 'wallet.hold-not-captured' }));
+      await settle('release');
+      expect(await give(100n)).toEqual(err({ code: 'wallet.hold-not-captured' }));
+      await spend(200n, ORDER_2);
+      await grant(100n, 'promo', key('grant'), OTHER_CUSTOMER);
+      expect(
+        await give(100n, key('return'), { customerAccountId: OTHER_CUSTOMER, orderId: ORDER_2 }),
+      ).toEqual(err({ code: 'wallet.not-found' }));
+    });
+
+    it('validates the request and is for the system only', async () => {
+      await grant(1000n);
+      await spend(600n);
+      for (const overrides of [
+        { customerAccountId: 'nope' },
+        { orderId: 'nope' },
+        { amount: amount(0n) },
+        { amount: amount(-5n) },
+        { amount: money(5n, 'CHF') },
+        { reasonCode: 'because' },
+        { idempotencyKey: 'sys:internal-key' },
+      ]) {
+        expect(await give(100n, key('return'), overrides)).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+      }
+      expect((await give(100n, key('return'), {}, customerCtx())).ok).toBe(false);
+      expect((await give(100n, key('return'), {}, adminCtx())).ok).toBe(false);
+      expect((await balance()).available).toEqual(amount(400n));
+    });
+  });
+
   // ---- the states in use ------------------------------------------------------------------
 
   describe('review hardening', () => {
@@ -1341,6 +1531,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new ClawBackCredit(gate, deps),
       new AdminCustomerCreditsOf(gate, deps),
       new AdminCustomersWithCreditOf(gate, deps),
+      new ReturnCredit(gate, deps),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

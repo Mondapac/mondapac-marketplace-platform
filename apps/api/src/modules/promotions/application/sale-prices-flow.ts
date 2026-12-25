@@ -1,5 +1,6 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import {
   MAX_SALE_UNITS,
   saleUnitKeyOf,
@@ -10,6 +11,7 @@ import {
 import { calculateDiscounts } from '../domain/calculation/engine';
 import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
+import { closesAt } from '../domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
 import { readGoodsFacts } from './goods-facts';
@@ -35,6 +37,13 @@ const isCapped = (record: PromotionRecord): boolean =>
 /** Whether a promotion may be told as a price: any buyer, any quantity, whatever else is bought. */
 const isPromise = (record: PromotionRecord): boolean =>
   record.maxUsesPerCustomer === null && !isCapped(record);
+
+/** When the sale stops for the first time: its end, or before it the close of its hours. */
+function stopsAt(sale: PromotionRecord, now: Temporal.Instant): Temporal.Instant | null {
+  const closes = closesAt(sale.hours, now);
+  if (closes === null || sale.endsAt === null) return closes ?? sale.endsAt;
+  return Temporal.Instant.compare(closes, sale.endsAt) < 0 ? closes : sale.endsAt;
+}
 
 interface LoadedSales {
   readonly records: readonly PromotionRecord[];
@@ -87,6 +96,7 @@ function salePriceOf(
   settings: PromotionsSettings,
   records: ReadonlyMap<string, PromotionRecord>,
   promotions: readonly CalculationPromotion[],
+  now: Temporal.Instant,
 ): SalePrice | null {
   const mine = promotions.filter(
     (promotion) => promotion.sellerId === null || promotion.sellerId === unit.sellerId,
@@ -115,7 +125,7 @@ function salePriceOf(
   );
   const amount = unit.price.amount - best.discount;
   return kept && amount > 0n
-    ? { price: money(amount, settings.currency), endsAt: sale.endsAt }
+    ? { price: money(amount, settings.currency), endsAt: stopsAt(sale, now) }
     : null;
 }
 
@@ -202,7 +212,7 @@ export async function salePrices(
   const byId = new Map<string, PromotionRecord>(records.map((record) => [record.id, record]));
   const out = new Map<string, SalePrice>();
   for (const unit of asked) {
-    const sale = salePriceOf(unit, settings, byId, promotions);
+    const sale = salePriceOf(unit, settings, byId, promotions, now);
     if (sale !== null) out.set(saleUnitKeyOf(unit), sale);
   }
   return ok(out);

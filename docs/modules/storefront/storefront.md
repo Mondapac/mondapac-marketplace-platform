@@ -431,7 +431,7 @@ platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-spec
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
-  `first-order-off`, `tax-ruling`, `test-mode`), and `offerText` and `terms` as the buyer site
+  `first-order-off`, `tax-ruling`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
   writes them. A popup's detail and every command answer carry the same for its draft and live
   version in `offers`, so an admin with only the read key sees the linked offer too.
 - One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
@@ -1755,19 +1755,6 @@ Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges 
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
 
-## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
-
-- `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.
-- An option that is out of stock with the other choice, or does not exist with it, is struck through and says "Out of stock" or "Not available". With ONE type it cannot be chosen. With TWO it can, because the other choice may have to change first (red comes in S only, blue in M only). The page never changes the other choice itself: for a pair nobody sells it says so, shows no price, seller, certificate or other seller, turns the buy button off and leaves `?v=` as it was.
-- No `variantTypes` (an older API, one Variant, or options that do not tell the Variants apart) keeps the single list of Variant labels.
-- The names are in the Market's default language, like the rest of the product read (FE-20261224-variant-type-display-language). FE-20261224-variant-structured-data-axes: the page's structured data still says every product varies by size.
-
-## Club card and /account/club (membership plan, build PR 1.3, 24 Dec 2026)
-
-The buyer's own level in the buyer club, on the account home, in the account menu and on
-`/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
-and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
-
 ## Store hours for the buyer (ADR-0064; seller panel upgrade PR 1.6, 24 Dec 2026)
 
 Behind the Market's store hours switch (settings `order-acceptance-store-hours`). Off: the site shows nothing new.
@@ -1786,3 +1773,27 @@ Behind the Market's store hours switch (settings `order-acceptance-store-hours`)
   again within a week; before the switch goes on, FE-20261225-order-for-later-needs-method. A store without hours of its own shows the Market's week, as checkout judges it.
 - **Payment** is never refused because a store closed. An order nobody could accept is cancelled with a reason the
   buyer page words neutrally (FE-20261224-no-deadline-cancel-reason keeps an own reason for later).
+
+## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
+
+- `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.
+- An option that is out of stock with the other choice, or does not exist with it, is struck through and says "Out of stock" or "Not available". With ONE type it cannot be chosen. With TWO it can, because the other choice may have to change first (red comes in S only, blue in M only). The page never changes the other choice itself: for a pair nobody sells it says so, shows no price, seller, certificate or other seller, turns the buy button off and leaves `?v=` as it was.
+- No `variantTypes` (an older API, one Variant, or options that do not tell the Variants apart) keeps the single list of Variant labels.
+- The names are in the Market's default language, like the rest of the product read (FE-20261224-variant-type-display-language). FE-20261224-variant-structured-data-axes: the page's structured data still says every product varies by size.
+
+## Club card and /account/club (membership plan, build PR 1.3, 24 Dec 2026)
+
+The buyer's own level in the buyer club, on the account home, in the account menu and on
+`/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
+and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
+
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).

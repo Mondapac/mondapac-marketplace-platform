@@ -84,13 +84,13 @@ export async function gate(
   return refusal === null ? null : { code: refusal };
 }
 
-const balanceOfRecord = (record: BalanceRecord, currency: string) => ({
+export const balanceOfRecord = (record: BalanceRecord, currency: string) => ({
   available: money(record.availableMinor, currency),
   held: money(record.heldMinor, currency),
 });
 
 /** The first answer of a journal with the same key, or a refusal when the request differs. */
-async function replayOf<T>(
+export async function replayOf<T>(
   deps: WalletDependencies,
   context: CallContext,
   key: string,
@@ -141,7 +141,7 @@ export const isStatusFence = (error: unknown, model = 'WalletJournal'): boolean 
  * `idempotency.key-reused`. A refusal by the status fence (an admin switched the Market between
  * the gate and the insert) runs the unit once more, where the gate now sees the new status.
  */
-async function guarded<T>(
+export async function guarded<T>(
   deps: WalletDependencies,
   context: CallContext,
   key: string,
@@ -168,7 +168,7 @@ async function guarded<T>(
   }
 }
 
-async function internalIds(
+export async function internalIds(
   deps: WalletDependencies,
   context: CallContext,
   kinds: readonly InternalAccountKind[],

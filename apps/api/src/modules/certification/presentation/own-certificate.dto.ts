@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
 
 // Answers and requests of the seller certificate routes (certification design 7.2). Ids, codes
 // and the seller's own content only; instants are ISO 8601 strings in UTC, dates are local dates.
@@ -266,8 +266,45 @@ export class CertificateIssuerOption {
   @ApiProperty() displayName!: string;
 }
 
+class RequirementTextView {
+  @ApiProperty() title!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'May have line breaks.' })
+  help!: string | null;
+}
+
+class RequirementChoiceView {
+  @ApiProperty({ description: 'The stable key an answer names.' }) key!: string;
+  @ApiProperty({ type: Object, additionalProperties: { type: 'string' } })
+  labels!: Record<string, string>;
+}
+
+@ApiExtraModels(RequirementTextView)
+export class CertificateRequirementView {
+  @ApiProperty({ description: 'Stable across revisions of the type.' }) key!: string;
+  @ApiProperty({ enum: ['confirmation', 'short-text', 'date', 'choice', 'file'] }) kind!: string;
+  @ApiProperty() required!: boolean;
+  @ApiProperty({
+    type: Object,
+    additionalProperties: { $ref: getSchemaPath(RequirementTextView) },
+    description: 'The title and help per locale.',
+  })
+  locales!: Record<string, RequirementTextView>;
+  @ApiProperty({ type: [RequirementChoiceView], description: 'Empty unless kind is choice.' })
+  choices!: RequirementChoiceView[];
+}
+
 export class CertificateTypeOption {
   @ApiProperty() code!: string;
+  @ApiProperty({ format: 'uuid', description: 'The published revision the settings are from.' })
+  revisionId!: string;
+  @ApiProperty({
+    type: Object,
+    additionalProperties: { type: 'string' },
+    description: 'What to know before applying, per locale that has a guide.',
+  })
+  guides!: Record<string, string>;
+  @ApiProperty({ type: [CertificateRequirementView], description: 'In the order shown.' })
+  requirements!: CertificateRequirementView[];
   @ApiProperty({ type: Object, additionalProperties: { type: 'string' } })
   names!: Record<string, string>;
   @ApiProperty({ enum: ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'] }) verificationMode!: string;

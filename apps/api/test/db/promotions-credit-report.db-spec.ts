@@ -56,6 +56,7 @@ describe.each(TEST_MARKETS)('promotions credit report in market %s (database)', 
       new CashbackOfOrdersQuery(gate, deps),
       new ReferralCreditsQuery(gate, deps),
       new ReferralCreditsGivenQuery(gate, deps),
+      null as never,
     );
   });
   afterAll(async () => {

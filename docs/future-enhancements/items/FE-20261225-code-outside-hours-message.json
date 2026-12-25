@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-code-outside-hours-message",
+  "area": "storefront",
+  "title": "Tell a buyer when a code works",
+  "desc": "A code entered outside its hours gets the same answer as a code that cannot be used. The cart could say on which days and hours it works, once it is decided that this may be told to someone who only guesses codes.",
+  "src": "Marketing plan PR 2.2",
+  "date": "2026-12-25",
+  "trig": "When buyers ask support about codes with hours",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -35,6 +35,11 @@ import {
   type ReferralRepository,
 } from '../application/ports/credit.repository';
 import {
+  DISCOUNT_USE_READER,
+  type DiscountUseReader,
+} from '../application/ports/discount-use.reader';
+import { PrismaDiscountUseReader } from './prisma-discount-use.reader';
+import {
   CREDIT_REPORT_READER,
   type CreditReportReader,
 } from '../application/ports/credit-report.reader';
@@ -284,6 +289,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditRepository => new PrismaCreditRepository(prisma),
+  },
+  {
+    provide: DISCOUNT_USE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DiscountUseReader => new PrismaDiscountUseReader(prisma),
   },
   {
     provide: CREDIT_REPORT_READER,

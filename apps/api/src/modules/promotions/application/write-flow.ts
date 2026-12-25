@@ -10,6 +10,7 @@ import {
   PromotionResumed,
 } from '../domain/audit';
 import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
+import { sameHours } from '../domain/promotion-hours';
 import {
   approvalReason,
   approvalRewardOf,
@@ -27,6 +28,7 @@ import {
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
+import { hoursOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, auditTerms, locked, spendPlatformFundingProof } from './shared';
@@ -65,7 +67,7 @@ const widerMax = (before: bigint | null, after: bigint | null): boolean =>
 
 /**
  * Whether an edit changes what a seller agreed to when it opted in to a co-funded campaign: other
- * terms (reward, split, goods, sellers) or a wider exposure (a longer or earlier-starting run,
+ * terms (reward, split, goods, sellers, hours) or a wider exposure (a longer or earlier-starting run,
  * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers, test
  * mode ending, no commission limit any more).
  * A narrowing edit keeps the opt-ins.
@@ -90,6 +92,8 @@ function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): bo
     GOODS_TARGETS.some((kind) => !sameIds(before[GOODS_FIELDS[kind]], after[GOODS_FIELDS[kind]])) ||
     !sameIds(before.sellerIds, after.sellerIds) ||
     laterEnd ||
+    // Other hours are other orders: a quiet evening is not a Saturday morning.
+    !sameHours(before.hours, after.hours) ||
     Temporal.Instant.compare(after.startsAt, before.startsAt) < 0 ||
     widerMax(before.capMinor, after.capMinor) ||
     widerMax(before.maxPerOrderMinor, after.maxPerOrderMinor) ||
@@ -180,6 +184,8 @@ export async function createPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const hours = await hoursOf(deps, context, caller.owner, settings, draft);
+  if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
 
   const now = deps.clock.now();
   // Asked of sellers before any unit opens (no outside call inside a unit).
@@ -208,6 +214,7 @@ export async function createPromotion(
     }
     const record: PromotionRecord = {
       ...draft,
+      hours,
       id: deps.ids.next<'Promotion'>(),
       status: reason === null ? 'ACTIVE' : 'PENDING_APPROVAL',
       ownerSellerId: ownerSellerOf(caller.owner),
@@ -295,6 +302,8 @@ export async function editPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const hours = await hoursOf(deps, context, caller.owner, settings, draft);
+  if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
 
   const now = deps.clock.now();
   const days = await sellerActiveDays(deps, context, caller.owner, now);
@@ -357,6 +366,7 @@ export async function editPromotion(
     const after: PromotionRecord = {
       ...before,
       ...draft,
+      hours,
       status,
       pausedBy: status === 'PAUSED' ? before.pausedBy : null,
       // A seller's change is a new thing to review; an admin's is already an admin's.

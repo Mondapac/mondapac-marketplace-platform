@@ -22,6 +22,7 @@ const base: SellerCampaign = {
   name: 'Ramadan offers',
   startsAt: '2027-02-07T14:00:00Z',
   endsAt: '2027-03-09T13:59:00Z',
+  hours: { weekdays: [2, 5], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' },
   started: false,
   testMode: false,
   reward: { kind: 'PERCENT', bps: 1500, amountMinor: null },

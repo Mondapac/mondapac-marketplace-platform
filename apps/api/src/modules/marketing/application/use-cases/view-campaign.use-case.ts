@@ -5,6 +5,7 @@ import { viewCampaign, type CampaignDetails } from '../campaign-read-flow';
 import type { MarketingFailure } from '../failures';
 import type { MarketingDependencies } from '../marketing-dependencies';
 
+export type { CampaignContentItem } from '../campaign-content-flow';
 export type { CampaignDetails, CampaignPart } from '../campaign-read-flow';
 
 type Input = { readonly campaignId?: unknown };

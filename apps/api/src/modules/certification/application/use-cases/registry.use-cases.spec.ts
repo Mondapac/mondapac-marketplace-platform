@@ -24,6 +24,7 @@ import type { MailMessage } from '../../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { CERTIFICATION_ISSUER_EDIT, CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import type { TypeRevisionContent } from '../../domain/type-revision';
 import { ConfigCertificationMailPolicy } from '../../infrastructure/config-certification-mail-policy';
 import type { RegistryDependencies } from '../registry/registry.shared';
@@ -378,6 +379,114 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
         'certification.type.relaxation-requested',
         'certification.type.relaxation-approved',
       ]);
+    });
+
+    const requirement = (over: Partial<TypeRequirement> = {}): TypeRequirement => ({
+      key: 'site',
+      kind: 'short-text',
+      required: true,
+      locales: Object.fromEntries(
+        markets
+          .get(market.marketId)
+          .supportedLocales.map((l) => [l, { title: 'Name of the site', help: null }]),
+      ),
+      choices: [],
+      ...over,
+    });
+
+    it('publishes added requirements at once, audits their counts and keeps them when a save omits them', async () => {
+      const r = rig();
+      await unwrap(
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version: 1,
+          content: contentOf({
+            requirements: [requirement(), requirement({ key: 'report', kind: 'file' })],
+          }),
+        }),
+      );
+      expect(r.audit.entries[0]!.after).toMatchObject({
+        textRequirementsAdded: 1,
+        fileRequirementsAdded: 1,
+      });
+      expect(JSON.stringify(r.audit.entries)).not.toContain('Name of the site');
+      const again = await unwrap(
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version: 2,
+          content: contentOf({ badgeIconKey: 'leaf' }),
+        }),
+      );
+      expect(again).toMatchObject({ outcome: 'published', version: 3 });
+      const read = await unwrap(r.types.read.execute(r.admin(), { typeId: r.typeId }));
+      expect(read.published.content.requirements?.map((q) => q.key)).toEqual(['site', 'report']);
+    });
+
+    it('holds a removed, optional or changed requirement for a second admin, who sees it (R6)', async () => {
+      const r = rig();
+      await unwrap(
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version: 1,
+          content: contentOf({ requirements: [requirement(), requirement({ key: 'other' })] }),
+        }),
+      );
+      const saved = await unwrap(
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version: 2,
+          content: contentOf({ requirements: [requirement({ required: false, kind: 'file' })] }),
+        }),
+      );
+      expect(saved).toMatchObject({
+        outcome: 'pending-second-admin',
+        relaxations: [
+          'requirement-no-longer-required',
+          'requirement-kind-changed',
+          'requirement-removed',
+        ],
+      });
+      const read = await unwrap(r.types.read.execute(r.admin(), { typeId: r.typeId }));
+      expect(read.published.content.requirements).toHaveLength(2);
+      expect(
+        read.pendingRevision?.diff.filter((line) => line.relaxes).map((line) => line.path),
+      ).toEqual(['requirements.site', 'requirements.site.required', 'requirements.other']);
+      const proposalId = saved.outcome === 'pending-second-admin' ? saved.proposalId : '';
+      await unwrap(
+        r.types.approveRelaxation.execute(r.admin(), { typeId: r.typeId, proposalId, version: 1 }),
+      );
+      for (const entry of r.audit.entries.slice(1)) {
+        expect(entry.after).toMatchObject({ textRequirementsAdded: 0, fileRequirementsAdded: 1 });
+      }
+      expect(auditActions(r).slice(1)).toEqual([
+        'certification.type.relaxation-requested',
+        'certification.type.relaxation-approved',
+      ]);
+    });
+
+    it('names the requirement and language of an invalid requirement', async () => {
+      const r = rig();
+      const locale = markets.get(market.marketId).supportedLocales[0]!;
+      const bad = requirement({ kind: 'date' });
+      const refused = await refusal(
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version: 1,
+          content: contentOf({
+            requirements: [
+              {
+                ...bad,
+                locales: { ...bad.locales, [locale]: { title: 'Guaranteed', help: null } },
+              },
+            ],
+          }),
+        }),
+      );
+      expect(refused).toEqual({
+        code: 'type.revision-invalid',
+        issues: [{ code: 'type.requirement-forbidden-word', requirement: 0, locale }],
+      });
+      expect(r.audit.entries).toEqual([]);
     });
 
     it('lets only the requester withdraw a pending revision', async () => {

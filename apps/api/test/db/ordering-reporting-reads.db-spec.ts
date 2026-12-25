@@ -23,6 +23,9 @@ import { DeliveryRowLabelsQuery } from '../../src/modules/ordering/application/u
 import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
+import { CountRepeatBuyers } from '../../src/modules/ordering/application/use-cases/count-repeat-buyers.use-case';
+import { OrderDiscountFactsQuery } from '../../src/modules/ordering/application/use-cases/order-discount-facts.use-case';
+import { PrismaOrderDiscountsReader } from '../../src/modules/ordering/infrastructure/prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
@@ -66,6 +69,7 @@ import {
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { orderingReportingReadsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // What reporting reads of ordering on PostgreSQL (dashboards upgrade phase 3), for both Market
@@ -97,7 +101,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   let audit: AuditWriter;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: orderingReportingReadsTestDatabaseUrl() });
     admin = testCallContext(
       market,
       testAuthenticatedActor(market, {
@@ -315,6 +319,10 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   const changesDeps = () => ({
     unitOfWork: db.unitOfWork,
     changes: new PrismaReportingChangesReader(db.service),
+  });
+  const discountDeps = () => ({
+    unitOfWork: db.unitOfWork,
+    discounts: new PrismaOrderDiscountsReader(db.service),
   });
   const other = marketOf(code === 'AU' ? 'ZZ' : 'AU');
   const otherSystem = () => testCallContext(other, 'system');
@@ -956,6 +964,41 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       ]);
     });
 
+    it('answers the goods and discount of each seller order, and what its own refunds gave back', async () => {
+      const read = (orderIds: readonly Id<'Order'>[], context = system) =>
+        new OrderDiscountFactsQuery(gate, discountDeps()).execute(context, { orderIds });
+      const sellerId = ids.next<'Seller'>();
+      const o = await paidOrder(sellerId, undefined, { alter: discounted });
+      const facts = (returned: object) =>
+        ok([
+          {
+            orderId: o.orderId,
+            sellerOrders: [
+              {
+                sellerOrderId: o.sellerOrderId,
+                sellerId,
+                goodsAmount: goodsOfLine.amount,
+                discount: { sellerShare: 200n, platformShare: 300n },
+                returned,
+              },
+            ],
+          },
+        ]);
+      const asked = [o.orderId, ids.next<'Order'>()];
+      expect(await read(asked)).toEqual(facts({ sellerShare: 0n, platformShare: 0n }));
+      // One the platform bears, a pending one and one of the delivery give no discount back.
+      await refund(o, 1, { platform: true });
+      await refund(o, 0, { shippingAmount: '100' });
+      expect(await read(asked)).toEqual(facts({ sellerShare: 0n, platformShare: 0n }));
+      await refund(o, 1);
+      expect(await read(asked)).toEqual(facts({ sellerShare: 66n, platformShare: 100n }));
+      expect(await read(asked, otherSystem())).toEqual(ok([]));
+      expect(await read([])).toEqual(ok([]));
+      const many = Array.from({ length: 101 }, () => ids.next<'Order'>());
+      expect(await read(many)).toEqual(err({ code: 'validation.failed' }));
+      await expectSystemOnly(code, (context) => read(asked, context));
+    });
+
     it("leaves out an unpaid, an unknown and another Market's order", async () => {
       const paid = await paidOrder(ids.next<'Seller'>());
       const unpaid = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
@@ -1230,5 +1273,50 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       expect(!refused.ok && refused.error.code).toBe('validation.failed');
     }
     expect((await query.execute(admin, { window })).ok).toBe(false);
+  });
+
+  it('counts who of a group of new buyers paid another order in time (marketing plan PR 0.8)', async () => {
+    const day = Temporal.Duration.from({ hours: 24 });
+    // Days of their own, past every other test's first orders.
+    clock.advance(Temporal.Duration.from({ hours: 24 * 100 }));
+    const from = clock.now();
+    const sellerId = ids.next<'Seller'>();
+    const buyers = Array.from({ length: 4 }, () => ids.next<'Account'>());
+    const [again, late, once, unpaid] = buyers;
+    for (const accountId of buyers) await paidOrder(sellerId, accountId);
+    clock.advance(day);
+    const to = clock.now();
+    // Not of the group: first bought after it.
+    await paidOrder(sellerId, ids.next<'Account'>());
+    await paidOrder(sellerId, unpaid, { pay: false });
+    clock.advance(Temporal.Duration.from({ hours: 24 * 9 }));
+    await paidOrder(sellerId, again);
+    await paidOrder(sellerId, again);
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    await paidOrder(sellerId, late);
+    expect(once).toBeDefined();
+    const count = (withinDays: number, context = admin) =>
+      new CountRepeatBuyers(gate, discountDeps()).execute(context, {
+        window: { from, to },
+        withinDays,
+      });
+    expect(await count(10)).toEqual(ok({ buyers: 4, boughtAgain: 1 }));
+    expect(await count(11)).toEqual(ok({ buyers: 4, boughtAgain: 2 }));
+
+    // Read in pages of one, every buyer counts once, also those who paid at the same moment.
+    const reader = new PrismaOrderDiscountsReader(db.service);
+    let after: Parameters<typeof reader.repeatBuyers>[3] = null;
+    const pages: number[] = [];
+    do {
+      const read = await db.unitOfWork.run(
+        market,
+        async () => ok(await reader.repeatBuyers(market, { from, to }, 240, after, 1)),
+        { readOnly: true },
+      );
+      if (!read.ok) throw new Error('unit failed');
+      pages.push(read.value.buyers * 10 + read.value.boughtAgain);
+      after = read.value.next;
+    } while (after !== null);
+    expect(pages.sort()).toEqual([10, 10, 10, 11]);
   });
 });

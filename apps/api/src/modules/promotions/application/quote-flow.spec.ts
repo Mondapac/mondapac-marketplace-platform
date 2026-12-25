@@ -71,6 +71,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
     segmentMinDays: null,
     segmentGroupId: null,
     refereeRewardMinor: null,
+    hours: null,
     ...extra,
   });
   const cart = (

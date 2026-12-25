@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-default-roles-customer-short-name",
+  "area": "seller",
+  "title": "Default seller roles: the buyer's short name on orders",
+  "desc": "Staff with a ready-made role now see orders, but identity.customer-short-name.view is in no default role, so the buyer's short name on the shop's order notices shows to the Seller Owner only. Decide whether Store Manager, Order Fulfilment and Customer Service should have it; if yes, add it as an addition with a new team access revision.",
+  "src": "docs/design/domain/identity.md 5.6 (seller panel upgrade 0.3)",
+  "date": "2026-12-24",
+  "trig": "A store asks why its staff do not see the buyer's name, or the next team access revision is prepared",
+  "prio": "پایین",
+  "status": "موکول"
+}

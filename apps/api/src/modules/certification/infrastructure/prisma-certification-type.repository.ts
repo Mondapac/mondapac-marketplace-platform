@@ -4,6 +4,8 @@ import type {
   CertificationTypeRepository,
   NewSeededType,
 } from '../application/ports/certification-type.repository';
+import { requirementsOf } from '../domain/type-requirement';
+import { insertRequirements } from './type-requirement-rows';
 
 /**
  * {@link CertificationTypeRepository} on `certification.certification_types` and its revision,
@@ -67,6 +69,7 @@ export class PrismaCertificationTypeRepository implements CertificationTypeRepos
           locale,
           name: text.name,
           customerDescription: text.customerDescription,
+          sellerGuide: text.sellerGuide ?? null,
         },
         select: { locale: true },
       });
@@ -81,6 +84,7 @@ export class PrismaCertificationTypeRepository implements CertificationTypeRepos
         });
       }
     }
+    await insertRequirements(this.prisma, market, input.revisionId, requirementsOf(content));
     await tx.certificationType.update({
       where: { id: input.typeId, marketId: market.marketId },
       data: { publishedRevisionId: input.revisionId },

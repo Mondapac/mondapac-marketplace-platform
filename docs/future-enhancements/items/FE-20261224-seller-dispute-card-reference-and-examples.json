@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-dispute-card-reference-and-examples",
+  "area": "seller",
+  "title": "مرجع سفارش و نمونهٔ راهنما بر اساس دلیل، در کارت سفارش‌های مورد اختلاف",
+  "desc": "کارت Disputed orders در صفحهٔ Earnings سفارش را با هشت نویسهٔ آخر شناسه نشان می‌دهد، نه با مرجع MP-…؛ پاسخ API این مرجع را ندارد. همچنین نمونهٔ «such as proof of delivery» برای همهٔ دلیل‌ها یکی است و برای Charged more than once یا Refund not received راهنمای خوبی نیست؛ بهتر است هر دلیل نمونهٔ خودش را داشته باشد.",
+  "src": "بازبینی رضا (UI/UX) روی PR 0.4 برنامهٔ ارتقای پنل فروشنده؛ docs/modules/commission-payouts/notes.md",
+  "date": "2026-12-24",
+  "trig": "همراه فاز ۵ (پاسخ به اختلاف در پنل)، یا زودتر اگر پشتیبانی در پیدا کردن سفارش مشکل داشت",
+  "prio": "پایین",
+  "status": "موکول"
+}

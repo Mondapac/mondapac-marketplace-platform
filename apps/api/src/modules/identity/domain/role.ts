@@ -38,6 +38,21 @@ function canonicalKeys(keys: readonly string[]): readonly string[] | null {
   return sorted.length === keys.length ? Object.freeze(sorted) : null;
 }
 
+/** The additions in their canonical form: by key, frozen; or null when malformed. */
+function canonicalAdditions(
+  additions: readonly RoleAddition[],
+  permissionKeys: readonly string[],
+): readonly RoleAddition[] | null {
+  const keys = canonicalKeys(additions.map((addition) => addition.key));
+  if (keys === null || keys.some((key) => permissionKeys.includes(key))) return null;
+  if (additions.some(({ revision }) => !Number.isInteger(revision) || revision < 1)) return null;
+  return Object.freeze(
+    [...additions]
+      .sort((a, b) => (a.key < b.key ? -1 : 1))
+      .map(({ key, revision }) => Object.freeze({ key, revision })),
+  );
+}
+
 /** The `roles_name_check` of the data design (M10): 1 to 80 characters after trimming. */
 const MAX_ROLE_NAME_LENGTH = 80;
 /**
@@ -104,8 +119,23 @@ export interface RoleState {
   readonly name?: string | null;
   /** The stored keys (`role_permissions`), unique and sorted; always empty for a system role. */
   readonly permissionKeys: readonly string[];
+  /**
+   * The keys a store's members get only from a team access revision on, by key (absent reads as
+   * none). Only a default role of the seller scope has any; none is also in `permissionKeys`.
+   */
+  readonly additions?: readonly RoleAddition[];
   readonly version: number;
   readonly createdAt: Temporal.Instant;
+}
+
+/**
+ * A key a default seller role gained after stores already used the role (seller panel upgrade 0.3;
+ * Hassan R15). Members of a store hold it only once the store's team access revision reaches
+ * `revision`: a new store starts at the newest one, an existing store when its owner confirms.
+ */
+export interface RoleAddition {
+  readonly key: string;
+  readonly revision: number;
 }
 
 /** What applying a newer seed version changed: the keys added and removed (R5, PA 5). */
@@ -114,6 +144,10 @@ export interface SeedUpgrade {
   readonly fromSeedVersion: number;
   readonly addedKeys: readonly string[];
   readonly removedKeys: readonly string[];
+  /** Additions that are new, or that now wait for a later revision. */
+  readonly offered: readonly RoleAddition[];
+  /** Keys whose stored addition goes: withdrawn, or replaced by an entry of `offered`. */
+  readonly withdrawnKeys: readonly string[];
 }
 
 /** A state that breaks an invariant of 2.1 or 5.5: a bug of the caller or a corrupt row. */
@@ -126,6 +160,7 @@ export class RoleInvariantError extends Error {
       | 'seed'
       | 'seller'
       | 'keys'
+      | 'additions'
       | 'version'
       | 'population'
       | 'market'
@@ -193,6 +228,14 @@ export class Role {
     if (keys === null || (state.kind === 'system' && keys.length > 0)) {
       throw new RoleInvariantError('keys');
     }
+    const { additions: given = [], ...rest } = state;
+    const additions = canonicalAdditions(given, keys);
+    if (
+      additions === null ||
+      (additions.length > 0 && (state.kind !== 'default' || state.scope !== 'seller'))
+    ) {
+      throw new RoleInvariantError('additions');
+    }
     const name = state.name ?? null;
     if ((state.kind === 'custom') !== (name !== null)) throw new RoleInvariantError('name');
     if (name !== null) {
@@ -202,7 +245,12 @@ export class Role {
     if (!Number.isInteger(state.version) || state.version < 1) {
       throw new RoleInvariantError('version');
     }
-    this.#state = Object.freeze({ ...state, name, permissionKeys: keys });
+    this.#state = Object.freeze({
+      ...rest,
+      name,
+      permissionKeys: keys,
+      ...(additions.length === 0 ? {} : { additions }),
+    });
   }
 
   /** A system role created by the seed routine (5.6): the first holder of its scope gets it. */
@@ -244,9 +292,10 @@ export class Role {
     readonly seedCode: string;
     readonly seedVersion: number;
     readonly permissionKeys: readonly string[];
+    readonly additions?: readonly RoleAddition[];
     readonly now: Temporal.Instant;
   }): Role {
-    const { id, marketId, scope, seedCode, seedVersion, permissionKeys, now } = input;
+    const { id, marketId, scope, seedCode, seedVersion, permissionKeys, additions, now } = input;
     return new Role(
       {
         id,
@@ -257,6 +306,7 @@ export class Role {
         seedVersion,
         sellerId: null,
         permissionKeys,
+        additions: additions ?? [],
         version: 1,
         createdAt: now,
       },
@@ -331,6 +381,20 @@ export class Role {
   /** Events recorded since the role was built or restored. */
   get pendingEvents(): readonly PendingEvent[] {
     return [...this.#events];
+  }
+
+  /** The keys that wait for a team access revision, by key; empty for most roles. */
+  get additions(): readonly RoleAddition[] {
+    return this.#state.additions ?? [];
+  }
+
+  /**
+   * The keys the role confers in a store at this team access revision. Without one, every key it
+   * could ever confer: what a grant is judged on, so a pending key is never overlooked.
+   */
+  keysAt(revision: number = Number.POSITIVE_INFINITY): readonly string[] {
+    const reached = this.additions.filter((addition) => addition.revision <= revision);
+    return [...this.#state.permissionKeys, ...reached.map((addition) => addition.key)].sort();
   }
 
   get isSystem(): boolean {
@@ -425,6 +489,7 @@ export class Role {
   applySeed(seed: {
     readonly seedVersion: number;
     readonly permissionKeys: readonly string[];
+    readonly additions?: readonly RoleAddition[];
   }): SeedUpgrade {
     const state = this.#state;
     if (state.kind === 'custom' || state.seedVersion === null) {
@@ -435,10 +500,26 @@ export class Role {
     }
     const next = canonicalKeys(seed.permissionKeys);
     if (next === null) throw new RoleInvariantError('keys');
+    const additions = seed.additions ?? [];
+    const waited = new Map(this.additions.map(({ key, revision }) => [key, revision]));
+    const waits = new Map(additions.map(({ key, revision }) => [key, revision]));
+    // A key that waits for the owner's confirmation never reaches members sooner by a seed.
+    if (
+      next.some((key) => waited.has(key)) ||
+      additions.some(({ key, revision }) => revision < (waited.get(key) ?? 0))
+    ) {
+      throw new RoleInvariantError('seed-upgrade');
+    }
     const before = new Set(state.permissionKeys);
     const after = new Set(next);
     const role = new Role(
-      { ...state, seedVersion: seed.seedVersion, permissionKeys: next, version: state.version + 1 },
+      {
+        ...state,
+        seedVersion: seed.seedVersion,
+        permissionKeys: next,
+        additions,
+        version: state.version + 1,
+      },
       this.persistedVersion,
     );
     return {
@@ -446,6 +527,14 @@ export class Role {
       fromSeedVersion: state.seedVersion,
       addedKeys: Object.freeze(next.filter((key) => !before.has(key))),
       removedKeys: Object.freeze(state.permissionKeys.filter((key) => !after.has(key))),
+      offered: Object.freeze(
+        role.additions.filter(({ key, revision }) => waited.get(key) !== revision),
+      ),
+      withdrawnKeys: Object.freeze(
+        this.additions
+          .filter(({ key, revision }) => waits.get(key) !== revision)
+          .map((addition) => addition.key),
+      ),
     };
   }
 }

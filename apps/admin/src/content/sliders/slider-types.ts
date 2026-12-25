@@ -230,7 +230,12 @@ interface WireMoney {
 }
 /** Why an offer is stopped for now. */
 export type SlideOfferHold =
-  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+  | 'paused'
+  | 'pending-approval'
+  | 'promotions-off'
+  | 'first-order-off'
+  | 'tax-ruling'
+  | 'outside-hours';
 /** What the owner of an offer says of it now, read beside the draft (never stored in it). */
 export interface SlideOfferView {
   readonly status: 'found' | 'missing' | 'unavailable';

@@ -172,6 +172,11 @@ export function registerTypesRegistrySuite(): void {
           { customer_description: 'Halal ' },
           'customer_description_check',
         ],
+        ['an empty guide', { seller_guide: '' }, 'seller_guide_check'],
+        ['an over-long guide', { seller_guide: 'x'.repeat(1001) }, 'seller_guide_check'],
+        ['a guide ending in a line break', { seller_guide: 'Ask.\n' }, 'seller_guide_check'],
+        ['a tab in the guide', { seller_guide: 'a\tb' }, 'seller_guide_check'],
+        ['a bidi character in the guide', { seller_guide: 'a\u202eb' }, 'seller_guide_check'],
         ['a bad locale (lower-case region)', { locale: 'en-au' }, 'locale_check'],
         ['a bad locale (underscore)', { locale: 'en_AU' }, 'locale_check'],
         ['a bad market id', { market_id: 'au' }, 'market_id_check'],
@@ -339,6 +344,159 @@ export function registerTypesRegistrySuite(): void {
         expect(
           (await failure(owner, 'TRUNCATE certification.type_revision_texts CASCADE'))?.code,
         ).toBe('23001');
+      });
+    });
+
+    describe('requirements', () => {
+      const requirement = (revisionId: string, overrides: Record<string, unknown> = {}) => ({
+        ...base(),
+        type_revision_id: revisionId,
+        requirement_key: 'scope',
+        kind: 'choice',
+        required: true,
+        position: 1,
+        ...overrides,
+      });
+      const keyOf = (revisionId: string) => ({
+        ...base(),
+        type_revision_id: revisionId,
+        requirement_key: 'scope',
+      });
+      /** A valid row of each table, parents first. */
+      const ROWS: readonly (readonly [string, Record<string, unknown>])[] = [
+        ['type_requirements', { kind: 'choice', required: true, position: 1 }],
+        ['type_requirement_texts', { locale: 'en', title: 'Scope', help: 'One.\nTwo.' }],
+        ['type_requirement_choices', { choice_key: 'all', position: 1 }],
+        ['type_requirement_choice_labels', { choice_key: 'all', locale: 'en', label: 'All' }],
+      ];
+      async function allRows(revisionId: string): Promise<void> {
+        for (const [table, row] of ROWS) await insert(table, { ...keyOf(revisionId), ...row });
+      }
+
+      it.each([
+        ['type_requirements', { market_id: 'au' }, 'market_id'],
+        ['type_requirements', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirements', { requirement_key: 'Scope' }, 'requirement_key'],
+        ['type_requirements', { requirement_key: 'x'.repeat(33) }, 'requirement_key'],
+        ['type_requirements', { kind: 'email' }, 'kind'],
+        ['type_requirements', { position: 0 }, 'position'],
+        ['type_requirements', { position: 13 }, 'position'],
+        ['type_requirement_texts', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_texts', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_texts', { locale: 'en_AU' }, 'locale'],
+        ['type_requirement_texts', { title: '' }, 'title'],
+        ['type_requirement_texts', { title: 'x'.repeat(121) }, 'title'],
+        ['type_requirement_texts', { title: ' Scope' }, 'title'],
+        ['type_requirement_texts', { title: 'a\nb' }, 'title'],
+        ['type_requirement_texts', { help: '' }, 'help'],
+        ['type_requirement_texts', { help: 'x'.repeat(301) }, 'help'],
+        ['type_requirement_texts', { help: 'a\rb' }, 'help'],
+        ['type_requirement_choices', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_choices', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_choices', { choice_key: 'All' }, 'choice_key'],
+        ['type_requirement_choices', { position: 0 }, 'position'],
+        ['type_requirement_choices', { position: 11 }, 'position'],
+        ['type_requirement_choice_labels', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_choice_labels', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_choice_labels', { locale: 'en-au' }, 'locale'],
+        ['type_requirement_choice_labels', { label: '' }, 'label'],
+        ['type_requirement_choice_labels', { label: 'x'.repeat(81) }, 'label'],
+        ['type_requirement_choice_labels', { label: 'a\u2066b' }, 'label'],
+      ] as const)(
+        'names the violated check of %s: %j',
+        rolled(async (table, overrides, column) => {
+          const { revisionId } = await type();
+          const row = ROWS.find(([name]) => name === table)![1];
+          expect(
+            await insertFailure(table, { ...keyOf(revisionId), ...row, ...overrides }),
+          ).toEqual({ code: '23514', constraint: `${table}_${column}_check` });
+        }),
+      );
+
+      it(
+        'holds one requirement per key and per place, and one choice per key and per place',
+        rolled(async () => {
+          const { revisionId } = await type();
+          await allRows(revisionId);
+          expect(
+            await insertFailure('type_requirements', requirement(revisionId, { position: 2 })),
+          ).toEqual({ code: '23505', constraint: 'type_requirements_pkey' });
+          expect(
+            await insertFailure(
+              'type_requirements',
+              requirement(revisionId, { requirement_key: 'other' }),
+            ),
+          ).toEqual({
+            code: '23505',
+            constraint: 'type_requirements_market_id_type_revision_id_position_key',
+          });
+          const place = (choice_key: string, position: number) =>
+            insertFailure('type_requirement_choices', {
+              ...keyOf(revisionId),
+              choice_key,
+              position,
+            });
+          expect((await place('all', 2))?.constraint).toBe('type_requirement_choices_pkey');
+          expect(await place('part', 1)).toEqual({
+            code: '23505',
+            constraint: 'type_requirement_choices_market_id_type_revision_id_require_key',
+          });
+          expect(await place('part', 2)).toBeNull();
+        }),
+      );
+
+      it(
+        'binds each row to its parent in the same Market (CE4)',
+        rolled(async () => {
+          const { revisionId } = await type();
+          await allRows(revisionId);
+          for (const [table, row] of ROWS) {
+            const result = await insertFailure(table, {
+              ...keyOf(revisionId),
+              ...row,
+              ...base(other.marketId, other.tenantId),
+            });
+            expect(result?.code).toBe('23503');
+          }
+        }),
+      );
+
+      it('refuses content for a revision saved in an earlier transaction (Hassan M2)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          await allRows(saved.revisionId);
+          return saved;
+        });
+        for (const [table, row] of ROWS) {
+          const result = await insertFailure(table, {
+            ...keyOf(revisionId),
+            ...row,
+            requirement_key: 'late',
+          });
+          expect(result?.code).toBe('23001');
+        }
+      });
+
+      it('is insert-only for the application and the owner alike (CE3)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          await allRows(saved.revisionId);
+          return saved;
+        });
+        for (const [table] of ROWS) {
+          for (const client of [sql, owner]) {
+            for (const statement of [
+              `UPDATE certification.${table} SET requirement_key = 'x1' WHERE type_revision_id = $1`,
+              `DELETE FROM certification.${table} WHERE type_revision_id = $1`,
+            ]) {
+              const result = await failure(client, statement, [revisionId]);
+              expect(result?.code).toBe(client === sql ? '42501' : '23001');
+            }
+          }
+          expect((await failure(owner, `TRUNCATE certification.${table} CASCADE`))?.code).toBe(
+            '23001',
+          );
+        }
       });
     });
 

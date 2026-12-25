@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-marketing-new-buyer-cost-invites",
+  "area": "admin",
+  "title": "Analytics > Marketing: count friend invite rewards in the cost per new buyer",
+  "desc": "The cost per new buyer is the first-order discount only. When friend invites give rewards, their cost of the same new buyers belongs in it, and the card should say what is counted.",
+  "src": "Marketing plan PR 0.8 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "Marketing plan PR 3.3 (friend invite rewards) is built",
+  "prio": "متوسط",
+  "status": "موکول"
+}
