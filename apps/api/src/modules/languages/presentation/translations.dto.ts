@@ -7,11 +7,9 @@ import type {
   TranslationRowView,
 } from '../application/use-cases/list-translations.use-case';
 import type { TranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
-import {
-  BULK_KINDS,
-  type AiDraftPartsView,
-  type BulkSampleView,
-} from '../application/bulk-approve-flow';
+import { BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
+import type { AiDraftPartsView } from '../application/use-cases/list-ai-draft-parts.use-case';
+import type { BulkSampleView } from '../application/use-cases/sample-ai-drafts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
 import type { AiDraftMarks } from '../domain/translation-list';
 import {

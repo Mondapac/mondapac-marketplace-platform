@@ -25,7 +25,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { ApproveAiDrafts } from '../application/use-cases/approve-ai-drafts.use-case';
+import { ApproveAiDrafts, BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
 import { ListAiDraftParts } from '../application/use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from '../application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
@@ -36,7 +36,6 @@ import { ListTranslations } from '../application/use-cases/list-translations.use
 import { ListTranslationsToApprove } from '../application/use-cases/list-translations-to-approve.use-case';
 import { SaveTranslation } from '../application/use-cases/save-translation.use-case';
 import { ViewTranslationCoverage } from '../application/use-cases/view-translation-coverage.use-case';
-import { BULK_KINDS } from '../application/bulk-approve-flow';
 import { KEY_KINDS } from '../domain/translation';
 import { closedBody, closedQuery, refusal } from './http-answers';
 import {
