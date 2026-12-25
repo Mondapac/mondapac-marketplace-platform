@@ -7,7 +7,7 @@ import type {
   AdminConsentState,
   CustomerConsentFailure,
 } from '../contracts/customer-consent.facade';
-import { MARKETING_CHANNELS, type MarketingChannel } from '../domain/marketing-consent';
+import { kindsOf, MARKETING_CHANNELS, type MarketingChannel } from '../domain/marketing-consent';
 import type { LegalDependencies } from './legal-dependencies';
 
 // The admin's reads of one customer's marketing consent (customers management phase 2b): the
@@ -38,6 +38,7 @@ export async function readAdminCustomerConsent(
           channel,
           granted: record?.granted ?? false,
           source: record?.source ?? null,
+          kinds: kindsOf(record),
           changedAt: record?.changedAt.toString() ?? null,
         });
       }
@@ -89,6 +90,8 @@ export async function readAdminConsentHistory(
       channel: row.channel,
       granted: row.granted,
       source: row.source,
+      kinds: kindsOf(row),
+      wording: row.wording,
       occurredAt: row.occurredAt.toString(),
     })),
     total: read.value.total,

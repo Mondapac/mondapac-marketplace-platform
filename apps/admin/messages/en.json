@@ -329,6 +329,37 @@
           "of": "{orders, number} of {buyers, number} new buyers"
         }
       },
+      "coupons": {
+        "title": "Coupons",
+        "action": "View coupons",
+        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
+        "unit": "used",
+        "too-few": "Shown once codes and coupons were used {minimum} or more times.",
+        "public": "{count, number} of them with a code anybody can type",
+        "bar": {
+          "title": "Used or ended",
+          "used": "Used",
+          "ended": "Ended without use",
+          "other": "Other",
+          "none": "No coupon was used or ended in this period.",
+          "no-public": "Codes anybody can type are not in the bar.",
+          "too-few": "Shown once each part has {minimum} or more coupons.",
+          "table": "View as table",
+          "chart": "View as chart",
+          "col": { "kind": "Coupons", "count": "Count", "share": "Share" }
+        },
+        "amount": { "label": "Discount given", "part": "Part of Marketing cost" },
+        "refunds-not-counted": "Older orders are still being read, so discounts given back by refunds are still in the amounts.",
+        "apology": {
+          "label": "Apology coupons",
+          "of": "{count, plural, one {# order} other {# orders}}, part of the amount above"
+        },
+        "now": {
+          "title": "Now",
+          "ready": "Ready to use",
+          "ending": "End within {days, plural, one {# day} other {# days}}"
+        }
+      },
       "running": {
         "title": "Running discounts and campaigns",
         "action": "View all",
@@ -456,7 +487,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -784,17 +815,18 @@
         "not-enough-hint": "The split is shown once {minimum} or more orders were paid."
       },
       "discounts": {
-        "title": "Discount cost",
+        "title": "Marketing cost",
         "scope": "Incl. GST",
         "orders": "{count, plural, one {# discounted order} other {# discounted orders}}",
         "platform": "Mondapac funded",
         "sellers": "Sellers funded",
         "of-total": "{share} of the total",
-        "by-kind": "Discount cost by kind",
+        "by-kind": "Marketing cost by kind",
         "kind": {
           "promotion": "Promotions",
           "first-order": "First-order discount",
-          "free-shipping": "Free delivery"
+          "free-shipping": "Free delivery",
+          "coupon": "Coupons"
         },
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
@@ -850,7 +882,7 @@
         "minimum": "Shown once {count} or more people viewed a product."
       },
       "marketing": {
-        "what": "Discount cost",
+        "what": "Marketing cost",
         "of": "{share} of GMV",
         "minimum": "Shown once {count} or more orders were paid."
       },
@@ -14476,7 +14508,14 @@
         "never": "Never changed",
         "changed": "Changed {time}",
         "granted": "Granted",
-        "not-granted": "Not granted"
+        "not-granted": "Not granted",
+        "kinds": "Kinds: {kinds}"
+      },
+      "email-kind": {
+        "offers": "Offers and coupons",
+        "news": "News",
+        "cart-reminders": "Cart reminders",
+        "review-requests": "Review invitations"
       },
       "personalization": {
         "title": "Personalisation",
@@ -14503,6 +14542,7 @@
         "empty": "No consent changes yet.",
         "granted": "Granted",
         "withdrawn": "Withdrawn",
+        "no-kinds": "None",
         "sorted": "Sorted by time, {order}",
         "range-open": "{from}–{to}",
         "row": {
@@ -14512,6 +14552,7 @@
           "time": "Time",
           "channel": "Channel",
           "change": "Change",
+          "kinds": "Kinds",
           "source": "Source"
         },
         "source": {
@@ -28596,13 +28637,14 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, and which discounts running now sell the most.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, which discounts running now sell the most, and how coupons are used.",
         "good": [
-          "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
+          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
+          "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
           "A figure from fewer than 5 orders or buyers is not shown.",
           "The page needs access to both sales figures and promotions management."
         ],

@@ -153,8 +153,15 @@ export const CONSENT_HISTORY_SECTION: SectionListSpec<
   sheet: {
     baseName: 'customer-consent-history',
     name: 'Consent history',
-    header: ['Occurred at', 'Channel', 'Granted', 'Source'],
-    cells: (row) => [row.occurredAt, row.channel, row.granted ? 'yes' : 'no', row.source],
+    header: ['Occurred at', 'Channel', 'Granted', 'Source', 'Kinds', 'Wording'],
+    cells: (row) => [
+      row.occurredAt,
+      row.channel,
+      row.granted ? 'yes' : 'no',
+      row.source,
+      row.kinds.join(', '),
+      row.wording ?? '',
+    ],
   },
 };
 

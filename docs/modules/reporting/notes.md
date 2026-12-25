@@ -1088,8 +1088,8 @@ is stored in reporting: it asks promotions' reporting facade (`PROMOTIONS_REPORT
 before (`windowOf`, the Market's zone, never UTC days), in the Market's currency, with the caller's
 own context, so promotions checks the same key again. (Since marketing plan PR 0.8 the totals come
 from reporting's own `discount_uses` once its backfill is done, see the next heading; this read
-stays for the time before.) Two grouped reads (at most 8 groups each)
-over the partial index `promotions.redemptions_confirmed_idx`; a live read is cheap, so no nightly
+stays for the time before.) Two grouped reads (a group per
+promotion with a use in the days, kind and status) over the partial index `promotions.redemptions_confirmed_idx`; a live read is cheap, so no nightly
 snapshot was added. `domain/discount-cost.ts` checks that the shares and kinds add up (a mismatch
 throws and the section answers `error`, never a guessed number), holds the amounts back below five
 discounted orders, and gives the change with the money base of the other KPIs (100.00). A refusal
@@ -1164,6 +1164,30 @@ the widest cost; revisit with a daily rollup if a 13-month range passes the sect
 (FE-20261224-marketing-discount-uses-rollup).
 
 Deploy: migrations first, then API and worker together. Nothing has to be started by hand.
+
+### Coupons (marketing plan PR 1.6, 2026-12-25)
+
+**One discount, one row.** The cost has a fourth kind, `coupon`: what a promotion took when it is used
+with a code (`CART_CODE`, `BATCH_CODE`, personal coupons included), whatever it gave, free delivery too.
+`promotion` is the rest. Promotions says which of the asked keys need a code
+(`codePromotions`); the type of a promotion never changes, so a use never moves between rows. The total
+is not touched by the split (tested). If that answer fails, the whole section fails: a cost with the
+wrong rows would look right. Coupons bought with points or given for an invite will get rows of their
+own (FE-20261225-marketing-cost-coupon-sources).
+
+**`reporting.view-marketplace-coupons`** (both keys of `discount-cost`, a platform admin acting as
+themselves) builds the section `coupons`:
+
+- `uses`, `amount` and the change come from the same function as the cost card
+  (`application/cost-totals.ts`), so the card and the row cannot differ, also while the older uses are
+  still being read.
+- `endedUnused`, `now` and the apology uses come from promotions (`couponFigures`). The amount of the
+  apologies is summed from `discount_uses` after refunds (`costOfUses`), so it is a true part of the
+  amount above it. Until the older uses are read it is promotions' own amount, as for the cost.
+- `off` only when nothing is left to tell: no use, none ended, and no figure of now.
+
+**Hold-back.** Money of 1 to 4 uses is null; the apology amount too when 1 to 4 other uses would be left. An admin can still take one figure from
+another; as for the cost, that viewer may see each promotion's spend anyway.
 
 ## Abandoned carts (dashboards v2, phase 2, nightly snapshot)
 

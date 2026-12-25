@@ -36,6 +36,8 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'discount-cost': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'new-buyers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'running-discounts': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  // Its apology line also needs the key of the coupons list: promotions leaves it out without it.
+  coupons: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
   // Every part of net revenue: seller ledger, delivery costs and promotion spend together. Read only
   // by name, like `commission`, which is what is left for a viewer without all three keys.

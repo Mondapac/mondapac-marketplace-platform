@@ -12,5 +12,5 @@ export {
   type CustomerConsentFailure,
 } from './customer-consent.facade';
 export { LEGAL_CUSTOMER_CONSENT_VIEW, LEGAL_PERMISSIONS } from './permissions';
-export { MARKETING_CHANNELS } from '../domain/marketing-consent';
+export { EMAIL_KINDS, MARKETING_CHANNELS, type EmailKind } from '../domain/marketing-consent';
 export { MarketingConsentChanged } from '../domain/events';

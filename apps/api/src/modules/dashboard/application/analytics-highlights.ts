@@ -63,7 +63,7 @@ export interface AnalyticsHighlights {
   readonly sellers: KpiSection<ActiveSellersAnswer> | null;
   readonly catalogue: KpiSection<CatalogueHighlight> | null;
   readonly customers: KpiSection<ViewersWhoPaidAnswer> | null;
-  /** Discount cost, until the Coupons card takes its place (marketing 1.6). */
+  /** Marketing cost: what discounts, codes and coupons cost, whether or not coupons are on. */
   readonly marketing: KpiSection<DiscountCostAnswer> | null;
   readonly finance: KpiSection<FinanceHighlight> | null;
 }

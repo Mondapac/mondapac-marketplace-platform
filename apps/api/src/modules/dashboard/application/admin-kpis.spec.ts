@@ -26,6 +26,7 @@ import type {
   MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
   NetRevenueBreakdownAnswer,
+  CouponsAnswer,
   NewBuyersAnswer,
   OrdersByStateAnswer,
   RunningDiscountsAnswer,
@@ -257,6 +258,25 @@ const newBuyers: NewBuyersAnswer = {
       rateBp: 3000,
     },
     firstOrderDiscount: { status: 'available', costPerNewBuyer: 450n, orders: 12, shareBp: 6000 },
+  },
+};
+
+const coupons: CouponsAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  endsSoonDays: 7,
+  coupons: {
+    status: 'available',
+    uses: 92,
+    publicUses: 28,
+    previousUses: 76,
+    change: { value: 2105, direction: 'up', state: 'ok' },
+    amount: 115_000n,
+    endedUnused: 38,
+    apology: { uses: 3, amount: null },
+    now: { ready: 410, endingSoon: 52 },
+    refundsCounted: true,
   },
 };
 
@@ -617,6 +637,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('running-discounts');
         return Promise.resolve(ok(runningDiscounts));
       },
+      marketplaceCoupons: () => {
+        asked.push('coupons');
+        return Promise.resolve(ok(coupons));
+      },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
         inputs.push(input);
@@ -697,6 +721,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'discount-cost': { at: (a) => a.discountCost, reads: ['discount-cost'] },
       'new-buyers': { at: (a) => a.newBuyers, reads: ['new-buyers'] },
       'running-discounts': { at: (a) => a.runningDiscounts, reads: ['running-discounts'] },
+      coupons: { at: (a) => a.coupons, reads: ['coupons'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
       'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
       commission: { at: (a) => a.commission, reads: ['commission'] },
@@ -1468,6 +1493,36 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const failed = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
     expect(failed.ok && failed.value.newBuyers).toEqual({ status: 'error' });
     expect(failed.ok && failed.value.runningDiscounts?.status).toBe('ok');
+  });
+
+  it('maps the coupons, says off without figures, and fails alone', async () => {
+    const both = [MONEY, PROMO_MANAGE];
+    const full = await build(both).execute(admin, { period: '7d' });
+    if (!full.ok) throw new Error('expected an answer');
+    expect(adminKpisBody(full.value).coupons).toEqual({
+      status: 'ok',
+      kpis: {
+        ...coupons.coupons,
+        amount: { amountMinor: '115000', currency: 'AUD' },
+        endsSoonDays: 7,
+      },
+    });
+    const off = {
+      ...full.value,
+      coupons: {
+        status: 'ok' as const,
+        value: { ...coupons, coupons: { status: 'off' as const } },
+      },
+    };
+    expect(adminKpisBody(off).coupons).toEqual({ status: 'ok', kpis: { status: 'off' } });
+    for (const keys of [[MONEY], [PROMO_MANAGE]]) {
+      const none = await build(keys).execute(admin, { period: '7d' });
+      expect(none.ok && none.value.coupons).toBeNull();
+    }
+    facade.marketplaceCoupons = () => Promise.reject(new TypeError('boom'));
+    const failed = await build(both).execute(admin, { period: '7d' });
+    expect(failed.ok && adminKpisBody(failed.value).coupons).toEqual({ status: 'error' });
+    expect(failed.ok && failed.value.discountCost?.status).toBe('ok');
   });
 
   it('maps the zero-result searches section: queries, not-enough-data, error, and null without the catalogue key', async () => {

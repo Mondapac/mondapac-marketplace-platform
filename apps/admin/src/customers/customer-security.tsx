@@ -23,6 +23,7 @@ import {
   CONSENT_VIEW,
   SESSION_END,
   SIGN_IN_VIEW,
+  kindsText,
   type AddressFull,
   type AddressSummary,
   type ConsentView,
@@ -522,6 +523,17 @@ function ConsentBlock({
                         ? t('consent.never')
                         : t('consent.changed', { time: timeOf(state.changedAt, locale, zone) })}
                     </span>
+                    {(state.kinds ?? []).length === 0 ? null : (
+                      <span className="text-sm text-fg-muted">
+                        {t('consent.kinds', {
+                          kinds: kindsText(
+                            state.kinds ?? [],
+                            (kind) => t(`email-kind.${kind}`),
+                            locale,
+                          ),
+                        })}
+                      </span>
+                    )}
                   </span>
                   <Badge tone={state.granted ? 'success' : 'neutral'}>
                     {state.granted ? t('consent.granted') : t('consent.not-granted')}

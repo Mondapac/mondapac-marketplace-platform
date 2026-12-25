@@ -5,7 +5,7 @@ import type { MailTransport } from '../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
-import type { LegalFacade } from '../../legal';
+import type { EmailKind, LegalFacade } from '../../legal';
 import { renderTemplate, type TranslatedTexts } from '../domain/message-templates';
 import { buyerTexts } from './buyer-texts';
 import type { NotificationsPolicy } from './ports/notifications-policy';
@@ -14,7 +14,7 @@ import type { UnsubscribeTokens } from './ports/unsubscribe-tokens';
 
 // Marketing email and its one-click unsubscribe (personalization package 1b; owner decision 3 of
 // 2026-10-18, Spam Act 2003). The one rule every marketing send goes through: it is sent only to
-// a customer whose express consent `legal` holds now, it names its sender and a contact address,
+// a customer whose express consent to its kind `legal` holds now, it names its sender and a contact address,
 // and it carries a working unsubscribe link in the text and the RFC 8058 one-click header. The
 // unsubscribe link withdraws the consent in `legal` at once, with no sign-in. No address, token
 // or account id reaches a log, an event or an error.
@@ -33,6 +33,8 @@ export interface MarketingDependencies {
 /** One marketing mail to one customer: the subject and plain text of the mail itself. */
 export interface MarketingMailInput {
   readonly accountId: Id<'Account'>;
+  /** The kind of mail this is: it goes only to a customer who agreed to that kind. */
+  readonly kind: EmailKind;
   /** The buyer's Reviewed texts when already read (the footer is then written in them too). */
   readonly translated?: TranslatedTexts | undefined;
   readonly subject: string;
@@ -58,7 +60,7 @@ export async function sendMarketingMail(
   context: CallContext,
   input: MarketingMailInput,
 ): Promise<MarketingMailOutcome> {
-  const consent = await deps.legal.marketingEmailConsentOf(context, input.accountId);
+  const consent = await deps.legal.marketingEmailConsentOf(context, input.accountId, input.kind);
   if (!consent.ok) throw new Error('marketing-mail: the consent could not be read');
   if (!consent.value.granted) return 'no-consent';
 

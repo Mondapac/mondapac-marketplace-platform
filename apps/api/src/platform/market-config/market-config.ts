@@ -2568,6 +2568,12 @@ const marketSchema = z
          */
         oneClickUnsubscribeUrl: pageUrl.optional(),
         /**
+         * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
+         * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
+         * already chose are respected either way.
+         */
+        emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
+        /**
          * The abandoned-cart email (personalization 1c): a marketing mail to a signed-in customer
          * with consent whose cart has lines and sat idle about 4 hours, and again about 24 hours.
          * `mode`: `off` sends nothing; `test` sends only to the accounts in `testAccountIds`

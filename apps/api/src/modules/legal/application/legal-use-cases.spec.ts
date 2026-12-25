@@ -12,6 +12,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { EMAIL_KINDS, type EmailKind } from '../domain/marketing-consent';
 import { LegalFacadeImplementation } from '../presentation/legal.facade';
 import type { LegalDependencies } from './legal-dependencies';
 import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consents';
@@ -58,6 +59,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
   let store: InMemoryMarketingConsents;
   let units: FakeUnitOfWork;
   let outbox: RecordingLegalOutbox;
+  let choosesKinds: boolean;
   let uc: {
     view: ViewEmailPreferences;
     set: SetEmailPreferences;
@@ -70,9 +72,11 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     store = new InMemoryMarketingConsents();
     units = new FakeUnitOfWork();
     outbox = new RecordingLegalOutbox();
+    choosesKinds = false;
     const deps: LegalDependencies = {
       unitOfWork: units,
       consents: store,
+      policy: { emailKindsEnabled: () => choosesKinds },
       ids: new SequenceIdGenerator(clock),
       clock,
       outbox,
@@ -88,15 +92,15 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
   it('starts with no consent and records nothing for a "no" that changes nothing', async () => {
     expect(await uc.view.execute(alice, {})).toEqual({
       ok: true,
-      value: { marketing: false, changedAt: null },
+      value: { marketing: false, kinds: null, changedAt: null },
     });
     expect(await uc.set.execute(alice, { marketing: false, source: 'sign-up' })).toEqual({
       ok: true,
-      value: { marketing: false, changedAt: null },
+      value: { marketing: false, kinds: null, changedAt: null },
     });
     expect(store.changes).toEqual([]);
     expect(outbox.events).toEqual([]);
-    expect(await uc.consentOf.execute(system, { accountId: ALICE })).toEqual({
+    expect(await uc.consentOf.execute(system, { accountId: ALICE, kind: 'offers' })).toEqual({
       ok: true,
       value: { granted: false },
     });
@@ -104,9 +108,9 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
 
   it('records the opt-in with its source, then a withdrawal from the account page', async () => {
     const given = await uc.set.execute(alice, { marketing: true, source: 'sign-up' });
-    expect(given).toEqual({ ok: true, value: { marketing: true, changedAt: T0 } });
+    expect(given).toEqual({ ok: true, value: { marketing: true, kinds: null, changedAt: T0 } });
     expect(units.units.at(-1)?.options).toEqual({ isolation: 'serializable' });
-    expect(await uc.consentOf.execute(system, { accountId: ALICE })).toEqual({
+    expect(await uc.consentOf.execute(system, { accountId: ALICE, kind: 'offers' })).toEqual({
       ok: true,
       value: { granted: true },
     });
@@ -123,7 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       [true, 'sign-up', code],
       [false, 'account', code],
     ]);
-    expect(await uc.consentOf.execute(system, { accountId: ALICE })).toEqual({
+    expect(await uc.consentOf.execute(system, { accountId: ALICE, kind: 'offers' })).toEqual({
       ok: true,
       value: { granted: false },
     });
@@ -159,6 +163,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     const deps: LegalDependencies = {
       unitOfWork: units,
       consents: failing,
+      policy: { emailKindsEnabled: () => false },
       ids: new SequenceIdGenerator(clock),
       clock,
       outbox,
@@ -217,8 +222,12 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     }
     expect(await uc.view.execute(anonymous, {})).toMatchObject({ ok: false });
     expect(outbox.events).toEqual([]);
-    expect(await uc.consentOf.execute(alice, { accountId: ALICE })).toMatchObject({ ok: false });
-    expect(await uc.consentOf.execute(anonymous, { accountId: ALICE })).toMatchObject({
+    expect(await uc.consentOf.execute(alice, { accountId: ALICE, kind: 'offers' })).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await uc.consentOf.execute(anonymous, { accountId: ALICE, kind: 'offers' }),
+    ).toMatchObject({
       ok: false,
     });
     expect(store.changes).toEqual([]);
@@ -230,14 +239,153 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       withdrawMarketingEmailByLink: uc.withdraw,
     });
     await uc.set.execute(alice, { marketing: true });
-    expect(await facade.marketingEmailConsentOf(system, ALICE)).toEqual({
+    expect(await facade.marketingEmailConsentOf(system, ALICE, 'offers')).toEqual({
       ok: true,
       value: { granted: true },
     });
-    expect(await facade.marketingEmailConsentOf(alice, ALICE)).toMatchObject({ ok: false });
+    expect(await facade.marketingEmailConsentOf(alice, ALICE, 'offers')).toMatchObject({
+      ok: false,
+    });
     expect(await facade.withdrawMarketingEmailByLink(anonymous, ALICE)).toEqual({
       ok: true,
       value: { withdrawn: true },
+    });
+  });
+
+  describe('the kinds of marketing email', () => {
+    const mayGet = async (accountId: Id<'Account'> = ALICE): Promise<EmailKind[]> => {
+      const held: EmailKind[] = [];
+      for (const kind of EMAIL_KINDS) {
+        const answer = await uc.consentOf.execute(system, { accountId, kind });
+        if (answer.ok && answer.value.granted) held.push(kind);
+      }
+      return held;
+    };
+    const choose = (kinds: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+      uc.set.execute(alice, { kinds, wording: 'kinds-1', ...more });
+
+    it('covers only what the words of the screen named', async () => {
+      await uc.set.execute(alice, { marketing: true, source: 'sign-up' });
+      await uc.set.execute(bob, { marketing: true, source: 'account' });
+      expect(await mayGet(ALICE)).toEqual(['offers', 'news']);
+      expect(await mayGet(BOB)).toEqual([...EMAIL_KINDS]);
+      expect(store.changes.map(({ kinds, wording }) => [kinds, wording])).toEqual([
+        [['offers', 'news'], 'sign-up-1'],
+        [[...EMAIL_KINDS], 'settings-1'],
+      ]);
+    });
+
+    it.each([
+      ['sign-up', ['offers', 'news']],
+      ['account', [...EMAIL_KINDS]],
+    ] as const)('reads a %s consent older than the kinds by its screen', async (source, kinds) => {
+      const old = {
+        accountId: ALICE,
+        channel: 'email',
+        granted: true,
+        source,
+        kinds: null,
+        wording: null,
+      } as const;
+      await store.record(
+        market,
+        { ...old, id: id<'MarketingConsent'>(0x301), changedAt: T0, createdAt: T0 },
+        { ...old, id: id<'MarketingConsentChange'>(0x302), occurredAt: T0 },
+      );
+      expect(await mayGet()).toEqual(kinds);
+    });
+
+    it('changes only the kinds named, one record and one event per save', async () => {
+      choosesKinds = true;
+      expect(await choose({ news: true })).toEqual({
+        ok: true,
+        value: {
+          marketing: true,
+          kinds: { offers: false, news: true, 'cart-reminders': false, 'review-requests': false },
+          changedAt: T0,
+        },
+      });
+      expect(await mayGet()).toEqual(['news']);
+      await choose({ offers: true, 'cart-reminders': true });
+      await choose({ news: false });
+      expect(await mayGet()).toEqual(['offers', 'cart-reminders']);
+      // The same choice again, and turning off what is off already, record nothing.
+      await choose({ offers: true, news: false });
+      expect(store.changes.map(({ granted, kinds }) => [granted, kinds])).toEqual([
+        [true, ['news']],
+        [true, ['offers', 'news', 'cart-reminders']],
+        [true, ['offers', 'cart-reminders']],
+      ]);
+      expect(outbox.events).toHaveLength(3);
+      expect(JSON.stringify(outbox.events)).not.toMatch(/offers|news|kinds/);
+    });
+
+    it('is a withdrawal when the last kind goes, or all of them at once', async () => {
+      choosesKinds = true;
+      await choose({ offers: true });
+      expect(await choose({ offers: false })).toMatchObject({ value: { marketing: false } });
+      await choose({ offers: true, news: true });
+      expect(await uc.set.execute(alice, { marketing: false })).toMatchObject({
+        value: { marketing: false },
+      });
+      await choose({ offers: true, news: true });
+      await uc.withdraw.execute(anonymous, { accountId: ALICE });
+      expect(await mayGet()).toEqual([]);
+      expect(store.changes.at(-1)).toMatchObject({ granted: false, kinds: null, wording: null });
+      // One kind back on never brings the others back.
+      await choose({ news: true });
+      expect(await mayGet()).toEqual(['news']);
+    });
+
+    it('still respects a kind turned off after the Market stops offering the choice', async () => {
+      choosesKinds = true;
+      await choose({ offers: true });
+      choosesKinds = false;
+      expect(await uc.view.execute(alice, {})).toMatchObject({
+        value: { marketing: true, kinds: null },
+      });
+      // "On" says nothing new for a customer who already gets some of the mail.
+      await uc.set.execute(alice, { marketing: true });
+      expect(await mayGet()).toEqual(['offers']);
+      expect(store.changes).toHaveLength(1);
+      expect(await choose({ news: true })).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [{ path: 'kinds', code: 'unknown-field' }],
+        },
+      });
+    });
+
+    it.each([
+      [{ kinds: {}, wording: 'kinds-1' }, [{ path: 'kinds', code: 'required' }]],
+      [{ kinds: ['offers'], wording: 'kinds-1' }, [{ path: 'kinds', code: 'type' }]],
+      [{ kinds: null, wording: 'kinds-1' }, [{ path: 'kinds', code: 'type' }]],
+      [
+        { kinds: { sms: true, offers: 1 }, wording: 'kinds-1' },
+        [
+          { path: 'kinds.sms', code: 'unknown-field' },
+          { path: 'kinds.offers', code: 'type' },
+        ],
+      ],
+      [{ kinds: { offers: true } }, [{ path: 'wording', code: 'required' }]],
+      [{ kinds: { offers: true }, wording: 'settings-1' }, [{ path: 'wording', code: 'one-of' }]],
+      [
+        { kinds: { offers: true }, wording: 'kinds-1', marketing: true },
+        [{ path: 'marketing', code: 'unknown-field' }],
+      ],
+      [
+        { kinds: { offers: true }, wording: 'kinds-1', source: 'sign-up' },
+        [{ path: 'source', code: 'one-of' }],
+      ],
+      [{ marketing: true, wording: 'kinds-1' }, [{ path: 'wording', code: 'unknown-field' }]],
+    ])('refuses the body %j', async (body, fields) => {
+      choosesKinds = true;
+      expect(await uc.set.execute(alice, body)).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields },
+      });
+      expect(store.changes).toEqual([]);
     });
   });
 });

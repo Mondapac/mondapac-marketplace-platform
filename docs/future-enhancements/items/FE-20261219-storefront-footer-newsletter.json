@@ -2,10 +2,10 @@
   "id": "FE-20261219-storefront-footer-newsletter",
   "area": "storefront",
   "title": "Newsletter sign-up in the footer",
-  "desc": "Option C of the footer design: a newsletter sign-up band in the footer.",
+  "desc": "Option C of the footer design: a newsletter sign-up band in the footer. For a visitor without an account it needs a consent keyed by email address and a confirmation mail (double opt-in); marketing PR 5.1 built the consent of signed-in customers only.",
   "src": "Footer management design v3, section 10 (18 Dec 2026); recorded in footer phase 1 PR",
   "date": "2026-12-19",
-  "trig": "After a newsletter system and marketing consent exist",
+  "trig": "After marketing PR 5.3 (sending) is live",
   "prio": "پایین",
   "status": "موکول"
 }
