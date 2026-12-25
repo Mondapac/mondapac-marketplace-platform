@@ -35,6 +35,16 @@ export class OrderDocumentPartBody {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
 }
 
+export class OrderDocumentPaymentBody {
+  @ApiProperty({ type: MoneyView, description: 'Paid with store credit; zero without any.' })
+  storeCredit!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'Paid by card; zero when store credit paid the whole order.',
+  })
+  card!: MoneyView;
+}
+
 export class OrderDocumentBody {
   @ApiProperty({
     enum: ['order-confirmation'],
@@ -54,6 +64,14 @@ export class OrderDocumentBody {
   @ApiProperty({ format: 'date-time' }) paidAt!: string;
   @ApiProperty({ type: [OrderDocumentPartBody] }) parts!: OrderDocumentPartBody[];
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
+  @ApiProperty({
+    type: OrderDocumentPaymentBody,
+    nullable: true,
+    description:
+      "How the order was paid: two parts of the total. Null on a seller's document, which does " +
+      'not say how the customer paid.',
+  })
+  payment!: OrderDocumentPaymentBody | null;
   @ApiProperty({ type: MoneyView, nullable: true }) tax!: MoneyView | null;
 }
 
@@ -89,6 +107,13 @@ export const orderDocumentBody = (document: OrderDocumentView): OrderDocumentBod
     total: moneyBody(part.total),
   })),
   total: moneyBody(document.total),
+  payment:
+    document.payment === null
+      ? null
+      : {
+          storeCredit: moneyBody(document.payment.storeCredit),
+          card: moneyBody(document.payment.card),
+        },
   tax: orNull(document.tax),
 });
 

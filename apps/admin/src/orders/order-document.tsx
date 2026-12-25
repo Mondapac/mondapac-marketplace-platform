@@ -41,6 +41,8 @@ export interface OrderDocument {
     readonly total: Money;
   }[];
   readonly total: Money;
+  /** How the order was paid, two parts of the total; absent from an older API. */
+  readonly payment?: { readonly storeCredit: Money; readonly card: Money } | null;
   readonly tax: Money | null;
 }
 
@@ -228,6 +230,22 @@ export function OrderDocumentView({
         <dd className="text-end font-semibold tabular-nums">
           {formatMoney(document.total, locale)}
         </dd>
+        {document.payment && isPositive(document.payment.storeCredit) ? (
+          <>
+            <dt className="text-sm">{to('field.store-credit')}</dt>
+            <dd className="text-end text-sm tabular-nums">
+              {formatMoney(document.payment.storeCredit, locale)}
+            </dd>
+            {isPositive(document.payment.card) ? (
+              <>
+                <dt className="text-sm">{to('field.card')}</dt>
+                <dd className="text-end text-sm tabular-nums">
+                  {formatMoney(document.payment.card, locale)}
+                </dd>
+              </>
+            ) : null}
+          </>
+        ) : null}
         <dt className="text-sm text-fg-muted">{t(inclusive ? 'gst-included' : 'gst-added')}</dt>
         <dd className="text-end text-sm text-fg-muted tabular-nums">
           {document.tax === null ? to('tax.not-recorded') : formatMoney(document.tax, locale)}

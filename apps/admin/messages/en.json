@@ -12543,11 +12543,14 @@
       "customer-name": "Customer name",
       "customer-email": "Customer email",
       "payment-intent": "Payment reference",
+      "no-card": "None: no card was used",
       "tax": "Tax",
       "tax-strategy": "Tax strategy",
       "tax-included": "Tax in prices",
       "tax-added": "Tax added",
       "total": "Order total",
+      "store-credit": "Paid with store credit",
+      "card": "Paid by card",
       "seller": "Seller",
       "fulfilment": "Fulfilment",
       "carrier": "Carrier",
@@ -12718,6 +12721,7 @@
     },
     "refund-state": {
       "pending": "Waiting for Stripe",
+      "pending-credit": "Not finished yet",
       "succeeded": "Refunded",
       "failed": "Refused by Stripe",
       "unknown": "Unknown"
@@ -12728,6 +12732,7 @@
       "none-disabled": "No refunds. Refunds are switched off for this Market.",
       "units": "{units, plural, =0 {no items} one {# item} other {# items}}",
       "with-shipping": "with delivery",
+      "store-credit": "{amount} as store credit",
       "loss": {
         "seller": "Seller bears the loss",
         "platform": "Platform bears the loss",
@@ -12844,16 +12849,17 @@
         "open": "Cancel and refund",
         "title": "Cancel and refund this order?",
         "body": "Every item not yet refunded and the delivery fee go back to the customer's card, for {sellers, plural, one {the seller} other {all # sellers}}. The sellers can no longer mark their part ready.",
+        "body-credit": "Every item not yet refunded and the delivery fee go back to the customer the way they paid (card or store credit), for {sellers, plural, one {the seller} other {all # sellers}}. The sellers can no longer mark their part ready.",
         "sure": "I understand the customer gets this money back and it can't be undone.",
         "confirm": "Cancel and refund",
         "done": "The order was cancelled and refunded.",
-        "done-pending": "The order was cancelled. {count, plural, one {# refund is} other {# refunds are}} waiting for Stripe and will be retried.",
+        "done-pending": "The order was cancelled. {count, plural, one {# refund is} other {# refunds are}} not finished yet and will be retried.",
         "done-failed": "Stripe refused {count, plural, one {# refund} other {# refunds}}. Nothing went back for {count, plural, one {it} other {them}}; refund that seller by hand.",
         "block": {
           "disabled": "Refunds are switched off for this Market.",
           "not-paid": "Only a paid order can be cancelled and refunded.",
           "too-late": "A seller has started on this order. Refund each seller instead.",
-          "in-progress": "A refund is still waiting for Stripe.",
+          "in-progress": "A refund is not finished yet.",
           "nothing-left": "Everything was refunded already."
         },
         "keep": "Don't cancel"
@@ -12876,7 +12882,7 @@
         "block": {
           "disabled": "Refunds are switched off for this Market.",
           "not-paid": "Only a paid order can be refunded.",
-          "in-progress": "A refund is still waiting for Stripe.",
+          "in-progress": "A refund is not finished yet.",
           "nothing-left": "Everything was refunded already."
         },
         "keep": "Don't refund",
@@ -12886,7 +12892,7 @@
       "problem": {
         "ordering-cancel-too-late": "A seller started on this order a moment ago. Refund each seller instead.",
         "ordering-cancel-nothing-left": "Everything was refunded already.",
-        "ordering-refund-in-progress": "A refund is still waiting for Stripe. Try again in a few minutes.",
+        "ordering-refund-in-progress": "A refund is not finished yet. Try again in a few minutes.",
         "ordering-refund-disabled": "Refunds are switched off for this Market.",
         "ordering-refund-not-allowed": "This order can't be refunded: it isn't paid or the payment wasn't captured.",
         "ordering-refund-tax-unknown": "This order has no recorded tax for an item or the delivery fee, so it can't be refunded here. Ask finance.",
@@ -15789,7 +15795,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "order-credit-stuck": "{step, select, payment {<strong>An order paid partly with store credit</strong> is not finished yet: the card holds the money, but the credit or the payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
+      "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },

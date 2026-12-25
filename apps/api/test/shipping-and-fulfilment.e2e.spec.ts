@@ -594,6 +594,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           },
         ],
         total: { amount: '3500', currency },
+        // The seller is never told how the customer paid (marketing 3.1).
+        payment: null,
         tax: { amount: '273', currency },
       });
 

@@ -567,6 +567,16 @@ export class OrderBody {
   @ApiProperty({ type: MoneyView }) total!: MoneyView;
   @ApiProperty({
     type: MoneyView,
+    description: 'The part of the total paid with store credit; zero without any.',
+  })
+  storeCredit!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The part of the total the card pays: the total less the store credit.',
+  })
+  cardAmount!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
     nullable: true,
     description: 'The tax of the order; null when any line is from before tax was recorded.',
   })
@@ -1345,6 +1355,8 @@ export const orderBody = (order: OrderView): OrderBody => ({
   cancelReason: order.cancelReason,
   paymentState: order.paymentState,
   total: moneyBody(order.total),
+  storeCredit: moneyBody(order.storeCredit),
+  cardAmount: moneyBody(order.cardAmount),
   tax: order.tax === null ? null : moneyBody(order.tax),
   createdAt: order.createdAt.toString(),
   confirmedAt: order.confirmedAt?.toString() ?? null,
