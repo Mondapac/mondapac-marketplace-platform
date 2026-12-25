@@ -64,8 +64,8 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
     ]);
     const deliver = () =>
       Promise.all(
-        subscriptions.map(({ handle }) =>
-          handle(
+        subscriptions.map((subscription) =>
+          subscription.handle(
             { payload: { orderId: ORDER, sellerOrderId: PART } } as never,
             {} as never,
             context as never,

@@ -258,11 +258,9 @@ import {
   type PurchaseIdsReader,
 } from './application/ports/purchase-ids.reader';
 import { PurchaseQuery } from './application/use-cases/purchase.use-case';
-import {
-  PurchaseIdsQuery,
-  RefundedSellerOrderIdsQuery,
-  type PurchaseIdsDependencies,
-} from './application/use-cases/purchase-ids.use-case';
+import type { PurchaseIdsDependencies } from './application/purchase-ids-flow';
+import { PurchaseIdsQuery } from './application/use-cases/purchase-ids.use-case';
+import { RefundedSellerOrderIdsQuery } from './application/use-cases/refunded-seller-order-ids.use-case';
 import { CountLateDeliveries } from './application/use-cases/count-late-deliveries.use-case';
 import { CountPendingRefunds } from './application/use-cases/count-pending-refunds.use-case';
 import { CountFailedPayments } from './application/use-cases/count-failed-payments.use-case';

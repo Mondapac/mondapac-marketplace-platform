@@ -32,10 +32,8 @@ import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructur
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
 import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
-import {
-  PurchaseIdsQuery,
-  RefundedSellerOrderIdsQuery,
-} from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
+import { PurchaseIdsQuery } from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
+import { RefundedSellerOrderIdsQuery } from '../../src/modules/ordering/application/use-cases/refunded-seller-order-ids.use-case';
 import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';

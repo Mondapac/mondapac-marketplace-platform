@@ -325,15 +325,14 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     for (const one of [first, second]) change(one, { refundedGoods: one.parts[0]!.goods! });
     refunded = [first, second].map((one) => one.parts[0]!.sellerOrderId);
     order(part(30));
-    const { release: ask } = deps.peers;
-    deps.peers.release = (context, sellerOrderId) => {
+    const slow = jest.spyOn(deps.peers, 'release').mockImplementation((_c, sellerOrderId) => {
       clock.advance(Temporal.Duration.from({ seconds: 50 }));
-      return ask(context, sellerOrderId);
-    };
+      return Promise.resolve(releases.get(sellerOrderId)!);
+    });
     expect(await sweep()).toEqual({ ok: true, value: { done: 2, failed: 0, finished: false } });
     expect(balance()).toEqual([30, 50]);
     // The next run goes on with the rest.
-    deps.peers.release = ask;
+    slow.mockRestore();
     await sweep();
     expect(balance()).toEqual([30, 0]);
   });
