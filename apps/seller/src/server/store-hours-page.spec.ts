@@ -27,6 +27,7 @@ import type { SellerSession } from './session.ts';
 import { loadStoreHoursPage } from './store-hours-page.ts';
 import {
   forgetStoreHoursSwitch,
+  storeStatusShown,
   SWITCH_TTL_MS,
   withStoreHoursSwitch,
 } from './store-hours-switch.ts';
@@ -52,11 +53,62 @@ const hours = (enabled: boolean) => ({
 const keysAfter = async (keys: string[], state?: string) =>
   (await withStoreHoursSwitch(session(keys, state))).permissionKeys;
 
+const status = (enabled: boolean) => ({
+  kind: 'ok',
+  body: {
+    enabled,
+    zone: 'Pacific/Auckland',
+    status: 'open',
+    openNow: true,
+    changesAt: null,
+    shortStatus: null,
+    closedDays: null,
+    latestShortEnd: '2027-01-04T20:00:00Z',
+    openTimes: [],
+    limits: {
+      periodsPerDayMax: 4,
+      specialDaysMax: 60,
+      daysAheadMax: 400,
+      closedDaysMax: 30,
+      pauseMaxMinutes: 720,
+      busyStepsMinutes: [15],
+    },
+  },
+});
+
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2027-01-04T12:30:00Z') });
   mocks.serverGet.mockReset();
   mocks.host = 'seller.one.test';
   forgetStoreHoursSwitch();
+});
+
+describe('the store status of every page (PR 1.5)', () => {
+  it('shows while the switch is on, to a member without any key of store hours', async () => {
+    mocks.serverGet.mockResolvedValue(status(true));
+    expect(await storeStatusShown(session([OTHER]))).toBe(true);
+    expect(mocks.serverGet).toHaveBeenCalledWith('sellers/store-status', expect.anything());
+  });
+
+  it('is hidden while the switch is off, when it cannot be read, and before approval', async () => {
+    mocks.serverGet.mockResolvedValue({ kind: 'unavailable' });
+    expect(await storeStatusShown(session([OTHER]))).toBe(false);
+    mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { status: 'open' } });
+    expect(await storeStatusShown(session([OTHER]))).toBe(false);
+    mocks.serverGet.mockResolvedValue(status(false));
+    expect(await storeStatusShown(session([OTHER]))).toBe(false);
+    forgetStoreHoursSwitch();
+    mocks.serverGet.mockClear();
+    expect(await storeStatusShown(session([OTHER], 'pending'))).toBe(false);
+    expect(mocks.serverGet).not.toHaveBeenCalled();
+  });
+
+  it('uses the answer the Opening hours page has just read', async () => {
+    mocks.serverGet.mockResolvedValue(hours(true));
+    await keysAfter([VIEW]);
+    expect(await storeStatusShown(session([VIEW]))).toBe(true);
+    expect(mocks.serverGet).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the switch of the Market', () => {

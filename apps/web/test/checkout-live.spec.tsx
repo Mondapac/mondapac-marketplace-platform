@@ -92,6 +92,7 @@ const quotes = {
       scheduledDaysAhead: 7,
       scheduledWindowMinutes: 120,
       pickupPostcode: null,
+      collectFrom: null,
       methods: [
         {
           method: 'instant',

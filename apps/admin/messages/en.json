@@ -2673,6 +2673,57 @@
         "an-admin": "an admin",
         "truncated": "Only the latest decisions are shown."
       }
+    },
+    "store-hours": {
+      "title": "Opening hours",
+      "unreadable": "This store's opening hours could not be read.",
+      "off": "Stores' own opening hours are off in this Market (Settings › Order acceptance), so these don't affect orders yet.",
+      "row": {
+        "now": "Now",
+        "planned": "Planned closing",
+        "message": "Message to buyers",
+        "pauses": "Paused in the last 30 days"
+      },
+      "status": {
+        "open": "Open",
+        "busy": "Busy, +{minutes} min",
+        "paused": "Paused",
+        "closed": "Closed",
+        "closed-days": "Closed for days"
+      },
+      "until": "until {when}",
+      "reason": "Reason: {reason}",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "pauses": {
+        "none": "Not paused",
+        "total": "{time} in {count, plural, one {# pause} other {# pauses}}",
+        "more": "At least {time} in {count, plural, one {# pause} other {# pauses}}",
+        "open": "{time} of it in opening hours, by today's hours",
+        "reason": "{reason}: {time} ({count, plural, one {# pause} other {# pauses}})"
+      },
+      "duration": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "both": "{hours} h {minutes} min"
+      },
+      "week": "Week",
+      "market-week": "The store has no hours of its own. It follows the Market's hours.",
+      "closed": "Closed",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "special": "Special days ahead",
+      "no-special": "None",
+      "labelled": "{hours} · {label}",
+      "show-all": "Show all {count} days",
+      "zone": "Times are on the store's clock ({zone})."
     }
   },
   "certificates": {
@@ -9558,7 +9609,7 @@
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
-        "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
+        "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
         "admin-alerts": "Sound,ring,alert,urgent,notification,bell,volume",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
@@ -9595,7 +9646,7 @@
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
-        "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
+        "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
         "admin-alerts": "Which notifications of this panel ring as urgent, and how many times",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
@@ -28495,7 +28546,8 @@
         "good": [
           "Business details are shown in clear for review. Each view is recorded in the audit log.",
           "A new seller cannot sell until an admin approves the application.",
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
+          "Dates and times are in your time zone ({zone}). Change it in My profile.",
+          "Selling & delivery shows the store's opening hours, its status now and how long it was paused in the last 30 days, on the store's own clock. Only the store changes them."
         ],
         "related": [
           {
@@ -29875,11 +29927,13 @@
       },
       "settings-order-acceptance": {
         "title": "Order acceptance",
-        "about": "Whether sellers accept each paid order by hand (Manual) or it is accepted at payment (Automatic), how long sellers have to answer, and the business hours those minutes count in.",
+        "about": "Whether sellers accept each paid order by hand (Manual) or it is accepted at payment (Automatic), how long sellers have to answer, and the business hours those minutes count in. The stores' own opening hours and their limits are here too.",
         "good": [
           "Saving asks for a fresh two-step code.",
           "An order a seller doesn't accept in time is cancelled and the buyer is refunded.",
-          "Each change is kept in the history and the audit log."
+          "Each change is kept in the history and the audit log.",
+          "Orders follow the stores' own hours only while that switch is on. Turning it on asks first.",
+          "A lower limit counts from a store's next change. It never cuts short a pause or closing that is already set."
         ],
         "related": []
       },
@@ -31497,7 +31551,9 @@
       "times": "Time to accept",
       "targets": "Target to accept",
       "hours": "Business hours",
-      "ready": "Orders not ready"
+      "ready": "Orders not ready",
+      "store-hours": "Stores' own opening hours",
+      "store-limits": "Limits for stores"
     },
     "order-acceptance-mode": {
       "label": "Order acceptance",
@@ -31555,7 +31611,51 @@
       "time": "Enter a time such as 09:00.",
       "hours": "Business hours must close after they open.",
       "reminder": "The reminder must be shorter than both times to accept. Use 0 to turn it off.",
-      "target": "A target can't be longer than its time to accept."
+      "target": "A target can't be longer than its time to accept.",
+      "busy-steps": "Enter up to {count} whole numbers from {min} to {max}, smallest first, with commas between them.",
+      "special-periods": "Too many together: special days times opening times per day can't be more than 256."
+    },
+    "store-hours-intro": "Each store sets its own opening hours, special days and status (busy, paused, closed for days) in its panel. While this is off, orders follow the business hours above for every store, and stores and buyers see none of it.",
+    "store-limits-intro": "How far a store can go when it sets its hours and status. A new limit counts from a store's next change: what a store has already set stays as it is.",
+    "order-acceptance-store-hours": {
+      "label": "Orders follow each store's hours",
+      "help": "Checkout, the time to accept and the ready-by times use each store's own hours, and buyers see whether a store is open.",
+      "on": "On",
+      "off": "Off"
+    },
+    "store-hours-pickup-days-ahead": {
+      "label": "Pickup from a closed store (days ahead)",
+      "help": "A closed store still takes Pickup orders if it opens again within this many days. From {min} to {max}."
+    },
+    "store-hours-pause-max-hours": {
+      "label": "Longest pause or busy time (hours)",
+      "help": "How long a store can pause new orders, or stay busy, at one go. From {min} to {max}."
+    },
+    "store-hours-busy-steps": {
+      "label": "Extra minutes when busy",
+      "help": "The choices a busy store has for its extra preparation time. Up to {count} whole numbers from {min} to {max}, smallest first, with commas between them."
+    },
+    "store-hours-closed-days-max": {
+      "label": "Longest closing (days)",
+      "help": "How many days in a row a store can close for, closed special days included. From {min} to {max}."
+    },
+    "store-hours-periods-per-day": {
+      "label": "Opening times per day",
+      "help": "How many times a store can open and close in one day. From {min} to {max}."
+    },
+    "store-hours-special-days": {
+      "label": "Special days a store can plan",
+      "help": "How many holidays and other special days a store can have ahead. From {min} to {max}."
+    },
+    "turn-on": {
+      "title": "Turn on stores' own opening hours?",
+      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready.",
+      "before": "Turn it on only when all of this is done:",
+      "servers": "Every API and worker server runs a version that counts order deadlines in store hours.",
+      "open-items": "The technical team has confirmed that no open work on store hours is left.",
+      "tried": "It has been tried on a test system with the real API.",
+      "confirm": "Turn on and save",
+      "cancel": "Cancel"
     }
   },
   "alerts-settings": {

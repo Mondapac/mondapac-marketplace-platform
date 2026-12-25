@@ -1755,6 +1755,25 @@ Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges 
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
 
+## Store hours for the buyer (ADR-0064; seller panel upgrade PR 1.6, 24 Dec 2026)
+
+Behind the Market's store hours switch (settings `order-acceptance-store-hours`). Off: the site shows nothing new.
+
+- **Where.** Store page: a status line in the header and "Opening hours" in the About tab. All stores: the "Open now"
+  chip and drawer option (`open=1`, `docs/modules/search/search.md`). Cart and checkout: a status line under each
+  seller; checkout also says from about when a pickup can be collected (`collectFrom`) and what to do when a store
+  offers no method. Order page: a status line in the pickup address card.
+- **Never old on the page.** The state comes from `GET sellers/store-openings` through the site's own
+  `/api/store-hours?ids=`, both `no-store`. `useStoreHours` reads again at the next change of state, at least every
+  60 seconds while the tab is visible, and when it is shown again. An answer that is out of date is hidden, not kept.
+- **Never slows a page.** The store page reads the hours beside its other reads, for at most 800 ms; after that the
+  browser asks. "Off", and an API without the route, are remembered for 60 seconds per Market on the site's server.
+- **Words.** `messages/en.json`, `store-hours`; the same state words as the seller panel (PR 1.5). Times are on the
+  store's own clock. "You can still order for later." shows only for a paused store or one closed for days that opens
+  again within a week; before the switch goes on, FE-20261225-order-for-later-needs-method. A store without hours of its own shows the Market's week, as checkout judges it.
+- **Payment** is never refused because a store closed. An order nobody could accept is cancelled with a reason the
+  buyer page words neutrally (FE-20261224-no-deadline-cancel-reason keeps an own reason for later).
+
 ## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
 
 - `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.

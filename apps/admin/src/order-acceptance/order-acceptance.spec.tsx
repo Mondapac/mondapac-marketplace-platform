@@ -17,9 +17,10 @@ vi.mock('../step-up/step-up.tsx', async () => {
 
 import { callApi } from '../api/client.ts';
 import { expectToast } from '../../test/toast-spy.ts';
-import { isHoursOrderFailure } from './errors.ts';
+import { isHoursOrderFailure, isSpecialPeriodsFailure } from './errors.ts';
 import { OrderAcceptancePanel } from './order-acceptance-panel.tsx';
 import {
+  busyStepsValueOf,
   daysOf,
   daysValueOf,
   numberValueOf,
@@ -258,5 +259,146 @@ describe('OrderAcceptancePanel', () => {
     expect(field('Monday').disabled).toBe(true);
     expect(field('Closes').disabled).toBe(true);
     expect(screen.getByText('You can view these settings but not change them.')).toBeTruthy();
+  });
+});
+
+describe("the stores' own opening hours (seller panel upgrade PR 1.7)", () => {
+  const withStoreHours = (over: Readonly<Record<string, string>> = {}): OrderAcceptanceAnswer => ({
+    settings: [
+      ...defaults().settings,
+      ...Object.entries({
+        'order-acceptance-store-hours': 'off',
+        'store-hours-pause-max-hours': '72',
+        'store-hours-busy-steps': '15,30,45',
+        'store-hours-closed-days-max': '30',
+        'store-hours-pickup-days-ahead': '7',
+        'store-hours-periods-per-day': '4',
+        'store-hours-special-days': '60',
+        ...over,
+      }).map(([code, value]) => row(code, value, 2)),
+    ],
+  });
+  const SWITCH = "Orders follow each store's hours";
+  const BUSY = 'Extra minutes when busy';
+  const TOO_MANY =
+    "Too many together: special days times opening times per day can't be more than 256.";
+  const saved = (code: string, value: string) =>
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { settings: [{ ...row(code, value, 3), request: null }] },
+    });
+  // jsdom has no dialog methods.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+  const changes = () => (call.mock.calls[0]?.[2] as { changes: unknown[] }).changes;
+
+  it('stays away while the API does not know them', () => {
+    mount();
+    expect(screen.queryByText("Stores' own opening hours")).toBeNull();
+    expect(screen.queryByLabelText(SWITCH)).toBeNull();
+  });
+
+  it('shows the switch and the limits in force, the limits editable while it is off', () => {
+    mount(withStoreHours());
+    expect(isOn(field(SWITCH))).toBe(false);
+    expect(field('Pickup from a closed store (days ahead)').value).toBe('7');
+    expect(field('Longest pause or busy time (hours)').value).toBe('72');
+    expect(field(BUSY).value).toBe('15, 30, 45');
+    expect(field('Longest closing (days)').value).toBe('30');
+    expect(field('Opening times per day').value).toBe('4');
+    expect(field('Special days a store can plan').value).toBe('60');
+    expect(field(BUSY).disabled).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+  });
+
+  it('saves the busy minutes as the API stores them, without a question', async () => {
+    saved('store-hours-busy-steps', '10,20');
+    mount(withStoreHours());
+    // The spaces alone are no change.
+    type(BUSY, '15,30,45');
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    type(BUSY, '10, 20');
+    save();
+    await expectToast('Saved.', 'success');
+    expect(changes()).toEqual([
+      { code: 'store-hours-busy-steps', value: '10,20', expectedVersion: 2 },
+    ]);
+    expect(field(BUSY).value).toBe('10, 20');
+  });
+
+  it('takes busy minutes in their bounds, smallest first', () => {
+    expect(busyStepsValueOf(' 5 ,240')).toBe('5,240');
+    for (const typed of ['', '4', '241', '30, 15', '15, 15', '15,', '15 30', '5,6,7,8,9,10,11']) {
+      expect(busyStepsValueOf(typed), typed).toBeNull();
+    }
+  });
+
+  it('keeps a wrong limit on the page', async () => {
+    mount(withStoreHours());
+    type(BUSY, '45, 30');
+    type('Longest closing (days)', '47');
+    save();
+    expect(
+      await screen.findAllByText(
+        'Enter up to 6 whole numbers from 5 to 240, smallest first, with commas between them.',
+      ),
+    ).not.toHaveLength(0);
+    expect(screen.getAllByText('Enter a whole number from 1 to 46.')).not.toHaveLength(0);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('keeps more special hours than a save can hold on the page, and the API refusal of them', async () => {
+    mount(withStoreHours());
+    type('Opening times per day', '5');
+    save();
+    expect(await screen.findAllByText(TOO_MANY)).not.toHaveLength(0);
+    expect(call).not.toHaveBeenCalled();
+    expect(
+      isSpecialPeriodsFailure({
+        status: 400,
+        code: 'validation.failed',
+        details: {
+          fields: [{ path: 'store-hours-special-days', code: 'too-many-special-periods' }],
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('asks before the switch goes on, and saves only after Turn on', async () => {
+    saved('order-acceptance-store-hours', 'on');
+    mount(withStoreHours());
+    fireEvent.click(field(SWITCH));
+    save();
+    expect(await screen.findByText("Turn on stores' own opening hours?")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Turn on stores' own opening hours?")).toBeNull(),
+    );
+    expect(call).not.toHaveBeenCalled();
+    save();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on and save' }));
+    await expectToast('Saved.', 'success');
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(changes()).toEqual([
+      { code: 'order-acceptance-store-hours', value: 'on', expectedVersion: 2 },
+    ]);
+  });
+
+  it('switches off without a question', async () => {
+    saved('order-acceptance-store-hours', 'off');
+    mount(withStoreHours({ 'order-acceptance-store-hours': 'on' }));
+    fireEvent.click(field(SWITCH));
+    save();
+    await expectToast('Saved.', 'success');
+    expect(changes()).toEqual([
+      { code: 'order-acceptance-store-hours', value: 'off', expectedVersion: 2 },
+    ]);
   });
 });

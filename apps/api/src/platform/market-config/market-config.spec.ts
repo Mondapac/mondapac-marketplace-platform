@@ -1968,6 +1968,11 @@ describe('loadMarketConfigs', () => {
         /pickupDaysAheadMax/,
       ],
       [
+        'a longest pause that is no whole hour',
+        (c: typeof SELLERS) => void (c.storeHours.pauseMaxMinutes = 90),
+        /pauseMaxMinutes/,
+      ],
+      [
         'busy steps that do not rise',
         (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
         /ascending/,
