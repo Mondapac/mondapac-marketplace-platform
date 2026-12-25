@@ -5827,7 +5827,7 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/panels/:panelSurface/gate',
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
-    'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+    'languages/admin/legal-sign-offs/:signOff/file',
     // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
     'sellers/admin/service-areas/:area/form',
     // The sellers an archive would move (sellers, ADR-0060 phase 3); writes nothing.
@@ -5873,11 +5873,11 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a
-    // language, a lawyer's sign-off of one legal page (a PDF as base64, its own body cap) and the
-    // native reviewer's sign-off (languages, phase 10). The API judges the keys.
+    // language, the lawyer's one sign-off of the site's legal pages (a PDF as base64, its own body
+    // cap; ADR-0068) and the native reviewer's sign-off (languages, phase 10). The API judges the keys.
     'languages/admin/languages/:language/publish',
     'languages/admin/languages/:language/turn-off',
-    'languages/admin/languages/:language/legal-sign-offs',
+    'languages/admin/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
     // The same for one panel (languages, ADR-0068): "pages seen", publish (two-step code) and turn
     // off (a reason); and what a translator's account may work on, set or taken away.
@@ -6093,10 +6093,10 @@ const MAX_EMAIL_CHANGE_BODY_BYTES = 1024;
 const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(add|remove)$/i;
 
 /**
- * A lawyer's sign-off of a legal page (languages, phase 10) carries a PDF of at most 5 MiB as base64
+ * The lawyer's sign-off of the legal pages (languages, ADR-0068) carries a PDF of at most 5 MiB as base64
  * (about 7 MB). The API accepts 7200 kB for this one route and checks the real size itself.
  */
-const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
+const LEGAL_SIGN_OFF_PATH = 'languages/admin/legal-sign-offs';
 const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
 
 /** A fleet's invoice file (shipping): at most 5 MiB as base64, the same cap as the API's routes. */
@@ -6139,7 +6139,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && SEO_IMAGE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
-  if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && target === LEGAL_SIGN_OFF_PATH) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && COURIER_INVOICE_FILE_PATHS.has(target)) {
     return MAX_COURIER_INVOICE_BODY_BYTES;
   }

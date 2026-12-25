@@ -400,7 +400,7 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('terms', 'system.info', 'full', '/terms', true),
   system('privacy', 'system.info', 'full', '/privacy', true),
   // What the shop stores in a browser. `/cookies` stays the page where a buyer makes the choice.
-  // The key is the one a language's publish gate asks for (`legal.cookies.*`).
+  // The key is the one a language's publish gate asks for (`cookies`).
   system('cookies', 'system.info', 'full', '/cookie-policy', true),
   system('seller-guidelines', 'system.info', 'full', '/sell/guidelines'),
   system('seller-terms', 'system.info', 'full', '/sell/terms', true),

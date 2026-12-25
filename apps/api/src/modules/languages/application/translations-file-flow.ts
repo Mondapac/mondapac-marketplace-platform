@@ -232,7 +232,7 @@ function readMeLines(
     'Use Latin digits 0–9. Brand and product names stay in English.',
     'Column G (fingerprint) lets the platform refuse a row if the English changed after this file was made.',
     'Column H shows the status of the text when the file was made. It is information only and is ignored when the file is imported.',
-    'A text with a claim word (a certification, an allergen or a dietary claim) and the legal pages need a second person to approve them after the import. So do the panel texts about money, certificates, declarations and deleting.',
+    'A text with a claim word (a certification, an allergen or a dietary claim) needs a second person to approve it after the import. So do the panel texts about money, certificates, declarations and deleting.',
   ];
 }
 
@@ -427,7 +427,7 @@ export interface TranslationImportReport {
   readonly rowsRead: number;
   /** Texts saved as Reviewed: buyers see them. */
   readonly reviewed: number;
-  /** Texts saved as Needs approval (a claim word, a legal page or a sensitive panel text): they wait for a second person. */
+  /** Texts saved as Needs approval (a claim word or a sensitive panel text): they wait for a second person. */
   readonly needsApproval: number;
   /** Texts saved as Draft (the import was asked to). */
   readonly drafts: number;
@@ -559,7 +559,7 @@ interface Pending {
  * the English (the English changed after the file was made), a repeated key or a text the checks
  * refuse is refused and listed; a text equal to the one saved is left alone; every other row is
  * saved as a save in the list would be (Reviewed at once, or Needs approval when it has a claim
- * word, belongs to a legal page or is a sensitive panel text, or Draft with `asDraft`). With `dryRun` nothing is written.
+ * word or is a sensitive panel text, or Draft with `asDraft`). With `dryRun` nothing is written.
  * With `aiDrafts` the file has the columns of the draft tools, and every row is saved as an AI draft: the
  * server sets that, takes nothing from a person's or an approved text, refuses the texts that only people
  * translate, and finds the doubts again that it can.

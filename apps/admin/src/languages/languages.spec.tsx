@@ -65,25 +65,29 @@ const gateOf = (over: Partial<LanguageGate> = {}): LanguageGate => ({
     { id: 'buyer-emails', done: true, progress: { done: 139, total: 139 } },
     { id: 'fixed-lists', done: false, progress: { done: 32, total: 50 } },
     { id: 'claim-words', done: true, progress: null },
-    { id: 'legal-pages', done: false, progress: { done: 1, total: 3 } },
+    { id: 'legal-pages', done: false, progress: { done: 3, total: 4 } },
     { id: 'native-review', done: false, progress: null },
   ],
   fixedLists: [{ list: 'categories', total: 50, translated: 32 }],
   legalPages: [
+    { page: 'terms', status: 'signed', versionNo: 3, publishedAt: '2026-11-20T01:00:00Z' },
     {
-      page: 'terms',
-      status: 'signed',
-      signOff: {
-        id: '01990000-0000-7000-8000-000000000001',
-        lawyerName: 'Sara Ahmadi',
-        signedOn: '2026-12-01',
-        createdAt: '2026-12-02T01:00:00Z',
-        fileSize: 2048,
-      },
+      page: 'privacy',
+      status: 'english-changed',
+      versionNo: 3,
+      publishedAt: '2026-11-20T01:00:00Z',
     },
-    { page: 'privacy', status: 'not-signed', signOff: null },
-    { page: 'cookies', status: 'english-missing', signOff: null },
+    { page: 'cookies', status: 'signed', versionNo: 3, publishedAt: '2026-11-20T01:00:00Z' },
+    { page: 'seller-terms', status: 'signed', versionNo: 3, publishedAt: '2026-11-20T01:00:00Z' },
   ],
+  legalSignOff: {
+    id: '01990000-0000-7000-8000-000000000001',
+    lawyerName: 'Sara Ahmadi',
+    signedOn: '2026-12-01',
+    createdAt: '2026-12-02T01:00:00Z',
+    fileSize: 2048,
+  },
+  legalVersion: '0123456789ab',
   nativeReview: null,
   ...over,
 });
@@ -357,9 +361,6 @@ describe('LanguagePanel', () => {
     expect(screen.getByRole('link', { name: 'Open in Translations' }).getAttribute('href')).toBe(
       '/content/translations?language=fa',
     );
-    // Only the page that has English and no valid sign-off offers one.
-    expect(screen.getAllByRole('button', { name: 'Add sign-off' })).toHaveLength(1);
-    expect(screen.getByText('No English yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign off' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Publish' }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -513,9 +514,9 @@ describe('LanguagePanel', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'POST',
-        'languages/admin/languages/fa/legal-sign-offs',
+        'languages/admin/legal-sign-offs',
         {
-          page: 'privacy',
+          legalVersion: '0123456789ab',
           lawyerName: 'Sara Ahmadi',
           signedOn: '2026-12-01',
           file: btoa('%PDF-1.7\n'),
@@ -527,6 +528,86 @@ describe('LanguagePanel', () => {
       expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/gate'),
     );
     await waitFor(() => expect(screen.getByText('Every check is done.')).toBeTruthy());
+  });
+
+  it('lists the four legal pages with one sign-off for the site', () => {
+    const show = (over: Partial<LanguageGate>, canManage = true) =>
+      render(
+        wrap(
+          <LanguagePanel
+            initial={persian}
+            initialGate={gateOf(over)}
+            history={[]}
+            csrfToken="csrf"
+            canManage={canManage}
+          />,
+        ),
+      );
+    show({});
+    for (const page of ['Terms of service', 'Privacy policy', 'Cookie policy', 'Seller terms']) {
+      expect(screen.getByText(page)).toBeTruthy();
+    }
+    expect(screen.getByText('English changed')).toBeTruthy();
+    expect(screen.getAllByText(/^Version 3, .*2026$/u)).toHaveLength(4);
+    expect(screen.getByText(/^Signed by Sara Ahmadi, .*2026$/u)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Download approval' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Add sign-off' })).toHaveLength(1);
+    cleanup();
+
+    // Without the key nobody is offered a sign-off; with a page unpublished nobody can add one.
+    show({}, false);
+    expect(screen.queryByRole('button', { name: 'Add sign-off' })).toBeNull();
+    cleanup();
+    show({
+      legalVersion: null,
+      legalSignOff: null,
+      legalPages: [
+        { page: 'cookies', status: 'english-missing', versionNo: null, publishedAt: null },
+      ],
+    });
+    expect(screen.queryByRole('button', { name: 'Add sign-off' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download approval' })).toBeNull();
+    expect(screen.getByText('No English yet')).toBeTruthy();
+    expect(screen.getByText('Publish every legal page first')).toBeTruthy();
+  });
+
+  it('takes no sign-off for English that changed meanwhile, and reads the pages again', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.legal-english-changed' },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: gateOf() });
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={gateOf()}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add sign-off' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText("Lawyer's name"), {
+      target: { value: 'Sara Ahmadi' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Date on the approval'), {
+      target: { value: '2026-12-01' },
+    });
+    fireEvent.change(dialog.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['%PDF-1.7\n'], 'a.pdf', { type: 'application/pdf' })] },
+    });
+    const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add sign-off' });
+    fireEvent.click(send);
+    expect(await within(dialog).findByText(/English of a legal page has changed/)).toBeTruthy();
+    expect(send.disabled).toBe(true);
+    expect(call).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/gate'),
+    );
   });
 
   it('signs the native review once and reads the gate again', async () => {

@@ -1880,6 +1880,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.site_legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Memberships M1 (seller assistant build phase M): a plan's entitlement and a seller's plan
     // change in place and are never deleted; an override is only ended early, never deleted.

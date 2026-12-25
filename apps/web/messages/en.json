@@ -2930,6 +2930,8 @@
   "info-page": {
     "updated": "Last updated {date}",
     "version": "Version {version}",
+    "english-only": "This page is available in English only.",
+    "english-only-links": "The legal pages are available in English only.",
     "faq": "Questions and answers",
     "help-title": "Still need help?",
     "help-link": "Help centre",

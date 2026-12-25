@@ -88,12 +88,17 @@ export const GATE_CHECKS = [
 ] as const;
 export type GateCheck = (typeof GATE_CHECKS)[number];
 
-/** The legal pages a translated site carries; each needs a lawyer's sign-off (design D4). */
-export const LEGAL_PAGES = ['terms', 'privacy', 'cookies'] as const;
+/** The legal pages of the site, English in every language; a lawyer signs them together (ADR-0068). */
+export const LEGAL_PAGES = ['terms', 'privacy', 'cookies', 'seller-terms'] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 
 export type LegalPageStatus =
-  'signed' | 'english-missing' | 'not-signed' | 'english-changed' | 'translation-changed';
+  | 'signed'
+  | 'english-missing'
+  | 'not-signed'
+  | 'english-changed'
+  /** The published pages could not be read: nothing can be signed now. */
+  | 'unavailable';
 
 export interface LegalSignOff {
   readonly id: string;
@@ -122,18 +127,23 @@ export interface LanguageGate {
   readonly legalPages: readonly {
     readonly page: LegalPage;
     readonly status: LegalPageStatus;
-    /** The newest sign-off, even one a later change voided. */
-    readonly signOff: LegalSignOff | null;
+    /** The version people read now; null: none, or it could not be read. */
+    readonly versionNo: number | null;
+    readonly publishedAt: string | null;
   }[];
+  /** The newest sign-off of the site's legal pages, even one a later change of the English voided. */
+  readonly legalSignOff: LegalSignOff | null;
+  /** Names the English shown here, to send with a sign-off; null while a page is not published. */
+  readonly legalVersion: string | null;
   readonly nativeReview: { readonly signedAt: string; readonly byYou: boolean } | null;
 }
 
 /** Signs the native reviewer's check (`languages.translation.approve`). */
 export const TRANSLATION_APPROVE_PERMISSION = 'languages.translation.approve';
 export const gatePath = (code: string) => `${languagePath(code)}/gate`;
-export const legalSignOffsPath = (code: string) => `${languagePath(code)}/legal-sign-offs`;
-export const legalSignOffFilePath = (code: string, id: string) =>
-  `${legalSignOffsPath(code)}/${id}/file`;
+/** One sign-off for the site: it counts for every language. */
+export const LEGAL_SIGN_OFFS_PATH = 'languages/admin/legal-sign-offs';
+export const legalSignOffFilePath = (id: string) => `${LEGAL_SIGN_OFFS_PATH}/${id}/file`;
 export const nativeReviewPath = (code: string) => `${languagePath(code)}/native-review`;
 /** How many buyers keep the language (the Turn off impact line; manage key). */
 export const turnOffImpactPath = (code: string) => `${languagePath(code)}/turn-off-impact`;
