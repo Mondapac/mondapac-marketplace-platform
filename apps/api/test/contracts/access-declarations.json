@@ -649,6 +649,11 @@
   { "name": "identity.confirm-seller-second-factor-enrolment", "rule": "anonymous" },
   { "name": "identity.confirm-seller-second-factor-reset", "rule": "anonymous" },
   { "name": "identity.contact-email-of", "rule": "system" },
+  {
+    "name": "identity.customer-account-erased",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.customer-account-exists", "rule": "system" },
   {
     "name": "identity.customer-account-is-own",

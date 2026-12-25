@@ -12,6 +12,18 @@ export class FacadeCustomerAccounts implements CustomerAccounts {
     return found.value === null ? 'not-found' : 'active';
   }
 
+  async isStillThere(context: CallContext, accountId: Id<'Account'>) {
+    const read = await this.identity.customerAccountExists(context, accountId).catch(() => null);
+    if (read === null || !read.ok) return 'unknown';
+    return read.value.exists ? 'there' : 'erased';
+  }
+
+  async isStillThereForAdmin(context: CallContext, accountId: Id<'Account'>) {
+    const gone = await this.identity.customerAccountErased(context, accountId).catch(() => null);
+    if (gone === null || !gone.ok) return 'unknown';
+    return gone.value ? 'erased' : 'there';
+  }
+
   async isOwnAccount(context: CallContext, accountId: Id<'Account'>) {
     const own = await this.identity.customerAccountIsOwn(context, accountId);
     if (!own.ok) return 'unknown';

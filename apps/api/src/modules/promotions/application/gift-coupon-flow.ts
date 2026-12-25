@@ -27,14 +27,15 @@ import {
 import { adminAccountId } from './caller';
 import {
   couponRefusal,
-  grantCouponInUnit,
-  idOf,
-  invalid,
-  couponWishOf,
   type CouponTerms,
   type CouponView,
   type CouponWish,
+  couponWishOf,
   type GrantCouponInput,
+  grantCouponInUnit,
+  idOf,
+  invalid,
+  keptByCustomer,
 } from './coupon-flow';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -157,7 +158,7 @@ export async function giveGiftCoupon(
   const now = deps.clock.now();
   const localMonth = localMonthOf(now, settings.timeZone);
   const { market } = context;
-  return deps.unitOfWork.run<GiftCouponView, PromotionsFailure>(market, async () => {
+  const given = await deps.unitOfWork.run<GiftCouponView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     await deps.gifts.lockLimits(
       market,
@@ -235,6 +236,7 @@ export async function giveGiftCoupon(
     );
     return ok({ gift, coupon: coupon.value });
   });
+  return keptByCustomer(deps, context, wish.customerAccountId, given);
 }
 
 /** The waiting gift, locked, that `adminId` may decide now; or the refusal. */
@@ -286,7 +288,7 @@ export async function approveGiftCoupon(
   const refused = await customerRefusal(deps, context, seen.value.customerAccountId);
   if (refused !== null) return err(refused);
 
-  return deps.unitOfWork.run<GiftCouponView, PromotionsFailure>(market, async () => {
+  const given = await deps.unitOfWork.run<GiftCouponView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     const found = await decidable(deps, context, adminId, id);
     if (!found.ok) return found;
@@ -335,6 +337,7 @@ export async function approveGiftCoupon(
     );
     return ok({ gift: { ...waiting, ...decision }, coupon: coupon.value });
   });
+  return keptByCustomer(deps, context, seen.value.customerAccountId, given);
 }
 
 /** A second admin declines a waiting gift with a reason; its amount is free again. */

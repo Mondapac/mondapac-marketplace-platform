@@ -10,6 +10,7 @@ import type { OrderAlertSessions } from '../application/use-cases/order-alert-se
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
+import type { CustomerAccountErased } from '../application/use-cases/customer-account-erased.use-case';
 import type { CustomerAccountOf } from '../application/use-cases/customer-account-of.use-case';
 import type { AdminRequestCustomerEmailChange } from '../application/use-cases/admin-request-customer-email-change.use-case';
 import type { AdminCancelCustomerEmailChange } from '../application/use-cases/admin-cancel-customer-email-change.use-case';
@@ -88,6 +89,7 @@ export interface IdentityFacadeUseCases {
   readonly requireStepUp: RequireStepUp;
   readonly checkCreditSpend: CheckCreditSpend;
   readonly customerAccountOf: CustomerAccountOf;
+  readonly customerAccountErased: CustomerAccountErased;
   readonly customerAccountSummaries: CustomerAccountSummaries;
   readonly searchCustomerAccounts: SearchCustomerAccounts;
   readonly customerShortNames: CustomerShortNames;
@@ -229,6 +231,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountId: Id<'Account'>,
   ): Promise<Result<CustomerAccountRef | null, CustomerAccountOfFailure>> {
     return this.useCases.customerAccountOf.execute(context, { accountId });
+  }
+
+  customerAccountErased(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, CustomerAccountOfFailure>> {
+    return this.useCases.customerAccountErased.execute(context, { accountId });
   }
 
   requestCustomerEmailChangeForAdmin(

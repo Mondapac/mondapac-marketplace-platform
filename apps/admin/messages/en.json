@@ -35705,6 +35705,7 @@
         "FAILED": "Not paid"
       },
       "failure": {
+        "promotions-account-deleted": "The customer’s account was deleted.",
         "wallet-disabled": "Store credit is off in this market.",
         "wallet-account-not-active": "The customer’s account is not active.",
         "wallet-frozen": "The customer’s wallet is frozen.",
