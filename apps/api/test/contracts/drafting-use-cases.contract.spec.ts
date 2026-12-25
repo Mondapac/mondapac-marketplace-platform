@@ -6,8 +6,9 @@ import { readList } from '../authz/use-case-discovery';
 // Drafting before approval (ADR-0071 decision 2, point 4): the use cases it opens to a waiting
 // seller are a second checked-in list, drafting-use-cases.json. This reads the sources, so a use
 // case that starts to ask the contract, or stops asking it, fails here and a review sees it. What
-// each of them answers in every state of the seller is in
-// src/modules/sellers/application/drafting/drafting-eligibility.spec.ts.
+// each of them answers in every state of the seller is, for sellers, in
+// src/modules/sellers/application/drafting/drafting-eligibility.spec.ts, and for another module in a
+// spec of its own.
 
 const SRC = path.resolve(__dirname, '../../src');
 const LIST = readList<{
