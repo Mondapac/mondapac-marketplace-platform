@@ -94,6 +94,7 @@ export class FacadeProductDetailSources implements ProductDetailSources {
             found.basis === 'special' && found.specialEndsAt !== null
               ? { endsAt: found.specialEndsAt }
               : null,
+          regularPrice: found.basis === 'special' ? found.regularPrice : null,
         });
       }
       return prices;

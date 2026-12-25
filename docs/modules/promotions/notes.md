@@ -727,8 +727,6 @@ a reward, a budget or a funding split.
   edit keeps it.
 - Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
   the clear only in that answer.
-- The form says that buyers see the discount in the cart only, until prices on the product page
-  follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
@@ -873,8 +871,6 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
-- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
-  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
@@ -901,8 +897,8 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
 - A running campaign cannot be left by the seller; the dialog says so before joining.
 - `minSpend` is not shown: the engine ignores it for these campaigns.
-- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
-  `campaigns-campaignId`.
+- Where buyers see it: in the cart for most campaigns, because the discount depends on the order's
+  commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
 
@@ -919,6 +915,40 @@ platform paid through each promotion) and `stopForBudget`, which pauses the live
 campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
 only an admin starts them again). Nothing else here changes a promotion.
 
+## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
+
+- **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
+  page show a seller's sale as the price. `PromotionsFacade.salePrices(context, units)` answers it for
+  at most 200 units; `search` is the only caller (`FacadeSalePrices`). Rule `anonymous`: the answer is
+  a price and an end, never a promotion id, name, budget or who pays.
+- **No second engine.** Each unit is priced by `calculateDiscounts`, as a cart of one line with one
+  unit (`application/sale-prices-flow.ts`), from the same live records, switch, opt-ins and flash
+  quota as the cart. Everything stays behind the Market switch; off means no sale anywhere.
+- **A price is a promise**, so only what every buyer gets on every unit is shown: SELLER_SALE,
+  FLASH_SALE and CO_FUNDED_CAMPAIGN with no code, that combine with other offers. A sale stays in the
+  cart only when it has a limit per customer, a maximum discount or a maximum per order; when its
+  budget cannot pay for one more unit; when it does not combine; and when a campaign's discount
+  depends on the order's commission (FE-20261224-campaign-price-on-product-cards). If an offer that is
+  not a promise would win over the sale in the cart, no sale price is shown for that unit.
+- **Codes, several items, minimum spend, groups and followers** are never a price.
+- **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
+  currency shows the price without a sale; the page never fails for it.
+- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+  `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
+  its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
+  window has no struck-through price. A record is exact only since its last change (`updatedAt`);
+  before that it counts as running for every product of the seller, a part day counts as a whole
+  one, and more than 500 sales or a failed read is "no". So a price nobody paid is never struck
+  through, and after an edit or a pause a true one may be missing for a while.
+- **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
+  and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
+  cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
+- The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
+  the seller's discount page and the help text; the help says which discounts show in the cart.
+- **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
+  now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
+  price such a sale counts for every product of the seller: what was in the group earlier is not kept.
+
 ## Hours and weekdays (marketing plan PR 2.2, 2026-12-25)
 
 Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
@@ -931,8 +961,9 @@ Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows 
 - **Whose clock.** The server stamps `timeZone` at every save and refuses one that a caller sends: a
   seller's discount is on the seller's own zone, the platform's and its campaigns on the Market's
   (ADR-0005). A seller without an approved zone gets the Market's; when the zone cannot be read,
-  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller that moves keeps the saved zone until it saves the
-  discount again: `FE-20261225-promotion-hours-zone-change`.
+  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller
+  that moves keeps the saved zone until it saves the discount again:
+  `FE-20261225-promotion-hours-zone-change`.
 - **Clock changes.** The rule is what the wall clock shows (`domain/promotion-hours.ts`). A time that is
   skipped never comes, and an hour that is repeated counts both times.
 - **One gate.** `listLive` and `listLiveOfTypes` leave out what is outside its hours, so the quote, the

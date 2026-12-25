@@ -271,6 +271,11 @@ function cardsOf(
       !Number.isNaN(Date.parse(special.endsAt))
         ? special.endsAt
         : undefined;
+    const sale = isObject(item.sale) ? item.sale : null;
+    const saleEndsAt =
+      sale !== null && typeof sale.endsAt === 'string' && !Number.isNaN(Date.parse(sale.endsAt))
+        ? sale.endsAt
+        : undefined;
     // The shelf card reads `regularPrice` and `specialEndsAt`; a showcase item nests them in `special`.
     const card = cardOf(
       {
@@ -297,10 +302,14 @@ function cardsOf(
       item.rating.average <= 5
         ? { average: item.rating.average, count: Math.floor(item.rating.count) }
         : undefined;
+    // The shown price ends with the special or with the sale on it, whichever is first.
+    const ends = [endsAt, ...(card.cartPrice === undefined ? [] : [saleEndsAt])]
+      .filter((end) => end !== undefined)
+      .toSorted((a, b) => Date.parse(a) - Date.parse(b))[0];
     cards.push({
       ...card,
       ...(rank === undefined ? {} : { rank }),
-      ...(endsAt === undefined || card.price === undefined ? {} : { specialEndsAt: endsAt }),
+      ...(ends === undefined || card.price === undefined ? {} : { specialEndsAt: ends }),
       ...(rating === undefined ? {} : { rating }),
     });
   }

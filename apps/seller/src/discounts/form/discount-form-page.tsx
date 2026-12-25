@@ -66,8 +66,7 @@ type SaveProblem = DiscountProblem | 'fields' | 'code-taken';
  * Create, edit and duplicate a discount on one page (marketing plan PR 0.6): cards for what it
  * gives, its products or its cart, its limits and its dates; beside them the discount in plain
  * words and what the seller receives from a sample sale. The page says before anything is saved
- * whether the discount waits for approval, and that buyers see it in the cart only (R4). The type
- * and the code are fixed once it is created.
+ * whether the discount waits for approval (R4). The type and the code are fixed once it is created.
  */
 export function DiscountFormPage({
   initial,
@@ -542,7 +541,6 @@ export function DiscountFormPage({
               </>
             )}
             <p className="text-sm text-fg-muted">{tf('summary.pays')}</p>
-            <p className="text-sm text-fg-muted">{tf('summary.cart-only')}</p>
           </Card>
           <SampleSaleCard
             form={form}

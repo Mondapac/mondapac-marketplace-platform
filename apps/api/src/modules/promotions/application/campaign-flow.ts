@@ -6,7 +6,6 @@ import type { Reward } from '../domain/calculation/types';
 import { platformShareBps, type PromotionRecord } from '../domain/promotion';
 import type { PromotionHours } from '../domain/promotion-hours';
 import { ownSaleSplit } from '../domain/seller-payout';
-import { wasPriceEligible } from '../domain/was-price';
 import { sellerCaller } from './caller';
 import type { FieldIssue, PromotionsFailure } from './failures';
 import { factsInside, readGoodsFacts } from './goods-facts';
@@ -14,6 +13,7 @@ import type { OptInRecord } from './ports/opt-in.repository';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { promotionsForCart } from './quote-flow';
+import { soldLongEnoughAt } from './was-price-flow';
 
 // A seller's view of the co-funded campaigns it may join, and the preview of what it gets from a
 // sale. The seller comes from the session, never from the request. The seller sees its own share
@@ -394,18 +394,15 @@ export async function previewSellerPayout(
   // The was-price verdict, only for the seller's own sell unit (checked above).
   let wasPrice: { readonly eligible: boolean } | null = null;
   if (unit !== null) {
-    let days: number | null;
-    try {
-      days = await deps.priceHistory.daysSoldAtPrice(
-        context,
-        unit,
-        { amount: price.value, currency: settings.currency },
-        settings.wasPrice.windowDays,
-      );
-    } catch {
-      days = null;
-    }
-    wasPrice = { eligible: wasPriceEligible(days, settings.wasPrice) };
+    // The product is not named here, so every sale of the seller counts: never a yes too many.
+    const eligible = await soldLongEnoughAt(
+      deps,
+      context,
+      settings,
+      { ...unit, sellerId: seller.sellerId, productId: null },
+      { amount: price.value, currency: settings.currency },
+    );
+    wasPrice = { eligible };
   }
 
   return ok({

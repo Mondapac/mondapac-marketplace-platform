@@ -82,6 +82,8 @@ import {
   isOrderId,
   orderTabCountsOf,
   shipToLine,
+  toCollect,
+  withPickupAddresses,
 } from '../account/live-orders.ts';
 import type {
   AreaCheckSource,
@@ -891,9 +893,14 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
     orderLabels(),
     loadDepartments(),
   ]);
-  return read.kind === 'ok'
-    ? accountOrderOf(read.body, labels, shipToLine(read.body), departments)
-    : null;
+  const order =
+    read.kind === 'ok'
+      ? accountOrderOf(read.body, labels, shipToLine(read.body), departments)
+      : null;
+  // The shop's address is asked for only when a part is still to collect: each read is audited.
+  if (order === null || !order.parts.some(toCollect)) return order;
+  const addresses = await sessionGet(`${path}/pickup-addresses`);
+  return withPickupAddresses(order, addresses.kind === 'ok' ? addresses.body : null);
 }
 
 /**
