@@ -1093,10 +1093,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/admin/orders/:id/seller-orders/:id/delivery-check',
     'ordering/admin/orders/:id/seller-orders/:id/delivery-rebook',
     // One courier invoice (shipping): decide on its lines (chosen or by filter), confirm it (a fresh
-    // two-step code) and void it with a reason (a code when it was confirmed). The API judges the keys.
+    // two-step code), void it with a reason and enter its GST from the paper (each with a code when it
+    // was confirmed). The API judges the keys.
     'shipping/admin/courier-invoices/:id/lines/decisions',
     'shipping/admin/courier-invoices/:id/confirm',
     'shipping/admin/courier-invoices/:id/void',
+    'shipping/admin/courier-invoices/:id/gst',
     'ordering/admin/orders/:id/notes',
     // Review one seller certificate (certification): record a check or the scope, then decide.
     'certification/admin/seller-certificates/:id/checks',

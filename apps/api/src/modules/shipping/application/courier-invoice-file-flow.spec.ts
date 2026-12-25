@@ -53,6 +53,7 @@ const mapping: CourierInvoiceMapping = {
   },
   dateFormat: null,
   amountsIncludeGst: true,
+  noGst: false,
   kindWords: [{ word: 'trip', kind: 'delivery' }],
 };
 

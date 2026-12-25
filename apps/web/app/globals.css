@@ -16313,6 +16313,70 @@ button.login {
     display: none;
   }
 }
+/* A sign-up form (guest sign-up): it holds fields, so the sheet is up to 90% of a phone and all of it
+   scrolls, the button too; its text is never cut on a short screen. */
+.pu-sign .pu-scroll {
+  padding-block-end: 20px;
+}
+/* The room beside the close button, which stays in sight over what scrolls under it. */
+.pu-sign .pu-text h2 {
+  padding-inline-end: 28px;
+}
+.pu-sign .pu-x {
+  background: var(--sf-white);
+}
+.pu-sign .pu-body {
+  display: block;
+  order: 0;
+  overflow: visible;
+}
+.pu-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pu-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.pu-benefits .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-block-start: 3px;
+  color: var(--sf-teal);
+}
+.pu-sent {
+  overflow-wrap: anywhere;
+}
+.pu-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.pu-ways .btn {
+  flex: 1 1 100%;
+}
+.pu-ways .lnk {
+  min-height: 44px;
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-dialog.pu-sign {
+    max-height: 90dvh;
+  }
+  .pu-sign .pu-scroll {
+    padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Without the handle, on the code and Welcome steps. */
+  .pu-sign > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 28px;
+  }
+}
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most
    480px wide and 80% of the screen high, and as much smaller as its own shape needs. It is centred on
    a phone too (70% high, tall when it has a phone picture), never a sheet. */

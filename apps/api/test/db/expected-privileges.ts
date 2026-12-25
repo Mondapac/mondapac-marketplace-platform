@@ -2225,6 +2225,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'confirmed_at',
         'confirmed_by',
+        'gst_entered_at',
+        'gst_entered_by',
+        'gst_entered_minor',
+        'gst_entered_reason',
         'status',
         'undecided_count',
         'updated_at',
@@ -2428,6 +2432,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'notifications.review_requests': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['first_taken_at', 'second_taken_at'],
+    },
+    // Seller sign-up PR 3.4: one row per approved seller; only what was taken is updated; deleted by
+    // retention (a year after the approval).
+    'notifications.seller_first_days': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['first_live_event_id', 'first_live_taken_at', 'reminder_taken_at'],
     },
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
     // sent instant are updated; deleted by retention after 500 days.

@@ -1,4 +1,6 @@
+import type { Temporal } from '@mondapac/shared-kernel';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { hasNoEnd } from '../domain/popups';
 import type {
   PopupListPage,
   PopupRowView,
@@ -21,6 +23,9 @@ import type { PublishedPopupAnswer } from '../application/use-cases/view-publish
 
 const STATUSES = ['draft', 'pending', 'scheduled', 'live', 'ended', 'paused', 'archived'];
 
+const NO_END_DESCRIPTION =
+  'The popup has no end date (a sign-up form only); `endsAt` is then far ahead and no date to show.';
+
 export class PopupSummaryBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
@@ -32,6 +37,7 @@ export class PopupSummaryBody {
   status!: string;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ description: NO_END_DESCRIPTION }) noEnd!: boolean;
   @ApiProperty({ description: '1 to 100; the larger number is shown first.' }) priority!: number;
   @ApiProperty() hasDraft!: boolean;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
@@ -127,6 +133,8 @@ export class PopupRowBody extends PopupSummaryBody {
   where!: PopupWhereBody[] | null;
   @ApiProperty({ enum: ['all', 'desktop', 'mobile'], nullable: true, type: String })
   devices!: string | null;
+  @ApiProperty({ enum: ['card', 'picture', 'sign-up'], nullable: true, type: String })
+  layout!: string | null;
   @ApiProperty({ type: PopupOfferBody, nullable: true, description: 'Null: no offer.' })
   offer!: PopupOfferBody | null;
   @ApiProperty({
@@ -153,6 +161,7 @@ export class PopupCalendarOverlapBody {
   @ApiProperty({ type: Object, description: '{ id, internalName }' }) second!: object;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ description: 'Neither has an end date.' }) noEnd!: boolean;
   @ApiProperty({ type: [PopupWhereBody], description: 'The pages both are aimed at.' })
   pages!: PopupWhereBody[];
 }
@@ -189,25 +198,27 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ layout: "card" | "picture", eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image.',
+      '{ layout: "card" | "picture" | "sign-up", eyebrow, headline, body, benefits: string[], ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image; a sign-up form (modal only) has a headline, maybe a body, up to 3 benefits and nothing else but dismissLabel.',
   })
   content!: object | null;
   @ApiProperty({
     type: Object,
     nullable: true,
     description:
-      '{ audience, devices, areas: service area code[], pages: [{ scope, scopeId, includeSubcategories }] }',
+      '{ audience, devices, areas: service area code[], pages: [{ scope, scopeId, includeSubcategories }], holdoutPercent }. A sign-up form has the audience guests and a holdoutPercent (0 to 50: the guests that do not see it, to compare with); every other popup has everyone and null.',
   })
   targeting!: object | null;
   @ApiProperty({
     type: Object,
     nullable: true,
-    description: '{ trigger, delaySeconds, restDays | null, maxViews }',
+    description:
+      '{ trigger, delaySeconds, pageNumber | null, restDays | null, maxViews }. A sign-up form has the trigger page-number with a pageNumber (2 to 10): it opens from that page of the visit on, delaySeconds after the page is ready.',
   })
   timing!: object | null;
   @ApiProperty() priority!: number;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ description: NO_END_DESCRIPTION }) noEnd!: boolean;
   @ApiProperty({
     description: 'Approval sets the end from the offer; `endsAt` of a draft is the expected end.',
   })
@@ -261,7 +272,7 @@ export class PopupDetailBody extends PopupSummaryBody {
   @ApiProperty({
     type: [Object],
     description:
-      'Newest first: { id, versionNo, endsAt, createdAt, createdBy: { displayName }, approvedAt }',
+      'Newest first: { id, versionNo, endsAt, noEnd, createdAt, createdBy: { displayName }, approvedAt }',
   })
   versions!: object[];
 }
@@ -273,15 +284,22 @@ export class PopupRequest {
   @ApiProperty({
     type: Object,
     description:
-      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none).',
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none), and one of a sign-up form its benefits, holdoutPercent, pageNumber and delaySeconds. A popup never turns into a sign-up form or out of one (`fixed`).',
   })
   content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
   @ApiPropertyOptional({ type: Object }) timing?: object;
   @ApiPropertyOptional({ description: '1 to 100, default 50.' }) priority?: number;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
-  @ApiProperty({ format: 'date-time', description: 'Required; at most 90 days after startsAt.' })
-  endsAt!: string;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'At most 90 days after startsAt. Required, but for a sign-up form with noEnd.',
+  })
+  endsAt?: string;
+  @ApiPropertyOptional({
+    description: 'No end date, instead of endsAt; a sign-up form only. Default false.',
+  })
+  noEnd?: boolean;
   @ApiPropertyOptional({
     description:
       "End with the linked offer: approval sets the end to the offer's, at most 90 days after " +
@@ -306,6 +324,7 @@ export class PopupOverlapBody {
   @ApiProperty({ format: 'date-time', description: 'From when both are shown, never before now.' })
   startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ description: 'Neither has an end date.' }) noEnd!: boolean;
   @ApiProperty({
     nullable: true,
     type: Number,
@@ -342,6 +361,12 @@ export class PopupApproveRequest {
   versionNo!: number;
 }
 
+/** An end as the routes write it. */
+const endOf = (endsAt: Temporal.Instant): { endsAt: string; noEnd: boolean } => ({
+  endsAt: endsAt.toString(),
+  noEnd: hasNoEnd(endsAt),
+});
+
 const iso = (value: { toString(): string } | null): string | null =>
   value === null ? null : value.toString();
 
@@ -356,7 +381,7 @@ export function popupVersionBody(version: PopupVersionView): PopupVersionBody {
     timing: version.timing,
     priority: version.priority,
     startsAt: version.startsAt.toString(),
-    endsAt: version.endsAt.toString(),
+    ...endOf(version.endsAt),
     endsWithOffer: version.endsWithOffer,
     createdAt: version.createdAt.toString(),
     approvedAt: iso(version.approvedAt),
@@ -370,7 +395,7 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
     internalName: view.internalName,
     status: view.status,
     startsAt: view.startsAt.toString(),
-    endsAt: view.endsAt.toString(),
+    ...endOf(view.endsAt),
     priority: view.priority,
     hasDraft: view.hasDraft,
     updatedAt: view.updatedAt.toString(),
@@ -388,6 +413,7 @@ export function popupRowBody(view: PopupRowView): PopupRowBody {
     ...popupSummaryBody(view),
     where: view.where === null ? null : view.where.map(whereBody),
     devices: view.devices,
+    layout: view.layout,
     offer: view.offer === null ? null : popupOfferBody(view.offer),
     views: view.views === null ? null : { shown: view.views.shown, used: view.views.used },
   };
@@ -400,7 +426,7 @@ export function popupCalendarBody(calendar: PopupCalendar): PopupCalendarBody {
       first: overlap.first,
       second: overlap.second,
       startsAt: overlap.startsAt.toString(),
-      endsAt: overlap.endsAt.toString(),
+      ...endOf(overlap.endsAt),
       pages: overlap.pages.map(whereBody),
     })),
     moreOverlaps: calendar.moreOverlaps,
@@ -441,7 +467,7 @@ export function popupOverlapsBody(view: PopupOverlaps): PopupOverlapsBody {
       ...item,
       pages: item.pages.map((page) => ({ ...page })),
       startsAt: item.startsAt.toString(),
-      endsAt: item.endsAt.toString(),
+      ...endOf(item.endsAt),
     })),
     complete: view.complete,
   };
@@ -462,7 +488,7 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     versions: view.versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,
-      endsAt: v.endsAt.toString(),
+      ...endOf(v.endsAt),
       createdAt: v.createdAt.toString(),
       createdBy: { displayName: v.createdBy.displayName },
       approvedAt: iso(v.approvedAt),
@@ -514,6 +540,16 @@ export class PublishedPopupPictureBody {
   description!: string;
 }
 
+export class PublishedSignUpBody {
+  @ApiProperty({ type: [String], description: 'Up to 3 lines.' }) benefits!: readonly string[];
+  @ApiProperty({ description: 'From which page of the visit on it may open, 2 to 10.' })
+  pageNumber!: number;
+  @ApiProperty({
+    description: 'The per cent of guests whose browser does not show it, 0 to 50, to compare with.',
+  })
+  holdoutPercent!: number;
+}
+
 export class PublishedPopupBody {
   @ApiProperty({
     format: 'uuid',
@@ -523,20 +559,26 @@ export class PublishedPopupBody {
   @ApiProperty() versionNo!: number;
   @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
   @ApiProperty({
-    enum: ['card', 'picture'],
-    description: 'picture: one picture is the whole popup, and its link when `href` is set.',
+    enum: ['card', 'picture', 'sign-up'],
+    description:
+      'picture: one picture is the whole popup, and its link when `href` is set. sign-up: the ' +
+      "site's own form that makes an account, for guests only (see `signUp`).",
   })
   layout!: string;
   @ApiProperty({ nullable: true, type: String }) eyebrow!: string | null;
   @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
   headline!: string | null;
   @ApiProperty({ nullable: true, type: String }) body!: string | null;
-  @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Null for a picture or a sign-up form.',
+  })
   ctaLabel!: string | null;
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'A site path, never a URL; null: a picture that is no link.',
+    description: 'A site path, never a URL; null: a sign-up form, or a picture that is no link.',
   })
   href!: string | null;
   @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
@@ -549,8 +591,13 @@ export class PublishedPopupBody {
   image!: PublishedPopupImageBody | null;
   @ApiProperty({ nullable: true, type: PublishedPopupPictureBody })
   picture!: PublishedPopupPictureBody | null;
-  @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;
-  @ApiProperty({ description: 'Seconds after the page is ready; 0 unless the trigger is delay.' })
+  @ApiPropertyOptional({ type: PublishedSignUpBody, description: 'Only of a sign-up form.' })
+  signUp?: PublishedSignUpBody;
+  @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent', 'page-number'] })
+  trigger!: string;
+  @ApiProperty({
+    description: 'Seconds after the page is ready; 0 unless the trigger is delay or page-number.',
+  })
   delaySeconds!: number;
   @ApiProperty({
     nullable: true,
@@ -587,14 +634,15 @@ export class PublishedPopupAnswerBody {
   @ApiProperty({
     type: [PublishedPopupBody],
     description:
-      'Up to 3 popups, best first. The browser shows the first one its own memory allows ' +
+      'Up to 3 popups, best first, and in its own place among them at most one sign-up form more. The browser shows the first one its own memory allows ' +
       '(not closed, used or shown too often, and not inside the rest after any close).',
   })
   popups!: PublishedPopupBody[];
   @ApiProperty({
     type: PublishedPopupBody,
     nullable: true,
-    description: 'The first of `popups`, or null; kept for a buyer site that predates the list.',
+    description:
+      'The first of `popups` that is no sign-up form, or null; kept for a buyer site that predates the list.',
   })
   popup!: PublishedPopupBody | null;
   @ApiProperty({

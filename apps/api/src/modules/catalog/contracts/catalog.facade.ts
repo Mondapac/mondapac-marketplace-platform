@@ -729,6 +729,18 @@ export interface CatalogFacade {
   >;
 
   /**
+   * Which of the requested sellers have a product of their own or an Offer, a draft included, at
+   * most 200, refused whole above. Rule `system`: for the reminder to a newly approved seller
+   * (seller sign-up PR 3.4). Ids only. In-process only.
+   */
+  sellersWithProducts(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<ReadonlySet<Id<'Seller'>>, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>
+  >;
+
+  /**
    * For a blog post that links to products: per requested product that is published, whether it is
    * on sale now and whether `sellerId` (when given) sells it, at most 200, refused whole above. Rule
    * `anonymous`; ids and two flags only. An unknown product, another Market's and a product that

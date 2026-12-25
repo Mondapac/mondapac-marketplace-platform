@@ -175,6 +175,13 @@ import {
 } from './application/use-cases/send-review-requests.use-case';
 import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
 import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
+import { SELLER_FIRST_DAYS_REPOSITORY } from './application/ports/seller-first-days.repository';
+import type { SellerFirstDaysDependencies } from './application/seller-first-days-flow';
+import { RecordApprovedSeller } from './application/use-cases/record-approved-seller.use-case';
+import { SendFirstProductLiveMail } from './application/use-cases/send-first-product-live-mail.use-case';
+import { SendNoProductReminders } from './application/use-cases/send-no-product-reminders.use-case';
+import { sellerFirstDaysJob } from './presentation/jobs/seller-first-days.job';
+import { sellerFirstDaysSubscriptions } from './presentation/subscribers/seller-first-days.subscriptions';
 import { AdminPushDeliveryController } from './presentation/admin-push-delivery.controller';
 import { NotificationsCampaignPushSender } from './presentation/campaign-push-sender';
 import { CustomerPushController } from './presentation/customer-push.controller';
@@ -441,6 +448,34 @@ const recordReviewRequestProvider: FactoryProvider<RecordReviewRequest> = {
     ),
 };
 
+const SELLER_FIRST_DAYS_PORTS: readonly [keyof SellerFirstDaysDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['firstDays', SELLER_FIRST_DAYS_REPOSITORY],
+  ['catalog', CATALOG_FACADE],
+  ['sellers', SELLERS_FACADE],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** The mails of a seller's first days (seller sign-up PR 3.4) share one dependency object. */
+function sellerFirstDaysProvider<U>(
+  type: new (gate: UseCaseGate, deps: SellerFirstDaysDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SELLER_FIRST_DAYS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SELLER_FIRST_DAYS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SellerFirstDaysDependencies,
+      ),
+  };
+}
+
 const IN_APP_NOTICE_PORTS: readonly [keyof InAppNoticeDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['notices', IN_APP_NOTICE_REPOSITORY],
@@ -629,6 +664,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * Marketing PR 6.2: the mail to buyers with points before a change of the points program takes something
  * away (`notifications.points-change-notices`).
  * Marketing plan PR 5.5: the devices a customer turned marketing notifications on for.
+ * Seller sign-up PR 3.4: the two mails of a seller's first days after the approval.
  */
 @Module({
   imports: [
@@ -761,6 +797,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     reviewRequestProvider,
     reviewHelpfulProvider,
     recordReviewRequestProvider,
+    sellerFirstDaysProvider(RecordApprovedSeller),
+    sellerFirstDaysProvider(SendFirstProductLiveMail),
+    sellerFirstDaysProvider(SendNoProductReminders),
     offerQueueBacklogProvider,
     seoIndexingMailProvider,
     ...[
@@ -887,6 +926,13 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       [RecordReviewRequest],
       (record: RecordReviewRequest) => reviewRequestSubscriptions(record),
     ),
+    // Seller sign-up PR 3.4: an approval is kept, and the first product on sale is told once.
+    registerSubscriptionsFrom(
+      'notifications',
+      [RecordApprovedSeller, SendFirstProductLiveMail],
+      (record: RecordApprovedSeller, live: SendFirstProductLiveMail) =>
+        sellerFirstDaysSubscriptions(record, live),
+    ),
     registerJobsFrom(
       'notifications',
       [
@@ -899,6 +945,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         RaisePushDeliveryAlert,
         PurgeMarketingMailSlots,
         SendAutomaticMails,
+        SendNoProductReminders,
         SendPointsChangeNotices,
       ],
       (
@@ -911,6 +958,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         pushDeliveryAlert: RaisePushDeliveryAlert,
         purgeMarketingSlots: PurgeMarketingMailSlots,
         automaticMails: SendAutomaticMails,
+        noProduct: SendNoProductReminders,
         pointsChanges: SendPointsChangeNotices,
       ) => [
         purgeExpiredNoticesJob(purge),
@@ -922,6 +970,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         raisePushDeliveryAlertJob(pushDeliveryAlert),
         purgeMarketingMailSlotsJob(purgeMarketingSlots),
         sendAutomaticMailsJob(automaticMails),
+        sellerFirstDaysJob(noProduct),
         sendPointsChangeNoticesJob(pointsChanges),
       ],
     ),

@@ -14,6 +14,8 @@ export type TemplateId =
   | 'order-ready'
   | 'seller-new-order'
   | 'seller-order-disputed'
+  | 'seller-first-product-live'
+  | 'seller-no-product-yet'
   | 'order-shipped'
   | 'item-unavailable-refund'
   | 'order-ready-pickup'
@@ -55,6 +57,8 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'order-shipped': 'order',
   'seller-new-order': 'account',
   'seller-order-disputed': 'account',
+  'seller-first-product-live': 'account',
+  'seller-no-product-yet': 'account',
   'item-unavailable-refund': 'refund',
   'order-refunded': 'refund',
   'part-rejected': 'refund',
@@ -260,6 +264,46 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'A payment on order {reference} was disputed. Your share of this order is on hold until the dispute is closed.',
         '',
         'Open your seller panel to see the order.',
+        '',
+      ),
+    },
+  },
+  // Seller sign-up PR 3.4: once per seller, when the first Offer after the approval goes on sale.
+  'seller-first-product-live': {
+    en: {
+      subject: 'Your first product is live on Mondapac',
+      body: lines(
+        'Your first product is live',
+        '',
+        'Customers can now find it on Mondapac.{product}',
+        '',
+        "Keep your stock up to date, because customers can only order what you have in stock. We'll email you when you get an order.",
+        '',
+        'Open your seller panel (you will be asked to sign in):',
+        '{panelUrl}',
+        '',
+        'This email is about your seller account. A customer account with the same email is separate.',
+        '',
+      ),
+    },
+  },
+  // Seller sign-up PR 3.4: one reminder, a week after the approval, to a seller without a product.
+  'seller-no-product-yet': {
+    en: {
+      subject: 'Add your first product on Mondapac',
+      body: lines(
+        'Add your first product',
+        '',
+        "Your store is approved, but it has no products yet. Customers can't buy from you until your first product is live.",
+        '',
+        "Add a product in your seller panel and submit it for review. After we approve it, you'll see a notification in your panel, not an email. Come back then and submit its offer, so it can go on sale.",
+        '',
+        'This is the only reminder we send about this.',
+        '',
+        'Open your seller panel (you will be asked to sign in):',
+        '{panelUrl}',
+        '',
+        'This email is about your seller account. A customer account with the same email is separate.',
         '',
       ),
     },

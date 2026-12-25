@@ -30,6 +30,7 @@ const placementChanged = (form: PopupFormState, baseline: PopupFormState): boole
       pages: form.pages,
       startsAt: form.startsAt,
       endsAt: form.endsAt,
+      noEnd: form.noEnd,
     },
     baseline,
   );
@@ -114,7 +115,9 @@ export function PopupOrderSection({
   const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: zone });
   // The end is the first moment it is not shown: midnight belongs to the day before.
   const spanOf = (item: PopupOverlapItem) =>
-    dates.formatRange(new Date(item.startsAt), new Date(Date.parse(item.endsAt) - 1));
+    item.noEnd === true
+      ? t('order-no-end', { from: dates.format(new Date(item.startsAt)) })
+      : dates.formatRange(new Date(item.startsAt), new Date(Date.parse(item.endsAt) - 1));
   const pageOf = (page: PopupOverlapItem['pages'][number]) =>
     page.name === null
       ? t(`order-page.${page.scope}`)

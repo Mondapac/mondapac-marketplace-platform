@@ -28,6 +28,7 @@ import {
   COURIER_CHARGE_KINDS,
   type CourierInvoice,
   type CourierInvoiceLine,
+  type InvoiceLineGst,
 } from '../domain/courier-invoice';
 import {
   COURIER_INVOICE_FILE_LIMITS,
@@ -267,6 +268,8 @@ export interface CourierInvoiceDetail {
   readonly decidedCount: number;
   /** The disputed lines nobody settled yet, before and after Confirm. */
   readonly disputedCount: number;
+  /** The GST its lines state; an unknown one is counted, never taken as zero. */
+  readonly lineGst: InvoiceLineGst;
   /**
    * Live deliveries of this fleet booked in the invoice's days that no invoice bills; null when the
    * days are not known or the invoice is voided.
@@ -292,6 +295,7 @@ export function viewCourierInvoice(
         counts: lineViewCounts(tallies),
         decidedCount: decidedProblems(tallies),
         disputedCount: openDisputes(tallies),
+        lineGst: await deps.invoiceLists.lineGst(market, invoice.id),
         notOnInvoiceCount: await unbilled(deps, market, invoice),
       });
     },

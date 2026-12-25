@@ -41,8 +41,11 @@ export type PopupFormat = (typeof POPUP_FORMATS)[number];
 export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
 export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
 
-/** How a popup window is made: words and a button beside a picture, or one designed picture. */
-export type PopupLayout = 'card' | 'picture';
+/**
+ * How a popup window is made: words and a button beside a picture, one designed picture, or the
+ * site's own form that makes an account, for guests only (guest sign-up PR 1.1).
+ */
+export type PopupLayout = 'card' | 'picture' | 'sign-up';
 
 /** The status an admin sees (the API derives scheduled, live and ended from the window). */
 export const POPUP_STATUSES = [
@@ -62,8 +65,9 @@ export const isKnownFormat = (value: string): value is PopupFormat =>
 
 export const DEVICES = ['all', 'desktop', 'mobile'] as const;
 export type PopupDevices = (typeof DEVICES)[number];
+/** What an admin chooses from; `page-number` is what a sign-up form has, and nothing else. */
 export const TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent'] as const;
-export type PopupTrigger = (typeof TRIGGERS)[number];
+export type PopupTrigger = (typeof TRIGGERS)[number] | 'page-number';
 export const PAGE_SCOPES = ['all', 'home', 'category', 'product', 'seller', 'landing'] as const;
 export type PopupPageScope = (typeof PAGE_SCOPES)[number];
 /** The scopes that name one record by its id. */
@@ -110,6 +114,12 @@ export const EYEBROW_MAX = 40;
 export const NAME_MAX = 80;
 export const ALT_MAX = 160;
 export const DESCRIPTION_MAX = 250;
+/** Of a sign-up form: its lines, the page it may open from, and the guests that never see it. */
+export const MAX_BENEFITS = 3;
+export const BENEFIT_MAX = 60;
+export const PAGE_NUMBER_MIN = 2;
+export const PAGE_NUMBER_MAX = 10;
+export const HOLDOUT_MAX = 50;
 export const MAX_PAGES = 10;
 export const MAX_AREAS = 20;
 export const MAX_WINDOW_DAYS = 90;
@@ -146,6 +156,8 @@ export interface PopupContent {
   readonly eyebrow: string | null;
   readonly headline: string | null;
   readonly body: string | null;
+  /** Of a sign-up form: what an account is good for, at most {@link MAX_BENEFITS} lines. */
+  readonly benefits?: readonly string[];
   readonly ctaLabel: string | null;
   readonly ctaPath: string | null;
   readonly dismissLabel: string | null;
@@ -222,7 +234,9 @@ export interface PopupPage {
 }
 
 export interface PopupTargeting {
-  readonly audience: 'everyone';
+  readonly audience: 'everyone' | 'guests';
+  /** Of a sign-up form: the per cent of guests that never sees it, to compare with. */
+  readonly holdoutPercent?: number | null;
   readonly devices: PopupDevices;
   readonly areas: readonly string[];
   readonly pages: readonly PopupPage[];
@@ -231,6 +245,8 @@ export interface PopupTargeting {
 export interface PopupTiming {
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
+  /** Of `page-number`: the page of the visit it opens from. */
+  readonly pageNumber?: number | null;
   readonly restDays: number | null;
   readonly maxViews: number;
 }
@@ -243,6 +259,8 @@ export interface PopupSummary {
   readonly status: PopupStatus;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** True: no end date (a sign-up form only), and `endsAt` is no date to show. */
+  readonly noEnd?: boolean;
   readonly priority: number;
   readonly hasDraft: boolean;
   readonly updatedAt: string;
@@ -260,6 +278,8 @@ export interface PopupWhere extends PopupPage {
 
 /** A row of `GET storefront/admin/popups` (popup upgrade PR 3.6). */
 export interface PopupRow extends PopupSummary {
+  /** Null: the stored content can no longer be read. */
+  readonly layout?: PopupLayout | null;
   readonly where: readonly PopupWhere[] | null;
   readonly devices: PopupDevices | null;
   /** The offer as it stands now; null: none. */
@@ -274,6 +294,8 @@ export interface PopupOverlap {
   readonly second: { readonly id: string; readonly internalName: string };
   readonly startsAt: string;
   readonly endsAt: string;
+  /** Neither has an end date. */
+  readonly noEnd?: boolean;
   readonly pages: readonly PopupWhere[];
 }
 
@@ -297,6 +319,8 @@ export interface PopupVersion {
   readonly priority: number;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** True: no end date (a sign-up form only), and `endsAt` is no date to show. */
+  readonly noEnd?: boolean;
   /** Approval sets the end from the offer; `endsAt` of a draft is the expected end. */
   readonly endsWithOffer: boolean;
   readonly createdAt: string;
@@ -347,6 +371,8 @@ export interface PopupOverlapItem {
   readonly pages: readonly (PopupPage & { readonly name: string | null })[];
   readonly startsAt: string;
   readonly endsAt: string;
+  /** True: no end date (a sign-up form only), and `endsAt` is no date to show. */
+  readonly noEnd?: boolean;
   /** The priority that puts the asked popup just before or after this one; null: none is left. */
   readonly before: number | null;
   readonly after: number | null;

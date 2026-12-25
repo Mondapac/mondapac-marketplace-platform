@@ -12,6 +12,7 @@ const at = (pages: PopupPage[], extra: Partial<PopupTargeting> = {}): PopupTarge
   devices: 'all',
   areas: [],
   pages,
+  holdoutPercent: null,
   ...extra,
 });
 const parents = new Map<string, string | null>([
