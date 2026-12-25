@@ -43,6 +43,11 @@ import {
   FOOD_DATA_VIEW_PERMISSION,
 } from '../food-data-settings/types.ts';
 import {
+  BUYER_SIGN_IN_HREF,
+  SIGN_IN_METHODS_MANAGE_PERMISSION,
+  SIGN_IN_METHODS_VIEW_PERMISSION,
+} from '../buyer-sign-in/types.ts';
+import {
   EMERGENCY_STOP_HREF,
   EMERGENCY_STOP_PERMISSION,
 } from '../offer-review-emergency-stop/types.ts';
@@ -341,6 +346,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
     ],
   },
   {
+    id: 'buyers',
+    labelKey: 'settings.hub.group.buyers',
+    icon: 'user',
+    links: [
+      {
+        id: 'buyer-sign-in',
+        labelKey: 'settings.hub.link.buyer-sign-in',
+        descriptionKey: 'settings.hub.about.buyer-sign-in',
+        keywordsKey: 'settings.hub.words.buyer-sign-in',
+        href: BUYER_SIGN_IN_HREF,
+        view: [SIGN_IN_METHODS_VIEW_PERMISSION],
+        manage: [SIGN_IN_METHODS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
     id: 'money',
     labelKey: 'settings.hub.group.money',
     icon: 'wallet',
@@ -567,6 +588,18 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'food-data',
     labelKey: 'palette.setting.food-buyer-display',
     keywordsKey: 'palette.setting.food-buyer-display-words',
+  },
+  {
+    id: 'buyer-sign-in-google',
+    pageId: 'buyer-sign-in',
+    labelKey: 'palette.setting.buyer-sign-in-google',
+    keywordsKey: 'palette.setting.buyer-sign-in-google-words',
+  },
+  {
+    id: 'buyer-sign-in-facebook',
+    pageId: 'buyer-sign-in',
+    labelKey: 'palette.setting.buyer-sign-in-facebook',
+    keywordsKey: 'palette.setting.buyer-sign-in-facebook-words',
   },
   {
     id: 'support-email',

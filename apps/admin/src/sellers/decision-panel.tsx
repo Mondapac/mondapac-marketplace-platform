@@ -37,6 +37,16 @@ const REASON_MAX = 2000;
 /** A call of this panel: the manual register check, approve or reject. */
 type Action = 'check' | 'approve' | 'reject';
 
+/** Why Approve is blocked: only a register answer clears a "not found", never a manual check. */
+function blockedKey(register: ReviewRegister): string {
+  if (register.state === 'negative') return 'sellers.decision.blocked-negative';
+  // A recorded manual check is what the API judges, also beside an active register answer.
+  if (register.manualCheck !== null) return 'sellers.decision.blocked-manual';
+  return register.lookup === 'none'
+    ? 'sellers.decision.blocked-no-lookup'
+    : 'sellers.decision.blocked';
+}
+
 type Step = 'idle' | 'confirm-approve' | 'reject';
 type Notice = 'approved' | 'rejected' | 'settling' | 'checked';
 
@@ -242,7 +252,7 @@ export function DecisionPanel({
       {canDecide ? (
         <div className="flex flex-col gap-3">
           {register.blocksApproval ? (
-            <Banner tone="attention">{t('sellers.decision.blocked')}</Banner>
+            <Banner tone="attention">{t(blockedKey(register))}</Banner>
           ) : null}
           {step === 'confirm-approve' ? (
             <div className="flex flex-col gap-3">

@@ -98,6 +98,10 @@ import { ViewFoodDataSettings } from './application/use-cases/view-food-data-set
 import { ChangeFoodDataSettings } from './application/use-cases/change-food-data-settings.use-case';
 import { ReadFoodDataSettings } from './application/use-cases/read-food-data-settings.use-case';
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
+import { ViewSignInMethods } from './application/use-cases/view-sign-in-methods.use-case';
+import { ChangeSignInMethods } from './application/use-cases/change-sign-in-methods.use-case';
+import { ReadSignInMethods } from './application/use-cases/read-sign-in-methods.use-case';
+import { FacadeSignInReadiness } from './infrastructure/facade-sign-in-readiness';
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
 import { ReadOrderAlerts } from './application/use-cases/read-order-alerts.use-case';
@@ -253,6 +257,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeFoodDataSettings,
       ReadFoodDataSettings,
       ReadFoodDataSettingsSystem,
+      ChangeSignInMethods,
+      ReadSignInMethods,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
       ChangeReviewsEmergencyStop,
@@ -576,6 +582,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (identity: IdentityFacade): AdminNames => new FacadeAdminNames(identity),
     },
     {
+      provide: ViewSignInMethods,
+      inject: [USE_CASE_GATE, IDENTITY_FACADE, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, identity: IdentityFacade, ...values: unknown[]) =>
+        new ViewSignInMethods(gate, {
+          settings: dependenciesOf(values),
+          readiness: new FacadeSignInReadiness(identity),
+        }),
+    },
+    {
       provide: ViewOfferReviewEmergencyStop,
       inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
       useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
@@ -633,6 +648,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOrderAlerts,
         ReadOrderAlertsSystem,
         ReadStoreHoursLimits,
+        ReadSignInMethods,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -652,6 +668,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         orderAlerts: ReadOrderAlerts,
         orderAlertsSystem: ReadOrderAlertsSystem,
         storeHoursLimits: ReadStoreHoursLimits,
+        signInMethods: ReadSignInMethods,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -671,6 +688,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           orderAlerts,
           orderAlertsSystem,
           storeHoursLimits,
+          signInMethods,
         ),
     },
   ],

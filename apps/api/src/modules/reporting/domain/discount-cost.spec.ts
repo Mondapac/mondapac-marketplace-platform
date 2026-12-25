@@ -4,14 +4,18 @@ import {
   sharesBp,
   type DiscountCost,
   type DiscountTotals,
+  type RewardTotals,
 } from './discount-cost';
 
-/** With a GMV of 100,000 unless the test is about it. */
+const NO_REWARDS: RewardTotals = { allowed: false, orders: 0, uses: 0, amount: 0n };
+
+/** With a GMV of 100,000 and no commission rewards unless the test is about them. */
 const discountCostOf = (
   current: DiscountTotals,
   previous: DiscountTotals,
   gmv = 100_000n,
-): DiscountCost => costOf(current, previous, gmv);
+  rewards = { current: NO_REWARDS, previous: NO_REWARDS },
+): DiscountCost => costOf(current, previous, rewards, gmv);
 
 const totals = (
   orders: number,
@@ -65,6 +69,117 @@ const totals = (
 };
 
 describe('discountCostOf', () => {
+  describe('with the commission rewards of shop referrals', () => {
+    const rewards = (
+      uses: number,
+      amount: bigint,
+      allowed = true,
+      orders = uses,
+    ): RewardTotals => ({
+      allowed,
+      orders,
+      uses,
+      amount,
+    });
+    const cost = (current: RewardTotals, previous = NO_REWARDS, orders = 10) => {
+      const out = discountCostOf(
+        totals(orders, { promotion: [1_000n, 2_000n] }),
+        totals(10, { promotion: [0n, 4_000n] }),
+        100_000n,
+        { current, previous },
+      );
+      if (out.status !== 'available') throw new Error('expected an answer');
+      return out;
+    };
+    const row = (out: ReturnType<typeof cost>) =>
+      out.byKind.find((one) => one.kind === 'seller-referral');
+
+    it('adds them to the total and to what Mondapac funds, on a row of their own', () => {
+      const out = cost(rewards(6, 1_000n), rewards(9, 1_000n));
+      expect(out).toMatchObject({
+        orders: 10,
+        amount: 4_000n,
+        platformShare: 2_000n,
+        sellerShare: 2_000n,
+        platformShareBp: 5000,
+        gmvShareBp: 400,
+        previousAmount: 5_000n,
+      });
+      expect(out.byKind.at(-1)).toEqual({
+        kind: 'seller-referral',
+        uses: 6,
+        amount: 1_000n,
+        platformShare: 1_000n,
+        shareBp: 2500,
+      });
+      expect(out.byKind.reduce((sum, one) => sum + (one.shareBp ?? 0), 0)).toBe(10_000);
+    });
+
+    it('has no such row where the Market gives none, but keeps past cost in sight', () => {
+      expect(row(cost(NO_REWARDS))).toBeUndefined();
+      expect(row(cost(rewards(0, 0n)))).toMatchObject({ uses: 0, amount: 0n });
+      expect(row(cost(rewards(7, 700n, false)))).toMatchObject({ uses: 7, amount: 700n });
+    });
+
+    it('holds one to four uses back', () => {
+      expect(row(cost(rewards(4, 900n)))).toEqual({
+        kind: 'seller-referral',
+        uses: null,
+        amount: null,
+        platformShare: null,
+        shareBp: null,
+      });
+    });
+
+    it('answers for rewards alone, never when they would tell one to four discounted orders', () => {
+      const alone = (current: RewardTotals, orders = 0) =>
+        discountCostOf(
+          totals(orders, orders === 0 ? {} : { firstOrder: 2_000n }),
+          totals(0, {}),
+          100_000n,
+          { current, previous: NO_REWARDS },
+        );
+      expect(alone(rewards(5, 900n))).toMatchObject({
+        status: 'available',
+        orders: 0,
+        amount: 900n,
+        sellerShare: 0n,
+      });
+      expect(alone(rewards(4, 900n))).toEqual({
+        status: 'not-enough-data',
+        orders: 4,
+        minimum: 5,
+      });
+      expect(alone(rewards(50, 900n), 2)).toEqual({
+        status: 'not-enough-data',
+        orders: 2,
+        minimum: 5,
+      });
+    });
+
+    it('never tells the amount of one to four orders of the period before', () => {
+      const against = (previous: DiscountTotals, before = NO_REWARDS) => {
+        const out = discountCostOf(totals(0, {}), previous, 100_000n, {
+          current: rewards(6, 90_000n),
+          previous: before,
+        });
+        if (out.status !== 'available') throw new Error('expected an answer');
+        return [out.previousAmount, out.change.state];
+      };
+      const few = totals(4, { firstOrder: 20_000n });
+      expect(against(few)).toEqual([null, 'na']);
+      expect(against(few, rewards(9, 20_000n))).toEqual([null, 'na']);
+      expect(against(totals(0, {}), rewards(4, 20_000n))).toEqual([null, 'na']);
+      expect(against(totals(0, {}), rewards(5, 20_000n))).toEqual([20_000n, 'ok']);
+      expect(against(totals(5, { firstOrder: 20_000n }))).toEqual([20_000n, 'ok']);
+    });
+
+    it('refuses sums that cannot be', () => {
+      expect(() => cost(rewards(6, -1n))).toThrow(RangeError);
+      expect(() => cost(rewards(6, 1n, true, 7))).toThrow(RangeError);
+    });
+  });
+
   it('holds the amounts back below five discounted orders', () => {
     expect(discountCostOf(totals(4, { firstOrder: 2_000n }), totals(0, {}))).toEqual({
       status: 'not-enough-data',

@@ -3,6 +3,8 @@
 **Status:** Accepted — 2026-10-03, with the identity G2 approval (CTO), after review
 by Mohammad (software-architect) and Hassan (security-tester). No owner decision is changed:
 AC 5 of the identity brief changes only through the mini-review named in decision 5.
+**Amended by:** ADR-0071 (decision 4: a review in `sellers` can also end as "changes requested",
+without a decision of `identity`)
 **Relates to:** ADR-0004 decision 5, ADR-0006 decisions 3 and 4, ADR-0008 decision 5,
 ADR-0010, ADR-0013 decision 4, ADR-0018 decisions 3, 4 and 9 (this ADR records the split
 that decision 9 left to G2; no text of ADR-0018 changes), ADR-0019 (R2), ADR-0023,

@@ -104,6 +104,7 @@ describe.each(TEST_MARKETS)('the coupons of Analytics > Marketing in market %s',
         },
       } as unknown as MarketingReader,
       sources: {
+        rewardsOf: () => Promise.reject(new Error('not asked')),
         codeKinds: () =>
           Promise.resolve(
             ok(new Map([['public', 'public'] as const, ['coupons', 'generated'] as const])),

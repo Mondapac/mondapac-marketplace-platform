@@ -35,6 +35,7 @@ import {
   STOREFRONT_SHOWCASE_READ,
   STOREFRONT_PAGE_LAYOUT_MANAGE,
 } from '../contracts/permissions';
+import type { LegalPageVersion } from '../../legal';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
 import { live } from './public-flow';
@@ -76,6 +77,7 @@ import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
 import { ViewStorefrontPage } from './use-cases/view-page.use-case';
+import { ViewLegalPageVersion } from './use-cases/view-legal-page-version.use-case';
 import { ViewPublishedLandingPage } from './use-cases/view-published-landing-page.use-case';
 import { ViewPublishedStorefrontPage } from './use-cases/view-published-page.use-case';
 import { ViewServedPlacements } from './use-cases/view-served-placements.use-case';
@@ -323,7 +325,8 @@ class MemoryPages implements PageRepository {
     if (row.state === 'draft') {
       this.versionRows.set(versionId, {
         ...row,
-        placements: structuredClone(placements),
+        // As a jsonb column gives it back: plain JSON.
+        placements: JSON.parse(JSON.stringify(placements)) as Record<string, unknown>,
         ...(layout === undefined
           ? {}
           : { layout: structuredClone(layout.layout), layoutRevision: layout.revision }),
@@ -1081,6 +1084,74 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
     const done = await value<PageDetailView>(publish(adminTwo, 'seller-terms'));
     expect(done.published?.versionNo).toBe(1);
     expect((await published('seller-terms')).page.versionNo).toBe(1);
+  });
+
+  it('tells legal which version of a legal page people read, with a hash of its content', async () => {
+    const versionOf = (key: string) =>
+      value<LegalPageVersion | null>(run(ViewLegalPageVersion, editor, { key }));
+    const text = (words: string) => ({
+      module: 'text-block',
+      config: { blocks: [{ type: 'paragraph', spans: [{ text: words }] }] },
+    });
+    await value(
+      run(AddStorefrontModule, editor, {
+        page: 'seller-terms',
+        slot: 'body',
+        body: text('Sold by Example Pty Ltd.'),
+      }),
+    );
+    // A draft is not a version anybody can accept.
+    expect(await versionOf('seller-terms')).toBeNull();
+    await value(publish(adminTwo, 'seller-terms'));
+    const first = await versionOf('seller-terms');
+    const row = [...pages.versionRows.values()].find((v) => v.state === 'published')!;
+    expect(first).toEqual({
+      versionId: row.id,
+      versionNo: 1,
+      publishedAt: row.publishedAt,
+      textHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) as string,
+    });
+    expect(await versionOf('seller-terms')).toEqual(first);
+
+    // The next draft changes nothing until it is published; then the version and the hash move.
+    await value(
+      run(AddStorefrontModule, editor, {
+        page: 'seller-terms',
+        slot: 'body',
+        body: text('A new sentence.'),
+      }),
+    );
+    expect(await versionOf('seller-terms')).toEqual(first);
+    await value(publish(adminTwo, 'seller-terms'));
+    const second = await versionOf('seller-terms');
+    expect(second?.versionNo).toBe(2);
+    expect(second?.textHash).not.toBe(first?.textHash);
+
+    // The hash does not depend on the order in which the database returns the keys.
+    const now = [...pages.versionRows.values()].find((v) => v.state === 'published')!;
+    const turned = (input: unknown): unknown =>
+      Array.isArray(input)
+        ? input.map(turned)
+        : input !== null && typeof input === 'object'
+          ? Object.fromEntries(
+              Object.entries(input)
+                .reverse()
+                .map(([key, inner]) => [key, turned(inner)]),
+            )
+          : input;
+    pages.versionRows.set(now.id, {
+      ...now,
+      placements: turned(now.placements),
+    });
+    expect((await versionOf('seller-terms'))?.textHash).toBe(second?.textHash);
+
+    // Only legal pages: help is published, and has no version to accept.
+    await value(
+      run(AddStorefrontModule, admin, { page: 'help', slot: 'body', body: text('Help.') }),
+    );
+    await value(publish(admin, 'help'));
+    expect(await versionOf('help')).toBeNull();
+    expect(await versionOf('no-such-page')).toBeNull();
   });
 
   it('hands a published information page to translation and serves its Reviewed translations', async () => {

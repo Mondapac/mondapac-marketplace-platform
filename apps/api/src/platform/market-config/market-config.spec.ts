@@ -2982,6 +2982,37 @@ describe('identity.creditConfirmation (marketing 3.1e)', () => {
   });
 });
 
+describe('identity.socialSignIn', () => {
+  it('needs the emailed-code rules, the way in when a provider is switched off', () => {
+    const { challenges, emailCode } = loadMarketConfigs(
+      TEST_MARKET_CONFIG_DIRS,
+      TEST_MARKET_IDS,
+    ).get(testMarketId('AU'))!.identity;
+    const load = (extra: object) =>
+      loadMarketConfigs(
+        [
+          directoryWith({
+            'QQ.json': {
+              ...VALID,
+              identity: {
+                ...IDENTITY,
+                challenges,
+                socialSignIn: { google: { redirectUri: 'https://shop.qq.example/callback' } },
+                ...extra,
+              },
+            },
+          }),
+        ],
+        [testMarketId('QQ')],
+      ).get(testMarketId('QQ'))!.identity.socialSignIn;
+
+    expect(load({ emailCode })).toEqual({
+      google: { redirectUri: 'https://shop.qq.example/callback' },
+    });
+    expect(() => load({})).toThrow(/socialSignIn needs emailCode/);
+  });
+});
+
 describe('store credit at checkout (marketing 3.1)', () => {
   const WALLET = {
     balanceCapMinor: 50000,

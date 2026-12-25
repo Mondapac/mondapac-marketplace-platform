@@ -74,10 +74,19 @@ const membership = (patch: Partial<OwnMembership> = {}): OwnMembership => ({
   ...patch,
 });
 
+/**
+ * What each call answers now. By call and never "the next one": the page and the card of the store's
+ * own referral read side by side, in no fixed order.
+ */
+let answers: { list: Answer; member: Answer; draw: Answer };
+
 /** Shows the page; the store itself was not invited unless `member` says so. */
 function show(list: Answer, member: Answer = ok({ referral: null })) {
-  call.mockImplementation((_method, path) =>
-    Promise.resolve(path === OWN_REFERRAL_PATH ? member : list),
+  answers = { list, member, draw: ok(own()) };
+  call.mockImplementation((method, path) =>
+    Promise.resolve(
+      method === 'POST' ? answers.draw : path === OWN_REFERRAL_PATH ? answers.member : answers.list,
+    ),
   );
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
@@ -125,10 +134,9 @@ describe('the invite', () => {
   it('draws the first code without a question', async () => {
     show(ok(own({ code: null })));
     const create = await screen.findByRole('button', { name: 'Create code' });
-    call.mockResolvedValueOnce(ok(own()));
     fireEvent.click(create);
     expect(await screen.findByLabelText('Invite code')).toBeTruthy();
-    expect(call).toHaveBeenLastCalledWith('POST', REFERRAL_LINK_PATH, undefined, 'tok');
+    expect(call).toHaveBeenCalledWith('POST', REFERRAL_LINK_PATH, undefined, 'tok');
   });
 
   it('asks before a new code, and keeps the question open with the reason when it fails', async () => {
@@ -137,10 +145,10 @@ describe('the invite', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('stop working at once');
     expect(call.mock.calls.some(([method]) => method === 'POST')).toBe(false);
-    call.mockResolvedValueOnce(no(500, 'internal'));
+    answers.draw = no(500, 'internal');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create new code' }));
     expect(await within(dialog).findByText(/could not be created/)).toBeTruthy();
-    call.mockResolvedValueOnce(ok(own({ code: 'ZZZZYYYYXXXX' })));
+    answers.draw = ok(own({ code: 'ZZZZYYYYXXXX' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create new code' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Invite code').getAttribute('value')).toBe('ZZZZ-YYYY-XXXX'),
@@ -151,13 +159,8 @@ describe('the invite', () => {
   it('reads the page again when the program closed meanwhile', async () => {
     show(ok(own({ code: null })));
     const create = await screen.findByRole('button', { name: 'Create code' });
-    call.mockImplementation((method) =>
-      Promise.resolve(
-        method === 'POST'
-          ? no(409, 'marketing.referrals-closed')
-          : ok(own({ terms: null, code: null })),
-      ),
-    );
+    answers.draw = no(409, 'marketing.referrals-closed');
+    answers.list = ok(own({ terms: null, code: null }));
     fireEvent.click(create);
     expect(await screen.findByText(/does not work while the program is closed/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create code' })).toBeNull();
@@ -285,7 +288,7 @@ describe('a store that was invited itself', () => {
     show(ok(own()), no(500, 'internal'));
     expect(await screen.findByText(/how your store is doing/)).toBeTruthy();
     expect(await screen.findByLabelText('Invite code')).toBeTruthy();
-    call.mockResolvedValue(ok({ referral: membership() }));
+    answers.member = ok({ referral: membership() });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Your store was invited')).toBeTruthy();
   });

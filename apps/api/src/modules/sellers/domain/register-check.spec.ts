@@ -10,6 +10,7 @@ import {
   staleReasonOf,
   registerCheckAfter,
   registerStateOf,
+  replacesOnRelookup,
   sellerRegisterResultOf,
   type RegisterChecker,
 } from './register-check';
@@ -250,3 +251,24 @@ describe.each(FIXTURES)(
     });
   },
 );
+
+describe('replacesOnRelookup (a reviewer asks again, design 7.7)', () => {
+  const earlier = REGISTER_OUTCOMES.map((outcome) =>
+    registerCheckAfter(null, outcome, [], T0, SELLER, V),
+  );
+
+  it('lets every answer of the register replace whatever was there', () => {
+    for (const outcome of ['active', 'not-found', 'cancelled'] as const) {
+      for (const check of [null, ...earlier]) {
+        expect(replacesOnRelookup(check, outcome)).toBe(true);
+      }
+    }
+  });
+
+  it('lets "could not be reached" replace only nothing or an earlier "could not be reached"', () => {
+    expect(replacesOnRelookup(null, 'unavailable')).toBe(true);
+    expect(earlier.map((check) => replacesOnRelookup(check, 'unavailable'))).toEqual(
+      REGISTER_OUTCOMES.map((outcome) => outcome === 'unavailable'),
+    );
+  });
+});

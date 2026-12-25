@@ -522,6 +522,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
+    'settings/admin/sign-in-methods',
     // The Food data page (settings; keys settings.food-data.view / .manage).
     'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
@@ -663,6 +665,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Buyer sign-in page (settings): every changed switch with its `expectedVersion`;
+    // protected key settings.sign-in-methods.manage, a fresh two-step code each save.
+    'settings/admin/sign-in-methods',
     // The Food data page (settings): every changed setting with its `expectedVersion`,
     // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
     'settings/admin/food-data',
@@ -1157,6 +1162,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/sellers/:id/reinstate',
     // Queue a recount of one seller's health (sellers, seller health package 5).
     'sellers/admin/:id/health/recalculate',
+    // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
+    'sellers/admin/:id/register-check',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).

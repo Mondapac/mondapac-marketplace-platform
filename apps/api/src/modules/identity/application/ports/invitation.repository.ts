@@ -152,6 +152,12 @@ export interface InvitationRepository {
     decidedBefore: Temporal.Instant,
     undispatchedCreatedBefore?: Readonly<Partial<Record<InvitationKind, Temporal.Instant>>>,
   ): Promise<number>;
+
+  /**
+   * Deletes every invitation of this seller, whatever its kind and state, with the invited address
+   * and name (the erasure of a seller that was never approved). Answers how many.
+   */
+  removeAllOfSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<number>;
 }
 
 /** Nest token of the {@link InvitationRepository}. */
