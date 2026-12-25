@@ -213,6 +213,14 @@ describe('what each step says', () => {
       `/offers/${OFFER}`,
     ],
     [
+      'an approved product whose offer is a draft, while another product is in review',
+      offers({ draft: 2 }, DRAFT_OFFER),
+      products(1, 1),
+      'todo',
+      'offer-drafts',
+      '/offers',
+    ],
+    [
       'an offer in review',
       offers({ pendingFirstPublish: 1 }),
       products(0, 0),

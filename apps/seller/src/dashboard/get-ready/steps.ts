@@ -98,14 +98,14 @@ function product(offers: OffersRead, products: Widget<ProductsRead>): GetReadySt
   }
   const waiting = counts.pendingFirstPublish;
   if (waiting > 0) return { id: 'product', state: 'done', text: 'checking', count: waiting };
-  // Approving a product does not send its offer: the seller comes back for that, and is told so.
-  if (inReview > 0) {
-    return { id: 'product', state: 'done', text: 'checking-product', count: inReview };
-  }
   // A new product brings its own draft offer along, which cannot be sent before the product is
   // approved. Only a draft offer beyond those is ready to send.
   if (counts.draft > drafts) {
     return todo('offer-drafts', counts.draft, offerHref('draft', counts.draft));
+  }
+  // Approving a product does not send its offer: the seller comes back for that, and is told so.
+  if (inReview > 0) {
+    return { id: 'product', state: 'done', text: 'checking-product', count: inReview };
   }
   if (drafts > 0) return todo('drafts', drafts, '/products?view=drafts');
   return {

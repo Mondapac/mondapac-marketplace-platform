@@ -402,7 +402,7 @@
       "title": "Get ready to sell",
       "progress": "{done} of {total} done",
       "intro": "Customers can buy once your first product is live.",
-      "all-done": "Nothing to do right now. We'll show the next step here when we finish checking.",
+      "all-done": "Nothing to do right now. If we need something from you, it will show here.",
       "unknown": "We could not check this just now.",
       "state": {
         "done": "Done",
@@ -440,7 +440,7 @@
         "todo": "We check it before customers see it.",
         "drafts": "{count, plural, one {You have # draft product.} other {You have # draft products.}} Finish one and submit it for review.",
         "offer-drafts": "{count, plural, one {You have # draft offer.} other {You have # draft offers.}} Finish one and submit it for review.",
-        "changes": "{count, plural, one {# offer needs changes.} other {# offers need changes.}} We emailed you the reason. Edit and submit again.",
+        "changes": "{count, plural, one {# offer needs changes.} other {# offers need changes.}} The reason is in your notifications. Edit and submit again.",
         "checking": "{count, plural, one {We are checking # offer.} other {We are checking # offers.}}",
         "checking-product": "{count, plural, one {We are checking your product. After we approve it, come back and submit its offer.} other {We are checking # products. After we approve them, come back and submit their offers.}}"
       },
