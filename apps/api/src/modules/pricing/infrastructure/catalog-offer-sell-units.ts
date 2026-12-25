@@ -52,7 +52,9 @@ export class CatalogOfferSellUnits implements OfferSellUnitsSource {
           ),
           // An Offer on a product of the platform's catalog has a published Variant.
           neverPublished:
-            offer.status === 'draft' && offer.sellUnits.every((u) => u.state === 'proposed'),
+            offer.status === 'draft' &&
+            offer.sellUnits.length > 0 &&
+            offer.sellUnits.every((u) => u.state === 'proposed'),
         }),
       );
     }

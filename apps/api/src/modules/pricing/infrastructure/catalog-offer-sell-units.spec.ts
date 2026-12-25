@@ -114,7 +114,8 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
   });
 
   it('calls an Offer never published only as a draft with no published Variant (ADR-0071)', async () => {
-    const [draft, sent, platform, deleted] = [
+    const [draft, sent, platform, deleted, empty] = [
+      ids.next<'Offer'>(),
       ids.next<'Offer'>(),
       ids.next<'Offer'>(),
       ids.next<'Offer'>(),
@@ -135,12 +136,14 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
           // A draft Offer on a product of the platform's catalog, which has a published Variant.
           [platform, { ...own, sellUnits: [...own.sellUnits, seen] }],
           [deleted, offer('deleted', [])],
+          [empty, offer('draft', [])],
         ]),
       ),
     );
-    const views = await source.sellUnitsOf(context, [draft, sent, platform, deleted]);
+    const views = await source.sellUnitsOf(context, [draft, sent, platform, deleted, empty]);
     expect([...views.values()].map((view) => view.neverPublished)).toEqual([
       true,
+      false,
       false,
       false,
       false,

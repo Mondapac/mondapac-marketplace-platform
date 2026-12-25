@@ -193,7 +193,8 @@ describe.each(['AU', 'ZZ'] as const)('R4 first-price reference in market %s', (c
     expect(t.reference.checks).toMatchObject([
       { recordId: output.recordId, outcome: 'no-reference', postReviewReason: 'no-reference' },
     ]);
-    expect(checkedRows(t.audit)).toHaveLength(1);
+    // Not sent, and the audit says so.
+    expect(checkedRows(t.audit).map((row) => row.after)).toMatchObject([{ postReview: false }]);
     expect(t.outbox.events.map((event) => event.type)).toEqual([
       'pricing.effective-price-changed.v1',
     ]);

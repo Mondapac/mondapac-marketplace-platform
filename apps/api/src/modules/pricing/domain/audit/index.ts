@@ -55,7 +55,7 @@ export const RegularPriceAccepted = defineAuditAction({
     variantId: auditField.id(),
     recordId: auditField.id(),
     amount: auditField.money(),
-    /** Null for the first price of a series, which is never measured. */
+    /** Null for a price that was not measured: a first price, or one before the seller's approval. */
     anchorRecordId: auditField.optional(auditField.id()),
     anchorAmount: auditField.optional(auditField.money()),
     /** The record whose effective period this one closed; null for the first price. */
@@ -330,7 +330,10 @@ export const FirstPriceChecked = defineAuditAction({
     businessesNeeded: auditField.integer(),
     bandPercent: auditField.integer(),
     direction: auditField.optional(auditField.enumOf(HOLD_DIRECTIONS)),
-    /** True when the Offer goes to the post-publication review list (no reference). */
+    /**
+     * True when the Offer goes to the post-publication review list (no reference). False for a
+     * price set before the seller's approval, whose draft no admin list hears of.
+     */
     postReview: auditField.boolean(),
   },
 });

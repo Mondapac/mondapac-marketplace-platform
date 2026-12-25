@@ -513,6 +513,9 @@ export class SetRegularPrice extends UseCase<
             ? 'outside'
             : 'within';
     const postReview = outcome === 'no-reference' || outcome === 'reference-unavailable';
+    // A product prepared before the seller's approval is private: no admin list hears of it. The
+    // stored check keeps its reason, wanted and not sent.
+    const flagged = postReview && !beforeApproval;
     const referenceMinor =
       measured.kind === 'reference' ? referenceAmountMinor(measured.reference) : null;
     const businesses =
@@ -551,12 +554,11 @@ export class SetRegularPrice extends UseCase<
           businessesNeeded: measured.businessesNeeded,
           bandPercent: measured.bandPercent,
           direction: held ? record.heldDirection : null,
-          postReview,
+          postReview: flagged,
         },
       }),
     );
-    // A product prepared before the seller's approval is private: no admin list hears of it.
-    if (postReview && !beforeApproval) {
+    if (flagged) {
       // Catalog's post-publication review list hears of it through pricing's own subscriber.
       await this.deps.outbox.append(context, [
         OfferPostReviewFlagged.record({

@@ -290,7 +290,8 @@ answer leaves the module; what was opened is never returned, logged or audited.
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
+  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that,
+  once the other conditions in `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.

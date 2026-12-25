@@ -62,7 +62,8 @@ export interface RegularPriceRecord {
   readonly effectiveTo: Temporal.Instant | null;
   /**
    * The record this one was measured against (design 2.1, 2.4), held or not. Null only for a
-   * record that was not measured: the first price of a series.
+   * record that was not measured: the first price of a series, or a price set before the seller's
+   * approval, which starts the jump history again.
    */
   readonly anchor: JumpAnchor | null;
   /**
@@ -539,7 +540,8 @@ export class PriceSeries {
         : Object.freeze({ recordId: anchorRecord.id, amount: anchorRecord.amount });
     // R4 (ADR-0051): a price with no anchor (the first price of the series) is measured against
     // the Variant's reference instead, when there is one; a later price only by the jump policy.
-    const measured = anchorRecord === null ? (input.reference ?? null) : null;
+    const measured =
+      anchorRecord === null && input.beforeApproval !== true ? (input.reference ?? null) : null;
     const reference = measured === null ? null : referenceCheck(measured, input.policy);
     let verdict: { readonly kind: 'within' } | { readonly kind: 'held'; direction: 'up' | 'down' };
     if (anchorRecord !== null) {

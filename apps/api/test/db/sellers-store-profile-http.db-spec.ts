@@ -666,9 +666,14 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
           await del(`/catalog/seller/offers/${offerId}`, headers),
           await get(`/pricing/seller/offer-prices?offerIds=${offerId}`, headers),
           await get(`/pricing/seller/offers/${offerId}/typical-prices`, headers),
-          await put(regular.replace('regular-price', 'cost'), headers, {
+          await put(regular.replace('regular-price', 'special-price'), headers, {
             amount: '50',
             currency,
+            endsAt: '2099-01-01T00:00:00Z',
+            expectedVersion,
+          }),
+          await put(regular.replace('regular-price', 'cost'), headers, {
+            cost: { amount: '50', currency },
             expectedVersion: null,
           }),
         ]) {

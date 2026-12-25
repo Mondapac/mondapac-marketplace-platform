@@ -4671,7 +4671,7 @@
       "pending-review": "Saved. The change is large, so it waits for review.",
       "unchanged": "This is already the current price."
     },
-    "before-approval": "Buyers can't see this price until we approve your store. Change it as often as you like.",
+    "before-approval": "Buyers can't see this price yet. It shows after we approve your store and this product. You can still change it.",
     "no-variants": "This offer has no variants to price yet.",
     "error": {
       "invalid": "Enter a price above zero, with at most the decimals the currency allows.",
