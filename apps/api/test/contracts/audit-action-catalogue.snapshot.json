@@ -4890,7 +4890,7 @@
     "after": {
       "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
       "orderId": "id",
-      "reason": "enumOf(same-household|same-payment|not-genuine|order-returned)"
+      "reason": "enumOf(same-household|same-payment|not-genuine|order-returned|other-source|cap-reached)"
     }
   },
   {
