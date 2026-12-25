@@ -7,9 +7,12 @@ import { fontClassNames } from '../src/i18n/fonts.ts';
 import {
   DEFAULT_LOCALE,
   arrowInReadingOrder,
+  dateLocale,
   directionOf,
   intlLocale,
   languageTag,
+  localeParam,
+  requestLocale,
   resolveLocale,
 } from '../src/i18n/locale.ts';
 import { loadMessages } from '../src/i18n/messages.ts';
@@ -110,6 +113,38 @@ describe('Latin digits and the Gregorian calendar in every language', () => {
     expect(resolved.numberingSystem).toBe('latn');
     expect(new Intl.DateTimeFormat(intlLocale('fa')).resolvedOptions().calendar).toBe('gregory');
     expect(new Intl.NumberFormat(intlLocale('en')).format(1234.5)).toBe('1,234.5');
+  });
+});
+
+describe("the Market's way of writing dates", () => {
+  const day = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+
+  it('writes a date and a time as the region of the Market does', () => {
+    expect(formatDate('2026-12-25', requestLocale('en', 'AU'), day)).toBe('25 Dec 2026');
+    expect(formatClock('14:30', requestLocale('en', 'AU'), 'midnight')).toBe('2:30 pm');
+    expect(formatDate('2026-12-25', requestLocale('en', 'US'), day)).toBe('Dec 25, 2026');
+    expect(formatDate('2026-12-25', requestLocale('fa', 'AU'), day)).toBe(
+      formatDate('2026-12-25', 'fa', day),
+    );
+  });
+
+  it("is the language's own without a region it knows, or with one of its own", () => {
+    for (const region of [undefined, '', 'market-1'])
+      expect(requestLocale('en', region)).toBe(intlLocale('en'));
+    // The synthetic Market has a code that is no country.
+    expect(formatDate('2026-12-25', requestLocale('en', 'ZZ'), day)).toBe('Dec 25, 2026');
+    expect(formatDate('2026-12-25', 'en-GB', day)).toBe('25 Dec 2026');
+    expect(dateLocale(requestLocale('en-US', 'AU'))).toBe(intlLocale('en-US'));
+    expect(dateLocale('not a tag')).toBe(intlLocale('en'));
+  });
+
+  it('leaves the language, the texts asked for and money as they are', () => {
+    const locale = requestLocale('en', 'AU');
+    expect(languageTag(locale)).toBe('en');
+    expect(localeParam(locale)).toBe('');
+    expect(localeParam(requestLocale('fa', 'AU'))).toBe('locale=fa');
+    expect(intlLocale(locale)).toBe(intlLocale('en'));
+    expect(formatMoney({ amount: 3240, currency: 'AUD' }, locale)).toBe('A$32.40');
   });
 });
 

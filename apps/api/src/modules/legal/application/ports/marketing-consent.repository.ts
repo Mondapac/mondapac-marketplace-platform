@@ -1,5 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { ConsentSource, MarketingChannel } from '../../domain/marketing-consent';
+import type {
+  ConsentSource,
+  ConsentWording,
+  EmailKind,
+  MarketingChannel,
+} from '../../domain/marketing-consent';
 
 /** The current consent of one account on one channel. */
 export interface MarketingConsentRecord {
@@ -8,6 +13,10 @@ export interface MarketingConsentRecord {
   readonly channel: MarketingChannel;
   readonly granted: boolean;
   readonly source: ConsentSource;
+  /** The kinds agreed to; null without consent, and on a consent older than the kinds. */
+  readonly kinds: readonly EmailKind[] | null;
+  /** The version of the words agreed to; null as `kinds`. */
+  readonly wording: ConsentWording | null;
   readonly changedAt: Temporal.Instant;
   readonly createdAt: Temporal.Instant;
 }
@@ -19,6 +28,9 @@ export interface MarketingConsentChange {
   readonly channel: MarketingChannel;
   readonly granted: boolean;
   readonly source: ConsentSource;
+  /** The kinds held after the change; null as on the record. */
+  readonly kinds: readonly EmailKind[] | null;
+  readonly wording: ConsentWording | null;
   readonly occurredAt: Temporal.Instant;
 }
 

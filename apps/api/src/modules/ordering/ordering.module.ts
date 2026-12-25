@@ -147,6 +147,7 @@ import type { PickupReissueDependencies } from './application/pickup-reissue-flo
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
 import { FinishCreditOrders } from './application/use-cases/finish-credit-orders.use-case';
+import { ConfirmCreditOrder } from './application/use-cases/confirm-credit-order.use-case';
 import { SettleCancelledCredit } from './application/use-cases/settle-cancelled-credit.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
 import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
@@ -195,6 +196,7 @@ import { OpenObligationsOfQuery } from './application/use-cases/open-obligations
 import { OwnOpenObligationsQuery } from './application/use-cases/own-open-obligations.use-case';
 import { CustomerOrderAccountsQuery } from './application/use-cases/customer-order-accounts.use-case';
 import { CustomerOrderStatsQuery } from './application/use-cases/customer-order-stats.use-case';
+import { CustomerAudienceFactsQuery } from './application/use-cases/customer-audience-facts.use-case';
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
@@ -368,6 +370,7 @@ import { AdminRefundLimitsController } from './presentation/admin-refund-limits.
 import { OrderingFacadeImplementation } from './presentation/ordering.facade';
 import { carrierSubscriptions } from './presentation/subscribers/carrier.subscriptions';
 import { cancelledCreditSubscriptions } from './presentation/subscribers/cancelled-credit.subscriptions';
+import { creditOrderSubscriptions } from './presentation/subscribers/credit-order.subscriptions';
 import { deliverySubscriptions } from './presentation/subscribers/delivery.subscriptions';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: OrderingDependencies) => U;
@@ -709,6 +712,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       [SettleCancelledCredit],
       (settle: SettleCancelledCredit) => cancelledCreditSubscriptions(settle),
     ),
+    // Marketing 3.1c: an order store credit pays in full is confirmed.
+    registerSubscriptionsFrom('ordering', [ConfirmCreditOrder], (confirm: ConfirmCreditOrder) =>
+      creditOrderSubscriptions(confirm),
+    ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
     ...[AdminViewShipToRetention, AdminSetShipToRetention, PurgeSettledShipTo].map((type) =>
@@ -749,6 +756,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       OrderNoticeQuery,
       CustomerOrderStatsQuery,
       CustomerOrderAccountsQuery,
+      CustomerAudienceFactsQuery,
       CustomerSellerStatsQuery,
       SellerCustomerOrdersQuery,
       OrderPaymentRefQuery,
@@ -780,6 +788,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerRefunds,
       AdminOrderAccountOf,
       FinishCreditOrders,
+      ConfirmCreditOrder,
       SettleCancelledCredit,
       SettleRefunds,
       ExpireUnansweredOrders,
@@ -1155,6 +1164,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         WaitingOrderCounts,
         DeliveredPaidGoodsQuery,
         CapturedPaymentsQuery,
+        CustomerAudienceFactsQuery,
         OwnOpenOrdersBetween,
         CompareOrderContact,
         ComparablePaymentsQuery,
@@ -1184,6 +1194,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         waitingCounts: WaitingOrderCounts,
         paidGoods: DeliveredPaidGoodsQuery,
         captured: CapturedPaymentsQuery,
+        audienceFacts: CustomerAudienceFactsQuery,
         openBetween: OwnOpenOrdersBetween,
         contactComparison: CompareOrderContact,
         comparable: ComparablePaymentsQuery,
@@ -1213,6 +1224,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           waitingCounts,
           paidGoods,
           captured,
+          audienceFacts,
           openBetween,
           contactComparison,
           comparable,

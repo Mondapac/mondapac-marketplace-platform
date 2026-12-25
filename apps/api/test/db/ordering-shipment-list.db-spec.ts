@@ -412,6 +412,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
           ...order,
           status: 'confirmed',
           paymentState: 'captured',
+          stripePaymentIntentId: `pi_${unpaid.orderId}`,
           confirmedAt: paidAt,
         }),
       );

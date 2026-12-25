@@ -124,7 +124,7 @@ describe('the Analytics highlights card', () => {
     // Of now, whatever the period.
     expect(text('catalogue')).toBe('Catalogue3.1%Listings out of stockNow, 260 listings');
     expect(text('customers')).toContain('8.1%Viewers who paid');
-    expect(text('marketing')).toBe('Marketing$18,400.00Discount cost9.2% of GMV');
+    expect(text('marketing')).toBe('Marketing$18,400.00Marketing cost9.2% of GMV');
     expect(text('finance')).toBe('Finance0.3%Dispute rate7 of 2,412 orders');
     expect(screen.getByText(/One key figure from each page/).textContent).toContain('16 Nov');
   });

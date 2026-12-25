@@ -317,7 +317,7 @@ export function PromotionPage({
         {tab === 'overview' ? overview : null}
         {tab === 'codes' ? (
           <PromotionCodes
-            id={promotion.id}
+            promotion={promotion}
             version={version}
             closed={displayStatus === 'REJECTED' || displayStatus === 'ENDED'}
             csrfToken={csrfToken}

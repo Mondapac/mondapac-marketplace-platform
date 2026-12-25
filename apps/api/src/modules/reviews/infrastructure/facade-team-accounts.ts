@@ -5,7 +5,7 @@ import type { TeamAccounts } from '../application/ports/reviews-settings-source'
 /**
  * {@link TeamAccounts} on `customers`' read facade (reviews v2 phase 0, PR 1b): the buyer asks
  * whether they themselves are in the team group, with their own context (rule `own-resources`). A
- * refusal, an unknown or archived group, or a throw is "not team" (fail closed).
+ * refusal, an unknown or archived group, one with conditions, or a throw is "not team" (fail closed).
  */
 export class FacadeTeamAccounts implements TeamAccounts {
   constructor(private readonly customers: CustomersReadFacade) {}
@@ -13,7 +13,8 @@ export class FacadeTeamAccounts implements TeamAccounts {
   async isTeam(context: CallContext, groupId: string): Promise<boolean> {
     try {
       const answer = await this.customers.isOwnGroupMember(context, groupId);
-      return answer.ok && answer.value.member;
+      // Team accounts are chosen one by one: a group with conditions would let any buyer in.
+      return answer.ok && answer.value.member && answer.value.kind === 'manual';
     } catch {
       return false;
     }

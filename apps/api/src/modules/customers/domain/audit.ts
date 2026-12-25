@@ -1,4 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { RULE_CATEGORIES_MAX, type CustomerGroupRule } from './customer-group-rule';
+import { GROUP_KINDS } from './customer-groups';
 import { FOOD_CONSENT_SOURCES, FOOD_CONSENT_VERSION } from './food-preferences';
 
 // The audited action of customers (account deletion setting), registered at boot with
@@ -123,6 +125,8 @@ export const CustomersExported = defineAuditAction({
     selection: auditField.enumOf(['ids', 'filter'] as const),
     withClub: auditField.boolean(),
     withCredit: auditField.boolean(),
+    /** The customer group the list was narrowed to; null without one, or for picked ids. */
+    groupId: auditField.optional(auditField.id()),
     stepUpSessionId: auditField.id(),
     stepUpVerifiedAt: auditField.instant(),
   },
@@ -195,27 +199,69 @@ export const SavedFilterRemovedAudit = defineAuditAction({
 /** The audit target type of a manual customer group (phase 2). */
 export const CUSTOMER_GROUP_TARGET = 'customers.customer-group';
 
+/**
+ * The conditions of a rule group as audit fields (marketing plan PR 5.2), so who was in a group at
+ * the time of a discount can be worked out later. All null for a manual group. Numbers, category
+ * ids and how many areas (the codes are in
+ * `customer_group_rules` under the same version); no customer.
+ */
+const RULE_FIELDS = {
+  ordersMin: auditField.optional(auditField.integer()),
+  ordersMax: auditField.optional(auditField.integer()),
+  recentOrdersMin: auditField.optional(auditField.integer()),
+  recentOrdersDays: auditField.optional(auditField.integer()),
+  lastOrderOlderThanDays: auditField.optional(auditField.integer()),
+  lastOrderWithinDays: auditField.optional(auditField.integer()),
+  areaCount: auditField.optional(auditField.integer()),
+  areaDays: auditField.optional(auditField.integer()),
+  categoryIds: auditField.listOf(auditField.id(), RULE_CATEGORIES_MAX),
+  categoryDays: auditField.optional(auditField.integer()),
+};
+
+/** The values of {@link RULE_FIELDS} for a rule, or for none. */
+export const ruleAuditOf = (rule: CustomerGroupRule | null) => ({
+  ordersMin: rule?.orders?.min ?? null,
+  ordersMax: rule?.orders?.max ?? null,
+  recentOrdersMin: rule?.recentOrders?.min ?? null,
+  recentOrdersDays: rule?.recentOrders?.days ?? null,
+  lastOrderOlderThanDays: rule?.lastOrder?.olderThanDays ?? null,
+  lastOrderWithinDays: rule?.lastOrder?.withinDays ?? null,
+  areaCount: rule?.areas?.codes.length ?? null,
+  areaDays: rule?.areas?.days ?? null,
+  categoryIds: rule?.categories?.ids ?? [],
+  categoryDays: rule?.categories?.days ?? null,
+});
+
 /** An admin made a manual customer group. The name is a label, not audited: ids and codes only. */
 export const CustomerGroupCreated = defineAuditAction({
   action: 'customers.customer-group.created',
   targetType: CUSTOMER_GROUP_TARGET,
   actors: ['authenticated'],
-  after: { kind: auditField.enumOf(['manual'] as const), version: auditField.integer() },
+  after: {
+    kind: auditField.enumOf(GROUP_KINDS),
+    version: auditField.integer(),
+    ...RULE_FIELDS,
+  },
 });
 
-/** An admin renamed, described, archived or restored a group. What changed, never the text. */
+/**
+ * An admin renamed, described, archived or restored a group, or changed its conditions. What
+ * changed, never the text.
+ */
 export const CustomerGroupChanged = defineAuditAction({
   action: 'customers.customer-group.changed',
   targetType: CUSTOMER_GROUP_TARGET,
   actors: ['authenticated'],
-  before: { version: auditField.integer(), archived: auditField.boolean() },
+  before: { version: auditField.integer(), archived: auditField.boolean(), ...RULE_FIELDS },
   after: {
     version: auditField.integer(),
     archived: auditField.boolean(),
     renamed: auditField.boolean(),
     describedChanged: auditField.boolean(),
+    ruleChanged: auditField.boolean(),
+    ...RULE_FIELDS,
     /**
-     * Phase 2b, on an archive: whether a live promotion's customer-group segment still named the
+     * On an archive (phase 2b) and on a change of the rule: whether a live promotion's customer-group segment still named the
      * group (`some`, `none`, or `unknown` when promotions could not say); `not-checked` otherwise.
      */
     liveSegmentUse: auditField.enumOf(['not-checked', 'none', 'some', 'unknown'] as const),

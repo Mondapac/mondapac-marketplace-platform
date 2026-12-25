@@ -616,6 +616,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "identity.check-credit-spend",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.complete-admin-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-agent-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-email-sign-up", "rule": "anonymous" },
@@ -731,6 +736,7 @@
   { "name": "identity.seed-roles", "rule": "system" },
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },
+  { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
   { "name": "identity.send-email-changed-mail", "rule": "system" },
   { "name": "identity.send-email-sign-in-code-mail", "rule": "system" },
@@ -757,6 +763,11 @@
   },
   { "name": "identity.start-admin-invitation-acceptance", "rule": "anonymous" },
   { "name": "identity.start-agent-invitation-acceptance", "rule": "anonymous" },
+  {
+    "name": "identity.start-credit-confirmation",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.start-email-sign-in", "rule": "anonymous" },
   { "name": "identity.start-second-factor-enrolment", "rule": "anonymous" },
   {
@@ -777,6 +788,11 @@
   },
   {
     "name": "identity.verify-admin-step-up",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "identity.verify-credit-confirmation",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1022,8 +1038,10 @@
   { "name": "ordering.checkouts-started", "rule": "system" },
   { "name": "ordering.comparable-payments", "rule": "system" },
   { "name": "ordering.compare-order-contact", "rule": "system" },
+  { "name": "ordering.confirm-credit-order", "rule": "system" },
   { "name": "ordering.confirm-payment", "rule": "system" },
   { "name": "ordering.count-own-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.customer-audience-facts", "rule": "system" },
   {
     "name": "ordering.customer-cancel-seller-order",
     "rule": "own-resources",
@@ -1559,6 +1577,7 @@
   { "name": "shipping.delivery-choice", "rule": "anonymous" },
   { "name": "shipping.delivery-regions", "rule": "system" },
   { "name": "shipping.delivery-report-costs", "rule": "system" },
+  { "name": "shipping.delivery-service-areas", "rule": "system" },
   {
     "name": "shipping.pickup-availability",
     "rule": "own-resources",
@@ -1628,10 +1647,17 @@
   { "name": "wallet.expire-admin-credit-requests", "rule": "system" },
   { "name": "wallet.expire-wallet-credit", "rule": "system" },
   { "name": "wallet.grant-credit", "rule": "system" },
+  { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "wallet.own-spendable-credit",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "wallet.place-hold", "rule": "system" },
   { "name": "wallet.reconcile-wallet", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
+  { "name": "wallet.release-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.return-credit", "rule": "system" },
   { "name": "wallet.view-my-history", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.view-my-wallet", "rule": "own-resources", "whenSellerNotApproved": "deny" }

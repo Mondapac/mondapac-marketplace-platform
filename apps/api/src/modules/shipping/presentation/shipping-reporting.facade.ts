@@ -4,6 +4,7 @@ import type { CourierInvoicesChangedQuery } from '../application/use-cases/couri
 import type { CourierInvoicesForReportQuery } from '../application/use-cases/courier-invoices-for-report.use-case';
 import type { DeliveriesChangedQuery } from '../application/use-cases/deliveries-changed.use-case';
 import type { DeliveryRegionsQuery } from '../application/use-cases/delivery-regions.use-case';
+import type { DeliveryServiceAreasQuery } from '../application/use-cases/delivery-service-areas.use-case';
 import type { DeliveryReportCostsQuery } from '../application/use-cases/delivery-report-costs.use-case';
 import type {
   DeliveryChangesWindow,
@@ -19,6 +20,7 @@ export class ShippingReportingFacadeImplementation implements ShippingReportingF
     private readonly invoices: CourierInvoicesForReportQuery,
     private readonly invoiceDeliveries: CourierInvoiceDeliveriesQuery,
     private readonly invoiceChanges: CourierInvoicesChangedQuery,
+    private readonly serviceAreas: DeliveryServiceAreasQuery,
   ) {}
 
   deliveryRegions(
@@ -32,6 +34,10 @@ export class ShippingReportingFacadeImplementation implements ShippingReportingF
       quoteIds: request?.quoteIds,
       pickupSellerIds: request?.pickupSellerIds,
     });
+  }
+
+  deliveryServiceAreas(context: CallContext, request: { readonly quoteIds: readonly string[] }) {
+    return this.serviceAreas.execute(context, { quoteIds: request?.quoteIds });
   }
 
   deliveryReportCosts(

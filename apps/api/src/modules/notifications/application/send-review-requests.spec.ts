@@ -14,7 +14,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
-import type { LegalFacade } from '../../legal';
+import type { EmailKind, LegalFacade } from '../../legal';
 import type { OrderingFacade } from '../../ordering';
 import type { ReviewsFacade, SellerOrderReviewState } from '../../reviews';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
@@ -53,9 +53,12 @@ const hoursAfter = (hours: number) =>
 
 class FakeLegal implements LegalFacade {
   readonly granted = new Set<string>();
-  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>) {
+  marketingEmailConsentOf(context: CallContext, accountId: Id<'Account'>, kind: EmailKind) {
     return Promise.resolve(
-      ok({ granted: this.granted.has(`${context.market.marketId}|${accountId}`) }),
+      ok({
+        granted:
+          kind === 'review-requests' && this.granted.has(`${context.market.marketId}|${accountId}`),
+      }),
     );
   }
   withdrawMarketingEmailByLink() {

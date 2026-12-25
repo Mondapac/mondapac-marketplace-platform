@@ -194,6 +194,20 @@ describe('buildPublishedSpecifications', () => {
     // Only the country of origin: another select never reads a name as a code.
     expect(build({ a: 'Malaysia' }, { a: def({ dataType: 'select', options }) })).toEqual([]);
   });
+  it('names the country of a code stored while the country of origin is still a text', () => {
+    const origin = { 'country-of-origin': def() };
+    const shown = (stored: string) =>
+      build({ 'country-of-origin': stored }, origin)[0]?.specifications[0]?.value;
+    expect(shown('au')).toEqual({ kind: 'text', text: 'Australia' });
+    expect(shown('MY')).toEqual({ kind: 'text', text: 'Malaysia' });
+    expect(shown('multiple')).toEqual({ kind: 'text', text: 'Multiple countries' });
+    expect(shown('Australia and Fiji')).toEqual({ kind: 'text', text: 'Australia and Fiji' });
+    // Only the country of origin: a code in another text stays as written.
+    expect(build({ a: 'au' }, { a: def() })[0]?.specifications[0]?.value).toEqual({
+      kind: 'text',
+      text: 'au',
+    });
+  });
   describe('a merged attribute (attributes A8)', () => {
     const label = (text: string): SpecificationOption => ({
       labels: { 'en-AU': text },

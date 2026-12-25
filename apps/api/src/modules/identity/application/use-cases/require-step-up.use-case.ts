@@ -86,6 +86,8 @@ export class RequireStepUp extends UseCase<
       return err({ code: 'access.unavailable' });
     }
     if (isActingAsSession(actor)) return err({ code: 'access.denied' });
+    // A customer action has no two-step code: only its own check may open it (marketing 3.1e).
+    if (stepUpAudienceOf(action) === 'customer') return err({ code: 'access.denied' });
     const { accountId, sessionId } = actor;
     if (stepUpAudienceOf(action) === 'admin') {
       // The platform floor for every admin action: always a fresh code, no rule to read.

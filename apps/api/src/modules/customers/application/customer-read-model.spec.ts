@@ -16,6 +16,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type {
   ReadModelPeers,
   DirectoryRecordPeer,
+  OrderFactsPeerValue,
   OrderStatsPeerValue,
 } from './ports/customer-read-model-peers';
 import type { ReadModelDependencies } from './read-model-dependencies';
@@ -53,6 +54,28 @@ class FakePeers implements ReadModelPeers {
   accounts = new Map<string, DirectoryRecordPeer>();
   totals = new Map<string, OrderStatsPeerValue>();
   orderOwner = new Map<string, Id<'Account'>>();
+  facts = new Map<string, OrderFactsPeerValue>();
+  /** What catalog and shipping know, and the peer that cannot answer. */
+  products = new Map<Id<'Offer'>, { productId: Id<'Product'> }>();
+  categories = new Map<Id<'Product'>, { categoryIds: Id<'Category'>[] }>();
+  areas = new Map<string, string>();
+  quotesAsked: string[] = [];
+  failing: 'facts' | 'catalog' | 'shipping' | null = null;
+  readonly catalog = {
+    offerSellUnits: () =>
+      Promise.resolve(
+        this.failing === 'catalog' ? err({ code: 'catalog.unavailable' }) : ok(this.products),
+      ),
+    productGroups: () => Promise.resolve(ok(this.categories)),
+  };
+  readonly shipping = {
+    deliveryServiceAreas: (_c: CallContext, request: { readonly quoteIds: readonly string[] }) => {
+      this.quotesAsked.push(...request.quoteIds);
+      return Promise.resolve(
+        this.failing === 'shipping' ? err({ code: 'shipping.unavailable' }) : ok(this.areas),
+      );
+    },
+  };
   down = false;
   readonly identity = {
     customerDirectoryRecords: (_c: CallContext, ids: readonly Id<'Account'>[]) =>
@@ -75,6 +98,12 @@ class FakePeers implements ReadModelPeers {
       ),
   };
   readonly ordering = {
+    customerAudienceFacts: (_c: CallContext, accountId: Id<'Account'>) =>
+      Promise.resolve(
+        this.failing === 'facts'
+          ? err({ code: 'ordering.unavailable' })
+          : ok(this.facts.get(accountId) ?? { orderedAt: [], offers: [], deliveryQuotes: [] }),
+      ),
     customerOrderStats: (_c: CallContext, accountId: Id<'Account'>) =>
       Promise.resolve(
         this.down
@@ -177,6 +206,8 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
     deps = {
       identity: peers.identity,
       ordering: peers.ordering,
+      catalog: peers.catalog,
+      shipping: peers.shipping,
       unitOfWork: units,
       readModels: models,
       clock: new FixedClock(T0),
@@ -298,7 +329,9 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
   it('backfills every account and refreshes every customer with an order', async () => {
     peers.accounts.set(BOB, record(BOB, { email: 'bob@example.com' }));
     const result = await new ReconcileCustomerReadModels(gate, deps).execute(system, {});
-    expect(result).toEqual(ok({ directoryRows: 2, customersWithOrders: 1, swept: 0 }));
+    expect(result).toEqual(ok({ directoryRows: 2, customersWithOrders: 1, failed: 0, swept: 0 }));
+    // Facts older than the longest window go, also for customers no event syncs.
+    expect(models.droppedBefore).not.toBeNull();
     expect(models.directory.size).toBe(2);
     // Bob never ordered: he still gets the all-zero stats row, so every customer sorts as a number.
     expect(models.stats.size).toBe(2);
@@ -344,6 +377,110 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
     const swept = await new ReconcileCustomerReadModels(gate, deps).execute(system, {});
     expect(swept).toMatchObject({ ok: true, value: { swept: 1 } });
     expect(models.directory.has(`${market.marketId}:${BOB}`)).toBe(false);
+  });
+
+  describe('the facts of the rule-based groups (marketing plan PR 5.2)', () => {
+    const at = (hours: number) => T0.subtract({ hours });
+    const key = `${market.marketId}:${ALICE}`;
+    const [LAMB, RICE, GONE] = [id<'Offer'>(1), id<'Offer'>(2), id<'Offer'>(3)];
+    const [MEAT, FOOD] = [id<'Category'>(0xc1), id<'Category'>(0xc2)];
+    const purchases = () => {
+      peers.facts.set(ALICE, {
+        orderedAt: [at(1), at(100)],
+        offers: [
+          { offerId: LAMB, orderedAt: at(1) },
+          { offerId: RICE, orderedAt: at(100) },
+          { offerId: GONE, orderedAt: at(100) },
+        ],
+        deliveryQuotes: [
+          { quoteId: 'new', orderedAt: at(1) },
+          { quoteId: 'lost', orderedAt: at(2) },
+          { quoteId: 'old', orderedAt: at(100) },
+        ],
+      });
+      peers.products.set(LAMB, { productId: id<'Product'>(11) });
+      peers.products.set(RICE, { productId: id<'Product'>(12) });
+      peers.categories.set(id<'Product'>(11), { categoryIds: [MEAT, FOOD] });
+      peers.categories.set(id<'Product'>(12), { categoryIds: [FOOD] });
+      peers.areas.set('new', 'north-side');
+    };
+
+    it('records when, from which categories and to which area, each with its newest order', async () => {
+      purchases();
+      await sync().execute(system, { accountId: ALICE, delivery: delivery(31) });
+      expect(models.facts.get(key)).toEqual({
+        accountId: ALICE,
+        orderedAt: [at(1), at(100)],
+        marks: [
+          { kind: 'area', key: 'north-side', lastOrderedAt: at(1) },
+          { kind: 'category', key: MEAT, lastOrderedAt: at(1) },
+          { kind: 'category', key: FOOD, lastOrderedAt: at(1) },
+        ],
+        keepSince: at(365 * 24),
+      });
+      // Shipping has long removed the quote of an old order: it is not asked for.
+      expect(peers.quotesAsked).toEqual(['new', 'lost']);
+    });
+
+    it('goes on past a customer whose sync fails in the nightly run, and counts them', async () => {
+      purchases();
+      peers.failing = 'catalog';
+      expect(await new ReconcileCustomerReadModels(gate, deps).execute(system, {})).toEqual(
+        ok({ directoryRows: 1, customersWithOrders: 0, failed: 1, swept: 0 }),
+      );
+      // A unit that throws is counted the same way, and the old facts still go.
+      peers.failing = null;
+      models.upsertStats = () => Promise.reject(new Error('timeout'));
+      models.droppedBefore = null;
+      expect(await new ReconcileCustomerReadModels(gate, deps).execute(system, {})).toEqual(
+        ok({ directoryRows: 1, customersWithOrders: 0, failed: 1, swept: 0 }),
+      );
+      expect(models.droppedBefore).not.toBeNull();
+    });
+
+    it('leaves nothing of an account erased while its facts could not be read', async () => {
+      purchases();
+      peers.failing = 'catalog';
+      const upsert = models.upsertStats.bind(models);
+      models.upsertStats = (...args) => {
+        peers.accounts.delete(ALICE);
+        return upsert(...args);
+      };
+      expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(33) })).toEqual(
+        err({ code: 'customers.unavailable' }),
+      );
+      expect(models.directory.size).toBe(0);
+      expect(models.stats.size).toBe(0);
+    });
+
+    it.each(['facts', 'catalog', 'shipping'] as const)(
+      'keeps the order count but no facts when %s cannot answer, and the event comes again',
+      async (failing) => {
+        purchases();
+        peers.failing = failing;
+        expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(32) })).toEqual(
+          err({ code: 'customers.unavailable' }),
+        );
+        // Who just ordered must not stay "never ordered" while a peer is down.
+        expect(models.stats.get(key)?.orderCount).toBeGreaterThan(0);
+        expect(models.facts.size).toBe(0);
+        peers.failing = null;
+        // The delivery was not used up: the same one syncs the facts.
+        expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(32) })).toEqual(
+          ok({ kept: true }),
+        );
+        expect(models.facts.size).toBe(1);
+      },
+    );
+
+    it('asks nobody about a customer without an order', async () => {
+      peers.failing = 'facts';
+      peers.accounts.set(BOB, record(BOB));
+      expect(await sync().execute(system, { accountId: BOB, delivery: delivery(33) })).toEqual(
+        ok({ kept: true }),
+      );
+      expect(models.facts.size).toBe(0);
+    });
   });
 
   describe('the last-order read', () => {

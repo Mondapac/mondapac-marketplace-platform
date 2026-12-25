@@ -18,11 +18,11 @@ export default function ExclusivePerksPage() {
     titleKey: 'customers.perks.title',
     noAccessKey: 'customers.perks.no-access',
     viewKeys: PERKS_VIEW_PERMISSIONS,
-    render: (session) => (
+    render: (session, zone) => (
       <ExclusivePerks
         canManage={session.permissionKeys.includes(OWN_PROMOTION_MANAGE_PERMISSION)}
         csrfToken={session.csrfToken}
-        timeZone={session.timezone}
+        timeZone={zone}
         {...perkAccessOf(session.permissionKeys)}
       />
     ),

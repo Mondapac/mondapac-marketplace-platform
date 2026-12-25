@@ -75,6 +75,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'DASHBOARD_SELLER_TASKS');
   await createCopy(name, 'REVIEWS_CORE');
   await createCopy(name, 'WALLET_SWITCH');
+  await createCopy(name, 'CHECKOUT_CREDIT');
   await createCopy(name, 'WALLET_CREDIT');
   await createCopy(name, 'ORDERING_REFUNDS');
   await createCopy(name, 'PAYOUT_HOLDS');
@@ -160,6 +161,8 @@ export default async function globalSetup(): Promise<void> {
  * - `reviews_core`: reviews-core.db-spec.ts compares the published review counts of a whole Market
  *   around the real time before and after its own reviews, while the other reviews db-specs publish
  *   reviews at the real time too, so none of theirs lives there.
+ * - `checkout_credit`: ordering-checkout-credit.db-spec.ts needs each Market's wallet switch active from
+ *   the hold to the capture, while the wallet files move it.
  * - `wallet_switch`: admin-step-up.db-spec.ts moves each Market's wallet switch through the admin
  *   step-up, so the switch of wallet-ledger.db-spec.ts never changes under it.
  * - `wallet_credit`: wallet-admin-credit.db-spec.ts moves each Market's wallet switch (active,
@@ -258,6 +261,7 @@ async function createCopy(
     | 'DASHBOARD_SELLER_TASKS'
     | 'REVIEWS_CORE'
     | 'WALLET_SWITCH'
+    | 'CHECKOUT_CREDIT'
     | 'WALLET_CREDIT'
     | 'ORDERING_REFUNDS'
     | 'PAYOUT_HOLDS'

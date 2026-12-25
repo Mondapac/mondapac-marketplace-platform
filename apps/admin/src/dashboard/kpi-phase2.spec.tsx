@@ -214,7 +214,7 @@ describe('the phase 2 admin cards', () => {
     expect(within(o).getByText('Other states')).toBeTruthy();
     expect(within(o).getByText('Not recorded')).toBeTruthy();
 
-    const d = region('Discount cost');
+    const d = region('Marketing cost');
     expect(within(d).getByText('$18,400.00')).toBeTruthy();
     expect(within(d).getByText('Fewer than 5 uses')).toBeTruthy();
     expect(within(d).getByText('Held back')).toBeTruthy();
@@ -241,7 +241,7 @@ describe('the phase 2 admin cards', () => {
       'Abandoned carts',
       'Searches with no results',
       'Orders by state',
-      'Discount cost',
+      'Marketing cost',
     ]) {
       const button = screen.getByRole('button', { name: `What is ${name}?` });
       fireEvent.click(button);
@@ -282,7 +282,7 @@ describe('the phase 2 admin cards', () => {
       'Abandoned carts',
       'Searches with no results',
       'Orders by state',
-      'Discount cost',
+      'Marketing cost',
     ]) {
       expect(screen.queryByText(name)).toBeNull();
     }
@@ -291,7 +291,7 @@ describe('the phase 2 admin cards', () => {
     // The money key alone opens neither the target (needs its view key) nor the discount cost.
     page(answer(ALL_SECTIONS), ['commission-payouts.settlement.view']);
     expect(screen.queryByText('Monthly target')).toBeNull();
-    expect(screen.queryByText('Discount cost')).toBeNull();
+    expect(screen.queryByText('Marketing cost')).toBeNull();
     expect(screen.queryByText('Searches with no results')).toBeNull();
   });
 
@@ -312,7 +312,7 @@ describe('the phase 2 admin cards', () => {
       'Abandoned carts',
       'Searches with no results',
       'Orders by state',
-      'Discount cost',
+      'Marketing cost',
     ]) {
       const alert = within(region(name)).getByRole('alert');
       expect(alert.textContent).toContain('could not be loaded');
@@ -370,7 +370,7 @@ describe('the phase 2 admin cards', () => {
     expect(within(region('Orders by state')).getByText('Not enough data yet')).toBeTruthy();
     // The hint gives the rule, not the count: a figure from fewer than 5 orders is not shown.
     expect(
-      within(region('Discount cost')).getByText('Shown once 5 or more orders used a discount.'),
+      within(region('Marketing cost')).getByText('Shown once 5 or more orders used a discount.'),
     ).toBeTruthy();
     expect(screen.getByText('Not enough data yet: fewer than 5 carts.')).toBeTruthy();
     expect(screen.queryByText('$0.00')).toBeNull();
@@ -411,7 +411,7 @@ describe('the phase 2 admin cards', () => {
       'Shopping funnel',
       'Searches with no results',
       'Orders by state',
-      'Discount cost',
+      'Marketing cost',
     ]) {
       expect(screen.getByRole('region', { name })).toBeTruthy();
     }

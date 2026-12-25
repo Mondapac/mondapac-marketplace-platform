@@ -1,5 +1,9 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { CustomerDirectoryEntry, CustomerStatsEntry } from '../../domain/customer-read-models';
+import type {
+  CustomerDirectoryEntry,
+  CustomerOrderFacts,
+  CustomerStatsEntry,
+} from '../../domain/customer-read-models';
 
 /**
  * The customers read models (`customers.customer_directory` and `customers.customer_stats`).
@@ -36,6 +40,21 @@ export interface CustomerReadModelRepository {
     now: Temporal.Instant,
   ): Promise<void>;
 
+  /**
+   * Brings the customer's recent orders and marks in line with `facts`, in the unit that wrote their
+   * directory row (its lock orders two writers). The recent orders are replaced; a mark is added or
+   * moved to a newer order and never taken away before `keepSince`, because an area or a category
+   * that can no longer be worked out was still true. Nothing is written when nothing changed.
+   */
+  recordOrderFacts(
+    market: MarketContext,
+    facts: CustomerOrderFacts,
+    keepSince: Temporal.Instant,
+  ): Promise<void>;
+
+  /** Removes every customer's recent orders and marks from before `before` (the year they are kept). */
+  dropOrderFactsBefore(market: MarketContext, before: Temporal.Instant): Promise<void>;
+
   /** The stats row of one customer, or null when it has none. */
   findStats(market: MarketContext, accountId: Id<'Account'>): Promise<CustomerStatsEntry | null>;
 
@@ -48,7 +67,7 @@ export interface CustomerReadModelRepository {
 
   /**
    * Removes everything the module keeps about one customer (account erasure, or an account
-   * identity no longer has): both read model rows and, since phase 2, the timeline, the admin
+   * identity no longer has): the read model rows and, since phase 2, the timeline, the admin
    * notes and the group memberships.
    */
   removeAllOf(market: MarketContext, accountId: Id<'Account'>): Promise<void>;

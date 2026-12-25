@@ -126,12 +126,17 @@ describe('reported page path', () => {
     );
   });
 
-  it.each(['/search', '/cart', '/account', '/account/orders/1', '/checkout', '/checkout/payment'])(
-    'drops it on %s',
-    (path) => {
-      expect(reportedPath(path, '?q=halal+lamb&email=a%40b.c')).toBe(path);
-    },
-  );
+  it.each([
+    '/search',
+    '/cart',
+    '/account',
+    '/account/orders/1',
+    '/checkout',
+    '/checkout/payment',
+    '/email/unsubscribe',
+  ])('drops it on %s', (path) => {
+    expect(reportedPath(path, '?q=halal+lamb&email=a%40b.c')).toBe(path);
+  });
 
   it('does not treat a lookalike path as sensitive', () => {
     expect(reportedPath('/searches', '?a=1')).toBe('/searches?a=1');
