@@ -235,7 +235,9 @@ describe('conditions in the change form', () => {
     edit(detail({}, { status: 'proposed' }));
     type(/Longest validity/, '24');
     const dialog = review();
-    expect(within(dialog).getByText(/Another admin has to approve this type/)).toBeTruthy();
+    expect(
+      within(dialog).getByText(/This type has to be approved, with these changes/),
+    ).toBeTruthy();
     expect(within(dialog).queryByText('Needs a second admin')).toBeNull();
   });
 
@@ -497,7 +499,9 @@ describe('conditions of a new type', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send for approval' }));
     // A refusal shows after the last line of the dialog, and is brought into view.
     const why = await within(dialog).findByText(/^Check 1: The text is empty/);
-    const last = within(dialog).getByText('Another admin has to approve it.');
+    const last = within(dialog).getByText(
+      /^Another admin has to approve it, unless your approval rules/,
+    );
     expect(last.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(dialog.scrollTop).toBe(900);
     refuse = false;

@@ -7,6 +7,15 @@ export const API_POLICIES = 'certification/admin/claim-policies';
 export const POLICY_VIEW_PERMISSION = 'certification.claim-policy.view';
 export const POLICY_EDIT_PERMISSION = 'certification.claim-policy.edit';
 export const REASON_MAX = 500;
+export const API_TYPE_RULE = 'certification/admin/type-approval-rule';
+
+/** Answer of GET and PUT certification/admin/type-approval-rule; version 0 = never changed. */
+export interface TypeApprovalRule {
+  readonly secondAdminRequired: boolean;
+  readonly version: number;
+  readonly updatedAt: string | null;
+  readonly updatedBy: { readonly accountId: string } | null;
+}
 
 export const PROPOSAL_KINDS = ['revision', 'reactivation', 'policy'] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
@@ -89,6 +98,11 @@ export interface TypeProposal {
     readonly reject: ProposalAction;
     readonly withdraw: ProposalAction;
   };
+  /**
+   * Set when the reader may approve their own proposal: what to ask the two-step code for, sent back
+   * as it is. The approval then needs a reason. Null or absent otherwise.
+   */
+  readonly selfApproval?: { readonly actionKey: string; readonly subject: string } | null;
 }
 
 export interface LocaleContent {

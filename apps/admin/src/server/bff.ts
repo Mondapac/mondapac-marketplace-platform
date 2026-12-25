@@ -20,6 +20,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'dashboard/admin/work-queue',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
+    // Whether a new certificate type needs a second admin (certification; key
+    // certification.type.view), on the same settings page.
+    'certification/admin/type-approval-rule',
     // The queue as a file (CSV or XLSX): the chosen ids or the list's own filter.
     'system-requests/admin/requests/export',
     'identity/admin/session',
@@ -546,6 +549,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/areas/marketplace',
     'system-requests/admin/review-policy/areas/content',
     'system-requests/admin/review-policy/review-due-days',
+    // The rule for new certificate types (certification; key certification.type.edit), behind a
+    // fresh two-step code.
+    'certification/admin/type-approval-rule',
     // A site menu's draft saved as a whole (storefront; editor key; the larger document body).
     // The older navigation form is gone: both menus have their own editor (Menus PR 3.2).
     'storefront/admin/site-menus/left/draft',

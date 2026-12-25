@@ -77,6 +77,8 @@
       "assistant-welcome-words": "smart assistant, greeting",
       "promotions-switch": "Promotions switched on",
       "promotions-switch-words": "discounts, offers, codes, campaigns, turn off",
+      "type-approval-rule": "New certificate types need a second admin",
+      "type-approval-rule-words": "certificate, type, approve, single admin, activate, halal",
       "mega-menu-enabled": "Show the mega menu in the header",
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
       "mega-menu-default": "Default mega menu"
@@ -3423,6 +3425,8 @@
           "proposed": "Type sent. Another admin has to approve it before sellers and customers see it.",
           "proposal-changed": "Proposal changed. Another admin has to approve it.",
           "type-approved": "Type approved. Sellers can now add certificates of this type.",
+          "activated": "Type activated. Sellers can now add certificates of this type.",
+          "sent-self": "Saved. Sellers can't use this type until you activate it below.",
           "type-rejected": "Type rejected.",
           "type-withdrawn": "Proposal withdrawn."
         },
@@ -3498,7 +3502,7 @@
           "save": "Save the change",
           "reload": "Reload the page",
           "at-once": "No second admin is needed. The changes are published at once.",
-          "proposed": "Another admin has to approve this type, with these changes, before sellers see it.",
+          "proposed": "This type has to be approved, with these changes, before sellers see it. Another admin approves it, unless your approval rules let you do it yourself.",
           "waits": "Needs a second admin"
         },
         "blocked": "A change or a reactivation of this type is waiting for a second admin. You can't save another change until it is answered.",
@@ -3521,10 +3525,10 @@
       },
       "reactivate": {
         "title": "Ask for reactivation",
-        "note": "A second admin has to approve this. {name} stays inactive until then.",
+        "note": "{name} stays inactive until this is approved. A second admin approves it, unless your approval rules let you do it yourself.",
         "reason": "Reason",
         "optional": "optional",
-        "reason-help": "Up to {max} characters. The second admin sees it.",
+        "reason-help": "Up to {max} characters. Whoever approves it sees it.",
         "reason-long": "Use {max} characters or fewer.",
         "confirm": "Send for approval"
       },
@@ -3532,6 +3536,7 @@
         "title": {
           "revision": "A change waiting for a second admin",
           "reactivation": "Reactivation waiting for a second admin",
+          "reactivation-self": "Reactivation waiting for you",
           "policy": "A policy change waiting for a second admin"
         },
         "sent": "Asked on",
@@ -3548,6 +3553,8 @@
         "cancel": "Cancel",
         "reload": "Reload the page",
         "second-admin": "You proposed this, so a different admin has to answer it.",
+        "own-self": "You asked for this. Your approval rules let you activate it yourself, with a reason and a two-step code.",
+        "activate": "Activate type",
         "no-actions": "Nothing can be done with this proposal from your account right now.",
         "confirm": {
           "approve": {
@@ -3676,6 +3683,7 @@
         "acting-as": "This can't be done while you're signed in as the seller.",
         "throttled": "Too many requests. Try again in a minute.",
         "csrf": "Your session needs a refresh. Reload the page.",
+        "code-again": "Your two-step code ran out before this was saved. Try again.",
         "unavailable": "The service is not available right now. Try again in a few minutes.",
         "unknown": "Something went wrong. Try again.",
         "not-proposer": "Only the admin who proposed this can withdraw it.",
@@ -3740,7 +3748,7 @@
         "send": "Send for approval",
         "terms": "Claim terms ({locale}):",
         "terms-none": "none",
-        "second-admin": "Another admin has to approve it.",
+        "second-admin": "Another admin has to approve it, unless your approval rules let you do it yourself.",
         "needs-issuer": "issuer",
         "needs-document": "document",
         "needs-expiry": "expiry",
@@ -3757,6 +3765,28 @@
         "failed-send": "We couldn't count the affected texts. You can still send it.",
         "failed-view": "We couldn't count the affected texts."
       },
+      "self": {
+        "title": "Activate {name}?",
+        "alone": "You're activating this without a second admin.",
+        "effect-new": "Sellers will be able to apply for it.",
+        "effect-again": "Sellers will be able to apply for it again.",
+        "words": "Text that uses these words can't be saved any more:",
+        "impact": "{products, plural, =0 {No products} one {# product} other {# products}} and {offers, plural, =0 {no offers} one {# offer} other {# offers}} use them now.",
+        "impact-at-least": "At least {products, plural, one {# product} other {# products}} and {offers, plural, one {# offer} other {# offers}} use them now.",
+        "impact-loading": "Counting the products that use them…",
+        "impact-failed": "We couldn't count the products that use them.",
+        "reason": "Reason (required)",
+        "reason-help": "Up to {max} characters. It is kept with this decision.",
+        "reason-missing": "Write a reason.",
+        "reason-long": "Use {max} characters or fewer.",
+        "code-next": "Next, we ask for your two-step code.",
+        "activate": "Activate"
+      },
+      "only-approver": {
+        "body": "No one else can approve this yet. It needs a second admin, and you are the only one who can approve certificate types.",
+        "open-rule": "Change this in Approval rules",
+        "ask": "Ask an admin who manages the approval rules."
+      },
       "creation": {
         "waiting": "Waiting for a second admin.",
         "hidden": "Sellers and customers don't see this type yet.",
@@ -3766,8 +3796,10 @@
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
-        "no-other-admin": "No one else can approve this yet. Ask the Platform Administrator to give another admin the certificate type edit permission.",
+        "waiting-self": "Waiting for you to activate it.",
         "own": "You proposed this. Another admin has to approve it.",
+        "own-self": "You proposed this. Your approval rules let you activate it yourself, with a reason and a two-step code.",
+        "activate": "Activate type",
         "approve": "Approve type",
         "reject": "Reject type",
         "withdraw": "Withdraw proposal",
@@ -25733,9 +25765,10 @@
     "policy": {
       "title": "Approval rules",
       "permission-view": "View approval rules",
-      "always-reviewed": "Changes to this policy are always reviewed, at high risk, by the people reviewers.",
+      "always-reviewed": "Changes to the areas and the review period are always reviewed, at high risk, by the people reviewers.",
       "reviewer-key": "Reviewer permission:",
       "view-only": "You can view the policy but not change it.",
+      "view-only-areas": "You can view the areas and the review period but not change them.",
       "conflict": "Someone else changed this policy first. The latest values were loaded; check them and save again.",
       "load-failed": "The approval rules could not be loaded. Try again.",
       "areas": {
@@ -25792,6 +25825,23 @@
         "saved": "Saved. Review request {number} opened.",
         "open": "Open request",
         "nothing": "Nothing changed."
+      },
+      "type-rule": {
+        "title": "Certificate types",
+        "label": "New certificate types need a second admin",
+        "help-on": "Someone other than the admin who proposed it approves a new or reactivated type.",
+        "help-off": "An admin can activate a type they proposed, with a reason and a two-step code. Turn this back on when a second admin joins.",
+        "view-only": "Your role can't change this.",
+        "load-failed": "This rule could not be loaded. Try again.",
+        "only-one": "You are the only admin who can approve certificate types, so nobody can approve a type you propose while this is on.",
+        "turn-on": "{count, plural, one {# admin} other {# admins}} can approve certificate types now. Turn this on so nobody activates a type alone.",
+        "summary-off": "New certificate types need a second admin: On to Off",
+        "summary-on": "New certificate types need a second admin: Off to On",
+        "effect-off": "An admin will be able to activate a new or reactivated type alone. Every other certificate change that needs a second admin still does.",
+        "effect-on": "A type that waits now will need a second admin too.",
+        "warning": "This change goes live now. You will be asked for your two-step code.",
+        "confirm": "Save",
+        "saved": "Saved."
       },
       "bar": {
         "region": "Unsaved changes",
@@ -28439,7 +28489,7 @@
         "about": "One certificate type: who can apply, what the seller must provide, how long a certificate runs, the extra review checks and its wording.",
         "good": [
           "Preview as seller shows what a seller reads before applying.",
-          "A new type, and a change that eases a rule, need a second admin.",
+          "A change that eases a rule needs a second admin. A new type does too, unless Approval rules turn that off.",
           "A type that needs an issuer can be used only once at least one of its issuers is active."
         ],
         "related": [
@@ -28451,10 +28501,11 @@
       },
       "certificates-types-new": {
         "title": "New certificate type",
-        "about": "Propose a new certificate type with its rules, requirements, validity, review checks and wording. It goes live after another admin approves it.",
+        "about": "Propose a new certificate type with its rules, requirements, validity, review checks and wording. It goes live after it is approved.",
         "good": [
           "Sellers see the guide and the requirements before they apply. Use Preview as seller to check them.",
-          "Ask only for what the reviewer needs."
+          "Ask only for what the reviewer needs.",
+          "A new type needs a second admin to approve it, unless Approval rules turn that off."
         ],
         "related": [
           {
@@ -28480,7 +28531,9 @@
       "certificates-types-typeId-policy": {
         "title": "Review policy",
         "about": "How certificates of this type are reviewed and how long an approval lasts.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type needs a second admin to approve it, unless Approval rules turn that off."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -29839,7 +29892,8 @@
         "title": "Approval rules",
         "about": "Which kinds of changes need another admin's review.",
         "good": [
-          "Changes still go live at once; a reviewer approves them or puts the previous value back."
+          "Changes still go live at once; a reviewer approves them or puts the previous value back.",
+          "While you are the only admin, turn off \"New certificate types need a second admin\" to activate a type yourself."
         ],
         "related": [
           {
@@ -30587,7 +30641,9 @@
           {
             "label": "Types",
             "text": "The kinds of certificate the platform accepts, such as Halal or Organic, and the rules for each.",
-            "points": ["A new type proposed by an admin needs a second admin to approve it."],
+            "points": [
+              "A new type needs a second admin to approve it, unless Approval rules turn that off."
+            ],
             "related": [
               {
                 "label": "Review queue",

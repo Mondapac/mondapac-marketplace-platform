@@ -29,6 +29,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'request.csrf': 'csrf',
   'request.too-large': 'too-large',
   'access.unavailable': 'unavailable',
+  'second-factor.required': 'code-again',
 };
 
 export interface TypeProblem {

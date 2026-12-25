@@ -6,6 +6,8 @@ import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { readActivities } from '../../../../../src/certificates/type-registry/read-activities.ts';
 import { TypeDetailView } from '../../../../../src/certificates/type-registry/type-detail.tsx';
+import { typeEditorCount } from '../../../../../src/certificates/type-registry/type-editors.ts';
+import { POLICY_VIEW_PERMISSION as RULES_VIEW_PERMISSION } from '../../../../../src/system-requests/types.ts';
 import {
   API_TYPES,
   POLICY_VIEW_PERMISSION,
@@ -70,6 +72,12 @@ export default async function TypePage({
   if (result.kind === 'forbidden') return shell(message('no-access'));
   if (result.kind === 'not-found') return shell(message('not-found'));
   if (result.kind !== 'ok') return shell(message('unavailable'));
+  // A proposer who needs a second admin: say so when there is none (FE-161).
+  const waiting = [result.body.pendingCreation, result.body.pendingReactivation].some(
+    (proposal) => proposal?.actions.approve.code === 'review.second-admin-required',
+  );
+  const editors =
+    waiting && keys.includes(TYPE_EDIT_PERMISSION) ? await typeEditorCount(keys) : null;
   const locale = await getLocale();
   const activities = await readActivities(keys, locale);
   const language = locale.split('-')[0] ?? locale;
@@ -91,6 +99,8 @@ export default async function TypePage({
         accountId={gate.session.accountId}
         activities={activities}
         canViewIssuers={keys.includes(ISSUER_VIEW_PERMISSION)}
+        onlyApprover={editors === 1}
+        canOpenRule={keys.includes(RULES_VIEW_PERMISSION)}
         done={typeof done === 'string' ? done : null}
       />
     </>,
