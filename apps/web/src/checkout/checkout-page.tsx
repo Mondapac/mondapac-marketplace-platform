@@ -397,7 +397,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
       setAsking(false);
       setCustomer(null);
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'pay' });
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {
       // A price moved on the server: the cart shows the prices of now, and the server's summary

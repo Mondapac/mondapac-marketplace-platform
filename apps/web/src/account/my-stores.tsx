@@ -119,7 +119,7 @@ export function MyStores() {
     const result = await unfollowStore(row.sellerId);
     if (result.kind === 'signed-out') {
       setState((current) => omit(current, row.sellerId));
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'my-stores' });
       return;
     }
     if (result.kind !== 'ok') {

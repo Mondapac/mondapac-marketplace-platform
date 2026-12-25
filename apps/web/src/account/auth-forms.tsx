@@ -12,7 +12,7 @@ import {
   signUp,
   type EmailCodeSource,
 } from './customer-api.ts';
-import { EmailCodeSignIn } from './email-code-sign-in.tsx';
+import { EmailCodeSignIn, type SignInIntro } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
 import { useLegalLinks } from './legal-links.tsx';
 import { usePasswordRules } from './password-rules.ts';
@@ -67,6 +67,7 @@ export function AuthForms({
   startMode = 'login',
   codeSource,
   inline = false,
+  intro,
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
@@ -88,6 +89,8 @@ export function AuthForms({
   readonly codeSource?: EmailCodeSource;
   /** The form is a part of a page with its own title (checkout): see `EmailCodeSignIn`. */
   readonly inline?: boolean;
+  /** Why the buyer is asked to log in: the first step's title and the line under it. */
+  readonly intro?: SignInIntro;
 }) {
   const t = useTranslations('account.auth');
   const legalLinks = useLegalLinks(inline);
@@ -258,6 +261,7 @@ export function AuthForms({
           finishSignIn={finishCodeSignIn}
           {...(codeSource === undefined ? {} : { source: codeSource })}
           inline={inline}
+          {...(intro === undefined ? {} : { intro })}
           onUsePassword={(email) => {
             clearProblems();
             setTypedEmail(email.trim());
@@ -419,10 +423,12 @@ export function AuthForms({
       );
 
     const login = mode === 'login';
+    // Without the code steps this form is the first step, so it is the one that says why.
+    const why = codeFirst ? undefined : intro;
     return (
       <>
         {heading(
-          login ? t('log-in') : t('create-title'),
+          why?.title ?? (login ? t('log-in') : t('create-title')),
           codeFirst
             ? () => {
                 clearProblems();
@@ -430,6 +436,7 @@ export function AuthForms({
               }
             : undefined,
         )}
+        {why?.note}
         <div className="ac-tabs" role="group" aria-label={t('tabs')}>
           <button
             type="button"

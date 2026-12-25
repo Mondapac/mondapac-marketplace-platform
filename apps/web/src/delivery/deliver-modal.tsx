@@ -442,7 +442,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                         aria-haspopup="dialog"
                         onClick={() => {
                           close();
-                          setLoginOpen(true);
+                          setLoginOpen(true, { for: 'deliver' });
                         }}
                       >
                         {chunks}

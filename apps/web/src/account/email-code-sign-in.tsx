@@ -36,6 +36,13 @@ type Problem =
   | { readonly kind: 'disabled' }
   | { readonly kind: 'name-invalid' };
 
+/** Why the buyer is asked to log in, in place of the first step's general title. */
+export interface SignInIntro {
+  readonly title: string;
+  /** The line under the title. */
+  readonly note: ReactNode;
+}
+
 /** The digits of what was typed or pasted (spaces and dashes are allowed), at most six. */
 export const digitsOf = (value: string): string => value.replace(/\D/gu, '').slice(0, 6);
 
@@ -66,6 +73,7 @@ export function EmailCodeSignIn({
   onUnavailable,
   source,
   inline = false,
+  intro,
   children,
 }: {
   /** Draws a step's title; `back` is given on the code step (back to the email). */
@@ -80,6 +88,8 @@ export function EmailCodeSignIn({
   readonly onUnavailable: (email: string) => void;
   readonly source?: EmailCodeSource;
   readonly inline?: boolean;
+  /** Named on the email step; the later steps keep their own titles. */
+  readonly intro?: SignInIntro;
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('account.auth.code');
@@ -419,7 +429,8 @@ export function EmailCodeSignIn({
 
   return (
     <div ref={box} className="ac-dc">
-      {inline ? null : heading(t('start-title'))}
+      {inline ? null : heading(intro?.title ?? t('start-title'))}
+      {intro?.note}
       <form
         className="ac-f"
         noValidate
