@@ -11,6 +11,7 @@ import {
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { DiscountedOrdersPage } from '../../src/modules/promotions/contracts/promotions-reporting.facade';
 import type { QuoteRequest } from '../../src/modules/promotions/contracts/promotions.facade';
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { CheckWasPrice } from '../../src/modules/promotions/application/use-cases/check-was-price.use-case';
@@ -28,6 +29,7 @@ import { summaryOf } from '../../src/modules/promotions/domain/redemption';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PrismaDiscountUseReader } from '../../src/modules/promotions/infrastructure/prisma-discount-use.reader';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -930,5 +932,219 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
         ),
       ),
     ).toBe(CHECK);
+  });
+
+  it('keeps what a discount took per seller with its redemption, written once', async () => {
+    const productId = ids.next<'Product'>();
+    const p = await created(
+      make(CreateOwnPromotion).execute(seller, {
+        type: 'SELLER_SALE',
+        name: 'Parts',
+        funding: 'SELLER',
+        startsAt: startsAt(),
+        reward: { kind: 'PERCENT', bps: 1000 },
+        productIds: [productId],
+      }),
+    );
+    const taken = await pricedOrder(request(productId, 5000n, 2, { testMode: false }));
+    expect(await taken.redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+    const parts = () =>
+      rows(
+        `SELECT promotion_key, seller_id, on_delivery, currency, amount_minor::text AS amount,
+                seller_share_minor::text AS seller, platform_share_minor::text AS platform,
+                tenant_id
+           FROM promotions.redemption_seller_shares WHERE market_id = $1 AND order_id = $2`,
+        [market.marketId, taken.orderId],
+      );
+    const written = [
+      {
+        promotion_key: p.id,
+        seller_id: sellerId,
+        on_delivery: false,
+        currency,
+        amount: '1000',
+        seller: '1000',
+        platform: '0',
+        tenant_id: market.tenantId,
+      },
+    ];
+    expect(await parts()).toEqual(written);
+
+    const insert = (key: string, shop: string, amount: number, own: number, platform: number) =>
+      state(
+        sql.query(
+          `INSERT INTO promotions.redemption_seller_shares
+             (market_id, order_id, promotion_key, seller_id, tenant_id, on_delivery, currency,
+              amount_minor, seller_share_minor, platform_share_minor, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, false, $6, $7, $8, $9, now())`,
+          [
+            market.marketId,
+            taken.orderId,
+            key,
+            shop,
+            market.tenantId,
+            currency,
+            amount,
+            own,
+            platform,
+          ],
+        ),
+      );
+    // One row per discount and seller, of a redemption that exists, whose shares add up.
+    expect(await insert(p.id, sellerId, 5, 5, 0)).toBe(UNIQUE);
+    expect(await insert(ids.next<'Promotion'>(), sellerId, 5, 5, 0)).toBe('23503');
+    expect(await insert(p.id, ids.next<'Seller'>(), 5, 3, 1)).toBe(CHECK);
+    expect(await insert(p.id, ids.next<'Seller'>(), 0, 0, 0)).toBe(CHECK);
+    expect(await insert('order', ids.next<'Seller'>(), 5, 5, 0)).toBe(CHECK);
+
+    const update = `UPDATE promotions.redemption_seller_shares SET recorded_at = now() WHERE order_id = $1`;
+    const remove = `DELETE FROM promotions.redemption_seller_shares WHERE order_id = $1`;
+    for (const statement of [update, remove]) {
+      expect(await state(sql.query(statement, [taken.orderId]))).toBe(NO_PRIVILEGE);
+      expect(await state(owner.query(statement, [taken.orderId]))).toBe(RESTRICT);
+    }
+    expect(await state(owner.query('TRUNCATE promotions.redemption_seller_shares'))).toBe(RESTRICT);
+    expect(await parts()).toEqual(written);
+  });
+
+  it('answers reporting the paid orders, what each discount took, and what runs now (marketing plan PR 0.8)', async () => {
+    const reader = new PrismaDiscountUseReader(db.service);
+    const reading = async <T>(work: () => Promise<T>, target = market): Promise<T> => {
+      const read = await db.unitOfWork.run(target, async () => ok(await work()), {
+        readOnly: true,
+      });
+      if (!read.ok) throw new Error('unit failed');
+      return read.value;
+    };
+    // A time of its own, so other tests' orders are outside the window.
+    clock.advance(Temporal.Duration.from({ minutes: 317 }));
+    const productId = ids.next<'Product'>();
+    const p = await created(
+      make(CreateOwnPromotion).execute(seller, {
+        type: 'SELLER_SALE',
+        name: 'Reported',
+        funding: 'SELLER',
+        startsAt: startsAt(),
+        reward: { kind: 'PERCENT', bps: 1000 },
+        productIds: [productId],
+      }),
+    );
+    const order = async () => {
+      const o = await pricedOrder(request(productId, 5000n, 1, { testMode: false }));
+      expect((await o.redeem()).ok).toBe(true);
+      return o.orderId;
+    };
+    const pay = (orderId: Id<'Order'>) =>
+      make(ConfirmRedemptions).execute(system, { delivery: delivery(), orderId });
+    const from = clock.now();
+    const [kept, cancelled, unpaid] = [await order(), await order(), await order()];
+    await pay(kept);
+    await pay(cancelled);
+    const paidAt = clock.now();
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    const cancelledAt = clock.now();
+    const orders = async (since: Temporal.Instant | null, to: Temporal.Instant, limit = 100) => {
+      const found: string[] = [];
+      let after: Id<'Order'> | null = null;
+      do {
+        const cursor: Id<'Order'> | null = after;
+        const read: DiscountedOrdersPage = await reading(() =>
+          reader.discountedOrders(market, { from: since, to }, cursor, limit),
+        );
+        expect(read.orderIds.length).toBeLessThanOrEqual(limit);
+        found.push(...read.orderIds);
+        after = read.next as Id<'Order'> | null;
+      } while (after !== null);
+      return found;
+    };
+    expect(await orders(from, cancelledAt)).toEqual([kept, cancelled].sort());
+    expect(await orders(from, cancelledAt, 1)).toEqual([kept, cancelled].sort());
+    const released = await make(ReleaseCancelledRedemptions).execute(system, {
+      delivery: delivery(),
+      orderId: cancelled,
+    });
+    expect(released.ok).toBe(true);
+    // A cancellation brings the order back into the window it happened in, that order alone.
+    const end = cancelledAt.add({ minutes: 1 });
+    expect(await orders(cancelledAt, end)).toEqual([cancelled]);
+    expect(await orders(null, end)).toEqual(expect.arrayContaining([kept, cancelled]));
+    expect(await orders(null, end)).not.toContain(unpaid);
+
+    // A use from before the sellers were recorded: a paid row without its parts.
+    const old = ids.next<'Order'>();
+    await owner.query(
+      `INSERT INTO promotions.redemptions (id, market_id, tenant_id, order_id, promotion_key, kind,
+         customer_account_id, currency, amount_minor, seller_share_minor, platform_share_minor,
+         budget_month, status, reserved_at)
+       VALUES (gen_random_uuid(), $1, $2, $3, 'first-order', 'FIRST_ORDER', gen_random_uuid(), $4,
+         700, 0, 700, '2026-10', 'RESERVED', $5)`,
+      [market.marketId, market.tenantId, old, currency, from.toString()],
+    );
+    await owner.query(
+      `UPDATE promotions.redemptions SET status = 'CONFIRMED', confirmed_at = $2 WHERE order_id = $1`,
+      [old, paidAt.toString()],
+    );
+    const uses = await reading(() => reader.usesOf(market, [kept, cancelled, unpaid, old]));
+    const taken = { amount: 500n, sellerShare: 500n, platformShare: 0n };
+    const own = {
+      key: p.id,
+      kind: 'PROMOTION',
+      ownerSellerId: sellerId,
+      onDelivery: false,
+      currency,
+      ...taken,
+      confirmedAt: paidAt,
+      sellers: [{ sellerId, onDelivery: false, ...taken }],
+    };
+    expect(uses).toEqual(
+      [
+        { ...own, orderId: kept, released: false },
+        { ...own, orderId: cancelled, released: true },
+        {
+          ...own,
+          orderId: old,
+          key: 'first-order',
+          kind: 'FIRST_ORDER',
+          ownerSellerId: null,
+          amount: 700n,
+          sellerShare: 0n,
+          platformShare: 700n,
+          released: false,
+          sellers: null,
+        },
+      ].sort((a, b) => (a.orderId < b.orderId ? -1 : 1)),
+    );
+    const other = marketOf(code === 'AU' ? 'ZZ' : 'AU');
+    expect(await reading(() => reader.usesOf(other, [kept]), other)).toEqual([]);
+
+    const live = await reading(() => reader.liveDiscounts(market, clock.now()));
+    expect(live.find((one) => one.id === p.id)).toMatchObject({
+      type: 'SELLER_SALE',
+      name: 'Reported',
+      funding: 'SELLER',
+      ownerSellerId: sellerId,
+      endsAt: null,
+      spentMinor: 1_000n,
+    });
+    const before = await reading(() =>
+      reader.liveDiscounts(market, clock.now().subtract({ hours: 24 * 30 })),
+    );
+    expect(before.map((one) => one.id)).not.toContain(p.id);
+
+    // The open reviews, against the queue's own summary. One snapshot: the queue is the Market's, so
+    // another spec file may open one meanwhile.
+    const counts = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok({
+          all: await reader.openReviews(market, Temporal.Instant.from('2100-01-01T00:00:00Z')),
+          none: await reader.openReviews(market, Temporal.Instant.from('2000-01-01T00:00:00Z')),
+          open: (await deps.reviews.openSummary(market)).count,
+        }),
+      { isolation: 'serializable' },
+    );
+    if (!counts.ok) throw new Error('unit failed');
+    const { all, none, open } = counts.value;
+    expect([all.count, all.overdue, none.count, none.overdue]).toEqual([open, open, open, 0]);
   });
 });

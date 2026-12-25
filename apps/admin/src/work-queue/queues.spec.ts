@@ -18,7 +18,7 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 20 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 21 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
   });
 
@@ -51,6 +51,18 @@ describe('the admin queues against the API', () => {
       requires: 'catalog.product.view',
       href: '/catalog/products?photo=needs-attention',
       signal: 'age',
+    });
+  });
+
+  it('opens the seller promotions to review and the budgets near their limit on their lists', () => {
+    const queue = (key: string) => ADMIN_QUEUES.find((entry) => entry.key === key);
+    expect(queue('promotions.reviews')).toMatchObject({
+      requires: 'promotions.promotion.manage',
+      href: '/review?type=promotion',
+    });
+    expect(queue('promotions.budgets-near-limit')).toMatchObject({
+      requires: 'promotions.promotion.manage',
+      href: '/promotions?budget=warning',
     });
   });
 });

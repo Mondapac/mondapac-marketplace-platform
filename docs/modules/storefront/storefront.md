@@ -1772,7 +1772,8 @@ and the rules are in docs/modules/memberships/notes.md, "The buyer's own club ca
 
 - `/offers` reads `GET search/offers` (search.md "Offers page"): the stores' own offers as short lines,
   then every product that costs less now. Chips by category and by the area of the store, with counts;
-  a group with one choice is left out. The filters are in the address (`?category=<slug>&area=<code>&store=<slug>`),
+  a group with one choice is left out, and the choice in use is always shown, with 0 when nothing is
+  under it. The filters are in the address (`?category=<slug>&area=<code>&store=<slug>`),
   Load more keeps them, and the page stays out of the search index. `src/offers/`.
 - A line is written from the offer's facts (`src/offers/store-offer-lines.tsx`), with every limit it
   has; one with a part that cannot be read is left out, never shown with fewer terms. The block says
@@ -1780,3 +1781,14 @@ and the rules are in docs/modules/memberships/notes.md, "The buyer's own club ca
 - `/s/<slug>` has an Offers tab when the store has a live offer: its lines, its first 24 products that
   cost less, and a link to `/offers?store=<slug>`. No offer, or a failed read, means no tab.
 - Deploy the API before the site: without the route the page says it could not load.
+
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).

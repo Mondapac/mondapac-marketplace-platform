@@ -40,7 +40,7 @@ import {
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { reviewsOutbox } from './reviews-outbox-support';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { reviewsCoreOwnerTestDatabaseUrl, reviewsCoreTestDatabaseUrl } from './test-database';
 
 // Reviews as the application role in both Market fixtures: the tables' own guards (the unique
 // keys, the CHECKs, insert-only logs, no delete, column-level grants, no key to another schema),
@@ -102,9 +102,9 @@ describe.each(TEST_MARKETS)('reviews in market %s (database)', (code) => {
   let offers: FakeOffers;
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    db = createPersistence({ databaseUrl: reviewsCoreTestDatabaseUrl() });
+    sql = new Client({ connectionString: reviewsCoreTestDatabaseUrl() });
+    owner = new Client({ connectionString: reviewsCoreOwnerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
     deliveries = new FakeDeliveries();
