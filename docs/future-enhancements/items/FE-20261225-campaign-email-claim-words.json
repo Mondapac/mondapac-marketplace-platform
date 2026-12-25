@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-email-claim-words",
+  "area": "admin",
+  "title": "Warn about certification words in the text of a campaign email",
+  "desc": "An admin writes the text. The words of certified types and health claims are not checked, as they are for products. A warning would help the second person.",
+  "src": "docs/modules/marketing/campaign-emails.md (marketing plan PR 5.3)",
+  "date": "2026-12-25",
+  "trig": "before the first campaign email about certified goods",
+  "prio": "متوسط",
+  "status": "موکول"
+}

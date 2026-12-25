@@ -10,7 +10,12 @@ import {
   type CardProps,
 } from '../dashboard/kpi-parts.tsx';
 import { FIGURE, Hint, MUTED, Tile, failedCard } from '../dashboard/kpi-phase2.tsx';
-import type { BoughtAgainKpi, FirstOrderEffectKpi, NewBuyersKpis } from '../dashboard/kpi-types.ts';
+import type {
+  BoughtAgainKpi,
+  FirstOrderEffectKpi,
+  FriendInvitesKpi,
+  NewBuyersKpis,
+} from '../dashboard/kpi-types.ts';
 import { MIN_ORDERS } from '../dashboard/kpis.tsx';
 import { BuyerOrdersBar } from './new-buyers-bar.tsx';
 
@@ -95,6 +100,42 @@ function CostPerNewBuyer({ effect }: { readonly effect: FirstOrderEffectKpi }) {
   );
 }
 
+/** How many of the new buyers came in one way: the share, or the words in its place. */
+function CameBy({
+  label,
+  share,
+  newBuyers,
+  words,
+}: {
+  readonly label: string;
+  /** Null: `words` stand in for it. */
+  readonly share: { readonly buyers: number; readonly shareBp: number } | null;
+  readonly newBuyers: number;
+  readonly words: string;
+}) {
+  const t = useTranslations('analytics.marketing');
+  const locale = useLocale();
+  return (
+    <div className="flex items-start justify-between gap-4 text-sm">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-fg">{label}</span>
+        {share === null ? null : (
+          <span className={MUTED}>
+            {t('new-buyers.came-of', { count: share.buyers, buyers: newBuyers })}
+          </span>
+        )}
+      </span>
+      {share === null ? (
+        <span className="shrink-0 font-medium text-fg-secondary">{words}</span>
+      ) : (
+        <span className="shrink-0 font-semibold tabular-nums text-fg">
+          {kpiRate(share.shareBp, locale)}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function CameWithDiscount({
   effect,
   newBuyers,
@@ -103,27 +144,36 @@ function CameWithDiscount({
   readonly newBuyers: number;
 }) {
   const t = useTranslations('analytics.marketing');
-  const locale = useLocale();
   const missing = missingEffect(effect);
-  const shown = missing === null && effect.status === 'available' ? effect : null;
   return (
-    <div className="flex items-start justify-between gap-4 text-sm">
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-fg">{t('new-buyers.first-order.label')}</span>
-        {shown === null ? null : (
-          <span className={MUTED}>
-            {t('new-buyers.first-order.of', { orders: shown.orders, buyers: newBuyers })}
-          </span>
-        )}
-      </span>
-      {shown === null ? (
-        <span className="shrink-0 font-medium text-fg-secondary">{t(missing ?? 'not-enough')}</span>
-      ) : (
-        <span className="shrink-0 font-semibold tabular-nums text-fg">
-          {kpiRate(shown.shareBp, locale)}
-        </span>
-      )}
-    </div>
+    <CameBy
+      label={t('new-buyers.first-order.label')}
+      share={
+        missing === null && effect.status === 'available'
+          ? { buyers: effect.orders, shareBp: effect.shareBp }
+          : null
+      }
+      newBuyers={newBuyers}
+      words={t(missing ?? 'not-enough')}
+    />
+  );
+}
+
+function CameByFriend({
+  invites,
+  newBuyers,
+}: {
+  readonly invites: FriendInvitesKpi;
+  readonly newBuyers: number;
+}) {
+  const t = useTranslations('analytics.marketing');
+  return (
+    <CameBy
+      label={t('new-buyers.friend.label')}
+      share={invites.status === 'available' ? invites : null}
+      newBuyers={newBuyers}
+      words={t(invites.status === 'unavailable' ? 'unavailable' : 'not-enough')}
+    />
   );
 }
 
@@ -151,6 +201,7 @@ export function NewBuyersCard({
         const k = buyers.kpis;
         const scope = range(buyers.value);
         const effect = k.firstOrderDiscount;
+        const invites = k.friendInvites ?? null;
         const few = tooFew(k.newBuyers);
         const change = few
           ? undefined
@@ -168,6 +219,7 @@ export function NewBuyersCard({
                 definition={[
                   t('new-buyers.definition'),
                   ...(effect === null ? [] : [t('new-buyers.definition-cost')]),
+                  ...(invites === null ? [] : [t('new-buyers.definition-friend')]),
                 ].join(' ')}
               />
             }
@@ -199,6 +251,7 @@ export function NewBuyersCard({
               {effect === null ? null : (
                 <CameWithDiscount effect={effect} newBuyers={k.newBuyers} />
               )}
+              {invites === null ? null : <CameByFriend invites={invites} newBuyers={k.newBuyers} />}
             </div>
           </DashboardCard>
         );

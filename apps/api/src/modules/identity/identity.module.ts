@@ -233,6 +233,7 @@ import { CustomerLanguageOf } from './application/use-cases/customer-language-of
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
+import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountOf } from './application/use-cases/customer-account-of.use-case';
 import { AdminRequestCustomerEmailChange } from './application/use-cases/admin-request-customer-email-change.use-case';
@@ -1363,6 +1364,7 @@ function useCaseProvider<D, U>(
       grants: true,
       effectiveKeys: true,
     }),
+    useCaseProvider(OwnAdminEmail, { unitOfWork: true, accounts: true }),
     useCaseProvider(OwnOwnerEmail, {
       unitOfWork: true,
       accounts: true,
@@ -2610,6 +2612,7 @@ function useCaseProvider<D, U>(
         SeoIndexingAlertRecipients,
         OrderAlertSessions,
         OwnOwnerEmail,
+        OwnAdminEmail,
         RequireStepUp,
         CheckCreditSpend,
         CustomerAccountOf,
@@ -2652,6 +2655,7 @@ function useCaseProvider<D, U>(
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         orderAlertSessions: OrderAlertSessions,
         ownOwnerEmail: OwnOwnerEmail,
+        ownAdminEmail: OwnAdminEmail,
         requireStepUp: RequireStepUp,
         checkCreditSpend: CheckCreditSpend,
         customerAccountOf: CustomerAccountOf,
@@ -2694,6 +2698,7 @@ function useCaseProvider<D, U>(
           seoIndexingAlertRecipients,
           orderAlertSessions,
           ownOwnerEmail,
+          ownAdminEmail,
           requireStepUp,
           checkCreditSpend,
           customerAccountOf,

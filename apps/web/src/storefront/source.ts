@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { friendOfferOf, type FriendOffer } from '../invite/friend-offer.ts';
 import { apiGet, apiGetBytes, type ApiRead } from './api.ts';
 import { hasSessionCookie, sessionGet } from './session.ts';
 import { sessionCookieNames } from './session-relay.ts';
@@ -444,6 +445,16 @@ export async function loadInvitedStoreSlug(token: string): Promise<string | unde
   if (answer.kind !== 'ok') return undefined;
   const slug = (answer.body as { slug?: unknown } | null)?.slug;
   return typeof slug === 'string' && slug.length <= 50 && STORE_SLUG.test(slug) ? slug : undefined;
+}
+
+/**
+ * What a friend's invite gives (`GET promotions/referral-offer`, anonymous), or undefined while no
+ * program is on (one in test mode counts as none), for an outage and in the sample store. The API is
+ * not told of the code, and never says whether one exists.
+ */
+export async function loadFriendOffer(): Promise<FriendOffer | undefined> {
+  const answer = await apiGet<unknown>('promotions/referral-offer');
+  return answer.kind === 'ok' ? friendOfferOf(answer.body) : undefined;
 }
 
 /** The store page's opening hours: absent while the Market does not use them. */

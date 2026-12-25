@@ -95,6 +95,12 @@ export interface CreditRepository {
     promotionId: Id<'Promotion'>,
     recipient?: Id<'Account'>,
   ): Promise<number>;
+  /** What a referrer really received in store credit under a promotion: GRANTED credits only. */
+  referrerCreditTotal(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ): Promise<bigint>;
   /**
    * What one order has been credited by one kind (PENDING and GRANTED; a RECORDED test-mode credit
    * is not money): the cashback cap is per order.

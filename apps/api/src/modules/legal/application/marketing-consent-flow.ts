@@ -272,6 +272,45 @@ export async function marketingEmailConsentOf(
   );
 }
 
+/** The most accounts one page of {@link marketingEmailAudience} reads. */
+export const MAX_AUDIENCE_PAGE = 500;
+
+export interface MarketingEmailAudiencePage {
+  /** The accounts of this page that agreed to the kind, by id; may be empty before the end. */
+  readonly accountIds: readonly Id<'Account'>[];
+  /** Where the next page starts; null at the end. */
+  readonly nextAfter: Id<'Account'> | null;
+}
+
+/**
+ * One page of the customer accounts that agree now to marketing email of a kind, by the same rule
+ * as {@link marketingEmailConsentOf}. Ids only. The send still asks for each account again.
+ */
+export async function marketingEmailAudience(
+  deps: LegalDependencies,
+  context: CallContext,
+  input: {
+    readonly kind: EmailKind;
+    readonly after: Id<'Account'> | null;
+    readonly limit: number;
+  },
+): Promise<Result<MarketingEmailAudiencePage, never>> {
+  const limit = Math.min(Math.max(Math.trunc(input.limit), 1), MAX_AUDIENCE_PAGE);
+  return deps.unitOfWork.run<MarketingEmailAudiencePage, never>(
+    context.market,
+    async () => {
+      const rows = await deps.consents.grantedPage(context.market, EMAIL, input.after, limit);
+      return ok({
+        accountIds: rows
+          .filter((row) => kindsOf(row).includes(input.kind))
+          .map((row) => row.accountId),
+        nextAfter: rows.length < limit ? null : (rows.at(-1)?.accountId ?? null),
+      });
+    },
+    { readOnly: true },
+  );
+}
+
 /**
  * Withdraws the marketing email consent, every kind of it, of the account named by a verified unsubscribe link
  * (notifications checks the link's signature before it calls). Answers whether anything changed;

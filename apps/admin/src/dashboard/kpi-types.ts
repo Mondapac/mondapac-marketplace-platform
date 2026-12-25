@@ -559,6 +559,11 @@ export type FirstOrderEffectKpi =
       readonly shareBp: number;
     };
 
+export type FriendInvitesKpi =
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | { readonly status: 'available'; readonly buyers: number; readonly shareBp: number };
+
 export interface NewBuyersKpis {
   /** Each checkout once, however many sellers it had. */
   readonly newBuyers: number;
@@ -569,6 +574,8 @@ export interface NewBuyersKpis {
   readonly boughtAgain: BoughtAgainKpi;
   /** Null: the discount is off and was not used, so its figures are left out. */
   readonly firstOrderDiscount: FirstOrderEffectKpi | null;
+  /** Null, or left out by an older API: no invite brought anybody, or it is not for this viewer. */
+  readonly friendInvites?: FriendInvitesKpi | null;
 }
 
 export interface RunningBudget {

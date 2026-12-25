@@ -318,7 +318,8 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 The customer chooses offers, news, cart reminders and review invitations one by one; `legal` holds the
 consent and `notifications` asks it before each mail. Switch: Market config
 `notifications.emailKinds.enabled`, off for AU. A campaign mail (5.3) is of the kind `offers` or
-`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email".
+`news`. Text: docs/modules/legal/notes.md, "Consent per kind of marketing email". The emails of a
+campaign: docs/modules/marketing/campaign-emails.md.
 
 ## Later
 

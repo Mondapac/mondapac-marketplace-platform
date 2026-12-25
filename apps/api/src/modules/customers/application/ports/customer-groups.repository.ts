@@ -92,6 +92,17 @@ export interface CustomerGroupRepository {
     readonly archived: boolean;
     readonly kind: CustomerGroupKind;
   } | null>;
+  /** Which of these customers are in the group now (archived or not); null when there is none. */
+  membersAmong(
+    market: MarketContext,
+    groupId: Id<'CustomerGroup'>,
+    accountIds: readonly Id<'Account'>[],
+    now: Temporal.Instant,
+  ): Promise<{
+    readonly accountIds: readonly Id<'Account'>[];
+    readonly archived: boolean;
+    readonly version: number;
+  } | null>;
 }
 
 export const CUSTOMER_GROUP_REPOSITORY = Symbol('CUSTOMER_GROUP_REPOSITORY');
