@@ -398,9 +398,7 @@ describe('/account/invite', () => {
     await account(<InvitePage />);
     const share = await region('Give A$8, get A$10');
     await waitFor(() =>
-      expect((within(share).getByLabelText('Your invite link') as HTMLInputElement).value).toBe(
-        link,
-      ),
+      expect(within(share).getByLabelText<HTMLInputElement>('Your invite link').value).toBe(link),
     );
     expect(within(share).getByRole('img', { name: 'QR code of your invite link' })).toBeTruthy();
     fireEvent.click(within(share).getByRole('button', { name: 'Copy link' }));
@@ -459,7 +457,7 @@ describe('/account/invite', () => {
       const got = await region('You joined with a friend’s invite');
       // 15:00 UTC is the next day in Brisbane.
       expect(got.textContent).toContain('It must be delivered by Jan 25, 2027.');
-    expect(within(got).getByText('A coupon for A$8 off')).toBeTruthy();
+      expect(within(got).getByText('A coupon for A$8 off')).toBeTruthy();
       expect(screen.queryByText('Invites are not open right now')).toBeNull();
     },
   );
@@ -493,7 +491,7 @@ describe('/account/invite', () => {
     answers[APPLY] = answer;
     await account(<InvitePage />);
     const box = await region('Did a friend invite you?');
-    const input = within(box).getByLabelText('Your friend’s code') as HTMLInputElement;
+    const input = within(box).getByLabelText<HTMLInputElement>('Your friend’s code');
     fireEvent.change(input, { target: { value: 'WRONG' } });
     fireEvent.click(within(box).getByRole('button', { name: 'Use the invite' }));
     const alert = await within(box).findByRole('alert');

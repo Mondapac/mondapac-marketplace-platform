@@ -101,7 +101,6 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
       current = false;
     };
     // The code is the panel's key: another code is another panel.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const use = async () => {
