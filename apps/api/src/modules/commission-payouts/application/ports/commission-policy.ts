@@ -15,6 +15,8 @@ export interface CommissionSettings {
   readonly timeZone: string;
   /** The lower commission for a seller's exclusive customer; null: none in this Market. */
   readonly exclusiveCustomer: ExclusiveCommissionRule | null;
+  /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
+  readonly sellerDisputeLeadDays: number;
 }
 
 export interface CommissionPolicy {

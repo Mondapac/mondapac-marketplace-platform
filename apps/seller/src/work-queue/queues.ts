@@ -47,9 +47,11 @@ export const SELLER_QUEUES: readonly SellerQueue[] = [
     showsAge: true,
   },
   {
+    // The Disputed orders card: the reason, the seller's own deadline (never the bank's) and
+    // "Contact us". There is no reply in the panel yet (phase 5), so the words ask for contact.
     key: 'commission-payouts.dispute-reply-needed',
     requires: EARNINGS_VIEW_PERMISSION,
-    href: '/earnings',
+    href: '/earnings#disputed-orders',
     signal: 'deadline',
     showsAge: true,
   },
