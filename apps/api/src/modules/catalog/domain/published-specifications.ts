@@ -2,7 +2,7 @@ import { isMeasureValue, measureFromBase } from '@mondapac/shared-kernel';
 import type { AttributeDataType } from '@mondapac/shared-kernel';
 import type { FamilyGroup } from './attribute-family';
 import { isFoodFactsAttribute } from './food-facts';
-import { countryListValueOf, ORIGIN_ATTRIBUTE } from './iso-countries';
+import { countryListValueOf, ORIGIN_ATTRIBUTE, originText } from './iso-countries';
 
 /** The most specification rows a product page lists, and the most values one list row carries. */
 export const MAX_PUBLISHED_SPECIFICATIONS = 60;
@@ -241,7 +241,15 @@ export function buildPublishedSpecifications(input: {
       const name = pickText(definition.names, input.locales);
       const value = valueOf(definition, stored, input.locales, input.unitLabels);
       if (name === null || value === null) continue;
-      specifications.push({ code, name, value });
+      specifications.push({
+        code,
+        name,
+        // Still a text, a country may be stored as its code: a buyer reads its name.
+        value:
+          code === ORIGIN_ATTRIBUTE && definition.dataType === 'text' && value.kind === 'text'
+            ? { kind: 'text', text: originText(value.text) }
+            : value,
+      });
       rows += 1;
     }
     if (specifications.length > 0) out.push({ groupCode: group.groupCode, specifications });

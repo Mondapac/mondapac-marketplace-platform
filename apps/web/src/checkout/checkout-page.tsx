@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
 import { codeForPay, codeToSend } from '../cart/discount-code.ts';
+import { useServerSummary } from '../cart/cart-pricing.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
@@ -40,7 +41,7 @@ import {
 } from './delivery-section.tsx';
 import { payOrder } from './actions.ts';
 import { orderBody, payLive } from './live-pay.ts';
-import { useCheckoutSummary, withSummary } from './live-summary.ts';
+import { useCheckoutSummary, withGoodsSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { firstFieldToFix, revealField } from './focus-error.ts';
@@ -178,8 +179,17 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const paidCode = live
     ? codeForPay(discount, answered !== null, answered?.code ?? null)
     : (discount?.code ?? null);
+  // Before every delivery is chosen (and until the answer is here) the goods are priced alone, as in
+  // the cart, so the coupon the box shows as used is off the total too.
+  const goods = useServerSummary(summaryOrder === null, priced !== null);
   const view =
-    priced && summary.state.kind === 'ready' ? withSummary(priced, summary.state.summary) : priced;
+    priced === null
+      ? null
+      : answered !== null
+        ? withSummary(priced, answered)
+        : goods !== null
+          ? withGoodsSummary(priced, goods)
+          : priced;
   const [cardName, setCardName] = useState('');
   const [nameError, setNameError] = useState(false);
   const [notice, setNotice] = useState<PayNotice | null>(null);

@@ -1,7 +1,7 @@
 import type { useTranslations } from 'next-intl';
 import { formatMoney } from '../format/money.ts';
 import { isolate, ltr } from '../i18n/bidi.ts';
-import { DEFAULT_LOCALE, intlLocale, languageTag } from '../i18n/locale.ts';
+import { DEFAULT_LOCALE, dateLocale, intlLocale, languageTag } from '../i18n/locale.ts';
 import { isObject } from '../storefront/checks.ts';
 import { offerLineOf } from '../storefront/slider-source.ts';
 import { plainText } from '../storefront/slides.ts';
@@ -77,7 +77,7 @@ export function wordOfferIn(locale: string, t: Words): WordOffer {
     if (line.endsAt !== null) {
       // The end is the first moment it no longer applies: the last day is the one just before it.
       const last = new Date(Date.parse(line.endsAt) - 1);
-      const date = new Intl.DateTimeFormat(intlLocale(locale), {
+      const date = new Intl.DateTimeFormat(dateLocale(locale), {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
