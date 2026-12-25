@@ -5042,6 +5042,31 @@ describe('relay of the wallet and step-up routes', () => {
     expect((await run('POST', 'languages/admin/translation-list')).response.status).toBe(404);
   });
 
+  it("passes the parts and the file of the translator's file, and refuses a filter out of shape", async () => {
+    expect(
+      (await run('GET', 'languages/admin/translations/file-parts', readHeaders)).response.status,
+    ).toBe(200);
+    const file = await run(
+      'GET',
+      'languages/admin/translations/export?language=fa&kind=site&area=savedItems&part=2&x=1',
+      readHeaders,
+    );
+    expect(file.upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/languages/admin/translations/export?language=fa&kind=site&area=savedItems&part=2',
+    );
+    const panel = 'language=fa&kind=admin&area=serviceAreas&part=1';
+    expect(
+      (await run('GET', `languages/admin/translations/export?${panel}`, readHeaders)).upstream.mock
+        .calls[0]?.[0],
+    ).toBe(`http://api.test/languages/admin/translations/export?${panel}`);
+    // Dropping one of these would send a wider file than the one asked for.
+    for (const query of ['kind=sms', 'area=two%20words', 'part=0', 'part=x', 'language=Persian']) {
+      const bad = await run('GET', `languages/admin/translations/export?${query}`, readHeaders);
+      expect(bad.response.status, query).toBe(400);
+      expect(bad.upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('passes the certificate queue super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
@@ -5793,6 +5818,28 @@ describe('relay of the product list', () => {
       ).toBe(403);
       expect(upstream).not.toHaveBeenCalled();
     });
+  });
+
+  it("lets the translator's file carry up to 14.5 MB, for a signed-in admin only", async () => {
+    const path = 'languages/admin/translations/import';
+    const send = (megabytes: number, cookie?: string) => {
+      const upstream = upstreamOk();
+      const request = new Request(`http://admin.localhost:3002/api/${path}`, {
+        method: 'POST',
+        headers: { ...sameOrigin, ...(cookie === undefined ? {} : { cookie }) },
+        body: JSON.stringify({ language: 'fa', data: 'A'.repeat(megabytes * 1024 * 1024) }),
+      });
+      return relay(config, request, path.split('/'), upstream).then((response) => ({
+        status: response.status,
+        calls: upstream.mock.calls.length,
+      }));
+    };
+    const admin = '__Host-session-admin-AU=abc';
+    expect(await send(13, admin)).toEqual({ status: 200, calls: 1 });
+    expect(await send(15, admin)).toEqual({ status: 413, calls: 0 });
+    for (const cookie of [undefined, '__Host-session-seller-AU=abc']) {
+      expect(await send(13, cookie)).toEqual({ status: 401, calls: 0 });
+    }
   });
 
   it('lets a platform product photo carry up to 5.8 MB and keeps the draft save at 16 KB', async () => {

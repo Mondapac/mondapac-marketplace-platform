@@ -26,6 +26,7 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'translations.not-awaiting-approval': 409,
   'translations.own-text': 409,
   'translations.columns-invalid': 422,
+  'batch.too-large': 413,
   // The refusals of the translation file (the shared XLSX reader; the same statuses as the catalog's).
   'file.empty': 422,
   'file.too-large': 413,
@@ -111,6 +112,9 @@ export function refusal(
       if (error[name] !== undefined) details[name] = error[name];
     }
     return fail(status, error.code, Object.keys(details).length > 0 ? details : undefined);
+  }
+  if (error.code === 'batch.too-large') {
+    return fail(status, error.code, { max: error.max, total: error.total });
   }
   if (Array.isArray(error.columns)) return fail(status, error.code, { columns: error.columns });
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });

@@ -5,6 +5,7 @@ import type {
   TranslationListView,
   TranslationRowView,
 } from '../application/use-cases/list-translations.use-case';
+import type { TranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
 import {
   KEY_KINDS,
@@ -196,6 +197,29 @@ export function listInput(query: Record<string, unknown>): ListTranslationsInput
   };
 }
 
+/** `part` arrives as text in a query string; anything but a plain whole number stays as given. */
+export const exportInput = (query: Record<string, unknown>): Record<string, unknown> => ({
+  ...query,
+  ...(query['part'] === undefined ? {} : { part: asNumber(query['part']) }),
+});
+
+export class TranslationFilePartBody {
+  @ApiProperty({ enum: KEY_KINDS }) kind!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: not worked out yet' })
+  area!: string | null;
+  @ApiProperty({ description: 'Active texts' }) texts!: number;
+}
+
+export class TranslationFilePartsBody {
+  @ApiProperty({ description: 'The most texts one file holds' }) maxRows!: number;
+  @ApiProperty({ type: [TranslationFilePartBody] }) parts!: TranslationFilePartBody[];
+}
+
+export const filePartsBody = (view: TranslationFileParts): TranslationFilePartsBody => ({
+  maxRows: view.maxRows,
+  parts: view.parts.map(({ kind, area, texts }) => ({ kind, area, texts })),
+});
+
 export class ImportTranslationsRequest {
   @ApiProperty({ example: 'fa' }) language!: string;
   @ApiProperty({
@@ -248,6 +272,16 @@ export class TranslationImportReportBody {
   needsApproval!: number;
   @ApiProperty({ description: 'Saved as Draft (asDraft)' }) drafts!: number;
   @ApiProperty({ description: 'The text is the one already saved' }) unchanged!: number;
+  @ApiProperty({ description: 'Of the texts saved: they take the place of another saved text' })
+  replaced!: number;
+  @ApiProperty({
+    description: 'Of the texts saved: a Draft, or a text for older English, confirmed as it is',
+  })
+  confirmed!: number;
+  @ApiProperty({
+    description: 'Of the texts saved: panel texts with a claim word that the English does not have',
+  })
+  newClaims!: number;
   @ApiProperty({ description: 'Rows with no translation written in them' }) empty!: number;
   @ApiProperty() refused!: number;
   @ApiProperty({ type: [ImportRefusedRowBody], description: 'The first 200 refused rows' })

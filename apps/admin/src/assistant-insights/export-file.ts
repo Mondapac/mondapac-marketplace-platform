@@ -3,19 +3,14 @@
 
 export type Cell = string | number;
 
-const TAB = 9;
-const CARRIAGE_RETURN = 13;
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 
-/** A spreadsheet runs a cell that starts with one of these as a formula: buyer text must not. */
-const FORMULA_START = new Set([
-  '=',
-  '+',
-  '-',
-  '@',
-  String.fromCharCode(TAB),
-  String.fromCharCode(CARRIAGE_RETURN),
-]);
+/**
+ * A spreadsheet runs a cell that starts with one of these as a formula: buyer text must not. The
+ * same test as the shared guard (packages/platform-import/src/formula-guard.ts): it looks past
+ * leading spaces and knows the fullwidth signs.
+ */
+const FORMULA_START = /^\s*[=+\-@\t\r＝＋－＠]/u;
 
 /** Whether XML 1.0 (and so XLSX) can hold the character: no control characters but tab, LF, CR. */
 function xmlValid(code: number): boolean {
@@ -33,7 +28,7 @@ export function xmlSafe(value: string): string {
 
 export function safeText(value: string): string {
   const clean = xmlSafe(value);
-  return FORMULA_START.has(clean.charAt(0)) ? `'${clean}` : clean;
+  return FORMULA_START.test(clean) ? `'${clean}` : clean;
 }
 
 function csvCell(cell: Cell): string {

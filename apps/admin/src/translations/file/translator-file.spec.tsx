@@ -1,0 +1,290 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Ui from '@mondapac/ui';
+import messages from '../../../messages/en.json';
+
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('@mondapac/ui', async (original) => ({
+  ...(await original<typeof Ui>()),
+  downloadReport: vi.fn(),
+  flashToast: vi.fn(),
+  saveFile: vi.fn(),
+}));
+
+import { downloadReport, flashToast, ReportDownloadError, saveFile } from '@mondapac/ui';
+import { callApi } from '../../api/client.ts';
+import type { TranslationLanguage } from '../types.ts';
+import { DownloadFileDialog } from './download-file-dialog.tsx';
+import type { UploadReport } from './file-model.ts';
+import { UploadTranslatorFile } from './upload-file.tsx';
+
+const call = vi.mocked(callApi);
+const download = vi.mocked(downloadReport);
+
+const FA: TranslationLanguage = {
+  code: 'fa',
+  englishName: 'Persian',
+  nativeName: 'فارسی',
+  direction: 'rtl',
+  state: 'published',
+  percent: 87,
+};
+const PARTS = {
+  maxRows: 5000,
+  parts: [
+    { kind: 'site', area: 'cart', texts: 40 },
+    { kind: 'site', area: 'checkout', texts: 5002 },
+    { kind: 'email', area: 'orders', texts: 7 },
+  ],
+};
+const report = (over: Partial<UploadReport> = {}): UploadReport => ({
+  language: 'fa',
+  dryRun: true,
+  asDraft: false,
+  rowsRead: 5,
+  reviewed: 2,
+  needsApproval: 1,
+  drafts: 0,
+  unchanged: 1,
+  replaced: 0,
+  confirmed: 0,
+  newClaims: 0,
+  empty: 1,
+  refused: 0,
+  refusedRows: [],
+  ...over,
+});
+const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, body } as never);
+const fail = (status: number, code: string, details?: object) =>
+  Promise.resolve({
+    ok: false,
+    failure: { status, code, ...(details === undefined ? {} : { details }) },
+  } as never);
+const show = (node: ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      {node}
+    </NextIntlClientProvider>,
+  );
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(cleanup);
+
+describe('the download of the translator file', () => {
+  const onClose = vi.fn();
+  const open = async () => {
+    call.mockImplementation(() => ok(PARTS));
+    show(<DownloadFileDialog language={FA} onClose={onClose} />);
+    await screen.findByLabelText('Where');
+  };
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+
+  it('asks for one area and closes when the file is there', async () => {
+    await open();
+    // Only the places that hold texts are offered.
+    expect(within(screen.getByLabelText('Where')).queryByText('Pages')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'cart' } });
+    expect(screen.queryByLabelText('File')).toBeNull();
+    press();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(download.mock.calls[0]?.[0]).toMatchObject({
+      path: 'languages/admin/translations/export',
+      query: 'language=fa&kind=site&area=cart&part=1',
+      format: 'xlsx',
+    });
+    expect(flashToast).toHaveBeenCalledWith('success', 'File downloaded');
+  });
+
+  it('offers a large part as several files and moves on to the next one', async () => {
+    await open();
+    const file = screen.getByLabelText<HTMLSelectElement>('File');
+    expect(within(file).getAllByRole('option')).toHaveLength(2);
+    press();
+    await waitFor(() => expect(file.value).toBe('2'));
+    expect(screen.getByText('File 1 is downloaded. File 2 is next.')).toBeTruthy();
+    expect(flashToast).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    press();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(download.mock.calls.map(([input]) => input.query)).toEqual([
+      'language=fa&kind=site&part=1',
+      'language=fa&kind=site&part=2',
+    ]);
+    // Another place starts at its first area and first file.
+    fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'email' } });
+    expect(screen.queryByLabelText('File')).toBeNull();
+  });
+
+  it('keeps the dialog open with a reason when the file cannot be made', async () => {
+    await open();
+    download.mockRejectedValue(new ReportDownloadError('unavailable'));
+    press();
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be made');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers another try when the texts could not be counted', async () => {
+    call.mockImplementationOnce(() => fail(502, 'unknown')).mockImplementation(() => ok(PARTS));
+    show(<DownloadFileDialog language={FA} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Where')).toBeTruthy();
+  });
+});
+
+describe('the upload of the translator file', () => {
+  const choose = (size?: number) => {
+    const file = new File(['xlsx'], 'fa.xlsx');
+    if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    });
+  };
+  const open = () => show(<UploadTranslatorFile language={FA} csrfToken="tok" />);
+  const sent = () => call.mock.calls.map(([, , body]) => body as Record<string, unknown>);
+
+  it('checks first, saves the same file only after the confirmation, then says what was saved', async () => {
+    call.mockImplementation((_method, _path, body) =>
+      ok(report({ dryRun: (body as { dryRun: boolean }).dryRun, replaced: 1 })),
+    );
+    open();
+    choose();
+    const save = await screen.findByRole('button', { name: 'Save 3 texts…' });
+    expect(sent()).toEqual([{ language: 'fa', data: btoa('xlsx'), asDraft: false, dryRun: true }]);
+    expect(screen.getByText(/1 text takes the place of a translation/)).toBeTruthy();
+    fireEvent.click(save);
+    expect(sent()).toHaveLength(1);
+    const dialog = screen.getByRole('dialog');
+    // The language is published, so the person is told that buyers see it at once.
+    expect(dialog.textContent).toContain('The finished texts are live within seconds');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect((await screen.findAllByText('3 texts saved.')).length).toBeGreaterThan(0);
+    expect(sent()[1]).toEqual({
+      language: 'fa',
+      data: btoa('xlsx'),
+      asDraft: false,
+      dryRun: false,
+    });
+    expect(screen.getByRole('link', { name: 'Open Translations' }).getAttribute('href')).toBe(
+      '/content/translations?language=fa',
+    );
+  });
+
+  it('checks again when the texts are to be drafts', async () => {
+    call.mockImplementation((_method, _path, body) => {
+      const { asDraft } = body as { asDraft: boolean };
+      return ok(report(asDraft ? { asDraft, reviewed: 0, needsApproval: 0, drafts: 3 } : {}));
+    });
+    open();
+    choose();
+    fireEvent.click(await screen.findByRole('radio', { name: /^Drafts/ }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toMatchObject({ asDraft: true, dryRun: true });
+    await waitFor(() => expect(screen.queryByText('Need second approval')).toBeNull());
+  });
+
+  it('lists the refused rows with the reason in words, still saves the rest, and gives the list as a file', async () => {
+    call.mockImplementation(() =>
+      ok(
+        report({
+          refused: 3,
+          refusedRows: [
+            { rowNumber: 2, key: 'cart.title', code: 'english-changed' },
+            {
+              rowNumber: 3,
+              key: 'cart.total',
+              code: 'rejected',
+              problems: [{ code: 'icu.placeholder-missing', detail: 'amount' }],
+            },
+            { rowNumber: 9, key: '', code: 'incomplete-row' },
+          ],
+        }),
+      ),
+    );
+    open();
+    choose();
+    const table = await screen.findByRole('table', { name: 'Refused rows' });
+    expect(table.textContent).toContain('The English changed after the file was made');
+    expect(table.textContent).toContain('Missing placeholder “amount”.');
+    expect(table.textContent).toContain('No key');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save 3 texts…' }).disabled).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download refused rows' }));
+    expect(vi.mocked(saveFile).mock.calls[0]?.[1]).toBe('translations-fa-refused-rows.csv');
+  });
+
+  it('says it in the dialog when drafts of the file go live, and never calls a part a full success', async () => {
+    call.mockImplementation((_method, _path, body) =>
+      ok(
+        report({
+          dryRun: (body as { dryRun: boolean }).dryRun,
+          confirmed: 1,
+          newClaims: 2,
+          refused: 350,
+        }),
+      ),
+    );
+    open();
+    choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 3 texts…' }));
+    expect(screen.getByText(/2 panel texts have a claim word/)).toBeTruthy();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('1 text is the same as the saved draft');
+    // The list is capped, so neither the count nor the button promises all of them.
+    expect(screen.getByText(/The first 0 of 350 refused rows/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(
+      (await screen.findAllByText('3 texts saved. 350 rows were refused and not saved.')).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('cannot save a file that changes nothing', async () => {
+    call.mockImplementation(() => ok(report({ reviewed: 0, needsApproval: 0 })));
+    open();
+    choose();
+    expect((await screen.findAllByText('This file has nothing to save.')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Save 0/ }).disabled).toBe(true);
+  });
+
+  it('refuses a file above the limit without sending it', async () => {
+    open();
+    choose(10 * 1024 * 1024 + 1);
+    expect((await screen.findByRole('alert')).textContent).toContain('at most 10 MB');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('says some texts may be saved when the save stops, and checks the file again', async () => {
+    call
+      .mockImplementationOnce(() => ok(report()))
+      .mockImplementationOnce(() => fail(502, 'unknown'))
+      .mockImplementation(() => ok(report({ reviewed: 1 })));
+    open();
+    choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 3 texts…' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('may be saved already');
+    fireEvent.click(screen.getByRole('button', { name: 'Check the file again' }));
+    expect(await screen.findByRole('button', { name: 'Save 2 texts…' })).toBeTruthy();
+    expect(sent().map((body) => body['dryRun'])).toEqual([true, false, true]);
+  });
+
+  it('says it is the file of another language', async () => {
+    call.mockImplementation(() => fail(400, 'file.sheet-not-found'));
+    open();
+    choose();
+    expect((await screen.findByRole('alert')).textContent).toContain('no Persian sheet');
+  });
+});
