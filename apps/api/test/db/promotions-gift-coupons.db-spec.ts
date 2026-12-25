@@ -303,7 +303,7 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
     );
     const { rows } = await owner.query(
       `SELECT status, note FROM promotions.promotion_gift_coupons WHERE customer_account_id = $1
-        ORDER BY id`,
+        ORDER BY status DESC`,
       [customer],
     );
     expect(rows).toEqual([
