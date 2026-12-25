@@ -1022,6 +1022,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_time_zone',
         'flash_unit_limit',
         'get_qty',
+        'gift_product_id',
         'group_qty',
         'hours_from_minute',
         'hours_time_zone',
