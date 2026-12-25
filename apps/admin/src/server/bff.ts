@@ -263,6 +263,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The translator's file (languages, translation plan 0.6): the parts it can be made for with
     // their text counts, and the file of one part (query: `language`, `kind`, `area`, `part`).
     'languages/admin/translations/file-parts',
+    // The AI drafts of the panels that a person approves together: their areas, and a sample of one.
+    'languages/admin/translations/ai-draft-parts',
+    'languages/admin/translations/ai-draft-sample',
     'languages/admin/translations/export',
     // The Translations super list of one language (languages, build phase 7; query: `language`,
     // `view`, `q`, `area`, `status`, `claim`, `placeholders`, `sort`, `direction`, `paging`,
@@ -832,6 +835,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // One translation saved, and a sensitive one approved by a second person (languages, phase 5).
     'languages/admin/translations/save',
     'languages/admin/translations/approve',
+    // The AI drafts of one panel area, after a sample (languages, translation plan 2.1).
+    'languages/admin/translations/approve-ai-drafts',
     // The translator's file that comes back: `dryRun` answers what it would do (languages, 0.6).
     'languages/admin/translations/import',
     // Start a staff preview of a language on the buyer site (languages, phase 8): the answer holds
@@ -2602,6 +2607,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'languages/admin/translations': ['language', 'area', 'search', 'pageSize'],
   // The translator's file of one part.
   'languages/admin/translations/export': ['language', 'kind', 'area', 'part'],
+  'languages/admin/translations/ai-draft-parts': ['language'],
+  'languages/admin/translations/ai-draft-sample': ['language', 'kind', 'area'],
   // The Translations super list of one language (the API validates every value again).
   'languages/admin/translation-list': [
     'language',
@@ -4228,6 +4235,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The first part of a key, as the key itself is written: capitals too.
     area: /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/,
     part: /^[1-9][0-9]{0,3}$/,
+  },
+  'languages/admin/translations/ai-draft-parts': { language: /^[a-z]{2,3}$/ },
+  'languages/admin/translations/ai-draft-sample': {
+    language: /^[a-z]{2,3}$/,
+    kind: /^(admin|seller)$/,
+    area: /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/,
   },
   'languages/admin/translation-list': {
     language: /^[a-z]{2,3}$/,

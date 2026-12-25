@@ -17,6 +17,8 @@ import { isSensitivePanelKey } from '../../domain/panel-sensitive';
 import type { TranslationKeyRow } from '../../domain/translation-list';
 import { surfaceOfKey, type LanguageSurface } from '../../domain/surfaces';
 import type {
+  AiDraftPart,
+  AiDraftQuery,
   CatalogueChange,
   CatalogueKey,
   KeySyncState,
@@ -363,6 +365,46 @@ export class InMemoryTranslations implements TranslationRepository {
           .map(({ text }) => text),
       ]),
     );
+  }
+
+  async aiDraftParts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly ('admin' | 'seller')[],
+  ): Promise<readonly AiDraftPart[]> {
+    const parts = new Map<string, AiDraftPart>();
+    for (const { key, row } of await this.aiDrafts(market, language, kinds)) {
+      const kind = key.kind as AiDraftPart['kind'];
+      const { area } = this.withFacts(market, key);
+      if (area === null) continue;
+      const part = parts.get(`${kind}:${area}`) ?? { kind, area, texts: 0, alone: 0 };
+      parts.set(`${kind}:${area}`, {
+        ...part,
+        ...(this.isPlain(row) ? { texts: part.texts + 1 } : { alone: part.alone + 1 }),
+      });
+    }
+    return [...parts.values()];
+  }
+
+  async plainAiDrafts(market: MarketContext, query: AiDraftQuery) {
+    const { language, kind, area, after, limit } = query;
+    return (await this.aiDrafts(market, language, [kind]))
+      .filter(({ key }) => after === null || key.key > after)
+      .filter(({ key, row }) => this.isPlain(row) && this.withFacts(market, key).area === area)
+      .slice(0, limit);
+  }
+
+  private isPlain(row: TranslationRecord): boolean {
+    return !row.sensitive && row.ai?.doubts.length === 0;
+  }
+
+  /** The active keys with an AI draft, in key order. */
+  private async aiDrafts(market: MarketContext, language: string, kinds: readonly KeyKind[]) {
+    const rows = new Map((await this.ofLanguage(market, language)).map((row) => [row.key, row]));
+    return (await this.keys(market, kinds)).flatMap((key) => {
+      const row = rows.get(key.key);
+      return key.state === 'active' && row !== undefined && isAiDraft(row) ? [{ key, row }] : [];
+    });
   }
 
   async fileParts(

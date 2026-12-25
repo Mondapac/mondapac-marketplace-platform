@@ -16,6 +16,9 @@ import type { TranslationsDependencies } from '../../src/modules/languages/appli
 import { ExportTranslations } from '../../src/modules/languages/application/use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from '../../src/modules/languages/application/use-cases/list-translation-file-parts.use-case';
 import { ImportTranslations } from '../../src/modules/languages/application/use-cases/import-translations.use-case';
+import { ApproveAiDrafts } from '../../src/modules/languages/application/use-cases/approve-ai-drafts.use-case';
+import { ListAiDraftParts } from '../../src/modules/languages/application/use-cases/list-ai-draft-parts.use-case';
+import { SampleAiDrafts } from '../../src/modules/languages/application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
 import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
 import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
@@ -662,6 +665,62 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       }),
     );
     expect(back.refusedRows).toMatchObject([{ key: 'ai.two', code: 'ai-draft' }]);
+  });
+
+  it('approves the AI drafts of one panel area together', async () => {
+    const texts = { one: 'First step', two: 'Second step', three: 'Third step' };
+    manifest = buildManifest({
+      site: SITE,
+      identityMail: {},
+      notifications: new Map(),
+      panels: { admin: { bulk: texts }, seller: {} },
+      release: BASE + 700,
+    });
+    ok(await sync(market));
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+    for (const [key, english] of Object.entries(texts)) {
+      const check = key === 'three' ? 'meaning' : 'ok';
+      sheet.addRow([
+        `admin-panel.bulk.${key}`,
+        fingerprintOf(english),
+        `گام ${key === 'one' ? 'اول' : 'بعدی'}`,
+        check,
+        '',
+        'model-1',
+        'r1',
+      ]);
+    }
+    ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(await book.xlsx.writeBuffer()).toString('base64'),
+        aiDrafts: true,
+      }),
+    );
+    const part = { language: 'fa', kind: 'admin', area: 'bulk' };
+    expect(
+      ok(await new ListAiDraftParts(gate, deps).execute(as(market, writer), { language: 'fa' }))
+        .parts,
+    ).toContainEqual({ kind: 'admin', area: 'bulk', texts: 2, alone: 1 });
+    const { texts: count, digest } = ok(
+      await new SampleAiDrafts(gate, deps).execute(as(market, writer), part),
+    );
+    expect(count).toBe(2);
+    expect(
+      ok(await new ApproveAiDrafts(gate, deps).execute(as(market, writer), { ...part, digest })),
+    ).toEqual({ approved: 2, skipped: 0 });
+    const { rows } = await sql.query(
+      `SELECT key, status, approved_by_account_id FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'admin-panel.bulk.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(rows).toEqual([
+      { key: 'admin-panel.bulk.one', status: 'reviewed', approved_by_account_id: writer },
+      { key: 'admin-panel.bulk.three', status: 'draft', approved_by_account_id: null },
+      { key: 'admin-panel.bulk.two', status: 'reviewed', approved_by_account_id: writer },
+    ]);
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

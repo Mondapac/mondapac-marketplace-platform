@@ -8,6 +8,8 @@ import type {
   RawReadRow,
 } from '../../../platform/persistence/raw-reads/raw-read-port';
 import type {
+  AiDraftPart,
+  AiDraftQuery,
   CatalogueChange,
   CatalogueKey,
   KeySyncState,
@@ -723,6 +725,68 @@ export class PrismaTranslationRepository implements TranslationRepository {
       },
     });
     return new Map(rows.map((row) => [row.key, row.revisions.map(({ text }) => text)]));
+  }
+
+  async aiDraftParts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly ('admin' | 'seller')[],
+  ): Promise<readonly AiDraftPart[]> {
+    const count = async (plain: boolean) => {
+      const { marketId } = market;
+      const rows = await this.prisma.tx(market).languagesTranslationKey.groupBy({
+        by: ['kind', 'area'],
+        where: {
+          marketId,
+          kind: { in: [...kinds] },
+          state: 'active',
+          area: { not: null },
+          translations: {
+            some: {
+              marketId,
+              language,
+              authorKind: 'ai',
+              status: 'draft',
+              ...(plain ? { sensitive: false, aiDoubts: { isEmpty: true } } : {}),
+            },
+          },
+        },
+        _count: { _all: true },
+      });
+      return new Map(rows.map((row) => [`${row.kind}:${String(row.area)}`, row._count._all]));
+    };
+    const [all, plain] = [await count(false), await count(true)];
+    return [...all].map(([part, total]) => {
+      const texts = plain.get(part) ?? 0;
+      const split = part.indexOf(':');
+      return {
+        kind: part.slice(0, split) as AiDraftPart['kind'],
+        area: part.slice(split + 1),
+        texts,
+        alone: total - texts,
+      };
+    });
+  }
+
+  async plainAiDrafts(market: MarketContext, query: AiDraftQuery) {
+    const { language, kind, area, after, limit } = query;
+    if (area.includes('\0')) return [];
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        language,
+        authorKind: 'ai',
+        status: 'draft',
+        sensitive: false,
+        aiDoubts: { isEmpty: true },
+        ...(after === null ? {} : { key: { gt: after } }),
+        translationKey: { kind, area, state: 'active' },
+      },
+      include: { translationKey: { select: KEY_COLUMNS } },
+      orderBy: { key: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({ key: keyOf(row.translationKey), row: recordOf(row) }));
   }
 
   async fileParts(

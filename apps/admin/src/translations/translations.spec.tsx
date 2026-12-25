@@ -435,7 +435,7 @@ describe('Approve dialog', () => {
   });
 
   it('saves the same words on Enter when the English changed, and not when the person only leaves', async () => {
-    call.mockResolvedValue(saved('header.cart', 2, 'سبد خرید') as never);
+    call.mockResolvedValue(saved('header.cart', 2, 'سبد خرید'));
     const changed = row('header.cart', {
       status: 'changed',
       text: 'سبد خرید',

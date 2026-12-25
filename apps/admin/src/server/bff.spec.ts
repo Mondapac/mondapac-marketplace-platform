@@ -5043,6 +5043,14 @@ describe('relay of the wallet and step-up routes', () => {
   });
 
   it("passes the parts and the file of the translator's file, and refuses a filter out of shape", async () => {
+    const sample = 'languages/admin/translations/ai-draft-sample';
+    for (const [query, passed] of [
+      ['language=fa&kind=admin&area=serviceAreas', '?language=fa&kind=admin&area=serviceAreas'],
+      ['language=fa&kind=site&area=a%20b', '?language=fa'],
+    ] as const) {
+      const sent = await run('GET', `${sample}?${query}`, readHeaders);
+      expect(sent.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${sample}${passed}`);
+    }
     expect(
       (await run('GET', 'languages/admin/translations/file-parts', readHeaders)).response.status,
     ).toBe(200);
