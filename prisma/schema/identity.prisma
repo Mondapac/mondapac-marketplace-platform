@@ -94,6 +94,7 @@ model IdentityAccount {
   signInChallenges        IdentitySignInChallenge[]
   externalIdentities      IdentityExternalIdentity[]
   emailChangeNotices      IdentityEmailChangeNotice[]
+  emailMarks              IdentityEmailMark[]
   agentAccess             IdentityAgentAccess?
 
   /// ADR-0018 decision 3: one account per Market, population and normalised email.
@@ -811,5 +812,29 @@ model IdentityEmailChangeNotice {
 
   @@id([marketId, accountId, accountVersion])
   @@map("email_change_notices")
+  @@schema("identity")
+}
+
+/// The one-way mark of a customer's sign-in address (marketing 3.2, R22). While the account lives, a
+/// row holds one of its former addresses and names the account. When the account is erased, its
+/// rows name nobody and have an expiry: the same person then gets no second welcome or friend
+/// reward. An HMAC under a server key, bound to the Market; never an address. The CHECKs, the
+/// partial indexes and the grants are hand-written in the migration.
+model IdentityEmailMark {
+  /// Random (v4), so that it does not tell when the row was written.
+  id         String           @id @db.Uuid
+  marketId   String           @map("market_id") @db.VarChar(8)
+  tenantId   String           @map("tenant_id")
+  /// The living account whose former address this is; NULL once the account is erased.
+  accountId  String?          @map("account_id") @db.Uuid
+  keyVersion Int              @map("key_version") @db.SmallInt
+  /// HMAC-SHA-256 of the normalised address (32 bytes).
+  emailHmac  Bytes            @map("email_hmac")
+  /// Set exactly when the account is erased, to the start of a month (UTC), so that it does not tell
+  /// which erasure it was; the hourly purge deletes the row after it.
+  expiresAt  DateTime?        @map("expires_at") @db.Timestamptz(6)
+  account    IdentityAccount? @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@map("email_marks")
   @@schema("identity")
 }

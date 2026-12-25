@@ -170,6 +170,10 @@ export async function applyReferralCode(
   if (!history.known || history.value !== null) {
     return err({ code: 'promotions.referral-not-eligible' });
   }
+  // Nor somebody who had an account here before and deleted it (R22).
+  if (!(await deps.customerAccounts.isNewPerson(context))) {
+    return err({ code: 'promotions.referral-not-eligible' });
+  }
 
   // Who brought the account, before any look at the code. A customer whom a friend brought already
   // may only repeat that friend's code (an earlier try may have stopped half way).

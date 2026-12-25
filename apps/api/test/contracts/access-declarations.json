@@ -697,6 +697,11 @@
   { "name": "identity.offer-review-alert-recipients", "rule": "system" },
   { "name": "identity.order-alert-sessions", "rule": "system" },
   {
+    "name": "identity.own-account-returned",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "identity.own-account-tied-to-seller",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

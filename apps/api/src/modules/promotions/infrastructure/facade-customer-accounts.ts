@@ -17,4 +17,9 @@ export class FacadeCustomerAccounts implements CustomerAccounts {
     if (!own.ok) return 'unknown';
     return own.value ? 'own' : 'other';
   }
+
+  async isNewPerson(context: CallContext) {
+    const returned = await this.identity.ownAccountReturned(context).catch(() => null);
+    return returned !== null && returned.ok && !returned.value;
+  }
 }

@@ -329,6 +329,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX accounts_market_id_pending_email_requested_at_idx ON identity.accounts USING btree (market_id, pending_email_requested_at) WHERE (pending_email_requested_at IS NOT NULL)',
   'identity.accounts_market_id_signed_up_at_unverified_idx':
     'CREATE INDEX accounts_market_id_signed_up_at_unverified_idx ON identity.accounts USING btree (market_id, signed_up_at) WHERE (email_verified_at IS NULL)',
+  'identity.email_marks_account_idx':
+    'CREATE INDEX email_marks_account_idx ON identity.email_marks USING btree (market_id, account_id) WHERE (account_id IS NOT NULL)',
+  'identity.email_marks_expires_idx':
+    'CREATE INDEX email_marks_expires_idx ON identity.email_marks USING btree (market_id, key_version, expires_at) WHERE (expires_at IS NOT NULL)',
+  'identity.email_marks_hmac_idx':
+    'CREATE INDEX email_marks_hmac_idx ON identity.email_marks USING btree (market_id, email_hmac) WHERE (expires_at IS NOT NULL)',
   'identity.invitations_market_id_email_pending_platform_key':
     "CREATE UNIQUE INDEX invitations_market_id_email_pending_platform_key ON identity.invitations USING btree (market_id, email_normalized) WHERE ((state = 'pending'::text) AND (seller_id IS NULL) AND (kind = 'admin'::text))",
   // ADR-0045 decision 2: one pending agent invitation per Market and address.
