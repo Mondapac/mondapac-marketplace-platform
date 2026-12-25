@@ -6,6 +6,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CommissionPolicy } from './ports/commission-policy';
+import type { CommissionRewardRepository } from './ports/commission-reward.repository';
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
@@ -20,6 +21,8 @@ export interface CommissionPayoutsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly rates: SellerRateRepository;
   readonly ledger: LedgerRepository;
+  /** What sellers do not have to pay of their commission (marketing plan PR 3.6). */
+  readonly rewards: CommissionRewardRepository;
   readonly policy: CommissionPolicy;
   /** A seller's own payout terms (package 6b). */
   readonly termsOverrides: PayoutTermsRepository;

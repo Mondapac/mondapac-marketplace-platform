@@ -60,7 +60,8 @@ guidance (2026-09-30):
 8. **Frozen at order time.** Prices, tax breakdown, tax category and commission rate are
    snapshotted on the order line; later catalog or rate changes never alter placed orders.
    The commission *rate* is frozen (COM-04); the commission *amount* is recomputed on the
-   net invoiced amount (COM-05).
+   net invoiced amount (COM-05). *(Amended by ADR-0067: less the seller's commission
+   rewards.)*
 9. **Market tax configuration** holds the rate(s), registration threshold, tax-invoice
    thresholds (AU: $82.50 / $1,000) and rounding mode — none of these are constants in code.
 10. **Libraries and wire format.** Rates use `decimal.js` (the library behind

@@ -94,3 +94,11 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
   `admin.cancels-held`, once a UTC day per store, or once per Market when the rules are the cause. The
   log says `ordering.acceptance-expiry.unreadable` and `ordering.ready-deadline.unreadable` at each run.
 - **Later.** FE-20261224-no-deadline-cancel-reason.
+
+## Commission rewards at checkout (marketing plan PR 3.6, ADR-0067, 2026-12-25)
+
+The discount quote is capped by the commission left after the shops' commission rewards. Once the order is
+stored and its discounts are redeemed, checkout holds what that quote counted, line by line, and never more.
+A hold that is refused, short or slow (1 s for a lock) is a warning in the log and nothing else: the buyer
+pays the same and the seller the full commission. `settle-stale-redemptions` has a third pass that settles
+the rewards of orders that were cancelled without their event.

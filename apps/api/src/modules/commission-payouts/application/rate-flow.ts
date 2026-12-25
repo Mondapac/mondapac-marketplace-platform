@@ -12,6 +12,7 @@ import {
   exclusiveWindowOpen,
   parseRateBps,
 } from '../domain/commission';
+import { usableRewards } from '../domain/commission-reward';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
 import { COMMISSION_PAYOUTS_RATE_EDIT } from '../contracts/permissions';
@@ -266,6 +267,10 @@ export async function readCommissionRates(
     async () => {
       const own = ids.length === 0 ? [] : await deps.rates.findMany(context.market, ids);
       const bySeller = new Map(own.map((row) => [row.sellerId, row.rateBps]));
+      const now = deps.clock.now();
+      const live = settings.rewardsAllowed
+        ? await deps.rewards.liveOf(context.market, ids, now)
+        : [];
       return ok(
         new Map(
           ids.map((id): [Id<'Seller'>, CommissionRate] => {
@@ -276,6 +281,10 @@ export async function readCommissionRates(
               lowered !== null && lowered.sellerId === id
                 ? exclusiveRateBps(inForce, lowered.rule)
                 : inForce;
+            const rewards = usableRewards(
+              live.filter((reward) => reward.sellerId === id),
+              now,
+            );
             return [
               id,
               {
@@ -283,6 +292,7 @@ export async function readCommissionRates(
                 standardRateBps: inForce,
                 source,
                 reason: rateBps < inForce ? 'exclusive' : 'standard',
+                ...(rewards.length === 0 ? {} : { rewards }),
               },
             ];
           }),

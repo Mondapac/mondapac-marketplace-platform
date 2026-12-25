@@ -57,6 +57,11 @@ export interface LedgerEntry {
   readonly rateBps: number | null;
   /** Commission and its refund only: the line amount without GST, in minor units. */
   readonly baseAmount: string | null;
+  /**
+   * Commission and its refund only: the part a commission reward took off, or that went back to it,
+   * in minor units. The amount is already without it.
+   */
+  readonly rewardAmount: string | null;
   /** The refund or dispute a reversal row comes from. */
   readonly sourceId: string | null;
   readonly occurredAt: string;
