@@ -1729,12 +1729,28 @@ export class PrismaOrderRepository implements OrderRepository {
     return updated.count === 0 ? ('stale' as const) : ('saved' as const);
   }
 
-  async cancelsHeldAlerted(market: MarketContext, aggregateId: string, version: number) {
-    const found = await this.prisma.tx(market).orderingOutbox.findFirst({
-      where: { marketId: market.marketId, aggregateId, aggregateVersion: version },
-      select: { eventId: true },
+  async findPickupsReadyDueBy(market: MarketContext, until: Temporal.Instant, limit: number) {
+    // The partial index seller_orders_market_id_ready_deadline_open_idx, by deadline.
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        readyDeadlineAt: { not: null, lte: toDate(until) },
+        deliveryMethod: 'pickup',
+        acceptedAt: { not: null },
+        readyAt: null,
+        cancelledAt: null,
+        fulfilment: 'to-ship',
+        paidAt: { not: null },
+        autoCancelApplies: true,
+      },
+      select: { id: true, sellerId: true },
+      orderBy: [{ readyDeadlineAt: 'asc' }, { id: 'asc' }],
+      take: limit,
     });
-    return found !== null;
+    return rows.map((row) => ({
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+      sellerId: row.sellerId as Id<'Seller'>,
+    }));
   }
 
   async findAcceptanceDueSoon(

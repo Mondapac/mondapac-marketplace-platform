@@ -77,7 +77,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
   let save: StoreHoursSave;
   let schedules: StoreSchedules;
   let openings: StoreOpeningsRead;
-  let later: Map<string, LaterOrderMethods> | null | 'broken';
+  let later: Map<Id<'Seller'>, LaterOrderMethods> | null | 'broken';
   let laterAsked: (readonly string[])[];
   let schedulesSystem: StoreSchedulesSystem;
   let me: Id<'Seller'>;
@@ -443,7 +443,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
         return answer.value.stores[0]!.takesOrdersForLater;
       };
       const offers = (pickup: boolean, scheduledDaysAhead: number | null) =>
-        new Map([[me as string, { pickup, scheduledDaysAhead }]]);
+        new Map([[me, { pickup, scheduledDaysAhead }]]);
       expect(await saysOf(offers(false, null))).toBe(false);
       expect(await saysOf(offers(true, null))).toBe(true);
       expect(await saysOf(offers(false, 7))).toBe(true);

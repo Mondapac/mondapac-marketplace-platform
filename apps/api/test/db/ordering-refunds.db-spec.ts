@@ -2415,15 +2415,39 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect((await deadlineOf()).next_accept_by.getTime()).toBeLessThanOrEqual(until);
           expect(await partOf(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
 
-          const move = (deadline: 'accept' | 'ready', to: Temporal.Instant) =>
+          const move = (deadline: 'accept' | 'ready', to: Temporal.Instant, of = o.sellerOrderId) =>
             db.unitOfWork.run(market, async () =>
-              ok(await deps.orders.postponeDeadline(market, o.sellerOrderId, deadline, to)),
+              ok(await deps.orders.postponeDeadline(market, of, deadline, to)),
             );
           expect(await move('accept', T0.add({ hours: 1 }))).toEqual(ok('stale'));
           expect(await move('ready', T0.add({ hours: 9 }))).toEqual(ok('stale'));
           expect((await accept(o)).ok).toBe(true);
           expect(await move('accept', T0.add({ hours: 9 }))).toEqual(ok('stale'));
           expect(await move('ready', T0.add({ hours: 9 }))).toEqual(ok('saved'));
+
+          // The hold before the ready deadline reads the pickups only: a courier collects the other.
+          const accountId = ids.next<'Account'>();
+          const pickup = await paidOrder(undefined, true, accountId, undefined, 'pickup');
+          expect((await accept(pickup)).ok).toBe(true);
+          const pickupsDue = async (hours: number) => {
+            const read = await db.unitOfWork.run(
+              market,
+              async () =>
+                ok(await deps.orders.findPickupsReadyDueBy(market, T0.add({ hours }), 10_000)),
+              { readOnly: true },
+            );
+            if (!read.ok) throw new Error('read');
+            return read.value
+              .map(({ sellerOrderId }) => sellerOrderId)
+              .filter((id) => id === pickup.sellerOrderId || id === o.sellerOrderId);
+          };
+          // Without a stored deadline it is not one of them.
+          expect(await pickupsDue(10)).toEqual([]);
+          expect(await move('ready', T0.add({ hours: 9 }), pickup.sellerOrderId)).toEqual(
+            ok('saved'),
+          );
+          expect(await pickupsDue(8)).toEqual([]);
+          expect(await pickupsDue(10)).toEqual([pickup.sellerOrderId]);
         });
 
         describe('the acceptance reminder', () => {

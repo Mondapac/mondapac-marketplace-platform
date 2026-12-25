@@ -1315,10 +1315,25 @@ export class MemoryOrders implements OrderRepository {
     });
     return Promise.resolve('saved' as const);
   }
-  /** The outbox keys an earlier alert took (not a domain field). */
-  readonly alerted = new Set<string>();
-  cancelsHeldAlerted(_m: MarketContext, aggregateId: string, version: number) {
-    return Promise.resolve(this.alerted.has(`${aggregateId}/${version}`));
+  findPickupsReadyDueBy(_m: MarketContext, until: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((order) => order.confirmedAt !== null)
+        .flatMap((order) => order.sellerOrders)
+        .filter(
+          (s) =>
+            s.deliveryMethod === 'pickup' &&
+            s.readyDeadlineAt != null &&
+            Temporal.Instant.compare(s.readyDeadlineAt, until) <= 0 &&
+            s.acceptedAt !== null &&
+            s.readyAt === null &&
+            s.cancelledAt === null &&
+            s.fulfilment === 'to-ship',
+        )
+        .sort((a, b) => Temporal.Instant.compare(a.readyDeadlineAt!, b.readyDeadlineAt!))
+        .slice(0, limit)
+        .map((s) => ({ sellerOrderId: s.id, sellerId: s.sellerId })),
+    );
   }
   /** Seller orders reminded of their acceptance deadline (not a domain field). */
   readonly reminded = new Map<string, Temporal.Instant>();

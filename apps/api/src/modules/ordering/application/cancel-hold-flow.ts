@@ -61,7 +61,7 @@ export async function holdBlockedOrders(
   }
 }
 
-/** One alert a day per aggregate. A failure is logged: the orders are held either way. */
+/** One alert a day per aggregate: its version is the day. A failure is logged: the orders are held either way. */
 async function alertHeld(
   deps: OrderingDependencies,
   context: CallContext,
@@ -71,19 +71,21 @@ async function alertHeld(
 ): Promise<void> {
   const { market } = context;
   const now = deps.clock.now();
-  const aggregateVersion = cancelsHeldDay(now);
   try {
     await deps.unitOfWork.run<true, never>(market, async () => {
-      if (!(await deps.orders.cancelsHeldAlerted(market, aggregateId, aggregateVersion))) {
-        await deps.outbox.append(context, [
+      await deps.outbox.append(
+        context,
+        [
           AutomaticCancelsHeld.record({
             aggregateId,
-            aggregateVersion,
+            aggregateVersion: cancelsHeldDay(now),
             occurredAt: now,
             payload: { sellerId, cause },
           }),
-        ]);
-      }
+        ],
+        undefined,
+        'skip',
+      );
       return ok(true as const);
     });
   } catch (error: unknown) {

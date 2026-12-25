@@ -677,16 +677,22 @@ async function readRules(
  * owner decision Q4): every accepted seller order still not ready `readyGraceHours` past its
  * ready-by promise is cancelled and refunded in full, one unit each (`cancelOverdueSellerOrder`).
  * Every accepted order, by its seller or at payment (one process). Off (`tax.refundCredit.enabled`), or
- * acceptance settings that cannot be read: does nothing this run. The ready mark of a pickup needs
- * the store's hours too, so a pickup whose store cannot be read is held as an unanswered order is.
+ * acceptance settings that cannot be read: cancels nothing this run. The ready mark of a pickup needs
+ * those settings and the store's hours, so a pickup that cannot be marked is held as an unanswered
+ * order is. While the settings cannot be read that is only a pickup with a stored deadline: the grace
+ * of any other is one of those settings, and a guess could take time away.
  */
 export async function cancelOverdueSellerOrders(
   deps: OrderingDependencies,
   context: CallContext,
 ): Promise<Result<AcceptanceExpiry, never>> {
   const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
-  const rules = await deps.policy.acceptanceRules(context);
-  if (!deps.policy.refundsEnabled(context.market) || rules === null) return ok(none);
+  if (!deps.policy.refundsEnabled(context.market)) return ok(none);
+  const rules = await readRules(deps, context);
+  // Before the overdue ones are read: a pickup held here is not due any more.
+  const heldAhead =
+    rules === null || rules.storeHoursEnabled ? await holdBlockedPickups(deps, context, rules) : 0;
+  if (rules === null) return ok({ ...none, ...heldOf(heldAhead) });
   const due = await deps.unitOfWork.run<
     Awaited<ReturnType<typeof deps.orders.findReadyOverdue>>,
     never
@@ -703,7 +709,8 @@ export async function cancelOverdueSellerOrders(
       ),
     { readOnly: true },
   );
-  if (!due.ok) return ok(none);
+  if (!due.ok) return ok({ ...none, ...heldOf(heldAhead) });
+  // Those left are the pickups without a stored deadline.
   const pickups = due.value.filter(({ pickup }) => pickup);
   const blocked = rules.storeHoursEnabled
     ? await sellersBlockedFromAnswering(deps, context, rules, pickups)
@@ -726,7 +733,32 @@ export async function cancelOverdueSellerOrders(
       answered += 1;
     } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
   }
-  return ok({ expired, answered, skipped, ...heldOf(held.length) });
+  return ok({ expired, answered, skipped, ...heldOf(heldAhead + held.length) });
+}
+
+/** Keeps the stored ready deadline of every pickup that cannot be marked ready now ahead. */
+async function holdBlockedPickups(
+  deps: OrderingDependencies,
+  context: CallContext,
+  rules: AcceptanceRules | null,
+): Promise<number> {
+  const until = deps.clock.now().add({ minutes: FRESH_ANSWER_MINUTES });
+  const near = await deps.unitOfWork.run<
+    Awaited<ReturnType<typeof deps.orders.findPickupsReadyDueBy>>,
+    never
+  >(
+    context.market,
+    async () => ok(await deps.orders.findPickupsReadyDueBy(context.market, until, HOLD_BATCH)),
+    { readOnly: true },
+  );
+  if (!near.ok) return 0;
+  const blocked = await sellersBlockedFromAnswering(deps, context, rules, near.value);
+  const held = near.value.filter(({ sellerId }) => blocked.has(sellerId));
+  await holdBlockedOrders(deps, context, rules, held, {
+    deadline: 'ready',
+    until: until.add({ minutes: HOLD_STEP_MINUTES }),
+  });
+  return held.length;
 }
 
 /**

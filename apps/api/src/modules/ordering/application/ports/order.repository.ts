@@ -596,8 +596,17 @@ export interface OrderRepository {
     until: Temporal.Instant,
   ): Promise<'saved' | 'stale'>;
 
-  /** Whether the `AutomaticCancelsHeld` of this aggregate and version is in the outbox already. */
-  cancelsHeldAlerted(market: MarketContext, aggregateId: string, version: number): Promise<boolean>;
+  /**
+   * Accepted pickups not ready yet whose stored ready deadline is at or before `until`, soonest
+   * first, at most `limit`. One without a stored deadline is not in it. Read without a lock.
+   */
+  findPickupsReadyDueBy(
+    market: MarketContext,
+    until: Temporal.Instant,
+    limit: number,
+  ): Promise<
+    readonly { readonly sellerOrderId: Id<'SellerOrder'>; readonly sellerId: Id<'Seller'> }[]
+  >;
 
   /**
    * Paid seller orders still waiting for their seller's answer whose deadline is within the next

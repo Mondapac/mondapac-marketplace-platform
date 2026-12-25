@@ -459,6 +459,36 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       expect(orders.rows.get(orderId)!.status).toBe('cancelled');
     });
 
+    it('gives stock back after a refused capture only once no money can be taken', async () => {
+      use(store());
+      const orderId = await place(PICKUP);
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      // Taken already by an earlier try whose answer was lost: the void is refused too.
+      gateway.voidFails = { code: 'payment.provider-rejected' };
+      expect(await confirm(orderId, 1)).toEqual(err({ code: 'ordering.try-again' }));
+      expect(inventory.calls).toEqual(['commit']);
+      expect(orders.rows.get(orderId)!.status).toBe('pending-payment');
+
+      gateway.voidFails = null;
+      expect(await confirm(orderId, 2)).toEqual(ok('voided'));
+      expect(gateway.voided).toHaveLength(1);
+      expect(orders.rows.get(orderId)!.status).toBe('cancelled');
+    });
+
+    it('does not cancel an order while another unit holds its stock', async () => {
+      use(store());
+      const orderId = await place(PICKUP);
+      const release = jest
+        .spyOn(inventory, 'releaseReservation')
+        .mockResolvedValueOnce(err({ code: 'conflict.retry' }) as never);
+      const cancel = () =>
+        new CancelPayment(gate, deps).execute(system, { orderId, cause: 'payment-failed' });
+      expect(await cancel()).toEqual(err({ code: 'ordering.try-again' }));
+      expect(orders.rows.get(orderId)!.status).toBe('pending-payment');
+      release.mockRestore();
+      expect(await cancel()).toEqual(ok('cancelled'));
+    });
+
     // FE-20261224-void-then-crash-committed-stock: the money was let go, then the process stopped.
     describe('stopped between the void and the return of committed stock', () => {
       const cancelled = (orderId: string) =>
@@ -719,11 +749,14 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       deps = {
         ...deps,
         outbox: {
-          append: (_context, events) => {
+          append: (_context, events, _causedBy, repeat) => {
             for (const event of events) {
               if (event.type !== 'ordering.automatic-cancels-held.v1') continue;
-              alerts.push(event);
-              orders.alerted.add(`${event.aggregateId}/${event.aggregateVersion}`);
+              expect(repeat).toBe('skip');
+              const same = (one: PendingEvent) =>
+                one.aggregateId === event.aggregateId &&
+                one.aggregateVersion === event.aggregateVersion;
+              if (!alerts.some(same)) alerts.push(event);
             }
             return Promise.resolve();
           },
@@ -768,7 +801,6 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
         const orderId = await overdue({ storeHoursEnabled });
         policy.unreadable = true;
         alerts = [];
-        orders.alerted.clear();
 
         expect(await expire()).toMatchObject({ value: { expired: 0, skipped: [] } });
         for (const seller of [SELLER_A, SELLER_B]) {
@@ -782,10 +814,10 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       const orderId = await overdue();
       schedules.down = true;
       let writes = 0;
-      const { postponeDeadline } = MemoryOrders.prototype;
-      orders.postponeDeadline = function (...args) {
+      const postpone = orders.postponeDeadline.bind(orders);
+      orders.postponeDeadline = (...args) => {
         if (args[1] === partOf(orderId).id) writes += 1;
-        return postponeDeadline.apply(this, args);
+        return postpone(...args);
       };
       for (let minute = 0; minute < 60; minute += 1) {
         await expire();
@@ -833,5 +865,31 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       expect(partOf(instant).readyDeadlineAt).toEqual(courierDeadline);
       expect(alerts).toHaveLength(1);
     });
+
+    it.each(['rules', 'store hours'])(
+      'leaves half an hour to mark a pickup ready after its %s could not be read',
+      async (part) => {
+        use(onMarketWeek());
+        policy.refundsOn = true;
+        const orderId = await paid(PICKUP);
+        expect((await accept(orderId)).ok).toBe(true);
+        const deadline = partOf(orderId).readyDeadlineAt!;
+        if (part === 'rules') policy.unreadable = true;
+        else schedules.down = true;
+
+        // The fault is over a minute before the deadline.
+        setClock(deadline.subtract({ minutes: 1 }));
+        expect(await cancelUnready()).toEqual(
+          ok({ expired: 0, answered: 0, skipped: [], heldUnreadable: 1 }),
+        );
+        expect(minutesLeft(partOf(orderId).readyDeadlineAt)).toBeGreaterThanOrEqual(30);
+        expect(alerts).toHaveLength(1);
+
+        policy.unreadable = false;
+        schedules.down = false;
+        setClock(deadline.add({ minutes: 1 }));
+        expect(await cancelUnready()).toEqual(ok({ expired: 0, answered: 0, skipped: [] }));
+      },
+    );
   });
 });

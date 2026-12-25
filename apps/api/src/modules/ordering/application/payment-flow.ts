@@ -291,7 +291,10 @@ export async function confirmPayment(
   const captured = await deps.gateway.capture(input.paymentIntentId, `capture-${authorised.id}`);
   if (!captured.ok) {
     if (captured.error.code === 'payment.provider-unavailable') return RETRY;
-    // Refused for good (for example the authorisation lapsed): give the stock back.
+    // Refused for good (for example the authorisation lapsed): give the stock back. Voided first, so
+    // the order only ends once no money can be taken: a capture that did pass refuses the void, and a
+    // hold that is still live is let go before any stock returns.
+    if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
     if (!(await giveBackCommitted(deps, context, authorised))) return RETRY;
     const settled = await update(
       deps,
@@ -452,6 +455,8 @@ async function release(
     reservationId: order.reservationId,
     cause: reason === 'payment-failed' ? 'payment-failed' : 'cancelled',
   });
+  // Locked by another unit, which may be committing it: how it ends is not known yet.
+  if (!released.ok && released.error.code === 'conflict.retry') return RETRY;
   // Committed meanwhile: a confirm is in progress, so this cancel must not win.
   if (!released.ok && released.error.code === 'inventory.reservation.committed') {
     if (whenCommitted === 'retry') return RETRY;
