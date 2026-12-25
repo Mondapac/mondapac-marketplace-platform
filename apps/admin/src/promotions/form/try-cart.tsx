@@ -9,6 +9,7 @@ import { MoneyField } from '../../wallet/money-field.tsx';
 import { exampleAmount, formatMinor, parseAmount } from '../../wallet/money.ts';
 import {
   PREVIEW_PATH,
+  hasGroup,
   hasZones,
   isGift,
   isLimited,
@@ -96,7 +97,8 @@ export function TryCart({
       ? form.productIds[0]
       : undefined;
   const zones = hasZones(form) ? form.zones : [];
-  const byGroup = form.type === 'CUSTOMER_GROUP' && form.segment !== 'DELIVERY_ZONE';
+  const byGroup =
+    hasGroup(form) || (form.type === 'CUSTOMER_GROUP' && form.segment === 'RETURNING_CUSTOMER');
   // What the answer belongs to: a later edit of the promotion or of the cart makes it old.
   const key = JSON.stringify([form, price, quantity, other, delivery, inZone, inGroup, giftIn]);
   const latest = useRef(key);

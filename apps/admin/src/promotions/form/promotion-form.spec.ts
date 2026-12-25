@@ -207,6 +207,14 @@ describe('the body', () => {
     },
   );
 
+  it('opens a code to everybody again when the group is turned off, and keeps the pick', () => {
+    const segment = { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: id(9) } as const;
+    const open = { ...formOf(saved({ segment }), AU), segment: 'RETURNING_CUSTOMER' } as const;
+    expect(open.groupId).toBe(id(9));
+    expect(problemsOf({ ...open, groupId: '' }, AU, AU.timeZone)).not.toHaveProperty('groupId');
+    expect(requestOf(open, AU, saved({ segment }))).not.toHaveProperty('segment');
+  });
+
   it('gives a saved promotion back unchanged when nothing was edited', () => {
     const promotion = saved({ specialCampaign: true });
     const body = requestOf(formOf(promotion, AU), AU, promotion);

@@ -490,7 +490,7 @@ describe('the page of one promotion', () => {
     expect(screen.getByText('Applies to: Any product → Categories')).toBeTruthy();
   });
 
-  it('counts single-use codes, and pages the credits of a referral', async () => {
+  it('counts unique codes, and pages the credits of a referral', async () => {
     call.mockResolvedValue(
       ok({
         total: 500,
@@ -588,6 +588,9 @@ describe('the rule in plain words', () => {
     expect(said({ type: 'REFERRAL', reward: fixed, refereeRewardMinor: '700' })).toBe(
       'referral{"referrer":"m500","friend":"m700"}',
     );
+    const segment = { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: 'g' } as const;
+    expect(said({ type: 'BATCH_CODE', segment })).toMatch(/^batch-code-group/);
+    expect(said({ type: 'BATCH_CODE', segment: null })).toMatch(/^batch-code\{/);
     expect(said({ type: 'MULTI_BUY', reward: fixed, groupQty: 3 })).toBe(
       'multi-buy{"count":3,"price":"m500"}',
     );

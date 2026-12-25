@@ -31,11 +31,13 @@ export function ruleSentences(promotion: PromotionTerms, words: RuleWords): read
   const { t, money, percent } = words;
   const { reward } = promotion;
   const discount = off(reward, words);
+  // A code may be for the members of one customer group only.
+  const group = promotion.segment?.kind === 'MANUAL_GROUP' ? '-group' : '';
   switch (promotion.type) {
     case 'SELLER_SALE':
       return [t('sale', { discount })];
     case 'CART_CODE':
-      return [t('code', { discount, code: promotion.code ?? '' })];
+      return [t(`code${group}`, { discount, code: promotion.code ?? '' })];
     case 'FREE_SHIPPING':
       return [isWhole(reward) ? t('free-delivery') : t('delivery', { discount })];
     case 'CO_FUNDED_CAMPAIGN':
@@ -60,7 +62,7 @@ export function ruleSentences(promotion: PromotionTerms, words: RuleWords): read
     case 'FLASH_SALE':
       return [t('flash', { discount, count: promotion.flash?.unitLimit ?? 0 })];
     case 'BATCH_CODE':
-      return [t('batch-code', { discount })];
+      return [t(`batch-code${group}`, { discount })];
     case 'CUSTOMER_GROUP':
       return [
         t(`segment.${promotion.segment?.kind ?? 'MANUAL_GROUP'}`, {

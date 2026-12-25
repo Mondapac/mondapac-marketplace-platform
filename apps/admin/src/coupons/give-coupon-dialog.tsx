@@ -98,7 +98,10 @@ export function GiveCouponDialog({
   const t = useTranslations('coupons.give');
   const [kind, setKind] = useState<GiveKind>(kinds[0] ?? 'gift');
   const [customer, setCustomer] = useState<CouponCustomer | null>(fixed);
-  const [pending, setPending] = useState(false);
+  // Held here, not in the form: its button and what it says about the answer change in one render, so
+  // a button never drops a click because it still shows the request that has already been answered.
+  const command = useCouponCommand(csrfToken);
+  const { pending } = command;
   const [canSubmit, setCanSubmit] = useState(false);
 
   return (
@@ -140,7 +143,7 @@ export function GiveCouponDialog({
           fixedCustomer={fixed !== null}
           csrfToken={csrfToken}
           onCustomer={setCustomer}
-          onPending={setPending}
+          command={command}
           onReady={setCanSubmit}
           onDone={onDone}
         />
@@ -155,7 +158,7 @@ function GiveForm({
   fixedCustomer,
   csrfToken,
   onCustomer,
-  onPending,
+  command,
   onReady,
   onDone,
 }: {
@@ -164,7 +167,7 @@ function GiveForm({
   readonly fixedCustomer: boolean;
   readonly csrfToken: string;
   readonly onCustomer: (customer: CouponCustomer | null) => void;
-  readonly onPending: (pending: boolean) => void;
+  readonly command: ReturnType<typeof useCouponCommand>;
   /** There is something to send: the options are read and hold a promotion. */
   readonly onReady: (ready: boolean) => void;
   readonly onDone: () => void;
@@ -175,7 +178,6 @@ function GiveForm({
   const locale = useLocale();
   const labels = useSelectLabels();
   const rewardText = useRewardText();
-  const command = useCouponCommand(csrfToken);
   const { read, retry } = useRead<CouponOptions | ApologyOptions>(
     kind === 'gift'
       ? 'promotions/admin/coupon-options'
@@ -198,7 +200,6 @@ function GiveForm({
   const ready = options !== null && options.promotions.length > 0;
 
   useEffect(() => onReady(ready), [onReady, ready]);
-  useEffect(() => onPending(command.pending), [onPending, command.pending]);
   useEffect(() => {
     if (refusals > 0) alert.current?.focus();
   }, [refusals]);
