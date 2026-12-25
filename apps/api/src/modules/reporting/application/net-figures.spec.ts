@@ -21,12 +21,11 @@ import type { DayRange } from '../domain/period';
 import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
 import type { LedgerKpiDependencies } from './ledger-kpi-flow';
 import type { LedgerKpiReader, LedgerMatchFacts } from './ports/ledger-kpi-reader';
-import { ViewMarketplaceNetRevenue } from './use-cases/view-marketplace-net-revenue.use-case';
 import { ViewSellerNetEarnings } from './use-cases/view-seller-net-earnings.use-case';
 
-// The net figure reads (dashboards v2, phase 1, PR 4) on both Market fixtures: only a platform
-// admin reads net revenue and only the session's own seller its net earnings, both in the Market's
-// currency and days, and neither figure is answered before the ledger readiness.
+// The net earnings read (dashboards v2, phase 1, PR 4) on both Market fixtures: only the session's
+// own seller reads it, in the Market's currency and days, and never before the ledger readiness.
+// Mondapac's own net revenue is net-revenue-kpis.spec.ts.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const id = <T extends string>(n: number): Id<T> => {
@@ -115,48 +114,24 @@ describe.each(TEST_MARKETS)('the net figures in market %s', (code) => {
     };
   });
 
-  it('answers net revenue to a platform admin once ready, in the Market currency', async () => {
-    const out = await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range });
-    if (!out.ok) throw new Error(out.error.code);
-    expect(reader.calls).toEqual([{ currency, range, sellerId: null }]);
-    expect(out.value.currency).toBe(currency);
-    expect(out.value.readiness.ready).toBe(true);
-    expect(out.value.netRevenue?.components.commission).toEqual({
-      status: 'available',
-      amount: 1350n,
-    });
-    // Only the commission has a source: the total is partial and carries no amount.
-    expect(out.value.netRevenue?.total).toEqual({
-      status: 'partial',
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    });
-  });
-
-  it('withholds net revenue on a quiet week and after a backfill that refused rows', async () => {
+  it('withholds the earnings on a quiet week, a week that does not match and a refused backfill', async () => {
+    const earnings = () => new ViewSellerNetEarnings(gate, deps).execute(seller, { range });
+    const withheld = { ok: true, value: { ready: false, earnings: null } };
+    expect(await earnings()).toMatchObject({ ok: true, value: { ready: true } });
     reader.match = { paid: [], commission: [], knownUnpaid: new Set() };
-    const quiet = await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range });
-    if (!quiet.ok) throw new Error(quiet.error.code);
-    expect(quiet.value.netRevenue).toBeNull();
-    expect(quiet.value.readiness).toMatchObject({ ready: false, reason: 'insufficient-activity' });
+    expect(await earnings()).toMatchObject(withheld);
+    reader.match = {
+      paid: [{ sellerOrderId: 'x', day: today.subtract({ days: 2 }).toString() as MarketDay }],
+      commission: [],
+      knownUnpaid: new Set(),
+    };
+    expect(await earnings()).toMatchObject(withheld);
     reader.match = busyWeek(today);
     reader.failedFacts = 2;
-    const refused = await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range });
-    if (!refused.ok) throw new Error(refused.error.code);
-    expect(refused.value.netRevenue).toBeNull();
-    expect(refused.value.readiness).toMatchObject({
-      ready: false,
-      reason: 'backfill-refused-rows',
-      backfillFailedFacts: 2,
-    });
-    const early = await new ViewSellerNetEarnings(gate, deps).execute(seller, { range });
-    expect(early.ok && early.value).toMatchObject({ ready: false, earnings: null });
+    expect(await earnings()).toMatchObject(withheld);
   });
 
-  it('refuses net revenue to an admin acting as a seller and to a customer', async () => {
-    const actingAs = {
-      ...admin,
-      actor: { ...admin.actor, actingAs: { adminAccountId: id(0xa1) } },
-    } as never;
+  it('refuses a customer', async () => {
     const customer = testCallContext(
       market,
       testAuthenticatedActor(market, {
@@ -166,52 +141,32 @@ describe.each(TEST_MARKETS)('the net figures in market %s', (code) => {
         sellerId: null,
       }),
     );
-    for (const context of [actingAs, customer]) {
-      expect(
-        await new ViewMarketplaceNetRevenue(gate, deps).execute(context, { range }),
-      ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
-    }
+    expect(await new ViewSellerNetEarnings(gate, deps).execute(customer, { range })).toMatchObject({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
     expect(reader.calls).toEqual([]);
   });
 
-  it('withholds net revenue until a week of matching ledger', async () => {
-    reader.match = {
-      paid: [{ sellerOrderId: 'x', day: today.subtract({ days: 2 }).toString() as never }],
-      commission: [],
-      knownUnpaid: new Set(),
-    };
-    const out = await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range });
-    if (!out.ok) throw new Error(out.error.code);
-    expect(out.value.netRevenue).toBeNull();
-    expect(out.value.readiness).toMatchObject({ ready: false, reason: 'days-not-matching' });
-    reader.match = busyWeek(today);
-    reader.finished = false;
-    const running = await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range });
-    expect(running.ok && running.value.netRevenue).toBeNull();
-  });
-
-  it('refuses net revenue to a seller and a bad range to anyone', async () => {
-    expect(
-      await new ViewMarketplaceNetRevenue(gate, deps).execute(seller, { range }),
-    ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
-    const future = { from: range.from, to: today.add({ days: 1 }).toString() };
-    expect(
-      await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range: future }),
-    ).toEqual({
-      ok: false,
-      error: { code: 'validation.failed', fields: [{ path: 'to', code: 'future' }] },
-    });
-    // The dashboards' 13-month cap, by calendar months (PR 5).
-    const tooLong = {
-      from: today.subtract({ months: 13 }).toString(),
-      to: today.toString(),
-    };
-    expect(
-      await new ViewMarketplaceNetRevenue(gate, deps).execute(admin, { range: tooLong }),
-    ).toEqual({
-      ok: false,
-      error: { code: 'validation.failed', fields: [{ path: 'from', code: 'too-long' }] },
-    });
+  it('refuses a range past today or over the 13 months, by field', async () => {
+    const bad = [
+      [
+        { from: range.from, to: today.add({ days: 1 }).toString() },
+        { path: 'to', code: 'future' },
+      ],
+      [
+        { from: today.subtract({ months: 13 }).toString(), to: today.toString() },
+        { path: 'from', code: 'too-long' },
+      ],
+    ] as const;
+    for (const [refused, field] of bad) {
+      expect(
+        await new ViewSellerNetEarnings(gate, deps).execute(seller, { range: refused }),
+      ).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [field] },
+      });
+    }
     expect(reader.calls).toEqual([]);
   });
 

@@ -1,10 +1,4 @@
 import { MIN_COUNT_BASE, ratioBp } from './admin-kpi';
-import {
-  NET_REVENUE_COMPONENTS,
-  NET_REVENUE_SIGN,
-  type NetRevenue,
-  type NetRevenueComponent,
-} from './ledger';
 
 /**
  * What the reader counts of the seller orders PAID on a day of a range (`reporting.seller_orders`
@@ -174,42 +168,4 @@ export function sameDayShareOf(tallies: DeliveryMethodTallies): SameDayShare {
     return { status: 'not-available', reason: 'method-unknown', unknownMethod };
   if (paid < MIN_COUNT_BASE) return { status: 'not-enough-data', paid, minimum: MIN_COUNT_BASE };
   return { status: 'available', sameDay, paid, rateBp: ratioBp(sameDay, paid) ?? 0 };
-}
-
-/**
- * Mondapac's take rate (dashboards v2 KPI definitions): net revenue ÷ GMV without GST, in basis
- * points. `complete` only when net revenue is complete. While a component has no source the rate
- * is `partial`: computed from the available components only (`basis`, signed as in net revenue),
- * with the `missing` ones named, so it is never shown as the take rate itself. `no-sales` when
- * the range has no GMV.
- */
-export type TakeRate =
-  | { readonly status: 'complete'; readonly rateBp: number }
-  | {
-      readonly status: 'partial';
-      readonly rateBp: number;
-      readonly basis: readonly NetRevenueComponent[];
-      readonly missing: readonly NetRevenueComponent[];
-    }
-  | { readonly status: 'no-sales' };
-
-export function takeRateOf(net: NetRevenue, gmvWithoutTax: bigint): TakeRate {
-  if (gmvWithoutTax <= 0n) return { status: 'no-sales' };
-  if (net.total.status === 'complete') {
-    return { status: 'complete', rateBp: ratioBp(net.total.amount, gmvWithoutTax) ?? 0 };
-  }
-  const basis: NetRevenueComponent[] = [];
-  let amount = 0n;
-  for (const name of NET_REVENUE_COMPONENTS) {
-    const component = net.components[name];
-    if (component.status !== 'available') continue;
-    basis.push(name);
-    amount += NET_REVENUE_SIGN[name] * component.amount;
-  }
-  return {
-    status: 'partial',
-    rateBp: ratioBp(amount, gmvWithoutTax) ?? 0,
-    basis,
-    missing: net.total.missing,
-  };
 }

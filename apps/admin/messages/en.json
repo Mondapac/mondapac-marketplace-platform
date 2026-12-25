@@ -436,16 +436,17 @@
         "what": "What is {name}?",
         "gmv": "Goods of paid orders on the day they were paid, with GST and without delivery fees. Refunds are shown separately. Days are Market days.",
         "orders": "Seller orders paid in the period. A cart bought from three stores is three seller orders. Orders cancelled later are still counted.",
-        "net": "Commission plus delivery margin, minus discounts and cashback the platform paid and fleet fees, without GST. It is shown once the commission ledger has matched a week of sales, and never as a total while a part is not recorded.",
+        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
+        "commission": "Commission of the orders paid in the period, after what refunds gave back, without GST. It counts on the day the order was paid, so a month that has ended can still change.",
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
         "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
         "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
-        "take": "Mondapac net revenue as a share of GMV without GST. While a part of net revenue is not recorded, the rate is worked out only from the parts named under it, so it is not the full take rate.",
+        "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Stripe's account and payout fees and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -454,7 +455,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue subtracts the platform-funded part without GST, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -469,13 +470,25 @@
       },
       "net": {
         "label": "Mondapac net revenue",
-        "scope": "Take rate {rate} of GMV excl. GST",
-        "scope-partial": "Take rate {rate}, from {basis} only",
-        "scope-none": "Take rate: no sales in the period",
-        "scope-empty": "Without GST, from the commission ledger",
+        "scope": "Take rate {rate} · {counted}",
+        "counted": "{counted, number} of {orders, plural, one {# order} other {# orders}} counted",
+        "scope-none": "No sales in the period",
+        "scope-missing": "Shown once every part is recorded",
+        "scope-failed": "Before GST on Mondapac's own fees and costs",
         "not-ready": "Shown after a week of matching ledger records.",
-        "partial": "Not complete yet: {missing} not recorded.",
+        "missing": "Not complete yet: {missing}.",
+        "history": "Not complete yet: past orders are still being added.",
+        "too-early": "Too early to tell: {counted, number} of {orders, plural, one {# order has} other {# orders have}} all their costs.",
+        "too-few": "Not enough to tell: {counted, number} of {orders, plural, one {# order has} other {# orders have}} all their costs.",
+        "too-early-unread": "Too early to tell: the orders of this period are still being added.",
         "failed": "Net revenue could not be loaded. Reload the page to try again."
+      },
+      "commission": {
+        "label": "Mondapac commission",
+        "scope": "After refunded commission",
+        "scope-part": "After refunded commission · known for {known, number} of {orders, plural, one {# order} other {# orders}}",
+        "too-few": "Not enough to tell: the commission of {known, number} of {orders, plural, one {# order} other {# orders}} is known.",
+        "failed": "The commission could not be loaded. Reload the page to try again."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -489,8 +502,8 @@
       },
       "take": {
         "label": "Take rate",
-        "scope": "Of GMV excl. GST",
-        "scope-partial": "From {basis} only, of GMV excl. GST",
+        "scope": "Of GMV excl. GST, counted orders",
+        "withheld": "Shown once net revenue has an amount.",
         "none": "No sales in this period yet."
       },
       "holds": {
@@ -506,30 +519,46 @@
       },
       "breakdown": {
         "title": "Net revenue breakdown",
-        "scope": "Excl. GST",
+        "scope": "Before GST on Mondapac's own fees and costs",
         "col": {
           "part": "Part",
           "amount": "Amount"
         },
         "part": {
           "commission": "Commission",
-          "deliveryMargin": "Delivery margin",
-          "platformFundedDiscounts": "Discounts Mondapac paid",
-          "platformFundedCashback": "Cashback Mondapac paid",
-          "fleetFees": "Fleet fees"
+          "deliveryResult": "Delivery result",
+          "platformDiscounts": "Discounts Mondapac paid",
+          "cashbackAndCredits": "Cashback and credits",
+          "platformRefunds": "Refunds Mondapac paid",
+          "fees": "Card and dispute fees",
+          "lostDisputes": "Lost disputes"
         },
-        "commission-hint": "After refunded commission",
-        "not-recorded": "Not recorded yet",
+        "hint": {
+          "commission": "After refunded commission",
+          "deliveryResult": "After free delivery, refunds and courier costs",
+          "estimates": "{count, plural, one {# cost is an estimate} other {# costs are estimates}}",
+          "report": "View report",
+          "platformDiscounts": "On goods only. Free delivery is in Delivery result",
+          "credits": "{amount} of it is credit given in this period without an order",
+          "lostDisputes": "After what stores paid back"
+        },
         "total": "Net revenue",
-        "total-hint": "Shown as an amount once every part above is recorded",
-        "not-complete": "Not complete"
+        "left-out": {
+          "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
+          "waiting": "{count, plural, one {# is} other {# are}} waiting for costs",
+          "disputed": "{count, plural, one {# has} other {# have}} an open dispute",
+          "unknown": "{count, plural, one {# has} other {# have}} a cost that will never be known",
+          "notRecorded": "{count, plural, one {# was} other {# were}} paid before costs were recorded"
+        }
       },
       "component": {
         "commission": "commission",
-        "deliveryMargin": "delivery margin",
-        "platformFundedDiscounts": "discounts Mondapac paid",
-        "platformFundedCashback": "cashback Mondapac paid",
-        "fleetFees": "fleet fees"
+        "deliveryResult": "delivery result",
+        "platformDiscounts": "discounts Mondapac paid",
+        "cashbackAndCredits": "cashback and credits",
+        "platformRefunds": "refunds Mondapac paid",
+        "fees": "card and dispute fees",
+        "lostDisputes": "lost disputes"
       },
       "chart": {
         "title": "Revenue analytics",
@@ -28474,8 +28503,9 @@
         "title": "Finance analytics",
         "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
         "good": [
-          "Net revenue has no amount until every part of it is recorded. The breakdown says which parts are missing.",
-          "Until then the take rate comes only from the parts named under it.",
+          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change.",
+          "An order with a cost still to come is left out whole. The breakdown says how many are left out and why.",
+          "Net revenue, the take rate and the breakdown need access to payouts, delivery costs and promotions management. Without all three you see the commission.",
           "Payouts on hold is the count right now. It does not follow the period you choose.",
           "Dispute rate is the disputes opened in the period out of the seller orders paid in it.",
           "Each card shows only what your role can open."
