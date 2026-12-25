@@ -2,7 +2,7 @@
   "id": "FE-20261225-coupon-of-deleted-account-after-crash",
   "area": "infra",
   "title": "Sweep for coupons of deleted accounts after a crash",
-  "desc": "A coupon or a friend's reward given in the same moment as an account deletion is ended by a second read after the commit. When the process stops between the two, or that read or the clean-up fails (logged), the coupon stays open, the note of a gift or an apology stays, and the store credit of a friend's reward may still go to the deleted account. Two workers on one referral at the same moment can also leave a credit marked failed that the wallet granted. Missing: a small system job that looks at recent open coupons, waiting requests and notes, and runs promotions.forget-coupon-owner for an account that is gone.",
+  "desc": "A coupon or a friend's reward given in the same moment as an account deletion is ended by a second read after the commit. When the process stops between the two, or that read, the clean-up or the settling of the credit fails, the coupon stays open, the note of a gift or an apology stays, and the store credit of a friend's reward may still go to the deleted account. Two workers on one referral at the same moment can also leave a credit marked failed that the wallet granted. Missing: a small system job that looks at recent open coupons, waiting requests and notes, and runs promotions.forget-coupon-owner for an account that is gone.",
   "src": "Hassan's review of FE-20261225-coupon-given-during-account-deletion, 25 Dec 2026",
   "date": "2026-12-25",
   "trig": "When promotions.coupon.owner-unknown, owner-not-forgotten, promotions.referral.accounts-unknown or promotions.referral.coupon-not-ended shows up in the logs, or with the next privacy work on promotions",
