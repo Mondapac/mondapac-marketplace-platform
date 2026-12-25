@@ -108,7 +108,7 @@ SellerAdminSettings (id = sellerId): allowed product types, category proposals, 
 | `ReviewCheck` (entity of a revision) | Check code (from Market configuration, 4.1), result (`done`, `not-applicable`), reviewer account id, instant; for `manual-register-check`, the result the reviewer read | Recorded only on a pending revision, by a reviewer (6.1); a check of another revision does not count |
 | `ShopSlug` | Normalised slug, holder seller id, state, whether it was ever public | Unique per Market (SEL-01, ADR-0003); a retired slug is never held again (brief s7); held from the first submission, or when an admin sets it (2.3); only a slug that was ever public is retired, any other is released (3.5, Hassan M6) |
 | `IdentifierClaim` | Identifier index (8.2), holder seller id | Unique per Market among approved and suspended sellers (brief s7, AC 21); taken in the approve step, before `identity` is called (7.3) |
-| `SellerTaxProfile` | `TaxRegistrationPeriod` rows: registered for indirect tax (yes or no), effective from (a local date in the seller's zone and its instant), valid to | No two periods overlap (ADR-0009 V2); not held for review; applied from its date and audited (brief s5, Q4); the platform decides nothing about it (ADR-0007 decision 6) |
+| `SellerTaxProfile` | `TaxRegistrationPeriod` rows: registered for indirect tax (yes or no), effective from (a local date in the seller's zone and its instant), valid to | No two periods overlap (ADR-0009 V2); not held for review; applied from its date and audited (brief s5, Q4); the platform decides nothing about it (ADR-0007 decision 6). *ADR-0071 decision 4: the first period comes from the approved revision* |
 | `StoreProfile` | Revisions of Description, Policies, Meta and Social, per locale of the Market; `publishedRevisionId`; the SEL-24 "Settings" value `minimumOrder` (`Money` or none; mini-review of 18), with the instant and account id of its last change | V1 (ADR-0009 decision 2): each save is a new immutable revision and is published at once (Q4: these texts apply immediately); locales only from `supportedLocales` (INTL-10); plain text only; social links https on the allow-listed hosts (brief s5). `minimumOrder` is a live value, not revisioned: none (the default, written at creation) or an amount > 0 in integer minor units whose currency equals the Market's currency (18) |
 | `SellerAdminSettings` | Allowed product types (`all`, or a non-empty set of type codes), category proposals allowed (default no), AI switch (default off); per setting, the instant and admin account id of its last change (14.3, Reza 10) | Changed only by an admin use case (SEL-25, AC 16), each change audited in its transaction (AC 14, AC 15); defaults written at creation, so a missing row is a fault, never a default |
 
@@ -129,7 +129,7 @@ SellerAdminSettings (id = sellerId): allowed product types, category proposals, 
 |---|---|---|
 | The business file is revisioned content (V1): a submission is a pending revision; a change of business identity after approval is another pending revision while the approved one stays live | ADR-0009 decision 2 and 3 give exactly this shape (the live revision keeps selling while an edit waits). One mechanism serves onboarding (brief s4 a, b) and Q4's re-review, and "approval names what was reviewed" (brief s5) becomes "approve revision N" | `withdrawn` is a fifth status beside V1's four (3.1) |
 | Contact details (phone, contact email) are live fields with a V4 history, not part of the reviewed identity | Q4: they apply at once and keep history; they are still part of each revision's snapshot so the reviewer sees what was submitted | Two places hold a phone: the live value and the snapshots |
-| `SellerTaxProfile` separate from the file | ADR-0007 decision 6: the registration has an effective date, is not reviewed (Q4) and is needed "as of" an invoice date (V2). The identifier number stays in the file, because it is business identity | `taxProfileOf` composes two aggregates (7.1) |
+| `SellerTaxProfile` separate from the file | ADR-0007 decision 6: the registration has an effective date, is not reviewed (Q4) and is needed "as of" an invoice date (V2). The identifier number stays in the file, because it is business identity | `taxProfileOf` composes two aggregates (7.1). *ADR-0071 decision 4: the sign-up answer stays on the revision until approval* |
 | `ShopSlug` and `IdentifierClaim` as small aggregates with a unique key | A uniqueness rule across sellers needs a database constraint, never read-then-insert (PP 10) | Two more tables |
 | `SellerAdminSettings` separate from the file | Another writer (admin only), another permission, and catalog reads it on every command; a seller's edit must never conflict with an admin's switch | One more row per seller |
 | The seller-facing status is computed, never stored (3.3) | It combines `identity`'s state, which `sellers` must not copy, with `sellers`' own file state | Each read calls `sellerAccessOf` once |
@@ -180,6 +180,9 @@ Every transition is one use case with one read-write unit (PP 3.1), taking time 
 transition that is not listed is forbidden; the tempting ones are named.
 
 ### 3.1 Business file revision: `pending` → `approved` | `rejected` | `withdrawn` | `superseded`
+*ADR-0071 decision 1 (2026-12-25) adds `pending` → `changes-requested`, onboarding only, with no call
+into `identity`; decision 4 writes the tax registration period at approval, from the revision.*
+
 | From → to | Trigger and guard | Effects | Serves |
 |---|---|---|---|
 | (draft) → `pending`, kind `onboarding` | Submit by the Seller Owner (not in acting-as, 6.4), or by an admin with `sellers.seller.edit` (brief s4 c); at most 5 submissions per 24 h per file (6.5). Guards: no pending revision; the draft is complete (all mandatory fields; the identifier when the Market requires it, Q3); the address is in a ServiceArea with `seller_onboarding_enabled` (4.3); the register check of the current value is not a definite negative (7.7); the slug can be held (T1); `identity` state is `pending` or `rejected`; a re-application (state `rejected`) is accepted by `identity`'s re-apply (7.3) | Snapshot written; content hash; the slug held; event `sellers.business-file-submitted.v1`; its handler asks `identity` to notify reviewers (7.5) or, when approval is required neither at registration nor by the current policy, tries the automatic approval (7.3, M1) | SEL-03, AC 5, AC 6, AC 11 |
@@ -209,7 +212,9 @@ request types do not have these fields; AC 16); a `pending` revision while anoth
 ### 3.3 What the seller sees (computed; brief s4 table)
 `identity` state (from `sellerAccessOf`) × `sellers` file state × ServiceArea. Codes are API
 codes; words are Reza's with ux-copy (brief s4: "Changes needed", never "Rejected", while a
-re-application is possible).
+re-application is possible). *ADR-0071 decision 1.8 (2026-12-25): `changes-needed` becomes "`pending`, and
+the reviewer asked for changes"; every `rejected` seller is `not-approved`, and a separate field says
+whether they may apply again. The table changes with the pull request that builds it.*
 
 | Code | When | The seller can |
 |---|---|---|
@@ -447,6 +452,8 @@ completing details (a seller who cannot read the form cannot complete it).
 | The AI switch reader (7.6) gets no actor, so `platform/ai` evaluates acting-as before it calls the reader (ADR-0019 R3); `sellers.ai-switch.edit` is protected (6.1) | Hassan L6, L8 |
 
 ### 6.5 Rate limits (Hassan's numbers, G2)
+*ADR-0071 decision 1.6 (2026-12-25): each changes request adds one submission to the daily limit.*
+
 Per-account limits are keyed by account id; counters live in `sellers`' quota table (Mojtaba) with
 a fixed window from the first reservation; a counter store that cannot answer fails closed with
 `access.unavailable`, as ID 6.8 (Hassan L10).
@@ -609,12 +616,15 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | Result kept | Outcome, status, mismatch flags (`business-name`, `indirect-tax-registration`, `postcode`) and the instant; the compared register values only if the register's agreement allows it (vendor review, 16.2 item 3), encrypted under the seller's key. Never the raw answer |
 | Comparison | Names compared after a fixed normalisation (case, punctuation, legal suffix list from configuration); postcode against the draft's address; tax registration against the seller's answer. A mismatch is a flag for the reviewer only |
 | Staleness (Hassan M1) | The comparison skips a field that is empty in the draft, so an `active` result is only trusted for the draft it was made on: when the file's `lastChangedAt` is later than the result's `checkedAt` the state is `stale` (blocks approval until re-asked or a manual check is recorded; `staleReason` `draft-changed`, versus `aged`). The seller's next save of the identifier asks again (same three quotas); `registerCheckIsCurrent(file, result)` is what the submission (slice 5) calls. Negative and `unavailable` results are not moved by an edit |
-| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever |
+| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever (*ADR-0071 decision 3, 2026-12-25: except the registered name, the kind of entity and that it is active, to the Seller Owner*) |
 | Reviewer | The current revision's result beside the seller's values, mismatches flagged, or "lookup not performed" with the manual link and the re-lookup button; the line "a match does not prove the applicant controls the business" (brief s5). The manual link is for admins only on the review page, never sellers: built on the server with the URL API from the boot-validated template (https, exact host, exactly one `{identifier}`, URL-encoded), opened `noopener noreferrer`; frontend telemetry never records outbound link URLs (Hassan, UX Open 5) |
 | No cross-seller cache | Results are stored per file; a value checked for seller A is called again for seller B, so response time reveals nothing (brief s7) |
 | Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35) |
 
 ### 7.8 The seller list (SEL-14) without a join
+*ADR-0071 decision 1.8 (2026-12-25): "Changes needed" will be read from `sellers`' rows; "Not approved" is
+every rejected seller.*
+
 The list reads `sellers`' rows (store name and slug prefix search; exact identifier through
 `IdentifierIndex`; file state) and, per page, one `identity.sellerAccountSummaries` call for state,
 owner name and sign-in email (ID 8.1). Tabs: "All", "Awaiting review" and "Incomplete" come from
