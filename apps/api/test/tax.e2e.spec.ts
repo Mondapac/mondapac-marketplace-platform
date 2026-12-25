@@ -205,6 +205,9 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
   const categories = CATEGORIES[code] ?? [];
   const listing = {
     builtInRateBps: 1000,
+    builtInCategoryRatesBps: Object.fromEntries(
+      categories.map((category, index) => [category.code, index === 0 ? 1000 : 0]),
+    ),
     activeStrategyId: null,
     categoryCodes: categories.map((category) => category.code),
     categories,

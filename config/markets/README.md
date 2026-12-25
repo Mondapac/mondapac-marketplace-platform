@@ -130,7 +130,14 @@ while the assistant is off.
   of its own population's link pages. AU has three empty lists until the panel and storefront
   hosts are decided (D2, Kazem fills the admin and seller lists).
 
-Tax, payment, carrier, certification-issuer and legal-entity settings are added by the modules
+- `tax` (optional section, owned by `tax`): the built-in tax strategy, in force while no strategy of
+  an admin is active. `categoryRatesBps` gives the rate of every tax category of
+  `catalog.taxCategories` in basis points (0 to 5000; AU `taxable` 1000 and `gst_free` 0): the API
+  refuses to start when a category has no rate, or a rate names a category the catalog lacks.
+  `defaultRateBps` (AU 1000) is the rate of a line in no category, such as a delivery. Without the
+  section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
+
+Payment, carrier, certification-issuer and legal-entity settings are added by the modules
 that own them, after their readiness gates (ADR-0013).
 
 ## Where a module's Market values go (Ali ruling 2026-10-17, ADR-0003 decision 5)

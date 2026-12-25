@@ -14,7 +14,11 @@ export class ConfigTaxPolicy implements TaxPolicy {
       labelKey,
     }));
     return {
-      defaultRateBps: config.tax.defaultRateBps,
+      builtIn: {
+        kind: 'by-category',
+        defaultRateBps: config.tax.defaultRateBps,
+        categoryRatesBps: config.tax.categoryRatesBps,
+      },
       categoryCodes: categories.map((category) => category.code),
       categories,
     };

@@ -2622,9 +2622,12 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Tax settings, owned by `tax`. `defaultRateBps`: the tax rate of the built-in strategy used
-     * while an admin has not activated a strategy of their own (AU GST 1000 = 10 %). Without this
-     * section the Market has no built-in strategy and tax calculation fails closed.
+     * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
+     * strategy of their own. `categoryRatesBps`: the rate of each tax category of
+     * `catalog.taxCategories`, every one named and no other (checked below), so a tax-free category
+     * is never taxed for want of a rate. `defaultRateBps`: the rate of a line in no category, such
+     * as a delivery (AU GST 1000 = 10 %). Without this section the Market has no built-in strategy
+     * and tax calculation fails closed.
      * `refundCredit.enabled`: refunds with their tax reversal and credit note (tax step 3); off
      * (false or absent) until the registered tax agent confirms in writing and the owner turns it
      * on, so nothing reaches real money before.
@@ -2635,6 +2638,7 @@ const marketSchema = z
     tax: z
       .strictObject({
         defaultRateBps: z.number().int().min(0).max(5000),
+        categoryRatesBps: z.record(z.string(), z.number().int().min(0).max(5000)),
         refundCredit: z.strictObject({ enabled: z.boolean() }).optional(),
         invoice: z.strictObject({ enabled: z.boolean() }).optional(),
       })
@@ -2866,6 +2870,27 @@ const marketSchema = z
           path: ['shipping', 'postcodeRegions', region],
         });
       }
+    }
+  })
+  .superRefine((market, context) => {
+    // The built-in tax strategy names the rate of every tax category a product may carry: one left
+    // out would be taxed at the default rate, an unknown one is a typing error.
+    if (market.tax === undefined) return;
+    const codes = (market.catalog?.taxCategories ?? []).map((category) => category.code);
+    const rated = Object.keys(market.tax.categoryRatesBps);
+    for (const code of codes.filter((one) => !rated.includes(one))) {
+      context.addIssue({
+        code: 'custom',
+        message: `tax.categoryRatesBps has no rate for the tax category ${code}`,
+        path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+    for (const code of rated.filter((one) => !codes.includes(one))) {
+      context.addIssue({
+        code: 'custom',
+        message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
+        path: ['tax', 'categoryRatesBps', code],
+      });
     }
   })
   .superRefine((market, context) => {

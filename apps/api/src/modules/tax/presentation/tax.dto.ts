@@ -35,9 +35,18 @@ export class StrategyCategory {
 
 export class StrategyListBody {
   @ApiProperty({
-    description: 'The built-in strategy of the Market, in basis points (1000 = 10 %).',
+    description:
+      'The built-in strategy of the Market: its rate for a line in no tax category, such as a ' +
+      'delivery, in basis points (1000 = 10 %).',
   })
   builtInRateBps!: number;
+  @ApiProperty({
+    type: Object,
+    additionalProperties: { type: 'number' },
+    example: { taxable: 1000, gst_free: 0 },
+    description: "The built-in strategy's rate of every tax category, in basis points.",
+  })
+  builtInCategoryRatesBps!: Record<string, number>;
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   activeStrategyId!: string | null;
   @ApiProperty({
@@ -98,6 +107,7 @@ export const strategyBody = (view: StrategyView): StrategyBody => ({
 
 export const strategyListBody = (view: StrategyListView): StrategyListBody => ({
   builtInRateBps: view.builtInRateBps,
+  builtInCategoryRatesBps: { ...view.builtInCategoryRatesBps },
   activeStrategyId: view.activeStrategyId,
   categoryCodes: [...view.categoryCodes],
   categories: view.categories.map(({ code, labelKey }) => ({ code, labelKey })),
