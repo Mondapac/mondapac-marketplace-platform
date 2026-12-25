@@ -408,14 +408,6 @@ export function ShowcaseEditor({
           {menu.length === 0 ? null : <Menu label={t('more')} items={menu} />}
         </div>
       </div>
-      {archived ? null : (
-        <CampaignDatesNote
-          kind="SHOWCASE"
-          value={campaigns}
-          zone={zone}
-          canOpen={canOpenCampaigns}
-        />
-      )}
       {detail.checks.filter((check) => check.severity === 'block').length > 0 ? (
         <Banner tone="critical" title={t('blocking')}>
           <ul className="m-0 list-disc ps-5">
@@ -429,6 +421,14 @@ export function ShowcaseEditor({
           </ul>
         </Banner>
       ) : null}
+      {archived ? null : (
+        <CampaignDatesNote
+          kind="SHOWCASE"
+          value={campaigns}
+          zone={zone}
+          canOpen={canOpenCampaigns}
+        />
+      )}
       {detail.checks.filter((check) => check.severity === 'warn').length > 0 ? (
         <Banner tone="attention" title={t('warnings')}>
           <ul className="m-0 list-disc ps-5">

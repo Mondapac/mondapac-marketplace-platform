@@ -4411,15 +4411,19 @@
         "RUNNING": "“{name}” is running until {to}.",
         "ENDED": "“{name}” ended on {to}."
       },
+      "row": {
+        "SCHEDULED": "“{name}” starts {day}",
+        "ENDED": "“{name}” ended {day}"
+      },
       "title": {
         "SCHEDULED": "Hidden until its campaign starts",
         "RUNNING": "A campaign sets when this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} shows",
-        "ENDED": "Hidden because its campaign has ended"
+        "ENDED": "Hidden because its {count, plural, one {campaign has} other {campaigns have}} ended"
       },
       "body": {
-        "SCHEDULED": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while the campaign runs. It still needs its own approval and dates.",
+        "SCHEDULED": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
         "RUNNING": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
-        "ENDED": "Buyers do not see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}}, whatever its own dates are. To show it again, take it out of the campaign or add it to one that runs."
+        "ENDED": "Buyers do not see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}}, whatever its own dates are. To show it again, add it to a campaign that runs, or take the content out of every ended campaign it is in."
       },
       "open": "Open campaign",
       "open-named": "Open campaign “{name}”",
@@ -5060,6 +5064,7 @@
       },
       "rows": {
         "count": "{total, plural, one {# slide} other {# slides}}, {live} live now",
+        "count-only": "{total, plural, one {# slide} other {# slides}}",
         "empty": "No slides yet. Add the first one.",
         "full": "A slider holds up to {max} slides.",
         "add": "Add slide",
@@ -37037,7 +37042,7 @@
       "hidden": "You need permission to choose: {kinds}. They stay as they are.",
       "slides-failed": "The slides could not be read.",
       "save": "Save site content",
-      "hidden-now": "Buyers do not see it now: no campaign it is in is running."
+      "hidden-now": "Buyers do not see it now. None of its campaigns is running."
     },
     "report": {
       "title": "Results",

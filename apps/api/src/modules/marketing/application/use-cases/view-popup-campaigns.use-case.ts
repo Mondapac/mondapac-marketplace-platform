@@ -9,6 +9,9 @@ import {
 } from '../content-campaigns-flow';
 import type { MarketingFailure } from '../failures';
 
+export { MAX_CONTENT_CAMPAIGNS_READ } from '../content-campaigns-flow';
+export type { ContentCampaignsView, DatedContentKind } from '../content-campaigns-flow';
+
 /**
  * `marketing.view-popup-campaigns`: the planned campaigns that decide when buyers see these popups, by
  * name and dates only. Needs the key that reads a popup, not `marketing.campaign.view`: who edits

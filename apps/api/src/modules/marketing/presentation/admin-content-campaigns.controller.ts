@@ -19,9 +19,9 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import {
   MAX_CONTENT_CAMPAIGNS_READ,
+  ViewPopupCampaigns,
   type DatedContentKind,
-} from '../application/content-campaigns-flow';
-import { ViewPopupCampaigns } from '../application/use-cases/view-popup-campaigns.use-case';
+} from '../application/use-cases/view-popup-campaigns.use-case';
 import { ViewShowcaseCampaigns } from '../application/use-cases/view-showcase-campaigns.use-case';
 import { ViewSlideCampaigns } from '../application/use-cases/view-slide-campaigns.use-case';
 import { DOCS, noStore, refuseUnknown, settle } from './http-answers';

@@ -302,6 +302,8 @@ export function SliderEditor({
       ? problem.fields.map((field) => ({ ...field, path: field.path.replace(/^document\.?/u, '') }))
       : [];
   const versionsLeft = limits.versions - view.version;
+  // Live slides may be hidden by a campaign: without that answer their number is not known.
+  const liveKnown = paused || savedSlides.every((id) => campaignsOf(id) !== 'failed');
   const liveCount = Object.entries(view.slides).filter(
     ([id, { site }]) => site === 'live' && !isHidden(campaignsOf(id)),
   ).length;
@@ -476,7 +478,9 @@ export function SliderEditor({
             <div ref={slidesBox} className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="m-0 text-sm text-fg-muted">
-                  {t('rows.count', { total: draft.slides.length, live: paused ? 0 : liveCount })}
+                  {liveKnown
+                    ? t('rows.count', { total: draft.slides.length, live: paused ? 0 : liveCount })
+                    : t('rows.count-only', { total: draft.slides.length })}
                 </p>
                 {canEdit ? (
                   <div className="flex flex-wrap gap-2">

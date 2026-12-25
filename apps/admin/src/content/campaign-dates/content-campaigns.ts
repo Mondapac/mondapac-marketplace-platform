@@ -39,13 +39,14 @@ export type CampaignsValue = ContentCampaigns | null | 'loading' | 'failed';
 export const isHidden = (value: CampaignsValue): value is ContentCampaigns =>
   value !== null && typeof value === 'object' && value.hidden;
 
-/** The campaigns to name: those that run, else the next one, else the last one that ended. */
+/** The campaigns to name: those that run, else the next one, else all that ended, the last first. */
 export function namedCampaigns({ campaigns }: ContentCampaigns): readonly HoldingCampaign[] {
   const running = campaigns.filter(({ state }) => state === 'RUNNING');
   if (running.length > 0) return running;
   const next = campaigns.find(({ state }) => state === 'SCHEDULED');
   if (next !== undefined) return [next];
-  return [...campaigns].sort((a, b) => Date.parse(b.endsAt) - Date.parse(a.endsAt)).slice(0, 1);
+  // Each of them keeps the piece hidden until it is taken out.
+  return [...campaigns].sort((a, b) => Date.parse(b.endsAt) - Date.parse(a.endsAt));
 }
 
 async function readPart(

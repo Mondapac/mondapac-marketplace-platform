@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { ContentCampaignsView } from '../application/content-campaigns-flow';
 import type { OccasionDatesRecord } from '../application/use-cases/confirm-occasion-dates.use-case';
 import type { CampaignListCounts } from '../application/use-cases/count-campaigns.use-case';
 import {
@@ -14,6 +13,7 @@ import type {
   CampaignPart,
 } from '../application/use-cases/view-campaign.use-case';
 import type { MarketingCalendar } from '../application/use-cases/view-marketing-calendar.use-case';
+import type { ContentCampaignsView } from '../application/use-cases/view-popup-campaigns.use-case';
 import { BUDGET_LEVELS } from '../domain/budget';
 import {
   CAMPAIGN_GOALS,

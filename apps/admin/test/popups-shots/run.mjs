@@ -115,6 +115,16 @@ const shots = [
     `?campaign=${state}#performance`,
     (p) => p.getByRole('link', { name: /^Open campaign/u }).waitFor(),
   ]),
+  ...['RUNNING', 'ENDED'].map((state) => [
+    `campaign-two-${state.toLowerCase()}`,
+    `?campaign=${state}&two#performance`,
+    (p) => p.getByText('Dates and dried fruit').waitFor(),
+  ]),
+  [
+    'campaign-failed',
+    '?campaign=FAILED#performance',
+    (p) => p.getByText('could not check if a campaign').waitFor(),
+  ],
   ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
   ['settings-turn-off', '#settings', (p) => turnOff(p)],
   ['start', '#new', (p) => p.getByRole('dialog').waitFor()],

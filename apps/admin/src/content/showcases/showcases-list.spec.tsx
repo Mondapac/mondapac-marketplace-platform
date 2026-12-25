@@ -143,7 +143,7 @@ describe('showcases list', () => {
     expect((await screen.findAllByText('Hidden by campaign')).length).toBeGreaterThan(0);
     const rowOf = (name: string) =>
       screen.getAllByRole('link', { name })[0]!.closest('tr')!.textContent;
-    expect(rowOf('Weekend specials')).toContain('“Ramadan 2027” runs from');
+    expect(rowOf('Weekend specials')).toContain('“Ramadan 2027” starts 8 Feb 2027');
     // A draft is not on the site anyway.
     expect(rowOf('Top brands')).not.toContain('Hidden by campaign');
     const reads = call.mock.calls.filter(([, path]) => String(path).startsWith('marketing/'));

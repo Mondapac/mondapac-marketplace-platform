@@ -167,13 +167,27 @@ describe('the slides of a slider', () => {
     mount();
     await ready();
     expect(await within(row(HEADLINE)).findByText('Hidden by campaign')).toBeTruthy();
-    expect(within(row(HEADLINE)).getByText(/“Grill week” runs from 10 Jan/)).toBeTruthy();
+    expect(within(row(HEADLINE)).getByText(/“Grill week” starts 10 Jan/)).toBeTruthy();
     expect(screen.getByText('4 slides, 0 live now')).toBeTruthy();
     // Its switch still says it is on: the admin did not turn it off.
     expect(rowSwitch(HEADLINE).getAttribute('aria-checked')).toBe('true');
     press(HEADLINE);
     expect(dialog().getByText('Hidden until its campaign starts')).toBeTruthy();
     expect(dialog().queryByRole('link', { name: /Open campaign/ })).toBeNull();
+  });
+
+  it('gives no number of live slides when the campaigns could not be read', async () => {
+    const answer = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body) =>
+      path.startsWith('marketing/admin/content-campaigns?')
+        ? (Promise.resolve(refused('internal', 503)) as never)
+        : answer(method, path, body),
+    );
+    mount();
+    await ready();
+    expect(await screen.findByText('4 slides')).toBeTruthy();
+    // Only for the slide that would show: the others are not on the site anyway.
+    expect(screen.getAllByText('Campaign dates not checked')).toHaveLength(1);
   });
 
   it('says what needs attention on the site, by slide name and in the Market time', async () => {

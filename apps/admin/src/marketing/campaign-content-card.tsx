@@ -52,6 +52,7 @@ export function CampaignContentCard({
 }) {
   const t = useTranslations('campaigns.content');
   const td = useTranslations('campaigns.detail');
+  const tContent = useTranslations('content.campaign-dates');
   const tc = useTranslations('campaigns');
   const locale = useLocale();
   const [open, setOpen] = useState<'choose' | 'take-out' | null>(null);
@@ -127,7 +128,10 @@ export function CampaignContentCard({
           <span className="flex flex-col items-start gap-1">
             <PopupStatusBadge status={content.status} />
             {hidden && content.status === 'live' ? (
-              <span className="text-sm">{t('hidden-now')}</span>
+              <>
+                <Badge tone="attention">{tContent('hidden')}</Badge>
+                <span className="text-sm text-fg-muted">{t('hidden-now')}</span>
+              </>
             ) : null}
           </span>
         ),

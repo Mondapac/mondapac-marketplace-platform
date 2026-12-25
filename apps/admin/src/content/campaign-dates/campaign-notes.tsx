@@ -3,7 +3,7 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { shortInstantInZone } from '../../shared/format.ts';
+import { shortDateInZone, shortInstantInZone } from '../../shared/format.ts';
 import {
   createContentCampaignsStore,
   isHidden,
@@ -61,7 +61,7 @@ function useCampaignText(zone: string) {
     });
 }
 
-/** In a row of a list: hidden now, by which campaign and its dates; nothing when buyers see it. */
+/** In a row of a list: hidden now, by which campaign and since or until when; nothing when buyers see it. */
 export function HiddenByCampaignNote({
   value,
   zone,
@@ -70,19 +70,28 @@ export function HiddenByCampaignNote({
   readonly zone: string;
 }) {
   const t = useTranslations('content.campaign-dates');
-  const text = useCampaignText(zone);
+  const locale = useLocale();
   if (value === 'failed') {
     return <span className="text-sm text-fg-muted">{t('failed-short')}</span>;
   }
   if (!isHidden(value)) return null;
+  const [campaign] = namedCampaigns(value);
   return (
     <>
       <HiddenByCampaignBadge value={value} />
-      {namedCampaigns(value).map((campaign) => (
-        <span key={campaign.id} className="text-sm wrap-anywhere text-fg-muted">
-          {text(campaign)}
+      {campaign === undefined ? null : (
+        <span className="text-sm wrap-anywhere text-fg-muted">
+          {t(campaign.state === 'SCHEDULED' ? 'row.SCHEDULED' : 'row.ENDED', {
+            name: campaign.name,
+            day: shortDateInZone(
+              campaign.state === 'SCHEDULED' ? campaign.startsAt : campaign.endsAt,
+              locale,
+              zone,
+              true,
+            ),
+          })}
         </span>
-      ))}
+      )}
     </>
   );
 }
@@ -123,7 +132,10 @@ export function CampaignDatesNote({
   const named = namedCampaigns(value);
   const state = named[0]?.state ?? 'ENDED';
   return (
-    <Banner tone={value.hidden ? 'attention' : 'info'} title={t(`title.${state}`, { kind })}>
+    <Banner
+      tone={value.hidden ? 'attention' : 'info'}
+      title={t(`title.${state}`, { kind, count: named.length })}
+    >
       <ul className="m-0 list-none p-0">
         {named.map((campaign) => (
           <li key={campaign.id} className="wrap-anywhere">

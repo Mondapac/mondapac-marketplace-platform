@@ -50,12 +50,16 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('the campaigns to name', () => {
-  it('names every running one, else the next one, else the last one that ended', () => {
+  it('names every running one, else the next one, else all that ended, the last first', () => {
     const second = campaign('RUNNING', 2);
     expect(namedCampaigns(held(OVER, RUNNING, second, NEXT))).toEqual([RUNNING, second]);
     expect(namedCampaigns(held(OVER, NEXT, campaign('SCHEDULED', 2)))).toEqual([NEXT]);
     const later = campaign('ENDED', 2, '01-20');
-    expect(namedCampaigns(held(OVER, later, campaign('ENDED', 3, '01-05')))).toEqual([later]);
+    expect(namedCampaigns(held(OVER, later, campaign('ENDED', 3, '01-05')))).toEqual([
+      later,
+      OVER,
+      campaign('ENDED', 3, '01-05'),
+    ]);
   });
 });
 
@@ -99,7 +103,14 @@ describe('the note of an editor', () => {
     cleanup();
     note(held(OVER));
     expect(screen.getByText('Hidden because its campaign has ended')).toBeTruthy();
-    expect(screen.getByText(/take it out of the campaign/)).toBeTruthy();
+    expect(screen.getByText(/out of every ended campaign/)).toBeTruthy();
+  });
+
+  it('names every ended campaign, because each keeps the piece hidden', () => {
+    note(held(OVER, campaign('ENDED', 2, '01-20')));
+    expect(screen.getByText('Hidden because its campaigns have ended')).toBeTruthy();
+    expect(screen.getByText(/“ENDED 1” ended on/)).toBeTruthy();
+    expect(screen.getByText(/“ENDED 2” ended on/)).toBeTruthy();
   });
 
   it('names the campaign without a link to an admin who may not open it', () => {
@@ -123,7 +134,7 @@ describe('the note of a list row', () => {
     answers([held(NEXT)]);
     row();
     expect(await screen.findByText('Hidden by campaign')).toBeTruthy();
-    expect(screen.getByText(/“SCHEDULED 1” runs from/)).toBeTruthy();
+    expect(screen.getByText('“SCHEDULED 1” starts Jan 1, 2027')).toBeTruthy();
   });
 
   it('adds nothing while the campaign runs or the Market does not use campaign dates', async () => {

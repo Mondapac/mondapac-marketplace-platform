@@ -160,8 +160,8 @@ export function SlideRows({
         const locked = site === 'link-problem';
         // Its own state would let it show, but its marketing campaign does not run now.
         const campaigns = tools.campaignsOf(id);
-        const byCampaign =
-          (site === 'live' || site === 'standby') && view.pausedAt === null && isHidden(campaigns);
+        const couldShow = (site === 'live' || site === 'standby') && view.pausedAt === null;
+        const byCampaign = couldShow && isHidden(campaigns);
         // A slide that waits (its dates, its offer or its campaign) is on, but not on the site now.
         const waiting =
           byCampaign ||
@@ -218,7 +218,7 @@ export function SlideRows({
                 />
               </span>
             )}
-            {byCampaign || campaigns === 'failed' ? (
+            {byCampaign || (couldShow && campaigns === 'failed') ? (
               <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
                 <HiddenByCampaignNote value={campaigns} zone={tools.zone} />
               </span>

@@ -80,7 +80,8 @@ Owner, 24 Dec 2026: linked popups, slides and showcases show by the campaign's d
   slides (by the slide's own id) or showcases, the planned campaigns that hold them and `hidden` when
   none runs. Its rules are the read keys of the content (`storefront.popup.read`,
   `storefront.slide.read`, `storefront.showcase.read`), not `marketing.campaign.view`: an editor must
-  know why a piece is hidden, and gets only the name, the dates and the state. With the switch off it
+  know why a piece is hidden, and gets only the name, the dates and the state. So the name and dates of
+  a planned campaign leave the protected key on purpose; drafts, budgets, goals and links do not. With the switch off it
   reads nothing and the panel shows nothing. The lists and editors name the campaign and its dates
   and add "Hidden by campaign" beside Live; the page of a campaign says when buyers do not see
   a live piece, and an ended campaign calls nothing Ready. A failed read says it could not check.
