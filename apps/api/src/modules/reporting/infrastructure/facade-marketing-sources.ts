@@ -23,7 +23,10 @@ function answerOf<T>(
 /** {@link MarketingSources} on the reporting facades of promotions and ordering. */
 export class FacadeMarketingSources implements MarketingSources {
   constructor(
-    private readonly promotions: Pick<PromotionsReportingFacade, 'runningDiscounts'>,
+    private readonly promotions: Pick<
+      PromotionsReportingFacade,
+      'runningDiscounts' | 'couponFigures'
+    >,
     private readonly ordering: Pick<OrderingReportingFacade, 'repeatBuyers'>,
   ) {}
 
@@ -34,6 +37,10 @@ export class FacadeMarketingSources implements MarketingSources {
         limit,
       }),
     );
+  }
+
+  async couponFigures(context: CallContext, currency: string, window: InstantWindow) {
+    return answerOf(await this.promotions.couponFigures(context, { window, currency }));
   }
 
   async repeatBuyers(context: CallContext, window: InstantWindow, withinDays: number) {

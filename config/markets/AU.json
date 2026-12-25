@@ -38,7 +38,8 @@
     "adminIssueCapMinor": 5000,
     "adminDailyCapMinor": 50000,
     "adminRequestExpiryDays": 7,
-    "expiringSoonDays": 30
+    "expiringSoonDays": 30,
+    "spendAtCheckout": { "enabled": false, "minimumCardMinor": 50 }
   },
   "blog": {
     "sellerPostsPerMonth": 4,
@@ -250,6 +251,7 @@
     "unsubscribePage": "https://storefront.au.mondapac.test/email/unsubscribe",
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
+    "emailKinds": { "enabled": false },
     "cartReminders": {
       "mode": "test",
       "cartPage": "https://storefront.au.mondapac.test/cart"
@@ -415,6 +417,12 @@
         "blockMinutes": 1440
       },
       "hourlyCap": 500
+    },
+    "creditConfirmation": {
+      "enabled": false,
+      "lifetimeMinutes": 1440,
+      "freshMinutes": 10,
+      "lockHours": 48
     },
     "secondFactorThrottles": {
       "account": {

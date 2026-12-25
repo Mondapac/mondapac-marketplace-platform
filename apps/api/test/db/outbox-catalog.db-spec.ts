@@ -753,6 +753,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_reserved_idx ON promotions.redemptions USING btree (market_id, reserved_at, id) WHERE (status = 'RESERVED'::text)",
   'promotions.redemptions_units_live_idx':
     "CREATE INDEX redemptions_units_live_idx ON promotions.redemptions USING btree (market_id, promotion_id, units) WHERE ((status <> 'RELEASED'::text) AND (units IS NOT NULL))",
+  'promotions.referrals_held_idx':
+    "CREATE INDEX referrals_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (status = 'HELD'::text)",
 };
 
 const OUTBOX_COLUMNS = `

@@ -8,7 +8,9 @@ import type { DiscountUsesOfOrdersQuery } from '../application/use-cases/discoun
 import type { ListRunningDiscounts } from '../application/use-cases/list-running-discounts.use-case';
 import type { ReferralCreditsGivenQuery } from '../application/use-cases/referral-credits-given.use-case';
 import type { ReferralCreditsQuery } from '../application/use-cases/referral-credits.use-case';
+import type { ListCodePromotions } from '../application/use-cases/list-code-promotions.use-case';
 import type { SumDiscountCost } from '../application/use-cases/sum-discount-cost.use-case';
+import type { ViewCouponFigures } from '../application/use-cases/view-coupon-figures.use-case';
 import type {
   CreditReportWindow,
   DiscountCostRequest,
@@ -20,6 +22,8 @@ export interface MarketingReads {
   readonly discountedOrders: DiscountedOrdersQuery;
   readonly usesOfOrders: DiscountUsesOfOrdersQuery;
   readonly running: ListRunningDiscounts;
+  readonly codePromotions: ListCodePromotions;
+  readonly coupons: ViewCouponFigures;
   readonly reviews: CountReviewsToDecide;
   readonly budgets: CountBudgetsNearLimit;
 }
@@ -83,6 +87,14 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
     request: { readonly rankedKeys: readonly string[]; readonly limit: number },
   ) {
     return this.marketing.running.execute(context, request);
+  }
+
+  codePromotions(context: CallContext, request: { readonly keys: readonly string[] }) {
+    return this.marketing.codePromotions.execute(context, request);
+  }
+
+  couponFigures(context: CallContext, request: DiscountCostRequest) {
+    return this.marketing.coupons.execute(context, request);
   }
 
   reviewsToDecide(context: CallContext, query: WorkQueueCountQuery) {

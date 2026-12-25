@@ -310,9 +310,11 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(
       paymentIntentId === undefined
         ? err({ code: 'ordering.order-not-found' })
-        : ok({ orderId, paymentIntentId }),
+        : ok({ orderId, paymentIntentId, withoutCard: this.withoutCard.has(orderId) }),
     );
   }
+  /** Orders store credit paid in full. */
+  readonly withoutCard = new Set<string>();
   readonly capturedRequests: CapturedPaymentsRequest[] = [];
   capturedPayments(
     _context: CallContext,
@@ -320,7 +322,11 @@ export class FakeOrderingFacade implements OrderingFacade {
   ): ReturnType<OrderingFacade['capturedPayments']> {
     this.capturedRequests.push(request);
     const all = [...this.payments]
-      .map(([orderId, paymentIntentId]) => ({ orderId, paymentIntentId }))
+      .map(([orderId, paymentIntentId]) => ({
+        orderId,
+        paymentIntentId,
+        withoutCard: this.withoutCard.has(orderId),
+      }))
       .filter(({ orderId }) => request.after === null || orderId > request.after)
       .sort((a, b) => (a.orderId < b.orderId ? -1 : 1));
     const items = all.slice(0, request.limit);
@@ -404,6 +410,10 @@ export class FakeOrderingFacade implements OrderingFacade {
 
   customerSellerStats(): ReturnType<OrderingFacade['customerSellerStats']> {
     return Promise.resolve(ok([]));
+  }
+
+  customerAudienceFacts(): ReturnType<OrderingFacade['customerAudienceFacts']> {
+    return Promise.resolve(ok({ orderedAt: [], offers: [], deliveryQuotes: [] }));
   }
 
   sellerCustomerOrders(): ReturnType<OrderingFacade['sellerCustomerOrders']> {

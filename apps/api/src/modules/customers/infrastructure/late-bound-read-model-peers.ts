@@ -6,7 +6,7 @@ const UNAVAILABLE = () => Promise.resolve(err({ code: 'customers.unavailable' })
 
 /**
  * The peers of the read models, refusing (fail closed) until `CustomersReadModelsModule` binds the
- * real `identity`, `ordering` and `engagement` facades at start.
+ * real `identity`, `ordering`, `catalog`, `shipping` and `engagement` facades at start.
  */
 export class LateBoundReadModelPeers implements CustomerReadModelPeers {
   #bound: CustomerReadModelPeers | null = null;
@@ -48,6 +48,10 @@ export class LateBoundReadModelPeers implements CustomerReadModelPeers {
       request: { readonly orderId: string; readonly refundId: string },
     ) =>
       this.#bound === null ? UNAVAILABLE() : this.#bound.ordering.refundNotice(context, request),
+    customerAudienceFacts: (context: CallContext, accountId: Id<'Account'>) =>
+      this.#bound === null
+        ? UNAVAILABLE()
+        : this.#bound.ordering.customerAudienceFacts(context, accountId),
     customerSellerStats: (context: CallContext, accountId: Id<'Account'>) =>
       this.#bound === null
         ? UNAVAILABLE()
@@ -63,6 +67,23 @@ export class LateBoundReadModelPeers implements CustomerReadModelPeers {
       this.#bound === null
         ? UNAVAILABLE()
         : this.#bound.ordering.sellerCustomerOrders(context, request),
+  };
+
+  readonly catalog = {
+    offerSellUnits: (context: CallContext, offerIds: readonly Id<'Offer'>[]) =>
+      this.#bound === null ? UNAVAILABLE() : this.#bound.catalog.offerSellUnits(context, offerIds),
+    productGroups: (context: CallContext, productIds: readonly Id<'Product'>[]) =>
+      this.#bound === null ? UNAVAILABLE() : this.#bound.catalog.productGroups(context, productIds),
+  };
+
+  readonly shipping = {
+    deliveryServiceAreas: (
+      context: CallContext,
+      request: { readonly quoteIds: readonly string[] },
+    ) =>
+      this.#bound === null
+        ? UNAVAILABLE()
+        : this.#bound.shipping.deliveryServiceAreas(context, request),
   };
 
   readonly engagement = {

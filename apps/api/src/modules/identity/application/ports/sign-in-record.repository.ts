@@ -32,6 +32,20 @@ export interface SignInRecord {
 export const SIGN_IN_SUCCESS_OUTCOMES = ['signed-in'] as const;
 export const CREDENTIAL_CHANGE_OUTCOMES = ['password-reset', 'password-changed'] as const;
 
+/**
+ * The outcomes of the buyer's credit confirmation (marketing 3.1e). They are recorded with the
+ * sign-ins for security, but no one signed in or failed to: a customer's list and its count leave
+ * them out.
+ */
+export const CREDIT_CONFIRMATION_OUTCOMES = [
+  'credit-confirmed',
+  'credit-code.refused',
+  'credit-code.expired',
+  'credit-code.invalid',
+  'credit-code.locked',
+] as const;
+export type CreditConfirmationOutcome = (typeof CREDIT_CONFIRMATION_OUTCOMES)[number];
+
 export const customerSignInResultOf = (outcome: string): CustomerSignInResult =>
   (SIGN_IN_SUCCESS_OUTCOMES as readonly string[]).includes(outcome)
     ? 'success'
@@ -79,7 +93,8 @@ export interface SignInRecordRepository {
 
   /**
    * One page of a customer account's own sign-in records (population `customer`), by
-   * `occurredAt` then id in `direction`. Read-only. Never the address.
+   * `occurredAt` then id in `direction`, without {@link CREDIT_CONFIRMATION_OUTCOMES}.
+   * Read-only. Never the address.
    */
   pageOfCustomer(
     market: MarketContext,

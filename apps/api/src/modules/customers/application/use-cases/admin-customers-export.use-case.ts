@@ -176,6 +176,8 @@ export class AdminCustomersExport extends UseCase<
             selection: requestedIds !== null ? 'ids' : 'filter',
             withClub: columns.value.includes('club'),
             withCredit: columns.value.includes('credit'),
+            groupId:
+              requestedIds !== null ? null : (resolved.value.group as Id<'CustomerGroup'> | null),
             stepUpSessionId: spent.value.sessionId,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },

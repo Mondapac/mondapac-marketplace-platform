@@ -163,6 +163,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'customers.timeline-review-restored',
       // Agents phase 2 B1, part 3a: the agent invitation mail, on identity.invitation-issued.v2.
       'identity.agent-invitation-mail',
+      // Marketing 3.1e: the buyer's credit confirmation code mail.
+      'identity.credit-confirmation-mail',
       // Customers admin email change: the warning to the current address, the notice to the old.
       'identity.email-change-requested-mail',
       'identity.email-changed-mail',
@@ -276,6 +278,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.book-accepted-carrier-delivery',
       'ordering.book-ready-carrier-delivery',
       'ordering.cancel-carrier-after-refund',
+      // Marketing 3.1c: an order store credit pays in full is confirmed.
+      'ordering.confirm-credit-order',
       'ordering.record-carrier-progress',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',
@@ -472,6 +476,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.subscribersOf('identity.account-email-changed.v1')).toEqual([
       'customers.read-model-email-changed',
       'identity.email-changed-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.credit-confirmation-requested.v1')).toEqual([
+      'identity.credit-confirmation-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',

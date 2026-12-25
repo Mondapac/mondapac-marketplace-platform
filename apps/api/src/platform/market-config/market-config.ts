@@ -590,6 +590,33 @@ const identitySchema = z
       })
       .optional(),
     /**
+     * The buyer's confirmation before spending store credit (marketing 3.1e), with a code to the
+     * account's email under the rules of `emailCode`. A confirmation lasts `lifetimeMinutes` in its
+     * session (a day at most) and must be at most `freshMinutes` old above the wallet's limit;
+     * credit is locked for `lockHours` (two days at least) after the sign-in details changed. Off
+     * or absent: its routes fail closed and no credit can be spent.
+     */
+    creditConfirmation: z
+      .strictObject({
+        enabled: z.boolean(),
+        lifetimeMinutes: z
+          .number()
+          .int()
+          .min(10)
+          .max(24 * 60),
+        freshMinutes: z.number().int().min(1).max(60),
+        lockHours: z
+          .number()
+          .int()
+          .min(48)
+          .max(7 * 24),
+      })
+      .refine((value) => value.freshMinutes <= value.lifetimeMinutes, {
+        message: 'freshMinutes cannot be longer than lifetimeMinutes',
+        path: ['freshMinutes'],
+      })
+      .optional(),
+    /**
      * The `second-factor.account` counter (identity design 6.8, HF2; slice 7b): at most 10 failed
      * codes in a window of at least 24 hours, then a block of at least 24 hours (never 0: the block
      * is the lock), both at most 7 days.
@@ -700,6 +727,13 @@ const identitySchema = z
         code: 'custom',
         message: 'emailCode needs challenges (the code lifetime and attempts)',
         path: ['emailCode'],
+      });
+    }
+    if (identity.creditConfirmation !== undefined && identity.emailCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'creditConfirmation needs emailCode (the code rules)',
+        path: ['creditConfirmation'],
       });
     }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the
@@ -2167,6 +2201,11 @@ const marketSchema = z
      * within this many days is shown as expiring soon. Without this section the Market has no wallet
      * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
      * it at runtime (`wallet.market_settings`), off by default.
+     * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
+     * credit does not cover the whole order, the card pays at least this much, because the payment
+     * provider refuses a smaller charge (AU 50). Absent means off. `enabled: true` is refused at
+     * start-up until the buyer's fresh confirmation (3.1e) and the linked-shop rule
+     * (FE-20261225-wallet-promo-credit-linked-shop) are built.
      */
     wallet: z
       .strictObject({
@@ -2176,6 +2215,15 @@ const marketSchema = z
         adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         adminRequestExpiryDays: z.number().int().min(1).max(90),
         expiringSoonDays: z.number().int().min(1).max(365),
+        spendAtCheckout: z
+          .strictObject({
+            enabled: z.boolean().refine((enabled) => !enabled, {
+              message:
+                'Store credit at checkout cannot be switched on before the buyer confirmation and the linked-shop rule are built',
+            }),
+            minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .optional(),
       })
       .optional(),
     /**
@@ -2526,6 +2574,12 @@ const marketSchema = z
          * marketing mail.
          */
         oneClickUnsubscribeUrl: pageUrl.optional(),
+        /**
+         * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
+         * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
+         * already chose are respected either way.
+         */
+        emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
         /**
          * The abandoned-cart email (personalization 1c): a marketing mail to a signed-in customer
          * with consent whose cart has lines and sat idle about 4 hours, and again about 24 hours.

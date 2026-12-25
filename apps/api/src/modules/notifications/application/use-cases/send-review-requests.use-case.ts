@@ -207,6 +207,7 @@ export class SendReviewRequests extends UseCase<
       );
       return await sendMarketingMail(this.deps, context, {
         accountId: request.accountId,
+        kind: 'review-requests',
         translated,
         subject: mail.subject,
         text: mail.text,

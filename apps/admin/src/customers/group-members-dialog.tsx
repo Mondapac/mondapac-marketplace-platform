@@ -26,6 +26,8 @@ export function membersProblemOf(failure: ApiFailure): string {
       return 'not-found';
     case 'customers.group-archived':
       return 'archived';
+    case 'customers.group-has-rule':
+      return 'has-rule';
     case 'batch.too-large':
       return 'too-large';
     case 'access.denied':
@@ -71,7 +73,8 @@ export async function changeMembers(
  * page (customers management phase 2a, key `customers.groups.manage`): pick the group (unless
  * the page fixes it), see how many customers it is for, confirm (level 2). The answer says how
  * many were added or removed and how many were skipped (already in, or not in). An archived group
- * takes no new members, so Add offers live groups only.
+ * takes no new members, so Add offers live groups only; a group with conditions is never offered,
+ * because its members follow from their orders.
  */
 export function GroupMembersDialog({
   action,
@@ -114,7 +117,9 @@ export function GroupMembersDialog({
     }
   }, [action]);
 
-  const choices = (groups ?? []).filter((group) => action !== 'add' || !group.archived);
+  const choices = (groups ?? []).filter(
+    (group) => group.kind !== 'rule' && (action !== 'add' || !group.archived),
+  );
   const groupId = fixedGroup?.groupId ?? picked;
   const groupName =
     fixedGroup?.name ?? choices.find((group) => group.groupId === picked)?.name ?? '';

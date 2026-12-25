@@ -1,6 +1,8 @@
 import { SendEmailChangeRequestedMail } from './send-email-change-requested-mail.use-case';
 import { SendEmailChangedMail } from './send-email-changed-mail.use-case';
 import { SendEmailSignInCodeMail } from './send-email-sign-in-code-mail.use-case';
+import { SendCreditConfirmationMail } from './send-credit-confirmation-mail.use-case';
+import { HmacCreditConfirmationCodes } from '../../infrastructure/credit-confirmation/hmac-credit-confirmation-codes';
 import { HmacEmailCodes } from '../../infrastructure/email-code/hmac-email-codes';
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
@@ -194,6 +196,12 @@ function setUp() {
         ...mailDeps,
         emailSignInCodes: fakes.emailSignInCodeRepository,
         emailCodes: new HmacEmailCodes(new Uint8Array(32)),
+        clock,
+      }),
+      new SendCreditConfirmationMail(gate, {
+        ...mailDeps,
+        creditConfirmations: fakes.creditConfirmationRepository,
+        creditCodes: new HmacCreditConfirmationCodes(new Uint8Array(32)),
         clock,
       }),
     ),
@@ -737,7 +745,7 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         {
           marketId: code,
           sellerId: seller.sellerId,
-          revision: 1,
+          revision: 2,
           confirmedBy: null,
           reachedAt: START,
         },
@@ -1410,6 +1418,8 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
       const s = setUp();
 
       expect(s.subscriptions.map((x) => [x.name, x.event.type])).toEqual([
+        // Marketing 3.1e: the credit confirmation code mail, to the buyer who asked for it.
+        ['identity.credit-confirmation-mail', 'identity.credit-confirmation-requested.v1'],
         // Buyer sign-in phase 1: the sign-in code mail, to the address that asked for it.
         ['identity.email-sign-in-code-mail', 'identity.email-sign-in-code-requested.v1'],
         // Slice 9: the result mails of the decisions go to the Seller Owner, not to reviewers.

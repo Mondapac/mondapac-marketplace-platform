@@ -104,8 +104,11 @@ function Ticket({
 
 /** The code box: what the server says of a code goes under it, and a refused code stays in it. */
 function CodeForm({
+  onTry,
   onAdded,
 }: {
+  /** A code is being tried: what was said of the one before no longer stands. */
+  readonly onTry: () => void;
   /** Reads the list again; the id is the added coupon's. */
   readonly onAdded: (id: string) => Promise<void>;
 }) {
@@ -127,6 +130,7 @@ function CodeForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (adding) return;
+    onTry();
     const text = code.trim();
     if (text === '') {
       setError(t('add-empty'));
@@ -236,6 +240,8 @@ export function Coupons({
   const [all, setAll] = useState(false);
   const [past, setPast] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
+  // The success line goes with the next try; the added coupon keeps its place on top of the list.
+  const [saysAdded, setSaysAdded] = useState(false);
   const id = useId();
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -261,19 +267,21 @@ export function Coupons({
         <h2 id="rw-coupons-h">{t('coupons-title')}</h2>
         {canAddCode ? (
           <CodeForm
+            onTry={() => setSaysAdded(false)}
             onAdded={async (coupon) => {
               await reload();
               setAddedId(coupon);
+              setSaysAdded(true);
             }}
           />
         ) : null}
       </div>
       <p className="rw-added" role="status">
-        {added !== undefined
-          ? t('added', { coupon: titleOf(added) })
-          : addedId === null
-            ? null
-            : t('added-unread')}
+        {!saysAdded
+          ? null
+          : added === undefined
+            ? t('added-unread')
+            : t('added', { coupon: titleOf(added) })}
       </p>
       {readyCount > 1 || (discount !== null && readyCount > 0) ? (
         <p className="rw-note">{t('one-per-order')}</p>

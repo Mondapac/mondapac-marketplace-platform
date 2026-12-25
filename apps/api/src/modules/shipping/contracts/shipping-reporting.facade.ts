@@ -85,11 +85,12 @@ export interface DeliveryChangesPage {
 }
 
 /**
- * What `reporting` may read of shipping (dashboards v2, phase 1; delivery cost report). Rule
- * `system`: only reporting's worker, nightly reconcile and backfill call it, as the Market's system
+ * What `reporting` may read of shipping (dashboards v2, phase 1; delivery cost report), and the
+ * ServiceArea of a delivery for `customers`' rule-based groups (marketing plan PR 5.2). Rule
+ * `system`: only their workers, nightly reconciles and backfills call it, as the Market's system
  * actor. Not exposed over HTTP. It answers region codes (1 to 3 capital letters or digits, from the
- * Market's `shipping.postcodeRegions`) and what fleets cost the platform: never a postcode, an
- * address, a name or an account.
+ * Market's `shipping.postcodeRegions`), ServiceArea codes and what fleets cost the platform: never
+ * a postcode, an address, a name or an account.
  */
 export interface ShippingReportingFacade {
   /**
@@ -105,6 +106,16 @@ export interface ShippingReportingFacade {
       readonly pickupSellerIds: readonly Id<'Seller'>[];
     },
   ): Promise<Result<DeliveryRegions, ShippingReportingFailure>>;
+
+  /**
+   * The code of the ServiceArea each quote's drop-off is in, by quote id (at most
+   * {@link MAX_REPORT_REGIONS} quotes). Quotes are kept for about a day, so ask soon after the
+   * payment. An unknown or removed quote, another Market's, and a postcode in no area are absent.
+   */
+  deliveryServiceAreas(
+    context: CallContext,
+    request: { readonly quoteIds: readonly string[] },
+  ): Promise<Result<ReadonlyMap<string, string>, ShippingReportingFailure>>;
 
   /**
    * The courier booking, the fallback price, the fleet fees and what confirmed courier invoices

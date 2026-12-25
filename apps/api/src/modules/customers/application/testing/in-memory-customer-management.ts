@@ -1,6 +1,11 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
-import type { CustomerGroup, CustomerGroupWithCount } from '../../domain/customer-groups';
+import type { CustomerGroupRule } from '../../domain/customer-group-rule';
+import type {
+  CustomerGroup,
+  CustomerGroupKind,
+  CustomerGroupWithCount,
+} from '../../domain/customer-groups';
 import type { StoredCustomerNote } from '../../domain/customer-note';
 import type { TimelineEntry } from '../../domain/customer-timeline';
 import type { CustomerGroupRepository, GroupChange } from '../ports/customer-groups.repository';
@@ -24,10 +29,46 @@ const key = (market: MarketContext, id: string) => `${market.marketId}:${id}`;
 export class InMemoryCustomerGroups implements CustomerGroupRepository {
   readonly groups = new Map<string, CustomerGroup>();
   readonly members = new Map<string, Set<Id<'Account'>>>();
+  /** Every rule a group was given, in the order written. */
+  readonly rules: {
+    readonly marketId: string;
+    readonly groupId: string;
+    readonly version: number;
+    readonly rule: CustomerGroupRule;
+  }[] = [];
 
   constructor(private readonly directory: InMemoryCustomerList) {}
 
+  /**
+   * Who meets a rule, on the list rows: the stats conditions only (the order facts and their
+   * windows are the database tests'). A rule with another condition matches nobody here.
+   */
+  #matching(market: MarketContext, rule: CustomerGroupRule, now: Temporal.Instant) {
+    const before = (days: number) => now.epochMilliseconds - days * 24 * 3_600_000;
+    return (this.directory.rowsOf.get(market.marketId) ?? []).filter((row) => {
+      const last = row.lastOrderAt?.epochMilliseconds ?? null;
+      const { orders, lastOrder } = rule;
+      if (rule.recentOrders !== null || rule.areas !== null || rule.categories !== null) {
+        return false;
+      }
+      return (
+        row.status === 'active' &&
+        row.orderCount >= (orders?.min ?? 0) &&
+        row.orderCount <= (orders?.max ?? Infinity) &&
+        (lastOrder === null || last !== null) &&
+        (last ?? 0) <
+          (lastOrder?.olderThanDays == null ? Infinity : before(lastOrder.olderThanDays)) &&
+        (last ?? 0) >= (lastOrder?.withinDays == null ? 0 : before(lastOrder.withinDays))
+      );
+    });
+  }
+
+  countMatching(market: MarketContext, rule: CustomerGroupRule, now: Temporal.Instant) {
+    return Promise.resolve(this.#matching(market, rule, now).length);
+  }
+
   #withCount(market: MarketContext, group: CustomerGroup): CustomerGroupWithCount {
+    if (group.kind === 'rule') return { ...group, memberCount: null };
     return { ...group, memberCount: this.members.get(key(market, group.id))?.size ?? 0 };
   }
 
@@ -67,8 +108,26 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     return Promise.resolve(group === undefined ? null : this.#withCount(market, group));
   }
 
-  count(market: MarketContext): Promise<number> {
-    return Promise.resolve(this.#ofMarket(market).length);
+  recordRule(
+    market: MarketContext,
+    entry: {
+      readonly groupId: Id<'CustomerGroup'>;
+      readonly version: number;
+      readonly rule: CustomerGroupRule;
+    },
+  ): Promise<void> {
+    this.rules.push({
+      marketId: market.marketId,
+      groupId: entry.groupId,
+      version: entry.version,
+      rule: entry.rule,
+    });
+    return Promise.resolve();
+  }
+
+  count(market: MarketContext, kind?: CustomerGroupKind): Promise<number> {
+    const all = this.#ofMarket(market);
+    return Promise.resolve(all.filter((group) => kind === undefined || group.kind === kind).length);
   }
 
   #nameTaken(market: MarketContext, name: string, except: string | null): boolean {
@@ -93,6 +152,7 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
       ...group,
       name: change.name,
       description: change.description,
+      rule: change.rule,
       archivedAt: change.archivedAt,
       updatedAt: change.updatedAt,
       version: group.version + 1,
@@ -165,12 +225,17 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     market: MarketContext,
     groupId: Id<'CustomerGroup'>,
     accountId: Id<'Account'>,
-  ): Promise<{ readonly member: boolean; readonly archived: boolean } | null> {
+    now: Temporal.Instant,
+  ): ReturnType<CustomerGroupRepository['isMember']> {
     const group = this.groups.get(key(market, groupId));
     if (group === undefined) return Promise.resolve(null);
     return Promise.resolve({
-      member: this.members.get(key(market, groupId))?.has(accountId) ?? false,
+      member:
+        group.rule === null
+          ? (this.members.get(key(market, groupId))?.has(accountId) ?? false)
+          : this.#matching(market, group.rule, now).some((row) => row.accountId === accountId),
       archived: group.archivedAt !== null,
+      kind: group.kind,
     });
   }
 

@@ -15,6 +15,11 @@ model LegalMarketingConsent {
   granted   Boolean
   /// Where the last change came from: `sign-up`, `account` or `unsubscribe-link`.
   source    String   @db.VarChar(32)
+  /// The kinds of mail agreed to (marketing plan PR 5.1); empty without consent, and on a consent
+  /// older than the kinds, which covers what its screen named (`kindsOf` in the domain).
+  kinds     String[] @db.VarChar(32)
+  /// The version of the words agreed to; null exactly when `kinds` is empty.
+  wording   String?  @db.VarChar(32)
   changedAt DateTime @map("changed_at") @db.Timestamptz(6)
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
 
@@ -33,6 +38,9 @@ model LegalMarketingConsentChange {
   channel    String   @db.VarChar(16)
   granted    Boolean
   source     String   @db.VarChar(32)
+  /// The kinds held after the change, and the version of the words; as on the current consent.
+  kinds      String[] @db.VarChar(32)
+  wording    String?  @db.VarChar(32)
   occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
 
   @@index([marketId, accountId, occurredAt(sort: Desc), id(sort: Desc)])

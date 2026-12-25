@@ -5,6 +5,7 @@ import {
   testAuthenticatedActor,
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
+import { parseGroupRule } from '../../src/modules/customers/domain/customer-group-rule';
 import type { InvitationDependencies } from '../../src/modules/customers/application/seller-invitations-flow';
 import type { SellerOrderCustomers } from '../../src/modules/customers/application/use-cases/seller-order-customers.use-case';
 import type { ReadCustomerLastOrder } from '../../src/modules/customers/application/use-cases/read-customer-last-order.use-case';
@@ -198,6 +199,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     attributions = new PrismaSellerAttributionRepository(db.service);
     const membership = {
       unitOfWork: db.unitOfWork,
+      clock,
       groups: new Proxy(groups, {
         get: (target, key) =>
           key === 'isMember' && groupsDown
@@ -307,6 +309,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
         name: `Butchers ${id}`,
         description: null,
         kind: 'manual',
+        rule: null,
         archivedAt,
         createdByAccountId: adminId,
         createdAt: T0,
@@ -433,6 +436,51 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     // The redemption asked again under its own locks and held the same discount.
     const held = await inUnit(() => deps.redemptions.forOrder(market, paid.value.orderId));
     expect(held.map((row) => row.promotionId)).toContain(promotionId);
+  });
+
+  it('gives the discount of a group with conditions while the buyer meets them (PR 5.2)', async () => {
+    const [newcomer, regular] = [await buyer(), await buyer()];
+    const orders = (accountId: Id<'Account'>, orderCount: number) =>
+      inUnit(() =>
+        directory.upsertStats(
+          market,
+          {
+            accountId,
+            firstOrderAt: orderCount === 0 ? null : T0,
+            lastOrderAt: orderCount === 0 ? null : T0,
+            orderCount,
+            spentMinor: 0n,
+            currency: null,
+            refundCount: 0,
+            refundedMinor: 0n,
+          },
+          T0,
+        ),
+      );
+    await orders(newcomer, 0);
+    await orders(regular, 2);
+    const id = ids.next<'CustomerGroup'>();
+    const rule = parseGroupRule({ orders: { max: 0 } });
+    if (!rule.ok) throw new Error('rule refused');
+    await inUnit(() =>
+      groups.insert(market, {
+        id,
+        name: `Newcomers ${id}`,
+        description: null,
+        kind: 'rule',
+        rule: rule.value,
+        archivedAt: null,
+        createdByAccountId: adminId,
+        createdAt: T0,
+        updatedAt: T0,
+        version: 1,
+      }),
+    );
+    await groupDiscount(id);
+    expect(await discountOf(newcomer)).toBe(1000n);
+    expect(await discountOf(regular)).toBe(0n);
+    await orders(newcomer, 1);
+    expect(await discountOf(newcomer)).toBe(0n);
   });
 
   it('gives nothing to a buyer outside the group, or once the group is archived', async () => {

@@ -1,4 +1,4 @@
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 
 /**
  * The calendar day of an instant (an ISO date-time) in `timeZone` (the Market's, an IANA id) or,
@@ -12,7 +12,7 @@ export function formatInstantDay(
   withYear = true,
   timeZone?: string,
 ): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     day: 'numeric',
     month: 'short',
     ...(withYear ? { year: 'numeric' } : {}),

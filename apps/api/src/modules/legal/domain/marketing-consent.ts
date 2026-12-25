@@ -17,5 +17,56 @@ export type ConsentSource = (typeof CONSENT_SOURCES)[number];
 /** The sources a signed-in customer may name when they change their own consent. */
 export const CUSTOMER_CONSENT_SOURCES: readonly ConsentSource[] = ['sign-up', 'account'];
 
-export const isCustomerConsentSource = (value: unknown): value is ConsentSource =>
+/**
+ * The kinds of marketing email a customer chooses between (marketing plan PR 5.1): offers and
+ * coupons, news, the reminder of a left cart and the invitation to review. Every marketing mail is
+ * of exactly one kind, and goes only to a customer who agreed to that kind.
+ */
+export const EMAIL_KINDS = ['offers', 'news', 'cart-reminders', 'review-requests'] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
+
+export const isEmailKind = (value: unknown): value is EmailKind =>
+  typeof value === 'string' && (EMAIL_KINDS as readonly string[]).includes(value);
+
+/**
+ * The version of the words a customer agreed to, kept with every change as part of the proof. The
+ * words are the buyer site's (apps/web/messages/en.json; `apps/web/test/consent-wording.spec.ts`
+ * pins them): a change of their meaning gets a new version here.
+ * `sign-up-1`: the box of the Welcome step; `settings-1`: the one switch in Settings; `kinds-1`:
+ * a switch per kind in Settings.
+ */
+export const CONSENT_WORDINGS = ['sign-up-1', 'settings-1', 'kinds-1'] as const;
+export type ConsentWording = (typeof CONSENT_WORDINGS)[number];
+
+/** The words a screen that offers a choice per kind may name. */
+export const KIND_WORDINGS: readonly ConsentWording[] = ['kinds-1'];
+
+/** The words of the screens with one choice, and the kinds those words name (nothing else). */
+export const SINGLE_CHOICE: Readonly<
+  Record<
+    'sign-up' | 'account',
+    { readonly wording: ConsentWording; readonly kinds: readonly EmailKind[] }
+  >
+> = {
+  'sign-up': { wording: 'sign-up-1', kinds: ['offers', 'news'] },
+  account: { wording: 'settings-1', kinds: EMAIL_KINDS },
+};
+
+/**
+ * The kinds a consent covers. None without consent. A consent recorded before the kinds existed
+ * (`kinds` null) covers the kinds its screen named, never more.
+ */
+export function kindsOf(
+  consent: {
+    readonly granted: boolean;
+    readonly source: ConsentSource;
+    readonly kinds: readonly EmailKind[] | null;
+  } | null,
+): readonly EmailKind[] {
+  if (consent === null || !consent.granted) return [];
+  if (consent.kinds !== null) return consent.kinds;
+  return consent.source === 'unsubscribe-link' ? [] : SINGLE_CHOICE[consent.source].kinds;
+}
+
+export const isCustomerConsentSource = (value: unknown): value is 'sign-up' | 'account' =>
   typeof value === 'string' && (CUSTOMER_CONSENT_SOURCES as readonly string[]).includes(value);

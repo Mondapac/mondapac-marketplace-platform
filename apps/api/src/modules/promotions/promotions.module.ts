@@ -58,6 +58,7 @@ import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledg
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
+import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
 import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
@@ -162,12 +163,14 @@ import { RedeemDiscounts } from './application/use-cases/redeem-discounts.use-ca
 import { QuoteOwnDiscounts } from './application/use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './application/use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './application/use-cases/list-stale-redemptions.use-case';
+import type { CouponFiguresDependencies } from './application/coupon-figures-flow';
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './application/use-cases/discount-uses-of-orders.use-case';
+import { ListCodePromotions } from './application/use-cases/list-code-promotions.use-case';
 import { ListRunningDiscounts } from './application/use-cases/list-running-discounts.use-case';
 import { SumDiscountCost } from './application/use-cases/sum-discount-cost.use-case';
 import { SettleRedemptions } from './application/use-cases/settle-redemptions.use-case';
@@ -185,6 +188,8 @@ import { SetSellerShippingThreshold } from './application/use-cases/set-seller-s
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
+import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
+import { ViewCouponFigures } from './application/use-cases/view-coupon-figures.use-case';
 import { CustomerDataProbe } from './application/use-cases/customer-data-probe.use-case';
 import { DeclineApologyCoupon } from './application/use-cases/decline-apology-coupon.use-case';
 import { ExportAdminCoupons } from './application/use-cases/export-admin-coupons.use-case';
@@ -385,6 +390,37 @@ function discountUseProvider<U>(
   };
 }
 
+/** The figures of the coupons (marketing plan PR 1.6): the shared ports, two readers, one probe. */
+function couponFiguresProvider<U>(
+  type: new (gate: UseCaseGate, deps: CouponFiguresDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      COUPON_FIGURES_READER,
+      COUPON_LIST_READER,
+      PromotionViewProbe,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      couponFigures: CouponFiguresDependencies['couponFigures'],
+      couponList: CouponFiguresDependencies['couponList'],
+      viewProbe: PromotionViewProbe,
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        couponFigures,
+        couponList,
+        viewProbe,
+      }),
+  };
+}
+
 /** The use cases of the admin list of coupons: the shared ports, its reader, two probes, the file. */
 function couponListUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: CouponListDependencies) => U,
@@ -512,6 +548,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       provide: PromotionManageProbe,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new PromotionManageProbe(gate),
+    },
+    {
+      provide: PromotionViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new PromotionViewProbe(gate),
     },
     {
       provide: CustomerDataProbe,
@@ -769,6 +810,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(DiscountedOrdersQuery),
     discountUseProvider(DiscountUsesOfOrdersQuery),
     discountUseProvider(ListRunningDiscounts),
+    couponFiguresProvider(ListCodePromotions),
+    couponFiguresProvider(ViewCouponFigures),
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
@@ -783,6 +826,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         DiscountedOrdersQuery,
         DiscountUsesOfOrdersQuery,
         ListRunningDiscounts,
+        ListCodePromotions,
+        ViewCouponFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
       ],
@@ -794,6 +839,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         discountedOrders: DiscountedOrdersQuery,
         usesOfOrders: DiscountUsesOfOrdersQuery,
         running: ListRunningDiscounts,
+        codePromotions: ListCodePromotions,
+        coupons: ViewCouponFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
       ) =>
@@ -802,7 +849,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           cashback,
           referrals,
           referralsGiven,
-          { discountedOrders, usesOfOrders, running, reviews, budgets },
+          { discountedOrders, usesOfOrders, running, codePromotions, coupons, reviews, budgets },
         ),
     },
   ],

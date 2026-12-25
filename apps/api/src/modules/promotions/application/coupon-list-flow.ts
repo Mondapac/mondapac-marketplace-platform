@@ -174,7 +174,7 @@ const NO_CODES: GeneratedCodes = {
 };
 
 /** What a promotion with codes is now, whatever its codes. */
-function promotionStatusOf(
+export function promotionStatusOf(
   { record, usage }: CodePromotion,
   now: Temporal.Instant,
 ): CodePromotionStatus {

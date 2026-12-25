@@ -29,7 +29,7 @@ import { closedBody, refusal } from './http-answers';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
-const BODY_FIELDS: readonly string[] = ['marketing', 'source'];
+const BODY_FIELDS: readonly string[] = ['marketing', 'source', 'kinds', 'wording'];
 
 /** Logs the route's outcome: a code, never the consent value or an id of the customer's. */
 function logRoute(logger: Logger, msg: string, context: CallContext, outcome: string): void {
@@ -82,7 +82,9 @@ export class EmailPreferencesController {
   @ApiOperation({
     summary: 'Give or withdraw marketing email consent',
     description:
-      'Express opt-in: marketing email is sent only after marketing is set to true. ' +
+      'Express opt-in: marketing email is sent only after the customer agrees. Send `marketing` ' +
+      '(one choice for all), or, while the Market offers it (`kinds` in the answer), `kinds` ' +
+      'with only the kinds that change, and `wording`. ' +
       'Setting the value it already has records nothing.',
   })
   @ApiHeader(CSRF)

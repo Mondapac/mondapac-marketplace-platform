@@ -275,6 +275,9 @@ const PINNED: readonly (readonly [string, string])[] = [
   ['seller:catalogue-stock@6', 'd49631b4be28219c1268b8c2e38486c39eaf99f468de5987b5fcb2e2d9b029e7'],
   ['seller:customer-service@3', '2606d1dfdf4751861bab66fa99d223c14141fab857e8a630c4f9686dd2ff55b6'],
   ['seller:bookkeeper@3', 'db9b8f39d6aef728ba692b0137eec85abdacd3e7f6181460a5be070a1ac57bef'],
+  // Store hours (ADR-0064): the hours and status keys, as team access revision 2.
+  ['seller:store-manager@9', '7f2bb6a6235bd36b44f9368ae6ed7d1435fc23063f95768658ee6208345e1df9'],
+  ['seller:order-fulfilment@3', '2c41634a45138367621ee6b3b01e1a4d394aabd0dc87291863ca12e791f6b759'],
 ];
 
 /**
@@ -303,6 +306,7 @@ const TEAM_ACCESS_RELEASES: readonly (readonly [number, readonly string[]])[] = 
       'seller:bookkeeper@3',
     ],
   ],
+  [2, ['seller:store-manager@9', 'seller:order-fulfilment@3']],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;
@@ -448,10 +452,13 @@ describe('a key added to a default seller role waits for the owner (seller panel
         'reviews.seller.reply',
         'reviews.seller.report',
         'reviews.seller.view',
+        'sellers.store-hours.manage',
+        'sellers.store-hours.view',
         'sellers.store-profile.edit',
         'sellers.store-profile.view',
+        'sellers.store-status.manage',
       ],
-      'order-fulfilment': [],
+      'order-fulfilment': ['sellers.store-hours.view', 'sellers.store-status.manage'],
       'catalogue-stock': [
         'inventory.stock.edit',
         'inventory.stock.view',

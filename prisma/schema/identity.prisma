@@ -78,6 +78,8 @@ model IdentityAccount {
   existingAccountNoticeAt DateTime?                   @map("existing_account_notice_at") @db.Timestamptz(6)
   /// The latest bulk end of the account's sessions for a reason other than a sign-out; NULL = never. A job a session started stops once this is later than the session's creation (M-585-1).
   sessionsInvalidatedAt   DateTime?                   @map("sessions_invalidated_at") @db.Timestamptz(6)
+  /// The last change of a customer's sign-in details (password, email, provider): store credit is locked for a while after it; NULL = none recorded.
+  signInChangedAt         DateTime?                   @map("sign_in_changed_at") @db.Timestamptz(6)
   /// The latest sign-up: the anchor of the 7-day purge (M5).
   signedUpAt              DateTime                    @map("signed_up_at") @db.Timestamptz(6)
   /// Optimistic version of the aggregate (P 10); 1 at insert.
@@ -157,6 +159,8 @@ model IdentitySession {
   /// Slice 5 (data design 3.4, 8.1): a seller session names a seller of its own Market.
   sellerAccess       IdentitySellerAccess? @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   stepUpProofs       IdentityStepUpProof[]
+  /// Marketing 3.1e: at most one, by its unique key.
+  creditConfirmation IdentityCreditConfirmationCode[]
 
   /// The composite key the fresh-code proofs refer to (the id alone is already unique).
   @@unique([marketId, id])
@@ -613,6 +617,32 @@ model IdentityEmailSignInCode {
   /// The lookup when the browser presents its cookie.
   @@unique([marketId, browserTokenHash])
   @@map("email_sign_in_codes")
+  @@schema("identity")
+}
+
+/// A code that confirms a buyer's session before store credit is spent (marketing 3.1e): one per
+/// session, a new one replaces the older. It holds no address, lives minutes and goes with its
+/// session. The CHECKs and the grants are hand-written in the migration.
+model IdentityCreditConfirmationCode {
+  /// UUIDv7; the codeId of identity.credit-confirmation-requested.v1.
+  id        String          @id @db.Uuid
+  marketId  String          @map("market_id") @db.VarChar(8)
+  tenantId  String          @map("tenant_id")
+  /// The session's account, for the removal of an account's codes when its sign-in changes.
+  accountId String          @map("account_id") @db.Uuid
+  sessionId String          @map("session_id") @db.Uuid
+  /// HMAC-SHA-256 of the code (32 bytes); NULL until the mail handler mints and mails it.
+  codeHash  Bytes?          @map("code_hash")
+  /// Reserved checks; the limit is policy (identity.challenges.maxAttempts).
+  attempts  Int             @db.SmallInt
+  expiresAt DateTime        @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime        @map("created_at") @db.Timestamptz(6)
+  session   IdentitySession @relation(fields: [marketId, sessionId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([marketId, sessionId])
+  /// identity.purge-expired.
+  @@index([marketId, expiresAt])
+  @@map("credit_confirmation_codes")
   @@schema("identity")
 }
 

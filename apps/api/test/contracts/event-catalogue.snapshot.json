@@ -866,6 +866,13 @@
     }
   },
   {
+    "type": "identity.credit-confirmation-requested.v1",
+    "aggregateType": "credit-confirmation-code",
+    "fields": {
+      "codeId": "id"
+    }
+  },
+  {
     "type": "identity.customer-account-registered.v1",
     "aggregateType": "account",
     "fields": {
@@ -1146,6 +1153,13 @@
   },
   {
     "type": "ordering.order-cancelled.v1",
+    "aggregateType": "order",
+    "fields": {
+      "orderId": "id"
+    }
+  },
+  {
+    "type": "ordering.order-covered-by-credit.v1",
     "aggregateType": "order",
     "fields": {
       "orderId": "id"

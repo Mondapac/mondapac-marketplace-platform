@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useSupportEmail } from '../shell/support-email.tsx';
 import { AccountFrame } from './account-area.tsx';
@@ -96,7 +96,7 @@ export function useDeletion(live: boolean): Deletion {
 
 /** A UTC instant as a calendar date in the buyer's own time zone (the browser's). */
 function dateOf(instant: string, locale: string): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'long' }).format(
+  return new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'long' }).format(
     new Date(instant),
   );
 }
