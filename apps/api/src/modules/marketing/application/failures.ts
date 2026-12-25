@@ -1,5 +1,6 @@
 import type { AccessDenied } from '../../../platform/authz';
 import type { FieldIssue } from '../domain/campaign';
+import type { EmailBlocker } from '../domain/campaign-email';
 
 /** Every refusal of a marketing use case; the HTTP status of each is in presentation. */
 export type MarketingFailure =
@@ -28,4 +29,11 @@ export type MarketingFailure =
   | { readonly code: 'marketing.promotions-unavailable' }
   /** Pages, popups, slides or showcases cannot be read now. */
   | { readonly code: 'marketing.content-unavailable' }
+  /** What still keeps an email from being scheduled or approved. */
+  | { readonly code: 'marketing.email-not-ready'; readonly reasons: readonly EmailBlocker[] }
+  /** The one who wrote or scheduled an email cannot also approve it. */
+  | { readonly code: 'marketing.second-person-needed' }
+  | { readonly code: 'marketing.too-many-samples' }
+  /** The sample did not leave, or the admin's own address is not confirmed. */
+  | { readonly code: 'marketing.sample-not-sent' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

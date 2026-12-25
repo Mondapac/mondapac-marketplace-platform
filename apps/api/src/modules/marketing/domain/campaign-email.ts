@@ -1,0 +1,382 @@
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id, Result } from '@mondapac/shared-kernel';
+import { instantOf, type CampaignRecord, type FieldIssue } from './campaign';
+
+// The email of a campaign (marketing plan PR 5.3; docs/modules/marketing/campaign-emails.md): its
+// texts per language, who gets it, when it goes, and the rules that decide whether it may. Pure:
+// the Market's numbers, the languages and the time come in. Sending itself is notifications' work.
+
+/** The kinds of marketing mail a campaign may send; the customer agrees to each on its own. */
+export const CAMPAIGN_EMAIL_KINDS = ['offers', 'news'] as const;
+export type CampaignEmailKind = (typeof CAMPAIGN_EMAIL_KINDS)[number];
+
+export const CAMPAIGN_EMAIL_STATUSES = [
+  'DRAFT',
+  'SCHEDULED',
+  'AWAITING_APPROVAL',
+  'SENDING',
+  'SENT',
+  'STOPPED',
+] as const;
+export type CampaignEmailStatus = (typeof CAMPAIGN_EMAIL_STATUSES)[number];
+
+/** Why an email went back to a draft, waits for a second person again, or ended early. */
+export const CAMPAIGN_EMAIL_HALTS = [
+  'stopped-by-admin',
+  'campaign-changed',
+  'link-changed',
+  'group-changed',
+  'audience-grew',
+  'time-over',
+] as const;
+export type CampaignEmailHalt = (typeof CAMPAIGN_EMAIL_HALTS)[number];
+
+/** What became of one recipient. TAKEN is a send whose end is not known; it is never repeated. */
+export const RECIPIENT_STATES = [
+  'TAKEN',
+  'SENT',
+  'HELD_OUT',
+  'WEEKLY_LIMIT',
+  'NO_CONSENT',
+  'NO_ADDRESS',
+  'FAILED',
+] as const;
+export type RecipientState = (typeof RECIPIENT_STATES)[number];
+export type RecipientCounts = Readonly<Record<RecipientState, number>>;
+
+export const noRecipients = (): Record<RecipientState, number> => ({
+  TAKEN: 0,
+  SENT: 0,
+  HELD_OUT: 0,
+  WEEKLY_LIMIT: 0,
+  NO_CONSENT: 0,
+  NO_ADDRESS: 0,
+  FAILED: 0,
+});
+export const totalOf = (counts: RecipientCounts): number =>
+  RECIPIENT_STATES.reduce((sum, state) => sum + counts[state], 0);
+
+export const MAX_EMAILS_PER_CAMPAIGN = 20;
+export const MAX_EMAIL_SUBJECT = 80;
+export const MAX_EMAIL_HEADING = 80;
+export const MAX_EMAIL_PARAGRAPH = 500;
+export const MAX_EMAIL_PARAGRAPHS = 4;
+export const MAX_EMAIL_BUTTON = 30;
+/** An email that could not go to everybody by then ends; an offer is not mailed days late. */
+export const MAX_SENDING_HOURS = 72;
+/** A count older than this is taken again before the email is scheduled. */
+export const COUNT_VALID_HOURS = 24;
+/** Emails without a second person within this many days count together against the limit. */
+export const APPROVAL_WINDOW_DAYS = 7;
+/** How long after the end of a send its recipients are kept. */
+export const RECIPIENT_RETENTION_DAYS = 90;
+
+/** One email in one language: plain text, no address and no link of its own. */
+export interface EmailTexts {
+  readonly subject: string;
+  readonly heading: string;
+  readonly paragraphs: readonly string[];
+  readonly button: string;
+}
+
+/** What the admin writes. Every change of it needs a new count, sample and approval. */
+export interface CampaignEmailTerms {
+  readonly kind: CampaignEmailKind;
+  /** By language; the Market's default language is always there. */
+  readonly texts: Readonly<Record<string, EmailTexts>>;
+  /** The campaign's link the button opens. */
+  readonly linkId: Id<'CampaignLink'>;
+  /** Only customers of this group; null is everybody who agreed to the kind. */
+  readonly groupId: Id<'CustomerGroup'> | null;
+}
+
+/** How many customers would get it, for one content version. */
+export interface EmailCount {
+  readonly contentVersion: number;
+  readonly audience: number;
+  /** The group's version when it was counted; null without a group, or when it is gone. */
+  readonly groupVersion: number | null;
+  readonly at: Temporal.Instant;
+}
+
+/** The sample an admin got, for one content version and the page its button opened then. */
+export interface EmailSample {
+  readonly contentVersion: number;
+  readonly linkPath: string;
+  readonly at: Temporal.Instant;
+}
+
+export interface CampaignEmailRecord extends CampaignEmailTerms {
+  readonly id: Id<'CampaignEmail'>;
+  readonly campaignId: Id<'Campaign'>;
+  readonly status: CampaignEmailStatus;
+  /** Optimistic lock: every decision of a person and every change of state adds one. */
+  readonly version: number;
+  /** Rises with the terms alone. */
+  readonly contentVersion: number;
+  readonly count: EmailCount | null;
+  readonly sample: EmailSample | null;
+  readonly sendAt: Temporal.Instant | null;
+  /** When an unfinished send ends. */
+  readonly sendBy: Temporal.Instant | null;
+  /** The most recipients it may reach before a second person looks at it (again). */
+  readonly audienceLimit: number | null;
+  readonly lastEditedByAccountId: Id<'Account'>;
+  readonly scheduledByAccountId: Id<'Account'> | null;
+  readonly approvedByAccountId: Id<'Account'> | null;
+  readonly startedAt: Temporal.Instant | null;
+  readonly finishedAt: Temporal.Instant | null;
+  readonly halt: CampaignEmailHalt | null;
+  /** The last account the send has dealt with. */
+  readonly cursor: Id<'Account'> | null;
+  readonly progressAt: Temporal.Instant | null;
+  /** The final counts, written once after the end; until then the rows are counted. */
+  readonly results: RecipientCounts | null;
+  /** When the job has something to do for it: count, send, end or clear up. */
+  readonly nextWorkAt: Temporal.Instant | null;
+  readonly createdByAccountId: Id<'Account'>;
+  readonly createdAt: Temporal.Instant;
+  readonly updatedAt: Temporal.Instant;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const count = (text: string): number => Array.from(text).length;
+
+/** Every control or invisible character but the joiners that Persian and Arabic words need. */
+const HIDDEN = /(?![\u200c\u200d])[\p{Cc}\p{Cf}\u2028\u2029]/u;
+/** An address of any kind: the only link of the email is its button. */
+const ADDRESS = /:\/\/|www\.|\S@\S|[\p{L}\p{N}]\.\p{L}{2,}/iu;
+
+function textOf(raw: unknown, max: number, path: string, issues: FieldIssue[]): string {
+  if (typeof raw !== 'string') {
+    issues.push({ path, code: 'type' });
+    return '';
+  }
+  const text = raw.trim();
+  if (text === '') issues.push({ path, code: 'required' });
+  else if (count(text) > max) issues.push({ path, code: 'too-long' });
+  else if (HIDDEN.test(text)) issues.push({ path, code: 'characters' });
+  else if (ADDRESS.test(text)) issues.push({ path, code: 'address' });
+  return text;
+}
+
+function textsOf(raw: unknown, path: string, issues: FieldIssue[]): EmailTexts {
+  const input = isRecord(raw) ? raw : {};
+  if (!isRecord(raw)) issues.push({ path, code: 'type' });
+  const subject = textOf(input.subject, MAX_EMAIL_SUBJECT, `${path}.subject`, issues);
+  const heading = textOf(input.heading, MAX_EMAIL_HEADING, `${path}.heading`, issues);
+  // The mail layout takes a first line with an end mark for a sentence, not for the heading.
+  if (/[.,:;!?]$/u.test(heading)) issues.push({ path: `${path}.heading`, code: 'end-mark' });
+  const button = textOf(input.button, MAX_EMAIL_BUTTON, `${path}.button`, issues);
+  if (button.includes(':')) issues.push({ path: `${path}.button`, code: 'characters' });
+  const { paragraphs } = input;
+  if (!Array.isArray(paragraphs)) {
+    issues.push({ path: `${path}.paragraphs`, code: 'type' });
+    return { subject, heading, paragraphs: [], button };
+  }
+  if (paragraphs.length < 1 || paragraphs.length > MAX_EMAIL_PARAGRAPHS) {
+    issues.push({ path: `${path}.paragraphs`, code: 'count' });
+    return { subject, heading, paragraphs: [], button };
+  }
+  return {
+    subject,
+    heading,
+    paragraphs: paragraphs.map((paragraph: unknown, index) =>
+      textOf(paragraph, MAX_EMAIL_PARAGRAPH, `${path}.paragraphs.${index}`, issues),
+    ),
+    button,
+  };
+}
+
+function idOf<T extends string>(raw: unknown): Id<T> | null {
+  const id = typeof raw === 'string' ? parseId<T>(raw) : null;
+  return id !== null && id.ok ? id.value : null;
+}
+
+/** The terms of an email. `languages` are those texts may be written in, the default first. */
+export function parseEmailTerms(
+  raw: {
+    readonly kind?: unknown;
+    readonly texts?: unknown;
+    readonly linkId?: unknown;
+    readonly groupId?: unknown;
+  },
+  languages: readonly string[],
+): Result<CampaignEmailTerms, readonly FieldIssue[]> {
+  const issues: FieldIssue[] = [];
+  const kind = CAMPAIGN_EMAIL_KINDS.find((one) => one === raw.kind);
+  if (kind === undefined) issues.push({ path: 'kind', code: 'value' });
+  const linkId = idOf<'CampaignLink'>(raw.linkId);
+  if (linkId === null) issues.push({ path: 'linkId', code: 'required' });
+  const groupId =
+    raw.groupId === undefined || raw.groupId === null ? null : idOf<'CustomerGroup'>(raw.groupId);
+  if (raw.groupId !== undefined && raw.groupId !== null && groupId === null) {
+    issues.push({ path: 'groupId', code: 'value' });
+  }
+  const texts: Record<string, EmailTexts> = {};
+  if (isRecord(raw.texts)) {
+    const first = languages[0];
+    if (first === undefined || !Object.hasOwn(raw.texts, first)) {
+      issues.push({ path: `texts.${first ?? 'default'}`, code: 'required' });
+    }
+    for (const [language, value] of Object.entries(raw.texts)) {
+      if (languages.includes(language)) {
+        texts[language] = textsOf(value, `texts.${language}`, issues);
+      } else {
+        issues.push({ path: 'texts', code: 'language' });
+      }
+    }
+  } else {
+    issues.push({ path: 'texts', code: 'type' });
+  }
+  return issues.length > 0 || kind === undefined || linkId === null
+    ? err(issues)
+    : ok({ kind, texts, linkId, groupId });
+}
+
+/** The same terms, whatever the order the languages came in. */
+export function sameTerms(a: CampaignEmailTerms, b: CampaignEmailTerms): boolean {
+  const flat = (terms: CampaignEmailTerms) =>
+    JSON.stringify([
+      terms.kind,
+      terms.linkId,
+      terms.groupId,
+      Object.entries(terms.texts)
+        .sort(([x], [y]) => (x < y ? -1 : 1))
+        .map(([language, one]) => [language, one.subject, one.heading, one.paragraphs, one.button]),
+    ]);
+  return flat(a) === flat(b);
+}
+
+const reached = (at: Temporal.Instant, now: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(at, now) <= 0;
+
+/** When the send of an email ends at the latest: with its campaign, or after three days. */
+export function sendByOf(
+  start: Temporal.Instant,
+  campaign: Pick<CampaignRecord, 'endsAt'>,
+): Temporal.Instant {
+  const late = start.add({ hours: MAX_SENDING_HOURS });
+  return Temporal.Instant.compare(late, campaign.endsAt) < 0 ? late : campaign.endsAt;
+}
+
+/** The instant a send was asked for: in the future and before the campaign ends. */
+export function parseSendAt(
+  raw: unknown,
+  campaign: Pick<CampaignRecord, 'endsAt'>,
+  now: Temporal.Instant,
+): Result<Temporal.Instant, readonly FieldIssue[]> {
+  const at = instantOf(raw);
+  if (at === null) return err([{ path: 'sendAt', code: 'value' }]);
+  if (reached(at, now)) return err([{ path: 'sendAt', code: 'past' }]);
+  if (reached(campaign.endsAt, at)) return err([{ path: 'sendAt', code: 'after-campaign' }]);
+  return ok(at);
+}
+
+/** Why an email cannot be scheduled yet; the panel says each in words. */
+export const EMAIL_BLOCKERS = [
+  'switched-off',
+  'sender-unconfigured',
+  'campaign-not-planned',
+  'link-off',
+  'not-counted',
+  'no-recipients',
+  'no-sample',
+] as const;
+export type EmailBlocker = (typeof EMAIL_BLOCKERS)[number];
+
+export interface EmailSurroundings {
+  readonly mode: 'off' | 'test' | 'live';
+  /** Business details name the sender, and the mail can carry its unsubscribe link and contact. */
+  readonly senderReady: boolean;
+  readonly campaign: Pick<CampaignRecord, 'status' | 'endsAt'>;
+  readonly link: { readonly path: string; readonly active: boolean } | null;
+  readonly now: Temporal.Instant;
+}
+
+/** Everything that must be true of an email before it is scheduled, and again at the approval. */
+export function blockersOf(
+  email: Pick<CampaignEmailRecord, 'contentVersion' | 'count' | 'sample'>,
+  around: EmailSurroundings,
+  /** At the approval the count may be old: the limit is on what is really sent. */
+  countMayBeOld = false,
+): readonly EmailBlocker[] {
+  const { count: counted, sample, contentVersion } = email;
+  const { campaign, link, now } = around;
+  const blockers: EmailBlocker[] = [];
+  if (around.mode === 'off') blockers.push('switched-off');
+  if (!around.senderReady) blockers.push('sender-unconfigured');
+  if (campaign.status !== 'PLANNED' || reached(campaign.endsAt, now)) {
+    blockers.push('campaign-not-planned');
+  }
+  if (link === null || !link.active) blockers.push('link-off');
+  if (
+    counted === null ||
+    counted.contentVersion !== contentVersion ||
+    (!countMayBeOld && reached(counted.at.add({ hours: COUNT_VALID_HOURS }), now))
+  ) {
+    blockers.push('not-counted');
+  } else if (counted.audience === 0) {
+    blockers.push('no-recipients');
+  }
+  if (
+    sample === null ||
+    sample.contentVersion !== contentVersion ||
+    (link !== null && sample.linkPath !== link.path)
+  ) {
+    blockers.push('no-sample');
+  }
+  return blockers;
+}
+
+/**
+ * Whether an email needs a second person: when it, with the campaign emails of the days around it
+ * that nobody approved, goes to more customers than the Market lets one person mail.
+ */
+export const needsApproval = (audience: number, others: number, approvalAbove: number): boolean =>
+  audience + others > approvalAbove;
+
+/** Room for customers who agree or join the group between the count and the send. */
+const withRoom = (audience: number): number => audience + Math.max(Math.ceil(audience / 10), 50);
+
+/** The most recipients an email may reach before a second person looks at it (again). */
+export function audienceLimitOf(
+  audience: number,
+  approval: 'approved' | { readonly others: number; readonly approvalAbove: number },
+): number {
+  if (approval === 'approved') return withRoom(audience);
+  return Math.min(withRoom(audience), Math.max(approval.approvalAbove - approval.others, 0));
+}
+
+/** Whether this admin may be the second person: not who wrote it last, nor who scheduled it. */
+export const mayApprove = (
+  email: Pick<CampaignEmailRecord, 'lastEditedByAccountId' | 'scheduledByAccountId'>,
+  accountId: Id<'Account'>,
+): boolean => email.lastEditedByAccountId !== accountId && email.scheduledByAccountId !== accountId;
+
+/** What the caller's fresh two-step code opens: this email as it is now, nothing else. */
+export const emailProofSubject = (email: Pick<CampaignEmailRecord, 'id' | 'version'>): string =>
+  `${email.id}:${email.version}`;
+
+/**
+ * What changed under an email since it was tested and decided on; null when nothing did. An email
+ * never goes out for a campaign, a page or a group other than the one that was looked at.
+ */
+export function changeUnder(
+  email: Pick<CampaignEmailRecord, 'sample' | 'count' | 'groupId'>,
+  now: {
+    readonly campaign: Pick<CampaignRecord, 'status'> | null;
+    readonly link: { readonly path: string; readonly active: boolean } | null;
+    readonly groupVersion: number | null;
+  },
+): CampaignEmailHalt | null {
+  if (now.campaign === null || now.campaign.status !== 'PLANNED') return 'campaign-changed';
+  if (now.link === null || !now.link.active || now.link.path !== email.sample?.linkPath) {
+    return 'link-changed';
+  }
+  const counted = email.count?.groupVersion ?? null;
+  return email.groupId !== null && (counted === null || now.groupVersion !== counted)
+    ? 'group-changed'
+    : null;
+}

@@ -7,6 +7,7 @@ import type { CustomerLanguageOf } from '../application/use-cases/customer-langu
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
 import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
+import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
 import type { CustomerAccountOf } from '../application/use-cases/customer-account-of.use-case';
 import type { AdminRequestCustomerEmailChange } from '../application/use-cases/admin-request-customer-email-change.use-case';
@@ -76,6 +77,7 @@ export interface IdentityFacadeUseCases {
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly orderAlertSessions: OrderAlertSessions;
   readonly ownOwnerEmail: OwnOwnerEmail;
+  readonly ownAdminEmail: OwnAdminEmail;
   readonly requireStepUp: RequireStepUp;
   readonly checkCreditSpend: CheckCreditSpend;
   readonly customerAccountOf: CustomerAccountOf;
@@ -187,6 +189,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   ownOwnerEmail(context: CallContext): Promise<Result<string | null, AccessDenied>> {
     return this.useCases.ownOwnerEmail.execute(context, {});
+  }
+
+  ownAdminEmail(context: CallContext): Promise<Result<string | null, AccessDenied>> {
+    return this.useCases.ownAdminEmail.execute(context, {});
   }
 
   async requireStepUp(

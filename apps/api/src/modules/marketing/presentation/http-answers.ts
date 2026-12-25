@@ -20,6 +20,10 @@ export const MARKETING_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'marketing.partner-taken': 409,
   'marketing.in-use': 409,
   'marketing.promotions-off': 409,
+  'marketing.email-not-ready': 409,
+  'marketing.second-person-needed': 409,
+  'marketing.too-many-samples': 429,
+  'marketing.sample-not-sent': 503,
   'batch.too-large': 413,
   'access.unavailable': 503,
   'marketing.unavailable': 503,
@@ -102,6 +106,7 @@ export function settle<T>(
     throw fail(500, 'internal');
   }
   if (error.fields !== undefined) throw fail(status, error.code, { fields: error.fields });
+  if (error.reasons !== undefined) throw fail(status, error.code, { reasons: error.reasons });
   if (typeof error.actionKey === 'string') {
     throw fail(status, error.code, { actionKey: error.actionKey });
   }

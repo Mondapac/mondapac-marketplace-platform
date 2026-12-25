@@ -882,6 +882,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly marketing?:
+      { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
   context: z.RefinementCtx,
 ): void {
@@ -905,6 +907,9 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...(market.marketing?.campaignEmails === undefined
+      ? []
+      : [market.marketing.campaignEmails.linkOrigin]),
   ];
   for (const page of pages) {
     const origin = hostOf(page)?.origin;
@@ -2496,12 +2501,29 @@ const marketSchema = z
      * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
      * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
      * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
+     * `campaignEmails` (PR 5.3): the emails of campaigns. `mode`: `off` (or no section) sends
+     * nothing, and drafts can still be written; `test` counts and mails only `testAccountIds`
+     * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
+     * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
+     * points, that gets nothing. `linkOrigin`: the buyer site the button opens, one of
+     * `mailLayout.linkOrigins`.
      */
     marketing: z
       .strictObject({
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         campaignDisplay: z.boolean().optional(),
         campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
+        campaignEmails: z
+          .strictObject({
+            mode: z.enum(['off', 'test', 'live']),
+            testAccountIds: z.array(z.uuid()).max(50).optional(),
+            approvalAbove: z.number().int().min(1).max(1_000_000),
+            holdOutBps: z.number().int().min(0).max(5000),
+            linkOrigin: pageUrl.refine((value) => hostOf(value)?.origin === value, {
+              message: 'must be an origin (scheme://host[:port]) without a path',
+            }),
+          })
+          .optional(),
         occasions: z
           .array(
             z.strictObject({

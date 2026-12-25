@@ -57,6 +57,8 @@ import {
 } from '../src/platform/mail/layout/email-tokens';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
+import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import {
   TEST_LOCALE_CONFIG_DIRS,
@@ -311,13 +313,37 @@ function sellerNoticeSamples(): Sample[] {
   return samples;
 }
 
+/** The emails of campaigns (marketing PR 5.3), with example texts an admin would write. */
+function campaignSamples(): Sample[] {
+  const texts = {
+    subject: 'Your Ramadan table starts here',
+    heading: 'Your Ramadan table starts here',
+    paragraphs: [
+      'Dates, fresh bread and sweets from shops near you are ready for the first evening.',
+      'Order before Thursday to have everything at home in time.',
+    ],
+    button: 'See the Ramadan page',
+  };
+  const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
+  const text = composeEmailText(texts, 'https://www.mondapac.com.au/go/ramadan-email');
+  return CAMPAIGN_EMAIL_KINDS.map((kind) => ({
+    name: `marketing-campaign-${kind}`,
+    family: 'marketing',
+    subject: texts.subject,
+    text: `${text.replace(/\s+$/u, '')}\n${footer}\n`,
+    listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc',
+    marketingTopic: kind,
+  }));
+}
+
 const SAMPLES: readonly Sample[] = [
   ...notificationSamples(),
+  ...campaignSamples(),
   ...identitySamples(),
   ...sellerNoticeSamples(),
 ];
 
-async function layOut(sample: Sample): Promise<OutgoingMail> {
+async function layOut(sample: Sample & { readonly language?: string }): Promise<OutgoingMail> {
   const sent: OutgoingMail[] = [];
   const transport = new LaidOutMailTransport(
     {
@@ -342,6 +368,7 @@ async function layOut(sample: Sample): Promise<OutgoingMail> {
     marketId: AU.marketId,
     ...(sample.listUnsubscribe === undefined ? {} : { listUnsubscribe: sample.listUnsubscribe }),
     ...(sample.marketingTopic === undefined ? {} : { marketingTopic: sample.marketingTopic }),
+    ...(sample.language === undefined ? {} : { language: sample.language }),
   });
   return sent[0]!;
 }
@@ -353,14 +380,23 @@ const visibleText = (html: string): string =>
     .replace(/\s+/gu, ' ');
 
 describe('marketing mail', () => {
-  it('is sent from one place only, which asks the consent and keeps the limits (marketing PR 5.3)', () => {
+  // The second file sends the sample of a campaign email, to the calling admin's own address only
+  // (campaign-mail.spec.ts); its mails to customers go through the first one.
+  it('is sent to customers from one place only, which asks the consent and keeps the limits (marketing PR 5.3)', () => {
     const root = join(__dirname, '..', 'src', 'modules');
     const senders = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
       .filter((file) => /family:\s*'marketing'/u.test(readFileSync(join(root, file), 'utf8')));
-    expect(senders.map((file) => file.replaceAll('\\', '/'))).toEqual([
+    expect(senders.map((file) => file.replaceAll('\\', '/')).sort()).toEqual([
+      'notifications/application/campaign-mail-flow.ts',
       'notifications/application/marketing-mail-flow.ts',
     ]);
+  });
+
+  it('of a campaign written in Persian is laid out right to left', async () => {
+    const [sample] = campaignSamples();
+    const { html } = await layOut({ ...sample!, language: 'fa' });
+    expect(html).toMatch(/<html lang="fa" dir="rtl">/u);
   });
 
   it('never leaves without its one-click unsubscribe', async () => {

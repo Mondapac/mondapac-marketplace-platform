@@ -95,6 +95,12 @@
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },
+    "campaignEmails": {
+      "mode": "live",
+      "approvalAbove": 40,
+      "holdOutBps": 1000,
+      "linkOrigin": "https://storefront.zz.test"
+    },
     "occasions": [
       {
         "key": "harvest-week",

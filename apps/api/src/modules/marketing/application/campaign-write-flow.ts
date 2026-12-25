@@ -270,6 +270,9 @@ export async function deleteCampaign(
       if (await deps.campaigns.hasOrders(context.market, id)) {
         return err({ code: 'marketing.in-use' });
       }
+      if (await deps.campaigns.hasEmails(context.market, id)) {
+        return err({ code: 'marketing.in-use' });
+      }
       if (!(await deps.campaigns.deleteDraft(context.market, id, version))) {
         return err({ code: 'marketing.changed' });
       }

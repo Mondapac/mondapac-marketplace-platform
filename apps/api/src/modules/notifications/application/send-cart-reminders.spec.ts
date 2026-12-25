@@ -58,6 +58,9 @@ class FakeLegal implements LegalFacade {
       }),
     );
   }
+  marketingEmailAudience() {
+    return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
+  }
   withdrawMarketingEmailByLink() {
     return Promise.resolve(ok({ withdrawn: false }));
   }

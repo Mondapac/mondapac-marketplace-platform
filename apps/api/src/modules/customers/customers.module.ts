@@ -78,7 +78,9 @@ import {
   CustomerGroupUsageRegistry,
   ACCOUNT_SOURCE_REGISTRY,
   AccountSourceRegistry,
+  CUSTOMER_GROUP_AUDIENCE_FACADE,
   CUSTOMERS_INVITED_FACADE,
+  type CustomerGroupAudienceFacade,
   type CustomersInvitedFacade,
 } from './contracts';
 import { AdminSellerAttributionsDecide } from './application/use-cases/admin-seller-attributions-decide.use-case';
@@ -216,6 +218,7 @@ import {
   RecordCustomerTimeline,
   type TimelineRecordDependencies,
 } from './application/use-cases/record-customer-timeline.use-case';
+import { ReadCustomerGroupMembersAmong } from './application/use-cases/read-customer-group-members-among.use-case';
 import { ReadCustomerGroupMembership } from './application/use-cases/read-customer-group-membership.use-case';
 import { ReadOwnCustomerGroupMembership } from './application/use-cases/read-own-customer-group-membership.use-case';
 import { ReadExclusiveSeller } from './application/use-cases/read-exclusive-seller.use-case';
@@ -885,6 +888,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         }),
     },
     {
+      provide: ReadCustomerGroupMembersAmong,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: CustomerManagementDependencies['unitOfWork'],
+        groups: CustomerManagementDependencies['groups'],
+        clock: CustomerManagementDependencies['clock'],
+      ) => new ReadCustomerGroupMembersAmong(gate, { unitOfWork, groups, clock }),
+    },
+    {
+      provide: CUSTOMER_GROUP_AUDIENCE_FACADE,
+      inject: [ReadCustomerGroupMembersAmong],
+      useFactory: (read: ReadCustomerGroupMembersAmong): CustomerGroupAudienceFacade => ({
+        groupMembersAmong: (context, input) => read.execute(context, input),
+      }),
+    },
+    {
       provide: ReadCustomerGroupMembership,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY, CLOCK],
       useFactory: (
@@ -1026,6 +1046,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   exports: [
     ACCOUNT_SOURCE_REGISTRY,
+    CUSTOMER_GROUP_AUDIENCE_FACADE,
     CUSTOMERS_INVITED_FACADE,
     CUSTOMERS_CHECKOUT_FACADE,
     CUSTOMERS_ACCOUNT_DELETION_FACADE,

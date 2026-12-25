@@ -7,6 +7,12 @@ import {
   MAX_CAMPAIGN_PROMOTIONS,
   type CampaignRecord,
 } from './campaign';
+import {
+  CAMPAIGN_EMAIL_HALTS,
+  CAMPAIGN_EMAIL_KINDS,
+  CAMPAIGN_EMAIL_STATUSES,
+  type CampaignEmailRecord,
+} from './campaign-email';
 import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 
 // The audited actions of marketing, registered at boot with
@@ -14,6 +20,7 @@ import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 // only: a campaign's name is free text and has no field here.
 
 export const CAMPAIGN_TARGET = 'marketing.campaign';
+export const CAMPAIGN_EMAIL_TARGET = 'marketing.campaign-email';
 export const CAMPAIGN_LINK_TARGET = 'marketing.campaign-link';
 export const CAMPAIGN_PARTNER_TARGET = 'marketing.campaign-partner';
 export const OCCASION_DATES_TARGET = 'marketing.occasion-dates';
@@ -198,6 +205,113 @@ export const OccasionDatesConfirmed = defineAuditAction({
   },
 });
 
+const emailStatus = auditField.enumOf(codesOf(CAMPAIGN_EMAIL_STATUSES));
+/** An email as an audit row states it: never its texts, nor who gets it. */
+const emailTerms = {
+  campaignId: auditField.id(),
+  status: emailStatus,
+  kind: auditField.enumOf(CAMPAIGN_EMAIL_KINDS),
+  contentVersion: auditField.integer(),
+  languages: auditField.integer(),
+  linkId: auditField.id(),
+  groupId: auditField.optional(auditField.id()),
+  /** How many customers it was counted to go to; null before the count. */
+  audience: auditField.optional(auditField.integer()),
+};
+
+export const CampaignEmailCreated = defineAuditAction({
+  action: 'marketing.campaign-email.created',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: emailTerms,
+});
+
+export const CampaignEmailEdited = defineAuditAction({
+  action: 'marketing.campaign-email.edited',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: emailTerms,
+  after: emailTerms,
+});
+
+export const CampaignEmailDeleted = defineAuditAction({
+  action: 'marketing.campaign-email.deleted',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: emailTerms,
+});
+
+/** An admin sent the email to their own address to look at it. */
+export const CampaignEmailSampleSent = defineAuditAction({
+  action: 'marketing.campaign-email.sample-sent',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { contentVersion: auditField.integer(), languages: auditField.integer() },
+});
+
+/** An admin scheduled it; `awaiting-approval` when it goes to more than one person may mail. */
+export const CampaignEmailScheduled = defineAuditAction({
+  action: 'marketing.campaign-email.scheduled',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { ...emailTerms, sendAt: auditField.instant(), ...stepUp },
+});
+
+export const CampaignEmailApproved = defineAuditAction({
+  action: 'marketing.campaign-email.approved',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { ...emailTerms, ...stepUp },
+});
+
+export const CampaignEmailUnscheduled = defineAuditAction({
+  action: 'marketing.campaign-email.unscheduled',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status: emailStatus },
+  after: { status: emailStatus },
+});
+
+export const CampaignEmailStopped = defineAuditAction({
+  action: 'marketing.campaign-email.stopped',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status: emailStatus },
+  after: { status: emailStatus },
+});
+
+/** The job started it, ended it, or gave it back to the admins, and why. */
+export const CampaignEmailMoved = defineAuditAction({
+  action: 'marketing.campaign-email.moved',
+  targetType: CAMPAIGN_EMAIL_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  before: { status: emailStatus },
+  after: {
+    status: emailStatus,
+    reason: auditField.optional(auditField.enumOf(CAMPAIGN_EMAIL_HALTS)),
+  },
+});
+
+export const auditEmailOf = (email: CampaignEmailRecord) => ({
+  campaignId: email.campaignId,
+  status: auditCode(email.status),
+  kind: email.kind,
+  contentVersion: email.contentVersion,
+  languages: Object.keys(email.texts).length,
+  linkId: email.linkId,
+  groupId: email.groupId,
+  audience: email.count?.audience ?? null,
+});
+
 export const MARKETING_AUDIT_ACTIONS = [
   CampaignCreated,
   CampaignEdited,
@@ -214,6 +328,15 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignPartnerAdded,
   CampaignPartnerRenamed,
   CampaignPartnerRemoved,
+  CampaignEmailCreated,
+  CampaignEmailEdited,
+  CampaignEmailDeleted,
+  CampaignEmailSampleSent,
+  CampaignEmailScheduled,
+  CampaignEmailApproved,
+  CampaignEmailUnscheduled,
+  CampaignEmailStopped,
+  CampaignEmailMoved,
 ] as const;
 
 const budgetOf = (campaign: CampaignRecord): Money | null =>

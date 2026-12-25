@@ -1151,7 +1151,11 @@ group is described in docs/modules/promotions/notes.md.
 - **Deploy.** An older API node shows a group with conditions as a manual one with no members, and its
   discount reaches nobody. Keep the mixed time short.
 - Not built (register): `FE-20261225-audience-groups-in-popups`,
-  `FE-20261225-rule-groups-on-customer-page`, `FE-20261225-audience-member-pages`,
+  `FE-20261225-rule-groups-on-customer-page`,
   `FE-20261225-category-not-for-audiences`, `FE-20261225-reconcile-resume-cursor`,
   `FE-20261225-group-discount-needs-limit`. Consent, the
   weekly limit, quiet hours and the hold-out of campaign mail are PR 5.3.
+- **Who of a page is in a group** (PR 5.3): `CUSTOMER_GROUP_AUDIENCE_FACADE.groupMembersAmong` (rule
+  `system`) narrows at most 500 given customers to the members, with the group's version. marketing
+  pages the customers who agreed to an email and asks this for each page, so no list of a group's
+  members is needed.
