@@ -34,6 +34,8 @@ import { AdminCustomerCreditsOf } from './use-cases/admin-customer-credits-of.us
 import { AdminCustomersWithCreditOf } from './use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './use-cases/balance-of.use-case';
 import { HoldOwnCredit } from './use-cases/hold-own-credit.use-case';
+import { OwnCreditMovements } from './use-cases/own-credit-movements.use-case';
+import { OwnPromoCreditSpent } from './use-cases/own-promo-credit-spent.use-case';
 import { OwnSpendableCredit } from './use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
@@ -51,6 +53,8 @@ import { ViewMyHistory } from './use-cases/view-my-history.use-case';
 import { ViewMyWallet } from './use-cases/view-my-wallet.use-case';
 import { ViewWalletSettingsHistory } from './use-cases/view-wallet-settings-history.use-case';
 import { ViewWalletSettings } from './use-cases/view-wallet-settings.use-case';
+import type { OwnCreditReader } from './ports/own-credit.reader';
+import { ownCreditMovements } from './own-credit-flow';
 import type { WalletDependencies } from './wallet-dependencies';
 import { WALLET_STATUS_SUBJECT_KIND } from './wallet-review';
 import { WalletStatusReverter } from './wallet-reverter';
@@ -81,6 +85,19 @@ class RecordingAudit extends InMemoryAuditTrail implements AuditWriter {
   override record(context: CallContext, entry: AuditEntry): Promise<void> {
     if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
     return super.record(context, entry);
+  }
+}
+
+/** What the store would answer, and whom it was asked about. The real reads have a database spec. */
+class FakeOwnCredit implements OwnCreditReader {
+  readonly asked: Id<'Account'>[] = [];
+  movements(_market: unknown, accountId: Id<'Account'>) {
+    this.asked.push(accountId);
+    return Promise.resolve([]);
+  }
+  promoSpent(_market: unknown, accountId: Id<'Account'>) {
+    this.asked.push(accountId);
+    return Promise.resolve(700n);
   }
 }
 
@@ -905,7 +922,13 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       });
       expect(taken.ok && taken.value.journalId).not.toBeNull();
       const last = wallet.journals.at(-1)!;
-      expect(last).toMatchObject({ kind: 'clawback', reasonCode: 'cashback-refund' });
+      expect(last).toMatchObject({ kind: 'clawback', orderId: ORDER_1 });
+      expect(last.reasonCode).toBe('cashback-refund');
+      // The customer is not told the order: a reward for an invite carries the friend's.
+      const mine = await new ViewMyHistory(gate, deps).execute(customerCtx(), {});
+      expect(mine).toMatchObject({
+        value: { entries: [{ kind: 'clawback', orderId: null }, {}, {}] },
+      });
       expect(last.lotId).not.toBeNull();
       expect(last.postings.reduce((sum, p) => sum + p.amountMinor, 0n)).toBe(0n);
       expect(lotsOf()).toEqual([
@@ -1514,6 +1537,26 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       expect(theirs.ok && theirs.value.entries.map((e) => e.amount)).toEqual([300n]);
     });
 
+    it('never tells the order of a promo grant, which can be a friend they invited', async () => {
+      const friendsOrder = id<'Order'>(0x1f);
+      const given = await new GrantCredit(gate, deps).execute(system, {
+        customerAccountId: CUSTOMER,
+        source: 'promo',
+        amount: amount(500n),
+        reasonCode: 'referral',
+        orderId: friendsOrder,
+        idempotencyKey: key('grant'),
+      });
+      expect(given.ok).toBe(true);
+      await hold(200n);
+      const mine = await new ViewMyHistory(gate, deps).execute(customerCtx(), {});
+      expect(mine.ok && mine.value.entries.map((e) => [e.kind, e.orderId])).toEqual([
+        ['hold', ORDER_1],
+        ['grant-promo', null],
+      ]);
+      expect(wallet.journals.map((journal) => journal.orderId)).toContain(friendsOrder);
+    });
+
     it('refuses a bad page and any actor that is not a customer', async () => {
       expect(
         await new ViewMyHistory(gate, deps).execute(customerCtx(), { limit: 0 }),
@@ -1739,8 +1782,56 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     });
   });
 
+  describe('what a customer is told of their own credit (marketing 3.9)', () => {
+    const page = { limit: 10, before: null };
+    const year = { from: T0, to: T0.add({ hours: 1 }) };
+
+    it('reads the caller only, in every state but off', async () => {
+      const credit = new FakeOwnCredit();
+      const list = (context: CallContext) =>
+        new OwnCreditMovements(gate, { ...deps, credit }).execute(context, page);
+      const spent = (context: CallContext) =>
+        new OwnPromoCreditSpent(gate, { ...deps, credit }).execute(context, year);
+
+      expect(await list(customerCtx())).toEqual(err({ code: 'wallet.disabled' }));
+      expect(await spent(customerCtx())).toEqual(err({ code: 'wallet.disabled' }));
+      expect(credit.asked).toEqual([]);
+      for (const status of ['active', 'paused', 'frozen'] as const) {
+        await open(status);
+        expect(await list(customerCtx())).toEqual(ok([]));
+        expect(await spent(customerCtx())).toEqual(ok(amount(700n)));
+      }
+      expect(new Set(credit.asked)).toEqual(new Set([CUSTOMER]));
+      for (const other of [adminCtx(), system]) {
+        expect(await list(other)).toMatchObject({ ok: false });
+        expect(await spent(other)).toMatchObject({ ok: false });
+      }
+      const actingAs = {
+        ...customerCtx(),
+        actor: { ...customerCtx().actor, actingAs: { adminAccountId: ADMIN } },
+      } as unknown as CallContext;
+      expect(await ownCreditMovements({ ...deps, credit }, actingAs, page)).toEqual(
+        err({ code: 'access.denied' }),
+      );
+    });
+
+    it('refuses a page out of bounds and a window that ends before it starts', async () => {
+      await open();
+      const all = { ...deps, credit: new FakeOwnCredit() };
+      for (const limit of [0, 101, 1.5]) {
+        expect(
+          await new OwnCreditMovements(gate, all).execute(customerCtx(), { limit, before: null }),
+        ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      }
+      expect(
+        await new OwnPromoCreditSpent(gate, all).execute(customerCtx(), { from: T0, to: T0 }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+  });
+
   it('the facade passes the caller context unchanged to the use cases', async () => {
     await open();
+    const credit = new FakeOwnCredit();
     const facade = new WalletFacadeImplementation(
       new GrantCredit(gate, deps),
       new PlaceHold(gate, deps),
@@ -1756,6 +1847,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new HoldOwnCredit(gate, deps),
       new ReleaseOwnCredit(gate, deps),
       new OwnSpendableCredit(gate, deps),
+      new OwnCreditMovements(gate, { ...deps, credit }),
+      new OwnPromoCreditSpent(gate, { ...deps, credit }),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

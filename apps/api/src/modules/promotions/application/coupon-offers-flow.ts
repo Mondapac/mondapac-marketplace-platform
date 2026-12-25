@@ -56,7 +56,7 @@ const couponEntry = ({ coupon, promotion, state }: CouponView): Entry => ({
   code: null,
   isTest: coupon.testMode || promotion.testMode,
   state,
-  promotion: withCouponAmount(promotion, coupon.amountMinor),
+  promotion: withCouponAmount(promotion, coupon),
   endsAt: couponEndsAt(coupon, promotion),
   entered: {
     found: {

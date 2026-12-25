@@ -17,6 +17,7 @@ import { LegalFacadeImplementation } from '../presentation/legal.facade';
 import type { LegalDependencies } from './legal-dependencies';
 import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consents';
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
+import { MarketingPushConsentOf } from './use-cases/marketing-push-consent-of.use-case';
 import { MarketingEmailConsentOf } from './use-cases/marketing-email-consent-of.use-case';
 import { SetEmailPreferences } from './use-cases/set-email-preferences.use-case';
 import { SetPushConsent } from './use-cases/set-push-consent.use-case';
@@ -66,6 +67,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     view: ViewEmailPreferences;
     set: SetEmailPreferences;
     consentOf: MarketingEmailConsentOf;
+    pushConsentOf: MarketingPushConsentOf;
     withdraw: WithdrawMarketingEmailByLink;
     viewPush: ViewPushConsent;
     setPush: SetPushConsent;
@@ -89,6 +91,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       view: new ViewEmailPreferences(gate, deps),
       set: new SetEmailPreferences(gate, deps),
       consentOf: new MarketingEmailConsentOf(gate, deps),
+      pushConsentOf: new MarketingPushConsentOf(gate, deps),
       withdraw: new WithdrawMarketingEmailByLink(gate, deps),
       viewPush: new ViewPushConsent(gate, deps),
       setPush: new SetPushConsent(gate, deps),
@@ -246,6 +249,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       readMarketingEmailAudience: undefined as never,
       viewPushConsent: uc.viewPush,
       setPushConsent: uc.setPush,
+      marketingPushConsentOf: uc.pushConsentOf,
+      readMarketingPushAudience: undefined as never,
     });
     await uc.set.execute(alice, { marketing: true });
     expect(await facade.marketingEmailConsentOf(system, ALICE, 'offers')).toEqual({
@@ -263,6 +268,9 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     expect(await facade.setOwnPushConsent(bob, phone)).toMatchObject({ ok: true });
     expect(await facade.ownPushConsent(bob)).toEqual({ ok: true, value: { granted: true } });
     expect(await facade.ownPushConsent(alice)).toEqual({ ok: true, value: { granted: false } });
+    const mayPush = { ok: true, value: { granted: true } };
+    expect(await facade.marketingPushConsentOf(system, BOB, 'news')).toEqual(mayPush);
+    expect(await facade.marketingPushConsentOf(bob, BOB, 'news')).toMatchObject({ ok: false });
   });
 
   describe('notifications on a phone or computer', () => {
@@ -272,12 +280,29 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       return answer.ok && answer.value.granted;
     };
 
+    const mayPush = async (kind: EmailKind) => {
+      const answer = await uc.pushConsentOf.execute(system, { accountId: ALICE, kind });
+      return answer.ok && answer.value.granted;
+    };
+
+    it('is asked by the sending job for offers and news, and for nothing else', async () => {
+      expect(await mayPush('offers')).toBe(false);
+      await uc.setPush.execute(alice, agree);
+      const held = await Promise.all(EMAIL_KINDS.map(async (kind) => [kind, await mayPush(kind)]));
+      expect(held.filter(([, may]) => may).map(([kind]) => kind)).toEqual(['offers', 'news']);
+      for (const context of [alice, anonymous, as('admin', ALICE)]) {
+        const input = { accountId: ALICE, kind: 'offers' } as const;
+        expect(await uc.pushConsentOf.execute(context, input)).toMatchObject({ ok: false });
+      }
+    });
+
     it('is a consent of its own: neither channel gives or takes back the other', async () => {
       await uc.setPush.execute(alice, agree);
       expect(await mayMail()).toBe(false);
       await uc.set.execute(alice, { marketing: true });
       await uc.setPush.execute(alice, { granted: false });
       expect(await mayMail()).toBe(true);
+      expect(await mayPush('offers')).toBe(false);
       await uc.setPush.execute(alice, agree);
       await uc.withdraw.execute(anonymous, { accountId: ALICE });
       expect(await uc.viewPush.execute(alice, {})).toEqual({ ok: true, value: { granted: true } });

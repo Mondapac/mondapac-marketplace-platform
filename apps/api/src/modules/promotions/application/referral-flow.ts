@@ -133,7 +133,8 @@ async function offeredReward(
 }
 
 export interface MyReferralView {
-  readonly code: string;
+  /** Null until the customer has an order of their own: only then may they invite. */
+  readonly code: string | null;
   /** What each side gets in all, minor units of `currency`: the store credit and the coupon. */
   readonly referrerRewardMinor: bigint;
   readonly refereeRewardMinor: bigint;
@@ -154,7 +155,11 @@ export interface MyReferralView {
   readonly earnedMinor: bigint;
 }
 
-/** The customer's own referral code with the program's terms and their counts. Created on first ask. */
+/**
+ * The customer's own referral code with the program's terms and their counts. The code is made on the
+ * first ask after the customer's own first paid order (john, 25 Dec 2026): somebody who never ordered
+ * has nothing a friend's order could be compared with, and a code that is not on file is nobody's.
+ */
 export async function viewMyReferral(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -166,12 +171,10 @@ export async function viewMyReferral(
   const rules = switched.value.rules.referral ?? null;
   if (rules === null) return err({ code: 'promotions.not-found' });
   const now = deps.clock.now();
+  const history = await deps.orderHistory.lastOrderAt(context, customer.accountId);
 
-  return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
-    const program = await offerOf(deps, context, switched.value, rules, now);
-    // Before the code: a Market without a program needs no key for codes.
-    if (program === null) return err({ code: 'promotions.not-found' });
-    if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+  /** Inside the unit. Null when the code on file is another one. */
+  const codeOnFile = async (): Promise<string | null> => {
     const code = deps.codeCrypto.referralCode(
       subjectOf(context, customer.accountId),
       rules.alphabet,
@@ -188,13 +191,24 @@ export async function viewMyReferral(
       // The hash is taken by someone else: not expected for a 60-bit code; fail closed.
       if (inserted === 'duplicate') {
         const again = await deps.referrals.findCode(context.market, customer.accountId);
-        if (again === null || again.codeHash !== hash)
-          return err({ code: 'promotions.unavailable' });
+        if (again === null || again.codeHash !== hash) return null;
       }
     } else if (stored.codeHash !== hash) {
       // The pepper changed since the code was stored: the code on file cannot be shown.
-      return err({ code: 'promotions.unavailable' });
+      return null;
     }
+    return code;
+  };
+
+  return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
+    const program = await offerOf(deps, context, switched.value, rules, now);
+    // Before the code: a Market without a program needs no key for codes.
+    if (program === null) return err({ code: 'promotions.not-found' });
+    if (!deps.codeCrypto.available || !history.known)
+      return err({ code: 'promotions.unavailable' });
+    const hasOrdered = history.value !== null;
+    const code = hasOrdered ? await codeOnFile() : null;
+    if (hasOrdered && code === null) return err({ code: 'promotions.unavailable' });
     // A PENDING referral past its window is waiting to be marked EXPIRED: it is not pending.
     const mine = (status: ReferralRecord['status'], notExpiredAt?: Temporal.Instant) =>
       deps.referrals.countByReferrer(
@@ -215,8 +229,9 @@ export async function viewMyReferral(
       qualifyWithinDays: program.qualifyWithinDays,
       testMode: program.testMode,
       maxRewarded: program.maxRewarded,
-      // A referral a person looks at still shows as pending: the buyer is not told of the check.
-      pending: (await mine('PENDING', now)) + (await mine('HELD')),
+      // The buyer is told neither of the return period of the friend's order nor of a check: both
+      // still show as pending.
+      pending: (await mine('PENDING', now)) + (await mine('WAITING')) + (await mine('HELD')),
       qualified: await mine('QUALIFIED'),
       earnedMinor:
         (await deps.credits.referrerCreditTotal(
@@ -269,7 +284,8 @@ export async function viewReferralOffer(
 }
 
 /**
- * How a customer's own invite stands. `waiting` also while a person looks at it, and `ended` for
+ * How a customer's own invite stands. `waiting` also while the order can still be returned and while
+ * a person looks at it, and `ended` for
  * whatever reason: the customer is never told of the check or of what it found.
  */
 export type ReceivedInviteState = 'waiting' | 'rewarded' | 'ended';
@@ -297,7 +313,7 @@ export interface ReceivedInviteView {
 
 const stateOf = (referral: ReferralRecord, now: Temporal.Instant): ReceivedInviteState => {
   if (referral.status === 'QUALIFIED') return 'rewarded';
-  if (referral.status === 'HELD') return 'waiting';
+  if (referral.status === 'WAITING' || referral.status === 'HELD') return 'waiting';
   // A PENDING one past its window is only waiting to be marked EXPIRED.
   return referral.status === 'PENDING' &&
     referral.expiresAt.epochMilliseconds > now.epochMilliseconds
@@ -496,16 +512,14 @@ async function applyCode(
     if (owner.accountId === customer.accountId) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
-    const rewarded = await deps.referrals.countByReferrer(
-      context.market,
-      owner.accountId,
-      program.promotionId,
-      'QUALIFIED',
-    );
+    const count = (status: ReferralRecord['status']) =>
+      deps.referrals.countByReferrer(context.market, owner.accountId, program.promotionId, status);
+    // Friends whose order can still be returned have a place too: they come before this one.
+    const placed = (await count('QUALIFIED')) + (await count('WAITING'));
     return ok({
       program,
       referrer: owner.accountId,
-      isFull: rewarded >= program.maxRewarded,
+      isFull: placed >= program.maxRewarded,
     });
   };
   const refusalOf = (refusal: PromotionsFailure | 'unknown-code') =>
@@ -556,6 +570,7 @@ async function applyCode(
       costMinor: null,
       releaseRequest: null,
       lastCheck: null,
+      dueAt: null,
       qualifyingOrderId: null,
       qualifyingSellerOrderId: null,
     };

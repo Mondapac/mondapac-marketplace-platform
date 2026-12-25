@@ -480,6 +480,27 @@ describe('the prompt after a sign-up', () => {
 });
 
 describe('/account/invite', () => {
+  it('asks a buyer who never ordered to order first, and offers no link', async () => {
+    answers[ME] = me({ code: null, pending: 0, qualified: 0, earnedMinor: '0' });
+    await account(<InvitePage />);
+    const first = 'Place your first order to get your own invite link.';
+    expect(await screen.findByText(first)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Start shopping' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('heading', { name: 'How it works' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Your invites' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    cleanup();
+    // One who came by a friend's invite is led to the shop by that card, once.
+    answers[INVITE] = received('waiting');
+    await account(<InvitePage />);
+    expect(await screen.findByText(first)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Start shopping' })).toHaveLength(1);
+    cleanup();
+    await account(<RewardsPage />);
+    expect(await screen.findByText(first)).toBeTruthy();
+    expect(screen.queryByText('Share your invite')).toBeNull();
+  });
+
   const link = `${window.location.origin}/invite/friend/${CODE}`;
 
   it('gives the link, the code and the QR code to share, and copies them', async () => {
@@ -622,7 +643,7 @@ describe('/account/invite', () => {
     answers[INVITE] = late;
     await account(<InvitePage />);
     const got = await region('You joined with a friend’s invite');
-    expect(got.textContent).toContain('We check every invite before a reward');
+    expect(got.textContent).toContain('We check every invite first');
     expect(got.textContent).not.toMatch(/Place a first order|delivered by/);
     expect(within(got).queryByRole('link')).toBeNull();
   });

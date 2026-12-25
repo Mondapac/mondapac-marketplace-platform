@@ -1,22 +1,25 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { formatMoney } from '../format/money.ts';
 import { ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import { AccountFrame, useInstantDay } from './account-area.tsx';
+import { HISTORY_PATH } from './rewards/history-parts.tsx';
 import { useWallet } from './wallet-api.ts';
 
 /**
  * Store credit ("You" hub PR 3): what the buyer can spend now, what is set aside for orders in
  * progress and the promo credit that ends soon, from `GET wallet/me`. Read only. While the Market
  * pauses or freezes its wallet the credit is kept but cannot be spent, and the page says so; with
- * the wallet off (or in the sample store) the page says the store offers no credit. Promo codes
- * wait for a buyer read of them (FE-20261206-buyer-promo-codes-list), the history for the relay
- * of `wallet/me/history` (FE-20261206-buyer-credit-history).
+ * the wallet off (or in the sample store) the page says the store offers no credit. What came and
+ * went is on the rewards history. Promo codes wait for a buyer read of them
+ * (FE-20261206-buyer-promo-codes-list).
  */
 export function StoreCredit() {
   const t = useTranslations('account.credit');
+  const history = useTranslations('account.history');
   const title = useTranslations('account.titles')('credit');
   const locale = useLocale();
   const day = useInstantDay();
@@ -57,6 +60,9 @@ export function StoreCredit() {
             ) : state.wallet.available.amount <= 0 && state.wallet.held.amount <= 0 ? (
               <p className="you-credit-line">{t('none')}</p>
             ) : null}
+            <Link className="lnk" href={HISTORY_PATH}>
+              {history('from-credit')}
+            </Link>
           </section>
           {state.wallet.expiringSoon.length > 0 ? (
             <section className="ac-card you-credit" aria-labelledby="you-credit-soon">

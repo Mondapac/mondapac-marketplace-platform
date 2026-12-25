@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { lockCouponLimits, staffMonthLock } from './coupon-limit-locks';
 import type { ApologyDecision, ApologyRepository } from '../application/ports/apology.repository';
 import {
   COUNTED_APOLOGY_STATUSES,
@@ -59,23 +60,11 @@ export class PrismaApologyRepository implements ApologyRepository {
     },
     now: Temporal.Instant,
   ): Promise<void> {
-    const tx = this.prisma.tx(market);
-    const lockedAt = toDate(now);
     // The month before the order, always: two units can then never wait for each other.
-    for (const lockKey of [
-      `month:${scope.requestedBy}:${scope.localMonth}`,
+    await lockCouponLimits(this.prisma.tx(market), market, now, [
+      staffMonthLock(scope.requestedBy, scope.localMonth),
       `order:${scope.orderId}`,
-    ]) {
-      // Made once (ON CONFLICT DO NOTHING), then locked: two first apologies queue on the row.
-      await tx.promotionsApologyLock.createMany({
-        data: [{ marketId: market.marketId, tenantId: market.tenantId, lockKey, lockedAt }],
-        skipDuplicates: true,
-      });
-      await tx.promotionsApologyLock.updateMany({
-        where: { marketId: market.marketId, lockKey },
-        data: { lockedAt },
-      });
-    }
+    ]);
   }
 
   async usedOnOrder(market: MarketContext, orderId: Id<'Order'>): Promise<bigint> {

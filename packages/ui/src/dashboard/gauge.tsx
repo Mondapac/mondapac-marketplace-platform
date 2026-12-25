@@ -118,7 +118,7 @@ export function Gauge({
           title={shown}
           className={`max-w-full truncate font-semibold text-fg ${figureSize(shown)}`}
         >
-          {shown}
+          <bdi>{shown}</bdi>
         </span>
         {caption === undefined ? null : <span className="text-xs text-fg-muted">{caption}</span>}
       </div>

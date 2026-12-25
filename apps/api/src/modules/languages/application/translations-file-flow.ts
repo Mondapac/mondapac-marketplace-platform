@@ -549,6 +549,7 @@ type ChunkOutcome =
 /** What a save would do, without writing: the same checks, the status they would give. */
 function dryRowOutcome(item: Pending, language: SupportedLanguage, asDraft: boolean): ChunkOutcome {
   const judged = judgeSave({
+    language: language.code,
     key: item.key.key,
     kind: item.key.kind,
     english: item.key.english,

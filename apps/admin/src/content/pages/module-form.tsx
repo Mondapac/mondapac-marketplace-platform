@@ -375,10 +375,7 @@ function Rows({
                     if (!forced) setOpenRow(openRow === index ? null : index);
                   }}
                 >
-                  <Icon
-                    name={open ? 'chevron-down' : 'chevron-right'}
-                    className={open ? undefined : 'rtl:-scale-x-100'}
-                  />
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} />
                   <RowPicture image={head.image} previews={ctx.previews} />
                   <span className="min-w-0 truncate">{head.title || name(index)}</span>
                 </button>

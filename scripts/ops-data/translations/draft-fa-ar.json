@@ -4289,6 +4289,65 @@
         "a50377bbb804",
         "پیوند دعوت شما برای دوستان در {store} و وضعیت دعوت‌هایتان."
       ],
+      ["account.history.loading", "ba3bbbe10d8b", "در حال دریافت…"],
+      ["account.history.retry", "d8b8392e2c54", "تلاش دوباره"],
+      ["account.history.saved", "ae7c604dd346", "امسال {amount} صرفه‌جویی کردید"],
+      ["account.history.savings-title", "0ca0967bae4b", "صرفه‌جویی شما"],
+      [
+        "account.history.savings-failed",
+        "b659d2bddbae",
+        "الان نمی‌توانیم صرفه‌جویی شما را نشان دهیم."
+      ],
+      ["account.history.savings", "2504f7de8c73", "صرفه‌جویی شما در سال {year}"],
+      [
+        "account.history.savings-none",
+        "268a6eeab8d0",
+        "امسال هنوز صرفه‌جویی ندارید. تخفیف سفارش‌هایتان اینجا نشان داده می‌شود."
+      ],
+      [
+        "account.history.savings-note",
+        "e6f974a50ef7",
+        "کالاهای بازپرداخت‌شده حساب نمی‌شوند. اعتباری که از بازپرداخت گرفته‌اید پول خودتان است و صرفه‌جویی نیست."
+      ],
+      ["account.history.discounts", "7def85aad0d2", "تخفیف کالاها"],
+      ["account.history.delivery", "f4f00a8191d7", "تخفیف ارسال"],
+      ["account.history.credit", "60054b278a75", "اعتبار هدیه‌ای که خرج کردید"],
+      ["account.history.latest", "08ee9e0b3d0b", "آخرین رویدادها"],
+      ["account.history.see-all", "d7a8c446069a", "دیدن همه"],
+      ["account.history.see-all-named", "2ea90e00b675", "دیدن همه رویدادها"],
+      ["account.history.activity", "38da1505ca83", "رویدادها"],
+      ["account.history.failed", "e583ea15b6c3", "الان نمی‌توانیم رویدادهایتان را نشان دهیم."],
+      ["account.history.more", "f5c9bd131486", "نمایش بیشتر"],
+      ["account.history.more-failed", "5d713a266221", "بیشتر دریافت نشد. دوباره تلاش کنید."],
+      ["account.history.none", "0a12b92ce789", "هنوز رویدادی نیست"],
+      [
+        "account.history.none-body",
+        "57532638cbc5",
+        "کوپن‌هایی که استفاده می‌کنید و اعتباری که می‌گیرید یا خرج می‌کنید اینجا نشان داده می‌شود."
+      ],
+      ["account.history.order", "2cee5f8a9557", "دیدن سفارش"],
+      ["account.history.order-named", "1912c5f1f118", "دیدن سفارش، {what}، {day}"],
+      ["account.history.from-credit", "65a832d2fd7e", "دیدن رویدادها"],
+      ["account.history.kinds.coupon-used", "281206d288fc", "استفاده از کوپن"],
+      ["account.history.kinds.credit-added", "9da0b721f8c0", "اعتبار فروشگاهی اضافه شد"],
+      ["account.history.kinds.credit-from-cashback", "334a917f7cf5", "بازگشت وجه"],
+      ["account.history.kinds.credit-from-invite", "e3aa4d565adf", "پاداش دعوت"],
+      ["account.history.kinds.credit-from-refund", "90cafb6b3618", "بازپرداخت به اعتبار فروشگاهی"],
+      ["account.history.kinds.credit-used", "2539b3c13a89", "خرج اعتبار فروشگاهی"],
+      ["account.history.kinds.credit-returned", "16714e2a9705", "برگشت اعتبار از سفارش"],
+      ["account.history.kinds.credit-expired", "87eeddfd98bb", "اعتبار فروشگاهی منقضی شد"],
+      [
+        "account.history.kinds.credit-taken-back",
+        "cf83c386dba9",
+        "بازگشت وجه پس از بازپرداخت پس گرفته شد"
+      ],
+      ["account.back.rewards", "59afe47d9d37", "مزایای من"],
+      ["account.titles.rewards-history", "314ed45f0b1e", "صرفه‌جویی و رویدادها"],
+      [
+        "seo.descriptions.account-rewards-history",
+        "ed87db58701c",
+        "صرفه‌جویی امسال شما در {store} و کوپن‌ها و اعتباری که گرفته و خرج کرده‌اید."
+      ],
       ["account.titles.invite", "2614b42d8452", "دعوت از دوستان"],
       ["invite.reward.credit", "0660480c306e", "{amount} اعتبار فروشگاهی"],
       ["invite.reward.coupon", "3348ae2cfe60", "کوپن تخفیف {amount}"],
@@ -4321,8 +4380,8 @@
       ["invite.friend.step-reward", "83e24bb26d9c", "پاداش شما بعد از آن:"],
       [
         "invite.friend.new-only",
-        "b76add4663fe",
-        "این دعوت برای کسانی است که تازه به اینجا آمده‌اند. هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+        "b25141efcbd4",
+        "دعوت برای کسانی است که تازه به اینجا آمده‌اند. پاداش وقتی می‌رسد که دیگر نتوان سفارش شما را پس داد. پیش از آن هر دعوت بررسی می‌شود و این کار ممکن است چند روز بیشتر طول بکشد."
       ],
       [
         "invite.friend.sign-up-line",
@@ -4374,6 +4433,11 @@
         "الان نمی‌توانیم دعوتی را که با آن آمده‌اید نشان دهیم."
       ],
       ["account.invite.retry", "d8b8392e2c54", "تلاش دوباره"],
+      [
+        "account.invite.order-first",
+        "a54d8f061e4e",
+        "برای گرفتن پیوند دعوت خودتان، اولین سفارشتان را ثبت کنید."
+      ],
       ["account.invite.off-title", "e43efdc00065", "دعوت از دوستان فعلاً باز نیست"],
       ["account.invite.off-body", "a03d36acab1a", "فعلاً کاری در این صفحه نیست."],
       ["account.invite.give-get", "7d12a169a701", "{give} هدیه بدهید، {get} بگیرید"],
@@ -4431,8 +4495,8 @@
       ],
       [
         "account.invite.rule-check",
-        "4c1b4592dca3",
-        "هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+        "b7f6c7e149b5",
+        "پاداش وقتی می‌رسد که دیگر نتوان سفارش دوستتان را پس داد. پیش از آن هر دعوت بررسی می‌شود و این کار ممکن است چند روز بیشتر طول بکشد."
       ],
       ["account.invite.enter-title", "b65192c209dc", "دوستی شما را دعوت کرده است؟"],
       ["account.invite.enter", "c26de176ed14", "کد دوست شما"],
@@ -4448,8 +4512,8 @@
       ["account.invite.received.reward", "d6bd369d4b88", "پاداش شما:"],
       [
         "account.invite.received.check",
-        "f0cddc124ff8",
-        "اگر سفارشتان تحویل شده است، لازم نیست کاری کنید. هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+        "7a989d8094c2",
+        "اگر سفارشتان تحویل شده است، کاری لازم نیست. پاداش شما وقتی می‌رسد که دیگر نتوان سفارش را پس داد. پیش از آن هر دعوت بررسی می‌شود و این کار ممکن است چند روز بیشتر طول بکشد."
       ],
       ["account.invite.received.shop", "f393770e76f3", "شروع خرید"],
       ["account.invite.received.rewarded-title", "c112d7ae78c5", "دعوت دوست شما کامل شد"],
@@ -8533,6 +8597,57 @@
         "a50377bbb804",
         "رابط دعوة أصدقائك إلى {store} وحالة دعواتك."
       ],
+      ["account.history.loading", "ba3bbbe10d8b", "جارٍ التحميل…"],
+      ["account.history.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.history.saved", "ae7c604dd346", "وفّرت {amount} هذا العام"],
+      ["account.history.savings-title", "0ca0967bae4b", "ما وفّرته"],
+      ["account.history.savings-failed", "b659d2bddbae", "لا يمكننا عرض ما وفّرته الآن."],
+      ["account.history.savings", "2504f7de8c73", "ما وفّرته في {year}"],
+      [
+        "account.history.savings-none",
+        "268a6eeab8d0",
+        "لا يوجد توفير بعد هذا العام. تظهر هنا الخصومات على طلباتك."
+      ],
+      [
+        "account.history.savings-note",
+        "e6f974a50ef7",
+        "لا تُحتسب السلع المستردة. رصيد المتجر الناتج عن استرداد هو من أموالك، لذلك لا يُعد توفيرًا."
+      ],
+      ["account.history.discounts", "7def85aad0d2", "خصومات على السلع"],
+      ["account.history.delivery", "f4f00a8191d7", "خصومات على التوصيل"],
+      ["account.history.credit", "60054b278a75", "رصيد هدية استخدمته"],
+      ["account.history.latest", "08ee9e0b3d0b", "آخر النشاطات"],
+      ["account.history.see-all", "d7a8c446069a", "عرض الكل"],
+      ["account.history.see-all-named", "2ea90e00b675", "عرض الكل: كل النشاطات"],
+      ["account.history.activity", "38da1505ca83", "النشاطات"],
+      ["account.history.failed", "e583ea15b6c3", "لا يمكننا عرض نشاطاتك الآن."],
+      ["account.history.more", "f5c9bd131486", "عرض المزيد"],
+      ["account.history.more-failed", "5d713a266221", "تعذّر تحميل المزيد. حاول مرة أخرى."],
+      ["account.history.none", "0a12b92ce789", "لا نشاطات بعد"],
+      [
+        "account.history.none-body",
+        "57532638cbc5",
+        "تظهر هنا القسائم التي تستخدمها ورصيد المتجر الذي تحصل عليه أو تنفقه."
+      ],
+      ["account.history.order", "2cee5f8a9557", "عرض الطلب"],
+      ["account.history.order-named", "1912c5f1f118", "عرض الطلب، {what}، {day}"],
+      ["account.history.from-credit", "65a832d2fd7e", "عرض نشاطاتك"],
+      ["account.history.kinds.coupon-used", "281206d288fc", "استخدام قسيمة"],
+      ["account.history.kinds.credit-added", "9da0b721f8c0", "إضافة رصيد متجر"],
+      ["account.history.kinds.credit-from-cashback", "334a917f7cf5", "استرداد نقدي"],
+      ["account.history.kinds.credit-from-invite", "e3aa4d565adf", "مكافأة دعوة"],
+      ["account.history.kinds.credit-from-refund", "90cafb6b3618", "استرداد إلى رصيد المتجر"],
+      ["account.history.kinds.credit-used", "2539b3c13a89", "استخدام رصيد المتجر"],
+      ["account.history.kinds.credit-returned", "16714e2a9705", "رصيد عاد من طلب"],
+      ["account.history.kinds.credit-expired", "87eeddfd98bb", "انتهت صلاحية رصيد متجر"],
+      ["account.history.kinds.credit-taken-back", "cf83c386dba9", "سُحب استرداد نقدي بعد إرجاع"],
+      ["account.back.rewards", "59afe47d9d37", "مكافآتي"],
+      ["account.titles.rewards-history", "314ed45f0b1e", "التوفير والنشاطات"],
+      [
+        "seo.descriptions.account-rewards-history",
+        "ed87db58701c",
+        "ما وفّرته على {store} هذا العام، والقسائم ورصيد المتجر الذي حصلت عليه واستخدمته."
+      ],
       ["account.titles.invite", "2614b42d8452", "دعوة الأصدقاء"],
       ["invite.reward.credit", "0660480c306e", "رصيد في المتجر بقيمة {amount}"],
       ["invite.reward.coupon", "3348ae2cfe60", "قسيمة خصم بقيمة {amount}"],
@@ -8569,8 +8684,8 @@
       ["invite.friend.step-reward", "83e24bb26d9c", "مكافأتك بعد ذلك:"],
       [
         "invite.friend.new-only",
-        "b76add4663fe",
-        "الدعوة لمن هم جدد هنا. نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+        "b25141efcbd4",
+        "الدعوة للأشخاص الجدد هنا. تصل المكافأة عندما لا يعود بالإمكان إرجاع طلبك. نراجع كل دعوة أولًا، وقد يستغرق ذلك بضعة أيام إضافية."
       ],
       [
         "invite.friend.sign-up-line",
@@ -8614,6 +8729,11 @@
         "لا يمكننا الآن عرض الدعوة التي انضممت بها."
       ],
       ["account.invite.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      [
+        "account.invite.order-first",
+        "a54d8f061e4e",
+        "قدّم طلبك الأول لتحصل على رابط الدعوة الخاص بك."
+      ],
       ["account.invite.off-title", "e43efdc00065", "الدعوات غير متاحة الآن"],
       ["account.invite.off-body", "a03d36acab1a", "لا يوجد ما تفعله هنا في الوقت الحالي."],
       ["account.invite.give-get", "7d12a169a701", "أهدِ {give} واحصل على {get}"],
@@ -8663,8 +8783,8 @@
       ],
       [
         "account.invite.rule-check",
-        "4c1b4592dca3",
-        "نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+        "b7f6c7e149b5",
+        "تصل المكافأة عندما لا يعود بالإمكان إرجاع طلب صديقك. نراجع كل دعوة أولًا، وقد يستغرق ذلك بضعة أيام إضافية."
       ],
       ["account.invite.enter-title", "b65192c209dc", "هل دعاك صديق؟"],
       ["account.invite.enter", "c26de176ed14", "رمز صديقك"],
@@ -8680,8 +8800,8 @@
       ["account.invite.received.reward", "d6bd369d4b88", "مكافأتك:"],
       [
         "account.invite.received.check",
-        "f0cddc124ff8",
-        "إذا سُلّم طلبك بالفعل فلا يلزمك فعل شيء. نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+        "7a989d8094c2",
+        "إذا تم تسليم طلبك بالفعل فلا يلزمك شيء. تصل مكافأتك عندما لا يعود بالإمكان إرجاع الطلب. نراجع كل دعوة أولًا، وقد يستغرق ذلك بضعة أيام إضافية."
       ],
       ["account.invite.received.shop", "f393770e76f3", "ابدأ التسوق"],
       ["account.invite.received.rewarded-title", "c112d7ae78c5", "اكتملت دعوة صديقك"],

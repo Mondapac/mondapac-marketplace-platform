@@ -1,3 +1,4 @@
+import { withPanelMessages } from '@mondapac/ui/panel-messages';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -35,4 +36,4 @@ const config: NextConfig = {
   redirects: () => Promise.resolve(settingsRedirects),
 };
 
-export default withNextIntl(config);
+export default withNextIntl(withPanelMessages(config));

@@ -9,7 +9,9 @@ import type { NotificationsPolicy } from './ports/notifications-policy';
 
 // The limits of every marketing mail (marketing plan PR 5.3): quiet hours, an identified sender
 // and two mails a week for one customer. `sendMarketingMail` checks all three for each mail; the
-// jobs also ask `marketingMailHold` before they take a stage, so a held stage is not used up.
+// jobs also ask `marketingMailHold` before they take a stage, so a held stage is not used up. The
+// notifications of campaigns (campaign-push-flow.ts, PR 5.5) share the quiet hours and the two a
+// week: one of either kind counts as one.
 
 export interface MarketingLimitDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -22,6 +24,12 @@ export interface MarketingLimitDependencies {
 
 /** Why the Market sends no marketing mail right now. */
 export type MarketingMailHold = 'quiet-hours' | 'sender-unconfigured';
+
+/** What the two a week of a customer need, whatever carries the message. */
+export type MarketingSlotDependencies = Pick<
+  MarketingLimitDependencies,
+  'unitOfWork' | 'clock' | 'slots'
+>;
 
 const logger = new Logger('MarketingMailLimits');
 /** Tries to win a slot against other writers of the same customer before giving up. */
@@ -51,7 +59,7 @@ export async function marketingMailHold(
  * get the last one: each write names the version it read, and a lost race reads again.
  */
 export async function takeMarketingMailSlot(
-  deps: MarketingLimitDependencies,
+  deps: MarketingSlotDependencies,
   { market }: CallContext,
   accountId: Id<'Account'>,
 ): Promise<Temporal.Instant | null> {
@@ -83,7 +91,7 @@ export async function takeMarketingMailSlot(
  * customer one mail of the week at most, so it is logged and never hides the send's own error.
  */
 export async function giveMarketingMailSlotBack(
-  deps: MarketingLimitDependencies,
+  deps: MarketingSlotDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
   at: Temporal.Instant,

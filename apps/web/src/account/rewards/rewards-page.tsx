@@ -12,6 +12,8 @@ import { useMyInvites, useReceived } from '../invite/invite-api.ts';
 import { InviteCard, InvitesFailed, ReceivedCard } from '../invite/invite-cards.tsx';
 import { useWallet } from '../wallet-api.ts';
 import { Coupons, CouponsFailed } from './coupons.tsx';
+import { useRewardHistory, useSavings } from './history-api.ts';
+import { LatestActivity, SavedPill } from './history-parts.tsx';
 import { nextStepOf } from './next-step.ts';
 import { useMyRewards } from './rewards-api.ts';
 import { InviteStepCard, NextStepCard, WelcomeCard } from './side-card.tsx';
@@ -73,6 +75,9 @@ export function RewardsPage() {
   const { state: clubState, retry: retryClub, retrying } = useClub();
   const friends = useMyInvites();
   const received = useReceived();
+  const savings = useSavings();
+  // More than the newest rows shown, in case one of them is a row of nothing.
+  const history = useRewardHistory(10);
   const now = useNow();
   // Signed in on this page: what the server read before, for nobody, has no time zone of the Market.
   const router = useRouter();
@@ -88,7 +93,8 @@ export function RewardsPage() {
     walletState.kind === 'loading' ||
     clubState.kind === 'loading' ||
     friends.state.kind === 'loading' ||
-    received.state.kind === 'loading';
+    received.state.kind === 'loading' ||
+    savings.state.kind === 'loading';
   const [settled, setSettled] = useState(false);
   const [retried, setRetried] = useState(false);
   useEffect(() => {
@@ -148,7 +154,13 @@ export function RewardsPage() {
   const invited = own?.state === 'waiting' && own.expiresAt !== null ? own : null;
   const isNew = !hasCard && rewards?.coupons.length === 0 && clubState.kind !== 'unknown';
   return (
-    <AccountFrame title={title}>
+    <AccountFrame title={null}>
+      <div className="rw-title">
+        <h1 id="rw-title" tabIndex={-1}>
+          {title}
+        </h1>
+        {isWaiting && !settled ? null : <SavedPill state={savings.state} retry={savings.reload} />}
+      </div>
       {isWaiting && !settled ? (
         <section className="ac-card" aria-busy="true">
           <p className="rw-note" role="status">
@@ -173,7 +185,9 @@ export function RewardsPage() {
             <NextStepCard step={step} />
           ) : firstOrder !== null || isNew ? (
             <WelcomeCard firstOrder={firstOrder} />
-          ) : invites !== null && invites.rewarded < invites.maxRewarded ? (
+          ) : invites !== null &&
+            invites.code !== null &&
+            invites.rewarded < invites.maxRewarded ? (
             <InviteStepCard invites={invites} />
           ) : null}
         </div>
@@ -198,7 +212,10 @@ export function RewardsPage() {
         />
       ) : null}
       {clubState.kind === 'unknown' ? <ClubUnknown retry={retryClub} retrying={retrying} /> : null}
-      {club === null ? null : <LevelBenefits club={club} retry={retryClub} />}
+      <div className="rw-top rw-last">
+        {club === null ? null : <LevelBenefits club={club} retry={retryClub} />}
+        <LatestActivity state={history.state} retry={history.reload} />
+      </div>
     </AccountFrame>
   );
 }

@@ -233,7 +233,8 @@ checked running total so the books stop summing the whole history).
 - Facade `WALLET_FACADE` for system callers only (no ordering wiring yet): `grantCredit`,
   `placeHold`, `captureHold`, `releaseHold`, `balanceOf`.
 - Customer HTTP: `GET /wallet/me` and `GET /wallet/me/history` (own resources; reads are allowed
-  in an acting-as session; nothing here can be spent over HTTP).
+  in an acting-as session; nothing here can be spent over HTTP). The history gives no `orderId` for a promo
+  grant or a clawback: the reward for an invite carries the friend's order. Admins still see it.
 - Spend order: soonest-expiring lot first, promo before refund at an equal expiry; an expired lot
   is never spent. Money is integer minor units. Time comes from the injected Clock; promo expiry
   is calendar months in the Market's time zone.
@@ -661,3 +662,17 @@ the rule deters and does not prevent.
 holds this order) and asks `creditSpendCheck` again. If the answer is no longer "allowed", the order is
 cancelled (`superseded`) and its stock given back before any credit is held or card charged. Two such
 payments can both be given up; the buyer confirms and pays again.
+
+## What a customer is told of their own credit (marketing plan PR 3.9, 25 Dec 2026)
+
+Two reads on the facade, for the buyer's savings and activity (docs/modules/promotions/notes.md, "Savings and
+activity"). Both are `own-resources`, for a customer session only, refused in an acting-as session, and work in
+every state but off.
+
+- `ownCreditMovements`: grants, used credit, returns, expiries and clawbacks, newest first by keyset. A hold and
+  its release are no movement; a capture has the amount of its hold. A row can be zero (credit returned after it
+  had expired). `orderId` is what the journal carries: for an invite reward that is the friend's order, so a
+  caller must not pass it on.
+- `ownPromoCreditSpent`: the promo lots of the holds captured in a window, less what was returned to them since.
+  It goes through the journals of the wallet (`market_id, wallet_account_id, created_at`), because captured holds
+  have no index by wallet.

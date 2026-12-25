@@ -32,6 +32,7 @@ import type { TypeRevisionContent } from '../../domain/type-revision';
 import { ConfigCertificationMailPolicy } from '../../infrastructure/config-certification-mail-policy';
 import type { RegistryDependencies } from '../registry/registry.shared';
 import { IssuerActivate } from './issuer-activate.use-case';
+import { IssuerAddContact } from './issuer-add-contact.use-case';
 import { IssuerApproveReactivation } from './issuer-approve-reactivation.use-case';
 import { IssuerCloseToNew } from './issuer-close-to-new.use-case';
 import { IssuerCreate } from './issuer-create.use-case';
@@ -41,6 +42,7 @@ import { IssuerProposalReject } from './issuer-proposal-reject.use-case';
 import { IssuerProposalWithdraw } from './issuer-proposal-withdraw.use-case';
 import { IssuerRead } from './issuer-read.use-case';
 import { IssuerRequestReactivation } from './issuer-request-reactivation.use-case';
+import { IssuerRetireContact } from './issuer-retire-contact.use-case';
 import { IssuersList } from './issuers-list.use-case';
 import { SendDerecognitionMail } from './send-derecognition-mail.use-case';
 import { TypeApproveReactivation } from './type-approve-reactivation.use-case';
@@ -250,6 +252,8 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
         approveReactivation: new IssuerApproveReactivation(gate, deps),
         reject: new IssuerProposalReject(gate, deps),
         withdraw: new IssuerProposalWithdraw(gate, deps),
+        addContact: new IssuerAddContact(gate, deps),
+        retireContact: new IssuerRetireContact(gate, deps),
       },
     };
   }
@@ -830,6 +834,110 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
       expect(open).not.toHaveBeenCalled();
       expect(r.audit.entries).toHaveLength(audited);
       expect(auditActions(r)).not.toContain('certification.issuer.expert-reference-viewed');
+    });
+
+    it('registers a contact once, takes it out of use and lets it come back as a new one', async () => {
+      const r = rig();
+      const by = r.admin();
+      const issuerId = await activeIssuer(r, by);
+      const added = await unwrap(
+        r.issuers.addContact.execute(by, {
+          issuerId,
+          version: 2,
+          kind: 'email-domain',
+          value: '@Certifier.example',
+        }),
+      );
+      expect(added).toMatchObject({ issuerId, version: 3 });
+      const contactsNow = async () =>
+        (await unwrap(r.issuers.read.execute(by, { issuerId }))).contacts;
+      expect(await contactsNow()).toEqual([
+        {
+          contactId: added.contactId,
+          kind: 'email-domain',
+          value: 'certifier.example',
+          addedAt: T0.toString(),
+        },
+      ]);
+      const again = { issuerId, kind: 'email-domain', value: 'certifier.example' };
+      expect(await refusal(r.issuers.addContact.execute(by, { ...again, version: 3 }))).toEqual({
+        code: 'issuer.contact-exists',
+      });
+      expect(
+        await refusal(
+          r.issuers.addContact.execute(by, {
+            ...again,
+            version: 2,
+            kind: 'phone',
+            value: '1300000000',
+          }),
+        ),
+      ).toEqual({ code: 'conflict.stale' });
+
+      const { contactId } = added;
+      const retire = (version: number, id: string = contactId, who = by) =>
+        r.issuers.retireContact.execute(who, { issuerId, contactId: id, version });
+      expect(await refusal(retire(2))).toEqual({ code: 'conflict.stale' });
+      expect(await refusal(retire(3, r.ids.next()))).toEqual({ code: 'issuer.contact-not-found' });
+      expect(await unwrap(retire(3))).toEqual({ issuerId, contactId, version: 4 });
+      expect(await contactsNow()).toEqual([]);
+      expect(await refusal(retire(4))).toEqual({ code: 'issuer.contact-not-found' });
+      const back = await unwrap(r.issuers.addContact.execute(by, { ...again, version: 4 }));
+      expect(back.contactId).not.toBe(contactId);
+      expect(r.registry.state.contacts.size).toBe(2);
+
+      expect(r.audit.entries.filter((e) => e.action.includes('.contact-'))).toEqual([
+        expect.objectContaining({
+          action: 'certification.issuer.contact-added',
+          after: { contactId, kind: 'email-domain' },
+        }),
+        expect.objectContaining({
+          action: 'certification.issuer.contact-retired',
+          after: { contactId, kind: 'email-domain' },
+        }),
+        expect.objectContaining({ action: 'certification.issuer.contact-added' }),
+      ]);
+      expect(JSON.stringify([r.audit.entries, logs])).not.toContain('certifier.example');
+    });
+
+    it('refuses a bad contact, a 21st one, a derecognised issuer and an acting-as session', async () => {
+      const r = rig();
+      const by = r.admin();
+      const issuerId = await activeIssuer(r, by);
+      const add = (over: object, who = by) =>
+        r.issuers.addContact.execute(who, {
+          issuerId,
+          version: 2,
+          kind: 'phone',
+          value: '1300000000',
+          ...over,
+        });
+      expect(await refusal(add({}, r.admin(true)))).toEqual({ code: 'access.denied' });
+      expect(await refusal(add({ kind: 'fax' }))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'kind', code: 'unknown' }],
+      });
+      expect(await refusal(add({ kind: 'email-domain', value: 'gmail.com' }))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'value', code: 'shared-domain' }],
+      });
+      expect(await refusal(add({ issuerId: r.ids.next() }))).toEqual({ code: 'issuer.not-found' });
+      for (let i = 0; i < 20; i += 1) {
+        await unwrap(add({ version: 2 + i, value: `13000000${String(10 + i)}` }));
+      }
+      expect(await refusal(add({ version: 22 }))).toEqual({ code: 'issuer.contact-limit' });
+
+      const [first] = (await unwrap(r.issuers.read.execute(by, { issuerId }))).contacts;
+      await unwrap(
+        r.issuers.derecognise.execute(by, { issuerId, version: 22, affectedCertificates: 0 }),
+      );
+      const retire = { issuerId, contactId: first!.contactId, version: 23 };
+      expect(await refusal(r.issuers.retireContact.execute(r.admin(true), retire))).toEqual({
+        code: 'access.denied',
+      });
+      // A contact can always be taken out of use, but a derecognised issuer takes no new one.
+      await unwrap(r.issuers.retireContact.execute(by, retire));
+      expect(await refusal(add({ version: 24 }))).toEqual({ code: 'issuer.derecognised' });
     });
 
     it('form 1 closes an issuer to new certificates and publishes the event', async () => {

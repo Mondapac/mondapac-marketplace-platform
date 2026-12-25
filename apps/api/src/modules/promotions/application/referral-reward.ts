@@ -20,8 +20,8 @@ import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { locked } from './shared';
 
-// What a referral pays and whether it can (marketing plan PR 3.3): shared by the delivery handler,
-// which decides a referral on its own, and by the release of a held one.
+// What a referral pays and whether it can (marketing plan PR 3.3): shared by the delivery handler
+// and the job that decide a referral on their own, and by the release of a held one.
 //
 // A referral is paid under the terms it was made under, so a program that was changed or switched
 // off since still pays the friends who joined before; one made under a version in test mode stays a
@@ -270,7 +270,7 @@ export async function reserveRewards(
   orderId: Id<'Order'>,
   pay: ReferralPay,
   now: Temporal.Instant,
-  causedBy: Id<'event'>,
+  causedBy?: Id<'event'>,
 ): Promise<Result<readonly CreditRecord[], null>> {
   const { market } = context;
   const record = pay.mode === 'RECORD';
@@ -327,6 +327,7 @@ export async function reserveRewards(
         issueKey: referralCouponKey(referral.id, key),
         maxUses: 1,
         amountMinor: reward.coupon.amountMinor,
+        capMinor: null,
         endsAt: couponEnd(reward.coupon, promotion, now),
       };
       const given = await grantCouponInUnit(deps, context, settings, terms, null);

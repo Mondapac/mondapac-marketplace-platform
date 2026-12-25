@@ -1,4 +1,4 @@
-import { err, hasClaimWord, ok } from '@mondapac/shared-kernel';
+import { err, hasClaimWord, hasClaimWordIn, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import {
   areaOf,
@@ -123,6 +123,8 @@ export interface SaveJudgement {
 }
 
 export interface SaveInput {
+  /** The language of `text`: the claim check knows its ordinary words (ADR-0068). */
+  readonly language: string;
   readonly key: string;
   readonly kind: KeyKind;
   readonly english: string;
@@ -148,7 +150,7 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   let inText: boolean;
   try {
     inEnglish = hasClaimWord(input.english);
-    inText = hasClaimWord(input.text);
+    inText = hasClaimWordIn(input.language, input.text);
   } catch {
     return err([...problems, { code: 'claim.check-unavailable' }]);
   }

@@ -393,14 +393,28 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** Icons that point along the line of text: they turn round on a right-to-left page. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set([
+  'arrow-left',
+  'chevron-left',
+  'chevron-right',
+  'chevrons-left',
+  'log-out',
+]);
+
 export interface IconProps {
   readonly name: IconName;
   /** Extra classes, for example a colour token (`text-icon`) or a layout rule. */
   readonly className?: string;
+  /**
+   * An arrow or side chevron turns round by itself on a right-to-left page ("back" points right
+   * there). False only for one that names a physical side of the screen.
+   */
+  readonly mirror?: boolean;
 }
 
 /** A decorative icon; the text next to it carries the meaning, so it is hidden from readers. */
-export function Icon({ name, className }: IconProps) {
+export function Icon({ name, className, mirror = true }: IconProps) {
   return (
     <svg
       aria-hidden="true"
@@ -411,7 +425,7 @@ export function Icon({ name, className }: IconProps) {
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`size-(--mp-size-icon) shrink-0 ${className ?? ''}`}
+      className={`size-(--mp-size-icon) shrink-0 ${mirror && DIRECTIONAL.has(name) ? 'rtl:-scale-x-100' : ''} ${className ?? ''}`}
     >
       {ICONS[name]}
     </svg>
