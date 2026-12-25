@@ -194,6 +194,7 @@ describe.each([
       sellingEligibility: request,
       sellingEligibilitySystem: jobs,
       draftingEligibility: undefined as never,
+      requestedBusinessActivities: undefined as never,
       allowedProductTypes: new AllowedProductTypes(gate, { unitOfWork, sellingFacts: store }),
       allowedProductTypesSystem: new AllowedProductTypesSystem(gate, {
         unitOfWork,
@@ -225,6 +226,7 @@ describe.each([
       operatingZonesSystem: undefined as never,
       storeSchedules: undefined as never,
       storeSchedulesSystem: undefined as never,
+      storeBreaks: undefined as never,
       applySignupCultures: undefined as never,
       cultureApprovedMembers: undefined as never,
       sellerApprovedCultures: undefined as never,

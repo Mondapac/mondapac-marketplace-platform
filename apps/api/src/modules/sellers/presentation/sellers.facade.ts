@@ -25,6 +25,7 @@ import type { OperatingZones } from '../application/use-cases/operating-zones.us
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
+import type { StoreBreaks } from '../application/use-cases/store-breaks.use-case';
 import type { StoreSchedulesSystem } from '../application/use-cases/store-schedules-system.use-case';
 import type { StoreSchedules } from '../application/use-cases/store-schedules.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
@@ -61,6 +62,7 @@ import type {
   SellersFacade,
   SignupCulturesAttached,
   SellingEligibilityMap,
+  StoreBreaksMap,
   StoreSchedulesMap,
   SellersUnavailable,
   SellersValidationFailed,
@@ -73,6 +75,7 @@ import type {
 } from '../domain/published-store';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { DraftingEligibilityOwn } from '../application/use-cases/drafting-eligibility.use-case';
+import type { RequestedBusinessActivitiesOwn } from '../application/use-cases/requested-business-activities-own.use-case';
 import type { PublishedStoreRead } from '../application/use-cases/published-store-read.use-case';
 
 /** The use cases behind the facade, a pair per method. */
@@ -84,6 +87,7 @@ export interface SellersFacadeUseCases {
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
   readonly draftingEligibility: DraftingEligibilityOwn;
+  readonly requestedBusinessActivities: RequestedBusinessActivitiesOwn;
   readonly allowedProductTypes: AllowedProductTypes;
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
@@ -122,6 +126,7 @@ export interface SellersFacadeUseCases {
   readonly operatingZonesSystem: OperatingZonesSystem;
   readonly storeSchedules: StoreSchedules;
   readonly storeSchedulesSystem: StoreSchedulesSystem;
+  readonly storeBreaks: StoreBreaks;
   readonly applySignupCultures: ApplySignupCultures;
   readonly cultureApprovedMembers: CultureApprovedMembers;
   readonly sellerApprovedCultures: SellerApprovedCultures;
@@ -187,6 +192,12 @@ export class SellersFacadeImplementation implements SellersFacade {
   async draftingEligibility(context: CallContext): Promise<DraftingEligibility> {
     const answer = await this.useCases.draftingEligibility.execute(context, {});
     return answer.ok ? answer.value : 'closed';
+  }
+
+  requestedBusinessActivities(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], AccessDenied | SellersUnavailable>> {
+    return this.useCases.requestedBusinessActivities.execute(context, {});
   }
 
   allowedProductTypesOf(
@@ -479,6 +490,13 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.storeSchedulesSystem
         : this.useCases.storeSchedules;
     return useCase.execute(context, { sellerIds });
+  }
+
+  storeBreaksOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<StoreBreaksMap, AccessDenied | SellersValidationFailed | SellersUnavailable>> {
+    return this.useCases.storeBreaks.execute(context, { sellerIds });
   }
 
   applySignupCultures(

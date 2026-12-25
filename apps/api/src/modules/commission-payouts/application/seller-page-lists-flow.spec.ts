@@ -333,6 +333,44 @@ describe.each([['AU'], ['ZZ']] as const)('the seller page lists in market %s', (
         expect(lines).toHaveLength(3);
       });
 
+      it('writes the tax on the commission in words with its rate and base, and lists it by side', async () => {
+        const charged = entry({
+          kind: 'commission-tax',
+          value: 150n,
+          rateBps: 1000,
+          baseAmount: 1500n,
+          minutes: 2,
+        });
+        const returned = entry({
+          kind: 'refund-commission-tax',
+          value: 30n,
+          rateBps: 1000,
+          baseAmount: 300n,
+          minutes: 1,
+        });
+        const [, first, second] = await linesOf(must(await exportOf({ columns: 'rate,base' })));
+        const [a, b, c, d] =
+          code === 'AU' ? ['1.50', '15.00', '0.30', '3.00'] : [150, 1500, 30, 300];
+        expect(first).toContain(`,Tax on commission,Debit,${a},${currency},`);
+        expect(first).toMatch(new RegExp(`,1000,${b}$`));
+        expect(second).toContain(`,Tax on commission returned,Credit,${c},${currency},`);
+        expect(second).toMatch(new RegExp(`,1000,${d}$`));
+        for (const [query, row] of [
+          [{ side: 'debit' }, charged],
+          [{ side: 'credit' }, returned],
+          [{ kind: 'commission-tax' }, charged],
+          [{ kind: 'refund-commission-tax' }, returned],
+        ] as const) {
+          const page = must(await list(query));
+          expect(page.entries.map((e) => e.entryId)).toEqual([row.id]);
+          expect(page.totals).toMatchObject({
+            commissionTax: 150n,
+            refundedCommissionTax: 30n,
+            balance: -120n,
+          });
+        }
+      });
+
       it('writes the chosen rows in the order given and refuses a row of another seller or Market', async () => {
         const a = entry({});
         const b = entry({});

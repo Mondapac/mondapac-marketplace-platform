@@ -11,6 +11,7 @@ import {
   type ProductImageRepository,
 } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 import { invalid, sellerOf, type ValidationFailure } from '../own-reads/own-reads.shared';
 
 export interface OwnProductImageDeleteInput {
@@ -21,6 +22,7 @@ export interface OwnProductImageDeleteInput {
 export type OwnProductImageDeleteFailure =
   | { readonly code: 'access.denied' }
   | { readonly code: 'access.unavailable' }
+  | { readonly code: 'seller.not-eligible' }
   | { readonly code: 'image.not-found' }
   | { readonly code: 'image.in-use' }
   | ValidationFailure;
@@ -30,6 +32,8 @@ export interface OwnProductImageDeleteDependencies {
   readonly products: ProductRepository;
   readonly images: ProductImageRepository;
   readonly objectStore: ObjectStore;
+  /** An approved seller, or one that drafts before approval (ADR-0071). */
+  readonly drafting: SellerDraftingReader;
 }
 
 /**
@@ -37,7 +41,8 @@ export interface OwnProductImageDeleteDependencies {
  * A photo that a revision (pending or published) holds stays (`image.in-use`): it leaves the
  * product only by a new revision without it. The files are deleted after the row is gone;
  * a file that cannot be deleted is left behind, unreachable, for a sweep.
- * Rule: key `catalog.own-product.edit`, the seller population.
+ * Rule: key `catalog.own-product.edit`, the seller population and a seller that is approved or drafts
+ * before approval (ADR-0071 decision 2).
  */
 export class OwnProductImageDelete extends UseCase<
   OwnProductImageDeleteInput,
@@ -47,7 +52,7 @@ export class OwnProductImageDelete extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'catalog.own-product-image-delete',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -71,6 +76,9 @@ export class OwnProductImageDelete extends UseCase<
     if (image === null || !image.ok) return invalid('imageId', 'format');
     const { market } = context;
     const { deps } = this;
+    if ((await deps.drafting.draftingEligibility(context)) === 'closed') {
+      return err({ code: 'seller.not-eligible' });
+    }
     const outcome = await deps.unitOfWork.run<
       ProductImage,
       { readonly code: 'image.not-found' | 'image.in-use' }

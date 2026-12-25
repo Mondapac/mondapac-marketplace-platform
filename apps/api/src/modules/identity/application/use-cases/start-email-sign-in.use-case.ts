@@ -9,19 +9,17 @@ import {
   requestEmailSignInCode,
   resendAllowed,
   type EmailCodePolicy,
+  type EmailCodeSource,
 } from '../../domain/email-sign-in-code';
 import { EmailSignInCodeRequested } from '../../domain/events';
-import { reservationVerdict } from '../../domain/throttle';
+import { reserveCodeMail } from '../email-code/code-mail-cap';
 import type { EmailCodes } from '../ports/email-code-secrets';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { ThrottleKeys } from '../ports/session-secrets';
 import type { ThrottleRepository } from '../ports/throttle.repository';
-import { countMailAttempt } from '../sign-up/mail-attempt';
+import { releaseMailAttempt, reserveMailAttempt, type MailAttempt } from '../sign-up/mail-attempt';
 import type { FieldProblem } from './register-customer.use-case';
-
-/** The fixed key of the Market's `email-code.global` counter (one row per Market). */
-export const GLOBAL_EMAIL_CODE_KEY = 'email-code.global';
 
 export interface StartEmailSignInInput {
   readonly email: string;
@@ -29,6 +27,8 @@ export interface StartEmailSignInInput {
   readonly origin: string;
   /** The browser token of this browser's code cookie, when it sent one. */
   readonly browserToken: string | null;
+  /** Where on the site the code was asked for: `popup` is also counted on the popup's share. */
+  readonly source: EmailCodeSource;
 }
 
 /**
@@ -69,13 +69,16 @@ export interface StartEmailSignInDependencies {
  * minted and mailed after the answer, by `identity.email-sign-in-code-mail`; the mail is the
  * same for an address with or without an account.
  *
- * 1. The mail counters, in a short unit of their own (`countMailAttempt`): `mail.account`
+ * 1. The mail counters, in a short unit of their own (`reserveMailAttempt`): `mail.account`
  *    (3 an hour per address) and `mail.origin` (10 an hour per origin, IPv6 as its /64).
  *    Unreachable: `access.unavailable`, for every address alike.
  * 2. One unit: the resend gap (45 seconds since the address's last code), then the Market's
- *    `email-code.global` counter (the hourly cap; reaching it logs an alert). Only when all let
- *    it go is the address's request replaced (the older code stops working) and the event
- *    recorded.
+ *    hourly cap and, for a code asked for in the sign-up popup, the popup's share of it
+ *    (`reserveCodeMail`, which also tells the admins as the cap fills). Only when all let it go
+ *    is the address's request replaced (the older code stops working) and the event recorded.
+ *
+ * A request held by the origin's limit, the gap, the cap or the popup's share gives the address its
+ * count back: only mails that go use up the address's 3 an hour. The origin's count stays.
  *
  * Refused by any counter, nothing changes and the answer is the same. The browser keeps the
  * cookie it holds for this address's current request, so its code still works; any other
@@ -122,9 +125,9 @@ export class StartEmailSignIn extends UseCase<
       });
 
     const now = this.deps.clock.now();
-    let allowed: boolean;
+    let attempt: MailAttempt;
     try {
-      allowed = await countMailAttempt(
+      attempt = await reserveMailAttempt(
         this.deps,
         context,
         'customer',
@@ -151,37 +154,29 @@ export class StartEmailSignIn extends UseCase<
           latest !== null &&
           presentedHash !== null &&
           (await emailSignInCodes.findByBrowserTokenHash(market, presentedHash))?.id === latest.id;
-        if (!allowed) return ok({ kind: 'held', keep });
-        if (!resendAllowed(latest, policy, now)) return ok({ kind: 'held', keep });
-        const [reservation] = await this.deps.throttles.reserve(
-          market,
-          [
-            {
-              kind: 'email-code.global',
-              keyHash: this.deps.keys.origin(market, GLOBAL_EMAIL_CODE_KEY),
-              accountKey: null,
-              rule: { limit: policy.hourlyCap, windowMinutes: 60, blockMinutes: 0 },
-            },
-          ],
-          now,
-        );
-        const verdict = reservationVerdict(
-          [
-            {
-              reservation: reservation!,
-              rule: { limit: policy.hourlyCap, windowMinutes: 60, blockMinutes: 0 },
-            },
-          ],
-          now,
-        );
-        if (!verdict.allowed) {
-          // Kazem's alert: the Market's hourly cap of mailed codes is reached (design v3 8).
-          this.#logger.error({
-            msg: 'identity.email-code.hourly-cap-reached',
-            alarm: 'abuse',
+        if (!resendAllowed(latest, policy, now)) {
+          await releaseMailAttempt(this.deps, context, attempt);
+          return ok({ kind: 'held', keep });
+        }
+        if (!attempt.allowed) return ok({ kind: 'held', keep });
+        const cap = await reserveCodeMail(this.deps, context, policy, input.source, now);
+        if (!cap.allowed) {
+          const line = {
             marketId: market.marketId,
             correlationId: context.correlationId,
-          });
+          };
+          if (cap.refusedBy === 'popup') {
+            // A popular popup does this too, so it is no sign of abuse; the admins get a notice.
+            this.#logger.warn({ msg: 'identity.email-code.popup-share-reached', ...line });
+          } else {
+            // Kazem's alert: the hourly cap of mailed codes is used up.
+            this.#logger.error({
+              msg: 'identity.email-code.hourly-cap-reached',
+              alarm: 'abuse',
+              ...line,
+            });
+          }
+          await releaseMailAttempt(this.deps, context, attempt);
           return ok({ kind: 'held', keep });
         }
         const code = requestEmailSignInCode({

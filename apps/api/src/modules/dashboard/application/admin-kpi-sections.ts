@@ -7,9 +7,9 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../commission-payouts';
-import { MARKETING_CAMPAIGN_VIEW } from '../../marketing';
+import { MARKETING_CAMPAIGN_VIEW, MARKETING_SELLER_REFERRAL_VIEW } from '../../marketing';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
-import { PROMOTIONS_PROMOTION_MANAGE } from '../../promotions';
+import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../../promotions';
 import { REPORTING_DELIVERY_REPORT_VIEW } from '../../reporting';
 import { REVIEWS_SETTINGS_VIEW } from '../../reviews';
 import { SELLERS_SELLER_VIEW } from '../../sellers';
@@ -43,6 +43,17 @@ export const ADMIN_KPI_SECTION_KEYS = {
     COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
     PROMOTIONS_PROMOTION_MANAGE.key,
     MARKETING_CAMPAIGN_VIEW.key,
+  ],
+  // The two halves of the Referrals card, each with the key of the page it opens.
+  'friend-referrals': [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+    PROMOTIONS_REFERRAL_VIEW.key,
+  ],
+  'shop-referrals': [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+    MARKETING_SELLER_REFERRAL_VIEW.key,
   ],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
   // Every part of net revenue: seller ledger, delivery costs and promotion spend together. Read only

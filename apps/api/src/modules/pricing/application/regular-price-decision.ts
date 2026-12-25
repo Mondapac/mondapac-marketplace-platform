@@ -27,6 +27,8 @@ export interface RegularPriceDecisionInput {
   readonly ids: IdGenerator;
   /** R4: the Variant's reference read for a first price; null when the price is not measured. */
   readonly measured: VariantReference | null;
+  /** The seller waits for its approval and prices an own draft product (ADR-0071 decision 2). */
+  readonly beforeApproval?: boolean;
 }
 
 export interface RegularPriceDecision {
@@ -70,6 +72,7 @@ export function decideRegularPrice(
       measured?.kind === 'reference'
         ? { reference: measured.reference, bandPercent: measured.bandPercent }
         : null,
+    beforeApproval: input.beforeApproval ?? false,
   });
   if (!set.ok) return set;
   return ok({ series, outcome: set.value });

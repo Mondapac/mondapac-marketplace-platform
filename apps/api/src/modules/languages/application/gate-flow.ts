@@ -36,6 +36,7 @@ import type {
 } from './ports/market-language.repository';
 import type { TranslatorAccessReader } from './ports/translator-access';
 import type { FixedListsReader } from './ports/fixed-lists';
+import type { TranslationManifestSource } from './ports/translation-manifest-source';
 import type { PublishGate, PublishGateAnswer } from './ports/publish-gate';
 import {
   MAX_SIGN_OFF_FILE_BYTES,
@@ -70,6 +71,7 @@ export interface GateDependencies {
   readonly buyers: BuyerLanguageCounter;
   readonly translators: TranslatorAccessReader;
   readonly defaults: MarketDefaultLanguage;
+  readonly manifest: TranslationManifestSource;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
@@ -205,6 +207,8 @@ async function readGates(
         (key) => key.state === 'active',
       );
       const legalEnglish = legalEnglishOf(legalKeys);
+      const { claimsJudged } = await deps.translations.syncState(market);
+      const release = deps.manifest.current().release;
       for (const row of added) {
         const { language } = row;
         const legal = await deps.signOffs.newestLegal(market, row.id);
@@ -215,6 +219,7 @@ async function readGates(
           expectedLists: deps.fixedLists.expectedLists,
           fixedLists: lists.get(language) ?? null,
           claimWordsCovered: supportedLanguage(language)?.claimWordsCovered ?? false,
+          claimsJudged: claimsJudged !== null && claimsJudged >= release,
           legalEnglish,
           legalTranslation: legalTranslationOf(
             legalKeys,

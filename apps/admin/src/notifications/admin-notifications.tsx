@@ -17,6 +17,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
 import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
@@ -30,6 +31,7 @@ import {
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
   CANCELS_HELD,
+  EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -82,6 +84,7 @@ const LOOK: Readonly<
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
+  [EMAIL_CODE_CAP]: { icon: 'alert-circle', tone: 'attention', category: 'sign-in' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
@@ -164,6 +167,7 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
     return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)
@@ -315,6 +319,11 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case EMAIL_CODE_CAP:
+        return t.rich('kind.email-code-cap', {
+          strong,
+          state: notice.params.share === 'popup' ? 'popup' : (notice.params.level ?? 'other'),
         });
       case CANCELS_HELD:
         return t.rich('kind.cancels-held', {

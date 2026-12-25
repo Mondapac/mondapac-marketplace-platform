@@ -31,6 +31,10 @@ export async function backdateFirstRegularPrices(db) {
               effective_from = r.effective_from - make_interval(days => $1),
               decided_at = r.decided_at - make_interval(days => $1)
         WHERE r.anchor_record_id IS NULL
+          -- A price set before the seller's approval has no anchor either: only the first moves.
+          AND NOT EXISTS (SELECT 1 FROM pricing.regular_price_records e
+                           WHERE e.market_id = r.market_id AND e.series_id = r.series_id
+                             AND e.effective_from < r.effective_from)
           AND r.effective_from IS NOT NULL
           AND r.effective_from > now() - make_interval(days => $2)
           AND EXISTS (SELECT 1 FROM pricing.special_price_records s

@@ -115,6 +115,22 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "5000001" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33, 10],
+            [34, 10],
+            [34, 11],
+            [33, 11],
+            [33, 10]
+          ]
+        ]
+      }
     }
   ]
 }

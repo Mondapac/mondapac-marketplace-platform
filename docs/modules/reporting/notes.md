@@ -755,8 +755,9 @@ still answers.
   (`commission-payouts/contracts/commission-payouts-reporting.facade.ts`), rule `system`, not over
   HTTP, read only: `ledgerReportEntries` (the rows of at most 100 seller orders) and
   `ledgerEntriesRecorded` (rows recorded in a window, keyset by entry id, at most 500). Only the
-  kinds `commission`, `refund-commission`, `cashback-seller` and `refund-cashback-seller`, and only
-  ids and money: entry, seller order, seller, kind, amount, commission base, currency, occurred at.
+  kinds `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
+  `commission-tax` and `refund-commission-tax` (ADR-0073, tax section PR 3.3; no row exists yet), and only
+  ids and money: entry, seller order, seller, kind, amount, base, currency, occurred at.
   No order, line, rate, source (refund, credit), customer or name.
 - Worker: `commission-payouts.ledger-recorded.v1` (subscriber `reporting.ledger-recorded`, inbox)
   hands the posting's seller order to `reporting.record-ledger-facts`, which reads every reportable
@@ -781,7 +782,8 @@ still answers.
   the commission of a seller's net earnings.
 - Seller net earnings (`reporting.view-seller-net-earnings`, key `commission-payouts.earnings.view`,
   the session's seller only, allowed while not approved like its ledger): commission base of the
-  range's goods − base of its seller-borne refunds − net commission − net seller cashback. A refund
+  range's goods − base of its seller-borne refunds − net commission − net seller cashback − net tax on
+  the commission. A refund
   the platform bears takes nothing from the seller, so it is not in it; delivery fees are not
   goods and are left out. The base uses the ledger's provisional GST until the tax module gives each
   line's tax, so it can differ slightly from GMV without GST of the sales rollups.
@@ -804,6 +806,9 @@ still answers.
   answer only the flag. The readiness checks the `commission` rows only: `refund-commission` and
   the cashback kinds are trusted to travel with them (same ledger table, same event, same
   backfill), so a lost refund or cashback row is not detected by it (the reconcile, FE-170, would).
+- Tax on the commission (ADR-0073 decision 7): never Mondapac's income. Net revenue reads `commission` and
+  `refund-commission` by name (`facade-order-net-revenue-sources.ts`, `prisma-order-net-revenue-store.ts`),
+  and the readiness counts `commission` rows only, so neither moves when a tax row arrives.
 - Indexes and growth (Mojtaba, PR 4 review): the backfill pages commission-payouts' ledger by
   `(market_id, id)`; that ledger has no such index today, so its next migration (in its own module)
   should add `(market_id, id)` before the history grows. `reporting.ledger_entries` needs no
@@ -1349,3 +1354,31 @@ invite brought.
   the period to an hour after it.
 - **Size.** Over 20,000 stored sources, later orders of invited buyers among them, the answer is `too-many-orders`; at that number the section
   takes about half a second (measured beside as many other orders), of the 1.5 seconds it has.
+
+### Referrals (marketing plan PR 3.10)
+
+The Referrals card has two halves and so two sections, each with the key of the page it opens. A viewer
+without that key gets `null` from the server for that half; one that fails leaves the other alone.
+
+**`reporting.view-marketplace-friend-referrals`** (both keys of `discount-cost` and
+`promotions.referral.view`) and **`reporting.view-marketplace-shop-referrals`** (both and
+`marketing.seller-referral.view`), a platform admin acting as themselves. The owners count
+(`promotions.referralFigures`, `marketing.shopReferralFigures`); no buyer or shop is named.
+
+- **Friends.** Invites: friends who joined in the period. First orders: how many **of those friends** have
+  a delivered first order large enough for the reward by now; one held or refused after that is among them.
+  The share is of one group and grows later. The day a first order qualified is not stored. The New buyers card counts first orders **paid** in the period: another number.
+  Referrals of a trial never count.
+- **Friends' rewards.** Store credits given in the period (waiting or granted, both sides) and invite
+  coupons used in its paid orders, those after refunds from `discount_uses` (`couponUseTotals`, shared
+  with the apologies). The coupons are part of the row Coupons of the marketing cost; the credits are in
+  no row of it yet (FE-20261225-marketing-cost-coupon-sources), and the card's hint says both.
+- **Shops.** Joined and goal reached, each by its own day; a rejected one does not count as reached, a held
+  one does. The goal shown is of the terms in force. Rewards are the row `seller-referral` of the
+  marketing cost, by the same read, so the two cannot differ.
+- **Hold-back.** Money of 1 to 4 rewards is null (for shops also of 1 to 4 paid orders, as the cost card does),
+  the share under five invites too. Counts stay counts. As under Shop referrals above, a viewer of the cost card can work a
+  single held row out from its total, and five orders can be of one shop; the same key opens the seller ledger.
+- **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
+  held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
+- **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.

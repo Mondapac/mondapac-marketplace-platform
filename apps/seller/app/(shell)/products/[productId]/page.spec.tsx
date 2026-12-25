@@ -19,12 +19,18 @@ vi.mock('../../../../src/catalog/edit-form.tsx', () => ({
   EditForm: ({
     product,
     photos,
+    beforeApproval,
+    priceHref,
   }: {
     product: { productId: string };
     photos: readonly unknown[] | null;
+    beforeApproval: boolean;
+    priceHref: string | null;
   }) => (
     <div>
       edit-form {product.productId} photos={photos === null ? 'unread' : String(photos.length)}
+      {beforeApproval ? <p>before approval</p> : null}
+      <p>price at {priceHref ?? 'nowhere'}</p>
     </div>
   ),
 }));
@@ -42,6 +48,8 @@ const loadCatalogPage = vi.fn();
 vi.mock('../../../../src/server/catalog-page.ts', () => ({
   isUuid: (value: string) => value.startsWith('0190'),
   loadCatalogPage: (...args: unknown[]): unknown => loadCatalogPage(...args),
+  beforeApprovalOf: (_session: unknown, options: { beforeApproval?: unknown }) =>
+    options.beforeApproval ?? null,
 }));
 
 import ProductPage from './page.tsx';
@@ -50,15 +58,21 @@ const ID = '0190a000-0000-7000-8000-0000000000a1';
 const params = Promise.resolve({ productId: ID });
 const product = { productId: ID, variantModel: 'single', version: 1 };
 
-function serve(permissionKeys: string[], failing: string | null = null) {
+function serve(
+  permissionKeys: string[],
+  failing: string | null = null,
+  beforeApproval: unknown = null,
+) {
   loadCatalogPage.mockImplementation((path: string) => {
     if (failing !== null && path.endsWith(failing))
       return Promise.resolve({ kind: 'unavailable', session: { permissionKeys } });
     const body = path.endsWith('/options')
-      ? { locales: { supported: ['en-AU'], default: 'en-AU' } }
+      ? { locales: { supported: ['en-AU'], default: 'en-AU' }, beforeApproval }
       : path.endsWith('/images')
         ? { images: [] }
-        : product;
+        : path.startsWith('catalog/seller/offers?')
+          ? { items: [{ offerId: 'o-1' }] }
+          : product;
     return Promise.resolve({ kind: 'ok', session: { permissionKeys, csrfToken: 'csrf' }, body });
   });
 }
@@ -96,6 +110,25 @@ describe('the product page (server)', () => {
     render((await ProductPage({ params })) as ReactNode);
     expect(screen.getByText('state unavailable')).toBeTruthy();
     expect(screen.queryByText(/edit-form/)).toBeNull();
+  });
+
+  it('opens for a seller waiting for approval, without its history and photo quota', async () => {
+    const before = { products: 1, maxProducts: 20 };
+    const keys = ['catalog.own-product.view', 'catalog.own-product.edit'];
+    serve([...keys, 'pricing.price.view'], null, before);
+    render(await ProductPage({ params }));
+    expect(screen.getByText('before approval')).toBeTruthy();
+    expect(screen.queryByText(`history ${ID}`)).toBeNull();
+    expect(screen.getByText('price at /offers/o-1/prices')).toBeTruthy();
+    const calls = loadCatalogPage.mock.calls as unknown[][];
+    expect(calls.some(([path]) => String(path).includes('quota'))).toBe(false);
+    for (const call of calls) expect(call[2]).toEqual({ whileWaiting: true });
+
+    // A member who may not see prices has no way to them.
+    cleanup();
+    serve(keys, null, before);
+    render(await ProductPage({ params }));
+    expect(screen.getByText('price at nowhere')).toBeTruthy();
   });
 
   it('shows not found for a malformed id', async () => {

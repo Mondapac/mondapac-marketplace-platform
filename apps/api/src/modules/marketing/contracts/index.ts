@@ -52,6 +52,7 @@ export {
   type OrderSourcesForReportFailure,
   type OrderSourcesWindow,
   type PeriodSourcedOrder,
+  type ShopReferralFigures,
 } from './marketing-report.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';
 export {

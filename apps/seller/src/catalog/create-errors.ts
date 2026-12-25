@@ -3,6 +3,8 @@ import type { ApiFailure } from '../api/client.ts';
 export interface CreateProblem {
   /** A full message key for the form-level banner. */
   readonly form: string;
+  /** The numbers the message names. */
+  readonly values?: Readonly<Record<string, number>>;
   /** Field name (`typeCode`, `sellerSku`, `conditionCode`, `description.<locale>`) to a message key. */
   readonly fields: Readonly<Record<string, string>>;
 }
@@ -28,6 +30,13 @@ export function createProblemOf(failure: ApiFailure): CreateProblem {
         : 'catalog.create.validation.invalid';
     }
     return { form: 'catalog.create.validation.summary', fields };
+  }
+  if (failure.code === 'product.before-approval-limit') {
+    return {
+      form: 'catalog.create.error.before-approval-limit',
+      values: { max: failure.details?.max ?? 0 },
+      fields: {},
+    };
   }
   const known = BY_CODE[failure.code];
   if (known !== undefined) {

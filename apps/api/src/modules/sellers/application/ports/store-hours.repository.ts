@@ -15,6 +15,9 @@ export interface StoredStoreHours extends StoreHours {
   readonly closedDays: StoredClosedDays | null;
 }
 
+/** The open status rows of a store alone. */
+export type StoredOpenStatus = Pick<StoredStoreHours, 'shortStatus' | 'closedDays'>;
+
 /** Who sets or ends something, and when. */
 export interface StoreHoursStamp {
   readonly by: Id<'Account'>;
@@ -63,6 +66,16 @@ export interface StoreHoursRepository {
     sellerIds: readonly Id<'Seller'>[],
     from: Temporal.PlainDate,
   ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours | 'unreadable'>>;
+
+  /**
+   * The open status rows of up to 100 sellers, without their hours. A seller without one, or of
+   * another Market, is absent. The caller bounds the list. One that has passed by itself is here
+   * until the next is set.
+   */
+  openStatuses(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, StoredOpenStatus>>;
 
   /**
    * The pauses of one store that ran after `from`, newest first: at most `limit`. Ended ones stay as

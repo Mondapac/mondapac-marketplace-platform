@@ -82,6 +82,13 @@ export interface SellerReferralRepository {
   ): Promise<Readonly<Record<ReferralStatus, number>>>;
   /** The ones held for an admin, waiting since the goal was reached. */
   held(market: MarketContext, staleBefore: Temporal.Instant): Promise<WorkQueueCount>;
+  /** Those that joined, and those that reached the goal and were not rejected, in the window. */
+  countIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  ): Promise<{ readonly joined: number; readonly reached: number }>;
+  /** How many are held for an admin. */
+  countHeld(market: MarketContext): Promise<number>;
   /** The ones the check still has work with, by id: undecided, or a reward to give or take back. */
   open(
     market: MarketContext,

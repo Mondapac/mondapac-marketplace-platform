@@ -14,6 +14,10 @@ next-env.d.ts
 apps/web/public/vendor/
 config/service-area-boundaries/
 config/postal-areas/*/
+config/council-areas/*/
+config/market-map/
+test/fixtures/market-map/
+apps/admin/public/market-map/
 Dockerfile
 **/Dockerfile
 .dockerignore

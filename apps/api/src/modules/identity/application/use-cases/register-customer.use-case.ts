@@ -9,14 +9,14 @@ import { Account } from '../../domain/account';
 import { parseEmailAddress, type EmailAddress } from '../../domain/email-address';
 import { OneTimeLink } from '../../domain/one-time-link';
 import { checkNewPassword, type PasswordRejected } from '../../domain/password-policy';
-import { reservationVerdict } from '../../domain/throttle';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { PasswordHasher, PasswordHasherBusy } from '../ports/password-hasher';
 import type { ThrottleKeys } from '../ports/session-secrets';
-import type { ThrottleCounter, ThrottleRepository } from '../ports/throttle.repository';
+import type { ThrottleRepository } from '../ports/throttle.repository';
+import { countMailAttempt } from '../sign-up/mail-attempt';
 
 /** The request's body. */
 export interface RegisterCustomerRequest {
@@ -141,30 +141,18 @@ export class RegisterCustomer extends UseCase<
 
     const now = this.deps.clock.now();
     const noticeHours = policy.existingAccountNoticeHours(market);
-    const mail = policy.mailThrottles(market);
-    const accountKey = this.deps.keys.account(market, 'customer', email.value.normalized);
-    const mailCounters: readonly ThrottleCounter[] = [
-      { kind: 'mail.account', keyHash: accountKey, accountKey, rule: mail.account },
-      {
-        kind: 'mail.origin',
-        keyHash: this.deps.keys.origin(market, input.origin),
-        accountKey: null,
-        rule: mail.origin,
-      },
-    ];
     let stored: Result<void, 'email-taken' | 'invalid'>;
     try {
       // L4: every branch counts the mail, in a short READ COMMITTED unit of its own, so a burst
       // of sign-ups from one origin waits on the counter row instead of failing serialisation.
-      const counted = await this.deps.unitOfWork.run(market, async () => {
-        const reservations = await this.deps.throttles.reserve(market, mailCounters, now);
-        const reserved = reservations.map((reservation, index) => ({
-          reservation,
-          rule: mailCounters[index]!.rule,
-        }));
-        return ok(reservationVerdict(reserved, now).allowed);
-      });
-      const mailAllowed = counted.ok && counted.value;
+      const mailAllowed = await countMailAttempt(
+        this.deps,
+        context,
+        'customer',
+        email.value.normalized,
+        input.origin,
+        now,
+      );
       if (!mailAllowed) {
         this.#logger.log({
           msg: 'identity.register-customer.mail-throttled',

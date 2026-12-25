@@ -1,5 +1,6 @@
 import { ChartEmpty, DashboardCard, StatDelta, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { COUPONS_HREF } from '../coupons/types.ts';
 import { guardDelta, kpiMoney } from '../dashboard/kpi-format.ts';
 import {
@@ -20,7 +21,7 @@ type Available = Extract<CouponsKpis, { status: 'available' }>;
 /** 1 to 4: too few to show. None at all is a plain fact. */
 const tooFew = (count: number): boolean => count > 0 && count < MIN_ORDERS;
 
-const SMALL_TITLE = 'm-0 text-xs font-semibold text-fg-secondary';
+export const SMALL_TITLE = 'm-0 text-xs font-semibold text-fg-secondary';
 
 function UsedOrEnded({ k }: { readonly k: Available }) {
   const t = useTranslations('analytics.marketing');
@@ -44,32 +45,35 @@ function UsedOrEnded({ k }: { readonly k: Available }) {
   );
 }
 
-function AmountRow({
+/** A row of a card's list: what it is on the left, its figure on the right. */
+export function FigureRow({
   label,
   about,
-  amount,
+  children,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly about: string;
-  /** Null: held back, said in words. */
-  readonly amount: KpiMoney | null;
+  readonly children: ReactNode;
 }) {
-  const t = useTranslations('analytics.marketing');
-  const locale = useLocale();
   return (
     <li className="flex items-start justify-between gap-4 border-t border-line-row py-2 text-sm first:border-t-0 first:pt-0 last:pb-0">
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-fg">{label}</span>
         <span className={MUTED}>{about}</span>
       </span>
-      {amount === null ? (
-        <span className="shrink-0 font-medium text-fg-secondary">{t('not-enough')}</span>
-      ) : (
-        <span className="shrink-0 font-semibold tabular-nums text-fg">
-          {kpiMoney(amount, locale)}
-        </span>
-      )}
+      {children}
     </li>
+  );
+}
+
+/** An amount of a {@link FigureRow}; null is held back, and said in words. */
+export function RowAmount({ amount }: { readonly amount: KpiMoney | null }) {
+  const t = useTranslations('analytics.marketing');
+  const locale = useLocale();
+  return amount === null ? (
+    <span className="shrink-0 font-medium text-fg-secondary">{t('not-enough')}</span>
+  ) : (
+    <span className="shrink-0 font-semibold tabular-nums text-fg">{kpiMoney(amount, locale)}</span>
   );
 }
 
@@ -79,13 +83,13 @@ function Amounts({ k }: { readonly k: Available }) {
   return (
     <div className="flex flex-col gap-2">
       <ul className="m-0 flex list-none flex-col p-0">
-        <AmountRow label={t('amount.label')} about={t('amount.part')} amount={k.amount} />
+        <FigureRow label={t('amount.label')} about={t('amount.part')}>
+          <RowAmount amount={k.amount} />
+        </FigureRow>
         {k.apology === null || k.apology.uses === 0 ? null : (
-          <AmountRow
-            label={t('apology.label')}
-            about={t('apology.of', { count: k.apology.uses })}
-            amount={k.apology.amount}
-          />
+          <FigureRow label={t('apology.label')} about={t('apology.of', { count: k.apology.uses })}>
+            <RowAmount amount={k.apology.amount} />
+          </FigureRow>
         )}
       </ul>
       {k.refundsCounted ? null : <p className={`m-0 ${MUTED}`}>{t('refunds-not-counted')}</p>}

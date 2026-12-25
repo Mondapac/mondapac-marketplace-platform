@@ -499,6 +499,18 @@ when partner codes or invites sold something. Email and push get their rows with
 Deploy: the migration of part 1 and the API first, then the panel; on a rollback the panel first, for
 the same reason as Coupons.
 
+### Referrals (marketing plan PR 3.10)
+
+The sections `friendReferrals` and `shopReferrals` (`?sections=friend-referrals,shop-referrals`): the keys
+of `discountCost` and `promotions.referral.view` or `marketing.seller-referral.view`, null without one of
+them. What they count is in reporting's notes. States: `available` and `off`.
+
+The panel: one card, the last row of the page, with a column for each half from 1024 px. A half that is off
+or has no key is absent and the other takes the width; without both there is no card. A failed half has its
+own "Try again". There is no sum of the two rewards: a held-back half could be worked out from it.
+
+Deploy: the API first, then the panel; on a rollback the panel first, for the same reason as Coupons.
+
 ### Delivery costs (delivery cost report, PR 1.4)
 
 `GET dashboard/admin/kpis` gains the section `deliveryCosts` (key `reporting.delivery-report.view`,
@@ -905,3 +917,15 @@ Panel only (`apps/seller/src/dashboard/get-ready/`): no API change, no migration
   (FE-20261225-get-ready-choice-on-account). Hidden, the card is one line with its progress and Show. An approved
   seller has no page to change the address, so the card links to support.
 - **Markets without approval.** FE-20261225-home-health-before-seller-file, before the first one opens.
+
+## Seller map: Market settings and map files (seller map PR 1, 2026-12-25)
+
+Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; they follow in PRs 2 to 6.
+
+- **Settings.** `sellerMap` of the Market file (`platform/market-config/seller-map-config.ts`): level words, region
+  names, Coverage distances, and Mapbox off unless the Market says so.
+- **Where a postcode lies.** `loadMarketMapFile` (`platform/market-config/market-map-file.ts`) reads
+  `config/market-map/<MARKET>.json`: region, point and council per postcode. No entry = "not on the map".
+- **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
+  Load a neighbour's file when its `box` meets the view.
+- **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.

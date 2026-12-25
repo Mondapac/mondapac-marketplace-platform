@@ -27,6 +27,7 @@ import { defaultCondition } from './blank-product.ts';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
 import { FoodFactsCard } from './food-facts-card.tsx';
+import { DeleteDraftProduct } from './delete-draft-product.tsx';
 import { DescriptionOfferNote, withDescriptionOffer } from './description-offer.tsx';
 import { ClassificationSection } from './classification-section.tsx';
 import { PhotosSection } from './photos-section.tsx';
@@ -162,6 +163,8 @@ export function EditForm({
   add,
   photoQuota = null,
   upgradeUrl = null,
+  beforeApproval = false,
+  priceHref = null,
 }: {
   readonly product: ProductView;
   /** The product's photo library, or `null` when it could not be read. */
@@ -179,6 +182,13 @@ export function EditForm({
    * the first Save draft, which creates the product with these options and then saves the page.
    */
   readonly add?: { readonly options: ProductOptions };
+  /**
+   * The seller waits for its approval (ADR-0071 decision 2): the product is prepared and kept as a
+   * draft. What needs an approved seller (review, proposals, the writer, Add sizes) is not shown.
+   */
+  readonly beforeApproval?: boolean;
+  /** The page of the draft's price, for a seller waiting for approval; null otherwise. */
+  readonly priceHref?: string | null;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -253,7 +263,7 @@ export function EditForm({
   const busy = useRef(false);
   const savedName = textsOf(content, defaultLocale).name;
   const draftName = adding ? texts.name.trim() : savedName;
-  const canSuggest = !adding && SUGGESTING_STATUSES.has(product.status);
+  const canSuggest = !adding && !beforeApproval && SUGGESTING_STATUSES.has(product.status);
   const shownTitle = savedName === '' ? t('catalog.edit.page.untitled') : savedName;
   const published = product.published !== null;
   // Leaving with edits that are not saved asks first (the same dialog the settings pages use).
@@ -615,7 +625,9 @@ export function EditForm({
           </p>
         )}
       </div>
-      {offerProblem === null ? null : <Banner tone="critical">{t(offerProblem.form)}</Banner>}
+      {offerProblem === null ? null : (
+        <Banner tone="critical">{t(offerProblem.form, offerProblem.values)}</Banner>
+      )}
       {notices.length > 0 ? (
         <Banner tone="info">
           <p>{t('catalog.edit.grid.notice.duplicate', { count: notices.length })}</p>
@@ -674,6 +686,8 @@ export function EditForm({
                   ? null
                   : { checked: replacePending, onChange: setReplacePending }
               }
+              beforeApproval={beforeApproval}
+              priceHref={priceHref}
             />
           </div>
           <div
@@ -703,17 +717,19 @@ export function EditForm({
                       optionalLabel={t('catalog.create.optional')}
                       rows={5}
                       headAction={
-                        <DescriptionWriter
-                          call={callApi}
-                          base="catalog/own/description-writer"
-                          csrfToken={csrfToken}
-                          productId={adding ? null : product.productId}
-                          title={texts.name}
-                          category={writerCategory(form.categories, categoryIds, defaultLocale)}
-                          details={writerDetails(detailFields, inputs, defaultLocale)}
-                          current={texts.description}
-                          onText={(next) => change('description', next)}
-                        />
+                        beforeApproval ? undefined : (
+                          <DescriptionWriter
+                            call={callApi}
+                            base="catalog/own/description-writer"
+                            csrfToken={csrfToken}
+                            productId={adding ? null : product.productId}
+                            title={texts.name}
+                            category={writerCategory(form.categories, categoryIds, defaultLocale)}
+                            details={writerDetails(detailFields, inputs, defaultLocale)}
+                            current={texts.description}
+                            onText={(next) => change('description', next)}
+                          />
+                        )
                       }
                       value={texts[key]}
                       error={refusedMessage(refusedAt(key))}
@@ -769,6 +785,7 @@ export function EditForm({
                   known={knownTags}
                   defaultLocale={defaultLocale}
                   productId={product.productId}
+                  suggest={!beforeApproval}
                   issues={tagIssues}
                   max={maxTags}
                   onMax={setMaxTags}
@@ -885,6 +902,7 @@ export function EditForm({
                   refused={refused}
                   productId={product.productId}
                   csrfToken={csrfToken}
+                  proposals={!beforeApproval}
                   suggestions={product.suggestions ?? []}
                   matched={product.valueSuggestions ?? []}
                   ownBrand={product.ownBrand ?? null}
@@ -944,7 +962,7 @@ export function EditForm({
                       edited();
                     }}
                   />
-                ) : canAddSizes(product, form.fields) ? (
+                ) : !beforeApproval && canAddSizes(product, form.fields) ? (
                   <Card title={t('catalog.edit.variants')}>
                     <p className="text-sm text-fg-muted">{t('catalog.addSizes.card-help')}</p>
                     {dirty ? (
@@ -1007,11 +1025,23 @@ export function EditForm({
               </>
             )}
           </div>
-          <div className={`lg:col-start-2 ${adding ? 'lg:row-start-3' : 'lg:row-start-2'}`}>
+          <div
+            className={`flex flex-col gap-4 lg:col-start-2 ${adding ? 'lg:row-start-3' : 'lg:row-start-2'}`}
+          >
             <OrganisationCard
               marketName={marketName}
               typeCode={adding ? typeCode : product.typeCode}
             />
+            {!adding && product.status === 'draft' && product.pending === null ? (
+              <DeleteDraftProduct
+                productId={product.productId}
+                name={savedName === '' ? product.productCode : savedName}
+                csrfToken={csrfToken}
+                disabled={pending}
+                // The page is left on purpose: the unsaved guard must not ask.
+                onDeleted={() => flushSync(() => setDirty(false))}
+              />
+            ) : null}
           </div>
         </div>
       </fieldset>

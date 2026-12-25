@@ -112,6 +112,19 @@ export interface StudioJobRequest {
   readonly reprocessRequestedBy?: Id<'Account'>;
 }
 
+/** What a seller's submit needs to queue the photos that were never checked (ADR-0071). */
+export interface UncheckedPhotoQueue extends Pick<
+  PhotoStudioRepository,
+  'currentSettings' | 'enqueue'
+> {
+  /** Of these photos of the product, the clean ones with a private master and no studio job of any kind. */
+  photosWithoutJob(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageIds: readonly string[],
+  ): Promise<readonly Id<'ProductImage'>[]>;
+}
+
 /** The photo studio's own rows: settings, masters and the job queue (photo studio phase 1a). */
 export interface PhotoStudioRepository {
   /** The highest settings version of the Market; null when none was ever saved (studio off). */

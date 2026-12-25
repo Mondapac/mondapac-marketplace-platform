@@ -23,6 +23,8 @@ import type { ViewMarketplacePaidOrders } from '../application/use-cases/view-ma
 import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { ViewMarketplaceCampaignLinkSales } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import type { ViewMarketplaceFriendReferrals } from '../application/use-cases/view-marketplace-friend-referrals.use-case';
+import type { ViewMarketplaceShopReferrals } from '../application/use-cases/view-marketplace-shop-referrals.use-case';
 import type { ViewMarketplaceCoupons } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { ViewMarketplaceNewBuyers } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/view-marketplace-running-discounts.use-case';
@@ -53,6 +55,8 @@ export interface MarketingSections {
   readonly runningDiscounts: ViewMarketplaceRunningDiscounts;
   readonly coupons: ViewMarketplaceCoupons;
   readonly campaignLinkSales: ViewMarketplaceCampaignLinkSales;
+  readonly friendReferrals: ViewMarketplaceFriendReferrals;
+  readonly shopReferrals: ViewMarketplaceShopReferrals;
 }
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -137,6 +141,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceCampaignLinkSales(context: CallContext, input: KpiPeriodInput) {
     return this.marketing.campaignLinkSales.execute(context, input);
+  }
+
+  marketplaceFriendReferrals(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.friendReferrals.execute(context, input);
+  }
+
+  marketplaceShopReferrals(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.shopReferrals.execute(context, input);
   }
 
   marketplaceDeliveryCosts(context: CallContext, input: KpiPeriodInput) {

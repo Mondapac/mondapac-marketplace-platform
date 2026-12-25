@@ -76,6 +76,7 @@ describe.each(TEST_MARKETS)(
             throw new Error('not used');
           },
           maxVariantsPerProduct: () => 3,
+          maxProductsBeforeApproval: () => 0,
           maxVariantAttributes: () => 2,
           units: () => [],
           maxCategoryDepth: () => 4,
@@ -455,6 +456,7 @@ describe.each(TEST_MARKETS)(
               throw new Error('not used');
             },
             maxVariantsPerProduct: () => 3,
+            maxProductsBeforeApproval: () => 0,
             maxVariantAttributes: () => 2,
             units: () => [],
             maxCategoryDepth: () => 4,
@@ -511,6 +513,8 @@ describe.each(TEST_MARKETS)(
         });
         const slowProducts = {
           ...products,
+          lockSellerProducts: () => Promise.resolve(),
+          countOfSeller: () => Promise.resolve(0),
           nextProductCode: products.nextProductCode.bind(products),
           lockAtVersion: products.lockAtVersion.bind(products),
           findManyByIds: products.findManyByIds.bind(products),
@@ -537,6 +541,7 @@ describe.each(TEST_MARKETS)(
               throw new Error('not used');
             },
             maxVariantsPerProduct: () => 3,
+            maxProductsBeforeApproval: () => 0,
             maxVariantAttributes: () => 2,
             units: () => [],
             maxCategoryDepth: () => 4,

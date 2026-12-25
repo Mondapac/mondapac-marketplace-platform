@@ -28,12 +28,12 @@ describe.each(PRICING_FIXTURES)('PriceSeries in market $code', (fixture) => {
 
   function setup(): {
     series: PriceSeries;
-    set: (minor: bigint) => ReturnType<PriceSeries['setRegularPrice']>;
+    set: (minor: bigint, beforeApproval?: boolean) => ReturnType<PriceSeries['setRegularPrice']>;
   } {
     const series = newSeries(fixture, clock, ids);
     return {
       series,
-      set: (minor) =>
+      set: (minor, beforeApproval) =>
         series.setRegularPrice({
           recordId: ids.next<'RegularPriceRecord'>(),
           amount: amountOf(fixture, minor),
@@ -41,6 +41,7 @@ describe.each(PRICING_FIXTURES)('PriceSeries in market $code', (fixture) => {
           taxInclusive: fixture.taxInclusive,
           now: clock.now(),
           policy,
+          ...(beforeApproval === undefined ? {} : { beforeApproval }),
         }),
     };
   }
@@ -104,6 +105,76 @@ describe.each(PRICING_FIXTURES)('PriceSeries in market $code', (fixture) => {
     expect(third.effectiveFrom?.epochMilliseconds).toBe(
       (second.effectiveFrom?.epochMilliseconds ?? 0) + 1,
     );
+  });
+
+  // ADR-0071 decision 2: prices of a draft nobody can buy.
+  describe('before the approval of the seller', () => {
+    const DAY = 86_400_000;
+    /** Three tried prices a second apart; the last is `base`. */
+    const drafted = () => {
+      const t = setup();
+      for (const minor of [policy.maxUnitPrice.amount, 1n, fixture.base]) {
+        expect(outcomeOf(t.set(minor, true)).kind).toBe('accepted');
+        advance(1000);
+      }
+      return t;
+    };
+
+    it('holds nothing, stores no anchor and keeps the periods apart', () => {
+      const { series } = drafted();
+      expect(series.state.regular.map((r) => [r.status, r.anchor, r.heldDirection])).toEqual(
+        Array(3).fill(['ACCEPTED', null, null]),
+      );
+      expect(series.state.regular.filter((r) => r.effectiveTo === null)).toHaveLength(1);
+      // A stored series of this shape loads again.
+      expect(PriceSeriesAggregate.restore(series.state).state).toEqual(series.state);
+    });
+
+    it('holds nothing against a reference either', () => {
+      const { series } = setup();
+      const result = series.setRegularPrice({
+        recordId: ids.next<'RegularPriceRecord'>(),
+        amount: amountOf(fixture, policy.maxUnitPrice.amount),
+        submittedBy: account,
+        taxInclusive: fixture.taxInclusive,
+        now: clock.now(),
+        policy,
+        reference: { reference: { doubledMinor: 2n, businesses: 3 }, bandPercent: 50 },
+        beforeApproval: true,
+      });
+      expect(outcomeOf(result)).toMatchObject({ kind: 'accepted', record: { reference: null } });
+    });
+
+    it.each([
+      ['inside the window', 0],
+      ['older than the window', 400 * DAY],
+    ])('measures the prices after it from the last one, %s', (_name, wait) => {
+      const { series, set } = drafted();
+      advance(wait);
+      const last = series.state.regular.at(-1)!;
+      expect(jumpAnchor(series.state.regular, clock.now(), policy)?.id).toBe(last.id);
+      expect(outcomeOf(set(fixture.base + 1n))).toMatchObject({
+        kind: 'accepted',
+        record: { anchor: { recordId: last.id } },
+      });
+      expect(outcomeOf(set(heldUp(fixture.base) + 2n)).kind).toBe('held');
+    });
+
+    it('lets a later admin approval become the anchor, as in any series', () => {
+      const { series, set } = drafted();
+      const jump = heldUp(fixture.base);
+      const held = outcomeOf(set(jump));
+      if (held.kind !== 'held') throw new Error('not held');
+      advance(1000);
+      const approved = series.approveHold({
+        recordId: held.record.id,
+        decidedBy: ids.next<'Account'>(),
+        now: clock.now(),
+        policy,
+      });
+      expect(approved.ok).toBe(true);
+      expect(jumpAnchor(series.state.regular, clock.now(), policy)?.id).toBe(held.record.id);
+    });
   });
 
   it('holds a jump beyond the threshold and leaves the previous price in force', () => {

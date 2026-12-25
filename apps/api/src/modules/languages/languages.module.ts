@@ -205,6 +205,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['fixedLists', FIXED_LISTS_READER],
   ['buyers', BUYER_LANGUAGE_COUNTER],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],

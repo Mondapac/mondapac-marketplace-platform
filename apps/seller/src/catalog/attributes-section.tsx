@@ -47,6 +47,7 @@ export function AttributesSection({
   onChange,
   productId,
   csrfToken,
+  proposals = true,
   suggestions,
   onSuggested,
   matched = [],
@@ -62,6 +63,8 @@ export function AttributesSection({
   readonly onChange: (code: string, value: AttributeInput | undefined) => void;
   readonly productId: string;
   readonly csrfToken: string;
+  /** False for a seller waiting for approval: it can't ask for a new value or an own brand yet. */
+  readonly proposals?: boolean;
   readonly suggestions: readonly ValueSuggestion[];
   readonly onSuggested: () => void;
   /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
@@ -160,12 +163,14 @@ export function AttributesSection({
           }
           onChange={(text) => onChange(field.code, text)}
         />
-        <OwnBrandProposal
-          productId={productId}
-          csrfToken={csrfToken}
-          ownBrand={ownBrand}
-          brandText={value}
-        />
+        {proposals ? (
+          <OwnBrandProposal
+            productId={productId}
+            csrfToken={csrfToken}
+            ownBrand={ownBrand}
+            brandText={value}
+          />
+        ) : null}
       </div>
     );
   }
@@ -216,15 +221,16 @@ export function AttributesSection({
     );
   }
 
-  const suggest = (code: string) => (
-    <SuggestValue
-      productId={productId}
-      attributeCode={code}
-      suggestions={suggestions}
-      csrfToken={csrfToken}
-      onSuggested={onSuggested}
-    />
-  );
+  const suggest = (code: string) =>
+    proposals ? (
+      <SuggestValue
+        productId={productId}
+        attributeCode={code}
+        suggestions={suggestions}
+        csrfToken={csrfToken}
+        onSuggested={onSuggested}
+      />
+    ) : null;
 
   function one(field: FormField) {
     const label = pickLabel(field.names, defaultLocale, field.code);

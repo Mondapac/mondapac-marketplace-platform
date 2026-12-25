@@ -10,12 +10,13 @@ import {
   type PeriodFieldRefusal,
 } from './period';
 
-// The ledger facts of reporting (dashboards v2, phase 1, PR 4): the commission and seller-cashback
-// rows of commission-payouts' seller ledger, as read through its reporting facade, their daily
+// The ledger facts of reporting (dashboards v2, phase 1, PR 4): the commission, seller-cashback and
+// commission tax rows of commission-payouts' seller ledger, as read through its reporting facade, their daily
 // rollup, and what the dashboards build from them: Mondapac's net revenue, a seller's net earnings
 // and the "matching ledger" readiness that gates both (FE-066). Money is minor units with its
 // currency, never with GST: the commission is worked out on goods without GST by the ledger, and
-// the cashback is wallet credit, which carries none.
+// the cashback is wallet credit, which carries none. The tax on the commission is a kind of its
+// own: it lowers what the seller earns and is never part of Mondapac's net revenue (ADR-0073).
 
 /** The ledger kinds reporting records (commission-payouts' `LEDGER_REPORT_KINDS`). */
 export const LEDGER_FACT_KINDS = [
@@ -23,19 +24,26 @@ export const LEDGER_FACT_KINDS = [
   'refund-commission',
   'cashback-seller',
   'refund-cashback-seller',
+  'commission-tax',
+  'refund-commission-tax',
 ] as const;
 export type LedgerFactKind = (typeof LEDGER_FACT_KINDS)[number];
 
 export const isLedgerFactKind = (value: unknown): value is LedgerFactKind =>
   typeof value === 'string' && (LEDGER_FACT_KINDS as readonly string[]).includes(value);
 
-/** The kinds that carry a commission base (goods without GST). */
-const BASED: ReadonlySet<LedgerFactKind> = new Set(['commission', 'refund-commission']);
+/** The kinds that carry a base: goods without GST, or for the tax kinds the commission taxed. */
+const BASED: ReadonlySet<LedgerFactKind> = new Set([
+  'commission',
+  'refund-commission',
+  'commission-tax',
+  'refund-commission-tax',
+]);
 
 /**
  * One ledger row as reporting stores it. Immutable, like the row it copies: `amount` is never
  * negative and the kind gives the direction, as in the ledger. `baseAmount` is set for the two
- * commission kinds only. `marketDay` is the day of `occurredAt` in the Market's zone.
+ * commission kinds and the two commission tax kinds only. `marketDay` is the day of `occurredAt` in the Market's zone.
  */
 export interface LedgerFact {
   readonly entryId: Id<'LedgerEntry'>;
@@ -51,7 +59,7 @@ export interface LedgerFact {
 
 /**
  * Refuses a malformed fact (a programming error upstream): a negative amount, a base on a cashback
- * row or none on a commission row, a commission above its base. Throws a `RangeError`, which the
+ * row or none on a commission or commission tax row, an amount above its base. Throws a `RangeError`, which the
  * backfill counts as a refused fact.
  */
 export function checkLedgerFact(fact: LedgerFact): void {
@@ -88,7 +96,7 @@ export interface LedgerDayTotals {
   /** Distinct seller orders with a row of this kind on the day. */
   readonly sellerOrders: number;
   readonly amount: bigint;
-  /** The sum of the commission bases; 0 for the cashback kinds. */
+  /** The sum of the bases; 0 for the cashback kinds. */
   readonly baseAmount: bigint;
 }
 
@@ -137,6 +145,8 @@ export const EMPTY_LEDGER_SUMS: LedgerKindSums = {
   'refund-commission': { amount: 0n, baseAmount: 0n },
   'cashback-seller': { amount: 0n, baseAmount: 0n },
   'refund-cashback-seller': { amount: 0n, baseAmount: 0n },
+  'commission-tax': { amount: 0n, baseAmount: 0n },
+  'refund-commission-tax': { amount: 0n, baseAmount: 0n },
 };
 
 /**
@@ -150,6 +160,8 @@ export const EMPTY_LEDGER_SUMS: LedgerKindSums = {
  *   platform bears takes nothing from the seller, so it is not here.
  * - `commission` is net of what refunds gave back; `sellerCashback` is net of what refunds
  *   returned. Card fees are the platform's (they never reach the seller ledger).
+ * - `commissionTax` is the tax on the commission, net of what refunds gave back: the seller pays it
+ *   on top of the commission, so it comes off the earnings. It is never Mondapac's income.
  * - The seller's delivery fees are not part of it (the definition counts goods).
  */
 export interface SellerNetEarnings {
@@ -158,6 +170,7 @@ export interface SellerNetEarnings {
   readonly refundedSalesWithoutTax: bigint;
   readonly commission: bigint;
   readonly sellerCashback: bigint;
+  readonly commissionTax: bigint;
   readonly netEarnings: bigint;
 }
 
@@ -166,13 +179,16 @@ export function sellerNetEarningsOf(sums: LedgerKindSums, currency: string): Sel
   const refundedSalesWithoutTax = sums['refund-commission'].baseAmount;
   const commission = sums.commission.amount - sums['refund-commission'].amount;
   const sellerCashback = sums['cashback-seller'].amount - sums['refund-cashback-seller'].amount;
+  const commissionTax = sums['commission-tax'].amount - sums['refund-commission-tax'].amount;
   return {
     currency,
     salesWithoutTax,
     refundedSalesWithoutTax,
     commission,
     sellerCashback,
-    netEarnings: salesWithoutTax - refundedSalesWithoutTax - commission - sellerCashback,
+    commissionTax,
+    netEarnings:
+      salesWithoutTax - refundedSalesWithoutTax - commission - sellerCashback - commissionTax,
   };
 }
 

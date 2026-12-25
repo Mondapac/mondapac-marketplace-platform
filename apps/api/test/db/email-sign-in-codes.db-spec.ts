@@ -52,6 +52,7 @@ describe('email sign-in codes (database integration)', () => {
         signUpWindowMinutes: emailCode.signUpWindowMinutes,
         failedThrottle: emailCode.failedThrottle,
         hourlyCap: emailCode.hourlyCap,
+        popupSharePercent: emailCode.popupSharePercent,
       };
     };
     const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {

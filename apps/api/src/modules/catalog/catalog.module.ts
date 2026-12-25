@@ -279,10 +279,12 @@ import { SEARCH_FILTER_READER } from './application/ports/search-filter.reader';
 import { SearchFiltersQuery } from './application/use-cases/search-filters.use-case';
 import { CATALOG_FILTERS_FACADE } from './contracts/catalog-filters.facade';
 import { CatalogFiltersFacadeImplementation } from './presentation/catalog-filters.facade';
+import { ACTIVE_OFFER_COUNTS_READER } from './application/ports/active-offer-counts.reader';
 import { OFFER_TAX_CATEGORIES_READER } from './application/ports/offer-tax-categories.reader';
 import { OFFER_SHIPPING_SAFETY_READER } from './application/ports/offer-shipping-safety.reader';
 import { OFFER_PRIMARY_CATEGORIES_READER } from './application/ports/offer-primary-categories.reader';
 import { PENDING_PRODUCT_REVISIONS_READER } from './application/ports/pending-product-revisions.reader';
+import { ActiveOfferCountsQuery } from './application/use-cases/active-offer-counts.use-case';
 import { OfferTaxCategoriesQuery } from './application/use-cases/offer-tax-categories.use-case';
 import { OfferShippingSafetyQuery } from './application/use-cases/offer-shipping-safety.use-case';
 import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-primary-categories.use-case';
@@ -359,6 +361,8 @@ import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
 import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
 import { CATALOG_FACADE } from './contracts/catalog.facade';
 import { CATALOG_ACTIVITIES_FACADE } from './contracts/catalog-activities.facade';
+import { CATALOG_SELLER_OFFERS_FACADE } from './contracts/catalog-seller-offers.facade';
+import { CatalogSellerOffersFacadeImplementation } from './presentation/catalog-seller-offers.facade';
 import { CATALOG_CULTURES_FACADE } from './contracts/catalog-cultures.facade';
 import { CATALOG_FIXED_LISTS } from './contracts/catalog-fixed-lists';
 import { CatalogCulturesFacadeImplementation } from './presentation/catalog-cultures.facade';
@@ -559,6 +563,8 @@ import { reevaluateTagsJob } from './presentation/jobs/reevaluate-tags.job';
 import { OwnProductController } from './presentation/own-product.controller';
 import { OwnTopicController } from './presentation/own-topic.controller';
 import { OwnTopicList } from './application/use-cases/own-topic-list.use-case';
+import { SELLER_DRAFTING_READER } from './application/ports/seller-drafting.reader';
+import { OwnProductDelete } from './application/use-cases/own-product-delete.use-case';
 import { OwnProductCreate } from './application/use-cases/own-product-create.use-case';
 import { OwnBusinessActivities } from './application/use-cases/own-business-activities.use-case';
 import { OwnCategoryPicker } from './application/use-cases/own-category-picker.use-case';
@@ -1018,6 +1024,7 @@ const PORT = {
   namesReader: OFFER_NAMES_READER,
   labelsReader: SELL_UNIT_LABELS_READER,
   productSellUnitFacts: PRODUCT_SELL_UNIT_FACTS_READER,
+  activeOfferCounts: ACTIVE_OFFER_COUNTS_READER,
   taxCategoriesReader: OFFER_TAX_CATEGORIES_READER,
   shippingSafetyReader: OFFER_SHIPPING_SAFETY_READER,
   primaryCategoriesReader: OFFER_PRIMARY_CATEGORIES_READER,
@@ -1037,6 +1044,7 @@ const PORT = {
   evaluator: CLAIM_EVALUATOR,
   categoryPaths: CATEGORY_PATHS_READER,
   eligibility: SELLER_ELIGIBILITY_READER,
+  drafting: SELLER_DRAFTING_READER,
   eligibilityStatus: SELLER_ELIGIBILITY_STATUS_READER,
   allowedTypes: ALLOWED_PRODUCT_TYPES_READER,
   sellerNames: SELLER_NAMES_READER,
@@ -1736,6 +1744,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brandAssigner: true,
       sellerCategories: true,
       aiSuggestions: true,
+      photoStudio: true,
     }),
     useCaseProvider(OwnDescriptionWriterStatus, {
       unitOfWork: true,
@@ -1919,6 +1928,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         labels: BusinessActivityLabelsQuery,
         checklists: BusinessActivityReviewChecklistsQuery,
       ) => new CatalogActivitiesFacadeImplementation(active, labels, checklists),
+    },
+    // Seller map PR 3: active Offers per seller, for the admin reports.
+    useCaseProvider(ActiveOfferCountsQuery, { unitOfWork: true, activeOfferCounts: true }),
+    {
+      provide: CATALOG_SELLER_OFFERS_FACADE,
+      inject: [ActiveOfferCountsQuery],
+      useFactory: (counts: ActiveOfferCountsQuery) =>
+        new CatalogSellerOffersFacadeImplementation(counts),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {
@@ -3855,6 +3872,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         check: true,
         attributes: true,
         eligibility: true,
+        drafting: true,
         allowedTypes: true,
         save: true,
         policy: true,
@@ -3923,6 +3941,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         studioPriority: true,
         objectStore: true,
         eligibility: true,
+        drafting: true,
         save: true,
         clock: true,
         ids: true,
@@ -4199,6 +4218,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       check: true,
       attributes: true,
       eligibility: true,
+      drafting: true,
       allowedTypes: true,
       save: true,
       policy: true,
@@ -4208,7 +4228,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
-    useCaseProvider(OwnProductSaveDraft, { saveDraft: true, eligibility: true }),
+    useCaseProvider(OwnProductSaveDraft, { saveDraft: true, eligibility: true, drafting: true }),
+    useCaseProvider(OwnProductDelete, {
+      unitOfWork: true,
+      products: true,
+      offers: true,
+      offerFinder: true,
+      workingCopies: true,
+      sellUnits: true,
+      images: true,
+      objectStore: true,
+      drafting: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(OwnProductSetOwnBrand, {
       unitOfWork: true,
       products: true,
@@ -4234,6 +4267,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       allowedTypes: true,
       unitOfWork: true,
       ownReader: true,
+      products: true,
+      drafting: true,
     }),
     useCaseProvider(OwnProductImageUpload, {
       unitOfWork: true,
@@ -4244,6 +4279,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       studioPriority: true,
       objectStore: true,
       eligibility: true,
+      drafting: true,
       save: true,
       clock: true,
       ids: true,
@@ -4260,6 +4296,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       images: true,
       objectStore: true,
+      drafting: true,
     }),
     useCaseProvider(OwnProductImageStudioChoice, {
       unitOfWork: true,
@@ -4454,6 +4491,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       adminCategoryReader: true,
       policy: true,
       sellerCategories: true,
+      drafting: true,
     }),
     useCaseProvider(OwnPlatformProductSearch, {
       unitOfWork: true,
@@ -5020,6 +5058,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CATALOG_SELLER_ASSISTANT_FACADE,
     CATALOG_FILTERS_FACADE,
     CATALOG_ACTIVITIES_FACADE,
+    CATALOG_SELLER_OFFERS_FACADE,
     CATALOG_CULTURES_FACADE,
     CATALOG_FIXED_LISTS,
     BRAND_CONTENT_USES,

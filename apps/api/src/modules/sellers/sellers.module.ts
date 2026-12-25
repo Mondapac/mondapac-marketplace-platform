@@ -206,6 +206,7 @@ import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limit
 import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
+import { StoreBreaks } from './application/use-cases/store-breaks.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
@@ -337,6 +338,7 @@ import { AllowedProductTypesSystem } from './application/use-cases/allowed-produ
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
 import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
+import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
@@ -980,6 +982,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
+    useCaseProvider(StoreBreaks, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
     useCaseProvider(PhoneNotificationsOnSystem, ORDER_ALERTS_READ_PORTS),
@@ -1445,6 +1448,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SellingEligibility, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(SellingEligibilitySystem, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(DraftingEligibilityOwn, DRAFTING_PORTS),
+    useCaseProvider(RequestedBusinessActivitiesOwn, { unitOfWork: true, activityRequests: true }),
     useCaseProvider(AllowedProductTypes, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(AllowedProductTypesSystem, { unitOfWork: true, sellingFacts: true }),
     // The blog switch of a seller (blog package 1): the read pair and the admin's set.
@@ -1761,6 +1765,7 @@ const REVIEW_DECISION_PORTS = {
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
+        RequestedBusinessActivitiesOwn,
         AllowedProductTypes,
         AllowedProductTypesSystem,
         SellerBusinessActivities,
@@ -1799,6 +1804,7 @@ const REVIEW_DECISION_PORTS = {
         OperatingZonesSystem,
         StoreSchedules,
         StoreSchedulesSystem,
+        StoreBreaks,
         ApplySignupCultures,
         CultureApprovedMembers,
         SellerApprovedCultures,
@@ -1812,6 +1818,7 @@ const REVIEW_DECISION_PORTS = {
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
+        requestedBusinessActivities: RequestedBusinessActivitiesOwn,
         allowedProductTypes: AllowedProductTypes,
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
@@ -1850,6 +1857,7 @@ const REVIEW_DECISION_PORTS = {
         operatingZonesSystem: OperatingZonesSystem,
         storeSchedules: StoreSchedules,
         storeSchedulesSystem: StoreSchedulesSystem,
+        storeBreaks: StoreBreaks,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
         sellerApprovedCultures: SellerApprovedCultures,
@@ -1863,6 +1871,7 @@ const REVIEW_DECISION_PORTS = {
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,
+          requestedBusinessActivities,
           allowedProductTypes,
           allowedProductTypesSystem,
           sellerBusinessActivities,
@@ -1901,6 +1910,7 @@ const REVIEW_DECISION_PORTS = {
           operatingZonesSystem,
           storeSchedules,
           storeSchedulesSystem,
+          storeBreaks,
           applySignupCultures,
           cultureApprovedMembers,
           sellerApprovedCultures,

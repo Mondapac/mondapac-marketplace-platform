@@ -306,6 +306,8 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   until then a link opens the form without the code, so the switch stays off.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
+- **Figures** (PR 3.10): `marketing.view-shop-referral-figures` counts for Analytics > Marketing who joined
+  and who reached the goal in a window, and what is held now, also while the switch is off.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
   (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
