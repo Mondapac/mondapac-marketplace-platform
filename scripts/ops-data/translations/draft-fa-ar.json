@@ -4283,6 +4283,173 @@
       ["account.rewards.see-past", "b66044f84d47", "استفاده‌شده و تمام‌شده ({count})"],
       ["account.rewards.benefits", "f6275e0d32ce", "مزایای سطح {plan}"],
       ["account.rewards.club-details", "026ec30046b0", "جزئیات باشگاه"],
+      [
+        "seo.descriptions.account-invite",
+        "a50377bbb804",
+        "لینک دعوت شما برای دوستان در {store} و وضعیت دعوت‌هایتان."
+      ],
+      ["account.titles.invite", "2614b42d8452", "دعوت از دوستان"],
+      ["invite.reward.credit", "0660480c306e", "{amount} اعتبار فروشگاهی"],
+      ["invite.reward.coupon", "3348ae2cfe60", "کوپن {amount} تخفیف"],
+      ["invite.reward.both", "077f9720cfcd", "{credit} اعتبار فروشگاهی و کوپن {coupon} تخفیف"],
+      ["invite.reward.coupon-min", "9fb639b090c5", "کوپن برای سفارش {amount} یا بیشتر است."],
+      [
+        "invite.reward.coupon-days",
+        "c9f2fe498d6f",
+        "{days, plural, one {کوپن # روز اعتبار دارد.} other {کوپن # روز اعتبار دارد.}}"
+      ],
+      [
+        "invite.reward.order-from",
+        "063ba9424139",
+        "اولین سفارش را با {amount} یا بیشتر کالا از یک فروشگاه ثبت کنید."
+      ],
+      ["invite.reward.order-any", "d6551ceba96e", "اولین سفارش را ثبت کنید."],
+      ["invite.friend.title", "a8a0afaf6558", "یک دوست شما را به {store} دعوت کرده است"],
+      ["invite.friend.lead", "08e67646018e", "بعد از اولین سفارش، {amount} بگیرید."],
+      ["invite.friend.how", "9c870aa6e5e9", "روش کار"],
+      [
+        "invite.friend.step-account",
+        "d3d518a8ea0c",
+        "حساب بسازید و گزینهٔ استفاده از دعوت را بزنید."
+      ],
+      [
+        "invite.friend.within",
+        "cf263602861e",
+        "{days, plural, one {سفارش باید تا # روز بعد از استفاده از دعوت تحویل شود.} other {سفارش باید تا # روز بعد از استفاده از دعوت تحویل شود.}}"
+      ],
+      ["invite.friend.step-reward", "83e24bb26d9c", "پاداش شما بعد از آن:"],
+      [
+        "invite.friend.new-only",
+        "b76add4663fe",
+        "این دعوت برای کسانی است که تازه به اینجا آمده‌اند. هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+      ],
+      [
+        "invite.friend.sign-up-line",
+        "200088188c23",
+        "شما دعوت یک دوست را دارید. وقتی حسابتان آماده شد می‌توانید از آن استفاده کنید."
+      ],
+      ["invite.friend.panel", "a71fd73a57ac", "دعوت دوست شما"],
+      [
+        "invite.friend.prompt",
+        "1c9431ae4405",
+        "یک دوست شما را دعوت کرده است. از دعوت استفاده کنید تا بعد از اولین سفارش پاداش بگیرید."
+      ],
+      ["invite.friend.checking", "b37fd65e3535", "در حال بررسی دعوت…"],
+      ["invite.friend.use", "69534daafe7c", "استفاده از دعوت"],
+      ["invite.friend.using", "7ce83d453683", "یک لحظه…"],
+      ["invite.friend.see", "ec0251aa0462", "دیدن دعوت"],
+      ["invite.friend.joined", "bf9fd6aa1097", "دعوت به حساب شما اضافه شده است."],
+      [
+        "invite.friend.not-eligible",
+        "3619879d72f2",
+        "این حساب نمی‌تواند از دعوت استفاده کند. دعوت برای مشتریان تازه است، برای هر نفر یک بار."
+      ],
+      ["invite.friend.not-found", "742c55b5b3e1", "این لینک دعوت دیگر معتبر نیست."],
+      [
+        "invite.friend.throttled",
+        "8c6dd9f3369a",
+        "تعداد تلاش‌ها زیاد بود. کمی صبر کنید و دوباره امتحان کنید."
+      ],
+      [
+        "invite.friend.failed",
+        "1b6363b263a5",
+        "الان نتوانستیم از دعوت استفاده کنیم. دوباره امتحان کنید."
+      ],
+      ["account.invite.loading", "652a65f1d0cc", "در حال دریافت دعوت‌ها…"],
+      ["account.invite.failed", "c1e0615843a0", "الان نمی‌توانیم دعوت‌هایتان را نشان دهیم."],
+      ["account.invite.retry", "d8b8392e2c54", "تلاش دوباره"],
+      ["account.invite.off-title", "e43efdc00065", "دعوت از دوستان فعلاً باز نیست"],
+      ["account.invite.off-body", "a03d36acab1a", "فعلاً کاری در این صفحه نیست."],
+      ["account.invite.give-get", "7d12a169a701", "{give} هدیه بدهید، {get} بگیرید"],
+      [
+        "account.invite.lead",
+        "b7c53967246b",
+        "لینکتان را برای یک دوست بفرستید. وقتی اولین سفارش دوستتان تحویل شد، هر دو پاداش می‌گیرید."
+      ],
+      [
+        "account.invite.full",
+        "347cdb1fd952",
+        "{count, plural, one {شما برای # دوست پاداش گرفته‌اید که بیشترین تعداد برای هر نفر است. ممنونیم!} other {شما برای # دوست پاداش گرفته‌اید که بیشترین تعداد برای هر نفر است. ممنونیم!}}"
+      ],
+      ["account.invite.link", "1ed61b786730", "لینک دعوت شما"],
+      ["account.invite.copy-link", "dbf362d4f210", "کپی لینک"],
+      ["account.invite.code", "77ed10a2d34b", "کد شما"],
+      ["account.invite.copy-code", "49a0053f3b0d", "کپی کد"],
+      ["account.invite.said.link", "71af38a2d56b", "لینک کپی شد."],
+      ["account.invite.said.code", "dca935799d4f", "کد کپی شد."],
+      [
+        "account.invite.said.failed",
+        "9441c15724d7",
+        "کپی نشد. لینک را انتخاب کنید و خودتان کپی کنید."
+      ],
+      [
+        "account.invite.message",
+        "eb3d37e4b3a4",
+        "در {store} به من بپیوندید و بعد از اولین سفارش {amount} بگیرید."
+      ],
+      ["account.invite.subject", "1d0c0df58634", "دعوت به {store}"],
+      ["account.invite.qr", "1a9f6af041e6", "کد QR لینک دعوت شما"],
+      ["account.invite.yours", "7006e7bfc8a7", "دعوت‌های شما"],
+      ["account.invite.count.waiting", "56e4a79fe370", "پیوسته‌اند، پاداش در راه است"],
+      ["account.invite.count.rewarded", "2620b6a37f1a", "پاداش داده شد"],
+      ["account.invite.count.earned", "1e5c08f2a2c1", "پاداش شما"],
+      ["account.invite.count.left", "1d7e22d758e0", "پاداش‌های باقی‌مانده"],
+      ["account.invite.how", "9c870aa6e5e9", "روش کار"],
+      ["account.invite.friend-gets", "9acda9a05343", "دوست شما می‌گیرد"],
+      ["account.invite.you-get", "e43e588294b8", "شما برای هر دوست می‌گیرید"],
+      [
+        "account.invite.rule-new",
+        "5710ce9134f6",
+        "دوست شما تازه به اینجا آمده است، حساب می‌سازد و از دعوت شما استفاده می‌کند."
+      ],
+      [
+        "account.invite.rule-from",
+        "0e3a7940f8d1",
+        "دوستتان اولین سفارش را با {amount} یا بیشتر کالا از یک فروشگاه ثبت می‌کند."
+      ],
+      ["account.invite.rule-any", "3ecadc750add", "دوستتان اولین سفارش را ثبت می‌کند."],
+      [
+        "account.invite.rule-max",
+        "4ed50311e30d",
+        "{count, plural, one {شما می‌توانید برای # دوست پاداش بگیرید.} other {شما می‌توانید حداکثر برای # دوست پاداش بگیرید.}}"
+      ],
+      [
+        "account.invite.rule-check",
+        "4c1b4592dca3",
+        "هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+      ],
+      ["account.invite.enter-title", "b65192c209dc", "دوستی شما را دعوت کرده است؟"],
+      ["account.invite.enter", "c26de176ed14", "کد دوست شما"],
+      ["account.invite.refused.empty", "53709607e7a6", "اول کد را وارد کنید."],
+      [
+        "account.invite.refused.not-found",
+        "995c2dd9a1dd",
+        "این کد را نمی‌شناسیم. آن را بررسی کنید و دوباره امتحان کنید."
+      ],
+      ["account.invite.refused.signed-out", "2fd5ecbfeec7", "برای استفاده از کد دوباره وارد شوید."],
+      ["account.invite.received.waiting-title", "3ae16e2bb8e5", "شما با دعوت یک دوست آمده‌اید"],
+      ["account.invite.received.by", "ddef26a23f61", "سفارش باید تا {day} تحویل شود."],
+      ["account.invite.received.reward", "d6bd369d4b88", "پاداش شما:"],
+      [
+        "account.invite.received.check",
+        "f0cddc124ff8",
+        "اگر سفارشتان تحویل شده است، لازم نیست کاری کنید. هر دعوت پیش از پاداش بررسی می‌شود و این کار ممکن است چند روز طول بکشد."
+      ],
+      ["account.invite.received.shop", "f393770e76f3", "شروع خرید"],
+      ["account.invite.received.rewarded-title", "c112d7ae78c5", "دعوت دوست شما کامل شد"],
+      ["account.invite.received.reward-given", "0b5eefc1a928", "پاداشی که گرفتید:"],
+      ["account.invite.received.ended-title", "efeb75e26d93", "دعوت دوست شما تمام شده است"],
+      ["account.invite.received.ended-body", "f68b2211921d", "این دعوت دیگر پاداشی ندارد."],
+      ["account.invite.card-title", "2614b42d8452", "دعوت از دوستان"],
+      ["account.invite.card-link", "7006e7bfc8a7", "دعوت‌های شما"],
+      [
+        "account.invite.card-body",
+        "476c98065611",
+        "دوست شما بعد از اولین سفارش {give} می‌گیرد و شما {get}."
+      ],
+      ["account.invite.step-title", "b28584c506e5", "یک دوست را دعوت کنید و {get} بگیرید"],
+      ["account.invite.step-body", "fcdb6e9848c2", "دوست شما بعد از اولین سفارش {give} می‌گیرد."],
+      ["account.invite.step-button", "26a82145214a", "فرستادن دعوت"],
       ["cart.summary-credit", "53c7548e8a05", "اعتبار فروشگاهی"],
       ["cart.summary-card", "d2eacf7b3ec2", "با کارت"],
       [
@@ -8340,6 +8507,165 @@
       ["account.rewards.see-past", "b66044f84d47", "المستخدمة والمنتهية ({count})"],
       ["account.rewards.benefits", "f6275e0d32ce", "مزايا مستوى {plan}"],
       ["account.rewards.club-details", "026ec30046b0", "تفاصيل النادي"],
+      [
+        "seo.descriptions.account-invite",
+        "a50377bbb804",
+        "رابط دعوة أصدقائك إلى {store} وحالة دعواتك."
+      ],
+      ["account.titles.invite", "2614b42d8452", "دعوة الأصدقاء"],
+      ["invite.reward.credit", "0660480c306e", "رصيد في المتجر بقيمة {amount}"],
+      ["invite.reward.coupon", "3348ae2cfe60", "قسيمة خصم بقيمة {amount}"],
+      [
+        "invite.reward.both",
+        "077f9720cfcd",
+        "رصيد في المتجر بقيمة {credit} وقسيمة خصم بقيمة {coupon}"
+      ],
+      ["invite.reward.coupon-min", "9fb639b090c5", "تُستخدم القسيمة لطلب بقيمة {amount} أو أكثر."],
+      [
+        "invite.reward.coupon-days",
+        "c9f2fe498d6f",
+        "{days, plural, zero {القسيمة صالحة لمدة # يوم.} one {القسيمة صالحة ليوم واحد.} two {القسيمة صالحة ليومين.} few {القسيمة صالحة لمدة # أيام.} many {القسيمة صالحة لمدة # يومًا.} other {القسيمة صالحة لمدة # يوم.}}"
+      ],
+      [
+        "invite.reward.order-from",
+        "063ba9424139",
+        "قدّم أول طلب بمنتجات قيمتها {amount} أو أكثر من متجر واحد."
+      ],
+      ["invite.reward.order-any", "d6551ceba96e", "قدّم أول طلب."],
+      ["invite.friend.title", "a8a0afaf6558", "دعاك صديق إلى {store}"],
+      ["invite.friend.lead", "08e67646018e", "احصل على {amount} بعد أول طلب لك."],
+      ["invite.friend.how", "9c870aa6e5e9", "كيف تعمل الدعوة"],
+      ["invite.friend.step-account", "d3d518a8ea0c", "أنشئ حسابك واختر استخدام الدعوة."],
+      [
+        "invite.friend.within",
+        "cf263602861e",
+        "{days, plural, zero {يجب تسليم الطلب خلال # يوم من استخدام الدعوة.} one {يجب تسليم الطلب خلال يوم واحد من استخدام الدعوة.} two {يجب تسليم الطلب خلال يومين من استخدام الدعوة.} few {يجب تسليم الطلب خلال # أيام من استخدام الدعوة.} many {يجب تسليم الطلب خلال # يومًا من استخدام الدعوة.} other {يجب تسليم الطلب خلال # يوم من استخدام الدعوة.}}"
+      ],
+      ["invite.friend.step-reward", "83e24bb26d9c", "مكافأتك بعد ذلك:"],
+      [
+        "invite.friend.new-only",
+        "b76add4663fe",
+        "الدعوة لمن هم جدد هنا. نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+      ],
+      [
+        "invite.friend.sign-up-line",
+        "200088188c23",
+        "لديك دعوة من صديق. يمكنك استخدامها عندما يصبح حسابك جاهزًا."
+      ],
+      ["invite.friend.panel", "a71fd73a57ac", "دعوة صديقك"],
+      [
+        "invite.friend.prompt",
+        "1c9431ae4405",
+        "دعاك صديق. استخدم الدعوة لتحصل على مكافأة بعد أول طلب لك."
+      ],
+      ["invite.friend.checking", "b37fd65e3535", "جارٍ التحقق من الدعوة…"],
+      ["invite.friend.use", "69534daafe7c", "استخدام الدعوة"],
+      ["invite.friend.using", "7ce83d453683", "لحظة…"],
+      ["invite.friend.see", "ec0251aa0462", "عرض دعوتك"],
+      ["invite.friend.joined", "bf9fd6aa1097", "أُضيفت الدعوة إلى حسابك."],
+      [
+        "invite.friend.not-eligible",
+        "3619879d72f2",
+        "لا يمكن لهذا الحساب استخدام الدعوة. الدعوات للعملاء الجدد، مرة واحدة لكل عميل."
+      ],
+      ["invite.friend.not-found", "742c55b5b3e1", "لم يعد رابط الدعوة هذا صالحًا."],
+      [
+        "invite.friend.throttled",
+        "8c6dd9f3369a",
+        "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى."
+      ],
+      ["invite.friend.failed", "1b6363b263a5", "تعذّر استخدام الدعوة الآن. حاول مرة أخرى."],
+      ["account.invite.loading", "652a65f1d0cc", "جارٍ تحميل دعواتك…"],
+      ["account.invite.failed", "c1e0615843a0", "لا يمكننا عرض دعواتك الآن."],
+      ["account.invite.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.invite.off-title", "e43efdc00065", "الدعوات غير متاحة الآن"],
+      ["account.invite.off-body", "a03d36acab1a", "لا يوجد ما تفعله هنا في الوقت الحالي."],
+      ["account.invite.give-get", "7d12a169a701", "أهدِ {give} واحصل على {get}"],
+      [
+        "account.invite.lead",
+        "b7c53967246b",
+        "شارك رابطك مع صديق. يحصل كلاكما على مكافأته بعد تسليم أول طلب لصديقك."
+      ],
+      [
+        "account.invite.full",
+        "347cdb1fd952",
+        "{count, plural, zero {كوفئت عن # صديق، وهو الحد الأقصى لكل شخص. شكرًا لك!} one {كوفئت عن صديق واحد، وهو الحد الأقصى لكل شخص. شكرًا لك!} two {كوفئت عن صديقين، وهو الحد الأقصى لكل شخص. شكرًا لك!} few {كوفئت عن # أصدقاء، وهو الحد الأقصى لكل شخص. شكرًا لك!} many {كوفئت عن # صديقًا، وهو الحد الأقصى لكل شخص. شكرًا لك!} other {كوفئت عن # صديق، وهو الحد الأقصى لكل شخص. شكرًا لك!}}"
+      ],
+      ["account.invite.link", "1ed61b786730", "رابط دعوتك"],
+      ["account.invite.copy-link", "dbf362d4f210", "نسخ الرابط"],
+      ["account.invite.code", "77ed10a2d34b", "رمزك"],
+      ["account.invite.copy-code", "49a0053f3b0d", "نسخ الرمز"],
+      ["account.invite.said.link", "71af38a2d56b", "تم نسخ الرابط."],
+      ["account.invite.said.code", "dca935799d4f", "تم نسخ الرمز."],
+      ["account.invite.said.failed", "9441c15724d7", "تعذّر النسخ. حدّد الرابط وانسخه بنفسك."],
+      [
+        "account.invite.message",
+        "eb3d37e4b3a4",
+        "انضم إليّ في {store} واحصل على {amount} بعد أول طلب لك."
+      ],
+      ["account.invite.subject", "1d0c0df58634", "دعوة إلى {store}"],
+      ["account.invite.qr", "1a9f6af041e6", "رمز QR لرابط دعوتك"],
+      ["account.invite.yours", "7006e7bfc8a7", "دعواتك"],
+      ["account.invite.count.waiting", "56e4a79fe370", "انضموا، والمكافأة قادمة"],
+      ["account.invite.count.rewarded", "2620b6a37f1a", "تمت مكافأتهم"],
+      ["account.invite.count.earned", "1e5c08f2a2c1", "ما كسبته"],
+      ["account.invite.count.left", "1d7e22d758e0", "مكافآت متبقية"],
+      ["account.invite.how", "9c870aa6e5e9", "كيف تعمل الدعوة"],
+      ["account.invite.friend-gets", "9acda9a05343", "يحصل صديقك على"],
+      ["account.invite.you-get", "e43e588294b8", "تحصل أنت عن كل صديق على"],
+      [
+        "account.invite.rule-new",
+        "5710ce9134f6",
+        "أن يكون صديقك جديدًا هنا، وينشئ حسابًا، ويستخدم دعوتك."
+      ],
+      [
+        "account.invite.rule-from",
+        "0e3a7940f8d1",
+        "يقدّم صديقك أول طلب بمنتجات قيمتها {amount} أو أكثر من متجر واحد."
+      ],
+      ["account.invite.rule-any", "3ecadc750add", "يقدّم صديقك أول طلب."],
+      [
+        "account.invite.rule-max",
+        "4ed50311e30d",
+        "{count, plural, zero {يمكنك الحصول على مكافأة عن # صديق.} one {يمكنك الحصول على مكافأة عن صديق واحد.} two {يمكنك الحصول على مكافأة عن صديقين على الأكثر.} few {يمكنك الحصول على مكافأة عن # أصدقاء على الأكثر.} many {يمكنك الحصول على مكافأة عن # صديقًا على الأكثر.} other {يمكنك الحصول على مكافأة عن # صديق على الأكثر.}}"
+      ],
+      [
+        "account.invite.rule-check",
+        "4c1b4592dca3",
+        "نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+      ],
+      ["account.invite.enter-title", "b65192c209dc", "هل دعاك صديق؟"],
+      ["account.invite.enter", "c26de176ed14", "رمز صديقك"],
+      ["account.invite.refused.empty", "53709607e7a6", "أدخل الرمز أولًا."],
+      [
+        "account.invite.refused.not-found",
+        "995c2dd9a1dd",
+        "لا نعرف هذا الرمز. تحقق منه وحاول مرة أخرى."
+      ],
+      ["account.invite.refused.signed-out", "2fd5ecbfeec7", "سجّل الدخول مرة أخرى لاستخدام الرمز."],
+      ["account.invite.received.waiting-title", "3ae16e2bb8e5", "انضممت بدعوة من صديق"],
+      ["account.invite.received.by", "ddef26a23f61", "يجب تسليم الطلب حتى {day}."],
+      ["account.invite.received.reward", "d6bd369d4b88", "مكافأتك:"],
+      [
+        "account.invite.received.check",
+        "f0cddc124ff8",
+        "إذا سُلّم طلبك بالفعل فلا يلزمك فعل شيء. نراجع كل دعوة قبل المكافأة، وقد يستغرق ذلك بضعة أيام."
+      ],
+      ["account.invite.received.shop", "f393770e76f3", "ابدأ التسوق"],
+      ["account.invite.received.rewarded-title", "c112d7ae78c5", "اكتملت دعوة صديقك"],
+      ["account.invite.received.reward-given", "0b5eefc1a928", "حصلت على:"],
+      ["account.invite.received.ended-title", "efeb75e26d93", "انتهت دعوة صديقك"],
+      ["account.invite.received.ended-body", "f68b2211921d", "لم تعد تمنح أي مكافأة."],
+      ["account.invite.card-title", "2614b42d8452", "دعوة الأصدقاء"],
+      ["account.invite.card-link", "7006e7bfc8a7", "دعواتك"],
+      [
+        "account.invite.card-body",
+        "476c98065611",
+        "يحصل صديقك على {give} بعد أول طلب له، وتحصل أنت على {get}."
+      ],
+      ["account.invite.step-title", "b28584c506e5", "ادعُ صديقًا واحصل على {get}"],
+      ["account.invite.step-body", "fcdb6e9848c2", "يحصل صديقك على {give} بعد أول طلب له."],
+      ["account.invite.step-button", "26a82145214a", "شارك دعوتك"],
       ["cart.summary-credit", "53c7548e8a05", "رصيد المتجر"],
       ["cart.summary-card", "d2eacf7b3ec2", "بالبطاقة"],
       [

@@ -412,6 +412,18 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       decided_by_account_id: null,
     });
     await deliver(one);
+    // What the referrer is told they got: their own rewards, never the friend's coupon.
+    const got = (who: Id<'Account'>) =>
+      valueOf(
+        db.unitOfWork.run<bigint[], never>(market, async () =>
+          ok([
+            await deps.credits.referrerCreditTotal(market, terms.promotionId, who),
+            await deps.coupons.referrerCouponTotal(market, who),
+          ]),
+        ),
+      );
+    expect(await got(one.referrer)).toEqual([700n, 0n]);
+    expect(await got(one.referee)).toEqual([0n, 0n]);
     expect(
       await rows(
         `SELECT kind, status, amount_minor::text AS amount, recipient_account_id::text AS who

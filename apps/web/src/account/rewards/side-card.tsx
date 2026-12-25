@@ -1,8 +1,11 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatMoney } from '../../format/money.ts';
 import { isolate } from '../../i18n/bidi.ts';
+import { useInviteWords } from '../../invite/use-invite-words.ts';
+import type { MyInvites } from '../invite/invite-api.ts';
 import type { NextStep } from './next-step.ts';
 import type { FirstOrder } from './rewards-api.ts';
 import { useChooseCoupon } from './use-coupon.ts';
@@ -40,6 +43,25 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
           {store === null ? t('use-this') : t('shop-at', { store })}
         </button>
       )}
+    </section>
+  );
+}
+
+/** The last of the next steps: nothing ends soon, and there are rewards left for friends. */
+export function InviteStepCard({ invites }: { readonly invites: MyInvites }) {
+  const { t } = useRewardWords();
+  const invite = useTranslations('account.invite');
+  const { moneyOf } = useInviteWords();
+  return (
+    <section className="rw-side" aria-labelledby="rw-next-h">
+      <p className="rw-kicker">{t('next')}</p>
+      <h2 id="rw-next-h" tabIndex={-1}>
+        {invite('step-title', { get: moneyOf(invites.mine.total) })}
+      </h2>
+      <p>{invite('step-body', { give: moneyOf(invites.friend.reward.total) })}</p>
+      <Link className="btn" href="/account/invite">
+        {invite('step-button')}
+      </Link>
     </section>
   );
 }

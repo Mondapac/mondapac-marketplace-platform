@@ -1,0 +1,206 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { Icon } from '../../icons/icon.tsx';
+import { clearInvite } from '../../invite/invite-cookie.ts';
+import { useInviteWords } from '../../invite/use-invite-words.ts';
+import { AccountFrame } from '../account-area.tsx';
+import {
+  joinByFriend,
+  useMyInvites,
+  useReceived,
+  type JoinAnswer,
+  type MyInvites,
+} from './invite-api.ts';
+import { InviteCounts, InvitesFailed, ReceivedCard } from './invite-cards.tsx';
+import { InviteShare } from './invite-share.tsx';
+
+/** What the rewards are and what they take, for the buyer and the friend. */
+function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: MyInvites }) {
+  const t = useTranslations('account.invite');
+  const within = useTranslations('invite.friend');
+  const { moneyOf, rewardOf, couponTermsOf } = useInviteWords();
+  const sides = [
+    { key: 'friend-gets', reward: friend.reward },
+    { key: 'you-get', reward: mine },
+  ] as const;
+  return (
+    <section className="ac-card" aria-labelledby="ivp-how">
+      <h2 id="ivp-how">{t('how')}</h2>
+      <dl className="ivp-gets">
+        {sides.map(({ key, reward }) => (
+          <div key={key}>
+            <dt>{t(key)}</dt>
+            <dd>
+              <b>{rewardOf(reward)}</b>
+              {reward.coupon === null ? null : <span>{couponTermsOf(reward)}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="club-rules">
+        <li>{t('rule-new')}</li>
+        <li>
+          {friend.minOrder === null
+            ? t('rule-any')
+            : t('rule-from', { amount: moneyOf(friend.minOrder) })}{' '}
+          {within('within', { days: friend.days })}
+        </li>
+        <li>{t('rule-max', { count: maxRewarded })}</li>
+        <li>{t('rule-check')}</li>
+      </ul>
+    </section>
+  );
+}
+
+/** The box for a friend's code, for a buyer who came without the link. */
+function CodeBox({ onJoined }: { readonly onJoined: () => Promise<void> }) {
+  const t = useTranslations('account.invite');
+  const said = useTranslations('invite.friend');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<'empty' | Exclude<JoinAnswer, 'joined'> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const text = code.trim();
+    setBusy(text !== '');
+    setError(null);
+    const answer = text === '' ? 'empty' : await joinByFriend(text);
+    if (answer === 'joined') {
+      clearInvite();
+      return onJoined();
+    }
+    setBusy(false);
+    setError(answer);
+    input.current?.focus();
+  };
+  return (
+    <section className="ac-card" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{t('enter-title')}</h2>
+      <form className="rw-add" noValidate onSubmit={(event) => void submit(event)}>
+        <label htmlFor={id}>{t('enter')}</label>
+        <div>
+          <input
+            ref={input}
+            id={id}
+            dir="ltr"
+            value={code}
+            maxLength={64}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            readOnly={busy}
+            aria-invalid={error !== null}
+            aria-describedby={error === null ? undefined : `${id}-e`}
+            onChange={(event) => {
+              setCode(event.target.value);
+              setError(null);
+            }}
+          />
+          <button type="submit" className="btn ghost" aria-disabled={busy}>
+            {said(busy ? 'using' : 'use')}
+          </button>
+        </div>
+        {error === null ? null : (
+          <p id={`${id}-e`} className="rw-err" role="alert">
+            {error === 'empty' || error === 'not-found' || error === 'signed-out'
+              ? t(`refused.${error}`)
+              : said(error)}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+}
+
+/**
+ * `/account/invite` (marketing plan PR 3.4): the buyer's own invite to share, how their invites stand,
+ * and the invite they came by. While no program is on, or only one in test mode, nothing is offered;
+ * an invite the buyer came by before stays, under its own terms.
+ */
+export function InvitePage() {
+  const t = useTranslations('account.invite');
+  const title = useTranslations('account.titles')('invite');
+  const { moneyOf } = useInviteWords();
+  const mine = useMyInvites();
+  const received = useReceived();
+  const [joined, setJoined] = useState(false);
+  if (mine.state.kind === 'loading' || received.state.kind === 'loading') {
+    return (
+      <AccountFrame title={title}>
+        <section className="ac-card" aria-busy="true">
+          <p className="rw-note" role="status">
+            {t('loading')}
+          </p>
+        </section>
+      </AccountFrame>
+    );
+  }
+  const invites = mine.state.kind === 'ok' ? mine.state.value : null;
+  const got = received.state.kind === 'ok' ? received.state.value : null;
+  const isFull = invites !== null && invites.rewarded >= invites.maxRewarded;
+  const isFailed = mine.state.kind === 'failed' || received.state.kind === 'failed';
+  return (
+    <AccountFrame title={title}>
+      {got?.invite ? <ReceivedCard invite={got.invite} focus={joined} /> : null}
+      {isFailed ? (
+        <InvitesFailed
+          next={['ivp-h', 'ivp-got-h', 'ivp-off-h']}
+          retry={() =>
+            Promise.all([
+              mine.state.kind === 'failed' ? mine.reload() : null,
+              received.state.kind === 'failed' ? received.reload() : null,
+            ])
+          }
+        />
+      ) : null}
+      {invites === null ? (
+        isFailed || got?.invite ? null : (
+          <section className="ac-empty">
+            <Icon name="gift" />
+            <h2 id="ivp-off-h" tabIndex={-1}>
+              {t('off-title')}
+            </h2>
+            <p>{t('off-body')}</p>
+          </section>
+        )
+      ) : (
+        <>
+          <section className="ac-card" aria-labelledby="ivp-h">
+            <h2 id="ivp-h" className="ivp-give" tabIndex={-1}>
+              {t('give-get', {
+                give: moneyOf(invites.friend.reward.total),
+                get: moneyOf(invites.mine.total),
+              })}
+            </h2>
+            {isFull ? (
+              <p>{t('full', { count: invites.maxRewarded })}</p>
+            ) : (
+              <>
+                <p>{t('lead')}</p>
+                <InviteShare invites={invites} />
+              </>
+            )}
+          </section>
+          <section className="ac-card" aria-labelledby="ivp-counts">
+            <h2 id="ivp-counts">{t('yours')}</h2>
+            <InviteCounts invites={invites} />
+          </section>
+          <Terms invites={invites} />
+        </>
+      )}
+      {got?.canJoin ? (
+        <CodeBox
+          onJoined={async () => {
+            setJoined(true);
+            await received.reload();
+          }}
+        />
+      ) : null}
+    </AccountFrame>
+  );
+}

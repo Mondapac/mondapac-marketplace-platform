@@ -216,7 +216,8 @@
       "credit": "Store credit",
       "food": "Food preferences",
       "club": "Mondapac Club",
-      "rewards": "Rewards"
+      "rewards": "Rewards",
+      "invite": "Invite friends"
     },
     "auth": {
       "log-in": "Log in",
@@ -944,6 +945,67 @@
       "loading-credit": "Loading your store credit…",
       "added-unread": "The code is in your coupons. We can’t show it right now. Open this page again in a moment.",
       "loading-coupons": "Loading your coupons…"
+    },
+    "invite": {
+      "loading": "Loading your invites…",
+      "failed": "We can’t show your invites right now.",
+      "retry": "Try again",
+      "off-title": "Invites are not open right now",
+      "off-body": "There is nothing to do here for the moment.",
+      "give-get": "Give {give}, get {get}",
+      "lead": "Share your link with a friend. You both get your reward after your friend’s first order is delivered.",
+      "full": "{count, plural, one {You were rewarded for # friend, the most for one person. Thank you!} other {You were rewarded for # friends, the most for one person. Thank you!}}",
+      "link": "Your invite link",
+      "copy-link": "Copy link",
+      "code": "Your code",
+      "copy-code": "Copy code",
+      "said": {
+        "link": "Link copied.",
+        "code": "Code copied.",
+        "failed": "We could not copy it. Select the link and copy it yourself."
+      },
+      "message": "Join me on {store} and get {amount} after your first order.",
+      "subject": "An invite to {store}",
+      "qr": "QR code of your invite link",
+      "yours": "Your invites",
+      "count": {
+        "waiting": "Joined, reward to come",
+        "rewarded": "Rewarded",
+        "earned": "You earned",
+        "left": "Rewards left"
+      },
+      "how": "How it works",
+      "friend-gets": "Your friend gets",
+      "you-get": "You get, for each friend",
+      "rule-new": "Your friend is new here, creates an account and uses your invite.",
+      "rule-from": "They place a first order with {amount} or more of products from one store.",
+      "rule-any": "They place a first order.",
+      "rule-max": "{count, plural, one {You can be rewarded for # friend.} other {You can be rewarded for up to # friends.}}",
+      "rule-check": "We check every invite before a reward, so it can take a few days.",
+      "enter-title": "Did a friend invite you?",
+      "enter": "Your friend’s code",
+      "refused": {
+        "empty": "Enter a code first.",
+        "not-found": "We don’t know this code. Check it and try again.",
+        "signed-out": "Sign in again to use the code."
+      },
+      "received": {
+        "waiting-title": "You joined with a friend’s invite",
+        "by": "It must be delivered by {day}.",
+        "reward": "Your reward:",
+        "check": "If your order was delivered already, there is nothing to do. We check every invite before a reward, so it can take a few days.",
+        "shop": "Start shopping",
+        "rewarded-title": "Your friend’s invite is complete",
+        "reward-given": "You got:",
+        "ended-title": "Your friend’s invite has ended",
+        "ended-body": "It gives no reward any more."
+      },
+      "card-title": "Invite friends",
+      "card-link": "Your invites",
+      "card-body": "A friend gets {give} after a first order, and you get {get}.",
+      "step-title": "Invite a friend and get {get}",
+      "step-body": "Your friend gets {give} after a first order.",
+      "step-button": "Share your invite"
     }
   },
   "review-policy": {
@@ -2780,7 +2842,8 @@
       "closed-store": "{name} is not taking orders on {store} right now.",
       "account-stores": "The stores you follow on {store}.",
       "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one.",
-      "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits."
+      "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits.",
+      "account-invite": "Your invite link for friends on {store}, and how your invites stand."
     }
   },
   "areas": {
@@ -2841,7 +2904,37 @@
     "join": "Join {store}",
     "join-help": "Joining makes {store} your store and follows it. The store sees your first name and a customer code, never your email.",
     "decline": "No thanks",
-    "joining": "Joining…"
+    "joining": "Joining…",
+    "reward": {
+      "credit": "{amount} of store credit",
+      "coupon": "A coupon for {amount} off",
+      "both": "{credit} of store credit and a coupon for {coupon} off",
+      "coupon-min": "The coupon works on an order of {amount} or more.",
+      "coupon-days": "{days, plural, one {It is good for # day.} other {It is good for # days.}}",
+      "order-from": "Place a first order with {amount} or more of products from one store.",
+      "order-any": "Place a first order."
+    },
+    "friend": {
+      "title": "A friend invited you to {store}",
+      "lead": "Get {amount} after your first order.",
+      "how": "How it works",
+      "step-account": "Create your account and choose to use the invite.",
+      "within": "{days, plural, one {It must be delivered within # day of using the invite.} other {It must be delivered within # days of using the invite.}}",
+      "step-reward": "Your reward after that:",
+      "new-only": "The invite is for people who are new here. We check every invite before a reward, so it can take a few days.",
+      "sign-up-line": "You have a friend’s invite. You can use it when your account is ready.",
+      "panel": "Your friend’s invite",
+      "prompt": "A friend invited you. Use the invite to get a reward after your first order.",
+      "checking": "Checking the invite…",
+      "use": "Use the invite",
+      "using": "One moment…",
+      "see": "See your invite",
+      "joined": "The invite is on your account.",
+      "not-eligible": "This account can’t use the invite. Invites are for new customers, once each.",
+      "not-found": "This invite link is no longer valid.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "failed": "We could not use the invite just now. Try again."
+    }
   },
   "popup-preview": {
     "label": "Preview",

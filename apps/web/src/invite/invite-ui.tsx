@@ -2,29 +2,23 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { joinStore } from '../account/follow-api.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import { clearInvite, keepInvite, readInvite, type KeptInvite } from './invite-cookie.ts';
+import { useBannerShown, useCountedBanner } from './banner-shown.ts';
+import { FriendPanel } from './friend-invite.tsx';
+import {
+  clearInvite,
+  keepInvite,
+  readFriendCode,
+  readInvite,
+  type KeptInvite,
+} from './invite-cookie.ts';
 
 // The invite link of a store (customers management phase 4a): the banner on `/invite/<token>`,
 // the sign-up line, the join call after the account exists and the note for a link that no longer
 // works. The token lives in a first-party cookie for the sign-up journey and nowhere else.
-
-// Banners on screen now: the shell's join prompt stays out of the way while one is shown, so the
-// choice is offered once.
-let banners = 0;
-const listeners = new Set<() => void>();
-const bannerShown = () => banners > 0;
-const onBanner = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-function countBanner(delta: number): void {
-  banners += delta;
-  listeners.forEach((listener) => listener());
-}
 
 /**
  * "{Store} invited you": a signed-out visitor keeps the token for the sign-up and gets Create
@@ -43,11 +37,10 @@ export function InviteBanner({
   const t = useTranslations('invite');
   const { customer, setLoginOpen, sessionReady, live } = useStore();
   const signedIn = customer !== null;
+  useCountedBanner();
   useEffect(() => {
-    countBanner(1);
     // The token is a credential: it leaves the address bar and the history entry.
     window.history.replaceState(window.history.state, '', `/s/${slug}`);
-    return () => countBanner(-1);
   }, [slug]);
   useEffect(() => {
     if (sessionReady && !signedIn) keepInvite(token, storeName);
@@ -83,14 +76,16 @@ export function InviteBanner({
  */
 export function InviteSignUpLine() {
   const t = useTranslations('invite');
-  const [invite, setInvite] = useState<KeptInvite | null>(null);
-  useEffect(() => setInvite(readInvite()), []);
+  const [invite, setInvite] = useState<KeptInvite | 'friend' | null>(null);
+  useEffect(() => setInvite(readFriendCode() === null ? readInvite() : 'friend'), []);
   if (invite === null) return null;
   return (
     <div className="ac-note" role="note">
       <Icon name="info" />
       <span>
-        {t('sign-up-line', { store: invite.storeName ?? t('the-store') })}{' '}
+        {invite === 'friend'
+          ? t('friend.sign-up-line')
+          : t('sign-up-line', { store: invite.storeName ?? t('the-store') })}{' '}
         <button
           className="lnk"
           type="button"
@@ -187,14 +182,15 @@ function JoinPanel({ invite }: { readonly invite: { token: string; storeName: st
 }
 
 /**
- * Mounted once in the shell. A signed-in customer with a kept invite link (a sign-up or sign-in
+ * Mounted once in the shell. A signed-in customer with a kept invite link of a store or a friend (a sign-up or sign-in
  * that followed an invite page) is asked whether to join; nothing is sent until they say yes. The
  * link is forgotten when the customer signs out.
  */
 export function InviteJoiner() {
   const { live, customer, sessionReady } = useStore();
   const [invite, setInvite] = useState<KeptInvite | null>(null);
-  const banner = useSyncExternalStore(onBanner, bannerShown, () => false);
+  const [friendCode, setFriendCode] = useState<string | null>(null);
+  const banner = useBannerShown();
   const signedIn = customer !== null;
   const wasSignedIn = useRef(false);
 
@@ -203,9 +199,14 @@ export function InviteJoiner() {
     if (wasSignedIn.current && !signedIn) clearInvite();
     wasSignedIn.current = signedIn;
     setInvite(live && signedIn ? readInvite() : null);
+    setFriendCode(live && signedIn ? readFriendCode() : null);
   }, [live, signedIn, sessionReady]);
 
-  if (invite === null || banner) return null;
+  if (banner) return null;
+  if (friendCode !== null) {
+    return <FriendPanel key={friendCode} code={friendCode} frame="inv-banner" />;
+  }
+  if (invite === null) return null;
   return (
     <div className="inv-banner">
       <JoinPanel key={invite.token} invite={invite} />
