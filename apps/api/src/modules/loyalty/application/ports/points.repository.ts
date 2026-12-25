@@ -48,6 +48,8 @@ export interface PointsRepository {
     accountId: Id<'Account'>,
     create: { readonly at: Temporal.Instant } | null,
   ): Promise<PointsAccount | null>;
+  /** The account as it is now, not locked. */
+  findAccount(market: MarketContext, accountId: Id<'Account'>): Promise<PointsAccount | null>;
   /** The open accounts with points, waiting or usable, by account id from after `after` on. */
   holders(
     market: MarketContext,

@@ -4,6 +4,7 @@ import { closeAccount, giveOrderPoints, settleOrderPoints, type PartFacts } from
 import type { GivenAt, OrderPoints } from '../domain/order-points';
 import type { LoyaltyDependencies } from './loyalty-dependencies';
 import type { NothingReason } from './ports/points.repository';
+import type { RedemptionRepository } from './ports/redemption.repository';
 
 // The writes of the points ledger, each in one unit that locks the buyer's account first. Every one
 // is safe to repeat.
@@ -130,12 +131,16 @@ export function settlePart(
   });
 }
 
+export interface ForgetBuyerDependencies extends LoyaltyDependencies {
+  readonly redemptions: Pick<RedemptionRepository, 'endHeld'>;
+}
+
 /**
  * The buyer was erased: what is left of the points ends and the account closes, also when there was
- * none, so that an order event that comes late writes nothing. The rows stay, with ids only.
+ * none, so that an order event that comes late writes nothing. A reward that is being made ends too. The rows stay, with ids only.
  */
 export function forgetBuyer(
-  deps: LoyaltyDependencies,
+  deps: ForgetBuyerDependencies,
   market: MarketContext,
   accountId: Id<'Account'>,
 ): Promise<{ readonly closed: boolean }> {
@@ -145,6 +150,7 @@ export function forgetBuyer(
     if (account.closedAt !== null) return { closed: false };
     const { account: closed, entries } = closeAccount(account, now);
     await deps.points.endWaitingParts(market, accountId, now);
+    await deps.redemptions.endHeld(market, accountId, now);
     await deps.points.saveMovement(market, closed, entries, now);
     return { closed: true };
   });

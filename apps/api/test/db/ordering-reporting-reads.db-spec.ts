@@ -34,6 +34,7 @@ import { RefundsSucceededQuery } from '../../src/modules/ordering/application/us
 import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
 import { PurchaseIdsQuery } from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
 import { RefundedSellerOrderIdsQuery } from '../../src/modules/ordering/application/use-cases/refunded-seller-order-ids.use-case';
+import { MoneyOnItsWayBackQuery } from '../../src/modules/ordering/application/use-cases/money-on-its-way-back.use-case';
 import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
@@ -1413,6 +1414,35 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       }
       await expectSystemOnly(code, (context) => query.execute(context, request));
     }
+  });
+
+  it('tells whether a refund of a buyer is on its way, for the system only (marketing PR 6.3)', async () => {
+    const query = new MoneyOnItsWayBackQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      purchases: new PrismaPurchaseIdsReader(db.service),
+    });
+    const accountId = ids.next<'Account'>();
+    const ask = (over: object = {}, context = system) =>
+      query.execute(context, { accountId, since: T0, ...over });
+    const none = ok({ refundPending: false, orderIds: [] });
+    await paidOrder(ids.next<'Seller'>(), accountId, { pay: false });
+    // Of another buyer.
+    await refunded(ids.next<'Seller'>(), 1, 'pending');
+    expect(await ask()).toEqual(none);
+    const done = await refunded(ids.next<'Seller'>(), 1, 'succeeded', { accountId });
+    expect(await ask()).toEqual(ok({ refundPending: false, orderIds: [done.orderId] }));
+    const waiting = await refunded(ids.next<'Seller'>(), 1, 'pending', { accountId });
+    const found = await ask();
+    expect(found).toMatchObject({ ok: true, value: { refundPending: true } });
+    expect(found.ok && [...found.value.orderIds].sort()).toEqual(
+      [done.orderId, waiting.orderId].sort(),
+    );
+    expect(await ask({ since: T0.add({ hours: 1 }) })).toEqual(none);
+    expect(await ask({}, otherSystem())).toEqual(none);
+    for (const bad of [{ accountId: 'nope' }, { since: 'yesterday' }]) {
+      expect(await ask(bad)).toEqual(err({ code: 'validation.failed' }));
+    }
+    await expectSystemOnly(code, (context) => ask({}, context));
   });
 
   it('refuses a backwards window, a bad cursor and an oversized page', async () => {
