@@ -312,6 +312,59 @@ describe('CertificatesList', () => {
     );
   });
 
+  it('says before the start that a type has no issuer, and starts its draft on the issuer request', async () => {
+    const noIssuer = {
+      ...docType,
+      code: 'type-three',
+      names: { en: 'Sample Three' },
+      issuers: [],
+    };
+    call.mockResolvedValueOnce({ ok: true, status: 201, body: summary({ certificateId: C }) });
+    mount([], true, [docType, noIssuer]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a certificate' });
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
+    expect(dialog.textContent).toContain('No issuer yet');
+    expect(dialog.textContent).toContain(
+      "We haven't approved an issuer for this certificate yet. Tell us who issued yours.",
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Suggest an issuer for Sample Three' }),
+    );
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(`/settings/certificates/${C}?suggest-issuer=1`),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'certification/seller/certificates',
+      { typeCode: 'type-three' },
+      'csrf',
+    );
+  });
+
+  it('offers no Start when every open type waits for an issuer', () => {
+    mount([], true, [
+      { ...docType, issuers: [] },
+      { ...docType, code: 'type-three', names: { en: 'Sample Three' }, issuers: [] },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a certificate' });
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(dialog.textContent).toContain('these certificates');
+    expect(within(dialog).getAllByRole('button', { name: /^Suggest an issuer for/ })).toHaveLength(
+      2,
+    );
+    expect(dialog.textContent).not.toContain('You already have a certificate of every type');
+  });
+
+  it('starts a self-declared type without asking for an issuer', () => {
+    mount([], true, [selfType]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a certificate' }));
+    expect(screen.getByRole('radio', { name: /Sample Two/ })).toBeTruthy();
+    expect(screen.queryByText('No issuer yet')).toBeNull();
+  });
+
   it('shows a refusal in words and refreshes the list behind it', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'certificate.exists' } });
     mount([]);
@@ -321,6 +374,41 @@ describe('CertificatesList', () => {
       await screen.findByText('You already have a Sample One certificate. Open it.'),
     ).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
+  });
+});
+
+describe('CertificateForm, opened by "Suggest an issuer"', () => {
+  const page = (
+    over: Partial<CertificateSummary> = {},
+    type: CertificateTypeOption = { ...docType, issuers: [] },
+  ) =>
+    render(
+      wrap(
+        <CertificateForm
+          detail={detail(over)}
+          type={type}
+          canManage
+          zone="Australia/Brisbane"
+          csrfToken="csrf"
+          suggestIssuer
+        />,
+      ),
+    );
+
+  it('opens the issuer request at once, and only once: the address forgets it', () => {
+    window.history.replaceState(null, '', `/settings/certificates/${A}?suggest-issuer=1`);
+    page();
+    expect(screen.getByRole('dialog', { name: "My issuer isn't listed" })).toBeTruthy();
+    expect(window.location.search).toBe('');
+    expect(window.location.pathname).toBe(`/settings/certificates/${A}`);
+  });
+
+  it('does not ask again while the request is being checked, or for a self-declared type', () => {
+    page({ status: 'draft-issuer-not-listed' });
+    expect(screen.queryByRole('dialog', { name: "My issuer isn't listed" })).toBeNull();
+    cleanup();
+    page({}, selfType);
+    expect(screen.queryByRole('dialog', { name: "My issuer isn't listed" })).toBeNull();
   });
 });
 

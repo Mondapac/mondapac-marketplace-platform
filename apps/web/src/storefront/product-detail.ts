@@ -5,6 +5,7 @@ import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
 import { imageRefsOf, photoSetOf, zoomPhotoOf, type PhotoUrl } from './photos.ts';
 import { defaultVariantOf } from './variants.ts';
+import { onSale } from './sale.ts';
 import type {
   CertificationBadge,
   Money,
@@ -17,8 +18,7 @@ import type {
 
 // The product page's read of the API (`GET search/product-detail/:productId`, PR #450) and its
 // mapping to the page's own shape. What the API does not have yet stays empty and the page hides
-// it: the regular price beside a special, similar products, the seller's city, "selling since",
-// ratings and delivery window.
+// it: similar products, the seller's city, "selling since", ratings and delivery window.
 
 /** Money as the API sends it: minor units as a decimal string. */
 interface MoneyBody {
@@ -61,6 +61,10 @@ export interface ProductDetailBody {
       readonly price: MoneyBody;
       readonly taxInclusive: boolean;
       readonly special: { readonly endsAt: string } | null;
+      /** What the unit costs now while a sale lowers it (absent from an older API). */
+      readonly sale?: { readonly price: MoneyBody } | null;
+      /** The earlier price the was-price rule allows to strike through (absent: an older API). */
+      readonly regularPrice?: MoneyBody | null;
       readonly stock: {
         readonly status: 'in-stock' | 'low' | 'out';
         readonly onlyLeft: number | null;
@@ -286,8 +290,13 @@ function offerOf(
   if (price === null || name === null) return null;
   const minimum = offer.seller.minimumOrder;
   const badges = badgesOf(offer.badges);
+  const sale = unit.sale === undefined || unit.sale === null ? null : moneyOf(unit.sale.price);
+  const was =
+    unit.regularPrice === undefined || unit.regularPrice === null
+      ? null
+      : moneyOf(unit.regularPrice);
   const minimumMoney = minimum === undefined || minimum === null ? null : moneyOf(minimum);
-  return {
+  const shown: ProductOffer = {
     id: offer.offerId,
     variantId: unit.variantId,
     // The card line "<type> certificate checked" is for a certificate the platform checked, not a
@@ -302,6 +311,9 @@ function offerOf(
     },
     price,
     ...(unit.special === null || unit.special === undefined ? {} : { onSpecial: true }),
+    ...(was === null || was.currency !== price.currency || was.amount <= price.amount
+      ? {}
+      : { wasPrice: was }),
     certifications: badges,
     ...(unit.stock.status === 'out'
       ? { lowStock: 0 }
@@ -314,6 +326,10 @@ function offerOf(
         ? {}
         : { minimumOrder: labels.minimum(formatMoney(minimumMoney, locale, { whole: true })) }),
   };
+  return onSale(
+    shown,
+    sale === null ? undefined : { price: sale, was: was ?? undefined, varies: false },
+  );
 }
 
 /**

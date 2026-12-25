@@ -33,6 +33,11 @@ export interface RegistryCipher {
     sealed: string,
   ): Promise<ExpertApproval>;
   sealChangeReason(market: MarketContext, holderId: Id, text: string): Promise<string>;
+  /**
+   * Seals the reason of a proposer's own approval under the proposal's key, which the proposal's
+   * change reason may have created already. Runs inside the approval's open read-write unit.
+   */
+  sealDecisionReason(market: MarketContext, proposalId: Id, text: string): Promise<string>;
   openChangeReason(market: MarketContext, holderId: Id, sealed: string): Promise<ChangeReasonRead>;
 }
 

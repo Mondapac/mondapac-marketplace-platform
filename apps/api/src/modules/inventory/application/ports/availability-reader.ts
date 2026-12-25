@@ -16,6 +16,15 @@ export interface AvailabilityReader {
     keys: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
     now: Temporal.Instant,
   ): Promise<readonly AvailabilityItem[]>;
+
+  /**
+   * The keys (`sellUnitKeyOf`) among these whose stored public status is `low`, in one read for the
+   * whole batch: a product list asks for up to 200 sell units at once.
+   */
+  lowSellUnits(
+    market: MarketContext,
+    keys: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+  ): Promise<ReadonlySet<string>>;
 }
 
 export const AVAILABILITY_READER = Symbol('AVAILABILITY_READER');

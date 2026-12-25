@@ -279,6 +279,10 @@ import {
   type SellerProductOwnersReader,
 } from '../application/ports/seller-product-owners.reader';
 import {
+  PRODUCT_GROUPS_READER,
+  type ProductGroupsReader,
+} from '../application/ports/product-groups.reader';
+import {
   PRODUCT_LINKING_READER,
   type ProductLinkingReader,
 } from '../application/ports/product-linking.reader';
@@ -287,6 +291,7 @@ import {
   type PublishedProductCardsReader,
 } from '../application/ports/published-product-cards.reader';
 import { PrismaPublishedProductCardsReader } from './prisma-published-product-cards.reader';
+import { PrismaProductGroupsReader } from './prisma-product-groups.reader';
 import { PrismaProductLinkingReader } from './prisma-product-linking.reader';
 import { PrismaSellerProductOwnersReader } from './prisma-seller-product-owners.reader';
 import {
@@ -1343,6 +1348,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerProductOwnersReader =>
       new PrismaSellerProductOwnersReader(prisma),
+  },
+  {
+    provide: PRODUCT_GROUPS_READER,
+    inject: [PrismaService, CATEGORY_PATHS_READER],
+    useFactory: (prisma: PrismaService, paths: CategoryPathsReader): ProductGroupsReader =>
+      new PrismaProductGroupsReader(prisma, paths),
   },
   {
     provide: PRODUCT_LINKING_READER,

@@ -366,6 +366,9 @@ a claim term in any locale or drops a locale (Hassan C2: a smaller vocabulary le
 (the rule of Q3 and AC 20); audit rows `certification.type.relaxation-requested` and
 `.relaxation-approved`. A revision that only tightens, adds terms or changes other texts is published
 at once. Reactivation of an `inactive` type (`inactive` → `active`) needs the same second admin (H1).
+**Exception (owner decision 24 Dec 2026):** while the Market's rule "New certificate types need a second
+admin" is off (default on), the proposer may approve their own `type-creation` or `type-reactivation`
+proposal, and no other subject, with a reason and a two-step code given for that one proposal.
 `requiresExpiry` and `defaultBasis` count as relaxations by 19.2 item 11 (closed): they cannot ease
 an approved certificate (2.4 rule 5) but they ease new ones.
 
@@ -698,7 +701,9 @@ when the context cannot say whether it is acting-as (M5).
 | `seller-certificate.revoke` | `permissions [seller-certificate.revoke]` | — | Reason required (AC 16) |
 | `document.download`, `seller-certificate.history-read` | `permissions [document.view]` | — | Attachment only; audited per read (VER-14, AC 22) |
 | `types.*` (list, read, save revision, activate, deactivate) | view / edit keys | — | Save shows the number of products whose text would become claim-bearing via `catalog` (16.2) |
-| `type.approve-relaxation`, `type.approve-reactivation` | `permissions [type.edit]` | — | Actor is not the author (`review.second-admin-required`); 3.6 (H1) |
+| `type.approve-relaxation` | `permissions [type.edit]` | — | Actor is not the author (`review.second-admin-required`); 3.6 (H1) |
+| `type.approve-creation`, `type.approve-reactivation` | `permissions [type.edit]` | — | Actor is not the author, unless the Market's rule is off: then a reason and a two-step code for this proposal; 3.6 |
+| `type-approval-rule.read`, `.change` | view / edit key | — | A change spends a two-step code and is audited; 3.6 |
 | `issuers.*`, `issuer-requests.list`, `.answer` | view / edit keys | — | 3.5 |
 | `issuer.approve-reactivation` | `permissions [issuer.edit]` | — | Actor is not the requester; 3.5 (H1) |
 | `product-certificates.*` | view / edit / approve / revoke keys | — | 3.4 |
@@ -787,7 +792,9 @@ interface RelaxationProposalView {
 At most one pending proposal per subject; a new save while one is pending is refused
 (`review.proposal-pending`) until it is approved, rejected or withdrawn. `superseded` marks a pending
 proposal whose base was replaced by a tightening revision published meanwhile; it must be made again.
-The approve denial for the proposer is `review.second-admin-required`.
+The approve denial for the proposer is `review.second-admin-required`. Where the proposer may approve
+alone (3.6), `approve` is allowed and `selfApproval: { actionKey, subject }` names the two-step code to
+ask for; it is null for everyone else and for every other subject.
 
 ## 8. Boundary
 

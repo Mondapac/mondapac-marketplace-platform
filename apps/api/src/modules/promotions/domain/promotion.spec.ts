@@ -786,6 +786,30 @@ describe.each([
     expect(codes(parsed(rawFollower()), platform)).toContain('type:not-allowed');
   });
 
+  it('lets the platform, and only the platform, keep a code to one manual group', () => {
+    const groupId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    const member = { kind: 'MANUAL_GROUP', groupId };
+    for (const type of [{ type: 'CART_CODE', code: 'STAFF' }, { type: 'BATCH_CODE' }]) {
+      const code = (over: Record<string, unknown> = {}) =>
+        parsed(rawGroup(platformDraft({ ...type, segment: member, ...over })));
+      expect(codes(code(), platform)).toEqual([]);
+      expect(codes(code({ segment: undefined }), platform)).toEqual([]);
+      expect(codes(code({ segment: { kind: 'MANUAL_GROUP' } }), platform)).toEqual([
+        'segment.groupId:required',
+      ]);
+      for (const kind of ['DELIVERY_ZONE', 'SELLER_EXCLUSIVE', 'RETURNING_CUSTOMER']) {
+        expect(codes(code({ segment: { kind } }), platform)).toContain('segment.kind:not-allowed');
+      }
+      expect(
+        codes(code({ segment: { ...member, minDaysSinceLastOrder: 30 } }), platform),
+      ).toContain('segment.minDaysSinceLastOrder:not-allowed');
+      // A seller may make a public code, but not for a group; it generates no codes at all.
+      expect(codes(code({ funding: 'SELLER', budgetMinor: undefined }), seller)).toContain(
+        type.type === 'CART_CODE' ? 'segment.kind:not-allowed' : 'type:not-allowed',
+      );
+    }
+  });
+
   it('lets a seller, and only a seller, make the exclusive-customer discount (customers phase 4a)', () => {
     const exclusive = (over: Record<string, unknown> = {}) =>
       parsed(
@@ -1049,4 +1073,117 @@ describe('a claim on the whole marketplace', () => {
     'is not read in "%s"',
     (text) => expect(promisesWholeSite(text)).toBe(false),
   );
+});
+
+describe.each([
+  ['AU', AU_RULES],
+  ['ZZ', ZZ_RULES],
+] as const)('goods groups: checkDraft in market %s', (_code, rules) => {
+  const GROUP = '01990000-0000-7000-8000-00000000ca01';
+  const OTHER = '01990000-0000-7000-8000-00000000ca02';
+  const FIELDS = ['categoryIds', 'brandIds', 'collectionIds'] as const;
+  const platformRaw = (over: Record<string, unknown>) => ({
+    type: 'CART_DISCOUNT',
+    name: 'Spice week',
+    funding: 'PLATFORM',
+    startsAt: '2026-11-01T00:00:00Z',
+    reward: { kind: 'PERCENT', bps: 1000 },
+    budgetMinor: '100000',
+    testMode: true,
+    ...over,
+  });
+  const issuesOf = (raw: unknown, owner: Parameters<typeof checkDraft>[1]) =>
+    checkDraft(parsed(raw), owner, rules);
+
+  it.each(FIELDS)('reads %s, drops repeats and refuses what is not an id', (field) => {
+    expect(parsed(platformRaw({ [field]: [GROUP, OTHER, GROUP] }))[field]).toEqual([GROUP, OTHER]);
+    expect(parsed(platformRaw({}))[field]).toEqual([]);
+    expect(parseDraft(platformRaw({ [field]: ['spices'] }))).toEqual({
+      ok: false,
+      error: [{ path: `${field}.0`, code: 'value' }],
+    });
+    expect(parseDraft(platformRaw({ [field]: Array.from({ length: 51 }, () => GROUP) }))).toEqual({
+      ok: false,
+      error: [{ path: field, code: 'too-many' }],
+    });
+  });
+
+  it.each(FIELDS)('lets the platform aim a discount at %s alone', (field) => {
+    expect(issuesOf(platformRaw({ [field]: [GROUP] }), platform)).toEqual([]);
+    expect(issuesOf(platformRaw({ [field]: [GROUP], sellerIds: [SELLER] }), platform)).toEqual([]);
+  });
+
+  it('takes one kind of goods only', () => {
+    expect(
+      issuesOf(platformRaw({ productIds: [PRODUCT], categoryIds: [GROUP] }), platform),
+    ).toEqual([{ path: 'categoryIds', code: 'one-kind-only' }]);
+    expect(
+      issuesOf(
+        platformRaw({ categoryIds: [GROUP], brandIds: [GROUP], collectionIds: [GROUP] }),
+        platform,
+      ),
+    ).toEqual([
+      { path: 'brandIds', code: 'one-kind-only' },
+      { path: 'collectionIds', code: 'one-kind-only' },
+    ]);
+  });
+
+  it('satisfies a type that needs goods with a category or a brand, for a seller too', () => {
+    for (const field of ['categoryIds', 'brandIds'] as const) {
+      const sale = { ...rawSale(), productIds: undefined, [field]: [GROUP] };
+      expect(issuesOf(sale, seller)).toEqual([]);
+    }
+    expect(issuesOf({ ...rawSale(), productIds: [] }, seller)).toEqual([
+      { path: 'productIds', code: 'required' },
+    ]);
+  });
+
+  it('keeps collections with the platform, and out of a campaign sellers join', () => {
+    const notAllowed = { path: 'collectionIds', code: 'not-allowed' };
+    expect(
+      issuesOf({ ...rawSale(), productIds: undefined, collectionIds: [GROUP] }, seller),
+    ).toEqual([notAllowed]);
+    const campaign = {
+      type: 'CO_FUNDED_CAMPAIGN',
+      funding: 'CO_FUNDED',
+      platformSplitBps: 5000,
+    };
+    expect(issuesOf(platformRaw({ ...campaign, collectionIds: [GROUP] }), platform)).toEqual([
+      notAllowed,
+    ]);
+    expect(issuesOf(platformRaw({ ...campaign, categoryIds: [GROUP] }), platform)).toEqual([]);
+  });
+
+  it.each(FIELDS)('refuses %s where there are no goods to choose', (field) => {
+    const refused = expect.arrayContaining([{ path: field, code: 'not-allowed' }]) as unknown;
+    expect(
+      issuesOf(
+        platformRaw({ type: 'FREE_SHIPPING', minSpendMinor: '1', [field]: [GROUP] }),
+        platform,
+      ),
+    ).toEqual(refused);
+    expect(issuesOf(platformRaw({ type: 'REFERRAL', [field]: [GROUP] }), platform)).toEqual(
+      refused,
+    );
+    expect(issuesOf(platformRaw({ type: 'CASHBACK', [field]: [GROUP] }), platform)).toEqual(
+      refused,
+    );
+    expect(
+      issuesOf(
+        {
+          ...rawSale({ type: 'BUNDLE', reward: { kind: 'FIXED', amountMinor: '100' } }),
+          productIds: undefined,
+          bundleItems: [{ productId: PRODUCT }, { productId: OTHER }],
+          [field]: [GROUP],
+        },
+        seller,
+      ),
+    ).toEqual(refused);
+  });
+
+  it.each(FIELDS)('may not promise the whole site when it is for %s only', (field) => {
+    expect(issuesOf(platformRaw({ name: 'Sitewide sale', [field]: [GROUP] }), platform)).toEqual([
+      { path: 'name', code: 'whole-site-claim' },
+    ]);
+  });
 });

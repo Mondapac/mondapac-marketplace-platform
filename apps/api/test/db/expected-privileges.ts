@@ -301,7 +301,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'certification.relaxation_proposals': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'state', 'version'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'decision_mode',
+        'decision_reason_ciphertext',
+        'state',
+        'version',
+      ],
+    },
+    // The Market's rule "New certificate types need a second admin": written on its first change,
+    // never deleted.
+    'certification.type_approval_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['second_admin_required', 'updated_at', 'updated_by_account_id', 'version'],
     },
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
@@ -1075,8 +1088,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'uses_count',
       ],
     },
-    // Phase 2: tiers and bundle items are replaced as a set. Generated codes are inserted; package
-    // T2 claims and gives back a code (used_at with the redeeming order).
+    // Phase 2: tiers and bundle items are replaced as a set. Generated codes are inserted; only
+    // the counter of their uses moves, with a row per use that changes state only.
     'promotions.promotion_tiers': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'promotions.promotion_bundle_items': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -1084,7 +1097,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.promotion_batch_codes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['redeemed_order_id', 'used_at'],
+      columnUpdate: ['uses'],
+    },
+    'promotions.promotion_code_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['confirmed_at', 'released_at', 'status'],
     },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {

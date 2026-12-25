@@ -23,6 +23,8 @@ export interface TypesListOutput {
     readonly names: Readonly<Record<string, string>>;
     /** The kinds of proposal waiting for a second admin. */
     readonly pending: readonly ProposalSubject[];
+    /** The issuers a seller may choose now; null when the type needs no registry issuer. */
+    readonly activeIssuers: number | null;
   }[];
 }
 
@@ -39,7 +41,8 @@ export type TypesListFailure =
 
 /**
  * `types.list` (certification design 3.6, 7.2; slice 12): every certification type of the Market
- * with its status, published revision and names, and which proposals wait. A proposed new type is
+ * with its status, published revision and names, how many active issuers it has, and which
+ * proposals wait. A proposed new type is
  * listed (FE-091); rejected and withdrawn ones only when `closed` is true. Rule: key
  * `certification.type.view`, the admin population. Reads only.
  */
@@ -70,6 +73,10 @@ export class TypesList extends UseCase<TypesListInput, TypesListOutput, TypesLis
         market,
         async () => {
           const rows = await deps.registry.listTypes(market, { includeClosed: closed });
+          const issuers = await deps.registry.activeIssuerCounts(
+            market,
+            rows.filter((row) => row.requiresIssuerRegistry).map((row) => row.type.id),
+          );
           return ok({
             items: rows
               .filter((row) => closed || !isClosedTypeStatus(row.type.status))
@@ -83,6 +90,7 @@ export class TypesList extends UseCase<TypesListInput, TypesListOutput, TypesLis
                 publishedRevisionNo: row.publishedRevisionNo,
                 names: row.names,
                 pending: row.pendingSubjects,
+                activeIssuers: row.requiresIssuerRegistry ? (issuers.get(row.type.id) ?? 0) : null,
               })),
           });
         },

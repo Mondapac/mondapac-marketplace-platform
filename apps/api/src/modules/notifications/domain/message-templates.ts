@@ -252,7 +252,8 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
   },
   // The seller said a pickup order is ready. The 4-digit pickup code is NOT in the mail: only the
   // signed-in buyer reads it, on the order page (pickup-code.ts), so a forwarded or read mail
-  // cannot hand the goods to someone else.
+  // cannot hand the goods to someone else. The shop's address is not in it either (it may be a
+  // home): the mail says where to find both.
   'order-ready-pickup': {
     en: {
       subject: 'Your order is ready for pickup',
@@ -263,9 +264,9 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'Order reference: {reference}',
         '',
-        'Your pickup code is on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.',
+        'Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.',
         '',
-        'View your order and pickup code (you will be asked to sign in):',
+        'View your order, pickup code and address (you will be asked to sign in):',
         '{orderUrl}',
         '',
       ),

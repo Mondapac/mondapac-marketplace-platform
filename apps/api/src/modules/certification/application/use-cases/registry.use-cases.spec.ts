@@ -14,6 +14,8 @@ import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  RULE_OFF,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -155,6 +157,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
     const catalog = new FakeCatalogReferences();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher,
       audit,
@@ -296,6 +299,45 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
       expect(await refusal(r.types.list.execute(seller, {}))).toEqual({ code: 'access.denied' });
     });
 
+    it('counts the active issuers of a type that needs one, and answers null for one that does not', async () => {
+      const r = rig();
+      const counted = async () => ({
+        list: (await unwrap(r.types.list.execute(r.admin(), {}))).items[0]?.activeIssuers,
+        read: (await unwrap(r.types.read.execute(r.admin(), { typeId: r.typeId }))).activeIssuers,
+      });
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+      // A proposed issuer is not one a seller may choose.
+      await unwrap(
+        r.issuers.create.execute(r.admin(), {
+          typeId: r.typeId,
+          displayName: 'Waiting Certifiers',
+        }),
+      );
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+      const issuerId = await activeIssuer(r, r.admin());
+      expect(await counted()).toEqual({ list: 1, read: 1 });
+      const issuer = await unwrap(r.issuers.read.execute(r.admin(), { issuerId }));
+      await unwrap(r.issuers.closeToNew.execute(r.admin(), { issuerId, version: issuer.version }));
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+
+      const plain = r.ids.next<'CertificationType'>();
+      r.registry.addType(
+        market,
+        { id: plain, code: 'zelmora', status: 'active' },
+        {
+          id: r.ids.next<'CertificationTypeRevision'>(),
+          content: contentOf({ requiresIssuerRegistry: false }),
+        },
+        T0,
+        'seed',
+      );
+      const items = (await unwrap(r.types.list.execute(r.admin(), {}))).items;
+      expect(items.find((item) => item.typeId === plain)?.activeIssuers).toBeNull();
+      expect(
+        (await unwrap(r.types.read.execute(r.admin(), { typeId: plain }))).activeIssuers,
+      ).toBeNull();
+    });
+
     it('publishes a tightening revision at once, with its event and audit row', async () => {
       const r = rig();
       const saved = await unwrap(
@@ -316,6 +358,8 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
 
     it('holds a relaxing revision for a second admin, never the requester (H1)', async () => {
       const r = rig();
+      // The Market's type approval rule never reaches this subject: off, the refusal is the same.
+      r.registry.state.rules.set(market.marketId, RULE_OFF);
       const author = r.admin();
       const saved = await unwrap(
         r.types.save.execute(author, {
@@ -804,6 +848,8 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
 
     it('reactivates a closed issuer only with a new reference and a second admin (H1)', async () => {
       const r = rig();
+      // The Market's type approval rule never reaches this subject: off, the refusal is the same.
+      r.registry.state.rules.set(market.marketId, RULE_OFF);
       const issuerId = await activeIssuer(r, r.admin());
       await unwrap(r.issuers.closeToNew.execute(r.admin(), { issuerId, version: 2 }));
       const requester = r.admin();

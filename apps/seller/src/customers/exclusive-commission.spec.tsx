@@ -162,12 +162,12 @@ describe('special commission card', () => {
   });
 
   it('reads the cards a seller may see from the permission keys', () => {
-    expect(perkAccessOf(['promotions.promotion.view'])).toEqual({
+    expect(perkAccessOf(['promotions.own-promotion.manage'])).toEqual({
       showPromotions: true,
       showCommission: false,
     });
     expect(
-      perkAccessOf(['promotions.promotion.manage', 'commission-payouts.earnings.view']),
+      perkAccessOf(['promotions.own-promotion.manage', 'commission-payouts.earnings.view']),
     ).toEqual({
       showPromotions: true,
       showCommission: true,
@@ -175,6 +175,11 @@ describe('special commission card', () => {
     expect(perkAccessOf(['commission-payouts.earnings.view'])).toEqual({
       showPromotions: false,
       showCommission: true,
+    });
+    // The platform's promotion keys open nothing here.
+    expect(perkAccessOf(['promotions.promotion.view', 'promotions.promotion.manage'])).toEqual({
+      showPromotions: false,
+      showCommission: false,
     });
     expect(perkAccessOf([])).toEqual({ showPromotions: false, showCommission: false });
   });

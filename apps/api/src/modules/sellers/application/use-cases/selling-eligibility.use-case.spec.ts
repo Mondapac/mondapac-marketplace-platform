@@ -217,6 +217,7 @@ describe.each([
       publishedStoreSellerId: undefined as never,
       carrierPickup: undefined as never,
       rebookCarrierPickup: undefined as never,
+      buyerPickupAddress: undefined as never,
       pickupPostcodes: undefined as never,
       pickupPostcodesSystem: undefined as never,
       operatingZones: undefined as never,

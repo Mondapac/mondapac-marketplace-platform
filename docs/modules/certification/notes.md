@@ -111,6 +111,68 @@ Deviations:
 - The badge artwork list is configuration, not a domain constant, so artwork names are not literals
   in core code.
 
+## One admin creates or reactivates a type (certificates build PR 0.1, 2026-12-24)
+
+Owner decision of 24 December 2026: with one admin in the team nobody could approve a new type. A
+Market can now let the proposer approve alone, for a new type and for the reactivation of a type,
+and for nothing else.
+
+- **The rule.** `GET` and `PUT certification/admin/type-approval-rule`:
+  `{ secondAdminRequired, version, updatedAt, updatedBy }`. On (version 0, no row) until an admin
+  changes it. Reading needs `certification.type.view`, changing `certification.type.edit`, the version
+  read and a two-step code (`certification.type-approval-rule.change`), in both directions. Audited as
+  `certification.type-approval-rule.changed`. A save that changes nothing needs no code. It is not
+  the `certification` area of Approval rules, which reviews an edit after it is published.
+- **The approval.** Same routes as a second admin's: `POST types/:typeId/creations/:proposalId/approve`
+  and `.../reactivations/:proposalId/approve`, body `{ version, reason }`. For the proposer the
+  reason is required (400 `reason`/`required`); for a second admin it is refused
+  (`reason`/`not-expected`), so nobody believes it was stored.
+- **The code.** Action `certification.type.self-approve`, `subjectBound`. The subject is
+  `<type id>:<proposal id>:<proposal version>`. The proposal id is there because an edited proposal
+  is a new row that starts at version 1 again: with the type and version alone, a code given for the
+  first text would open the edited one. The panel does not build it: the type read returns
+  `selfApproval: { actionKey, subject }` on the pending proposal when the reader may approve alone,
+  otherwise null.
+- **Order in the unit** (`approve-type-proposal.ts`): rule, version and base revision, reason, type
+  row, proposal row, then the code, whose subject is built from the stored proposal. Any refusal
+  rolls the unit back, so a stale version never costs a code.
+- **Every other subject** (type relaxation, claim policy, issuer reactivation) still goes through
+  `closeProposal`, and product certificates through their own rule: the proposer is refused
+  whatever the setting says. The CHECK `relaxation_proposals_single_admin_check` says the same.
+- **Audit.** `certification.type.created` and `.reactivation-approved` now name the type (target), the
+  proposal id and version, `decisionMode`, whether a reason was given, and the session and time of
+  the code (null for a second admin).
+- **A race that is accepted.** An approval reads the rule without locking it: if an admin turns the
+  rule back on at that moment, an approval already running may be stored just after it.
+- **Release.** An API node of the release before ignores the rule and keeps refusing the proposer.
+- Postponed: showing the decision and its reason on the type page
+  (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
+  (`FE-20261224-type-rule-change-notice`).
+
+## Issuer readiness (certificate structure upgrade, PR 0.4)
+
+An active type that needs a registry issuer and has no `active` one accepts no submission
+(`issuer.not-active`). Both panels now say so before anyone fills in a form.
+
+- API: `GET certification/admin/types` (each row) and `GET certification/admin/types/:typeId` carry
+  `activeIssuers`: the number of issuers in state `active`, 0 when a certificate of the type cannot
+  be sent, null when the published revision needs no registry issuer. Proposed, closed-to-new and
+  derecognised issuers do not count. The rule stays the key `certification.type.view`: the answer is
+  a number, never an issuer's name. No migration, no new permission, no new route.
+- Admin: the types list has the column "Active issuers"; an active type with 0 reads "Active, no
+  issuer" (`readinessOf`, derived in the panel; the stored status stays `active`). The count and the
+  type page link to `/certificates/issuers?type=<typeId>`, only for an admin who may view issuers.
+  That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
+- Seller: in "Add a certificate" a type without an issuer (`lacksIssuer`) is not a choice; it is
+  listed under "No issuer yet" with "Suggest an issuer". The button keeps the rule that a request
+  belongs to a draft: it creates the draft of the type, then opens its form with
+  `?suggest-issuer=1`, which opens "My issuer isn't listed" once and leaves the address.
+- `form.issuer.empty` no longer promises an email: nothing is sent when a type gets its first
+  issuer. Only a seller who sent an issuer request is mailed (FE-20261224-first-issuer-seller-mail).
+- Not built here: the "Approved sellers" column of sample 1 (FE-20261224-type-approved-sellers-count);
+  Purpose, Who can apply and Requirements arrive with phases 1 and 3.
+- Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.
@@ -260,9 +322,13 @@ does not tell the admin which types list it (FE-20261224-retired-activity-certif
   reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
 - Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
   never undone, and removing a row from the file removes nothing from a database.
-- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
-  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
-  Kosher has no list.
+- Organic (same day, after PR 0.5): the 4 approved certifying bodies on the department's **export**
+  page, last updated 13 March 2026; the versions of 8 July and 23 December 2025 name the same four.
+  The page gives no address, so these rows have no `locality`. NASAA Certified Organic is left out on
+  purpose: it stopped certifying for the standard on 26 June 2025 (notice 2025-03).
+- Both pages, halal and organic, were read on 2026-12-24 (`readOn`) from a stored copy, not from the
+  live site. Look at the live page before activating any issuer.
+- A list whose type is not live is skipped. Kosher has no list.
 - `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
