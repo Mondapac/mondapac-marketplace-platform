@@ -1,0 +1,43 @@
+import type { ContentHash, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { SellerDocument } from '../../domain/seller-documents';
+
+/** One acceptance, written once and never changed. */
+export interface SellerAcceptanceRecord {
+  readonly id: Id<'SellerAcceptance'>;
+  readonly sellerId: Id<'Seller'>;
+  /** The member who accepted for the seller. */
+  readonly accountId: Id<'Account'>;
+  readonly document: SellerDocument;
+  readonly versionNo: number;
+  /** The published page version of the Seller terms; null for the statement kept in code. */
+  readonly pageVersionId: Id<'StorefrontPageVersion'> | null;
+  readonly textHash: ContentHash;
+  readonly acceptedAt: Temporal.Instant;
+  readonly correlationId: string;
+}
+
+/**
+ * `legal.seller_acceptances`, insert-only: one row per seller, document and version. Every read
+ * and write is scoped by the Market and the seller; runs inside the caller's unit of work.
+ */
+export interface SellerAcceptanceRepository {
+  /** Writes the acceptances, except those of a version this seller already accepted. */
+  add(market: MarketContext, acceptances: readonly SellerAcceptanceRecord[]): Promise<void>;
+
+  /** The seller's acceptance of one version of a document. */
+  find(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    document: SellerDocument,
+    versionNo: number,
+  ): Promise<SellerAcceptanceRecord | null>;
+
+  /** Those of `ids` that are this seller's. */
+  findByIds(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    ids: readonly Id<'SellerAcceptance'>[],
+  ): Promise<readonly SellerAcceptanceRecord[]>;
+}
+
+export const SELLER_ACCEPTANCE_REPOSITORY = Symbol('SELLER_ACCEPTANCE_REPOSITORY');
