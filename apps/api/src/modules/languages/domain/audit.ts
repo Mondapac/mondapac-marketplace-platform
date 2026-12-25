@@ -76,6 +76,23 @@ export const TranslationApproved = defineAuditAction({
 });
 
 /**
+ * A person approved AI drafts of one panel area together, after reading `sample` of them. One row per unit
+ * of work; every text has its own `approve` row in the history. The area's name is free text and not here.
+ */
+export const TranslationsApprovedInBulk = defineAuditAction({
+  action: 'languages.translations.approved-in-bulk',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    kind: auditField.enumOf(KEY_KINDS),
+    approved: auditField.integer(),
+    sample: auditField.integer(),
+  },
+});
+
+/**
  * An admin downloaded the translation file of a language (the keys, the English and the texts so
  * far): of every place or one (`kind`), of all its areas or one, and which file of the part. The
  * area's name is free text and the file's contents are not for an audit row: neither is in it.
@@ -222,6 +239,7 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageStateChanged,
   TranslationSaved,
   TranslationApproved,
+  TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,
   LanguagePreviewStarted,

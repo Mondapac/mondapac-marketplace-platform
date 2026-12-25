@@ -138,6 +138,26 @@ export interface TranslationFilePart {
   readonly texts: number;
 }
 
+/** An area of a panel that holds AI drafts of a language. */
+export interface AiDraftPart {
+  readonly kind: 'admin' | 'seller';
+  readonly area: string;
+  /** The ones that may be approved together: not sensitive, and without a doubt. */
+  readonly texts: number;
+  /** The ones a person reads one by one. */
+  readonly alone: number;
+}
+
+/** One page of the AI drafts of an area. */
+export interface AiDraftQuery {
+  readonly language: string;
+  readonly kind: AiDraftPart['kind'];
+  readonly area: string;
+  /** The last key of the page before; null for the first page. */
+  readonly after: string | null;
+  readonly limit: number;
+}
+
 /** The rows of one translator file: active keys in key order, from `offset`. */
 export interface TranslationFileQuery {
   readonly language: string;
@@ -239,6 +259,17 @@ export interface TranslationRepository {
     language: string,
     keys: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** The areas of these panels that hold AI drafts of the language. Keys without an area are left out. */
+  aiDraftParts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly ('admin' | 'seller')[],
+  ): Promise<readonly AiDraftPart[]>;
+  /** The AI drafts of an area that are not sensitive and have no doubt, in key order from after the key `after`. */
+  plainAiDrafts(
+    market: MarketContext,
+    query: AiDraftQuery,
+  ): Promise<readonly { readonly key: TranslationKeyRecord; readonly row: TranslationRecord }[]>;
   /** The active keys of these kinds counted per kind and area. */
   fileParts(
     market: MarketContext,

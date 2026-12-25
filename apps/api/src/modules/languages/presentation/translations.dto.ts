@@ -7,6 +7,9 @@ import type {
   TranslationRowView,
 } from '../application/use-cases/list-translations.use-case';
 import type { TranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
+import { BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
+import type { AiDraftPartsView } from '../application/use-cases/list-ai-draft-parts.use-case';
+import type { BulkSampleView } from '../application/use-cases/sample-ai-drafts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
 import type { AiDraftMarks } from '../domain/translation-list';
 import {
@@ -132,6 +135,54 @@ export class ApproveTranslationRequest {
   @ApiProperty() language!: string;
   @ApiProperty() key!: string;
   @ApiProperty({ description: 'The version the approver saw' }) expectedVersion!: number;
+}
+
+export class AiDraftPartBody {
+  @ApiProperty({ enum: BULK_KINDS }) kind!: string;
+  @ApiProperty() area!: string;
+  @ApiProperty({ description: 'May be approved together' }) texts!: number;
+  @ApiProperty({ description: 'Sensitive or doubtful: approved one by one' }) alone!: number;
+}
+
+export class AiDraftPartsBody {
+  @ApiProperty({ type: [AiDraftPartBody] }) parts!: AiDraftPartBody[];
+}
+
+export const aiDraftPartsBody = (view: AiDraftPartsView): AiDraftPartsBody => ({
+  parts: view.parts.map(({ kind, area, texts, alone }) => ({ kind, area, texts, alone })),
+});
+
+export class AiDraftSampleTextBody {
+  @ApiProperty() key!: string;
+  @ApiProperty() english!: string;
+  @ApiProperty() text!: string;
+}
+
+export class AiDraftSampleBody {
+  @ApiProperty({ description: 'The texts one approval makes live, at most 1,000' }) texts!: number;
+  @ApiProperty({ description: 'The area holds more than one approval takes' }) more!: boolean;
+  @ApiProperty({ description: 'Names these texts at their versions; the approval sends it back' })
+  digest!: string;
+  @ApiProperty({ type: [AiDraftSampleTextBody] }) sample!: AiDraftSampleTextBody[];
+}
+
+export const aiDraftSampleBody = (view: BulkSampleView): AiDraftSampleBody => ({
+  texts: view.texts,
+  more: view.more,
+  digest: view.digest,
+  sample: view.sample.map(({ key, english, text }) => ({ key, english, text })),
+});
+
+export class ApproveAiDraftsRequest {
+  @ApiProperty() language!: string;
+  @ApiProperty({ enum: BULK_KINDS }) kind!: string;
+  @ApiProperty() area!: string;
+  @ApiProperty({ description: 'The digest of the sample the approver read' }) digest!: string;
+}
+
+export class AiDraftsApprovedBody {
+  @ApiProperty() approved!: number;
+  @ApiProperty({ description: 'Changed by somebody meanwhile: left as they are' }) skipped!: number;
 }
 
 export class CatalogueBody {
