@@ -22,6 +22,7 @@ import {
 import { identifierIndexKeyOf } from '../domain/business-identifier';
 import { REGISTER_MISMATCHES, type RegisterMismatch } from '../domain/register-check';
 import type { SealedRevisionContent } from '../domain/sealed';
+import { fromLocalDate, toLocalDate } from './local-date';
 
 /** The largest id list one read takes (sellers design 7.1a row 4). */
 const MAX_IDS = 100;
@@ -56,6 +57,9 @@ const METADATA = {
   serviceAreaCode: true,
   addressTimezone: true,
   operatingPostcode: true,
+  registeredForIndirectTax: true,
+  taxEffectiveFromLocal: true,
+  taxEffectiveZone: true,
   registerOutcome: true,
   registerMismatches: true,
   registerCheckedAt: true,
@@ -85,6 +89,9 @@ interface Row {
   readonly serviceAreaCode: string;
   readonly addressTimezone: string | null;
   readonly operatingPostcode: string | null;
+  readonly registeredForIndirectTax: boolean | null;
+  readonly taxEffectiveFromLocal: Date | null;
+  readonly taxEffectiveZone: string | null;
   readonly registerOutcome: string;
   readonly registerMismatches: string[];
   readonly registerCheckedAt: Date | null;
@@ -132,6 +139,10 @@ function revisionOf(row: Row): BusinessFileRevision {
       at: toInstant(row.withdrawnAt),
     };
   }
+  // The CHECK `business_file_revisions_tax_answer_check` keeps the answer and its zone together.
+  if ((row.registeredForIndirectTax === null) !== (row.taxEffectiveZone === null)) {
+    throw new StoredBusinessFileRevisionError('tax_effective_zone');
+  }
   return {
     id: row.id as Id<'BusinessFileRevision'>,
     sellerId: row.sellerId as Id<'Seller'>,
@@ -149,6 +160,15 @@ function revisionOf(row: Row): BusinessFileRevision {
     operatingTimezone: row.operatingTimezone,
     serviceAreaCode: row.serviceAreaCode,
     addressTimezone: row.addressTimezone,
+    taxRegistration:
+      row.registeredForIndirectTax === null || row.taxEffectiveZone === null
+        ? null
+        : {
+            registered: row.registeredForIndirectTax,
+            effectiveFrom:
+              row.taxEffectiveFromLocal === null ? null : toLocalDate(row.taxEffectiveFromLocal),
+            zone: row.taxEffectiveZone,
+          },
     register: {
       outcome: row.registerOutcome as RegisterSnapshotOutcome,
       mismatches: row.registerMismatches as RegisterMismatch[],
@@ -209,6 +229,12 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
           serviceAreaCode: revision.serviceAreaCode,
           addressTimezone: revision.addressTimezone,
           operatingPostcode: revision.operatingPostcode,
+          registeredForIndirectTax: revision.taxRegistration?.registered ?? null,
+          taxEffectiveFromLocal:
+            revision.taxRegistration?.effectiveFrom == null
+              ? null
+              : fromLocalDate(revision.taxRegistration.effectiveFrom),
+          taxEffectiveZone: revision.taxRegistration?.zone ?? null,
           registerOutcome: revision.register.outcome,
           registerMismatches: [...revision.register.mismatches],
           registerCheckedAt:

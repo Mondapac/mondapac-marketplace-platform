@@ -40,4 +40,8 @@ export class MarketConfigSellerPolicy implements SellerMarketPolicy {
     const { scheme, required, labelKey } = identifier;
     return { scheme, required, labelKey };
   }
+
+  timezone(market: MarketContext): string {
+    return this.markets.get(market.marketId).timezone;
+  }
 }

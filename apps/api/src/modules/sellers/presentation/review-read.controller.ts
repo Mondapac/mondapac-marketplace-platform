@@ -29,6 +29,13 @@ import { ReviewChecklistBody, ReviewReadBody, ReviewRevisionBody } from './revie
 const revisionBody = (view: ReviewRevisionView): ReviewRevisionBody => ({
   ...view,
   createdAt: view.createdAt.toString(),
+  taxRegistration:
+    view.taxRegistration === null
+      ? null
+      : {
+          ...view.taxRegistration,
+          effectiveFrom: view.taxRegistration.effectiveFrom?.toString() ?? null,
+        },
   registerAtSubmission: {
     ...view.registerAtSubmission,
     checkedAt: view.registerAtSubmission.checkedAt?.toString() ?? null,

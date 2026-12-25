@@ -16,7 +16,8 @@ import {
   registerCheckAfter,
   type RegisterCheck,
 } from '../../src/modules/sellers/domain/register-check';
-import type { SellerTaxProfile } from '../../src/modules/sellers/domain/tax-registration';
+import { SellerTaxProfile } from '../../src/modules/sellers/domain/tax-registration';
+import type { Snapshottable } from './sellers-submit-fakes';
 
 // In-memory stand-ins of the slice 4a ports for suites without a database (sellers design 7.7).
 // The PostgreSQL behaviour is covered by test/db/sellers-register-checks.db-spec.ts.
@@ -116,15 +117,44 @@ export function validIdentifiers(
   return found;
 }
 
-/** Tax profiles by seller, as the comparison reads them. */
-export class InMemoryTaxProfiles implements TaxProfileRepository {
+/** The profile as a later unit reads it: its own instance, with no pending change. */
+const asStored = (profile: SellerTaxProfile): SellerTaxProfile =>
+  SellerTaxProfile.restore({
+    sellerId: profile.sellerId,
+    marketId: profile.marketId,
+    version: profile.version,
+    periods: profile.periods,
+  });
+
+/** Tax profiles by seller, with the version compare-and-set of the real store. */
+export class InMemoryTaxProfiles implements TaxProfileRepository, Snapshottable {
   readonly profiles = new Map<string, SellerTaxProfile>();
 
   findBySellerId(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerTaxProfile | null> {
-    return Promise.resolve(this.profiles.get(`${market.marketId}|${sellerId}`) ?? null);
+    const stored = this.profiles.get(`${market.marketId}|${sellerId}`);
+    return Promise.resolve(stored === undefined ? null : asStored(stored));
   }
 
-  save(): Promise<boolean> {
-    return Promise.reject(new Error('not used here'));
+  /** A profile with no period, as the creation of the seller file writes it. */
+  addEmpty(market: MarketContext, sellerId: Id<'Seller'>): void {
+    this.profiles.set(
+      `${market.marketId}|${sellerId}`,
+      SellerTaxProfile.restore({ sellerId, marketId: market.marketId, version: 1, periods: [] }),
+    );
+  }
+
+  save(market: MarketContext, profile: SellerTaxProfile): Promise<boolean> {
+    const key = `${market.marketId}|${profile.sellerId}`;
+    if (this.profiles.get(key)?.version !== profile.persistedVersion) return Promise.resolve(false);
+    this.profiles.set(key, asStored(profile));
+    return Promise.resolve(true);
+  }
+
+  snapshot() {
+    const copy = new Map(this.profiles);
+    return () => {
+      this.profiles.clear();
+      for (const [key, value] of copy) this.profiles.set(key, value);
+    };
   }
 }

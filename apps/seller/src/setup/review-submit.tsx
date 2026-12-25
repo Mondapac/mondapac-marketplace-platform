@@ -1,5 +1,6 @@
 import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { formatDate } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { SETUP_ROOT, SETUP_STEPS, type SetupStepKey } from './steps.ts';
 import { SubmitButton } from './submit-button.tsx';
@@ -44,6 +45,7 @@ export function ReviewSubmit({
   readonly activities?: ReviewActivities | null;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const gone = (part: MissingPart) => file.missing.includes(part);
   const outside = file.outsideServiceArea === true;
   const identifierLabel = t.has(descriptors.identifier.labelKey)
@@ -55,6 +57,12 @@ export function ReviewSubmit({
       .map((field) => address[field.key]?.trim() ?? '')
       .filter((part) => part !== '');
     return parts.length === 0 ? null : parts.join(', ');
+  };
+  const taxText = (tax: MyFile['taxRegistration']): string | null => {
+    if (tax === null) return null;
+    if (!tax.registered || tax.effectiveFrom === null) return t('sellers.submit.tax.no');
+    // A calendar day, not an instant: the same day in every zone.
+    return t('sellers.submit.tax.yes', { date: formatDate(tax.effectiveFrom, locale, 'UTC') });
   };
   const rows: readonly Row[] = [
     {
@@ -87,6 +95,14 @@ export function ReviewSubmit({
       value: file.general.contactEmail,
       step: 'business',
       missing: false,
+      blocked: false,
+    },
+    {
+      key: 'taxRegistration',
+      label: t('sellers.submit.label.tax'),
+      value: taxText(file.taxRegistration ?? null),
+      step: 'business',
+      missing: gone('taxRegistration'),
       blocked: false,
     },
     // Without the names (they could not be loaded) the row is there only when the choice is missing.

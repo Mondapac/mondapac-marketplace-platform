@@ -31,6 +31,7 @@ export const SELLERS = [
     abn: abn('824753556'),
     address: { line1: '12 Logan Road', suburb: 'Woolloongabba', state: 'QLD', postcode: '4102' },
     stockName: 'Woolloongabba shop',
+    taxRegisteredFrom: '2021-07-01',
   },
   {
     key: 'sunnybank',

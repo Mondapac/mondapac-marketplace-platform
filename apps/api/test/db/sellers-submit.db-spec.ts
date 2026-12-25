@@ -26,6 +26,7 @@ import { MyFileActivitiesSave } from '../../src/modules/sellers/application/use-
 import { MyFileSaveGeneral } from '../../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
 import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
 import { MyFileSubmit } from '../../src/modules/sellers/application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import { ReconcileDecisions } from '../../src/modules/sellers/application/use-cases/reconcile-decisions.use-case';
@@ -323,12 +324,39 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       await app.get(MyFileSaveGeneral).execute(context, GENERAL),
       await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address }),
       await app.get(MyFileSaveSlug).execute(context, { slug }),
+      await answerTax(context, sellerId),
       await app.get(MyFileSaveIdentifier).execute(context, { identifier, origin: ORIGIN }),
     ]) {
       expect(step.ok).toBe(true);
     }
     return { sellerId, headers, context, slug };
   }
+
+  /** The seller's tax answer over the version the file has now: registered since July 2024. */
+  const answerTax = async (context: CallContext, sellerId: string, registered = true) =>
+    app.get(MyFileSaveTaxRegistration).execute(context, {
+      registered,
+      effectiveFrom: registered ? '2024-07-01' : null,
+      expectedVersion: await fileVersion(sellerId),
+    });
+  const periods = async (sellerId: string) =>
+    (
+      await sql.query<Record<string, unknown>>(
+        `SELECT id, registered_for_indirect_tax AS registered, effective_from_local::text AS from_local,
+                effective_zone, valid_from, valid_to, recorded_by_kind, recorded_by_account_id
+           FROM sellers.tax_registration_periods
+          WHERE market_id = $1 AND seller_id = $2 ORDER BY valid_from`,
+        [code, sellerId],
+      )
+    ).rows;
+  const openFlags = async (sellerId: string) =>
+    (
+      await sql.query<{ code: string }>(
+        `SELECT code FROM sellers.admin_flags
+          WHERE market_id = $1 AND seller_id = $2 AND cleared_at IS NULL`,
+        [code, sellerId],
+      )
+    ).rows.map((flag) => flag.code);
 
   const submit = (context: CallContext) =>
     app.get(MyFileSubmit).execute(context, { origin: ORIGIN });
@@ -394,6 +422,33 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
 
     await chooseActivity(sellerId);
     expect((await submit(context)).ok).toBe(true);
+  });
+
+  it('refuses a submission without the tax answer, and the panel’s old version of the file', async () => {
+    const { sellerId, context } = await readySeller();
+    await owner.query(
+      `UPDATE sellers.seller_files
+          SET registered_for_indirect_tax = NULL, tax_effective_from_local = NULL
+        WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId],
+    );
+    expect(await submit(context)).toEqual({
+      ok: false,
+      error: { code: 'file.incomplete', missing: ['taxRegistration'] },
+    });
+    expect(await revisions(sellerId)).toEqual([]);
+    expect(
+      await app.get(MyFileSaveTaxRegistration).execute(context, {
+        registered: false,
+        effectiveFrom: null,
+        expectedVersion: (await fileVersion(sellerId)) - 1,
+      }),
+    ).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+
+    expect((await answerTax(context, sellerId, false)).ok).toBe(true);
+    expect((await submit(context)).ok).toBe(true);
+    // The first period belongs to the approval: the submission writes none.
+    expect(await periods(sellerId)).toEqual([]);
   });
 
   it('completes the draft with the first choice of activities, and leaves the file alone after it', async () => {
@@ -931,6 +986,25 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       // identity's event reaches sellers.close-decision-approved, which finds it settled.
       await settle();
 
+      // One tax period with the revision's id, from the date the seller gave (ADR-0071 decision 4).
+      const { rows: authors } = await sql.query<{ author_account_id: string }>(
+        'SELECT author_account_id FROM sellers.business_file_revisions WHERE id = $1',
+        [revisionId],
+      );
+      expect(await periods(sellerId)).toEqual([
+        {
+          id: revisionId,
+          registered: true,
+          from_local: '2024-07-01',
+          effective_zone: FIXTURE.zone,
+          valid_from: expect.any(Date) as unknown,
+          valid_to: null,
+          recorded_by_kind: 'seller',
+          recorded_by_account_id: authors[0]!.author_account_id,
+        },
+      ]);
+      expect(await openFlags(sellerId)).toEqual([]);
+
       expect(await revisions(sellerId)).toMatchObject([{ id: revisionId, status: 'approved' }]);
       expect(await fileRow(sellerId)).toEqual({
         approved_revision_id: revisionId,
@@ -1073,6 +1147,25 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         value: { decision: 'approved', revisionId },
       });
       await settle();
+    });
+
+    it('approves an application submitted before the tax question, writes no period and flags the seller', async () => {
+      const { sellerId, revisionId } = await submitted(ownIdentifier(15));
+      await owner.query(
+        `UPDATE sellers.business_file_revisions
+            SET registered_for_indirect_tax = NULL, tax_effective_from_local = NULL,
+                tax_effective_zone = NULL
+          WHERE id = $1`,
+        [revisionId],
+      );
+      expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
+      expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
+        ok: true,
+        value: { decision: 'approved', revisionId },
+      });
+      await settle();
+      expect(await periods(sellerId)).toEqual([]);
+      expect(await openFlags(sellerId)).toEqual(['tax-registration-missing']);
     });
 
     it('recomputes `draft_complete` for the open drafts without a choice only (data migration)', async () => {
@@ -1300,6 +1393,30 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
 
     it('holds the CHECKs of the new tables', async () => {
       const { sellerId, revisionId } = await submitted();
+      // The tax answer: a date exactly for a yes, a plausible one, and always a zone on a revision.
+      for (const set of [
+        'registered_for_indirect_tax = false',
+        'registered_for_indirect_tax = NULL',
+        'tax_effective_from_local = NULL',
+        `tax_effective_from_local = DATE '1969-12-31'`,
+      ]) {
+        for (const table of ['seller_files', 'business_file_revisions']) {
+          await expect(
+            owner.query(
+              `UPDATE sellers.${table} SET ${set} WHERE market_id = $1 AND seller_id = $2`,
+              [code, sellerId],
+            ),
+          ).rejects.toMatchObject({ code: '23514' });
+        }
+      }
+      for (const zone of ['NULL', `'not a zone'`]) {
+        await expect(
+          owner.query(
+            `UPDATE sellers.business_file_revisions SET tax_effective_zone = ${zone} WHERE id = $1`,
+            [revisionId],
+          ),
+        ).rejects.toMatchObject({ code: '23514' });
+      }
       await expect(
         owner.query(
           `INSERT INTO sellers.review_checks (market_id, tenant_id, seller_id, revision_id, check_code, result, recorded_by_account_id, recorded_at)

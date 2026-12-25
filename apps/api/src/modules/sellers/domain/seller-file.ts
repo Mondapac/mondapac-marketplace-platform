@@ -14,6 +14,7 @@ import { BusinessFileSubmitted, BusinessFileWithdrawn, SellerFileCreated } from 
 import type { Sealed } from './sealed';
 import type { ShopSlug } from './shop-slug';
 import type { StoreName } from './store-name';
+import { checkTaxAnswer, sameTaxAnswer, type TaxAnswer, type TaxAnswerRefused } from './tax-answer';
 import { zoneAfterAddressSave, type RegionZones, type ZoneChoice, type ZoneState } from './zone';
 
 /** The origins of a seller file (data design 3.1), as `identity` publishes them. */
@@ -47,6 +48,8 @@ export interface SellerFileDraft {
    * assigned does not count: the seller still has to say what it does.
    */
   readonly activityRequested: boolean;
+  /** The seller's answer to the indirect-tax question (ADR-0071 decision 4), or null: not asked yet. */
+  readonly taxRegistration: TaxAnswer | null;
 }
 
 export const EMPTY_DRAFT: SellerFileDraft = Object.freeze({
@@ -61,6 +64,7 @@ export const EMPTY_DRAFT: SellerFileDraft = Object.freeze({
   slug: null,
   identifier: null,
   activityRequested: false,
+  taxRegistration: null,
 });
 
 export interface SellerFileState {
@@ -145,13 +149,14 @@ export type DraftRefused =
   DraftFrozen | { readonly code: 'phone.required' } | { readonly code: 'timezone.not-selectable' };
 
 /**
- * The parts of a complete draft (brief AC 5), in the order of the form: details, activities,
- * address, number, slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
+ * The parts of a complete draft (brief AC 5), in the order of the form: details with the tax
+ * question, activities, address, number, slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
  */
 export const DRAFT_PARTS = [
   'storeName',
   'businessName',
   'phone',
+  'taxRegistration',
   'activity',
   'address',
   'timezone',
@@ -301,12 +306,13 @@ export class SellerFile {
 
   /**
    * The mandatory parts the draft does not hold yet, in the order of the form. An approved file
-   * never misses its activities: it was approved with a set, chosen by the seller or by an admin.
+   * never misses its activities, which it was approved with, nor the tax answer: from the approval
+   * on the tax profile holds the registration, and the draft is frozen.
    */
   missing(requirements: DraftRequirements): readonly DraftPart[] {
     const missing = missingParts(this.#state.draft, requirements);
     return this.#state.hasApprovedRevision
-      ? missing.filter((part) => part !== 'activity')
+      ? missing.filter((part) => part !== 'activity' && part !== 'taxRegistration')
       : missing;
   }
 
@@ -395,6 +401,32 @@ export class SellerFile {
     if (frozen !== null) return err(frozen);
     if (sameIdentifier(this.#state.draft.identifier, identifier)) return ok(undefined);
     this.apply({ ...this.#state.draft, identifier }, now, requirements);
+    return ok(undefined);
+  }
+
+  /**
+   * Saves the answer to the indirect-tax question (ADR-0071 decision 4). A yes has the date the
+   * registration started, not after today in the seller's operating zone, or in `marketZone` while
+   * no address is saved; the submission checks the date again in the zone it is then read in.
+   * Saving the answer the draft already has changes nothing (no version bump).
+   */
+  saveTaxRegistration(
+    answer: TaxAnswer,
+    marketZone: string,
+    now: Temporal.Instant,
+    requirements: DraftRequirements,
+  ): Result<void, DraftFrozen | TaxAnswerRefused> {
+    const frozen = this.frozen();
+    if (frozen !== null) return err(frozen);
+    const zone = this.#state.draft.zone?.operatingTimezone ?? marketZone;
+    const checked = checkTaxAnswer(answer, now, zone);
+    if (!checked.ok) return checked;
+    if (sameTaxAnswer(this.#state.draft.taxRegistration, answer)) return ok(undefined);
+    this.apply(
+      { ...this.#state.draft, taxRegistration: Object.freeze({ ...answer }) },
+      now,
+      requirements,
+    );
     return ok(undefined);
   }
 
@@ -560,6 +592,7 @@ export function missingParts(
     storeName: draft.storeName !== null,
     businessName: draft.businessName !== null,
     phone: draft.phone !== null,
+    taxRegistration: draft.taxRegistration !== null,
     activity: draft.activityRequested,
     address: draft.address !== null,
     timezone: draft.zone !== null,

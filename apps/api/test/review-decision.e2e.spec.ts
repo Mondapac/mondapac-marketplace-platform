@@ -31,7 +31,8 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { InMemoryRegisterChecks } from './support/sellers-register-fakes';
+import { TAX_PROFILE_REPOSITORY } from '../src/modules/sellers/application/ports/tax-profile.repository';
+import { InMemoryRegisterChecks, InMemoryTaxProfiles } from './support/sellers-register-fakes';
 import {
   FakeAccess,
   FakeDecider,
@@ -162,6 +163,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(new InMemoryClaims())
           .overrideProvider(ADMIN_FLAG_REPOSITORY)
           .useValue(new InMemoryFlags())
+          .overrideProvider(TAX_PROFILE_REPOSITORY)
+          .useValue(new InMemoryTaxProfiles())
           .overrideProvider(SHOP_SLUG_REPOSITORY)
           .useValue(new InMemorySlugs())
           // ADR-0060 decision 7: an approval takes the area-set lock and places the revision's
@@ -255,6 +258,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           serviceAreaCode: 'open',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: null,
+          taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },

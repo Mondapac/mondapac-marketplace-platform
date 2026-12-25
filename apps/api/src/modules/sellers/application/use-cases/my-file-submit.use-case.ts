@@ -86,6 +86,8 @@ export interface MyFileSubmitted {
 export type MyFileSubmitFailure =
   | { readonly code: 'file.incomplete'; readonly missing: readonly DraftPart[] }
   | { readonly code: 'address.outside-service-area' }
+  /** The tax answer's date is after today in the zone of the address (ADR-0071 decision 4). */
+  | { readonly code: 'tax.effective-from-future' }
   | { readonly code: 'file.already-submitted' }
   | { readonly code: 'file.change-request-required' }
   | { readonly code: 'seller-access.wrong-state' }
@@ -132,8 +134,8 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  *    the seller stays rejected). The re-application commits in `identity`'s own unit; if the
  *    write that follows fails, the seller stays `pending` with its draft and submits again
  *    without using another re-application;
- * 3. one read-only unit loads the file, its pending and latest revisions, the stored register
- *    result of the draft's number and the tax answer; a pending revision is
+ * 3. one read-only unit loads the file, its pending and latest revisions, and the stored
+ *    register result of the draft's number; a pending revision is
  *    `file.already-submitted`, a file with an approved revision `file.change-request-required`;
  * 4. completeness and the ServiceArea are judged against the Market's current configuration (not
  *    the stored hint) and the slug is parsed again against today's reserved words;
@@ -248,8 +250,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
             plan !== null && index !== null
               ? await this.deps.registerChecks.find(market, owner.sellerId, index)
               : null;
-          const tax = await this.deps.taxProfiles.findBySellerId(market, owner.sellerId);
-          return ok({ file, pending, latest, existing, tax });
+          return ok({ file, pending, latest, existing });
         },
         { readOnly: true },
       );
@@ -257,7 +258,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       return this.unavailable(context, 'read-failed', error);
     }
     if (!loaded.ok || loaded.value === null) return err({ code: 'file.not-found' });
-    const { file: current, pending, latest: latestRevision, existing, tax } = loaded.value;
+    const { file: current, pending, latest: latestRevision, existing } = loaded.value;
 
     if (current.state.hasApprovedRevision) return err({ code: 'file.change-request-required' });
     if (access !== 'pending' && access !== 'rejected') {
@@ -323,7 +324,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
         address: address.fields,
         registeredAddress: registered?.fields ?? null,
         identifier,
-        registeredForIndirectTax: tax?.asOf(clock.now())?.registeredForIndirectTax ?? null,
+        registeredForIndirectTax: draft.taxRegistration?.registered ?? null,
       };
     } catch (error) {
       return this.unavailable(context, 'decrypt-failed', error);
@@ -342,6 +343,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       { ...draft, serviceAreaCode: area?.code ?? null },
       requirements,
       area?.sellerOnboardingEnabled ?? null,
+      clock.now(),
     );
     if (!evaluated.ok) {
       return evaluated.error.code === 'service-area.outside'

@@ -199,6 +199,7 @@ function revision(
       ...zones,
       serviceAreaCode: 'area-1',
       identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(1)),
+      taxRegistration: null,
     },
     contentHash: `hmac-sha256:${'a'.repeat(64)}` as never,
     register: { outcome: 'not-performed', mismatches: [], checkedAt: null },

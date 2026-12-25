@@ -19,6 +19,7 @@ const PLAIN = new Set([
   'request.throttled',
   'lookup.limit',
   'address.outside-service-area',
+  'tax.effective-from-future',
   'seller-access.reapply-limit',
 ]);
 
