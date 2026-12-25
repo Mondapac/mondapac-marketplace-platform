@@ -78,7 +78,7 @@ export interface CustomerNotesPage {
   readonly nextCursor: string | null;
 }
 
-export const ACTIVITY_CATEGORIES = ['account', 'orders', 'admin'] as const;
+export const ACTIVITY_CATEGORIES = ['account', 'orders', 'reviews', 'admin'] as const;
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number];
 
 export const ACTIVITY_KINDS = [
@@ -89,11 +89,20 @@ export const ACTIVITY_KINDS = [
   'account-enabled',
   'order-paid',
   'refund-succeeded',
+  'review-published',
+  'review-held',
+  'review-hidden',
+  'review-restored',
+  'consent-changed',
   'page-opened',
   'note-added',
   'group-added',
   'group-removed',
   'renamed-by-admin',
+  'address-revealed',
+  'sign-in-address-revealed',
+  'signed-out-by-admin',
+  'password-reset-sent',
 ] as const;
 
 /** One entry of POST customers/admin/customers/:accountId/activity. */

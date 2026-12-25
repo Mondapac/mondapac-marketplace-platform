@@ -60,6 +60,8 @@ export interface CampaignContentItem extends ContentRef {
   } | null;
   /** Empty: ready. */
   readonly issues: readonly ContentIssue[];
+  /** Buyers do not see it now: planned campaigns decide when it shows, and none of them runs. */
+  readonly hidden: boolean;
 }
 export interface CampaignContent {
   readonly notReady: number;

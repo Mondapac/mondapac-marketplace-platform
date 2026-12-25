@@ -12,7 +12,9 @@ import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-cons
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
 import { ReadMarketingEmailAudience } from './application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
+import { SetPushConsent } from './application/use-cases/set-push-consent.use-case';
 import { ViewEmailPreferences } from './application/use-cases/view-email-preferences.use-case';
+import { ViewPushConsent } from './application/use-cases/view-push-consent.use-case';
 import { WithdrawMarketingEmailByLink } from './application/use-cases/withdraw-marketing-email-by-link.use-case';
 import { AdminCustomerConsentHistory } from './application/use-cases/admin-customer-consent-history.use-case';
 import { AdminCustomerConsent } from './application/use-cases/admin-customer-consent.use-case';
@@ -72,22 +74,35 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       MarketingEmailConsentOf,
       ReadMarketingEmailAudience,
       WithdrawMarketingEmailByLink,
+      // Marketing plan PR 5.5: notifications on the customer's devices.
+      ViewPushConsent,
+      SetPushConsent,
       // Customers management phase 2b: the admin's reads of one customer's consent.
       AdminCustomerConsent,
       AdminCustomerConsentHistory,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: LEGAL_FACADE,
-      inject: [MarketingEmailConsentOf, ReadMarketingEmailAudience, WithdrawMarketingEmailByLink],
+      inject: [
+        MarketingEmailConsentOf,
+        ReadMarketingEmailAudience,
+        WithdrawMarketingEmailByLink,
+        ViewPushConsent,
+        SetPushConsent,
+      ],
       useFactory: (
         marketingEmailConsentOf: MarketingEmailConsentOf,
         readMarketingEmailAudience: ReadMarketingEmailAudience,
         withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink,
+        viewPushConsent: ViewPushConsent,
+        setPushConsent: SetPushConsent,
       ) =>
         new LegalFacadeImplementation({
           marketingEmailConsentOf,
           readMarketingEmailAudience,
           withdrawMarketingEmailByLink,
+          viewPushConsent,
+          setPushConsent,
         }),
     },
     {

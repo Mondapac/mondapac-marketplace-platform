@@ -4,7 +4,7 @@ import { Badge, Card, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../../pricing/format.ts';
-import { formatInstant } from '../../shared/format.ts';
+import { useInstant } from '../../shared/panel-zone.tsx';
 import { HEALTH_METRICS, type HealthBand, type SellerHealthRead } from '../health-types.ts';
 import {
   HEALTHY_FROM,
@@ -126,7 +126,7 @@ function Ring({
 export function HealthPanel({ health }: { readonly health: SellerHealthRead | null }) {
   const t = useTranslations('sellers.health');
   const o = useTranslations('sellers.overview.health');
-  const locale = useLocale();
+  const instant = useInstant();
   if (health === null) return <Unavailable title={t('title')} />;
   const card = health.current;
   if (card === null) {
@@ -159,7 +159,7 @@ export function HealthPanel({ health }: { readonly health: SellerHealthRead | nu
               </span>
             )}
             <span className="text-sm text-fg-muted">
-              {o('scored', { orders: card.orders, when: formatInstant(card.computedAt, locale) })}
+              {o('scored', { orders: card.orders, when: instant(card.computedAt) })}
             </span>
             {scored && card.lowestMetric !== null && known(card.lowestMetric) ? (
               <span className="text-sm text-fg-secondary">

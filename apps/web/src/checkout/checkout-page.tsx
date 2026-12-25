@@ -14,7 +14,7 @@ import {
 import { codeForPay, codeToSend } from '../cart/discount-code.ts';
 import { useServerSummary } from '../cart/cart-pricing.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
-import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
+import { recipientLine } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
 import { useAreaCheck } from '../delivery/area-check.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -301,7 +301,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   if (!view || blocked) return null;
 
   const addressLine = saved
-    ? `${recipientName(saved)}: ${savedLine(saved)}`
+    ? recipientLine(saved, locale)
     : newAddressLine(fresh, newRegion(fresh, areaCheck), t('new-address-summary'));
   const ready = deliveryStatus(sellerIds, states, choices);
   const block: PayBlock = !online

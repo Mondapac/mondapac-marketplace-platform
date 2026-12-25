@@ -16,6 +16,8 @@ import { CustomersBulk } from './customers-bulk.tsx';
 import { CustomersList } from './customers-list.tsx';
 import { GroupPage } from './group-page.tsx';
 import {
+  ACTIVITY_KINDS,
+  isKnownKind,
   activityHref,
   type ActivityEntry,
   type ActivityPage,
@@ -140,6 +142,15 @@ describe('the group filter of the list query', () => {
     expect(selectorOf(query)).toEqual({ view: 'all', filters: { group: G1 } });
     expect(filtersOfApi(apiFilters(query.filters))).toEqual({ group: G1 });
     expect(filtersOfApi({ group: 'not-an-id' })).toEqual({});
+  });
+});
+
+describe('activity kinds', () => {
+  it('has words for every kind, so only a kind of a newer API reads "Other activity"', () => {
+    const texts: Readonly<Record<string, string>> = messages.customers.activity.kind;
+    expect(ACTIVITY_KINDS.filter((kind) => !texts[kind])).toEqual([]);
+    expect(isKnownKind('consent-changed')).toBe(true);
+    expect(isKnownKind('from-a-newer-api')).toBe(false);
   });
 });
 

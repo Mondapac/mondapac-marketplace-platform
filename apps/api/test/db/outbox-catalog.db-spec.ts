@@ -775,6 +775,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_reserved_idx ON promotions.redemptions USING btree (market_id, reserved_at, id) WHERE (status = 'RESERVED'::text)",
   'promotions.redemptions_units_live_idx':
     "CREATE INDEX redemptions_units_live_idx ON promotions.redemptions USING btree (market_id, promotion_id, units) WHERE ((status <> 'RELEASED'::text) AND (units IS NOT NULL))",
+  // FE-20261225-referral-reward-after-refund-window: the referrals whose return period is over.
+  'promotions.referrals_due_idx':
+    "CREATE INDEX referrals_due_idx ON promotions.referrals USING btree (market_id, due_at, id) WHERE (status = 'WAITING'::text)",
   'promotions.referrals_held_idx':
     "CREATE INDEX referrals_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (status = 'HELD'::text)",
 };

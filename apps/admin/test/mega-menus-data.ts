@@ -316,6 +316,10 @@ const AREAS: AreaNames = {
 
 /** What the API answers to the reads of the editor, by path; null for any other path. */
 export function answerOf(path: string): unknown {
+  // No marketing campaign decides when anything shows.
+  if (path.startsWith('marketing/admin/content-campaigns?')) {
+    return { byCampaignDates: false, items: [] };
+  }
   const query = new URLSearchParams(path.split('?')[1] ?? '');
   const ids = query.get('ids')?.split(',');
   const q = (query.get('q') ?? '').toLowerCase();

@@ -176,7 +176,7 @@ export const LIBRARY: Library = {
     conditions: 10,
     benefits: 20,
     offers: 10,
-    languages: 10,
+    languages: 20,
     nameLength: 60,
     descriptionLength: 500,
   },

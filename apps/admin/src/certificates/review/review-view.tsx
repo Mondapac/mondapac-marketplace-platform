@@ -245,13 +245,34 @@ export function ReviewView({
           {page.confirmation === null &&
           canReview &&
           (!decided || certificate.status === 'approved') &&
-          submission.issuer !== null &&
-          (submission.issuer.channels ?? []).length > 0 ? (
-            <ConfirmationForm
-              {...common}
-              issuerName={submission.issuer.displayName}
-              channels={submission.issuer.channels ?? []}
-            />
+          submission.issuer !== null ? (
+            (submission.issuer.channels ?? []).length > 0 ? (
+              <ConfirmationForm
+                {...common}
+                issuerName={submission.issuer.displayName}
+                channels={submission.issuer.channels ?? []}
+              />
+            ) : (
+              <div className="mt-3">
+                <Banner tone="attention">
+                  {submission.issuer.state === 'derecognised'
+                    ? t('confirmation.no-contact-derecognised', {
+                        issuer: submission.issuer.displayName,
+                      })
+                    : t.rich('confirmation.no-contact', {
+                        issuer: submission.issuer.displayName,
+                        link: (chunks) => (
+                          <a
+                            className="text-link underline"
+                            href={`/certificates/issuers/${encodeURIComponent(submission.issuer!.issuerId)}`}
+                          >
+                            {chunks}
+                          </a>
+                        ),
+                      })}
+                </Banner>
+              </div>
+            )
           ) : null}
         </Section>
 

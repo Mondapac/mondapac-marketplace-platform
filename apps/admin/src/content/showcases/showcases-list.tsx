@@ -12,6 +12,8 @@ import type {
   PagedFilterField,
   PagedListConfig,
 } from '../../shared/paged-list/types.ts';
+import { HiddenByCampaign } from '../campaign-dates/campaign-notes.tsx';
+import { createContentCampaignsStore } from '../campaign-dates/content-campaigns.ts';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { ShowcaseStatCell } from './showcase-performance.tsx';
 import { LIST_STATS_DAYS, createShowcaseStatsStore, statsSpan } from './showcase-stats.ts';
@@ -82,6 +84,9 @@ export function ShowcasesList({
   const router = useRouter();
   // The views and clicks of the rows drawn, one read per page; read again with the list.
   const stats = useMemo(() => createShowcaseStatsStore(statsSpan(LIST_STATS_DAYS)), [refreshKey]);
+
+  // The campaigns that decide when those rows show, in the same way.
+  const campaigns = useMemo(() => createContentCampaignsStore('SHOWCASE'), [refreshKey]);
 
   const rowActions = useCallback(
     (row: ShowcaseSummary): readonly MenuItem[] => {
@@ -166,7 +171,14 @@ export function ShowcasesList({
             id,
             header,
             corner: true,
-            cell: (row) => <ShowcaseStatusBadge status={row.status} />,
+            cell: (row) => (
+              <span className="flex flex-col items-start gap-1">
+                <ShowcaseStatusBadge status={row.status} />
+                {row.status === 'live' ? (
+                  <HiddenByCampaign store={campaigns} id={row.id} zone={zone} />
+                ) : null}
+              </span>
+            ),
           };
         case 'content':
           return {
@@ -242,7 +254,7 @@ export function ShowcasesList({
           };
       }
     },
-    [t, tl, locale, zone, stats],
+    [t, tl, locale, zone, stats, campaigns],
   );
 
   const config: PagedListConfig<ShowcaseSummary> = useMemo(
