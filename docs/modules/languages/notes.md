@@ -632,3 +632,18 @@ there: the picker and the guest's cookie follow the published list. See
   shows it to a buyer and cannot approve it, and a save over it fails on `translations_author_check` (nothing is
   lost or made live). After the first AI import there is no way back but forward: drafts and their history cannot
   be deleted, and `down.sql` always refuses.
+
+## AI drafts approved together (translation plan 2.1, third part; ADR-0068 decision 5)
+- **What may go together:** AI drafts of one area of one panel (`admin`, `seller`) that are not sensitive and have no
+  doubt. Site, mail and page texts, sensitive texts, a new claim word and every doubtful draft (also
+  `not-compared`) are read one by one. The approval runs every check of the server again and does not trust the stored marks.
+- **How:** `GET languages/admin/translations/ai-draft-parts` (areas and counts), `GET …/ai-draft-sample` (at most
+  1,000 texts, a sample of 20 and a digest), `POST …/approve-ai-drafts` with that digest. The digest names each text
+  at its version, so nobody approves another set than the one the sample came from: any change answers
+  `translations.conflict` and the person reads a new sample. The digest also picks the sample. An area with more
+  than 1,000 is approved in rounds.
+- **The record:** each text has its own `approve` row in the history with the person's account. The audit log gets
+  one row `languages.translations.approved-in-bulk` per 200 texts, with how many were approved and how large the
+  sample of the whole approval was (do not add up the samples).
+- **Permission:** `languages.translation.approve`, within the account's scope. In the panel: "Approve AI drafts…" on
+  Content › Translations. The server cannot know that the person read the sample; the tick is their word.

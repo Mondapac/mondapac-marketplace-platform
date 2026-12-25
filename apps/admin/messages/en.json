@@ -33776,6 +33776,31 @@
       "body-ai": "{count, plural, one {This text is an AI draft} other {These texts are AI drafts}} that no person has approved yet. Read the {language} text and compare it with the English. After you approve, it is used like any other translation; texts about consent, cookies and reviews also need a second person.",
       "waiting": "{count, plural, one {# text approved. It now needs} other {# texts approved. They now need}} a second person."
     },
+    "bulk": {
+      "open": "Approve AI drafts…",
+      "title": "Approve {language} AI drafts together",
+      "body": "For panel texts without a doubt. Choose an area and read the sample. Texts of the site, emails and pages, and money, certificate and delete texts, are approved one by one in the list.",
+      "loading": "Loading the drafts…",
+      "nothing": "No area holds AI drafts that can be approved together.",
+      "area": "Area",
+      "choose": "Choose an area",
+      "one-area": "{panel} · {area} ({count, plural, one {# text} other {# texts}})",
+      "alone": "{count, plural, one {# more draft of this area is sensitive or has a doubt. Approve it} other {# more drafts of this area are sensitive or have a doubt. Approve them}} in the list.",
+      "sample": "{count, plural, one {This is the only text.} other {A sample of {shown, number} of {count, number} texts.}}",
+      "more": "The area has more: approve these {count, number} first, then the rest.",
+      "sample-label": "Sample of the drafts",
+      "read": "{count, plural, one {I have read this text and it is right} other {I have read these # texts and they are right}}",
+      "changed": "Some drafts of this area changed, so nothing was approved.",
+      "again": "Below is a new sample. Read it before you approve.",
+      "stopped": "The approval stopped before the end. Some texts may be approved already.",
+      "retry": "Try again",
+      "none-left": "No draft of this area can be approved together any more. Approve the ones that are left one by one in the list.",
+      "wrong": "If one is wrong, cancel and correct it in the list: search for its key.",
+      "skipped": "{count, plural, one {# text changed meanwhile and was} other {# texts changed meanwhile and were}} left as before.",
+      "cancel": "Cancel",
+      "confirm": "{count, plural, =0 {Approve} one {Approve # text} other {Approve # texts}}",
+      "done": "{count, plural, one {# text approved} other {# texts approved}}"
+    },
     "list": {
       "tabs": "Translation views",
       "tab": {

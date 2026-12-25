@@ -3350,6 +3350,19 @@
     }
   },
   {
+    "action": "languages.translations.approved-in-bulk",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "approved": "integer",
+      "kind": "enumOf(site|email|page|admin|seller)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "sample": "integer"
+    }
+  },
+  {
     "action": "languages.translations.exported",
     "targetType": "languages.market-language",
     "targetId": "id",
