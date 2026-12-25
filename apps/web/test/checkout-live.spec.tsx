@@ -713,10 +713,23 @@ describe('live checkout', () => {
       await waitFor(() =>
         expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
       );
+      answers['POST orders/pay'] = {
+        status: 200,
+        body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+      };
       fireEvent.click(payButtons()[0]!);
-      await waitFor(() => expect(posted('orders/pay')).toHaveLength(2));
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      expect(posted('orders/pay')).toHaveLength(2);
       expect(posted('orders/pay')[1]!.body).not.toHaveProperty('code');
       expect(posted('orders/pay')[1]!.body).toMatchObject({ expectedTotal: aud('3390') });
+      // The answer that refused the code is also the one without it, so this order is never priced
+      // again without the code: that ask switched Pay off for a moment, and a press then was lost.
+      const { deliveryMethods } = posted('orders/pay')[1]!.body as { deliveryMethods: unknown };
+      const codes = posted('orders/summary')
+        .map((c) => c.body as { deliveryMethods: unknown; code?: string })
+        .filter((b) => JSON.stringify(b.deliveryMethods) === JSON.stringify(deliveryMethods))
+        .map((b) => b.code);
+      expect(codes).toEqual(['SPRING10', 'SPRING10']);
     });
   });
 
