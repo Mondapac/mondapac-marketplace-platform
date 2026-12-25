@@ -148,7 +148,7 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 ### F15. Rejection and submitting again (brief 4-B step 4; AC 11)
 | # | Step | Branch |
 |---|---|---|
-| 1 | After a reject, the next sign-in lands on S1 "Changes needed" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
+| 1 | After a reject, the next sign-in lands on S1 "Not approved" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
 | 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). Fields that changed since the last submission are not marked for the seller | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
 | 3 | After submit again: S1 "Awaiting review". The previous reason stays readable on S1 until the new decision | |
 
@@ -408,7 +408,7 @@ Cancel; sheet layout below 480 px; focus trap and return; no outside-click close
 |---|---|---|---|---|
 | S1 steps | n/a | 4 skeleton cards | "We couldn't load your account. Try again." | Steps after a blocked one show Waiting |
 | S2 to S5 | A new file shows empty fields | Skeleton fields | Load error with "Try again"; save error keeps the text | `file.decision-in-progress`, view-only |
-| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review` and `not-approved` |
+| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review`, nor in `not-approved` when `mayApplyAgain` is false |
 | S7 | Description and similar: "Nothing here yet." in the text area helper | Skeleton cards | Section-level "Try again" | Staff or no edit; identity cards for non-owners |
 | P1 | Awaiting review: "No sellers are waiting. You're up to date." Incomplete: "No incomplete applications." Changes needed, Not approved, Suspended, Invited: "No sellers here." Outside-area filter: "No sellers are outside the service area." | 8 skeleton rows | Card-level error with "Try again" | View-only: disabled actions with reasons |
 | P3 | Other sellers: "None found." History: "No earlier submissions." | Skeleton cards | "We couldn't load this submission." | Withdrawn, decided, or decision under way: read-only |
