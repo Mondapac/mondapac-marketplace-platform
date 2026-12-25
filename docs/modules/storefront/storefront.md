@@ -1721,6 +1721,25 @@ still accepts them).
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
 
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).
+
+### Shown by the campaign's dates (part 2)
+
+`CAMPAIGN_DISPLAY` is a registry like `SITE_OFFERS`: marketing registers a `CampaignDisplaySource`,
+storefront imports nothing of marketing. `application/campaign-display.ts` holds the rule and is asked
+outside any unit by the public popup read, the slides of a page, `liveShowcases`, `liveSlides` and
+`livePopup`. A slide outside its campaign counts as switched off, so the fallback slide takes its
+place. The rule itself and its switch: `docs/modules/marketing/notes.md`.
+
 ## Brand references follow a merge (Brands upgrade PR 2.2, 24 Dec 2026)
 
 Content names a brand by its id in four kinds of place: a slide's link and a slider's "See all"; a showcase's source,
@@ -1767,22 +1786,3 @@ FE-20261223-storefront-brand-references-full-history (a panel warning for a skip
 The buyer's own level in the buyer club, on the account home, in the account menu and on
 `/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
 and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
-
-## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
-
-`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
-pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
-published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
-caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
-its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
-(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
-that follows an offer is judged by its slider and switch alone
-(FE-20261224-marketing-slide-offer-state).
-
-### Shown by the campaign's dates (part 2)
-
-`CAMPAIGN_DISPLAY` is a registry like `SITE_OFFERS`: marketing registers a `CampaignDisplaySource`,
-storefront imports nothing of marketing. `application/campaign-display.ts` holds the rule and is asked
-outside any unit by the public popup read, the slides of a page, `liveShowcases`, `liveSlides` and
-`livePopup`. A slide outside its campaign counts as switched off, so the fallback slide takes its
-place. The rule itself and its switch: `docs/modules/marketing/notes.md`.
