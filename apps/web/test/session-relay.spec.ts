@@ -349,6 +349,32 @@ describe('storefront session relay: what may cross', () => {
     ).toBe(false);
   });
 
+  it("allows only the buyer's own notification devices, each route with its method (PR 5.5)", () => {
+    const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const own = ['notifications', 'me', 'push'];
+    for (const [method, route] of [
+      ['GET', own],
+      ['DELETE', own],
+      ['POST', [...own, 'devices']],
+      ['POST', [...own, 'devices', 'confirm']],
+      ['DELETE', [...own, 'devices', ID]],
+    ] as const) {
+      expect(isSessionPathAllowed(method, route)).toBe(true);
+    }
+    for (const [method, route] of [
+      ['POST', own],
+      ['PUT', own],
+      ['GET', [...own, 'devices']],
+      ['DELETE', [...own, 'devices']],
+      ['DELETE', [...own, 'devices', 'confirm']],
+      ['POST', [...own, 'devices', ID]],
+      ['GET', ['notifications', 'seller', 'push']],
+      ['POST', ['notifications', 'seller', 'push', 'devices']],
+    ] as const) {
+      expect(isSessionPathAllowed(method, route)).toBe(false);
+    }
+  });
+
   it('passes on only a well shaped notices query', () => {
     const base = 'https://shop.example/api/notifications/me/notices';
     const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';

@@ -23,6 +23,7 @@ export const PAYMENTS_VIEW = 'payments.customer-payment.view';
 export const ORDERS_VIEW_KEY = 'ordering.order.view';
 
 const maybe = (ctx: CellContext, key: string, value: string): string =>
+  // messages: by caller
   ctx.t.has(`${key}.${value}`) ? ctx.t(`${key}.${value}`) : value;
 
 const money = (ctx: CellContext, value: MoneyAmount): string =>

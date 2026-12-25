@@ -14,6 +14,10 @@
 //              payment routes, page loads included (offline they get the browser's own error).
 // PCI DSS 4.0: /_next/static scripts on the checkout page can still come from this worker's cache, so
 // sw.js belongs in the payment-page script inventory (6.4.3) and change/tamper detection (11.6.1).
+// NOTIFICATIONS (marketing plan PR 5.5, docs/modules/notifications/customer-push.md)
+//   A push shows the title and text it carries and opens its page: a campaign link of this site and
+//   nothing else. "Stop these" ends this browser's subscription here, without a sign-in or a page; the
+//   API finds it gone at the next send. The worker calls no API and keeps nothing of the message.
 // UPDATE: no skipWaiting. A new version waits until the old tabs close; the version is the build
 // id in this script's URL (?v=), so every deploy installs fresh caches and activate deletes the old ones.
 
@@ -125,4 +129,55 @@ self.addEventListener('fetch', (event) => {
       })(),
     );
   }
+});
+
+// The words of the button under a notification, approved with the consent (phone-1). A push arrives with
+// the site closed, so the worker can ask for no texts; a language not listed here reads English.
+const STOP_WORDS = { en: 'Stop these', fa: 'دیگر نفرست', ar: 'أوقِف هذه الإشعارات' };
+const RIGHT_TO_LEFT = ['fa', 'ar'];
+const CAMPAIGN_PATH = /^\/go\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BRAND = 'Mondapac';
+
+/** What a push says, or null for a message this version cannot read. */
+function messageOf(data) {
+  try {
+    const { v, kind, title, body, path, language } = data.json();
+    const known = v === 1 && kind === 'campaign' && CAMPAIGN_PATH.test(path);
+    if (!known || typeof title !== 'string' || typeof body !== 'string') return null;
+    return { title, body, path, language: Object.hasOwn(STOP_WORDS, language) ? language : 'en' };
+  } catch {
+    return null;
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const message = messageOf(event.data);
+  const language = message ? message.language : 'en';
+  // Always shown: a browser ends the permission of a site whose push stays silent.
+  event.waitUntil(
+    self.registration.showNotification(message ? message.title : BRAND, {
+      body: message ? message.body : '',
+      icon: '/icons/icon-192.png',
+      lang: language,
+      dir: RIGHT_TO_LEFT.includes(language) ? 'rtl' : 'ltr',
+      data: { path: message ? message.path : '/' },
+      actions: [{ action: 'stop', title: STOP_WORDS[language] }],
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  if (event.action === 'stop') {
+    // It closes once they really stopped; a browser that could not leaves it there to press again.
+    event.waitUntil(
+      self.registration.pushManager
+        .getSubscription()
+        .then((subscription) => subscription === null || subscription.unsubscribe())
+        .then((stopped) => stopped && event.notification.close()),
+    );
+    return;
+  }
+  event.notification.close();
+  const path = event.notification.data && event.notification.data.path;
+  event.waitUntil(self.clients.openWindow(CAMPAIGN_PATH.test(path) ? path : '/'));
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SOURCE = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://shop.example.test';
@@ -34,14 +34,43 @@ function load(opts: { version?: string; online?: boolean; htmlAssets?: string[] 
   )
     .map((a) => `<link href="${a}">`)
     .join('')}</html>`;
+  const shown: { title: string; options: Record<string, unknown> }[] = [];
+  const opened: string[] = [];
+  const push = { subscribed: true, stuck: false };
   const sandbox = {
     self: {
+      registration: {
+        showNotification: (title: string, options: Record<string, unknown>) => {
+          shown.push({ title, options });
+          return Promise.resolve();
+        },
+        pushManager: {
+          getSubscription: () =>
+            Promise.resolve(
+              push.subscribed
+                ? {
+                    unsubscribe: () => {
+                      if (push.stuck) return Promise.resolve(false);
+                      push.subscribed = false;
+                      return Promise.resolve(true);
+                    },
+                  }
+                : null,
+            ),
+        },
+      },
       location: {
         href: `${ORIGIN}/sw.js${opts.version ? `?v=${opts.version}` : ''}`,
         origin: ORIGIN,
       },
       addEventListener: (type: string, fn: Listener) => (listeners[type] = fn),
-      clients: { claim: () => Promise.resolve() },
+      clients: {
+        claim: () => Promise.resolve(),
+        openWindow: (path: string) => {
+          opened.push(path);
+          return Promise.resolve(null);
+        },
+      },
     },
     caches,
     fetch: (r: Request | string, init?: RequestInit) => {
@@ -76,7 +105,13 @@ function load(opts: { version?: string; online?: boolean; htmlAssets?: string[] 
     listeners[type]?.({ waitUntil: (x: Promise<unknown>) => (p = x) });
     await p;
   };
-  return { stores, fetched, state, event, wait };
+  /** A `push` or `notificationclick`; the promise the worker asked to wait for. */
+  const tell = async (type: 'push' | 'notificationclick', event: object) => {
+    const promises: Promise<unknown>[] = [];
+    listeners[type]?.({ ...event, waitUntil: (x: Promise<unknown>) => promises.push(x) });
+    await Promise.all(promises);
+  };
+  return { stores, fetched, state, event, wait, tell, shown, opened, push };
 }
 
 const get = (path: string, init: RequestInit = {}, mode?: RequestMode) => {
@@ -216,5 +251,92 @@ describe('service worker caching rules', () => {
       await sw.wait('install');
       expect([...sw.stores.keys()]).toContain('mp-web-shell-v1');
     }
+  });
+});
+
+describe('notifications of a campaign', () => {
+  const MESSAGE = {
+    v: 1,
+    kind: 'campaign',
+    title: 'Fresh dates',
+    body: 'New season dates are in.',
+    path: '/go/dates-2026',
+    language: 'en',
+  };
+  const push = (message: unknown) => ({ data: { json: () => message } });
+  const close = vi.fn();
+  const click = (path: unknown, action = '') => ({
+    action,
+    notification: { close, data: { path } },
+  });
+  beforeEach(() => close.mockClear());
+
+  it('shows the title and text it carries, with the button that stops them', async () => {
+    const sw = load();
+    await sw.tell('push', push(MESSAGE));
+    expect(sw.shown).toEqual([
+      {
+        title: 'Fresh dates',
+        options: {
+          body: 'New season dates are in.',
+          icon: '/icons/icon-192.png',
+          lang: 'en',
+          dir: 'ltr',
+          data: { path: '/go/dates-2026' },
+          actions: [{ action: 'stop', title: 'Stop these' }],
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['fa', 'rtl', 'دیگر نفرست'],
+    ['ar', 'rtl', 'أوقِف هذه الإشعارات'],
+    ['de', 'ltr', 'Stop these'],
+    ['toString', 'ltr', 'Stop these'],
+  ])('words the button in %s', async (language, dir, title) => {
+    const sw = load();
+    await sw.tell('push', push({ ...MESSAGE, language }));
+    expect(sw.shown[0]!.options).toMatchObject({ dir, actions: [{ action: 'stop', title }] });
+  });
+
+  it.each([
+    ['another version', push({ ...MESSAGE, v: 2 })],
+    ['another kind', push({ ...MESSAGE, kind: 'order' })],
+    ['another site', push({ ...MESSAGE, path: 'https://evil.test/go/x' })],
+    ['a page that is no campaign link', push({ ...MESSAGE, path: '/go/../account' })],
+    ['no title', push({ ...MESSAGE, title: 5 })],
+    ['no message', { data: null }],
+  ])('still shows something, and only the home page, for %s', async (_case, event) => {
+    const sw = load();
+    await sw.tell('push', event);
+    expect(sw.shown).toMatchObject([
+      { title: 'Mondapac', options: { body: '', data: { path: '/' } } },
+    ]);
+  });
+
+  it('opens the campaign link on a tap, and never another address', async () => {
+    const sw = load();
+    await sw.tell('notificationclick', click('/go/dates-2026'));
+    for (const path of ['https://evil.test/', '//evil.test/go/x', '/go/x/y', undefined]) {
+      await sw.tell('notificationclick', click(path));
+    }
+    expect(sw.opened).toEqual(['/go/dates-2026', '/', '/', '/', '/']);
+    expect(sw.push.subscribed).toBe(true);
+  });
+
+  it('"Stop these" ends the subscription without a page, a request or a sign-in', async () => {
+    const sw = load();
+    await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
+    await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
+    expect([sw.push.subscribed, sw.opened, sw.fetched]).toEqual([false, [], []]);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Stop these" leaves the notification there when the browser could not stop them', async () => {
+    const sw = load();
+    sw.push.stuck = true;
+    await sw.tell('notificationclick', click('/go/dates-2026', 'stop'));
+    expect(close).not.toHaveBeenCalled();
   });
 });

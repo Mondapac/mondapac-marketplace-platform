@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RouteTexts } from '../../src/i18n/route-texts.tsx';
 import { requireSession } from '../../src/server/session.ts';
 
 /**
@@ -11,5 +12,5 @@ import { requireSession } from '../../src/server/session.ts';
  */
 export default async function ShellLayout({ children }: { readonly children: ReactNode }) {
   await requireSession();
-  return children;
+  return <RouteTexts folder="(shell)">{children}</RouteTexts>;
 }

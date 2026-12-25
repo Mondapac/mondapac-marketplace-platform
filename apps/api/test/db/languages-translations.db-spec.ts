@@ -22,6 +22,7 @@ import { SyncTranslationKeys } from '../../src/modules/languages/application/use
 import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
 import { ReadPageTexts } from '../../src/modules/languages/application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from '../../src/modules/languages/application/use-cases/read-reviewed-page-keys.use-case';
+import { PrismaRawReadPort } from '../../src/platform/persistence/raw-reads/prisma-raw-read-port';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -29,6 +30,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { createXlsxParser } from '../../src/platform/xlsx-import/xlsx-import-parser';
 import { ExceljsTranslationWorkbook } from '../../src/modules/languages/infrastructure/exceljs-translation-workbook';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { describeTranslationListAtSize } from './languages-translation-list.db-suite';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 
@@ -52,6 +54,10 @@ const SITE = {
   assistant: { 'quick-halal': 'Show halal meat' },
 };
 
+// The list and the sync at size, on the same tables: before the tests below, never beside them (their
+// revisions are insert-only, so nothing could empty the tables after them).
+describeTranslationListAtSize();
+
 describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) => {
   const market = marketOf(code);
   const clock = new FixedClock(T0);
@@ -73,7 +79,10 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     await sql.connect();
     deps = {
       unitOfWork: db.unitOfWork,
-      translations: new PrismaTranslationRepository(db.service),
+      translations: new PrismaTranslationRepository(
+        db.service,
+        new PrismaRawReadPort(db.root).forModule('languages'),
+      ),
       languages,
       defaults: new ConfigMarketDefaultLanguage(markets),
       manifest: { current: () => manifest },

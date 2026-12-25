@@ -133,7 +133,8 @@ async function offeredReward(
 }
 
 export interface MyReferralView {
-  readonly code: string;
+  /** Null until the customer has an order of their own: only then may they invite. */
+  readonly code: string | null;
   /** What each side gets in all, minor units of `currency`: the store credit and the coupon. */
   readonly referrerRewardMinor: bigint;
   readonly refereeRewardMinor: bigint;
@@ -154,7 +155,11 @@ export interface MyReferralView {
   readonly earnedMinor: bigint;
 }
 
-/** The customer's own referral code with the program's terms and their counts. Created on first ask. */
+/**
+ * The customer's own referral code with the program's terms and their counts. The code is made on the
+ * first ask after the customer's own first paid order (john, 25 Dec 2026): somebody who never ordered
+ * has nothing a friend's order could be compared with, and a code that is not on file is nobody's.
+ */
 export async function viewMyReferral(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -166,12 +171,10 @@ export async function viewMyReferral(
   const rules = switched.value.rules.referral ?? null;
   if (rules === null) return err({ code: 'promotions.not-found' });
   const now = deps.clock.now();
+  const history = await deps.orderHistory.lastOrderAt(context, customer.accountId);
 
-  return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
-    const program = await offerOf(deps, context, switched.value, rules, now);
-    // Before the code: a Market without a program needs no key for codes.
-    if (program === null) return err({ code: 'promotions.not-found' });
-    if (!deps.codeCrypto.available) return err({ code: 'promotions.unavailable' });
+  /** Inside the unit. Null when the code on file is another one. */
+  const codeOnFile = async (): Promise<string | null> => {
     const code = deps.codeCrypto.referralCode(
       subjectOf(context, customer.accountId),
       rules.alphabet,
@@ -188,13 +191,24 @@ export async function viewMyReferral(
       // The hash is taken by someone else: not expected for a 60-bit code; fail closed.
       if (inserted === 'duplicate') {
         const again = await deps.referrals.findCode(context.market, customer.accountId);
-        if (again === null || again.codeHash !== hash)
-          return err({ code: 'promotions.unavailable' });
+        if (again === null || again.codeHash !== hash) return null;
       }
     } else if (stored.codeHash !== hash) {
       // The pepper changed since the code was stored: the code on file cannot be shown.
-      return err({ code: 'promotions.unavailable' });
+      return null;
     }
+    return code;
+  };
+
+  return deps.unitOfWork.run<MyReferralView, PromotionsFailure>(context.market, async () => {
+    const program = await offerOf(deps, context, switched.value, rules, now);
+    // Before the code: a Market without a program needs no key for codes.
+    if (program === null) return err({ code: 'promotions.not-found' });
+    if (!deps.codeCrypto.available || !history.known)
+      return err({ code: 'promotions.unavailable' });
+    const hasOrdered = history.value !== null;
+    const code = hasOrdered ? await codeOnFile() : null;
+    if (hasOrdered && code === null) return err({ code: 'promotions.unavailable' });
     // A PENDING referral past its window is waiting to be marked EXPIRED: it is not pending.
     const mine = (status: ReferralRecord['status'], notExpiredAt?: Temporal.Instant) =>
       deps.referrals.countByReferrer(

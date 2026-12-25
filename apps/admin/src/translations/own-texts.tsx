@@ -162,6 +162,7 @@ export function OwnTextTranslationsLine({
   readonly unsavedNote: string | null;
   readonly csrfToken: string;
 }) {
+  // messages: by caller
   const t = useTranslations(texts.messages);
   const { load, reload } = useOwnTextTranslations(texts, canTranslate);
   const [open, setOpen] = useState(false);
@@ -239,6 +240,7 @@ export function OwnTextTranslationsDialog({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }) {
+  // messages: by caller
   const t = useTranslations(own.messages);
   const te = useTranslations('translations.error');
   const fieldKey = (language: string, key: string) => `${language}\n${key}`;

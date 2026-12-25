@@ -159,6 +159,10 @@ function decodeCursor(value: string) {
   return { createdAt: Temporal.Instant.fromEpochMilliseconds(Number(match[1])), id: id.value };
 }
 
+/**
+ * The customer's own history. Credit given or taken back names no order: the reward for an invite
+ * carries the friend's, and nobody is told the order of somebody else.
+ */
 export async function viewMyHistory(
   deps: WalletDependencies,
   context: CallContext,
@@ -166,7 +170,16 @@ export async function viewMyHistory(
 ): Promise<Result<HistoryView, CustomerWalletFailure>> {
   const actor = context.actor;
   if (!isCustomer(context) || actor.kind !== 'authenticated') return err({ code: 'access.denied' });
-  return historyOf(deps, context, actor.accountId, input);
+  const history = await historyOf(deps, context, actor.accountId, input);
+  if (!history.ok) return history;
+  return ok({
+    ...history.value,
+    entries: history.value.entries.map((entry) =>
+      entry.kind === 'grant-promo' || entry.kind === 'clawback'
+        ? { ...entry, orderId: null }
+        : entry,
+    ),
+  });
 }
 
 /** The history of one customer's wallet; the caller has already decided the reader may see it. */
