@@ -158,21 +158,21 @@ async function voidMoney(
 }
 
 /**
- * Takes the authorised money. `refused`: it will never be taken. A capture that did pass, its answer
+ * Takes the authorised money. `refused`: it was not taken; the caller voids the hold, and that void
+ * is what proves that no money can move any more. A capture that did pass, its answer
  * lost, is refused when it is repeated after Stripe forgot the key (a day; the worker repeats an order
  * with credit at any age): so a refusal is believed only when Stripe says where the money stands.
  */
 async function captureMoney(
   deps: OrderingDependencies,
   order: OrderState,
-  input: Pick<AuthorisedPayment, 'paymentIntentId' | 'captured'>,
+  paymentIntentId: string,
 ): Promise<'taken' | 'refused' | 'retry'> {
-  if (input.captured === true) return 'taken';
-  const captured = await deps.gateway.capture(input.paymentIntentId, `capture-${order.id}`);
+  const captured = await deps.gateway.capture(paymentIntentId, `capture-${order.id}`);
   if (captured.ok) return 'taken';
   if (captured.error.code === 'payment.provider-unavailable') return 'retry';
-  const state = await deps.gateway.paymentIntentState(input.paymentIntentId);
-  if (!state.ok || state.value === 'money-moving') return 'retry';
+  const state = await deps.gateway.paymentIntentState(paymentIntentId);
+  if (!state.ok) return 'retry';
   return state.value === 'taken' ? 'taken' : 'refused';
 }
 
@@ -352,7 +352,11 @@ export async function completePayment(
   if (credit === 'refused' && !(await voidMoney(deps, authorised, input.paymentIntentId))) {
     return RETRY;
   }
-  const captured = credit === 'refused' ? credit : await captureMoney(deps, authorised, input);
+  let captured: 'taken' | 'refused' | 'retry' = 'taken';
+  if (credit === 'refused') captured = 'refused';
+  else if (input.captured !== true) {
+    captured = await captureMoney(deps, authorised, input.paymentIntentId);
+  }
   if (captured === 'retry') return RETRY;
   if (captured === 'refused') {
     // Refused for good (for example the authorisation lapsed): give the stock back. Voided first, so

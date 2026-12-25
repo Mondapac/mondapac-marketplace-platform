@@ -468,6 +468,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       const orderId = await place(PICKUP);
       gateway.captureFails = { code: 'payment.provider-rejected' };
       // The hold is still live, and cannot be let go now.
+      gateway.intentStates.set('pi_test_1', 'money-moving');
       gateway.voidFails = { code: 'payment.provider-unavailable' };
       expect(await confirm(orderId, 1)).toEqual(err({ code: 'ordering.try-again' }));
       expect(inventory.calls).toEqual(['commit']);
@@ -483,6 +484,8 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       use(store());
       const orderId = await place(PICKUP);
       gateway.captureFails = { code: 'payment.provider-rejected' };
+      // On its way: the void is refused, so nothing is given back.
+      gateway.voidFails = { code: 'payment.provider-rejected' };
       gateway.intentStates.set('pi_test_1', 'money-moving');
       expect(await confirm(orderId, 1)).toEqual(err({ code: 'ordering.try-again' }));
       gateway.intentStates.set('pi_test_1', 'taken');
