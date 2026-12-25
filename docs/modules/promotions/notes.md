@@ -15,7 +15,7 @@ refund or panel work is in this package.
   every role); only the target list and the zone thresholds may be deleted.
 - A pure calculation (`domain/calculation`), tested first, with no Market lookup and no I/O.
 - 25 use cases (admin, seller, a system quote for other modules, an anonymous was-price check).
-- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPriceEligible` (rule `anonymous`).
+- `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
   amount, free-shipping default, new-seller days, prior-approval threshold, was-price window,
@@ -682,7 +682,8 @@ store list. It lists only what any buyer gets without doing anything: live, auto
 customer group, follower or credit type, no delivery-zone limit, not in test mode, uses, budget and
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
-a reward, a budget or a funding split.
+a name, a budget or a funding split. Since marketing plan PR 2.6 it carries `terms`, the public words
+of the offer, for a seller's own discount only (see "Offers page" below).
 
 ## Admin Promotions list and page (marketing plan PR 0.3, 2026-12-24)
 
@@ -933,7 +934,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Codes, several items, minimum spend, groups and followers** are never a price.
 - **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
   currency shows the price without a sale; the page never fails for it.
-- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+- **Struck-through price:** promotions' was-price rule (`wasPricesEligible`, one question for a page) decides, as for specials.
   `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
   its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
   window has no struck-through price. A record is exact only since its last change (`updatedAt`);
@@ -948,3 +949,18 @@ only an admin starts them again). Nothing else here changes a promotion.
 - **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
   now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
   price such a sale counts for every product of the seller: what was in the group earlier is not kept.
+
+## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
+
+- **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the
+  reward, the cap, the minimum spend, the quantities, the limits per customer and per order, whether it
+  combines, and its end. It is `null` for a platform discount, for one the seller does not pay, and for
+  a sale that `salePrices` already tells as the price of the product. Never an id, a name, a budget, a
+  number of uses or who pays.
+- **`saleScopes`** (`promotions.list-sale-scopes`, rule `anonymous`, in process only) answers where a
+  sale told as a price may apply (sellers, and products, categories or brands), so that search can look
+  for the goods. It is only a hint: `salePrices` alone decides whether a unit has a sale and what it is.
+- **`wasPricesEligible`** takes up to 200 prices in one question and reads each source once.
+- Everything stays behind the Market switch: with promotions off the page lists special prices only.
+- The page is described in docs/modules/search/search.md "Offers page" and
+  docs/modules/storefront/storefront.md "Offers page".

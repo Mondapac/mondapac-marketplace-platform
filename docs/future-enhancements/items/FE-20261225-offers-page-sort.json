@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offers-page-sort",
+  "area": "storefront",
+  "title": "Sort the Offers page (ending soon, biggest saving)",
+  "desc": "The list has one order: the stores take turns, newest listed first. A sort by end date or by saving needs the prices of the whole composed list, not of one page.",
+  "src": "apps/web/src/offers/offers-page.tsx",
+  "date": "2026-12-25",
+  "trig": "When the page regularly holds more than one page of products",
+  "prio": "پایین",
+  "status": "موکول"
+}

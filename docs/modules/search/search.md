@@ -145,13 +145,14 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   `{ amount: string, currency }`), `taxInclusive` and `specialEndsAt`. Never Cost.
 - **Was price:** `regularPrice` is a reference price shown struck through, so it is sent only when it
   is above the special, in its currency, and promotions' was-price rule allows it
-  (`PromotionsFacade.wasPriceEligible`, rule anonymous, called with the request's context; AU: the
+  (`PromotionsFacade.wasPricesEligible`, rule anonymous, called with the request's context; AU: the
   unit sold at that price, and not on sale, on at least 28 of the last 90 days, Market settings). Otherwise it is
   `null` and the special is shown on its own. Promotions off, unavailable or failing is `null` too
   (fail closed), never 503; a refusal other than "promotions off" or a fault is logged
   (`search.was-price-check-failed`, codes only). Search never applies the rule itself (port
-  `WasPriceCheck`); the checks run at most 4 at a time, and `GET /search/specials` is in the
-  `public-search` rate-limit class because each item costs history reads. The same answer reaches
+  `WasPriceCheck`). A page asks once for all its items (at most 200, `MAX_WAS_ASKS`): promotions
+  reads its rule, the sales of the sellers and pricing's days of the whole list in one query each.
+  `GET /search/specials` stays in the `public-search` rate-limit class. The same answer reaches
   the buyer assistant's specials cards.
 - **Sale price (marketing PR 2.5, 2026-12-24):** a seller's sale is promotions' answer
   (`SalePrices` port over `promotions.salePrices`), read per request for the units an answer is priced
@@ -160,7 +161,7 @@ varies, was, endsAt }` on search items, best sellers, specials and showcase item
   `{ price, endsAt }` plus `regularPrice` on each unit of the product page. `from` is the lowest price
   now over the units of the card; null when a unit without a sale is still the cheapest. `was` (and a
   unit's `regularPrice`) is sent only when that price was the lowest before the sale and promotions'
-  was-price rule allows it: four checks at a time, 1.5 s in all (`application/sale-facts.ts`).
+  was-price rule allows it: one question for the page, 1.5 s in all (`application/sale-facts.ts`).
   A failed or late read is no sale, never a failed page. Offers of a product page and the "cheapest"
   order and price filter of a showcase follow the price now; the price filter and order of search
   follow the index, which holds pricing's price (FE-20261224-search-sale-price-filter-and-sort). The
@@ -737,6 +738,31 @@ seller_id)`). The health job skips related showcases (no product to check).
 ### Showcase preview with an open product (related products phase 2 PR 5)
 
 `POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
+
+## Offers page (marketing plan PR 2.6, 25 Dec 2026)
+
+`GET /search/offers?category=&area=&store=&limit=&page=` (use case `search.list-offers`, rule
+anonymous, `public-search` rate class, `no-store`): every live offer of the Market a buyer can use.
+`limit` 1 to 24 (12), `page` 1 to 100; `area` is the code of the store's own area, `store` its slug.
+
+- **Products (`items`):** the card facts of a special plus `sale`, for every product that costs less
+  now: a special price (`pricing.offers-on-special`) or a sale every buyer gets
+  (`promotions.salePrices`, the only source of a sale price). Which goods may be on sale comes from
+  `PromotionsFacade.saleScopes`; the scopes and the specials pick candidates in the index
+  (`OfferCandidatesReader`, the 1000 newest listed), and each unit is then priced by pricing and
+  promotions. A product shows its cheapest reduced unit. The stores take turns, so one store with
+  many offers does not fill the first page.
+- **Composition:** `OffersReader` keeps one Market's list for 60 s (5 s when a source did not answer).
+  Every page is checked again with catalog and sellers and priced again: an offer that has just ended
+  shortens the page, it never shows an old price. `total` is `null` when the 1000 were not enough.
+- **`facets`:** top categories and areas, each counted with the other filters as they are.
+- **`storeOffers`** (first page without a category, at most 12): the stores' own offers that are no
+  price of one product, in the terms of `promotions.list-store-offers`; checked against what the
+  store sells (`sold-store-offers.ts`, shared with the store directory). `timeZone` is the Market's.
+- Left out: the platform's own offers (`FE-20261225-offers-page-platform-offers`), codes, and store
+  offers on a category, brand or collection (`FE-20261224-store-offers-goods-groups`).
+- 503 `search.unavailable` when the stores, the specials, the prices or the visibility check fail; a
+  failed sale read only leaves the sales out.
 
 ## Store directory (storefront sellers page filters, phases 1, 3 and 4, 22 Dec 2026)
 
