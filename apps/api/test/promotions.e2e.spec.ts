@@ -2065,7 +2065,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         status: 'PENDING',
         expiresAt: START.add({ hours: 24 }).toString(),
       });
-      expect(calls.at(-1)).toEqual({ name: 'apply-referral', input: { code: 'ABCDEFGH2345' } });
+      expect(calls.at(-1)).toEqual({
+        name: 'apply-referral',
+        input: { code: 'ABCDEFGH2345', clientOrigin: expect.any(String) as string },
+      });
       expect((await send({ cookie: session.cookie }, { code: 'X' })).status).toBe(403);
       const stray = await send(session, { code: 'X', accountId: CUSTOMER });
       expect(stray.status).toBe(400);
@@ -2081,6 +2084,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         next = err(error);
         expect((await send(session, { code: 'ABCDEFGH2345' })).status).toBe(status);
       }
+      next = err({ code: 'request.throttled', retryAfterSeconds: 42 });
+      const throttled = await send(session, { code: 'ABCDEFGH2345' });
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('42');
     });
 
     it('lists the credits of a promotion for an admin, closed query, digits for amounts', async () => {

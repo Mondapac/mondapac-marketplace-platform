@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { CampaignContentChanged, auditContentOf } from '../domain/audit';
 import { campaignStateOf, type CampaignRecord, type FieldIssue } from '../domain/campaign';
@@ -13,6 +13,7 @@ import {
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
 import type { CampaignContentView, ContentUnread } from './ports/campaign-content';
+import type { PlannedTime } from './ports/campaign.repository';
 import { atVersion, invalid, opened, targetOf, type VersionedInput } from './shared';
 
 // The site content of a campaign: landing pages, popups, slides and showcases, linked as a set.
@@ -26,6 +27,8 @@ export interface CampaignContentItem extends ContentRef {
   readonly content: CampaignContentView | null;
   /** Empty when ready, and when it is not read. */
   readonly issues: readonly ContentIssue[];
+  /** Buyers do not see it now: planned campaigns decide when it shows, and none of them runs. */
+  readonly hidden: boolean;
 }
 
 export interface CampaignContentPart {
@@ -35,6 +38,9 @@ export interface CampaignContentPart {
   /** The Market shows popups, slides and showcases by the dates of their campaigns. */
   readonly byCampaignDates: boolean;
 }
+
+const runsAt = ({ start, end }: PlannedTime, now: Temporal.Instant): boolean =>
+  Temporal.Instant.compare(start, now) <= 0 && Temporal.Instant.compare(now, end) < 0;
 
 type Read = ReadonlyMap<string, CampaignContentView> | ContentUnread;
 
@@ -60,15 +66,20 @@ export async function contentPartOf(
   context: CallContext,
   campaign: CampaignRecord,
   refs: readonly ContentRef[],
+  /** The times of the planned campaigns that hold each piece (`contentTimes`). */
+  times: ReadonlyMap<string, readonly PlannedTime[]>,
 ): Promise<CampaignContentPart> {
   const answers = await readContent(deps, context, refs);
+  const now = deps.clock.now();
   const items = refs.map((ref): CampaignContentItem => {
+    const held = ref.kind === 'PAGE' ? undefined : times.get(contentKey(ref));
+    const hidden = held !== undefined && !held.some((time) => runsAt(time, now));
     const answer = answers.get(ref.kind);
     if (answer === undefined || typeof answer === 'string') {
-      return { ...ref, state: answer ?? 'unavailable', content: null, issues: [] };
+      return { ...ref, state: answer ?? 'unavailable', content: null, issues: [], hidden };
     }
     const content = answer.get(contentKey(ref)) ?? null;
-    return { ...ref, state: 'read', content, issues: contentIssues(campaign, content) };
+    return { ...ref, state: 'read', content, issues: contentIssues(campaign, content), hidden };
   });
   return {
     items,
