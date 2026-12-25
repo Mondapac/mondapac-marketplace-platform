@@ -1,8 +1,9 @@
 import type { ExpiringCredit, WalletView } from '../wallet-api.ts';
 import type { MyCoupon } from './rewards-api.ts';
 
-// "Your best next step" of the Rewards page (marketing plan section 11). Phase 1 has the first rule
-// only: a coupon, or store credit, that ends within seven days. Every fact is the server's.
+// "Your best next step" of the Rewards page (marketing plan section 11), the first rule: a coupon,
+// or store credit, that ends within seven days. The last rule, inviting a friend, is the page's own
+// (`InviteStepCard`). Every fact is the server's.
 
 const SOON_DAYS = 7;
 

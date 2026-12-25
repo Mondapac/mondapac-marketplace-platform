@@ -59,6 +59,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own coupons and added codes (marketing plan PR 1.5; the Rewards page). The API takes
     // the buyer from the session; the admin's coupon routes stay out.
     'promotions/coupons/mine',
+    // The buyer's own code to invite friends with, and the invite they came by (marketing plan PR
+    // 3.4). The admin's referral routes stay out.
+    'promotions/referral/me',
+    'promotions/referral/invite',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.
@@ -104,6 +108,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/me/deletion-requests',
     // The buyer adds a code to their account (body `{ code }`; marketing plan PR 1.5).
     'promotions/coupons',
+    // The buyer uses a friend's code (body `{ code }`; marketing plan PR 3.4).
+    'promotions/referral/apply',
     // The delivery methods and prices of the basket for a saved address (delivery models, pkg 5).
     'orders/delivery-quotes',
     // Pay: the cart becomes an order, paid by card on our page (a Stripe confirmation token,

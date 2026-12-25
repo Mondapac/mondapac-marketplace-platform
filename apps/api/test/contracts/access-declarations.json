@@ -1257,6 +1257,12 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "promotions.view-received-invite",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "promotions.view-referral-offer", "rule": "anonymous" },
   { "name": "promotions.view-store-follow-gift", "rule": "anonymous" },
   { "name": "reporting.backfill-delivery-costs", "rule": "system" },
   { "name": "reporting.backfill-discount-uses", "rule": "system" },

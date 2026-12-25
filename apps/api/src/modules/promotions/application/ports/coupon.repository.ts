@@ -9,6 +9,8 @@ export interface CouponRepository {
     source: CouponSource,
     issueKey: string,
   ): Promise<CouponRecord | null>;
+  /** What the coupons a referrer got for their friends are worth, cancelled ones left out. */
+  referrerCouponTotal(market: MarketContext, referrerAccountId: Id<'Account'>): Promise<bigint>;
   /**
    * Stores the coupon and its code row. `duplicate` when its issue key is taken: the caller then
    * fails its unit, so that the code row goes too.

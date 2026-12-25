@@ -8,11 +8,13 @@ import { AccountFrame } from '../account-area.tsx';
 import { useClub, type Club } from '../club/club-api.ts';
 import { ClubBenefits, ClubUnknown } from '../club/club-card.tsx';
 import { useClubWords } from '../club/use-club-words.ts';
+import { useMyInvites, useReceived } from '../invite/invite-api.ts';
+import { InviteCard, InvitesFailed, ReceivedCard } from '../invite/invite-cards.tsx';
 import { useWallet } from '../wallet-api.ts';
 import { Coupons, CouponsFailed } from './coupons.tsx';
 import { nextStepOf } from './next-step.ts';
 import { useMyRewards } from './rewards-api.ts';
-import { NextStepCard, WelcomeCard } from './side-card.tsx';
+import { InviteStepCard, NextStepCard, WelcomeCard } from './side-card.tsx';
 import { TopCard } from './top-card.tsx';
 import { useRewardWords } from './use-reward-words.ts';
 
@@ -69,6 +71,8 @@ export function RewardsPage() {
   const { state: mine, reload } = useMyRewards();
   const { state: walletState, retry: retryWallet } = useWallet();
   const { state: clubState, retry: retryClub, retrying } = useClub();
+  const friends = useMyInvites();
+  const received = useReceived();
   const now = useNow();
   // Signed in on this page: what the server read before, for nobody, has no time zone of the Market.
   const router = useRouter();
@@ -77,10 +81,14 @@ export function RewardsPage() {
     if (!hadZone) router.refresh();
   }, [hadZone, router]);
 
-  // What stands on top depends on all three answers, so it waits for them once; later reads (Try again)
+  // What stands on top depends on these answers, so it waits for them once; later reads (Try again)
   // change their own part only.
   const isWaiting =
-    mine.kind === 'loading' || walletState.kind === 'loading' || clubState.kind === 'loading';
+    mine.kind === 'loading' ||
+    walletState.kind === 'loading' ||
+    clubState.kind === 'loading' ||
+    friends.state.kind === 'loading' ||
+    received.state.kind === 'loading';
   const [settled, setSettled] = useState(false);
   const [retried, setRetried] = useState(false);
   useEffect(() => {
@@ -134,6 +142,10 @@ export function RewardsPage() {
     (top.current?.querySelector('h2') ?? document.getElementById('coupons'))?.focus();
   }, [isCreditGone, areCouponsGone]);
   // Known to have nothing here yet: not a member whose level could not be read, nor one with a past.
+  const invites = friends.state.kind === 'ok' ? friends.state.value : null;
+  // An invite the buyer came by is here while there is something to do about it.
+  const own = received.state.kind === 'ok' ? received.state.value.invite : null;
+  const invited = own?.state === 'waiting' && own.expiresAt !== null ? own : null;
   const isNew = !hasCard && rewards?.coupons.length === 0 && clubState.kind !== 'unknown';
   return (
     <AccountFrame title={title}>
@@ -161,9 +173,12 @@ export function RewardsPage() {
             <NextStepCard step={step} />
           ) : firstOrder !== null || isNew ? (
             <WelcomeCard firstOrder={firstOrder} />
+          ) : invites !== null && invites.rewarded < invites.maxRewarded ? (
+            <InviteStepCard invites={invites} />
           ) : null}
         </div>
       )}
+      {invited === null ? null : <ReceivedCard invite={invited} quiet />}
       {mine.kind === 'failed' ? (
         <CouponsFailed
           retry={() => {
@@ -173,6 +188,14 @@ export function RewardsPage() {
         />
       ) : rewards !== null && hasCoupons ? (
         <Coupons rewards={rewards} reload={reload} now={now} focus={retried} />
+      ) : null}
+      {invites === null ? null : <InviteCard invites={invites} />}
+      {friends.state.kind === 'failed' || received.state.kind === 'failed' ? (
+        <InvitesFailed
+          part={friends.state.kind === 'failed' ? 'failed' : 'failed-received'}
+          next={['ivp-card-h', 'ivp-got-h', 'coupons']}
+          retry={() => Promise.all([friends.reload(), received.reload()])}
+        />
       ) : null}
       {clubState.kind === 'unknown' ? <ClubUnknown retry={retryClub} retrying={retrying} /> : null}
       {club === null ? null : <LevelBenefits club={club} retry={retryClub} />}

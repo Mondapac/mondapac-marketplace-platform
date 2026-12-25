@@ -104,6 +104,8 @@ import { QualifyReferralOnDelivery } from './application/use-cases/qualify-refer
 import { ReadOwnReferral } from './application/use-cases/read-own-referral.use-case';
 import { ListReferredCustomers } from './application/use-cases/list-referred-customers.use-case';
 import { ViewMyReferral } from './application/use-cases/view-my-referral.use-case';
+import { ViewReceivedInvite } from './application/use-cases/view-received-invite.use-case';
+import { ViewReferralOffer } from './application/use-cases/view-referral-offer.use-case';
 import { ViewMyUpcomingCashback } from './application/use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-gift.use-case';
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
@@ -251,6 +253,7 @@ import {
 import {
   AdminPromotionsController,
   CustomerReferralController,
+  ReferralOfferController,
   CustomerCashbackController,
   StoreFollowGiftController,
   SellerPromotionsController,
@@ -524,6 +527,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
+    ReferralOfferController,
     CustomerCashbackController,
     CustomerCouponsController,
     StoreFollowGiftController,
@@ -665,6 +669,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ReadOwnReferral,
       ListReferredCustomers,
       ViewMyReferral,
+      ViewReceivedInvite,
+      ViewReferralOffer,
       ViewMyUpcomingCashback,
       ViewStoreFollowGift,
       CashbackOnDelivery,

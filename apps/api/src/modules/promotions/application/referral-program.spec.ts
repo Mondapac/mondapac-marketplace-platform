@@ -43,7 +43,12 @@ import {
   refuseReferral,
   requestReferralRelease,
 } from './referral-check-flow';
-import { applyReferralCode, viewMyReferral } from './referral-flow';
+import {
+  applyReferralCode,
+  viewMyReferral,
+  viewReceivedInvite,
+  viewReferralOffer,
+} from './referral-flow';
 import { countReferralList, exportReferralList, listReferralPage } from './referral-list-flow';
 import {
   listReferralVersions,
@@ -611,6 +616,175 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
           qualifyWithinDays: 10,
           testMode: false,
         },
+      });
+    });
+
+    it('counts what a referrer really got, credit and coupons, and none of the friend’s', async () => {
+      const mine = async () => {
+        const result = await viewMyReferral(deps, as('customer', REFERRER));
+        if (!result.ok) throw new Error(result.error.code);
+        return result.value;
+      };
+      await publish({
+        referrer: {
+          creditMinor: '700',
+          coupon: { promotionId: coupon.id, amountMinor: '300', days: null },
+        },
+      });
+      expect(await mine()).toMatchObject({ qualified: 0, earnedMinor: 0n });
+      await joined(FRIEND);
+      expect(await mine()).toMatchObject({ pending: 1, earnedMinor: 0n });
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect(await mine()).toMatchObject({ pending: 0, qualified: 1, earnedMinor: 1000n });
+      expect(await viewMyReferral(deps, as('customer', FRIEND))).toMatchObject({
+        value: { earnedMinor: 0n },
+      });
+    });
+
+    it('takes no more friends for a referrer who has all the rewarded ones allowed', async () => {
+      await publish({ maxRewardedPerReferrer: 1 });
+      await joined(FRIEND);
+      await joined(FRIEND_2);
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect(await join(FRIEND_3)).toEqual({
+        ok: false,
+        error: { code: 'promotions.referral-not-eligible' },
+      });
+      expect(referralOf(FRIEND_3)).toBeUndefined();
+    });
+  });
+
+  describe('what a friend is told', () => {
+    const visitor = testCallContext(market, 'anonymous', 'referral-visitor-abcdef');
+    const notFound = { ok: false, error: { code: 'promotions.not-found' } };
+    const invite = async (friend: Id<'Account'> = FRIEND) => {
+      const result = await viewReceivedInvite(deps, as('customer', friend));
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+
+    it('tells a visitor what the live program gives, with what its coupon asks for', async () => {
+      expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
+      const withMinimum = await couponPromotion({ minSpendMinor: '4000' });
+      await publish({
+        referee: {
+          creditMinor: '200',
+          coupon: { promotionId: withMinimum.id, amountMinor: '600', days: 10 },
+        },
+      });
+      expect(await viewReferralOffer(deps, visitor)).toEqual({
+        ok: true,
+        value: {
+          refereeRewardMinor: 800n,
+          referee: {
+            creditMinor: 200n,
+            coupon: { amountMinor: 600n, days: 10, minSpendMinor: 4000n },
+          },
+          currency,
+          minFirstOrderMinor: 5000n,
+          qualifyWithinDays: 10,
+        },
+      });
+    });
+
+    it('offers nothing in test mode, without the tax ruling, or once it is off', async () => {
+      p3.orderHistory.lastOrder.set(FRIEND, null);
+      await publish({ testMode: true });
+      expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
+      expect(await invite()).toEqual({ canJoin: false, invite: null });
+      await publish();
+      expect((await viewReferralOffer(deps, visitor)).ok).toBe(true);
+      expect((await invite()).canJoin).toBe(true);
+      gstRulingConfirmed = false;
+      expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
+      expect((await invite()).canJoin).toBe(false);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject({
+        value: { testMode: true },
+      });
+      gstRulingConfirmed = true;
+      await publish({ enabled: false });
+      expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
+      expect((await invite()).canJoin).toBe(false);
+    });
+
+    it('needs no key for codes until a program is on', async () => {
+      const keyless = { ...deps, codeCrypto: new FakeBatchCodeCrypto() };
+      keyless.codeCrypto.available = false;
+      const mine = () => viewMyReferral(keyless, as('customer', REFERRER));
+      expect(await mine()).toEqual(notFound);
+      expect(await viewReferralOffer(keyless, visitor)).toEqual(notFound);
+      await publish();
+      const unavailable = { ok: false, error: { code: 'promotions.unavailable' } };
+      expect(await mine()).toEqual(unavailable);
+      expect(await viewReferralOffer(keyless, visitor)).toEqual(unavailable);
+    });
+
+    it('lets only a customer join who has not ordered and was brought by nobody', async () => {
+      await publish();
+      // An unread order history offers nothing.
+      expect((await invite()).canJoin).toBe(false);
+      p3.orderHistory.lastOrder.set(FRIEND, T0);
+      expect((await invite()).canJoin).toBe(false);
+      p3.orderHistory.lastOrder.set(FRIEND, null);
+      expect((await invite()).canJoin).toBe(true);
+      await joined(FRIEND);
+      expect((await invite()).canJoin).toBe(false);
+    });
+
+    it('shows the invite under its own terms, also after a change and a stop', async () => {
+      await publish();
+      const { expiresAt } = await joined(FRIEND);
+      const own = {
+        refereeRewardMinor: 600n,
+        referee: {
+          creditMinor: null,
+          coupon: { amountMinor: 600n, days: 10, minSpendMinor: null },
+        },
+        currency,
+        minFirstOrderMinor: 5000n,
+        expiresAt,
+      };
+      await publish({ minFirstOrderMinor: '9000', enabled: false });
+      expect(await invite()).toEqual({ canJoin: false, invite: { state: 'waiting', ...own } });
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect(await invite()).toEqual({
+        canJoin: false,
+        invite: { state: 'rewarded', ...own, expiresAt: null },
+      });
+    });
+
+    it('says neither that a person looks at it nor why it ended', async () => {
+      await publish();
+      const { expiresAt } = await joined(FRIEND);
+      p3.referralSignals.matches = { ...CLEAR, address: 'same' };
+      expect(await deliver(FRIEND)).toBe('held');
+      expect((await invite()).invite).toMatchObject({ state: 'waiting', expiresAt });
+      await joined(FRIEND_2);
+      p3.referralSignals.matches = { ...CLEAR, card: 'same' };
+      expect(await deliver(FRIEND_2)).toBe('rejected');
+      expect((await invite(FRIEND_2)).invite).toMatchObject({ state: 'ended', expiresAt: null });
+      await joined(FRIEND_3);
+      clock.advance(Temporal.Duration.from({ hours: 24 * 10 }));
+      expect((await invite(FRIEND_3)).invite).toMatchObject({ state: 'ended', expiresAt: null });
+      // The held one has no order left to place either: a day gone by is not told.
+      expect((await invite()).invite).toMatchObject({ state: 'waiting', expiresAt: null });
+      expect(Object.keys((await invite(FRIEND_2)).invite!).sort()).toEqual([
+        'currency',
+        'expiresAt',
+        'minFirstOrderMinor',
+        'referee',
+        'refereeRewardMinor',
+        'state',
+      ]);
+    });
+
+    it('answers a customer only', async () => {
+      await publish();
+      expect(await viewReceivedInvite(deps, visitor)).toMatchObject({
+        error: { code: 'access.denied' },
+      });
+      expect(await viewReceivedInvite(deps, admin)).toMatchObject({
+        error: { code: 'access.denied' },
       });
     });
   });

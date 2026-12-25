@@ -2261,8 +2261,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       it('caps the rewarded referrals of one referrer, and the platform budget', async () => {
         // maxUsesPerCustomer is 2: the third referral is rejected as over the cap.
         const people = [id<'Account'>(0xd1), id<'Account'>(0xd2), id<'Account'>(0xd3)];
+        // All joined before the cap was reached; after that the code takes nobody.
+        for (const who of people) await applyAs(who);
         for (const [index, who] of people.entries()) {
-          await applyAs(who);
           const result = await qualify(deliverOrder(index + 1, who, 5000n));
           expect(result.ok).toBe(true);
         }

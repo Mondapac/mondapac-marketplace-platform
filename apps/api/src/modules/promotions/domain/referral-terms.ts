@@ -61,6 +61,12 @@ export const REFERRAL_DRAFT_FIELDS = [
 
 const COUPON_DAYS_MAX = 365;
 
+/** The issue key of the coupon one side of a referral gets: asking twice gives it once. */
+export const referralCouponKey = (referralId: Id<'Referral'>, side: ReferralSide): string =>
+  `referral:${referralId}:${side}`;
+/** How the key of every referrer's coupon ends. */
+export const REFERRER_COUPON_KEY_END = ':referrer';
+
 /** What a side's reward is worth at most, credit and coupon together. */
 export const rewardValue = (reward: ReferralReward): bigint =>
   (reward.creditMinor ?? 0n) + (reward.coupon?.amountMinor ?? 0n);
