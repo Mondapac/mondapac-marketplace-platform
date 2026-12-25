@@ -6,10 +6,15 @@ import type { OrderSource } from '../domain/campaign-link';
 /** The most orders one campaign answers; with more, `orders` is null. */
 export const MAX_CAMPAIGN_ORDERS = 50_000;
 
-/** An order whose one source is a link or a partner code of the campaign. */
+/** An order that a link or a partner code of the campaign brought. */
 export interface CampaignSourcedOrder {
   readonly orderId: Id<'Order'>;
   readonly source: OrderSource;
+  /**
+   * A friend's invite brought the buyer: when this is the buyer's first order, the invite is its one
+   * source and the order is not the campaign's. Always false for a partner's code, which wins.
+   */
+  readonly friendIfFirst: boolean;
 }
 
 /** What `reporting` needs of a campaign to add up its results (marketing plan PR 4.4). */

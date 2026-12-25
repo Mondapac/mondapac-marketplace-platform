@@ -9,10 +9,11 @@ import type {
 } from '../application/ports/campaign-link.repository';
 import type { CampaignSourcedOrder } from '../contracts/marketing-report.facade';
 import type { CampaignStatus } from '../domain/campaign';
-import type {
-  CampaignLinkRecord,
-  CampaignPartnerRecord,
-  OrderSourceRecord,
+import {
+  sourceOf,
+  type CampaignLinkRecord,
+  type CampaignPartnerRecord,
+  type OrderSourceRecord,
 } from '../domain/campaign-link';
 import { dayToDate, fromDate, toDate } from './instants';
 
@@ -249,6 +250,7 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
           partnerId: source.partnerId,
           linkId: source.link?.id ?? null,
           linkOpenedAt: source.link === null ? null : toDate(source.link.openedAt),
+          friendInvite: source.friendInvite,
           recordedAt: toDate(source.recordedAt),
         },
       ],
@@ -275,12 +277,18 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
         partnerId: { in: partnerIds },
         recordedAt: { gte: toDate(partnerWindow.from), lt: toDate(partnerWindow.to) },
       },
-      select: { orderId: true, partnerId: true },
+      select: { orderId: true, partnerId: true, friendInvite: true },
       take: limit,
     });
     const opened = await tx.marketingOrderSource.findMany({
       where: { marketId, tenantId, linkId: { in: linkIds } },
-      select: { orderId: true, linkId: true, partnerId: true, recordedAt: true },
+      select: {
+        orderId: true,
+        linkId: true,
+        partnerId: true,
+        friendInvite: true,
+        recordedAt: true,
+      },
       take: limit,
     });
     // An order with a partner's code is that partner's, whatever link came before it, but only while
@@ -293,26 +301,33 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
       select: { id: true, campaign: { select: { status: true, startsAt: true, endsAt: true } } },
     });
     const campaignOf = new Map(partners.map(({ id, campaign }) => [id, campaign]));
-    const byLink = opened.filter(({ partnerId, recordedAt }) => {
-      // At the limit some rows were not read: too many, whatever a filter would leave.
-      if (opened.length === limit) return true;
+    const codeRan = ({ partnerId, recordedAt }: (typeof opened)[number]): boolean => {
       const other = partnerId === null ? undefined : campaignOf.get(partnerId);
       return (
-        other === undefined ||
-        other.status === 'DRAFT' ||
-        recordedAt < other.startsAt ||
-        recordedAt >= other.endsAt
+        other !== undefined &&
+        other.status !== 'DRAFT' &&
+        recordedAt >= other.startsAt &&
+        recordedAt < other.endsAt
       );
-    });
+    };
+    // At the limit some rows were not read: too many, whatever a filter would leave.
+    const byLink = opened.filter((row) => opened.length === limit || !codeRan(row));
+    const sourced = (
+      row: { readonly orderId: string; readonly friendInvite: boolean },
+      partnerId: string | null,
+      linkId: string | null,
+    ): CampaignSourcedOrder => {
+      const { source, friendIfFirst } = sourceOf({
+        partnerId: partnerId as Id<'CampaignPartner'> | null,
+        linkId: linkId as Id<'CampaignLink'> | null,
+        friendInvite: row.friendInvite,
+      });
+      // Both reads name a code or a link.
+      return { orderId: row.orderId as Id<'Order'>, source: source!, friendIfFirst };
+    };
     return [
-      ...byCode.map(({ orderId, partnerId }) => ({
-        orderId: orderId as Id<'Order'>,
-        source: { kind: 'PARTNER_CODE' as const, id: partnerId as Id<'CampaignPartner'> },
-      })),
-      ...byLink.map(({ orderId, linkId }) => ({
-        orderId: orderId as Id<'Order'>,
-        source: { kind: 'CAMPAIGN_LINK' as const, id: linkId as Id<'CampaignLink'> },
-      })),
+      ...byCode.map((row) => sourced(row, row.partnerId, null)),
+      ...byLink.map((row) => sourced(row, null, row.linkId)),
     ].slice(0, limit);
   }
 }

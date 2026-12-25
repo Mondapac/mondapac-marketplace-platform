@@ -85,8 +85,12 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
       ...over,
     });
   };
-  const byLink = (orderIds: readonly Id<'Order'>[]) =>
-    orderIds.map((orderId) => ({ orderId, source: { kind: 'CAMPAIGN_LINK' as const, id: LINK } }));
+  const byLink = (orderIds: readonly Id<'Order'>[], friendIfFirst = false) =>
+    orderIds.map((orderId) => ({
+      orderId,
+      source: { kind: 'CAMPAIGN_LINK' as const, id: LINK },
+      friendIfFirst,
+    }));
 
   interface Placed {
     readonly paidAt?: Temporal.Instant;
@@ -95,6 +99,8 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
     readonly discount?: { readonly key: string; readonly returned?: bigint };
     readonly target?: MarketContext;
     readonly net?: boolean;
+    /** Whether it was the buyer's first order; true when left out. */
+    readonly first?: boolean | null;
   }
   /** A paid order of one seller: goods of 10,000 with tax, and maybe a refund, a discount, a net row. */
   const placed = async (over: Placed = {}): Promise<Id<'Order'>> => {
@@ -125,8 +131,8 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
             cancelledAt: dateOf(paidAt),
             cancelledDay: dayOf(paidAt),
           }),
-          buyerFirstOrder: true,
-          buyerFirstWithSeller: true,
+          buyerFirstOrder: over.first === undefined ? true : over.first,
+          buyerFirstWithSeller: over.first === undefined ? true : over.first,
         },
       });
       if (over.refunded !== undefined) {
@@ -297,6 +303,27 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
         cost: { platform: 1_100n, sellers: 600n },
       },
     });
+  });
+
+  it('gives a first order that a friend brought to the friend, not to the link', async () => {
+    const key = promotionId;
+    const plain = await several(5);
+    const invited = [
+      await placed({ net: true }),
+      // A discount of the campaign keeps the order in it, as one of a discount only.
+      await placed({ discount: { key } }),
+      // Its discount was used after the end, when only a link made the order the campaign's.
+      await placed({ discount: { key }, paidAt: END }),
+    ];
+    const later = [await placed({ first: false }), await placed({ first: null })];
+    campaign({ orders: [...byLink(plain), ...byLink([...invited, ...later], true)] });
+    expect(await results()).toMatchObject({
+      orders: 8,
+      leftOut: { cancelled: 0, refunded: 0, waiting: 0 },
+      figures: { sales: 80_000n, cost: { platform: 600n, sellers: 300n } },
+    });
+    // Net revenue is of the same orders: the invited one with a net row is not among them.
+    expect(await margin()).toMatchObject({ coverage: { orders: 8, counted: 0 } });
   });
 
   it('leaves out cancelled and refunded orders, and never reads another Market', async () => {

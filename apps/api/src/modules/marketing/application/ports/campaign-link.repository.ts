@@ -68,7 +68,8 @@ export interface CampaignLinkRepository {
   /**
    * The orders whose one source (`sourceOf`) is a link of the campaign, or a partner code of it when
    * the order was placed in the half-open window. A code used while its own campaign did not run
-   * leaves the order to the link. At most `limit`, in no order.
+   * leaves the order to the link. Whether a friend's invite takes an order from its link depends on
+   * it being a first order, so that is told, not decided. At most `limit`, in no order.
    */
   sourcedOrders(
     market: MarketContext,

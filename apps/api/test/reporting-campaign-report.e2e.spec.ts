@@ -65,7 +65,11 @@ describe.each(TEST_MARKETS)('the report of a campaign over HTTP in market %s', (
     currency,
     countsLinks: false,
     promotionIds: [],
-    orders: ORDERS.map((orderId) => ({ orderId, source: { kind: 'CAMPAIGN_LINK', id: LINK } })),
+    orders: ORDERS.map((orderId) => ({
+      orderId,
+      source: { kind: 'CAMPAIGN_LINK', id: LINK },
+      friendIfFirst: false,
+    })),
   };
   const reader: CampaignReportReader = {
     usesOf: () => Promise.resolve([]),
