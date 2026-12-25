@@ -2631,34 +2631,79 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     const sold = () => ({ ...unit(1), sellerId: SELLER, productId: PRODUCT });
     it('is fail-closed while no price history exists', async () => {
       await switchOn();
-      deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve(null) } };
+      deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve([null]) } };
       const result = await make(CheckWasPrice).execute(anonymous, {
-        ...sold(),
-        price: { amountMinor: 10000n, currency },
-      });
-      expect(result).toEqual({ ok: true, value: { eligible: false } });
+        asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
+        });
+      expect(result).toEqual({ ok: true, value: [false] });
     });
 
     it('answers yes only on enough days at that price', async () => {
       await switchOn();
       const ask = () =>
         make(CheckWasPrice).execute(anonymous, {
-          ...sold(),
-          price: { amountMinor: 10000n, currency },
-        });
+          asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
+          });
       history.days = rules.wasPrice.minDaysAtPrice - 1;
-      expect(await ask()).toEqual({ ok: true, value: { eligible: false } });
+      expect(await ask()).toEqual({ ok: true, value: [false] });
       history.days = rules.wasPrice.minDaysAtPrice;
-      expect(await ask()).toEqual({ ok: true, value: { eligible: true } });
+      expect(await ask()).toEqual({ ok: true, value: [true] });
+    });
+
+    it('answers a whole list in order, with one read of the history and one of each seller', async () => {
+      await switchOn();
+      const reads: Id<'Seller'>[] = [];
+      const inner = promotions.listSaleRuns.bind(promotions);
+      promotions.listSaleRuns = (market, scope, limit) => {
+        reads.push(scope.sellerId);
+        return inner(market, scope, limit);
+      };
+      const { minDaysAtPrice } = rules.wasPrice;
+      const days = [minDaysAtPrice, minDaysAtPrice - 1, null, minDaysAtPrice, minDaysAtPrice];
+      const asked: number[] = [];
+      deps = {
+        ...deps,
+        priceHistory: {
+          daysSoldAtPrice: (_context, asks) => {
+            asked.push(asks.length);
+            return Promise.resolve(days);
+          },
+        },
+      };
+      const price = { amountMinor: 10000n, currency };
+      const result = await make(CheckWasPrice).execute(anonymous, {
+        asks: days.map((_, n) => ({
+          ...sold(),
+          ...(n === 4 ? { sellerId: SELLER_2 } : {}),
+          price,
+        })),
+      });
+      expect(result).toEqual({ ok: true, value: [true, false, false, true, true] });
+      expect(asked).toEqual([5]);
+      expect(reads).toEqual([SELLER, SELLER_2].sort());
+    });
+
+    it('refuses a list that is too long, and reads nothing for an empty one', async () => {
+      await switchOn();
+      const price = { amountMinor: 10000n, currency };
+      const long = Array.from({ length: 201 }, () => ({ ...sold(), price }));
+      expect(await make(CheckWasPrice).execute(anonymous, { asks: long })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'asks', code: 'size' }] },
+      });
+      expect(await make(CheckWasPrice).execute(anonymous, { asks: [] })).toEqual({
+        ok: true,
+        value: [],
+      });
+      expect(history.asked).toEqual([]);
     });
 
     describe('and the days a sale ran', () => {
       const ask = async () => {
         const answer = await make(CheckWasPrice).execute(anonymous, {
-          ...sold(),
-          price: { amountMinor: 10000n, currency },
-        });
-        return answer.ok && answer.value.eligible;
+          asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
+          });
+        return answer.ok && answer.value[0] === true;
       };
       const sale = async (over: Record<string, unknown> = {}) => {
         const created = await make(CreateOwnPromotion).execute(seller(), {

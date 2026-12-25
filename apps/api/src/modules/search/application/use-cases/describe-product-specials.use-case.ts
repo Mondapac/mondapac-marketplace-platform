@@ -5,6 +5,8 @@ import type { OfferHit } from '../../domain/offer-document';
 import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ProductSpecialsDependencies } from '../product-specials-dependencies';
 import type { UnitSpecial } from '../ports/special-prices';
+import type { WasAsk } from '../ports/was-price-check';
+import { allowedWasPrices } from '../sale-facts';
 import { MAX_DETAIL_OFFERS } from './view-product-detail.use-case';
 
 /** The most products one read takes (a page holds at most 6 sliders of 30 slides). */
@@ -55,6 +57,27 @@ async function inParts<T, R>(
 }
 
 const keyOf = (offerId: Id<'Offer'>, variantId: Id<'Variant'>) => `${offerId}/${variantId}`;
+
+interface SpecialUnit {
+  readonly hit: OfferHit;
+  readonly variantId: Id<'Variant'>;
+  readonly special: UnitSpecial;
+}
+
+/** The same unit's regular price as a was-price question; null when it is not above the special. */
+function wasAskOf(unit: SpecialUnit | null): WasAsk | null {
+  if (unit === null) return null;
+  const { price, regularPrice } = unit.special;
+  if (
+    regularPrice === null ||
+    regularPrice.currency !== price.currency ||
+    regularPrice.amount <= price.amount
+  ) {
+    return null;
+  }
+  const { offerId, sellerId, productId } = unit.hit;
+  return { offerId, variantId: unit.variantId, sellerId, productId, price: regularPrice };
+}
 
 /**
  * `search.describe-product-specials`: for each asked product, the lowest special a buyer can get
@@ -134,11 +157,10 @@ export class DescribeProductSpecials extends UseCase<
           );
     if (prices === null) return err({ code: 'search.unavailable' });
 
-    const products = new Map<Id<'Product'>, ProductSpecialStanding>();
-    for (const productId of unique) {
+    const standings = unique.map((productId) => {
       const own = units.filter(({ hit }) => hit.productId === productId);
       const name = shown.find((hit) => hit.productId === productId)?.name ?? null;
-      let lowest: { hit: OfferHit; variantId: Id<'Variant'>; special: UnitSpecial } | null = null;
+      let lowest: SpecialUnit | null = null;
       for (const { hit, variantId } of own) {
         const special = prices.specials.get(keyOf(hit.offerId, variantId));
         if (special === undefined || special.price.currency !== currency) continue;
@@ -146,54 +168,34 @@ export class DescribeProductSpecials extends UseCase<
           lowest = { hit, variantId, special };
         }
       }
-      if (lowest === null) {
-        products.set(productId, { name, special: null });
-        continue;
-      }
       const priced = own.filter(({ hit, variantId }) =>
         prices.priced.has(keyOf(hit.offerId, variantId)),
       ).length;
-      products.set(productId, {
-        name,
-        special: {
-          price: lowest.special.price,
-          was: await this.wasOf(context, lowest),
-          from: priced > 1,
-          taxInclusive: lowest.special.taxInclusive,
-          endsAt: lowest.special.endsAt,
-        },
-      });
-    }
-    return ok({ products, timeZone });
-  }
-
-  /** The same unit's regular price, when the was-price rule allows it; otherwise null. */
-  private async wasOf(
-    context: CallContext,
-    unit: { hit: OfferHit; variantId: Id<'Variant'>; special: UnitSpecial },
-  ): Promise<Money | null> {
-    const { price, regularPrice } = unit.special;
-    if (
-      regularPrice === null ||
-      regularPrice.currency !== price.currency ||
-      regularPrice.amount <= price.amount
-    ) {
-      return null;
-    }
-    try {
-      const allowed = await this.deps.wasPrice.eligible(
-        context,
+      return { productId, name, lowest, priced };
+    });
+    const was = await allowedWasPrices(
+      this.deps.wasPrice,
+      context,
+      standings.map(({ lowest }) => wasAskOf(lowest)),
+    );
+    const products = new Map<Id<'Product'>, ProductSpecialStanding>(
+      standings.map(({ productId, name, lowest, priced }, index) => [
+        productId,
         {
-          offerId: unit.hit.offerId,
-          variantId: unit.variantId,
-          sellerId: unit.hit.sellerId,
-          productId: unit.hit.productId,
+          name,
+          special:
+            lowest === null
+              ? null
+              : {
+                  price: lowest.special.price,
+                  was: was[index] ?? null,
+                  from: priced > 1,
+                  taxInclusive: lowest.special.taxInclusive,
+                  endsAt: lowest.special.endsAt,
+                },
         },
-        regularPrice,
-      );
-      return allowed ? regularPrice : null;
-    } catch {
-      return null;
-    }
+      ]),
+    );
+    return ok({ products, timeZone });
   }
 }

@@ -92,11 +92,12 @@ describe.each([
         specials: () => Promise.resolve(specials === null ? null : { specials, priced }),
       },
       wasPrice: {
-        eligible: (_c, unit) => {
-          wasAsked.push(`${unit.offerId}/${unit.variantId}`);
-          return wasAllowed === 'throw'
+        eligible: (_c, asks) => {
+          wasAsked.push(...asks.map((unit) => `${unit.offerId}/${unit.variantId}`));
+          const allowed = wasAllowed;
+          return allowed === 'throw'
             ? Promise.reject(new Error('down'))
-            : Promise.resolve(wasAllowed);
+            : Promise.resolve(asks.map(() => allowed));
         },
       },
       policy: new ConfigSearchPolicy(markets),

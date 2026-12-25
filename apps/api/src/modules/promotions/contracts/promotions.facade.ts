@@ -246,12 +246,20 @@ export type RedemptionSweepFailure =
 /** What the safety sweep says became of an order: paid confirms, cancelled releases. */
 export type RedemptionSettlement = 'paid' | 'cancelled';
 
+/** At most this many asks per {@link PromotionsFacade.wasPricesEligible} call. */
+export const MAX_WAS_PRICE_ASKS = 200;
+
 /** The unit of a was-price question: the seller and the product find the sales it was in. */
 export interface WasPriceUnit {
   readonly offerId: Id<'Offer'>;
   readonly variantId: Id<'Variant'>;
   readonly sellerId: Id<'Seller'>;
   readonly productId: Id<'Product'>;
+}
+
+/** One was-price question: may `price` be struck through beside what the unit costs now? */
+export interface WasPriceAsk extends WasPriceUnit {
+  readonly price: Money;
 }
 
 /**
@@ -317,15 +325,15 @@ export interface PromotionsFacade {
   >;
 
   /**
-   * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price: it sold at
-   * `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
-   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule `anonymous`. Unknown history is `false`.
+   * For each ask, in their order, whether the priced unit (an Offer's Variant) may show a
+   * struck-through earlier price: it sold at `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
+   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule
+   * `anonymous`. Unknown history is `false`. At most {@link MAX_WAS_PRICE_ASKS}, read as one batch.
    */
-  wasPriceEligible(
+  wasPricesEligible(
     context: CallContext,
-    unit: WasPriceUnit,
-    price: Money,
-  ): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>>;
+    asks: readonly WasPriceAsk[],
+  ): Promise<Result<readonly boolean[], PromotionsFacadeFailure>>;
 
   /**
    * The public facts of one offer a page wants to advertise (rule `anonymous`). `null` when the
@@ -404,7 +412,7 @@ export interface PromotionsFacade {
    * buyer now, by the cart's own calculation. Only a sale any cart gives is answered: nothing that
    * needs a code, a customer, more units or a sum, that is limited per customer or per order, or
    * that is not used with other discounts. A unit without one is absent. The struck-through earlier
-   * price is a separate question ({@link wasPriceEligible}). At most {@link MAX_SALE_UNITS} units.
+   * price is a separate question ({@link wasPricesEligible}). At most {@link MAX_SALE_UNITS} units.
    * In-process.
    */
   salePrices(

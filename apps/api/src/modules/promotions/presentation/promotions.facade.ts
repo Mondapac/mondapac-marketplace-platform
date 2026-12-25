@@ -28,7 +28,7 @@ import type {
   PromotionsFacadeFailure,
   QuoteRequest,
   RedeemFacadeFailure,
-  WasPriceUnit,
+  WasPriceAsk,
   RedeemRequest,
   RedeemResult,
   RedemptionSettlement,
@@ -126,14 +126,13 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     return useCase.execute(context, request).then(outward);
   }
 
-  wasPriceEligible(context: CallContext, unit: WasPriceUnit, price: Money) {
+  wasPricesEligible(context: CallContext, asks: readonly WasPriceAsk[]) {
     return this.wasPrice
       .execute(context, {
-        offerId: unit?.offerId,
-        variantId: unit?.variantId,
-        sellerId: unit?.sellerId,
-        productId: unit?.productId,
-        price: { amountMinor: price.amount, currency: price.currency },
+        asks: asks.map(({ price, ...unit }) => ({
+          ...unit,
+          price: { amountMinor: price.amount, currency: price.currency },
+        })),
       })
       .then(outward);
   }

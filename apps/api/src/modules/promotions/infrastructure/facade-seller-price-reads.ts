@@ -1,7 +1,7 @@
-import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { PricingFacade } from '../../pricing';
 import type { SellersFacade } from '../../sellers';
-import type { PriceHistory, PricedUnit } from '../application/ports/price-history';
+import type { PriceDaysAsk, PriceHistory } from '../application/ports/price-history';
 import type { SellerActivity } from '../application/ports/seller-activity';
 
 /**
@@ -27,28 +27,30 @@ export class FacadeSellerActivity implements SellerActivity {
 
 /**
  * {@link PriceHistory} over `pricing`'s `daysAtPrice`, called with the caller's context unchanged.
- * A refusal, a fault or a unit with no price series is null: the was-price rule answers "not
- * eligible" (fail closed).
+ * A refusal or a fault is null for every ask, and a unit with no price series is null: the
+ * was-price rule answers "not eligible" (fail closed).
  */
 export class FacadePriceHistory implements PriceHistory {
   constructor(private readonly pricing: PricingFacade) {}
 
   async daysSoldAtPrice(
     context: CallContext,
-    unit: PricedUnit,
-    price: Money,
+    asks: readonly PriceDaysAsk[],
     windowDays: number,
-  ): Promise<number | null> {
+  ): Promise<readonly (number | null)[]> {
+    const unknown = asks.map(() => null);
     try {
       const answer = await this.pricing.daysAtPrice(
         context,
-        { offerId: unit.offerId, variantId: unit.variantId },
-        price,
+        asks.map(({ unit: { offerId, variantId }, price }) => ({
+          key: { offerId, variantId },
+          price,
+        })),
         windowDays,
       );
-      return answer.ok ? answer.value : null;
+      return answer.ok ? answer.value : unknown;
     } catch {
-      return null;
+      return unknown;
     }
   }
 }

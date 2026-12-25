@@ -1,5 +1,6 @@
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import { saleKeyOf, type SalePrices, type SaleUnitRef, type UnitSale } from '../ports/sale-prices';
+import type { WasPriceCheck } from '../ports/was-price-check';
 
 /** The sale prices as promotions would answer them: none until a test puts one on. */
 export class StubSalePrices implements SalePrices {
@@ -23,4 +24,6 @@ export class StubSalePrices implements SalePrices {
 }
 
 /** The was-price rule when no test asks for it: nothing may be struck through. */
-export const NO_WAS_PRICE = { eligible: () => Promise.resolve(false) };
+export const NO_WAS_PRICE: WasPriceCheck = {
+  eligible: (_context, asks) => Promise.resolve(asks.map(() => false)),
+};

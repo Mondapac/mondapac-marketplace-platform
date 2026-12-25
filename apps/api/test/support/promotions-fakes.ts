@@ -666,8 +666,11 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
-  daysSoldAtPrice() {
-    return Promise.resolve(this.days);
+  /** How many asks each call held. */
+  readonly asked: number[] = [];
+  daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
+    this.asked.push(asks.length);
+    return Promise.resolve(asks.map(() => this.days));
   }
 }
 

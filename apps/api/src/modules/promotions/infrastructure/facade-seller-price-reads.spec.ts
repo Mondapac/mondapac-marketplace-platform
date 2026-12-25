@@ -53,33 +53,36 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
     const over = (daysAtPrice: PricingFacade['daysAtPrice']) =>
       new FacadePriceHistory({ daysAtPrice } as PricingFacade);
 
-    it('answers the days pricing gives, for the same unit, price and window', async () => {
+    const ask = { unit, price };
+
+    it('asks pricing once for the whole list, in order', async () => {
       const calls: unknown[] = [];
-      const reads = over((ctx, key, asked, windowDays) => {
-        calls.push([ctx, key, asked, windowDays]);
-        return Promise.resolve(ok(28));
+      const reads = over((ctx, asks, windowDays) => {
+        calls.push([ctx, asks, windowDays]);
+        return Promise.resolve(ok([28, null]));
       });
-      expect(await reads.daysSoldAtPrice(context, unit, price, 90)).toBe(28);
-      expect(calls).toEqual([[context, unit, price, 90]]);
+      expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([28, null]);
+      expect(calls).toEqual([
+        [
+          context,
+          [
+            { key: unit, price },
+            { key: unit, price },
+          ],
+          90,
+        ],
+      ]);
     });
 
-    it('answers null for a unit with no history, a refusal and a fault', async () => {
-      expect(
-        await over(() => Promise.resolve(ok(null))).daysSoldAtPrice(context, unit, price, 90),
-      ).toBe(null);
+    it('answers null for every ask on a refusal and a fault', async () => {
       expect(
         await over(() =>
           Promise.resolve(err({ code: 'validation.failed' as const, fields: [] })),
-        ).daysSoldAtPrice(context, unit, price, 90),
-      ).toBe(null);
+        ).daysSoldAtPrice(context, [ask, ask], 90),
+      ).toEqual([null, null]);
       expect(
-        await over(() => Promise.reject(new Error('down'))).daysSoldAtPrice(
-          context,
-          unit,
-          price,
-          90,
-        ),
-      ).toBe(null);
+        await over(() => Promise.reject(new Error('down'))).daysSoldAtPrice(context, [ask], 90),
+      ).toEqual([null]);
     });
   });
 });
