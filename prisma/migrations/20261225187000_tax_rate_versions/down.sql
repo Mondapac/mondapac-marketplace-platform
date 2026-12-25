@@ -12,7 +12,7 @@ LOCK TABLE "tax"."tax_strategies" IN ACCESS EXCLUSIVE MODE;
 DO $$
 BEGIN
   IF EXISTS (
-    SELECT 1 FROM "tax"."tax_strategies" WHERE "status" = 'scheduled' AND "starts_at" <= clock_timestamp()
+    SELECT 1 FROM "tax"."tax_strategies" WHERE "status" = 'scheduled' AND "starts_at" <= clock_timestamp() + interval '1 minute'
   ) THEN
     RAISE EXCEPTION 'tax.tax_strategies: a rate version has started; this migration cannot be reversed';
   END IF;

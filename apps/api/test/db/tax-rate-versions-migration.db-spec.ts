@@ -17,12 +17,9 @@ describe('tax rate versions migration (database integration)', () => {
   const name = `taxversions_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const ownerUrl = new URL(migrationDatabaseUrl());
   ownerUrl.pathname = `/${name}`;
-  const [activeFlat, activeTable, idle, damaged] = [1, 2, 3, 4].map(() => randomUUID()) as [
-    string,
-    string,
-    string,
-    string,
-  ];
+  const [activeFlat, activeTable, idle, damaged, high] = [1, 2, 3, 4, 5].map(() =>
+    randomUUID(),
+  ) as [string, string, string, string, string];
   let admin: Client;
   let owner: Client;
 
@@ -33,7 +30,7 @@ describe('tax rate versions migration (database integration)', () => {
       [id, market, kind, config, active, randomUUID()],
     );
   // One statement at a time, as `prisma migrate deploy` sends them.
-  const run = async (file?: string) => {
+  const run = async (file?: 'down.sql') => {
     try {
       for (const statement of statementsOf(migrationSql(MIGRATION, file))) {
         await owner.query(statement);
@@ -86,6 +83,7 @@ describe('tax rate versions migration (database integration)', () => {
     );
     await strategy(idle, 'AU', 'flat-rate', '{"rateBps": 0}', false);
     await strategy(damaged, 'AU', 'flat-rate', '{"rateBps": "x"}', false);
+    await strategy(high, 'AU', 'flat-rate', '{"rateBps": 6000}', false);
   }, 120_000);
 
   afterAll(async () => {
@@ -154,16 +152,18 @@ describe('tax rate versions migration (database integration)', () => {
       },
     ]);
     const others = rows.get('AU')!.filter((row) => row.id !== activeFlat);
-    expect(others).toHaveLength(2);
+    expect(others).toHaveLength(3);
     expect(others.find((row) => row.id === idle)).toMatchObject({
       status: 'retired',
       rates: { defaultRateBps: 0 },
     });
     // Damaged and never used again: kept as it is, with no rates.
-    expect(others.find((row) => row.id === damaged)).toMatchObject({
-      status: 'retired',
-      rates: null,
-    });
+    for (const kept of [damaged, high]) {
+      expect(others.find((row) => row.id === kept)).toMatchObject({
+        status: 'retired',
+        rates: null,
+      });
+    }
   });
 
   it('refuses every later change of a strategy, so a node of the release before changes nothing', async () => {
@@ -201,7 +201,7 @@ describe('tax rate versions migration (database integration)', () => {
     const { rows } = await owner.query<{ id: string; active: boolean; config: unknown }>(
       `SELECT id, active, config FROM tax.tax_strategies ORDER BY active DESC, market_id, config::text`,
     );
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     expect(rows.slice(0, 2)).toEqual([
       { id: activeFlat, active: true, config: { rateBps: 1000 } },
       {
@@ -214,6 +214,6 @@ describe('tax rate versions migration (database integration)', () => {
     await version(atOnce, true, null);
     await schedule(atOnce, 'now()');
     await expect(down()).rejects.toThrow('cannot be reversed');
-    expect((await read()).get('AU')).toHaveLength(4);
+    expect((await read()).get('AU')).toHaveLength(5);
   });
 });

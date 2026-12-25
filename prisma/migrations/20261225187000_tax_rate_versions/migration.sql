@@ -85,7 +85,7 @@ SET "status" = CASE WHEN s."active" THEN 'scheduled' ELSE 'retired' END,
     "default_rate_bps" = r."rate",
     "unnamed_category_rate_bps" = r."rate"
 FROM (
-  SELECT "id", CASE WHEN "raw" ~ '^[0-9]{1,4}$' THEN "raw"::integer END AS "rate"
+  SELECT "id", CASE WHEN "raw" ~ '^[0-9]{1,4}$' THEN CASE WHEN "raw"::integer <= 5000 THEN "raw"::integer END END AS "rate"
   FROM (
     SELECT "id",
            ("config" -> CASE "kind" WHEN 'flat-rate' THEN 'rateBps' ELSE 'defaultRateBps' END)::text AS "raw"
@@ -146,7 +146,8 @@ CREATE UNIQUE INDEX "tax_strategies_market_id_starts_at_scheduled_key"
 -- Hand-written: what may happen to a version, for every role, the owner included. The start is checked
 -- against the clock of the database too, and a day's start must be a minute away: a decision commits a few
 -- seconds after this check, and an order must never name a version that was cancelled, or was scheduled
--- after its start. "Now" is the clock of the node: five minutes either way.
+-- after its start. "Now" is the clock of the node: up to five minutes
+-- behind, and ahead no more than the minute in which nothing is cancelled.
 CREATE FUNCTION "tax"."guard_rate_version"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -169,7 +170,7 @@ BEGIN
       WHEN OLD."status" = 'draft' AND NEW."status" = 'scheduled'
         AND CASE WHEN OLD."starts_now"
           THEN NEW."starts_at" BETWEEN clock_timestamp() - interval '5 minutes'
-            AND clock_timestamp() + interval '5 minutes'
+            AND clock_timestamp() + interval '1 minute'
           ELSE NEW."starts_at" = OLD."starts_at" AND NEW."starts_at" > clock_timestamp() + interval '1 minute'
         END THEN scheduling
       WHEN OLD."status" = 'scheduled' AND NEW."status" = 'cancelled'

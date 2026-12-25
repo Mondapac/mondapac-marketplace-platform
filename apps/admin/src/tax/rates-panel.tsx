@@ -275,7 +275,11 @@ export function RatesPanel({
             setReasons((all) => ({ ...all, [`${open.kind}-${chosen.id}`]: reason }))
           }
           onClose={close}
-          onEdit={() => setOpen({ kind: 'edit', id: chosen.id })}
+          onEdit={(readAgain) => {
+            const edit = () => setOpen({ kind: 'edit', id: chosen.id });
+            if (readAgain) void reload().then((read) => read && edit());
+            else edit();
+          }}
           onReload={reload}
         />
       ) : null}

@@ -62,7 +62,8 @@ export function DecisionDialog({
   readonly reason: string;
   readonly onReason: (reason: string) => void;
   readonly onClose: () => void;
-  readonly onEdit: () => void;
+  /** `readAgain`: the Market has a category this page does not know yet. */
+  readonly onEdit: (readAgain: boolean) => void;
   readonly onReload: () => Promise<boolean>;
 }) {
   const t = useTranslations('tax.decision');
@@ -159,7 +160,7 @@ export function DecisionDialog({
               {t('reload')}
             </Button>
           ) : editFirst ? (
-            <Button onClick={onEdit}>{t('edit')}</Button>
+            <Button onClick={() => onEdit(shown === 'missing-category')}>{t('edit')}</Button>
           ) : (
             <Button
               variant={kind === 'cancel' ? 'destructive-solid' : 'primary'}

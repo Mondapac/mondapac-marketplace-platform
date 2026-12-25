@@ -2,7 +2,6 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { TaxStrategy } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type {
   DraftContent,
@@ -11,12 +10,6 @@ import type {
   VersionStamp,
 } from '../application/ports/rate-version.repository';
 import { ratesFromStored, type StoredVersionStatus } from '../domain/rate-version';
-
-/**
- * The guard trigger and the unique start. The use case checks both first, so either answers only when
- * the clock of the node and the clock of the database differ: the admin looks again.
- */
-const REFUSED: ReadonlySet<string> = new Set(['23001', '23505']);
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -183,14 +176,9 @@ export class PrismaRateVersionRepository implements RateVersionRepository {
       status: from,
       version: stamp.expectedVersion,
     };
-    let count = 0;
-    try {
-      ({ count } = await this.prisma
-        .tx(market)
-        .taxStrategy.updateMany({ where, data: { ...data, ...stampOf(stamp) } }));
-    } catch (error) {
-      if (!REFUSED.has(reduceDatabaseError(error)?.sqlState ?? '')) throw error;
-    }
-    if (count !== 1) throw new StaleAggregateError('TaxRateVersion', stamp.id);
+    const changed = await this.prisma
+      .tx(market)
+      .taxStrategy.updateMany({ where, data: { ...data, ...stampOf(stamp) } });
+    if (changed.count !== 1) throw new StaleAggregateError('TaxRateVersion', stamp.id);
   }
 }

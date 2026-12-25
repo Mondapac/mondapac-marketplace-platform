@@ -63,6 +63,17 @@ const shots = [
     },
   ],
   [
+    'new-refused',
+    'versions',
+    async (page) => {
+      await page.getByRole('button', { name: 'New version' }).click();
+      await page.getByLabel('Name').fill('The rates are taken');
+      await page.getByLabel('Start day').fill('2027-12-01');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByRole('alert').first().waitFor();
+    },
+  ],
+  [
     'new-now',
     'versions',
     async (page) => {

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp } from '../../../platform/authz';
+import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import {
   TAX_RATE_VERSION_CANCEL_STEP_UP,
@@ -254,6 +255,13 @@ export interface VersionChanged {
   readonly version: number;
 }
 
+/**
+ * The guard trigger or the unique start said no. Both are checked here first, so either answers only
+ * when the clock of the node and the clock of the database differ: the admin looks again.
+ */
+const refusedByDatabase = (error: unknown): boolean =>
+  ['23001', '23505'].includes(reduceDatabaseError(error)?.sqlState ?? '');
+
 /** The shared frame of every write: the admin, the settings, the unit, the lock and the refusals. */
 async function writeVersions(
   deps: TaxDependencies,
@@ -272,7 +280,9 @@ async function writeVersions(
       return change({ accountId: actor.accountId, settings, now: deps.clock.now() });
     });
   } catch (error) {
-    if (error instanceof StaleAggregateError) return err({ code: 'conflict.stale' });
+    if (error instanceof StaleAggregateError || refusedByDatabase(error)) {
+      return err({ code: 'conflict.stale' });
+    }
     logger.error({
       msg: 'tax.rate-version-write-failed',
       error: error instanceof Error ? error.name : 'unknown',

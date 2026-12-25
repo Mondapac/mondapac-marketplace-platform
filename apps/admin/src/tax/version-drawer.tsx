@@ -54,6 +54,7 @@ export function VersionDrawer({
   const [day, setDay] = useState(draft?.startsOn ?? '');
   const [tries, setTries] = useState(0);
   const fields = useRef<HTMLDivElement>(null);
+  const refusal = useRef<HTMLDivElement>(null);
   const labels = useDrawerLabels(t('save'));
   const snapshot = JSON.stringify([name, typed, startsNow, day]);
   const [opened] = useState(snapshot);
@@ -66,8 +67,17 @@ export function VersionDrawer({
     startsNow || day >= firstDay ? undefined : t(day === '' ? 'day-required' : 'day-past');
 
   useEffect(() => {
-    if (tries > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (tries === 0) return;
+    const wrong = fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    wrong?.focus();
+    // In the middle, so its message is not behind the footer.
+    wrong?.scrollIntoView?.({ block: 'center' });
   }, [tries]);
+
+  // The refusal stands above the fields; Save is pressed at the other end.
+  useEffect(() => {
+    if (problem !== null) refusal.current?.scrollIntoView?.({ block: 'start' });
+  }, [problem]);
 
   async function save() {
     setTries((n) => n + 1);
@@ -112,9 +122,11 @@ export function VersionDrawer({
       labels={labels}
       notice={
         problem === null ? undefined : (
-          <Banner tone="critical">
-            {errors(problem === 'changed' ? 'draft-changed' : problem)}
-          </Banner>
+          <div ref={refusal}>
+            <Banner tone="critical">
+              {errors(problem === 'changed' ? 'draft-changed' : problem)}
+            </Banner>
+          </div>
         )
       }
     >

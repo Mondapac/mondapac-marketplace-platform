@@ -158,8 +158,8 @@ describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code)
     const start = day('2099-03-01');
     const [a, b] = [await draft(start), await draft(start)];
     await schedule(a, start);
-    // The admin looks again, as after any other change made meanwhile.
-    expect(await code_(schedule(b, start))).toBe('StaleAggregateError');
+    // Prisma reports a violated unique index as P2002.
+    expect(await code_(schedule(b, start))).toBe('P2002');
     await cancel(a);
     await schedule(b, start);
     await cancel(b);
@@ -320,9 +320,9 @@ describe.each(TEST_MARKETS)('rate version store in market %s (database)', (code)
     expect(await tried(false, `now() + interval '30 seconds'`)).toBe(REFUSED);
     expect(await tried(false, `now() + interval '5 minutes'`)).toBe('allowed');
     expect(await tried(false, `now() + interval '5 minutes'`, true)).toBe('allowed');
-    // A node whose clock runs ahead: "now" is half a minute away, and is not cancelled any more.
+    // A node whose clock runs ahead: "now" lies at most a minute away, and is not cancelled any more.
     expect(await tried(true, `now() + interval '30 seconds'`, true)).toBe(REFUSED);
-    expect(await tried(true, `now() + interval '10 minutes'`)).toBe(REFUSED);
+    expect(await tried(true, `now() + interval '2 minutes'`)).toBe(REFUSED);
     expect(await tried(true, `now() - interval '10 minutes'`)).toBe(REFUSED);
     // Never before the moment it was scheduled.
     expect(await tried(true, `now() - interval '1 minute'`)).toBe(CHECK);

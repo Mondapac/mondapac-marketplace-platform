@@ -393,6 +393,24 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
     expect(codes).toHaveLength(1);
   });
 
+  it('answers a refusal of the database as a change made meanwhile, and any other error as an outage', async () => {
+    const version = await made();
+    for (const [originalCode, code] of [
+      ['23001', 'conflict.stale'],
+      ['23505', 'conflict.stale'],
+      ['23514', 'access.unavailable'],
+    ] as const) {
+      const refusal = Object.assign(new Error('refused'), {
+        name: 'DriverAdapterError',
+        cause: { originalCode },
+      });
+      const real = versions.schedule.bind(versions);
+      versions.schedule = () => Promise.reject(refusal);
+      expect(await schedule(version)).toEqual(err({ code }));
+      versions.schedule = real;
+    }
+  });
+
   it('decides nothing about a start in its last minute', async () => {
     const version = await scheduled();
     const next = await made();

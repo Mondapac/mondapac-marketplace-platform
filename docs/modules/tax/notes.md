@@ -38,7 +38,9 @@ an admin sets are ADR-0039, amended by ADR-0073.
 **Release (ADR-0073, release order 2):**
 
 1. Write down the strategy in force (Settings > Tax) and its rates.
-2. Migrate (it stops, and changes nothing, when the strategy in force holds a damaged rate), then the API, the worker and the admin panel together. From the migration until every node is
+2. Migrate (it stops, and changes nothing, when the strategy in force holds a damaged rate;
+   after any other failure, "current transaction is aborted" included, nothing changed either: read the
+   log of PostgreSQL, run `prisma migrate resolve --rolled-back <name>` and deploy again), then the API, the worker and the admin panel together. From the migration until every node is
    new, nobody creates, edits, activates or deletes a strategy.
 3. Compare "In force" on Tax rates with step 1. The strategy taken over says "Date not recorded".
 4. Only then schedule the first version. After it starts nobody goes back to the release before, and
