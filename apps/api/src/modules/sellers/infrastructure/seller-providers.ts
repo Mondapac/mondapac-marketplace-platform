@@ -288,6 +288,11 @@ import { PrismaServiceAreaNamesRepository } from './prisma-service-area-names.re
 import { PrismaSellerListRepository } from './prisma-seller-list.repository';
 import { PrismaShopSlugRepository } from './prisma-shop-slug.repository';
 import { PrismaTaxProfileRepository } from './prisma-tax-profile.repository';
+import {
+  TAX_REGISTRATION_READER,
+  type TaxRegistrationReader,
+} from '../application/ports/tax-registration.reader';
+import { PrismaTaxRegistrationReader } from './prisma-tax-registration.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
   BUSINESS_FILE_REVISION_REPOSITORY,
@@ -410,6 +415,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxProfileRepository =>
       new PrismaTaxProfileRepository(prisma),
+  },
+  {
+    provide: TAX_REGISTRATION_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationReader =>
+      new PrismaTaxRegistrationReader(prisma),
   },
   {
     provide: SELLER_FILE_CIPHER,

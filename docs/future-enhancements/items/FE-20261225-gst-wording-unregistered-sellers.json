@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gst-wording-unregistered-sellers",
+  "area": "storefront",
+  "title": "Storefront says every price includes GST, also for sellers who are not registered",
+  "desc": "The site's default description, the trust line and the titles of the home and offers pages say 'Every price includes GST'. Since tax section PR 0.4 the goods of a seller who is not registered hold no GST, and the cart shows none for them, so the sentence is not true for that seller. The seller panel's sample sale also says 'with the usual tax rate' when the rate used is 0. New texts need the owner's approval.",
+  "src": "Tax section PR 0.4, review by Mohammad",
+  "date": "2026-12-25",
+  "trig": "Before a seller who is not registered for GST may sell (tax section PR 0.6)",
+  "prio": "بالا",
+  "status": "موکول"
+}

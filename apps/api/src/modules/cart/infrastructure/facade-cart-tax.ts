@@ -23,7 +23,10 @@ export class FacadeCartTax implements CartTaxSource {
       if (!categories.ok) return null;
       const taxLines = lines.flatMap((line) => {
         const categoryCode = categories.value.get(line.offerId);
-        return categoryCode === undefined ? [] : [{ amount: line.amount.amount, categoryCode }];
+        const { sellerId } = line;
+        return categoryCode === undefined || sellerId === null
+          ? []
+          : [{ amount: line.amount.amount, categoryCode, sellerId }];
       });
       if (taxLines.length !== lines.length) return null;
       const answer = await this.tax.includedTax(context, taxLines);
