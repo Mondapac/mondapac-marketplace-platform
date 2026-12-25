@@ -132,6 +132,7 @@ describe.each(TEST_MARKETS)('campaign emails over HTTP in market %s', (code) => 
   };
 
   const TERMS = {
+    channel: 'email' as const,
     kind: 'offers',
     texts: { en: { subject: 'S', heading: 'H', paragraphs: ['P'], button: 'B' } },
     linkId: LINK,
@@ -219,6 +220,20 @@ describe.each(TEST_MARKETS)('campaign emails over HTTP in market %s', (code) => 
     ]);
   });
 
+  it('takes and answers a phone notification with its own texts', async () => {
+    const push = {
+      ...TERMS,
+      channel: 'push' as const,
+      texts: { en: { title: 'Fresh dates', body: 'From shops near you.' } },
+    };
+    next = ok({ ...RECORD, channel: push.channel, texts: push.texts });
+    const made = await call('post', EMAILS, push);
+    expect([made.status, made.body]).toEqual([201, { ...BODY, ...push }]);
+    expect(calls).toEqual([
+      { name: 'create', input: { campaignId: CAMPAIGN, ...push }, actor: 'authenticated' },
+    ]);
+  });
+
   it('refuses a change without the CSRF token and a stray field', async () => {
     next = ok(RECORD);
     const { cookie } = session;
@@ -251,6 +266,7 @@ describe.each(TEST_MARKETS)('campaign emails over HTTP in market %s', (code) => 
     };
     next = ok({
       mode: 'live',
+      pushMode: 'test',
       languages: ['en', 'fa'],
       approvalAbove: 1000,
       holdOutBps: 500,
@@ -261,6 +277,7 @@ describe.each(TEST_MARKETS)('campaign emails over HTTP in market %s', (code) => 
     expect(shown.headers['cache-control']).toBe('no-store');
     expect(shown.body).toEqual({
       mode: 'live',
+      pushMode: 'test',
       languages: ['en', 'fa'],
       approvalAbove: 1000,
       holdOutBps: 500,

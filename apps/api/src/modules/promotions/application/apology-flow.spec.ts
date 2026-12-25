@@ -39,11 +39,11 @@ import {
   giveApology,
   listPendingApologies,
   viewApologyOptions,
-  viewCouponOptions,
   type GiveApologyInput,
 } from './apology-flow';
 import { pendingApologiesBody } from '../presentation/admin-apology-coupons.dto';
 import { cancelCoupon, forgetCouponOwner } from './coupon-flow';
+import { viewCouponOptions } from './gift-coupon-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
 
 // Apology coupons in both Market fixtures, each with its own limits (AU: 20.00 an order and 200.00
@@ -480,7 +480,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
         promotions: [{ id: PROMOTION }],
       },
     });
-    await stored({ reward: { kind: 'PERCENT', bps: 1000 } });
+    await stored({ reward: { kind: 'PERCENT', bps: 1000 }, capMinor: 400n });
     expect(await viewApologyOptions(deps, admin)).toMatchObject({ value: { promotions: [] } });
     expect(await viewCouponOptions(deps, admin)).toMatchObject({
       value: { promotions: [{ id: PROMOTION }] },

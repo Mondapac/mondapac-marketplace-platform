@@ -95,6 +95,25 @@ export interface LegalFacade {
         }
     >
   >;
+
+  /**
+   * Whether a marketing notification of this kind may go to the devices of this customer account
+   * now, from the consent of the channel `push` alone. Rule `system`.
+   */
+  marketingPushConsentOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    kind: EmailKind,
+  ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
+
+  /**
+   * A page of the customer accounts that agree now to marketing notifications of this kind, read
+   * like {@link marketingEmailAudience}. Whether they still have a device is not legal's to know.
+   */
+  marketingPushAudience(
+    context: CallContext,
+    page: Parameters<LegalFacade['marketingEmailAudience']>[1],
+  ): ReturnType<LegalFacade['marketingEmailAudience']>;
 }
 
 export const LEGAL_FACADE = Symbol('LEGAL_FACADE');

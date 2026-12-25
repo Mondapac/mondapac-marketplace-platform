@@ -112,11 +112,11 @@ export function RevisionFactsList({
             summary={item.summary}
             meta={
               <>
-                <span>{item.who}</span>{' '}
+                <bdi>{item.who}</bdi>{' '}
                 <span className="whitespace-nowrap">
                   <span aria-hidden="true">· </span>
                   <time dateTime={item.dateTime} title={item.whenHint}>
-                    {item.when}
+                    <bdi>{item.when}</bdi>
                   </time>
                 </span>
               </>

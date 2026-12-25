@@ -27,7 +27,6 @@ import { DeclineApologyCoupon } from '../application/use-cases/decline-apology-c
 import { GiveApologyCoupon } from '../application/use-cases/give-apology-coupon.use-case';
 import { ListPendingApologyCoupons } from '../application/use-cases/list-pending-apology-coupons.use-case';
 import { ViewApologyCouponOptions } from '../application/use-cases/view-apology-coupon-options.use-case';
-import { ViewCouponOptions } from '../application/use-cases/view-coupon-options.use-case';
 import {
   ApologyCouponAnswerBody,
   ApologyCouponBody,
@@ -35,8 +34,6 @@ import {
   decidedApologyBody,
   ApologyCouponOptionsBody,
   apologyOptionsBody,
-  CouponOptionsBody,
-  couponOptionsBody,
   DeclineApologyCouponRequest,
   GiveApologyCouponRequest,
   PendingApologyCouponsBody,
@@ -63,8 +60,7 @@ const GIVE_FIELDS = [
 ] as const;
 
 /**
- * Apology coupons (marketing phase 1, PR 1.4), and what the two forms that give a coupon offer.
- * Every answer is `Cache-Control: no-store`, and a log line holds codes only, never a note.
+ * Apology coupons (marketing phase 1, PR 1.4). Every answer is `Cache-Control: no-store`, and a log line holds codes only, never a note.
  */
 @ApiTags('promotions')
 @RoutePopulation('admin')
@@ -74,29 +70,12 @@ export class AdminApologyCouponsController {
   readonly #logger = new Logger('AdminApologyCouponsController');
 
   constructor(
-    private readonly couponOptions: ViewCouponOptions,
     private readonly apologyOptions: ViewApologyCouponOptions,
     private readonly give: GiveApologyCoupon,
     private readonly pending: ListPendingApologyCoupons,
     private readonly approve: ApproveApologyCoupon,
     private readonly decline: DeclineApologyCoupon,
   ) {}
-
-  @Get('coupon-options')
-  @ApiOperation({
-    summary: 'The running promotions a coupon can be given from (admin manager)',
-    description: 'Needs promotions.promotion.manage.',
-  })
-  @ApiOkResponse({ type: CouponOptionsBody })
-  @ApiUnauthorizedResponse(UNAUTHENTICATED)
-  @ApiForbiddenResponse(DENIED)
-  @ApiNotFoundResponse(DISABLED)
-  @ApiServiceUnavailableResponse(UNAVAILABLE)
-  async options(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
-    response.setHeader('Cache-Control', 'no-store');
-    const result = await this.couponOptions.execute(context, {});
-    return couponOptionsBody(this.settle('promotions.coupon-options-route', context, result));
-  }
 
   @Get('apology-coupons/options')
   @ApiOperation({

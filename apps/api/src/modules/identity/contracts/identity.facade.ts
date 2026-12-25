@@ -209,6 +209,12 @@ export interface OrderAlertSession {
   readonly sellerId: Id<'Seller'>;
 }
 
+/** Who turned marketing notifications on ({@link IdentityFacade.customerPushSessions}): the account and the session it was signed in with. */
+export interface CustomerPushSession {
+  readonly accountId: Id<'Account'>;
+  readonly sessionId: Id<'Session'>;
+}
+
 /**
  * The public facade of `identity` (identity design 8.1). Every method takes the caller's
  * `CallContext` first, unchanged, and is a thin call of one use case, so the gate runs (PF 6.4
@@ -322,6 +328,19 @@ export interface IdentityFacade {
   orderAlertSessions(
     context: CallContext,
     sessions: readonly OrderAlertSession[],
+  ): Promise<
+    Result<ReadonlySet<Id<'Session'>>, AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
+
+  /**
+   * Which of these customer sessions may still get a marketing notification on their device, for the
+   * `system` caller only: the session was not revoked (one that only ran out still counts) and the
+   * account is active. At most 100 per call. `access.unavailable` when the read fails: the caller
+   * then neither sends nor deletes. The consent is asked of `legal`, not here.
+   */
+  customerPushSessions(
+    context: CallContext,
+    sessions: readonly CustomerPushSession[],
   ): Promise<
     Result<ReadonlySet<Id<'Session'>>, AccessDenied | { readonly code: 'access.unavailable' }>
   >;

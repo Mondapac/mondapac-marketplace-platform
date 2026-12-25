@@ -25,6 +25,7 @@ import { ExportTranslationGroups } from './use-cases/export-translation-groups.u
 import { ListTranslatableLanguages } from './use-cases/list-translatable-languages.use-case';
 import { ListTranslationGroups } from './use-cases/list-translation-groups.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
+import { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 
 // The Translations super list in memory on both Market fixtures (language module build phase 7).
@@ -129,6 +130,30 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
     expect(search?.areas).toEqual(['header', 'home']);
     expect(page.total).toBe(5);
     expect(page.counts).toMatchObject({ all: 5, 'to-translate': 5, 'needs-approval': 0 });
+  });
+
+  it('filters by where the text is shown, with the counts', async () => {
+    ok(
+      await new SyncPageTexts(gate, deps).execute(testCallContext(market, 'system'), {
+        prefix: 'page.help.',
+        texts: [{ key: 'page.help.p1.b0', english: 'Search' }],
+      }),
+    );
+    const pages = ok(await list({ view: 'all', kind: 'page' }));
+    // The same English on a page is a row of its own.
+    expect(pages.items.map((row) => row.id)).toEqual(['page.help.p1.b0']);
+    expect(pages.counts.all).toBe(1);
+    expect(ok(await list({ view: 'all', kind: 'site' })).total).toBe(5);
+    expect(ok(await list({ view: 'all', kind: 'email' })).total).toBe(0);
+    const counts = await new CountTranslationGroups(gate, deps).execute(admin(), {
+      language: 'fa',
+      kind: 'page',
+    });
+    expect(ok(counts).counts['to-translate']).toBe(1);
+    expect(failure(await list({ kind: 'sms' }))).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'kind', code: 'value' }],
+    });
   });
 
   it('keeps a key that was translated differently out of the group', async () => {

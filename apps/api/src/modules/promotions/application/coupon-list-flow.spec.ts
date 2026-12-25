@@ -28,6 +28,7 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -36,7 +37,8 @@ import { ExceljsSheetWriter } from '../../../platform/list-export/exceljs-sheet-
 import type { PromotionRecord } from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { giveApology } from './apology-flow';
-import { cancelCoupon, grantCoupon } from './coupon-flow';
+import { cancelCoupon } from './coupon-flow';
+import { giveGiftCoupon } from './gift-coupon-flow';
 import { countCouponList, exportCouponList, listCouponPage } from './coupon-list-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
 
@@ -45,7 +47,7 @@ import type { CouponListDependencies } from './promotions-dependencies';
 // queries of the personal half are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -208,14 +210,14 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
   };
   let keys = 0;
   const gift = async (customerAccountId = OWNER, extra: object = {}) => {
-    const result = await grantCoupon(deps, admin, {
+    const result = await giveGiftCoupon(deps, admin, {
       promotionId: PROMOTION,
       customerAccountId,
       issueKey: `gift-${String(++keys).padStart(4, '0')}`,
       ...extra,
     });
     if (!result.ok) throw new Error(JSON.stringify(result.error));
-    return result.value.coupon;
+    return result.value.coupon!.coupon;
   };
   const page = async (query: object = {}) => {
     const result = await listCouponPage(deps, admin, { query });

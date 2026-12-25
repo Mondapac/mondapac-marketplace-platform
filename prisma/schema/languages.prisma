@@ -109,6 +109,11 @@ model LanguagesTranslationKey {
   firstRelease BigInt   @map("first_release")
   lastRelease  BigInt   @map("last_release")
   updatedAt    DateTime @map("updated_at") @db.Timestamptz(6)
+  /// The area the list groups the key under (`areaOf`), written by the key sync; null until worked out.
+  area         String?  @db.VarChar(200)
+  /// The English holds a claim word, or the key is a legal page's (the list's filter), written by the
+  /// key sync; null until worked out.
+  claimWord    Boolean? @map("claim_word")
 
   translations LanguagesTranslation[]
 
@@ -120,11 +125,14 @@ model LanguagesTranslationKey {
 /// The release the key catalogue of a Market was last synced from: one row per Market. A sync runs
 /// only for a manifest whose release is newer (the release step, ADR-0057 decision 9).
 model LanguagesTranslationRelease {
-  marketId     String   @id @map("market_id") @db.VarChar(8)
-  tenantId     String   @map("tenant_id")
-  release      BigInt
-  manifestHash String   @map("manifest_hash") @db.VarChar(12)
-  syncedAt     DateTime @map("synced_at") @db.Timestamptz(6)
+  marketId       String   @id @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  release        BigInt
+  manifestHash   String   @map("manifest_hash") @db.VarChar(12)
+  syncedAt       DateTime @map("synced_at") @db.Timestamptz(6)
+  /// The release whose batched sync started last; above `release` while it is under way. Only that
+  /// release's worker writes keys.
+  syncingRelease BigInt?  @map("syncing_release")
 
   @@map("translation_release")
   @@schema("languages")

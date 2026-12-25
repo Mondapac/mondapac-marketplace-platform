@@ -19,6 +19,7 @@ export const PROMOTIONS_STATUS: Readonly<Record<string, number>> = Object.freeze
   'promotions.tax-ruling-pending': 409,
   'promotions.own-account': 409,
   'promotions.apology-decided': 409,
+  'promotions.gift-coupon-decided': 409,
   'promotions.approver-is-requester': 409,
   'promotions.too-many-active': 409,
   'promotions.referral-not-eligible': 409,

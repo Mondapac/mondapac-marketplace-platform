@@ -21,3 +21,20 @@ export interface CustomerPushDevice {
   readonly createdAt: Temporal.Instant;
   readonly renewedAt: Temporal.Instant;
 }
+
+/** The longest a push service keeps a marketing notification for a device that is off. */
+export const CUSTOMER_PUSH_MAX_KEPT_HOURS = 12;
+
+/**
+ * How long a marketing notification sent at `now` is kept for a device that is off: never into the
+ * quiet hours, nor past the end of what it is about. Zero: delivered at once or not at all.
+ */
+export function keptSeconds(
+  now: Temporal.Instant,
+  ends: readonly (Temporal.Instant | null)[],
+): number {
+  const seconds = ends
+    .filter((end) => end !== null)
+    .map((end) => Math.floor((end.epochMilliseconds - now.epochMilliseconds) / 1000));
+  return Math.max(0, Math.min(CUSTOMER_PUSH_MAX_KEPT_HOURS * 3600, ...seconds));
+}

@@ -32,7 +32,13 @@ import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identit
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
-import { CAMPAIGN_MAIL_REGISTRY, type CampaignMailRegistry, MarketingModule } from '../marketing';
+import {
+  CAMPAIGN_MAIL_REGISTRY,
+  CAMPAIGN_PUSH_REGISTRY,
+  type CampaignMailRegistry,
+  type CampaignPushRegistry,
+  MarketingModule,
+} from '../marketing';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
 import { SendCampaignMail } from './application/use-cases/send-campaign-mail.use-case';
 import { SendCampaignMailSample } from './application/use-cases/send-campaign-mail-sample.use-case';
@@ -55,6 +61,7 @@ import { AdminAutomaticMailsController } from './presentation/admin-automatic-ma
 import { sendAutomaticMailsJob } from './presentation/jobs/send-automatic-mails.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
+import type { CampaignPushDependencies } from './application/campaign-push-flow';
 import type { CustomerPushDependencies } from './application/customer-push-flow';
 import { CUSTOMER_PUSH_DEVICE_REPOSITORY } from './application/ports/customer-push-devices';
 import type { PushDeviceDependencies } from './application/push-device-flow';
@@ -85,6 +92,11 @@ import { ViewPushDelivery } from './application/use-cases/view-push-delivery.use
 import { DropPushDevicesWithoutAccess } from './application/use-cases/drop-push-devices-without-access.use-case';
 import { ConfirmCustomerPushDevice } from './application/use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from './application/use-cases/list-own-customer-push-devices.use-case';
+import { ReadCustomersWithPushDevices } from './application/use-cases/read-customers-with-push-devices.use-case';
+import { SendCampaignPush } from './application/use-cases/send-campaign-push.use-case';
+import { SendCampaignPushSample } from './application/use-cases/send-campaign-push-sample.use-case';
+import { ViewCampaignPushReadiness } from './application/use-cases/view-campaign-push-readiness.use-case';
+import { ViewCampaignPushReadinessSystem } from './application/use-cases/view-campaign-push-readiness-system.use-case';
 import { StopOwnCustomerPush } from './application/use-cases/stop-own-customer-push.use-case';
 import { TurnOffCustomerPushDevice } from './application/use-cases/turn-off-customer-push-device.use-case';
 import { TurnOnCustomerPushDevice } from './application/use-cases/turn-on-customer-push-device.use-case';
@@ -157,6 +169,7 @@ import {
 import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
 import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
 import { AdminPushDeliveryController } from './presentation/admin-push-delivery.controller';
+import { NotificationsCampaignPushSender } from './presentation/campaign-push-sender';
 import { CustomerPushController } from './presentation/customer-push.controller';
 import { SellerPushController } from './presentation/seller-push.controller';
 import {
@@ -484,6 +497,40 @@ function customerPushProvider<U>(
   };
 }
 
+const CAMPAIGN_PUSH_PORTS: readonly [keyof CampaignPushDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['legal', LEGAL_FACADE],
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+  ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['customerDevices', CUSTOMER_PUSH_DEVICE_REPOSITORY],
+  ['sealer', PUSH_SUBSCRIPTION_SEALER],
+  ['push', PUSH_TRANSPORT],
+  ['mail', MAIL_TRANSPORT],
+];
+
+/** Marks that notifications registered itself as the sender of marketing's campaign notifications. */
+const CAMPAIGN_PUSH_REGISTRATION = Symbol('NOTIFICATIONS_CAMPAIGN_PUSH_REGISTRATION');
+
+/** The notifications of campaigns (marketing plan PR 5.5) share one dependency object. */
+function campaignPushProvider<U>(
+  type: new (gate: UseCaseGate, deps: CampaignPushDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...CAMPAIGN_PUSH_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          CAMPAIGN_PUSH_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as CampaignPushDependencies,
+      ),
+  };
+}
+
 const OFFER_QUEUE_BACKLOG_PORTS: readonly [keyof OfferQueueBacklogDependencies, InjectionToken][] =
   [
     ['unitOfWork', UNIT_OF_WORK],
@@ -630,6 +677,35 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         send: SendCampaignMail,
       ) => {
         registry.register(new NotificationsCampaignMailSender(view, viewSystem, sample, send));
+        return true;
+      },
+    },
+    campaignPushProvider(ViewCampaignPushReadiness),
+    campaignPushProvider(ViewCampaignPushReadinessSystem),
+    campaignPushProvider(ReadCustomersWithPushDevices),
+    campaignPushProvider(SendCampaignPushSample),
+    campaignPushProvider(SendCampaignPush),
+    {
+      provide: CAMPAIGN_PUSH_REGISTRATION,
+      inject: [
+        CAMPAIGN_PUSH_REGISTRY,
+        ViewCampaignPushReadiness,
+        ViewCampaignPushReadinessSystem,
+        ReadCustomersWithPushDevices,
+        SendCampaignPushSample,
+        SendCampaignPush,
+      ],
+      useFactory: (
+        registry: CampaignPushRegistry,
+        view: ViewCampaignPushReadiness,
+        viewSystem: ViewCampaignPushReadinessSystem,
+        devices: ReadCustomersWithPushDevices,
+        sample: SendCampaignPushSample,
+        send: SendCampaignPush,
+      ) => {
+        registry.register(
+          new NotificationsCampaignPushSender(view, viewSystem, devices, sample, send),
+        );
         return true;
       },
     },

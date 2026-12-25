@@ -160,7 +160,11 @@ export function InviteCard({ invites }: { readonly invites: MyInvites }) {
               get: moneyOf(invites.mine.total),
             })}
       </p>
-      <InviteCounts invites={invites} />
+      {invites.code === null ? (
+        <p className="ivp-text">{t('order-first')}</p>
+      ) : (
+        <InviteCounts invites={invites} />
+      )}
     </section>
   );
 }

@@ -1,16 +1,16 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
-import { grantCoupon, type CouponView, type GrantCouponInput } from '../coupon-flow';
+import { giveGiftCoupon, type GiftCouponView, type GiveGiftCouponInput } from '../gift-coupon-flow';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
-export type { CouponView };
+export type { GiftCouponView };
 
-type Input = GrantCouponInput;
-type Output = CouponView;
+type Input = GiveGiftCouponInput;
+type Output = GiftCouponView;
 
-/** `promotions.grant-coupon`: an admin gives one customer a personal coupon of a batch-code promotion. A coupon that puts more of the platform's money at stake than the Market threshold needs a fresh two-step code. */
+/** `promotions.grant-coupon`: an admin gives one customer a personal coupon of a batch-code promotion. Above the Market's limits for one customer or one admin a month it waits for a second admin instead. */
 export class GrantCoupon extends UseCase<Input, Output, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.grant-coupon',
@@ -25,6 +25,6 @@ export class GrantCoupon extends UseCase<Input, Output, PromotionsFailure> {
   }
 
   protected handle(context: CallContext, input: Input): Promise<Result<Output, PromotionsFailure>> {
-    return grantCoupon(this.deps, context, input);
+    return giveGiftCoupon(this.deps, context, input);
   }
 }

@@ -318,7 +318,8 @@ place) and the promotions module.
 - **Switch-on order:** wallet on, then the fact ports published (`CustomerOrderHistory`, `StoreFollows`,
   `DeliveredOrderFacts`), then promotions. Otherwise the delivery handlers retry and the
   deliveries dead-letter (alert after the last attempt).
-- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET).
+- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET), once the
+  customer has a paid order.
 - `wholeDaysBetween` counts elapsed UTC 24-hour blocks, not calendar days or the customer's local days.
 - Cashback `maxUsesPerCustomer` counts seller orders (one credit per delivered seller order), not orders.
 - For REFERRAL, `maxUsesPerCustomer` is the per-referrer cap of rewarded referrals, and it is per program.
@@ -924,7 +925,7 @@ own. The panel pages came with 1.4.
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
   `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
   and cancelling need `promotions.promotion.manage`. The panel calls them since 1.4 (see above).
-  These routes give source `GIFT` only; `APOLOGY` has its own, with an order and limits.
+  These routes give source `GIFT` only, within the limits below; `APOLOGY` has its own, with an order.
 - **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
   `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
   is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
@@ -964,7 +965,8 @@ customer's Overview, code in `apps/admin/src/coupons`.
   amount is the most. Permission `promotions.apology-coupon.give`, and `ordering.order.view` because the
   order is read as the admin.
 - **Limits.** Market config `promotions.apologyCoupons`: `perOrderMinor` for all apologies of one order,
-  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone. Exactly at the limit is
+  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone, which counts the
+  admin's gifts as well ("Limits of a gift coupon" below). Exactly at the limit is
   within it. What counts: given, waiting and approved ones; not a declined one, nor one whose coupon was
   cancelled before use. Both sums are taken under a row lock (`promotion_apology_locks`: the order, and
   the admin's month), so two at once cannot both pass. A Market without the limits gives no apology.
@@ -984,9 +986,7 @@ customer's Overview, code in `apps/admin/src/coupons`.
   source, and the order of an apology.
 - **Who sees what.** A waiting apology says whose it is only with `customers.customers.view`; the answer
   to a decision never does. Who may decide always reads the order's id, the reason and the note.
-- **What the limits do not cover.** They are for the source `APOLOGY`. An admin with
-  `promotions.promotion.manage` can give a gift coupon with no order and no second admin, within the
-  promotion's own budget rules (PR 1.2). The own-account check compares emails, so a second address
+- **What the limits do not cover** is in the section on gifts below. The own-account check compares emails, so a second address
   passes it: it is a deterrent, and the audit log is the control.
 - **Deploy and rollback.** API and worker first, then the panel: an older worker does not blank the notes
   of a deleted account. After a rollback of the application, and once this
@@ -995,6 +995,42 @@ customer's Overview, code in `apps/admin/src/coupons`.
   an operator: it is a system use case behind `PromotionsPrivacyFacade`, so it takes a small script.
   `down.sql` refuses while there is
   an apology, because the limits would start from zero again.
+
+## Limits of a gift coupon (2026-12-25)
+
+John asked for a limit on the gift coupon an admin gives, like the one of the apology coupon. Migration
+`20261225178060_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
+`promotion_coupon_grants`, and customer rows in `promotion_apology_locks`.
+
+- **Limits.** Market config `promotions.giftCoupons.perCustomerMonthlyMinor` (AU A$20): what one customer
+  may be given as gifts in a calendar month of the Market's zone, whoever gives it.
+  `promotions.apologyCoupons.monthlyPerStaffMinor` (AU A$200): what one admin may give in a month, gifts
+  and apologies in one sum. A Market without them gives no gift (`promotions.unavailable`).
+- **What a gift counts as** is the most it can cost: every use at its full value. A percentage counts at
+  its cap, or at the whole budget of its promotion when it has no cap. A promotion that bounds neither
+  cannot give a gift. Only a promotion that the platform pays for gives one (a set of codes is always
+  one today): an admin never gives a seller's money away. Given, waiting and approved gifts
+  count; a declined one and one cancelled before its first use do not.
+- **The value is fixed when it is asked for.** The coupon always carries its own amount or its own cap
+  (`cap_minor`, applied by `withCouponAmount`), so an edit of the promotion after the gift, or between the
+  request and the approval, never raises it. A lower cap on the promotion still holds.
+- **Above a limit** the answer is `PENDING` with no coupon, and a note is required. Another admin with
+  `promotions.gift-coupon.approve` (protected, in no default role) approves it behind a fresh two-step
+  code, and only with `customers.customers.view` (a gift names no order, so the customer is what there
+  is to check), or declines it with a reason. With one admin account nothing above a limit can be approved.
+- **Locks**, always in this order: the admin's month, the customer's month, then the promotion.
+- **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
+  null), `GET promotions/admin/gift-coupons/pending`, `POST promotions/admin/gift-coupons/:id/approve`
+  and `/decline`. `GET promotions/admin/coupon-options` adds the limits.
+- **What the limits do not cover.** The same admin can still make many codes at once, or a public code, or
+  a code for a hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
+- **Account deletion** closes the gifts that wait and blanks the notes, as for apologies.
+- **Deploy and rollback.** The migration, then all API and worker nodes, then the panel at once (the old
+  panel cannot say that a gift waits). An API node of the version before gives gifts without limits and
+  ignores `cap_minor`; a retry that reaches it can give a second coupon, and an apology there does not
+  count the gifts of the month. So give no coupon from the panel until every API node is replaced. Gifts
+  given earlier in the month of the deploy are not counted. Roll the panel back first. `down.sql` refuses while
+  there is a gift.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 
@@ -1098,6 +1134,14 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
 - **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
   `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
   (`gstRulingConfirmed`); the site then shows nothing.
+- **Only buyers who ordered may invite** (john, 25 Dec 2026). `referral/me` answers `code: null` and stores no code
+  until the customer's own first order is paid (`customers.ownLastOrderAt`), because there would be nothing to
+  compare a friend's order with. A code nobody has on file is unknown to `apply`, so nothing else checks it. An order
+  that was refunded later still counts. Before the first real program, `promotions.referral_codes` of a database where
+  the program was tried can hold codes of buyers who never ordered; their friends' referrals wait for a person, as
+  before. The page says to order first and shows no link; right after
+  that order it can still say so until `customers` has seen the payment. Deploy the site before the API: the older
+  site cannot read `code: null`.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
   sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
   so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being

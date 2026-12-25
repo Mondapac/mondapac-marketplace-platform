@@ -133,7 +133,7 @@ function limitsByStoreHours(
     spans.length === 1 && spans[0]!.start.equals(now) && spans[0]!.end.equals(until);
   const pickupOpen = pickupOpenBy(rules, hours, now, cart.pickupDaysAhead);
   return {
-    fastOpen: fastMethodsOpenBy(rules, hours, now),
+    fastOpen: fastMethodsOpenBy(hours, now),
     pickupOpen,
     earliest: earliest === null ? null : (earliest ?? FAR_FUTURE).toString(),
     openTimes: unlimited
