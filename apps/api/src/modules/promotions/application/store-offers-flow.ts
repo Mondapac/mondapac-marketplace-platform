@@ -1,13 +1,14 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { StoreOffer, StoreOfferTerms } from '../contracts/promotions.facade';
-import { budgetUsedUp } from '../domain/display-status';
 import { namesGoodsGroup } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
+import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
-import { isToldAsPrice, sellersOnSale } from './sale-prices-flow';
+import { sellerShareCapBps } from './quote-flow';
+import { isToldAsPrice, isUsedUp, sellersOnSale, withoutSoldOut } from './sale-prices-flow';
 
 // Which stores have an offer of their own now (storefront sellers page, phase 3). Only what a buyer
 // gets without doing anything: no code, no customer group or follower audience, no wallet credit, no
@@ -59,17 +60,7 @@ export async function listStoreOffers(
         context.market,
         live.map((record) => record.id),
       );
-      const records = live.filter((record) => {
-        const used = usage.get(record.id);
-        return (
-          (record.maxTotalUses === null || (used?.usesCount ?? 0) < record.maxTotalUses) &&
-          !budgetUsedUp({
-            type: record.type,
-            budgetMinor: record.budgetMinor,
-            spentMinor: used?.spentMinor ?? 0n,
-          })
-        );
-      });
+      const records = live.filter((record) => !isUsedUp(record, usage.get(record.id)));
       const optIns = await deps.optIns.liveSellers(
         context.market,
         records.filter((r) => r.type === 'CO_FUNDED_CAMPAIGN').map((r) => r.id),
@@ -80,21 +71,14 @@ export async function listStoreOffers(
   );
   if (!read.ok) return err({ code: 'promotions.unavailable' });
   const { records, optIns } = read.value;
-  const flash = records.filter((record) => record.type === 'FLASH_SALE').map((r) => r.id);
-  const sold = flash.length === 0 ? null : await deps.flashSales.soldUnits(context, flash);
-  const offers = records.flatMap((record): StoreOffer[] => {
-    if (record.type === 'FLASH_SALE') {
-      // Unknown or sold out: not promised (the quote leaves such a sale out too).
-      const units = sold?.get(record.id);
-      if (units === undefined || units >= (record.flashUnitLimit ?? 0)) return [];
-    }
-    return (sellersOnSale(record, optIns.get(record.id) ?? []) ?? []).map((sellerId) => ({
+  const offers = (await withoutSoldOut(deps, context, records)).flatMap((record): StoreOffer[] =>
+    (sellersOnSale(record, optIns.get(record.id) ?? []) ?? []).map((sellerId) => ({
       sellerId,
       productIds: record.productIds,
       needsEveryProduct: record.type === 'BUNDLE',
-      terms: termsOf(record),
-    }));
-  });
+      terms: termsOf(record, settings),
+    })),
+  );
   return ok(offers);
 }
 
@@ -111,7 +95,7 @@ const KINDS: Partial<Record<PromotionRecord['type'], StoreOfferTerms['kind']>> =
  * The words of a seller's own discount, or null when the site may not tell it: it is not the
  * seller's own money, or the buyer already sees it as the price of the product.
  */
-function termsOf(record: PromotionRecord): StoreOfferTerms | null {
+function termsOf(record: PromotionRecord, settings: PromotionsSettings): StoreOfferTerms | null {
   const kind = KINDS[record.type];
   if (
     kind === undefined ||
@@ -135,8 +119,9 @@ function termsOf(record: PromotionRecord): StoreOfferTerms | null {
     buyQty: record.buyQty,
     getQty: record.getQty,
     groupQty: record.groupQty,
-    setQty:
-      kind === 'bundle' ? record.bundleItems.reduce((sum, item) => sum + item.quantity, 0) : null,
+    setItems: record.bundleItems.map(({ productId, quantity }) => ({ productId, quantity })),
+    maxShareBps: reward.kind === 'FIXED' ? sellerShareCapBps(record, settings) : null,
+    limitedUnits: record.type === 'FLASH_SALE',
     usesPerCustomer: record.maxUsesPerCustomer,
     timesPerOrder: record.maxRepeatsPerOrder,
     combinable: record.combinable,

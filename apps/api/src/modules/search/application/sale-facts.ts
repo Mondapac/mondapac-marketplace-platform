@@ -1,5 +1,11 @@
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
-import { saleKeyOf, type SalePrices, type SaleUnitRef, type UnitSale } from './ports/sale-prices';
+import {
+  saleKeyOf,
+  type SalePrices,
+  type SaleUnitRef,
+  type ToldSales,
+  type UnitSale,
+} from './ports/sale-prices';
 import { MAX_WAS_ASKS, type WasAsk, type WasPriceCheck } from './ports/was-price-check';
 
 // The sale a list or a page shows beside the price of pricing (marketing plan PR 2.5). The sale
@@ -49,6 +55,17 @@ export function salesOf(
   return units.length === 0
     ? Promise.resolve(new Map())
     : inTime(source.of(context, units), new Map());
+}
+
+/** As {@link salesOf}, saying whether promotions answered (in time) for every unit. */
+export function toldSalesOf(
+  source: SalePrices,
+  context: CallContext,
+  units: readonly SaleUnitRef[],
+): Promise<ToldSales> {
+  return units.length === 0
+    ? Promise.resolve({ sales: new Map(), known: true })
+    : inTime(source.told(context, units), { sales: new Map(), known: false });
 }
 
 /**

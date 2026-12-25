@@ -105,6 +105,26 @@ export function topCategoriesOf(
   return tops;
 }
 
+/** These categories with every category below them; one the tree does not hold is left out. */
+export function withCategoriesBelow(
+  tree: readonly NamedCategory[],
+  ids: readonly Id<'Category'>[],
+): readonly Id<'Category'>[] {
+  const below = new Map<Id<'Category'>, Id<'Category'>[]>();
+  for (const { id, parentId } of tree) {
+    if (parentId !== null) below.set(parentId, [...(below.get(parentId) ?? []), id]);
+  }
+  const live = new Set(tree.map(({ id }) => id));
+  const found = new Set<Id<'Category'>>();
+  const next = ids.filter((id) => live.has(id));
+  for (let id = next.pop(); id !== undefined; id = next.pop()) {
+    if (found.has(id)) continue;
+    found.add(id);
+    next.push(...(below.get(id) ?? []));
+  }
+  return [...found];
+}
+
 export interface OffersFilter {
   /** A category with every category below it; null for any. */
   readonly categoryIds: readonly Id<'Category'>[] | null;

@@ -29,8 +29,12 @@ export interface StoreOfferWords {
   readonly buyQty: number | null;
   readonly getQty: number | null;
   readonly groupQty: number | null;
-  /** How many units one set of a bundle holds. */
-  readonly setQty: number | null;
+  /** What one set of a bundle holds, each product with its quantity; empty for the other kinds. */
+  readonly setItems: readonly { readonly productId: Id<'Product'>; readonly quantity: number }[];
+  /** For a fixed `reward`: the largest share of the price it can take off; null for no such limit. */
+  readonly maxShareBps: number | null;
+  /** Whether only a number of units is sold at it (a flash sale). */
+  readonly limitedUnits: boolean;
   readonly usesPerCustomer: number | null;
   readonly timesPerOrder: number | null;
   /** Whether it can be used together with other discounts. */

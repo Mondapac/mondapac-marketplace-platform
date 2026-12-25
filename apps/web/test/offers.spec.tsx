@@ -54,15 +54,16 @@ const LINE = {
   buyQty: 2,
   getQty: 1,
   groupQty: null,
-  setQty: null,
+  maxShareBps: null,
+  limitedUnits: false,
   usesPerCustomer: 1,
   timesPerOrder: null,
   combinable: false,
   endsAt: '2026-12-31T05:00:00Z',
   productCount: 5,
   products: [
-    { productId: '0199aaaa-0000-7000-8000-000000000201', name: 'Beef mince' },
-    { productId: '0199aaaa-0000-7000-8000-000000000202', name: 'Lamb chops' },
+    { productId: '0199aaaa-0000-7000-8000-000000000201', name: 'Beef mince', quantity: null },
+    { productId: '0199aaaa-0000-7000-8000-000000000202', name: 'Lamb chops', quantity: null },
   ],
 };
 
@@ -257,6 +258,8 @@ describe('storeOfferLinesOf', () => {
       { store: '../admin' },
       { products: [] },
       { kind: 'multi-buy', groupQty: 3 },
+      { limitedUnits: undefined },
+      { kind: 'bundle' },
     ])
       expect(read(broken), JSON.stringify(broken)).toEqual([]);
     expect(storeOfferLinesOf({ storeOffers: [LINE], timeZone: 'Nowhere/Else' })).toEqual([]);
@@ -373,7 +376,9 @@ describe('OffersPage', () => {
     );
     expect(line.getByRole('heading', { level: 3 }).textContent).toBe('Buy 2, get 1 free');
     expect(line.getByText(/and 3 more/)).toBeTruthy();
-    expect(line.getByText('Once per customer · Not with other discounts')).toBeTruthy();
+    expect(
+      line.getByText('Once per customer, when signed in · Not with other discounts'),
+    ).toBeTruthy();
     // It ends at midnight of the Market: the 30th is the last day there, already the 31st in UTC.
     expect(line.getByText(/^Ends 30 Dec 2026$|^Ends Dec 30, 2026$/)).toBeTruthy();
     expect(line.getByRole('link', { name: /Farm & Co/ }).getAttribute('href')).toBe('/s/farm');
@@ -389,11 +394,23 @@ describe('OffersPage', () => {
     [{ kind: 'cart' }, 'A$10 off your order from this store'],
     [{ kind: 'buy-get', reward: { kind: 'percent', bps: 5000 } }, 'Buy 2, get 50% off the next 1'],
     [{ kind: 'multi-buy', groupQty: 3 }, '3 for A$10'],
-    [{ kind: 'bundle', setQty: 4 }, 'A$10 off a set of 4'],
   ])('says %o as "%s"', (over, words) => {
     const reward = { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } };
     show(okPage({ lines: [lineOf({ reward, ...over })] }));
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(words);
+  });
+
+  it('tells a set with every product and how many of each, and the limits of a fixed amount', () => {
+    const products = LINE.products.map((row, index) => ({ ...row, quantity: index === 0 ? 3 : 1 }));
+    const reward = { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } };
+    const over = { kind: 'bundle', reward, maxShareBps: 5000, limitedUnits: true };
+    show(okPage({ lines: [lineOf({ ...over, productCount: 2, products })] }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(
+      'A$10 off when you buy all of these together',
+    );
+    expect(screen.getByRole('link', { name: 'Beef mince × 3' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lamb chops' })).toBeTruthy();
+    expect(screen.getByText(/^At most 50% of the price · Limited quantity/)).toBeTruthy();
   });
 
   it('folds the lines past three, and leaves them out of the later pages', () => {

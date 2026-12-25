@@ -11,8 +11,8 @@ import {
 } from '../../domain/offers-page';
 import { withCardFacts, type CardFacts } from '../card-facts';
 import {
-  LINE_PRODUCTS,
   lineProductKey,
+  namedProducts,
   type OffersDependencies,
   type OffersReader,
   type StoreOfferLine,
@@ -33,6 +33,7 @@ export interface OfferItem extends ProductSearchItem, CardFacts {
   readonly variantId: Id<'Variant'>;
   /** Its price by pricing: the special when it is on special. */
   readonly price: Money;
+  readonly taxInclusive: boolean;
   /** The struck-through price beside `price`, only when the Market's was-price rule allows it. */
   readonly regularPrice: Money | null;
   /** What it costs now when a sale takes more off, or null. */
@@ -47,8 +48,13 @@ export interface OfferLine {
   readonly words: StoreOfferWords;
   /** How many products of the store it is for; 0: any product of the store. */
   readonly productCount: number;
-  /** The first of them, by name. */
-  readonly products: readonly { readonly productId: Id<'Product'>; readonly name: string }[];
+  /** The first of them; all of them for a bundle. */
+  readonly products: readonly {
+    readonly productId: Id<'Product'>;
+    readonly name: string;
+    /** How many of it one set of a bundle needs; null for the other kinds. */
+    readonly quantity: number | null;
+  }[];
 }
 
 export interface OffersPage {
@@ -97,7 +103,7 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
     if (!query.ok) return query;
     const { categoryId, area, store, limit, page } = query.value;
     const [composed, categoryIds] = await Promise.all([
-      this.offers.composed(context),
+      this.offers.composed(context, store),
       categoryId === null ? null : this.deps.categories.subtreeOf(context, categoryId),
     ]);
     if (composed === null || (categoryId !== null && categoryIds === null)) {
@@ -106,24 +112,32 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
     const filter = { categoryIds, area, store };
     const entries = entriesOf(composed.entries, filter);
     const start = (page - 1) * limit;
+    const now = this.deps.clock.now().epochMilliseconds;
     const lines =
       page > 1 || categoryId !== null
         ? []
         : composed.lines
             .filter(
-              (line) =>
-                (area === null || line.store.areaCode === area) &&
-                (store === null || line.store.slug === store),
+              ({ store: own, words: { endsAt } }) =>
+                (area === null || own.areaCode === area) &&
+                (store === null || own.slug === store) &&
+                (endsAt === null || endsAt.epochMilliseconds > now),
             )
             .slice(0, MAX_OFFER_LINES);
-    const [items, storeOffers] = await Promise.all([
+    const [priced, storeOffers] = await Promise.all([
       this.items(
         context,
         entries.slice(start, start + limit).map(({ hit }) => hit),
       ),
       this.lines(context, lines),
     ]);
-    if (items === null) return err({ code: 'search.unavailable' });
+    if (priced === null) return err({ code: 'search.unavailable' });
+    const { items } = priced;
+    // Nothing to show while a source did not answer is not "there are no offers".
+    const unsure = composed.unsure || !priced.known;
+    if (unsure && items.length === 0 && storeOffers.length === 0) {
+      return err({ code: 'search.unavailable' });
+    }
     return ok({
       items,
       hasMore: entries.length > start + limit,
@@ -137,12 +151,12 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
   private async items(
     context: CallContext,
     hits: Parameters<OffersReader['visible']>[1],
-  ): Promise<readonly OfferItem[] | null> {
+  ): Promise<{ readonly items: readonly OfferItem[]; readonly known: boolean } | null> {
     const visible = await this.offers.visible(context, hits);
     const reduced = visible === null ? null : await this.offers.reducedUnits(context, visible);
     if (visible === null || reduced === null) return null;
     const shown = visible.flatMap((hit, index) => {
-      const unit = reduced[index];
+      const unit = reduced.units[index];
       return unit === null || unit === undefined ? [] : [{ hit, unit }];
     });
     // One question for each product: the regular price beside a special, or the price before a sale.
@@ -154,12 +168,13 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
         return higher(before, unit.sale?.price ?? unit.price) ? { ...unit, price: before } : null;
       }),
     );
-    const priced = shown.map(({ hit, unit }, index) => {
+    const items = shown.map(({ hit, unit }, index) => {
       const before = was[index] ?? null;
       return {
         ...itemOf(hit),
         variantId: unit.variantId,
         price: unit.price,
+        taxInclusive: unit.taxInclusive,
         regularPrice: higher(before, unit.price) ? before : null,
         sale:
           unit.sale === null
@@ -169,13 +184,16 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
       };
     });
     const [pictured, described] = await Promise.all([
-      withPrimaryImages(this.deps.images, context, priced),
-      withCardFacts(this.deps.cards, context, priced, (item) => item.variantId),
+      withPrimaryImages(this.deps.images, context, items),
+      withCardFacts(this.deps.cards, context, items, (item) => item.variantId),
     ]);
-    return pictured.map((item, index) => {
-      const { sellerName, badges, onlyLeft } = described[index]!;
-      return { ...item, sellerName, badges, onlyLeft };
-    });
+    return {
+      items: pictured.map((item, index) => {
+        const { sellerName, badges, onlyLeft } = described[index]!;
+        return { ...item, sellerName, badges, onlyLeft };
+      }),
+      known: reduced.known,
+    };
   }
 
   private async lines(
@@ -183,14 +201,24 @@ export class ListOffers extends UseCase<OffersPageRequest, OffersPage, ShelfFail
     lines: readonly StoreOfferLine[],
   ): Promise<readonly OfferLine[]> {
     const names = await this.offers.lineProducts(context, lines);
-    return lines.map(({ store, words, products }) => ({
-      store: { slug: store.slug, name: store.name },
-      words,
-      productCount: products.length,
-      products: products.slice(0, LINE_PRODUCTS).flatMap((productId) => {
+    return lines.flatMap(({ store, words, products }): OfferLine[] => {
+      const asked = namedProducts({ words, products });
+      const named = asked.flatMap((productId) => {
         const hit = names.get(lineProductKey(store.sellerId, productId));
-        return hit === undefined ? [] : [{ productId, name: hit.name }];
-      }),
-    }));
+        const quantity = words.setItems.find((item) => item.productId === productId)?.quantity;
+        return hit === undefined ? [] : [{ productId, name: hit.name, quantity: quantity ?? null }];
+      });
+      // Its goods are not for sale (any more), or one of a bundle's: nobody can use it.
+      const usable = words.setItems.length > 0 ? named.length === asked.length : named.length > 0;
+      if (asked.length > 0 && !usable) return [];
+      return [
+        {
+          store: { slug: store.slug, name: store.name },
+          words,
+          productCount: products.length,
+          products: named,
+        },
+      ];
+    });
   }
 }

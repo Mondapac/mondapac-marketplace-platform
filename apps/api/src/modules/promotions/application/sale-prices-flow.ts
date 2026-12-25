@@ -8,6 +8,7 @@ import {
   type SaleScope,
   type SaleUnit,
 } from '../contracts/promotions.facade';
+import { budgetUsedUp } from '../domain/display-status';
 import { calculateDiscounts } from '../domain/calculation/engine';
 import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
@@ -217,9 +218,37 @@ export async function salePrices(
   return ok(out);
 }
 
+/** Whether the uses or the budget of a promotion are gone. */
+export const isUsedUp = (
+  record: PromotionRecord,
+  used: { readonly usesCount: number; readonly spentMinor: bigint } | undefined,
+): boolean =>
+  (record.maxTotalUses !== null && (used?.usesCount ?? 0) >= record.maxTotalUses) ||
+  budgetUsedUp({
+    type: record.type,
+    budgetMinor: record.budgetMinor,
+    spentMinor: used?.spentMinor ?? 0n,
+  });
+
+/** Without the flash sales that are sold out or whose sold units are unknown, as in the quote. */
+export async function withoutSoldOut(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  records: readonly PromotionRecord[],
+): Promise<readonly PromotionRecord[]> {
+  const flash = records.filter((record) => record.type === 'FLASH_SALE').map((r) => r.id);
+  if (flash.length === 0) return records;
+  const sold = await deps.flashSales.soldUnits(context, flash);
+  return records.filter((record) => {
+    if (record.type !== 'FLASH_SALE') return true;
+    const units = sold?.get(record.id);
+    return units !== undefined && units < (record.flashUnitLimit ?? 0);
+  });
+}
+
 /**
- * Where a sale that may be told as a price can apply now. Only a first sieve for a list:
- * {@link salePrices} decides for each unit, so a used-up sale here does no harm.
+ * Where a sale that may be told as a price can apply now, without the used-up ones. Only a first
+ * sieve for a list: {@link salePrices} decides for each unit.
  */
 export async function saleScopes(
   deps: PromotionsDependencies,
@@ -232,7 +261,7 @@ export async function saleScopes(
   const read = await deps.unitOfWork.run(
     context.market,
     async () => {
-      const records = (
+      const live = (
         await deps.promotions.listLiveOfTypes(context.market, now, UNIT_SALE_TYPES)
       ).filter(
         (record) =>
@@ -241,6 +270,11 @@ export async function saleScopes(
           record.zones.length === 0 &&
           record.currency === currency,
       );
+      const usage = await deps.promotions.usageOf(
+        context.market,
+        live.map((record) => record.id),
+      );
+      const records = live.filter((record) => !isUsedUp(record, usage.get(record.id)));
       const optIns = await deps.optIns.liveSellers(
         context.market,
         records.filter((r) => r.type === 'CO_FUNDED_CAMPAIGN').map((r) => r.id),
@@ -250,7 +284,8 @@ export async function saleScopes(
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'promotions.unavailable' });
-  const { records, optIns } = read.value;
+  const { optIns } = read.value;
+  const records = await withoutSoldOut(deps, context, read.value.records);
   const collections = await productsOfCollections(deps, context, records);
   return ok(
     records.flatMap((record): SaleScope[] => {

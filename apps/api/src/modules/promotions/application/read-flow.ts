@@ -233,7 +233,8 @@ export async function checkWasPrice(
   const refused = (path: string) =>
     err<PromotionsFailure>({ code: 'validation.failed', fields: [{ path, code: 'value' }] });
   const questions: WasPriceQuestion[] = [];
-  for (const { price, ...ids } of asks as readonly WasPriceAskInput[]) {
+  const asked: number[] = [];
+  for (const [index, { price, ...ids }] of (asks as readonly WasPriceAskInput[]).entries()) {
     const offerId = parseId<'Offer'>(ids.offerId);
     if (!offerId.ok) return refused('offerId');
     const variantId = parseId<'Variant'>(ids.variantId);
@@ -242,7 +243,9 @@ export async function checkWasPrice(
     if (!sellerId.ok) return refused('sellerId');
     const productId = parseId<'Product'>(ids.productId);
     if (!productId.ok) return refused('productId');
-    if (price.currency !== settings.currency || price.amountMinor < 1n) return refused('price');
+    // A price that cannot be an earlier price is a no for this ask only, not for the whole list.
+    if (price.currency !== settings.currency || price.amountMinor < 1n) continue;
+    asked.push(index);
     questions.push({
       unit: {
         offerId: offerId.value,
@@ -253,7 +256,10 @@ export async function checkWasPrice(
       price: { amount: price.amountMinor, currency: price.currency },
     });
   }
-  return ok(await soldLongEnoughAt(deps, context, settings, questions));
+  const allowed = await soldLongEnoughAt(deps, context, settings, questions);
+  const eligible = asks.map(() => false);
+  asked.forEach((index, at) => (eligible[index] = allowed[at] === true));
+  return ok(eligible);
 }
 
 /** One was-price question as the facade hands it over, not yet checked. */

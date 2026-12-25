@@ -4,7 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { OfferHit } from '../../domain/offer-document';
 import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ProductSpecialsDependencies } from '../product-specials-dependencies';
-import type { UnitSpecial } from '../ports/special-prices';
+import type { PricedNow, UnitSpecial } from '../ports/special-prices';
 import type { WasAsk } from '../ports/was-price-check';
 import { allowedWasPrices } from '../sale-facts';
 import { MAX_DETAIL_OFFERS } from './view-product-detail.use-case';
@@ -150,7 +150,7 @@ export class DescribeProductSpecials extends UseCase<
     );
     const prices =
       units.length === 0
-        ? { specials: new Map<string, UnitSpecial>(), priced: new Set<string>() }
+        ? { specials: new Map<string, UnitSpecial>(), priced: new Map<string, PricedNow>() }
         : await this.deps.prices.specials(
             context,
             units.map(({ hit, variantId }) => ({ offerId: hit.offerId, variantId })),

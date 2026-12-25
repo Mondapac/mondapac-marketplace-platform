@@ -4,6 +4,7 @@ import {
   type SalePrices,
   type SaleScopeRef,
   type SaleUnitRef,
+  type ToldSales,
   type UnitSale,
 } from '../ports/sale-prices';
 import type { WasPriceCheck } from '../ports/was-price-check';
@@ -27,6 +28,14 @@ export class StubSalePrices implements SalePrices {
 
   scopes(): Promise<readonly SaleScopeRef[] | null> {
     return Promise.resolve(this.scopes_);
+  }
+
+  async told(context: CallContext, units: readonly SaleUnitRef[]): Promise<ToldSales> {
+    try {
+      return { sales: await this.of(context, units), known: true };
+    } catch {
+      return { sales: new Map(), known: false };
+    }
   }
 
   of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>> {

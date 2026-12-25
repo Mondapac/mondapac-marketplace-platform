@@ -402,6 +402,7 @@ export class OfferItemBody extends CardItemBody {
   variantId!: string;
   @ApiProperty({ type: MoneyBody, description: 'Its price: the special when it is on special.' })
   price!: MoneyBody;
+  @ApiProperty({ description: 'Whether its prices include tax.' }) taxInclusive!: boolean;
   @ApiProperty({
     type: MoneyBody,
     nullable: true,
@@ -453,6 +454,8 @@ export class OfferRewardBody {
 export class OfferLineProductBody {
   @ApiProperty({ format: 'uuid' }) productId!: string;
   @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: Number, description: 'How many a `bundle` needs of it.' })
+  quantity!: number | null;
 }
 
 export class OfferLineBody {
@@ -463,7 +466,7 @@ export class OfferLineBody {
     description:
       '`sale`: off each product; `cart`: off the goods of the store; `buy-get`: off the cheapest ' +
       '`getQty` after `buyQty`; `multi-buy`: `groupQty` products for the fixed `reward`; `bundle`: ' +
-      'off a set of `setQty` units of all the products.',
+      'off a set of all the products, each in its `quantity`.',
   })
   kind!: string;
   @ApiProperty({ type: OfferRewardBody }) reward!: OfferRewardBody;
@@ -473,7 +476,15 @@ export class OfferLineBody {
   @ApiProperty({ nullable: true, type: Number }) buyQty!: number | null;
   @ApiProperty({ nullable: true, type: Number }) getQty!: number | null;
   @ApiProperty({ nullable: true, type: Number }) groupQty!: number | null;
-  @ApiProperty({ nullable: true, type: Number }) setQty!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'For a fixed `reward`: the largest share of the price it takes off (basis points).',
+  })
+  maxShareBps!: number | null;
+  @ApiProperty({ description: 'Whether only a number of units is sold at it.' })
+  limitedUnits!: boolean;
   @ApiProperty({ nullable: true, type: Number }) usesPerCustomer!: number | null;
   @ApiProperty({ nullable: true, type: Number }) timesPerOrder!: number | null;
   @ApiProperty({ description: 'Whether it can be used together with other discounts.' })
@@ -481,7 +492,10 @@ export class OfferLineBody {
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
   @ApiProperty({ description: 'How many products it is for; 0: any product of the store.' })
   productCount!: number;
-  @ApiProperty({ type: [OfferLineProductBody], description: 'The first of them.' })
+  @ApiProperty({
+    type: [OfferLineProductBody],
+    description: 'The first of them; all for a `bundle`.',
+  })
   products!: OfferLineProductBody[];
 }
 

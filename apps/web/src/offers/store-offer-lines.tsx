@@ -38,7 +38,7 @@ function sentenceOf(
     case 'multi-buy':
       return t('line-multi-buy', { count: line.groupQty ?? 0, price: amount });
     case 'bundle':
-      return t('line-bundle', { amount, count: line.setQty ?? 0 });
+      return t('line-bundle', { amount });
     case 'cart':
       return line.minSpend === null
         ? t('line-cart', { amount })
@@ -49,11 +49,18 @@ function sentenceOf(
 }
 
 /** The limits of the offer, each a short phrase; the ones the sentence already says are left out. */
-function limitsOf(line: StoreOfferLine, t: Words, money: (value: Money) => string): string[] {
-  const { cap, minSpend, usesPerCustomer, timesPerOrder } = line;
+function limitsOf(
+  line: StoreOfferLine,
+  t: Words,
+  money: (value: Money) => string,
+  percent: (bps: number) => string,
+): string[] {
+  const { cap, minSpend, usesPerCustomer, timesPerOrder, maxShareBps } = line;
   return [
     minSpend === null || line.kind === 'cart' ? null : t('line-min', { amount: money(minSpend) }),
     cap === null ? null : t('line-cap', { amount: money(cap) }),
+    maxShareBps === null ? null : t('line-max-share', { percent: percent(maxShareBps) }),
+    line.limitedUnits ? t('line-limited') : null,
     timesPerOrder === null ? null : t('line-per-order', { count: timesPerOrder }),
     usesPerCustomer === null ? null : t('line-per-customer', { count: usesPerCustomer }),
     line.combinable ? null : t('line-alone'),
@@ -71,6 +78,12 @@ function Goods({ line }: { readonly line: StoreOfferLine }) {
           {index === 0 ? null : <span aria-hidden="true"> · </span>}
           <Link href={productHref(product.id, product.name)}>
             <bdi>{product.name}</bdi>
+            {product.quantity === null || product.quantity === 1 ? null : (
+              <>
+                {' '}
+                <span className="num">{t('line-quantity', { count: product.quantity })}</span>
+              </>
+            )}
           </Link>
         </span>
       ))}
@@ -91,7 +104,7 @@ function Line({ line, withStore }: { readonly line: StoreOfferLine; readonly wit
       }).format(bps / 10_000),
       locale,
     );
-  const limits = limitsOf(line, t, money);
+  const limits = limitsOf(line, t, money, percent);
   return (
     <li className="ofl">
       <h3>{sentenceOf(line, t, money, percent)}</h3>

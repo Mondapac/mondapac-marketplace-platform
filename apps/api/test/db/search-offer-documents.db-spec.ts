@@ -195,10 +195,15 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       offerIds: readonly Id<'Offer'>[],
       scopes: readonly CandidateScope[],
       limit = 10,
-    ) =>
-      names(
-        await inUnit(market, () => candidates.candidates(market, offerIds, scopes, limit), true),
+      sellerId: Id<'Seller'> | null = null,
+    ) => {
+      const rows = await inUnit(
+        market,
+        () => candidates.candidates(market, { offerIds, scopes, sellerId }, limit),
+        true,
       );
+      return rows.map((row) => docs.find((one) => one.offerId === row.offerId)?.name);
+    };
 
     expect(
       await found([special!.offerId], [{ ...any, sellerIds: [farm], categoryIds: [meat] }]),
@@ -207,6 +212,15 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     expect(await found([], [{ ...any, productIds: [] }])).toEqual([]);
     expect(await found([], [any], 2)).toEqual(['Farm bread', 'Bakery meat']);
     expect(await found([], [])).toEqual([]);
+    // One store's own list, and lists of ids too long for one statement.
+    expect(await found([special!.offerId], [any], 10, farm)).toEqual(['Farm bread', 'Farm meat']);
+    const many = Array.from({ length: 12_000 }, () => id<'Product'>());
+    expect(
+      await found(
+        [...many.map((one) => one as unknown as Id<'Offer'>), special!.offerId],
+        [{ ...any, productIds: [...many, bread!.productId] }],
+      ),
+    ).toEqual(['Farm bread', 'Special']);
   });
 
   it('builds the vector in the database from the name (weight A) and the short text (B)', async () => {

@@ -9,15 +9,20 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { OfferHit } from '../domain/offer-document';
 import type { NamedCategory } from '../domain/scope-counts';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
-import type { CandidateScope } from './ports/offer-candidates.reader';
-import type { UnitSpecial } from './ports/special-prices';
+import type { CandidateScope, OfferCandidatesReader } from './ports/offer-candidates.reader';
+import type { PricedNow, UnitSpecial } from './ports/special-prices';
 import type { WasAsk } from './ports/was-price-check';
 import type {
   DirectorySourceStore,
   DirectoryStoreOffer,
   StoreOfferWords,
 } from './ports/store-directory-sources';
-import { OffersReader, OFFERS_TTL_MS, type OffersDependencies } from './offers-reader';
+import {
+  MAX_OFFER_CANDIDATES,
+  OffersReader,
+  OFFERS_TTL_MS,
+  type OffersDependencies,
+} from './offers-reader';
 import { StubCardFacts } from './testing/stub-card-facts';
 import { StubSalePrices } from './testing/stub-sale-prices';
 import { ListOffers } from './use-cases/list-offers.use-case';
@@ -78,7 +83,9 @@ describe.each([
     buyQty: 2,
     getQty: 1,
     groupQty: null,
-    setQty: null,
+    setItems: [],
+    maxShareBps: null,
+    limitedUnits: false,
     usesPerCustomer: null,
     timesPerOrder: null,
     combinable: true,
@@ -95,6 +102,8 @@ describe.each([
   let storeOffers: readonly DirectoryStoreOffer[] | null;
   let tree: readonly NamedCategory[] | null;
   let hidden: Set<Id<'Offer'>>;
+  /** What pricing answers for an Offer that is on no special; the index's price unless changed. */
+  let priceNow: (hit: { readonly price: bigint }) => Money | null;
   let sales: StubSalePrices;
   let wasAsked: (readonly WasAsk[])[];
   let compositions: number;
@@ -147,6 +156,7 @@ describe.each([
     storeOffers = [];
     tree = TREE;
     hidden = new Set();
+    priceNow = ({ price }) => money(price);
     sales = new StubSalePrices();
     wasAsked = [];
     compositions = 0;
@@ -158,18 +168,28 @@ describe.each([
       candidates: {
         candidates: (
           _market: MarketContext,
-          offerIds: readonly Id<'Offer'>[],
-          scopes: readonly CandidateScope[],
+          { offerIds, scopes, sellerId }: Parameters<OfferCandidatesReader['candidates']>[1],
           limit: number,
-        ) =>
-          Promise.resolve(
+        ) => {
+          const named = new Set(offerIds);
+          return Promise.resolve(
             documents
+              // The newest listed is the first one a test adds.
+              .map((hit, index) => ({ ...hit, listedAt: -index }))
               .filter(
                 (hit) =>
-                  offerIds.includes(hit.offerId) || scopes.some((scope) => inScope(scope)(hit)),
+                  (sellerId === null || hit.sellerId === sellerId) &&
+                  (named.has(hit.offerId) || scopes.some((scope) => inScope(scope)(hit))),
               )
               .slice(0, limit),
-          ),
+          );
+        },
+      },
+      shelves: {
+        byOfferIds: (_market: MarketContext, offerIds: readonly Id<'Offer'>[]) => {
+          const named = new Set(offerIds);
+          return Promise.resolve(documents.filter((hit) => named.has(hit.offerId)));
+        },
       },
       visibility: {
         visible: (_context: CallContext, hits: readonly { readonly offerId: Id<'Offer'> }[]) =>
@@ -205,7 +225,25 @@ describe.each([
           ),
       },
       prices: {
-        specials: () => Promise.resolve(pricingUp ? { specials, priced: new Set() } : null),
+        specials: (
+          _context: CallContext,
+          keys: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+        ) =>
+          Promise.resolve(
+            pricingUp
+              ? {
+                  specials,
+                  priced: new Map(
+                    keys.flatMap(({ offerId, variantId }): [string, PricedNow][] => {
+                      const key = `${offerId}/${variantId}`;
+                      const indexed = documents.find((hit) => hit.offerId === offerId);
+                      const price = specials.get(key)?.price ?? priceNow(indexed!);
+                      return price === null ? [] : [[key, { price, taxInclusive: true }]];
+                    }),
+                  ),
+                }
+              : null,
+          ),
       },
       sales,
       wasPrice: {
@@ -394,7 +432,11 @@ describe.each([
         store: { slug: 'farm', name: 'The farm' },
         words: words(),
         productCount: 4,
-        products: [1, 2, 3].map((n) => ({ productId: product(n), name: `Product ${n}` })),
+        products: [1, 2, 3].map((n) => ({
+          productId: product(n),
+          name: `Product ${n}`,
+          quantity: null,
+        })),
       }),
     ];
     expect((await page()).storeOffers).toEqual([soonest, farm]);
@@ -430,6 +472,107 @@ describe.each([
     clock.set(T0.add({ seconds: 5 }));
     await page();
     expect(compositions).toBe(2);
+  });
+
+  const everything = { sellerIds: null, productIds: [], categoryIds: [], brandIds: [] };
+  const unavailable = { ok: false, error: { code: 'search.unavailable' } };
+
+  it('is unavailable, never "no offers", when promotions cannot answer and nothing is left to show', async () => {
+    add(1);
+    sales.scopes_ = [everything];
+    sales.set(unit(1), money(900n));
+    expect(await names()).toEqual(['Product 1']);
+
+    // The kept list is fine, but the page cannot be priced now.
+    sales.failing = true;
+    expect(await list.execute(visitor, {})).toEqual(unavailable);
+    // Where the sales are is known, their prices are not: asked again after 5 seconds.
+    clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
+    expect(await list.execute(visitor, {})).toEqual(unavailable);
+    sales.failing = false;
+    clock.set(clock.now().add({ seconds: 5 }));
+    expect(await names()).toEqual(['Product 1']);
+
+    clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
+    sales.scopes_ = null;
+    storeOffers = null;
+    expect(await list.execute(visitor, {})).toEqual(unavailable);
+    // Promotions that answer "none" (or are off) are an honest empty page.
+    clock.set(clock.now().add({ milliseconds: OFFERS_TTL_MS }));
+    sales.scopes_ = [];
+    storeOffers = [];
+    expect((await page()).items).toEqual([]);
+  });
+
+  it("never lets one store's large sale hide another store's offers, and a store's own list goes on", async () => {
+    for (let n = 1; n <= MAX_OFFER_CANDIDATES + 20; n += 1) {
+      add(0x100 + n);
+      sales.set(unit(0x100 + n), money(900n));
+    }
+    // Listed long before the products of the sale: a special, and a sale of one product.
+    add(1, { sellerId: BAKERY });
+    add(2, { sellerId: BAKERY });
+    putOnSpecial(1);
+    sales.set(unit(2), money(900n));
+    sales.scopes_ = [
+      { ...everything, sellerIds: [FARM] },
+      { ...everything, sellerIds: [BAKERY], productIds: [product(2)] },
+    ];
+
+    const all = await page({ limit: 4 });
+    expect(all.items.map((item) => item.name)).toEqual([
+      'Product 257',
+      'Product 1',
+      'Product 258',
+      'Product 2',
+    ]);
+    expect(all.total).toBeNull();
+    expect(await names({ store: 'bakery' })).toEqual(['Product 1', 'Product 2']);
+    expect((await page({ store: 'bakery' })).total).toBe(2);
+  });
+
+  it("works from pricing's price now, never the price of the index", async () => {
+    add(1, { price: 800n }); // its special has ended and the index has not heard of it
+    add(2);
+    sales.scopes_ = [everything];
+    sales.set(unit(1), money(900n));
+    sales.set(unit(2), money(900n));
+    priceNow = ({ price }) => (price === 800n ? money(1000n) : null);
+    expect((await page()).items).toEqual([
+      expect.objectContaining({ name: 'Product 1', price: money(1000n), taxInclusive: true }),
+    ]);
+    expect(sales.asked.at(-1)!.units.map((asked) => asked.price)).toEqual([money(1000n)]);
+  });
+
+  it('drops a line at the moment it ends, and one whose goods are not for sale any more', async () => {
+    for (const n of [1, 2]) add(n);
+    const soon = T0.add({ seconds: 30 });
+    const bundle = words({
+      kind: 'bundle',
+      setItems: [
+        { productId: product(1), quantity: 3 },
+        { productId: product(2), quantity: 1 },
+      ],
+    });
+    storeOffers = [
+      { sellerId: FARM, productIds: [], needsEveryProduct: false, terms: words({ endsAt: soon }) },
+      {
+        sellerId: FARM,
+        productIds: [product(1), product(2)],
+        needsEveryProduct: true,
+        terms: bundle,
+      },
+    ];
+    const [, set] = (await page()).storeOffers;
+    expect(set!.products).toEqual([
+      { productId: product(1), name: 'Product 1', quantity: 3 },
+      { productId: product(2), name: 'Product 2', quantity: 1 },
+    ]);
+    clock.set(soon);
+    expect((await page()).storeOffers).toHaveLength(1);
+    hidden.add(offer(2)); // the bundle cannot be bought without it
+    expect((await page()).storeOffers).toEqual([]);
+    expect(compositions).toBe(1);
   });
 
   it.each([

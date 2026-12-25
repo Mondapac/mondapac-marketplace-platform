@@ -24,6 +24,11 @@ export interface SaleScopeRef {
   readonly brandIds: readonly Id<'Brand'>[];
 }
 
+export interface ToldSales {
+  readonly sales: ReadonlyMap<string, UnitSale>;
+  readonly known: boolean;
+}
+
 export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): string =>
   `${unit.offerId}/${unit.variantId}`;
 
@@ -34,6 +39,11 @@ export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): str
  */
 export interface SalePrices {
   of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>>;
+  /**
+   * As `of`, for a list of the sales themselves: `known` is false when promotions could not answer
+   * for every unit, so "no sale" is not mistaken for "not told". Promotions off is known.
+   */
+  told(context: CallContext, units: readonly SaleUnitRef[]): Promise<ToldSales>;
   /**
    * Where such a sale may apply now, to find a list's candidates; `of` decides for each unit. None
    * while promotions are off. `null`: promotions could not answer.

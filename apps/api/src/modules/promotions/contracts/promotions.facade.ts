@@ -117,8 +117,12 @@ export interface StoreOfferTerms {
   readonly buyQty: number | null;
   readonly getQty: number | null;
   readonly groupQty: number | null;
-  /** For `bundle`: how many units one set holds. */
-  readonly setQty: number | null;
+  /** What one set of a bundle holds, each product with its quantity; empty for the other kinds. */
+  readonly setItems: readonly { readonly productId: Id<'Product'>; readonly quantity: number }[];
+  /** For a fixed `reward`: the largest share of the price it can take off; null for no such limit. */
+  readonly maxShareBps: number | null;
+  /** Whether only a number of units is sold at it (a flash sale). */
+  readonly limitedUnits: boolean;
   /** The most times one customer can use it; null for no limit. */
   readonly usesPerCustomer: number | null;
   /** The most times it counts in one order; null for no limit. */

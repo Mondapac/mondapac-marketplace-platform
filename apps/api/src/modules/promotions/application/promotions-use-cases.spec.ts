@@ -3135,7 +3135,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         buyQty: null,
         getQty: null,
         groupQty: null,
-        setQty: null,
+        setItems: [],
+        maxShareBps: null,
+        limitedUnits: false,
         usesPerCustomer: null,
         timesPerOrder: null,
         combinable: true,
@@ -3181,6 +3183,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ...noLimits,
         kind: 'multi-buy',
         reward: { kind: 'fixed', amount: { amount: 1000n, currency } },
+        // A fixed amount never takes more than the seller's largest share of the price.
+        maxShareBps: Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps),
         groupQty: 3,
         timesPerOrder: 2,
       });
@@ -3201,8 +3205,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
       await own({ startsAt: T0.add(DAY).toString() });
       expect(await scopes()).toEqual([]);
-      await own();
+      const used = await own({ maxTotalUses: 2 });
       expect(await scopes()).toEqual([{ ...goods, productIds: [product(1)] }]);
+      // One that is used up asks search to look at goods that cost no less.
+      promotions.usage.set(used, { ...promotions.usage.get(used)!, usesCount: 2 });
+      expect(await scopes()).toEqual([]);
+      await own();
       await own({ productIds: [], categoryIds: [id<'Category'>(0xca01)] });
       expect(await scopes()).toContainEqual({
         ...goods,

@@ -23,7 +23,10 @@ export interface StoreOfferLine {
   readonly buyQty: number | null;
   readonly getQty: number | null;
   readonly groupQty: number | null;
-  readonly setQty: number | null;
+  /** For a fixed reward: the largest share of the price it takes off (basis points). */
+  readonly maxShareBps: number | null;
+  /** Only a number of units is sold at it. */
+  readonly limitedUnits: boolean;
   readonly usesPerCustomer: number | null;
   readonly timesPerOrder: number | null;
   readonly combinable: boolean;
@@ -31,22 +34,26 @@ export interface StoreOfferLine {
   readonly timeZone: string;
   /** How many products it is for; 0: any product of the store. */
   readonly productCount: number;
-  /** The first of them. */
-  readonly products: readonly { readonly id: string; readonly name: string }[];
+  /** The first of them; all of them for a bundle, with how many of each a set needs. */
+  readonly products: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly quantity: number | null;
+  }[];
 }
 
 const COUNTS = [
   'buyQty',
   'getQty',
   'groupQty',
-  'setQty',
+  'maxShareBps',
   'usesPerCustomer',
   'timesPerOrder',
 ] as const;
 /** The counts a kind cannot be told without. */
 const NEEDED: Readonly<
   Partial<Record<StoreOfferLine['kind'], readonly (typeof COUNTS)[number][]>>
-> = { 'buy-get': ['buyQty', 'getQty'], 'multi-buy': ['groupQty'], bundle: ['setQty'] };
+> = { 'buy-get': ['buyQty', 'getQty'], 'multi-buy': ['groupQty'] };
 
 const isCount = (value: unknown, least: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= least && value <= 1_000_000;
@@ -64,7 +71,8 @@ function productsOf(raw: unknown): StoreOfferLine['products'] {
   return raw.flatMap((row: unknown) => {
     if (!isObject(row) || typeof row.productId !== 'string') return [];
     const name = textOf(row.name, 300);
-    return name === undefined ? [] : [{ id: row.productId, name }];
+    const quantity = isCount(row.quantity, 1) ? row.quantity : null;
+    return name === undefined ? [] : [{ id: row.productId, name, quantity }];
   });
 }
 
@@ -88,13 +96,20 @@ function lineOf(raw: unknown, timeZone: string): StoreOfferLine | undefined {
   const cap = raw.cap === null ? null : moneyOf(raw.cap);
   const minSpend = raw.minSpend === null ? null : moneyOf(raw.minSpend);
   if (cap === undefined || minSpend === undefined) return undefined;
-  const { endsAt, combinable, productCount } = raw;
+  const { endsAt, combinable, limitedUnits, productCount } = raw;
   if (endsAt !== null && (typeof endsAt !== 'string' || Number.isNaN(Date.parse(endsAt))))
     return undefined;
-  if (typeof combinable !== 'boolean' || !isCount(productCount, 0)) return undefined;
+  if (typeof combinable !== 'boolean' || typeof limitedUnits !== 'boolean') return undefined;
+  if (!isCount(productCount, 0)) return undefined;
   const products = productsOf(raw.products);
   // For some products only, and none of them can be named: nothing true to say about the goods.
   if (productCount > 0 && products.length === 0) return undefined;
+  // A set is told with every product in it and how many of each.
+  if (
+    kind === 'bundle' &&
+    (products.length !== productCount || products.some(({ quantity }) => quantity === null))
+  )
+    return undefined;
   return {
     store,
     storeName,
@@ -104,6 +119,7 @@ function lineOf(raw: unknown, timeZone: string): StoreOfferLine | undefined {
     minSpend,
     ...counts,
     combinable,
+    limitedUnits,
     endsAt,
     timeZone,
     productCount,

@@ -151,7 +151,8 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   (fail closed), never 503; a refusal other than "promotions off" or a fault is logged
   (`search.was-price-check-failed`, codes only). Search never applies the rule itself (port
   `WasPriceCheck`). A page asks once for all its items (at most 200, `MAX_WAS_ASKS`): promotions
-  reads its rule, the sales of the sellers and pricing's days of the whole list in one query each.
+  reads its rule once, pricing's days of the whole list in one query, and the past sales with one
+  query for each seller whose unit sold long enough.
   `GET /search/specials` stays in the `public-search` rate-limit class. The same answer reaches
   the buyer assistant's specials cards.
 - **Sale price (marketing PR 2.5, 2026-12-24):** a seller's sale is promotions' answer
@@ -748,21 +749,26 @@ anonymous, `public-search` rate class, `no-store`): every live offer of the Mark
 - **Products (`items`):** the card facts of a special plus `sale`, for every product that costs less
   now: a special price (`pricing.offers-on-special`) or a sale every buyer gets
   (`promotions.salePrices`, the only source of a sale price). Which goods may be on sale comes from
-  `PromotionsFacade.saleScopes`; the scopes and the specials pick candidates in the index
-  (`OfferCandidatesReader`, the 1000 newest listed), and each unit is then priced by pricing and
-  promotions. A product shows its cheapest reduced unit. The stores take turns, so one store with
-  many offers does not fill the first page.
-- **Composition:** `OffersReader` keeps one Market's list for 60 s (5 s when a source did not answer).
-  Every page is checked again with catalog and sellers and priced again: an offer that has just ended
-  shortens the page, it never shows an old price. `total` is `null` when the 1000 were not enough.
+  `PromotionsFacade.saleScopes`; the specials and the scopes each pick candidates in the index
+  (`OfferCandidatesReader`): up to 1000 of the 10 000 newest listed, the stores taking turns, so one
+  large sale hides neither another store nor the specials. Each unit is then priced by pricing (its
+  price now, never the index's) and promotions, at most about 5000 units. A product shows its cheapest
+  reduced unit, and the stores take turns on the page too.
+- **Composition:** `OffersReader` keeps one Market's list for 60 s (5 s when a source did not answer),
+  and a list of its own for each store asked by `store`, over sources read once. Every page is checked
+  again with catalog and sellers and priced again: an offer that has just ended shortens the page, it
+  never shows an old price. `total` is `null` when not every candidate was looked at.
 - **`facets`:** top categories and areas, each counted with the other filters as they are.
 - **`storeOffers`** (first page without a category, at most 12): the stores' own offers that are no
   price of one product, in the terms of `promotions.list-store-offers`; checked against what the
   store sells (`sold-store-offers.ts`, shared with the store directory). `timeZone` is the Market's.
+  They come from the kept list: a line that has ended, or whose goods are no longer for sale, is left
+  out at once; one that was paused or used up can stay up to 60 s, as in the store directory.
 - Left out: the platform's own offers (`FE-20261225-offers-page-platform-offers`), codes, and store
   offers on a category, brand or collection (`FE-20261224-store-offers-goods-groups`).
-- 503 `search.unavailable` when the stores, the specials, the prices or the visibility check fail; a
-  failed sale read only leaves the sales out.
+- 503 `search.unavailable` when the stores, the specials, the prices or the visibility check fail. A
+  failed read of promotions leaves its offers out while something else is left to show; when nothing
+  is, that is 503 too, never "there are no offers". Promotions switched off is not a failure.
 
 ## Store directory (storefront sellers page filters, phases 1, 3 and 4, 22 Dec 2026)
 

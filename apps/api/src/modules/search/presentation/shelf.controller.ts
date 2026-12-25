@@ -49,13 +49,14 @@ const offerLineBody = ({ store, words, productCount, products }: OfferLine): Off
   buyQty: words.buyQty,
   getQty: words.getQty,
   groupQty: words.groupQty,
-  setQty: words.setQty,
+  maxShareBps: words.maxShareBps,
+  limitedUnits: words.limitedUnits,
   usesPerCustomer: words.usesPerCustomer,
   timesPerOrder: words.timesPerOrder,
   combinable: words.combinable,
   endsAt: words.endsAt?.toString() ?? null,
   productCount,
-  products: products.map(({ productId, name }) => ({ productId, name })),
+  products: products.map(({ productId, name, quantity }) => ({ productId, name, quantity })),
 });
 
 /** The card facts of an item, field by field: nothing a source might add later is passed on. */
@@ -227,6 +228,7 @@ export class ShelfController {
         primaryImage: item.primaryImage,
         variantId: item.variantId,
         price: money(item.price),
+        taxInclusive: item.taxInclusive,
         regularPrice: orNull(item.regularPrice),
         sale: cardSaleBody(item.sale),
         specialEndsAt: item.specialEndsAt?.toString() ?? null,
