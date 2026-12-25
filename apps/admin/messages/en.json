@@ -811,6 +811,10 @@
       "certification": {
         "seller-certificates": "Seller certificates to review",
         "product-certificates": "Product certificates to review"
+      },
+      "promotions": {
+        "budgets-near-limit": "Discounts that used 80% or more of their budget",
+        "reviews": "Seller discounts to review"
       }
     },
     "page": {

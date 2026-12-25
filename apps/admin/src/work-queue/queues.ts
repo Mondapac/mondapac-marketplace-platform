@@ -156,6 +156,14 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     href: '/sellers/needs-a-look',
     signal: 'age',
   },
+  {
+    // Marketing plan PR 0.9: the list's own budget filter. The first-order discount is a Market
+    // setting, so it counts here and is not in the list (FE-20261224-budget-queue-first-order).
+    key: 'promotions.budgets-near-limit',
+    requires: 'promotions.promotion.manage',
+    href: '/promotions?budget=warning',
+    signal: 'age',
+  },
   // Review.
   {
     // Business activities v2 phase 3: sellers asking to change their business activities.
@@ -194,6 +202,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'certification.product-certificates',
     requires: 'certification.product-certificate.view',
     href: null,
+    signal: 'age',
+  },
+  {
+    // Marketing plan PR 0.9: what sellers' promotions wait for in the review queue.
+    key: 'promotions.reviews',
+    requires: 'promotions.promotion.manage',
+    href: '/review?type=promotion',
     signal: 'age',
   },
 ];

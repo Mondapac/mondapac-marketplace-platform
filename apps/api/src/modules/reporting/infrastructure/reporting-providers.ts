@@ -49,6 +49,14 @@ import {
   type CourierInvoiceStore,
 } from '../application/ports/courier-invoice-store';
 import {
+  DISCOUNT_USE_STORE,
+  MARKETING_READER,
+  type DiscountUseStore,
+  type MarketingReader,
+} from '../application/ports/discount-use-store';
+import { PrismaDiscountUseStore } from './prisma-discount-use-store';
+import { PrismaMarketingReader } from './prisma-marketing-reader';
+import {
   DELIVERY_COST_STORE,
   type DeliveryCostStore,
 } from '../application/ports/delivery-cost-store';
@@ -95,6 +103,17 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): CourierInvoiceStore =>
       new PrismaCourierInvoiceStore(prisma, () => clock.now()),
+  },
+  {
+    provide: DISCOUNT_USE_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): DiscountUseStore =>
+      new PrismaDiscountUseStore(prisma, () => clock.now()),
+  },
+  {
+    provide: MARKETING_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketingReader => new PrismaMarketingReader(prisma),
   },
   {
     provide: DELIVERY_COST_STORE,

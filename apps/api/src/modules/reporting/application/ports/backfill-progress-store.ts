@@ -5,6 +5,8 @@ import type { SalesBackfillKind } from '../report-facts-sync';
 export const LEDGER_BACKFILL_KIND = 'ledger';
 /** The kind of the delivery cost backfill (delivery cost report, PR 1.3). */
 export const DELIVERY_COSTS_BACKFILL_KIND = 'delivery-costs';
+/** The kind of the discount use backfill (marketing plan PR 0.8). */
+export const DISCOUNT_USES_BACKFILL_KIND = 'discount-uses';
 /** The kinds of the net revenue backfills (net revenue, PR 2.2): the orders, then the credits. */
 export const NET_REVENUE_BACKFILL_KIND = 'net-revenue';
 export const REFERRAL_CREDITS_BACKFILL_KIND = 'referral-credits';
@@ -13,6 +15,7 @@ export const ADMIN_CREDITS_BACKFILL_KIND = 'admin-credits';
 export type OwnBackfillKind =
   | typeof LEDGER_BACKFILL_KIND
   | typeof DELIVERY_COSTS_BACKFILL_KIND
+  | typeof DISCOUNT_USES_BACKFILL_KIND
   | typeof NET_REVENUE_BACKFILL_KIND
   | typeof REFERRAL_CREDITS_BACKFILL_KIND
   | typeof ADMIN_CREDITS_BACKFILL_KIND;
