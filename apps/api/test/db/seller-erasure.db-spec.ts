@@ -40,6 +40,7 @@ import {
 import { parseEmailAddress } from '../../src/modules/identity/domain/email-address';
 import { Invitation } from '../../src/modules/identity/domain/invitation';
 import { SellerAccess } from '../../src/modules/identity/domain/seller-access';
+import { SELLER_SIGN_UP_SWITCH } from '../../src/platform/market-config/seller-sign-up-switch';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKETS } from '../support/test-config';
@@ -80,7 +81,15 @@ describe.each(TEST_MARKETS)('erasing a never-approved seller in market %s (datab
   let logs: jest.SpyInstance[];
 
   beforeAll(async () => {
-    ({ app } = await createTestApp({ env: { DATABASE_URL: testDatabaseUrl() } }));
+    ({ app } = await createTestApp({
+      env: { DATABASE_URL: testDatabaseUrl() },
+      // An erased person signs up again below. AU's checked-in start is closed, so this suite opens
+      // sign-up in both Markets; the switch has its own suite (seller-sign-up-switch.e2e.spec.ts).
+      override: (builder) =>
+        builder
+          .overrideProvider(SELLER_SIGN_UP_SWITCH)
+          .useValue({ isOpen: () => Promise.resolve(true) }),
+    }));
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
     unitOfWork = app.get(UNIT_OF_WORK, { strict: false });

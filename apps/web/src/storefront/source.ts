@@ -121,6 +121,7 @@ import type {
   SellerQuery,
   SellerResults,
   SellerShop,
+  SellerAreaAnswer,
   SellerSignUpAnswer,
   SellerSignUpSetup,
   SlideSet,
@@ -1131,7 +1132,38 @@ export async function loadSellerSignUp(): Promise<SellerSignUpSetup> {
     businessIdentifier: rules?.businessIdentifier ?? null,
     sellerSignInUrl,
     serviceArea,
+    postcodeInput: SAMPLE_CHECKOUT.serviceArea.postcodeInput,
   };
+}
+
+/** The answer of a `sellers/onboarding-area` read; anything else than a known answer is `failed`. */
+export function sellerAreaAnswer(read: ApiRead<{ readonly answer?: unknown }>): SellerAreaAnswer {
+  if (read.kind === 'failed' && read.status === 429) return { kind: 'throttled' };
+  // The API refuses text no Market takes as a postcode; another 400 (the Market) is a fault.
+  if (read.kind === 'failed' && read.code === 'validation.failed') return { kind: 'unknown' };
+  if (read.kind !== 'ok') return { kind: 'failed' };
+  const answer = read.body?.answer;
+  return answer === 'open' || answer === 'not-yet' || answer === 'unknown'
+    ? { kind: answer }
+    : { kind: 'failed' };
+}
+
+/**
+ * Whether the Market takes new sellers at a postcode, for the sell page (seller sign-up journey PR
+ * 1.3). Help before sign-up, not a lock: the seller's address step decides. Not kept in the
+ * page-read cache, whose entries typed postcodes would push out. Without the API, the sample area.
+ */
+export async function checkSellerArea(postcode: string): Promise<SellerAreaAnswer> {
+  const value = postcode.trim();
+  if (!POSTCODE.test(value)) return { kind: 'unknown' };
+  const read = await apiGet<{ readonly answer?: unknown }>(
+    `sellers/onboarding-area?postcode=${encodeURIComponent(value)}`,
+  );
+  if (read.kind !== 'off') return sellerAreaAnswer(read);
+  const { postcodes } = SAMPLE_CHECKOUT.serviceArea;
+  if (!postcodes.some(({ from }) => /^\d+$/u.test(value) && value.length === from.length))
+    return { kind: 'unknown' };
+  return { kind: postcodes.some((r) => value >= r.from && value <= r.to) ? 'open' : 'not-yet' };
 }
 
 /** The seller sign-in page of the request's Market (SELLER_SIGN_IN_URLS), else the sample one. */
