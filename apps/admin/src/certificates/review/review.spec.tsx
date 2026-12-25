@@ -188,7 +188,7 @@ describe('review page', () => {
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByText(/Tick both/)).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Phone: +61 7 0000 0000' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Channel used/), { target: { value: CHANNEL } });
+    fireEvent.change(screen.getByLabelText(/Contact used/), { target: { value: CHANNEL } });
     fireEvent.change(screen.getByLabelText(/Date of the confirmation/), {
       target: { value: '2026-11-10' },
     });
@@ -209,6 +209,20 @@ describe('review page', () => {
       confirmsHolder: true,
     });
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('says why there is no confirmation form when the issuer has no registered contact', () => {
+    const none = { ...withChannels().submission.issuer!, channels: [] };
+    view(withChannels({}, { issuer: none }));
+    expect(screen.getByText(/Halal Authority has no registered contact/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: "issuer's page" }).getAttribute('href')).toBe(
+      '/certificates/issuers/i1',
+    );
+    expect(screen.queryByRole('button', { name: 'Record confirmation' })).toBeNull();
+    cleanup();
+    view(withChannels({}, { issuer: { ...none, state: 'derecognised' } }));
+    expect(screen.getByText(/is derecognised and has no registered contact/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: "issuer's page" })).toBeNull();
   });
 
   it('copies the contacts of the issuer but not the other data of the answer', () => {
@@ -245,7 +259,7 @@ describe('review page', () => {
       failure: { status: 409, code: 'confirmation.exists', details: undefined },
     } as never);
     view(withChannels());
-    fireEvent.change(screen.getByLabelText(/Channel used/), { target: { value: CHANNEL } });
+    fireEvent.change(screen.getByLabelText(/Contact used/), { target: { value: CHANNEL } });
     fireEvent.change(screen.getByLabelText(/Date of the confirmation/), {
       target: { value: '2026-11-10' },
     });

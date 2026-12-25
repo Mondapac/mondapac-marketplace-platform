@@ -606,7 +606,7 @@ model PromotionsReferral {
   termsId                     String?                  @map("terms_id") @db.Uuid
   referrerAccountId           String                   @map("referrer_account_id") @db.Uuid
   refereeAccountId            String                   @map("referee_account_id") @db.Uuid
-  /// PENDING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
+  /// PENDING, WAITING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
   status                      String
   /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED,
   /// OTHER_SOURCE, NOT_GENUINE or ORDER_RETURNED (CHECK); null otherwise.
@@ -632,7 +632,11 @@ model PromotionsReferral {
   /// The last look at a held referral and what it found; empty: nothing (CHECK).
   checkedAt                   DateTime?                @map("checked_at") @db.Timestamptz(6)
   checkReasons                String[]                 @default([]) @map("check_reasons")
-  /// The delivered seller order that qualified the referral, or that it was held at (ids only).
+  /// A WAITING referral is looked at again then: the end of the return period of its order, or later
+  /// (CHECK: set exactly while WAITING). Hand-written partial index referrals_due_idx on
+  /// (market_id, due_at, id) WHERE status = 'WAITING', for the job that decides them.
+  dueAt                       DateTime?                @map("due_at") @db.Timestamptz(6)
+  /// The delivered seller order that qualified the referral, or that it waits or was held for (ids only).
   /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.
   qualifyingOrderId           String?                  @map("qualifying_order_id") @db.Uuid

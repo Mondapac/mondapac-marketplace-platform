@@ -104,6 +104,11 @@ import {
 } from '../application/ports/settings.repository';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
+import {
+  REWARD_HISTORY_READER,
+  type RewardHistoryReader,
+} from '../application/ports/reward-history.reader';
+import { PrismaRewardHistoryReader } from './prisma-reward-history.reader';
 import { PrismaCreditRepository } from './prisma-credit.repository';
 import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
@@ -375,6 +380,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditRepository => new PrismaCreditRepository(prisma),
+  },
+  {
+    provide: REWARD_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): RewardHistoryReader =>
+      new PrismaRewardHistoryReader(prisma),
   },
   {
     provide: DISCOUNT_USE_READER,

@@ -15,7 +15,18 @@ export type CreditStatus = (typeof CREDIT_STATUSES)[number];
 export const CREDIT_SOURCE_KINDS = ['SELLER_ORDER', 'REFERRAL'] as const;
 export type CreditSourceKind = (typeof CREDIT_SOURCE_KINDS)[number];
 
-export const REFERRAL_STATUSES = ['PENDING', 'HELD', 'QUALIFIED', 'REJECTED', 'EXPIRED'] as const;
+/**
+ * PENDING: no order yet. WAITING: its order was delivered and can still be returned. HELD: a person
+ * decides.
+ */
+export const REFERRAL_STATUSES = [
+  'PENDING',
+  'WAITING',
+  'HELD',
+  'QUALIFIED',
+  'REJECTED',
+  'EXPIRED',
+] as const;
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
 
 export const REFERRAL_REJECT_REASONS = [
@@ -175,6 +186,8 @@ export interface ReferralRecord {
     readonly at: Temporal.Instant;
     readonly findings: readonly ReferralFinding[];
   } | null;
+  /** When a WAITING one is looked at again; null for every other. */
+  readonly dueAt: Temporal.Instant | null;
   readonly qualifyingOrderId: Id<'Order'> | null;
   readonly qualifyingSellerOrderId: Id<'SellerOrder'> | null;
 }

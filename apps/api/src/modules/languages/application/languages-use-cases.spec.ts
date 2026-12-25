@@ -16,6 +16,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { parseReason } from '../domain/market-language';
+import { SUPPORTED_LANGUAGE_CODES } from '../domain/supported-languages';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import type { ReadPageTexts } from './use-cases/read-page-texts.use-case';
 import type { ReadReviewedPageKeys } from './use-cases/read-reviewed-page-keys.use-case';
@@ -163,8 +164,32 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       }),
     ]);
     expect(result.value.addable.map((entry) => entry.code)).toEqual(
-      ['en', 'fa', 'ar'].filter((language) => language !== defaultLanguage),
+      SUPPORTED_LANGUAGE_CODES.filter((language) => language !== defaultLanguage),
     );
+  });
+
+  it('adds, lists and reads the history of every language of the registry', async () => {
+    const others = SUPPORTED_LANGUAGE_CODES.filter((language) => language !== defaultLanguage);
+    for (const language of others) {
+      expect(await add(language)).toMatchObject({
+        ok: true,
+        value: { language: { code: language, state: 'draft', version: 1 } },
+      });
+      expect(
+        await new ViewLanguageHistory(gate, deps).execute(admin(), { language }),
+      ).toMatchObject({ ok: true, value: [expect.objectContaining({ toState: 'draft' })] });
+    }
+    const result = await view();
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.languages.map((entry) => entry.code)).toEqual([defaultLanguage, ...others]);
+    expect(result.value.addable).toEqual([]);
+    expect(audit.rows.map((row) => row.after)).toEqual(
+      others.map((language) => expect.objectContaining({ language }) as unknown),
+    );
+  });
+
+  it('refuses Tagalog: Filipino is `fil` only', async () => {
+    expect(await add('tl')).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
   });
 
   it('adds a Draft with history, audit and event, and refuses it twice or the default', async () => {

@@ -22,6 +22,7 @@ import type {
   MethodPrice,
   SellerDeliveryOptions,
 } from '../application/use-cases/delivery-quotes.use-case';
+import type { OwnSavings } from '../application/use-cases/view-own-savings.use-case';
 import type { WaitingOrdersView } from '../application/use-cases/seller-view-waiting-orders.use-case';
 import { moneyBody } from './http-answers';
 
@@ -1005,6 +1006,29 @@ export class OwnOrderTabCountsBody {
   @ApiProperty() delivered!: number;
   @ApiProperty() cancelled!: number;
 }
+
+/** What the customer saved in one calendar year. Every amount is minor units as a string of digits. */
+export class OwnSavingsBody {
+  @ApiProperty({ description: "The calendar year, in the Market's time zone.", example: 2026 })
+  year!: number;
+  @ApiProperty({ description: 'ISO 4217, the Market currency.' }) currency!: string;
+  @ApiProperty({ description: 'Discounts on goods, without refunded items.', example: '4200' })
+  discountMinor!: string;
+  @ApiProperty({ description: 'Discounts on delivery.', example: '1500' })
+  deliveryMinor!: string;
+  @ApiProperty({ description: 'Promo store credit spent on orders.', example: '720' })
+  creditMinor!: string;
+  @ApiProperty({ description: 'The three together.', example: '6420' }) totalMinor!: string;
+}
+
+export const ownSavingsBody = (savings: OwnSavings): OwnSavingsBody => ({
+  year: savings.year,
+  currency: savings.currency,
+  discountMinor: savings.goodsMinor.toString(),
+  deliveryMinor: savings.deliveryMinor.toString(),
+  creditMinor: savings.creditMinor.toString(),
+  totalMinor: (savings.goodsMinor + savings.deliveryMinor + savings.creditMinor).toString(),
+});
 
 export class OrderStatusCountsBody {
   @ApiProperty() pendingPayment!: number;

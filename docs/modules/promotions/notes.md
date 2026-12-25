@@ -1003,8 +1003,9 @@ credit, a coupon, or both), the friend's least first order, the days to place it
 of one referrer and a budget for each month. Every publish is a new version that never changes; the newest
 says whether new invites are taken.
 
-- A friend keeps the terms of the day they joined, also after a change or a stop. Two things come from the
-  newest version: the month's budget, and whether a program in test mode is real by now.
+- A friend keeps the terms of the day they joined, also after a change or a stop. Only the month's budget
+  comes from the newest version. An invite made in test mode stays a test, also once the program is real:
+  the site never offers a test, so nobody was promised a reward.
 - One REFERRAL promotion per Market carries the program: made with the first version, named "Buyer
   referral", paused while the program is off, without a budget of its own. Its row lock orders the versions
   and is held while caps and budget are counted. The general form of promotions no longer makes or edits a
@@ -1025,6 +1026,26 @@ says whether new invites are taken.
 - A reward that was earned but cannot be paid (`BUDGET_USED`, `REWARD_UNAVAILABLE`: its coupon promotion
   ended, paused or ran out) is held for a person instead of refused.
 - In test mode the credits are only noted and no coupon is made.
+
+**The return period.** A real reward is not given at the delivery. The referral becomes `WAITING` with the seller
+order and `due_at`, the release of that order's payout (commission-payouts' anchor, as for cashback), and the job
+`promotions.decide-due-referrals` (every 15 minutes, 25 a run) then reads the order, its payout, the source and
+the comparisons as they are, and pays, holds or refuses.
+
+- Goods kept below the first order of the terms: the referral is `PENDING` again without its order, so the
+  friend's next order can still count, or `EXPIRED` once the window has ended. A lost dispute refuses it
+  (`ORDER_RETURNED`). An order delivered within the window counts, also when its return period ends after it.
+- A payout on hold, or a program that may pay nothing now (the tax ruling), is looked at again after 6 hours; a fact
+  that cannot be read after an hour. While promotions are off nobody is decided and all wait.
+- A `WAITING` friend takes one of the referrer's places for new friends (`apply`), not for the cap itself. Both
+  buyers see it as they see `PENDING` and `HELD`. The admin list has the tab "In return period".
+- A test does not wait: it only notes the credits, at the delivery. A held referral whose order can still be
+  returned cannot be released (`ORDER_ON_HOLD`).
+- Known limit: another order of the friend that is delivered while the first one waits is not looked at again when
+  the first is returned (FE-20261225-referral-second-order-during-wait).
+- Migration `20261225178056_promotions_referral_waiting`; its `down` puts waiting referrals back to `PENDING`, or
+  `EXPIRED` past their window. Deploy the API and the worker together, then the panel; the older worker leaves a
+  waiting referral alone.
 
 **The review** (`GET promotions/admin/referrals`, a super list; saved filters `admin.promotions.referrals`).
 An admin compares again, releases or refuses. The facts a decision needs are answered to the system only, so
@@ -1059,8 +1080,7 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
-FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
+**Before a real program goes live**: FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
 (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
@@ -1087,11 +1107,20 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   buyer shares the link.
 - **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
   "on your account" when the buyer has an invite.
+- **A link during an outage.** Only the API's own `promotions.not-found` or `promotions.disabled` leads home with "no
+  longer valid". Any other failure keeps the visitor at the link's address with "try the link again in a moment".
 - **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
   link that leaves the site, and theirs holds the code.
 - **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
   the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
-  that still end as `CAP_REACHED`.
+  that still end as `CAP_REACHED`, and so does one whose referrer became full between the look at the code and
+  the write: the account's source is that friend's by then and never changes (ADR-0065), so a refusal would
+  leave the customer with no invite and no other to use.
+- **Tries.** `apply` counts wrong codes with a key of its own (`friend-code`), 10 for an account and 30 for a client
+  address in 10 minutes, as discount codes do; a code that exists, a refusal and a text that can be no code are not
+  counted. Over the limit it is 429 `request.throttled`, and an unreadable counter refuses the call.
+- **Who may join a test.** Only a direct call can, to try the program, and its invite never pays. A real program whose
+  tax ruling was taken back takes nobody.
 - **One invitation at a time.** The code of a friend's link and the token of a store's link share one place (a
   first-party cookie for a day; the link opened last wins, as an account has one source, ADR-0065). It is
   cleared at sign-out, after use and by "Not now". Nothing is used without a click.
@@ -1165,7 +1194,7 @@ store credit, coupons and added codes with the code box, and one next step. No m
 
 - **What it reads.** `GET promotions/coupons/mine`, `GET wallet/me` and `GET memberships/me/club`, each on its
   own: one that fails says so and is tried again alone, and an unknown number is never a zero. A part that is
-  off, or not built yet (points, invites, savings, history), is not on the page.
+  off, or not built yet (points), is not on the page. Savings and activity: "Savings and activity" below.
 - **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
   `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
 - **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
@@ -1202,6 +1231,36 @@ email never promises what the page or the checkout would not give:
 The other two reads of the same emails: legal's `newMarketingEmailAgreements` (who agreed to
 marketing email for the first time in a window) and customers' `customersLastOrderedIn` (whose last
 order was in a window, without the customers who asked for their account to be deleted).
+
+## Savings and activity (marketing plan PR 3.9, 2026-12-25)
+
+What a buyer saved this year and what they earned and used: a line and the three newest rows on
+`/account/rewards`, and both in full on `/account/rewards/history` (also linked from Store credit). No
+migration, no permission, no switch: both read what already happened, so they work while promotions are off.
+
+- **`GET orders/savings`** (ordering, `ordering.view-own-savings`). Since 1 January in the Market's time zone,
+  on paid orders of the signed-in customer: discounts on goods, discounts on delivery and promo store credit
+  spent, with their sum. Cancelled and wholly refunded seller orders are left out, and of the others the
+  refunded units and the refunded part of the delivery; their part of a discount is rounded up, so the sum
+  never says more than was saved. For discounts a refund still on its way counts as refunded; store credit
+  counts until the wallet has really given it back. Orders are the source, not redemptions: a redemption stays CONFIRMED
+  after a refund.
+- **Store credit in the sum** is promo credit only (gifts, cashback, invite rewards), less what refunds gave
+  back (`WalletFacade.ownPromoCreditSpent`). Credit from a refund is the buyer's own money.
+- **`GET promotions/rewards/history`** (`promotions.view-reward-history`, `limit` 1 to 50, `cursor`). Coupons
+  and codes that paid orders used, and the movements of store credit (`WalletFacade.ownCreditMovements`), in one
+  order: newest first, then the higher id. Each source is read after the same cursor, so no row is lost or
+  repeated between pages. Credit set aside for an order is no row until it is really taken. A coupon of a
+  promotion in test mode is no row.
+- **`orderId`** is given only where the order is surely the buyer's own. The credit for an invite carries the
+  friend's order in the wallet, so that row has none. `GET wallet/me/history`, which the site does not use, still
+  answers it: FE-20261225-wallet-history-friend-order.
+- **A part that cannot be read fails its whole answer** (503): a sum or a list with a hole would look complete.
+  Only a wallet that is off counts as nothing. The two reads fail apart from each other on the page.
+- **A new kind of row** (points in phase 6) goes to `REWARD_EVENT_KINDS`, then to the site; a site that does not
+  know a kind leaves the row out.
+- **Deploy.** The API before the site; the site first on a rollback. With an older API the page says that it
+  cannot show the two parts.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 

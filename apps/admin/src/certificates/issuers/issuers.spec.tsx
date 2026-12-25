@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -14,6 +14,7 @@ import { callApi } from '../../api/client.ts';
 import { issuerProblemOf } from './errors.ts';
 import { ExpertApproval, IssuerActions } from './issuer-actions.tsx';
 import { StateFilter, TypeFilterLine } from './filters.tsx';
+import { IssuerContacts } from './issuer-contacts.tsx';
 import { IssuerDetailView } from './issuer-detail.tsx';
 import { IssuersTable } from './issuers-table.tsx';
 import { NewIssuer } from './new-issuer.tsx';
@@ -747,6 +748,130 @@ describe('issuer lifecycle', () => {
   });
 });
 
+describe('registered contacts', () => {
+  const C = '0190a000-0000-7000-8000-0000000000e1';
+  const contact = { contactId: C, kind: 'web-page' as const, value: 'https://certifier.example/' };
+  const show = (over: Partial<Parameters<typeof IssuerContacts>[0]> = {}) =>
+    wrap(<IssuerContacts issuer={row()} contacts={[contact]} canEdit csrfToken="csrf" {...over} />);
+  const go = () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    return assign;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the contacts as plain text, with no actions for a view-only reader', () => {
+    show({ canEdit: false });
+    expect(screen.getByText('https://certifier.example/')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says what an empty list means, and is left out for an older API', () => {
+    show({ contacts: [] });
+    expect(screen.getByText(/reviewers can't record a confirmation/)).toBeTruthy();
+    cleanup();
+    show({ contacts: [], canEdit: false });
+    expect(screen.getByText(/until one is added/)).toBeTruthy();
+    cleanup();
+    show({ contacts: [], issuer: row({ state: 'derecognised' }) });
+    expect(screen.getByText(/so none can be added/)).toBeTruthy();
+    cleanup();
+    wrap(<IssuerDetailView issuer={detail()} typeName="Halal" canEdit csrfToken="c" />);
+    expect(screen.queryByText('Registered contacts')).toBeNull();
+  });
+
+  it('adds a contact under the version read', async () => {
+    const assign = go();
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Add contact' }));
+    expect(dialog.getByText('Enter the contact.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByLabelText(/Kind of contact/), { target: { value: 'phone' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: /Phone/ }), {
+      target: { value: ' 1300 000 000 ' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add contact' }));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(`/certificates/issuers/${ID}?done=contact-added`),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `certification/admin/issuers/${ID}/contacts`,
+      { version: 3, kind: 'phone', value: '1300 000 000' },
+      'csrf',
+    );
+  });
+
+  it('shows a refused value on its field until it is changed', async () => {
+    fail(400, 'validation.failed');
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const field = dialog.getByRole('textbox', { name: /Email domain/ });
+    fireEvent.change(field, { target: { value: 'gmail.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add contact' }));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(dialog.getByRole('alert').textContent).toMatch(/Enter only the issuer's own domain/);
+    fireEvent.change(field, { target: { value: 'certifier.example' } });
+    expect(dialog.queryByText(/Enter only the issuer's own domain/)).toBeNull();
+    fail(409, 'issuer.contact-exists');
+    fireEvent.click(dialog.getByRole('button', { name: 'Add contact' }));
+    expect((await dialog.findByRole('alert')).textContent).toMatch(/already has this contact/);
+    expect(dialog.getAllByText(/already has this contact/)).toHaveLength(1);
+  });
+
+  it('asks before it removes a contact, and keeps a refusal in the dialog', async () => {
+    const assign = go();
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove https://certifier.example/' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Remove https://certifier.example/?')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fail(503, 'access.unavailable');
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+    await dialog.findByText(/not available right now/);
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(`/certificates/issuers/${ID}?done=contact-removed`),
+    );
+    expect(call).toHaveBeenLastCalledWith(
+      'POST',
+      `certification/admin/issuers/${ID}/contacts/${C}/retire`,
+      { version: 3 },
+      'csrf',
+    );
+  });
+
+  it('reads the page again when Cancel closes a question that is out of date', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    fail(404, 'issuer.contact-not-found');
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+    await dialog.findByText(/already removed/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no new contact for a derecognised issuer or a full list, but still Remove', () => {
+    show({ issuer: row({ state: 'derecognised' }) });
+    expect(screen.queryByRole('button', { name: 'Add contact' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Remove/ })).toBeTruthy();
+    cleanup();
+    show({ contacts: Array.from({ length: 20 }, (_, i) => ({ ...contact, contactId: `c${i}` })) });
+    expect(screen.queryByRole('button', { name: 'Add contact' })).toBeNull();
+    expect(screen.getByText(/20 contacts, the most allowed/)).toBeTruthy();
+  });
+});
+
 describe('issuer page', () => {
   it('says the issuer was activated after the redirect', () => {
     wrap(
@@ -837,7 +962,7 @@ describe('issuer refusals and relay', () => {
       status: 200,
       called: 1,
     });
-    for (const action of ['derecognise', 'close-to-new', 'reactivation']) {
+    for (const action of ['derecognise', 'close-to-new', 'reactivation', 'contacts']) {
       expect((await send('POST', `certification/admin/issuers/${ID}/${action}`)).called).toBe(1);
     }
     const P = '0190a000-0000-7000-8000-0000000000d1';
@@ -845,6 +970,7 @@ describe('issuer refusals and relay', () => {
       `reactivations/${P}/approve`,
       `proposals/${P}/reject`,
       `proposals/${P}/withdraw`,
+      `contacts/${P}/retire`,
     ]) {
       expect((await send('POST', `certification/admin/issuers/${ID}/${path}`)).called).toBe(1);
       expect(

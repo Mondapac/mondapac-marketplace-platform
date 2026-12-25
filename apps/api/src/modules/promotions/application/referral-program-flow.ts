@@ -256,7 +256,7 @@ function mostFirstOrderCosts(
   );
 }
 
-/** Also while it is off: friends who joined in test mode are paid once the newest version is real. */
+/** Also while it is off: turned on again it would pay by these terms. */
 const needsRuling = (draft: ReferralTermsDraft, settings: PromotionsSettings): boolean =>
   !draft.testMode && !settings.rules.gstRulingConfirmed;
 
@@ -456,9 +456,8 @@ async function writeVersion(
 }
 
 /**
- * Publishes the terms as the next version, with a fresh two-step code: they spend platform money, and
- * a version that leaves test mode makes earlier test versions pay. `expectedVersion` is the version
- * the form was filled from (0: nothing published yet). The same terms again change nothing.
+ * Publishes the terms as the next version, with a fresh two-step code: they spend platform money.
+ * `expectedVersion` is the version the form was filled from (0: nothing published yet). The same terms again change nothing.
  */
 export async function publishReferralProgram(
   deps: PromotionsDependencies,
