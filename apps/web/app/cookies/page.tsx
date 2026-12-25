@@ -1,11 +1,14 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { analyticsIdOf } from '../../src/analytics/ga4-config.ts';
 import { loadLinkCounting } from '../../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../../src/consent/consent.ts';
 import { CookieSettings } from '../../src/consent/cookie-settings.tsx';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
 import { loadSiteSeo } from '../../src/seo/seo-settings.ts';
+import { INFO_PAGES, loadInfoPage } from '../../src/storefront/info-page-source.ts';
 
 export async function generateMetadata() {
   const [t, description] = await Promise.all([
@@ -19,16 +22,25 @@ const NECESSARY = ['session', 'cart', 'palette', 'text-size', 'delivery', 'conse
 
 export default async function CookiesPage() {
   const t = await getTranslations('cookies');
-  const [jar, incoming, site, counting] = await Promise.all([
+  const [jar, incoming, site, counting, policy] = await Promise.all([
     cookies(),
     headers(),
     loadSiteSeo(),
     loadLinkCounting(),
+    loadInfoPage('cookies', await getLocale()),
   ]);
   return (
     <div className="state cookies">
       <h1>{t('title')}</h1>
       <p>{t('intro')}</p>
+      {/* Not before an admin publishes it: until then the policy's route says "coming soon". */}
+      {policy.kind === 'none' ? null : (
+        <p>
+          {t.rich('policy', {
+            policy: (chunks: ReactNode) => <Link href={INFO_PAGES.cookies}>{chunks}</Link>,
+          })}
+        </p>
+      )}
       <section className="cookie-group" aria-labelledby="cookies-necessary">
         <div className="cookie-head">
           <h2 id="cookies-necessary">{t('necessary')}</h2>

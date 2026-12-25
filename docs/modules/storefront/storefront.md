@@ -978,7 +978,7 @@ English, with a warning in the list. No migration.
 
 ## Legal pages need a second person (footer pages phase 0, PR 2, 7 Dec 2026)
 
-- `terms`, `privacy` and `seller-terms` carry `legal: true` (SystemPageDefinition; also in the
+- `terms`, `privacy`, `cookies` and `seller-terms` carry `legal: true` (SystemPageDefinition; also in the
   catalogue, the page list and the detail). john's Q5: legal pages are edited in the admin panel and
   a second person publishes them.
 - `page_versions.edited_by` (uuid[], migration 20261207120000) lists every admin who changed a
@@ -1019,11 +1019,30 @@ English, with a warning in the list. No migration.
 - Deferred: the page's SEO description and image alt text stay English
   (FE-20261207-storefront-info-page-seo-translation).
 
+## Cookie policy page (translation plan PR 0.5b, 25 Dec 2026)
+
+- System page `cookies` (`system.info`, legal) at `/cookie-policy`: what the shop keeps in a browser,
+  each cookie by name with its purpose and its life. `/cookies` stays the consent settings page. The
+  key is `cookies` because a language's publish gate asks for `legal.cookies.*`; publishing the page
+  writes those keys, so the gate's "English missing" for it ends there.
+- The two pages link to each other. The link on `/cookies` shows only once the policy is published;
+  the link back is built into the route, so an edit of the text cannot lose it. It is not in the
+  footer: an admin can add it there or in a menu (information page "Cookie policy").
+- AU has a starting text (`config/storefront-page-seeds/AU.json`). It is a draft for the lawyer, not
+  an approved text: it was drafted with AI from the code's own list of cookies, and ADR-0019 R10
+  leaves legal texts to people. Its `{{Lawyer's approval ...}}` line and other gaps keep Publish
+  refused until a person replaces them; then the second admin rule applies as for every legal page.
+- A new cookie of the buyer site needs a line in the policy and its name in the list of
+  `apps/web/test/cookie-policy.spec.tsx`, which checks the AU starting text. A published page is not changed by that file: an admin
+  edits it and publishes a new version.
+- `sf-campaign` is named in it. Counting of campaign links stays off in a Market until this page is
+  published there.
+
 ## Starting texts of the legal pages (footer pages phase 1, 8 Dec 2026)
 
 - `config/storefront-page-seeds/<MARKET>.json` holds a Market's starting text of a system page
   (Market data, ADR-0003: the law it follows is the Market's). AU has drafts of `terms`, `privacy`
-  (with the automated-decision section APP 1.7 asks for from 10 Dec 2026) and `seller-terms`.
+  (with the automated-decision section APP 1.7 asks for from 10 Dec 2026), `cookies` and `seller-terms`.
   Read at start-up by `FilePageSeeds` (port `PageSeeds`); a file that names an unknown or locked
   page, a slot the template lacks, a module the slot refuses or a setting its module refuses stops
   the start-up.

@@ -31,6 +31,7 @@ export const INFO_PAGE_NAMES: Readonly<Record<FooterInfoKey, ComingSoonPage>> = 
   about: 'about',
   terms: 'terms',
   privacy: 'privacy',
+  cookies: 'cookie-policy',
   'seller-guidelines': 'sell-guidelines',
   'seller-terms': 'sell-terms',
 };

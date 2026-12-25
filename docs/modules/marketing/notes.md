@@ -153,7 +153,7 @@ refuses or pays anything, and no partner is paid automatically.
 - **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
   `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
   before is asked once more. Refusing later removes `sf-campaign`.
-- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try one
+- **Before the switch goes on**: publish the Cookie policy page of the Market, which names this cookie (`/cookie-policy`), and try one
   order through a link on the real site.
 - **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed

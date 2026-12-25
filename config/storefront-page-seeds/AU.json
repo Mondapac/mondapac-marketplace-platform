@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
   "pages": {
     "terms": {
       "body": [
@@ -357,6 +357,13 @@
                       "href": "/cookies"
                     },
                     {
+                      "text": "and"
+                    },
+                    {
+                      "text": "Cookie policy",
+                      "href": "/cookie-policy"
+                    },
+                    {
                       "text": ")."
                     }
                   ],
@@ -599,6 +606,321 @@
                 "spans": [
                   {
                     "text": "We post updates on this page and email you about important changes."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "cookies": {
+      "body": [
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "{{Lawyer's approval: replace this line once a lawyer has approved the text}}"
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "1. About this policy"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "MONDA PAC PTY LTD, ABN 66 703 524 752, runs Mondapac. This policy lists the cookies and similar storage the Mondapac shop uses in your browser, what each one is for and how long it stays. Our"
+                  },
+                  {
+                    "text": "Privacy policy",
+                    "href": "/privacy"
+                  },
+                  {
+                    "text": "explains how we handle personal information."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "2. What cookies are"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "A cookie is a small text file a website keeps in your browser. Some cookies stay until a set date; others go when you close the browser. Websites can also keep small notes in your browser's own storage. We list both here."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "3. Your choices"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "On your first visit we ask which cookies we may use. Necessary cookies are always on, because the shop does not work without them. Optional cookies stay off unless you agree to them."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You can change your choice at any time in"
+                  },
+                  {
+                    "text": "Cookie settings",
+                    "href": "/cookies"
+                  },
+                  {
+                    "text": ". Turning an optional cookie off deletes it. Your choice is kept for one year in this browser, so choose again on each device or browser you use."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If your browser sends the Global Privacy Control signal, we don't remember what you view or the campaign link you came by, even if you agreed to it here."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You can also delete or block cookies in your browser's settings. If you block necessary cookies, signing in, the cart and checkout will not work."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "4. Necessary cookies"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These are set by Mondapac."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Sign-in (__Host-session-customer-AU): keeps you signed in. Up to 30 days; it stops working after 14 days without a visit."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Email code (__Host-code-customer-AU): makes sure a sign-in code is used in the browser that asked for it. Up to 35 minutes."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Sign in with Google (__Host-social-customer-AU): brings you back safely from Google's sign-in page. 10 minutes."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Cart (__Host-cart-guest-AU): remembers your cart before you sign in. 7 days after the last change."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Delivery location (sf-deliver-to): remembers the suburb and postcode you deliver to, not your exact address. 1 year."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Shop colours (sf-palette): remembers the colours you chose. 1 year."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Text size (sf-text-size): remembers the text size you chose. 1 year."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Your cookie choice (sf-consent): remembers what you agreed to. 1 year."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Invitations (invite-token, invite-store, invite-friend): if you open an invitation from a store or a friend, remembers it until you sign up. 1 day."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Shopping assistant (__Host-assistant-guest-AU): if you chat with the assistant without signing in, keeps your conversation. 30 days."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "5. Optional cookies"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We use these only if you agree. Some of them may be switched off for everyone; then we don't set them or ask about them."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Personalization (__Host-engagement-guest-AU): remembers the products you view, search for and add to your cart, so we can suggest products. 30 days."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Analytics (_ga, and _ga_ followed by an ID): Google Analytics counts visits and measures how fast pages load. It does not see your name, email or search words. Up to 2 years."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Campaign links (sf-campaign): if you come by a link of ours in a post, message or flyer, remembers that link, so we can count the sales it brings. 7 days."
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "6. Other storage in your browser"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We keep these notes in your browser to run the shop."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Until you close the tab: your delivery choices, notes and discount code at checkout, an address you are adding, the page to return to after signing in, and messages already shown to you."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Small windows you have seen or closed, so we don't show them too often. Up to 120 days."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "The page you started signing up from, so you can return to it. Used for up to 2 days."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "A random number that decides whether the shopping assistant shows for you. Kept only if you agreed to Personalization."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "A copy of our page for when you are offline, with its images and code. Replaced when we update the site."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Cookies and storage of other companies"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Stripe, our payment provider, sets cookies where you pay by card, to stop fraud: __stripe_mid (1 year), __stripe_sid (30 minutes) and, on Stripe's own address, m (2 years)."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Mapbox provides our maps. When you open a map, it keeps a random ID in your browser's storage to count how its maps are used. {{How long the Mapbox ID stays}}"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Google sets its own cookies on its own pages when you choose to sign in with Google."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "These companies may handle information outside Australia. {{Providers and countries}}"
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "8. Changes and questions"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We update this page when the cookies we use change. The date and version are at the top. If you have a question, email support@mondapac.com.au or"
+                  },
+                  {
+                    "text": "contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": "."
                   }
                 ]
               }
