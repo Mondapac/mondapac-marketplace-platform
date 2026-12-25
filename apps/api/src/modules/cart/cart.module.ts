@@ -7,10 +7,12 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { CatalogModule } from '../catalog';
 import { InventoryModule } from '../inventory';
 import { PricingModule } from '../pricing';
+import { PromotionsModule } from '../promotions';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
 import { CART_POLICY } from './application/ports/cart-policy';
 import { CART_REPOSITORY } from './application/ports/cart.repository';
+import { CART_DISCOUNT_SOURCE } from './application/ports/cart-discount';
 import { CART_TAX_SOURCE } from './application/ports/cart-tax';
 import { GUEST_TOKENS } from './application/ports/guest-tokens';
 import { RATE_COUNTER_KEYS } from './application/ports/rate-counter-keys';
@@ -71,6 +73,7 @@ const PORTS: readonly [keyof SavedDependencies, InjectionToken][] = [
   ['policy', CART_POLICY],
   ['facts', LINE_FACTS_SOURCE],
   ['tax', CART_TAX_SOURCE],
+  ['discount', CART_DISCOUNT_SOURCE],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
   ['counters', RATE_COUNTER_REPOSITORY],
@@ -100,7 +103,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * with checkout.
  */
 @Module({
-  imports: [CatalogModule, SellersModule, PricingModule, InventoryModule, TaxModule],
+  imports: [
+    CatalogModule,
+    SellersModule,
+    PricingModule,
+    InventoryModule,
+    TaxModule,
+    PromotionsModule,
+  ],
   controllers: [CartController],
   providers: [
     ...cartProviders,

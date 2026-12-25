@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { money, parseId, Temporal } from '@mondapac/shared-kernel';
+import { money, parseId, Temporal, type Money } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
@@ -7,6 +7,7 @@ import {
   CART_REPOSITORY,
   type CartRepository,
 } from '../src/modules/cart/application/ports/cart.repository';
+import { CART_DISCOUNT_SOURCE } from '../src/modules/cart/application/ports/cart-discount';
 import {
   CART_TAX_SOURCE,
   type CartTaxLine,
@@ -122,6 +123,7 @@ describe('cart routes over HTTP', () => {
   let sellerMinimum: SellerMinimum;
   /** What the tax preview answers, and what it was asked. */
   let includedTax: bigint | null;
+  let discount: Money | null;
   let taxAsked: (readonly CartTaxLine[])[];
   const http = () => request(app!.getHttpServer());
 
@@ -192,6 +194,8 @@ describe('cart routes over HTTP', () => {
       override: (builder) =>
         fakes
           .override(builder)
+          .overrideProvider(CART_DISCOUNT_SOURCE)
+          .useValue(current(() => ({ automaticDiscount: () => Promise.resolve(discount) })))
           .overrideProvider(CLOCK)
           .useValue(current(() => clock))
           .overrideProvider(CART_REPOSITORY)
@@ -253,6 +257,7 @@ describe('cart routes over HTTP', () => {
   const line = { offerId: OFFER, variantId: VARIANT };
   interface Answer {
     includedTax: unknown;
+    discount: unknown;
     lineCount: number;
     lineId: string;
     groups: {
@@ -274,6 +279,7 @@ describe('cart routes over HTTP', () => {
     counters = new InMemoryRateCounters();
     sellerMinimum = { kind: 'none' };
     includedTax = 273n;
+    discount = null;
     taxAsked = [];
   });
   afterAll(() => apps.close());
@@ -300,7 +306,7 @@ describe('cart routes over HTTP', () => {
 
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.body).toEqual({ groups: [], lineCount: 0, includedTax: null });
+      expect(res.body).toEqual({ groups: [], lineCount: 0, includedTax: null, discount: null });
       expect(setCookies(res)).toEqual([]);
     });
 
@@ -367,6 +373,22 @@ describe('cart routes over HTTP', () => {
       expect(unknown.status).toBe(200);
       expect(json(unknown).includedTax).toBeNull();
       expect(json(unknown).lineCount).toBe(1);
+    });
+
+    it('gives a guest what the lines get off, as money, or null', async () => {
+      await boot(code);
+      const currency = code === 'AU' ? 'AUD' : 'JPY';
+      const added = await http()
+        .post('/cart/items')
+        .set({ 'x-market-id': code })
+        .send({ ...line, quantity: 2 });
+      const cookie = `__Host-cart-guest-${code}=${guestCookieValue(added, code)!}`;
+      const read = async () =>
+        json(await http().get('/cart').set({ 'x-market-id': code, cookie })).discount;
+
+      expect(await read()).toBeNull();
+      discount = money(450n, currency);
+      expect(await read()).toEqual({ amount: '450', currency });
     });
 
     it('shows the minimum-order state of each seller group, and clears it once the minimum is met', async () => {

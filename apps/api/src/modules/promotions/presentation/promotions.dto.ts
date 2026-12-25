@@ -2,7 +2,7 @@ import type { PreviewResult } from '../application/use-cases/preview-quote.use-c
 import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { CalculationOutput } from '../domain/calculation/types';
 import type { CreditPage } from '../application/use-cases/list-promotion-credits.use-case';
 import type { UsagePage } from '../application/use-cases/list-customer-promotion-usages.use-case';
@@ -110,6 +110,19 @@ class PromotionCommonBody {
   @ApiProperty({ nullable: true, type: Number }) maxTotalUses!: number | null;
   @ApiProperty({ nullable: true, type: Number }) maxUsesPerCustomer!: number | null;
   @ApiProperty({ type: [String], description: 'Empty is any product.' }) productIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds!: string[];
+  @ApiProperty({ type: [String], description: 'Brands.' }) brandIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Showcases with hand-picked products: their published list.',
+  })
+  collectionIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any seller.' }) sellerIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any delivery zone.' }) zones!: string[];
   @ApiProperty({ type: [TierBody], description: 'TIERED_CART only, lowest threshold first.' })
@@ -138,7 +151,9 @@ class PromotionCommonBody {
   @ApiProperty({
     nullable: true,
     type: SegmentBody,
-    description: 'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`.',
+    description:
+      'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`. CART_CODE and ' +
+      'BATCH_CODE: a MANUAL_GROUP whose members alone may use the code, or null for everybody.',
   })
   segment!: SegmentBody | null;
   @ApiProperty({
@@ -379,6 +394,21 @@ export class PromotionRequest {
   budgetMinor?: string;
   @ApiProperty({ required: false }) minSpendMinor?: string;
   @ApiProperty({ required: false, type: [String] }) productIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds?: string[];
+  @ApiProperty({ required: false, type: [String], description: 'Brands.' }) brandIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'Showcases with hand-picked products (admin; not for a co-funded campaign).',
+  })
+  collectionIds?: string[];
   @ApiProperty({ required: false, type: [String] }) sellerIds?: string[];
   @ApiProperty({ required: false, type: [String] }) zones?: string[];
 }
@@ -394,12 +424,27 @@ export class PromotionEditRequest extends PromotionRequest {
 export class GenerateBatchCodesRequest {
   @ApiProperty({ description: "How many codes to make; at most the Market's `maxPerBatch`." })
   count!: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    maximum: 1000,
+    description: 'How many orders may use each code.',
+  })
+  maxUses?: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    description: 'How many of them one account may place; at most `maxUses`.',
+  })
+  maxUsesPerAccount?: number;
 }
 
 export class BatchCodeSummaryBody {
   @ApiProperty({ format: 'uuid' }) promotionId!: string;
   @ApiProperty() total!: number;
-  @ApiProperty() used!: number;
+  @ApiProperty({ description: 'Codes that at least one order holds.' }) used!: number;
+  @ApiProperty({ description: 'The uses that hold, over all the codes.' }) uses!: number;
+  @ApiProperty({ description: 'The most uses all the codes together allow.' }) maxUses!: number;
   @ApiProperty({ description: 'The most codes the Market lets one promotion hold.' })
   maxPerPromotion!: number;
   @ApiProperty({ description: 'The most codes one call makes; 0 where the Market makes none.' })
@@ -413,6 +458,11 @@ export class BudgetRequest {
 
 export class OptInRequest {
   @ApiProperty() optIn!: boolean;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'The `updatedAt` of the campaign the seller read; required when joining.',
+  })
+  expectedUpdatedAt?: string;
 }
 
 export class SellerCampaignBody {
@@ -433,16 +483,35 @@ export class SellerCampaignBody {
   @ApiProperty({ nullable: true, type: Number, description: 'PERCENT: basis points of the price.' })
   platformPaysBps!: number | null;
   @ApiProperty({ nullable: true, type: String }) minSpendMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) capMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) maxPerOrderMinor!: string | null;
+  @ApiProperty() combinable!: boolean;
   @ApiProperty() currency!: string;
+  @ApiProperty({ format: 'date-time', description: 'The version of the terms; see the opt-in.' })
+  updatedAt!: string;
   @ApiProperty() optedIn!: boolean;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) optedInAt!: string | null;
   @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the seller left, or was taken out because the terms changed.',
+  })
+  leftAt!: string | null;
+  @ApiProperty({
     type: Object,
     description:
-      '`{ scope: "ALL" | "LISTED", count }`: ALL has no count; LISTED counts the campaign products ' +
-      'the seller sells (null when unknown).',
+      '`{ scope: "ALL" | "LISTED" | "CATEGORIES" | "BRANDS", count, productIds, groupIds }`: LISTED ' +
+      'counts the campaign products the seller sells (null when unknown) and names at most 100 of ' +
+      "them; CATEGORIES and BRANDS name them in `groupIds` (the seller's products there, now and " +
+      'later).',
   })
-  eligible!: { scope: 'ALL' | 'LISTED'; count: number | null };
+  eligible!: {
+    scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
+    count: number | null;
+    productIds: readonly string[];
+    groupIds: readonly string[];
+  };
 }
 
 export class SellerCampaignsBody {
@@ -485,6 +554,11 @@ export class SellerPayoutPreviewBody {
       'What the ledger credits the seller for the sale, before delivery: the price less the seller-funded part, less the commission. It includes the GST the seller owes when prices include tax.',
   })
   sellerReceivesMinor!: string;
+  @ApiProperty({
+    type: String,
+    description: '`sellerReceivesMinor` of the same sale at the full price, without the discount.',
+  })
+  sellerReceivesWithoutMinor!: string;
   @ApiProperty({
     nullable: true,
     type: Object,
@@ -683,6 +757,14 @@ export class QuoteRequestBody {
   promotion?: PromotionRequest;
   @ApiProperty({
     required: false,
+    type: [String],
+    description:
+      "Products of the cart that count as goods of the unsaved promotion's categories, brands or " +
+      'collections; read only with `promotion`.',
+  })
+  insideProductIds?: string[];
+  @ApiProperty({
+    required: false,
     format: 'uuid',
     description: 'With `promotion`: the saved promotion it replaces (what it spent still counts).',
   })
@@ -756,6 +838,9 @@ function common(view: Common) {
     maxTotalUses: view.maxTotalUses,
     maxUsesPerCustomer: view.maxUsesPerCustomer,
     productIds: [...view.productIds],
+    categoryIds: [...view.categoryIds],
+    brandIds: [...view.brandIds],
+    collectionIds: [...view.collectionIds],
     sellerIds: [...view.sellerIds],
     zones: [...view.zones],
     tiers: view.tiers.map((tier) => ({
@@ -842,10 +927,15 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   sellerPaysBps: view.sellerPaysBps,
   platformPaysBps: view.platformPaysBps,
   minSpendMinor: minorOrNull(view.minSpendMinor),
+  capMinor: minorOrNull(view.capMinor),
+  maxPerOrderMinor: minorOrNull(view.maxPerOrderMinor),
+  combinable: view.combinable,
   currency: view.currency,
+  updatedAt: iso(view.updatedAt),
   optedIn: view.optedIn,
   optedInAt: isoOrNull(view.optedInAt),
-  eligible: { scope: view.eligible.scope, count: view.eligible.count },
+  leftAt: isoOrNull(view.leftAt),
+  eligible: { ...view.eligible },
 });
 
 export const sellerPayoutPreviewBody = (
@@ -862,6 +952,7 @@ export const sellerPayoutPreviewBody = (
   commissionMinor: minor(view.commission),
   sellerGetsMinor: minor(view.sellerGets),
   sellerReceivesMinor: minor(view.sellerReceives),
+  sellerReceivesWithoutMinor: minor(view.sellerReceivesWithout),
   taxRateBps: view.taxRateBps,
   taxRateEstimated: view.taxRateEstimated,
   wasPrice: view.wasPrice === null ? null : { eligible: view.wasPrice.eligible },
@@ -1110,7 +1201,7 @@ export class CustomerUsageBody {
   @ApiProperty({ description: 'The discount, minor units, digits only.' }) amountMinor!: string;
   @ApiProperty({ nullable: true, type: String, description: 'ISO 4217.' }) currency!: string | null;
   @ApiProperty({
-    description: 'True when the order redeemed a single-use code (the code itself is not kept).',
+    description: 'True when the order redeemed a generated code (the code itself is not kept).',
   })
   usedCode!: boolean;
   @ApiProperty({

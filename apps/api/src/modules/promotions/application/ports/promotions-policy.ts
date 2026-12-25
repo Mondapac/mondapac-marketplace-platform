@@ -12,7 +12,7 @@ export interface FirstOrderSettings {
   readonly monthlyBudgetMinor: bigint;
 }
 
-/** Generated single-use codes of the Market (Market config `promotions.batchCodes`). */
+/** Generated codes of the Market (Market config `promotions.batchCodes`). */
 export interface BatchCodeSettings {
   readonly codeLength: number;
   readonly alphabet: string;
@@ -34,7 +34,7 @@ export interface PromotionsSettings {
   readonly wasPrice: { readonly windowDays: number; readonly minDaysAtPrice: number };
   /** The most promotions one seller may have active or waiting for approval at once. */
   readonly maxActivePromotionsPerSeller: number;
-  /** Null: the Market allows no batches of single-use codes. */
+  /** Null: the Market allows no batches of generated codes. */
   readonly batchCodes: BatchCodeSettings | null;
   /** The first-order discount until an admin edits it; null when the Market configures none. */
   readonly firstOrderDefaults: FirstOrderSettings | null;

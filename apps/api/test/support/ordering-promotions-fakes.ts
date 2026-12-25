@@ -134,6 +134,14 @@ export class FakePromotions implements PromotionsFacade {
     return Promise.resolve(ok({ offers: [], more: false }));
   }
 
+  salePrices(): Promise<Result<ReadonlyMap<string, never>, PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(new Map<string, never>()));
+  }
+
+  automaticDiscount(): Promise<Result<null, PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(null));
+  }
+
   liveOffers(): Promise<Result<readonly never[], PromotionsFacadeFailure>> {
     return Promise.resolve(ok([]));
   }

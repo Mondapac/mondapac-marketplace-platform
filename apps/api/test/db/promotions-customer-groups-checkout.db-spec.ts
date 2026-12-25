@@ -31,6 +31,7 @@ import { CheckWasPrice } from '../../src/modules/promotions/application/use-case
 import { CreateOwnPromotion } from '../../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { DescribeOffer } from '../../src/modules/promotions/application/use-cases/describe-offer.use-case';
+import { GenerateBatchCodes } from '../../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
 import { ListStaleRedemptions } from '../../src/modules/promotions/application/use-cases/list-stale-redemptions.use-case';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { QuoteOwnDiscounts } from '../../src/modules/promotions/application/use-cases/quote-own-discounts.use-case';
@@ -365,15 +366,19 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     const context = as('customer', accountId);
     return {
       orders,
-      summary: async () => {
-        const read = await new CheckoutSummaryOf(gate, ordering).execute(context, { addressId });
+      summary: async (code: string | null = null) => {
+        const read = await new CheckoutSummaryOf(gate, ordering).execute(context, {
+          addressId,
+          code,
+        });
         if (!read.ok) throw new Error(`summary failed: ${JSON.stringify(read.error)}`);
         return read.value;
       },
-      pay: () =>
+      pay: (code: string | null = null) =>
         new PayByCard(gate, ordering).execute(context, {
           confirmationToken: 'ctoken_test_1',
           addressId,
+          code,
         }),
     };
   };
@@ -426,6 +431,92 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     for (const secret of [groupId, promotionId, 'Butchers', 'Wholesale', 'GROUP']) {
       expect(shown).not.toContain(secret);
     }
+  });
+
+  describe('codes for one group only (marketing phase 1, PR 1.1)', () => {
+    /** A public code, and a generated one for two uses, that only the group's members may use. */
+    const codesFor = async (groupId: string): Promise<readonly string[]> => {
+      const terms = {
+        funding: 'PLATFORM',
+        startsAt: T0.subtract({ hours: 24 }).toString(),
+        budgetMinor: '100000',
+        testMode: false,
+        segment: { kind: 'MANUAL_GROUP', groupId },
+        reward: { kind: 'PERCENT', bps: 1000 },
+      };
+      const text = `STAFF${ids.next<'code'>().replace(/-/g, '').slice(-12).toUpperCase()}`;
+      const shared = await make(CreatePromotion).execute(admin, {
+        ...terms,
+        type: 'CART_CODE',
+        name: `Staff ${text}`,
+        code: text,
+      });
+      const batch = await make(CreatePromotion).execute(admin, {
+        ...terms,
+        type: 'BATCH_CODE',
+        name: `Staff cards ${text}`,
+      });
+      if (!shared.ok || !batch.ok) throw new Error('create failed');
+      const generated = await make(GenerateBatchCodes).execute(admin, {
+        promotionId: batch.value.id,
+        count: 1,
+        maxUses: 2,
+      });
+      if (!generated.ok) throw new Error('generate failed');
+      return [text, ...generated.value.codes];
+    };
+    /** The discount the buyer's checkout shows with the code entered, or the refusal it answers. */
+    const answerTo = async (accountId: Id<'Account'>, entered: string) => {
+      const { itemDiscount, discounts, code } = await checkoutOf(accountId).summary(entered);
+      return code?.status === 'applied' ? itemDiscount.amount : { code, discounts };
+    };
+    // One answer for every code this buyer cannot use: that the code is a group's is never said.
+    const NOT_USABLE = {
+      code: { status: 'refused', reason: 'not-usable', remaining: null },
+      discounts: [],
+    };
+
+    it('give a member the discount at checkout and in the order, and only when entered', async () => {
+      const member = await buyer();
+      for (const entered of await codesFor(await groupOf([member]))) {
+        const checkout = checkoutOf(member);
+        expect((await checkout.summary()).itemDiscount.amount).toBe(0n);
+        expect(await answerTo(member, entered)).toBe(1000n);
+        const paid = await checkout.pay(entered);
+        if (!paid.ok) throw new Error(`pay failed: ${JSON.stringify(paid.error)}`);
+        expect(checkout.orders.rows.get(paid.value.orderId)!.lines[0]!.discountAmount).toBe(1000n);
+      }
+    });
+
+    it('answer a buyer outside the group exactly as a code that does not exist', async () => {
+      const [member, outsider] = [await buyer(), await buyer()];
+      const archived = await codesFor(await groupOf([outsider], T0));
+      const others = await codesFor(await groupOf([member]));
+      for (const entered of ['NOSUCHCODE22', ...others, ...archived]) {
+        expect(await answerTo(outsider, entered)).toEqual(NOT_USABLE);
+        expect(await checkoutOf(outsider).pay(entered)).toEqual({
+          ok: false,
+          error: {
+            code: 'ordering.discount-code-not-applied',
+            reason: 'not-usable',
+            remaining: null,
+          },
+        });
+      }
+    });
+
+    it('give nothing while the membership cannot be read, and no platform money before the tax ruling', async () => {
+      const member = await buyer();
+      const entered = await codesFor(await groupOf([member]));
+      groupsDown = true;
+      for (const one of entered) expect(await answerTo(member, one)).toEqual(NOT_USABLE);
+      groupsDown = false;
+      confirmed = false;
+      const ruling = own.settings(market)!.rules.gstRulingConfirmed;
+      for (const one of entered) {
+        expect(await answerTo(member, one)).toEqual(ruling ? 1000n : NOT_USABLE);
+      }
+    });
   });
 
   it('spends no platform money before the Market’s tax ruling', async () => {

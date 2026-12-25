@@ -5,6 +5,8 @@ import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ProductDetailDependencies } from '../product-detail-dependencies';
 import type { ImageRef } from '../../domain/image-ref';
 import { imageRefsOf } from '../product-images';
+import { saleKeyOf, type SaleUnitRef } from '../ports/sale-prices';
+import { allowedWasPrices, salesOf } from '../sale-facts';
 import {
   detailKeyOf,
   type DetailAxis,
@@ -36,6 +38,16 @@ export interface ProductDetailUnit {
   readonly price: Money;
   readonly taxInclusive: boolean;
   readonly special: { readonly endsAt: Temporal.Instant } | null;
+  /**
+   * What one unit costs now while a sale makes it lower than `price` (promotions decides; marketing
+   * plan PR 2.5); null without one.
+   */
+  readonly sale: { readonly price: Money; readonly endsAt: Temporal.Instant | null } | null;
+  /**
+   * The price to show struck through beside the special or the sale; null unless the Market's
+   * was-price rule allows it.
+   */
+  readonly regularPrice: Money | null;
   readonly stock: {
     readonly status: 'in-stock' | 'low' | 'out';
     readonly onlyLeft: number | null;
@@ -89,11 +101,14 @@ export type ProductDetailFailure =
   | { readonly code: 'search.product-not-found' }
   | { readonly code: 'search.unavailable' };
 
+/** What a buyer pays for one unit now: its sale price, else its price. */
+const costOf = (unit: ProductDetailUnit): bigint => (unit.sale?.price ?? unit.price).amount;
+
 /** The lowest unit price of an Offer: all its units are priced in the Market currency. */
 const lowestOf = (offer: ProductDetailOffer): bigint =>
   offer.units.reduce(
-    (lowest, unit) => (unit.price.amount < lowest ? unit.price.amount : lowest),
-    offer.units[0]!.price.amount,
+    (lowest, unit) => (costOf(unit) < lowest ? costOf(unit) : lowest),
+    costOf(offer.units[0]!),
   );
 
 /** Lowest unit price first, ties by Offer id. */
@@ -236,6 +251,8 @@ export class ViewProductDetail extends UseCase<
             price: priced.price,
             taxInclusive: priced.taxInclusive,
             special: priced.special,
+            sale: null,
+            regularPrice: priced.regularPrice,
             stock: stock ?? { status: 'out', onlyLeft: null },
           },
         ];
@@ -252,7 +269,7 @@ export class ViewProductDetail extends UseCase<
         },
       ];
     });
-    const [first, ...rest] = shown.sort(byLowestPrice);
+    const [first, ...rest] = (await this.withSales(context, productId, shown)).sort(byLowestPrice);
     if (first === undefined) return err(NOT_FOUND);
     const publicImages = new Set((imageRefs.get(productId) ?? []).map((image) => image.imageId));
     const soldVariants = new Set(shown.flatMap((hit) => hit.units.map((unit) => unit.variantId)));
@@ -278,6 +295,43 @@ export class ViewProductDetail extends UseCase<
       ),
       offers: [first, ...rest],
     });
+  }
+
+  /**
+   * The Offers with what their units cost now: the sale prices, and the struck-through price only
+   * where the was-price rule allows it. Neither read ever fails the page.
+   */
+  private async withSales(
+    context: CallContext,
+    productId: Id<'Product'>,
+    offers: readonly ProductDetailOffer[],
+  ): Promise<ProductDetailOffer[]> {
+    const units = offers.flatMap(({ offerId, sellerId, units: own }) =>
+      own.map((unit) => ({ ...unit, offerId, sellerId, productId })),
+    );
+    const sales = await salesOf(this.deps.sales, context, units satisfies readonly SaleUnitRef[]);
+    // The page's first Offers come first: what is not answered in time is only not struck through.
+    const was = await allowedWasPrices(
+      this.deps.wasPrice,
+      context,
+      units.map((unit) => {
+        const sale = sales.get(saleKeyOf(unit));
+        const before = unit.regularPrice ?? (sale === undefined ? null : unit.price);
+        const now = sale?.price ?? unit.price;
+        return before === null || before.currency !== now.currency || before.amount <= now.amount
+          ? null
+          : { ...unit, price: before };
+      }),
+    );
+    let index = 0;
+    return offers.map((offer) => ({
+      ...offer,
+      units: offer.units.map((unit) => ({
+        ...unit,
+        sale: sales.get(saleKeyOf({ ...unit, offerId: offer.offerId })) ?? null,
+        regularPrice: was[index++] ?? null,
+      })),
+    }));
   }
 
   /**

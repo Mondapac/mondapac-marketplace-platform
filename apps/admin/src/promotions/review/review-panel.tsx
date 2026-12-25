@@ -19,7 +19,7 @@ import type { PromotionProblem } from '../promotion-commands.ts';
 import { PromotionConfirmDialog } from '../promotion-dialogs.tsx';
 import { useOwnerName, useRuleWords } from '../promotion-labels.tsx';
 import { ruleRows, ruleSentences } from '../promotion-rule.ts';
-import { canPause, promotionHref } from '../types.ts';
+import { GOODS_FIELDS, canPause, goodsKindOf, promotionHref } from '../types.ts';
 import { useReviewDecision } from './review-commands.ts';
 import { RejectPromotionDialog } from './review-dialogs.tsx';
 import { ReviewReasonLabel, ReviewStatusBadge, useRejectionLabel } from './review-labels.tsx';
@@ -118,6 +118,7 @@ function ReviewBody({
   const tt = useTranslations('promotions.type');
   const tr = useTranslations('promotions.rule.label');
   const te = useTranslations('promotions.detail');
+  const tg = useTranslations('promotions.rule.goods');
   const locale = useLocale();
   const wordsOf = useRuleWords();
   const ownerName = useOwnerName();
@@ -169,6 +170,7 @@ function ReviewBody({
   const terms = { ...promotion, seller };
   const open = review.status === 'OPEN';
   const instant = (at: string) => formatInstantInZone(at, locale, zone);
+  const goods = goodsKindOf(promotion);
   const shown = allProducts ? products : products.slice(0, PRODUCTS_SHOWN);
 
   async function approve() {
@@ -280,7 +282,11 @@ function ReviewBody({
         <div className="flex flex-col gap-4">
           <Card title={tp('products', { count: products.length })}>
             {products.length === 0 ? (
-              <p className="text-fg-muted">{tp('products-all')}</p>
+              <p className="text-fg-muted">
+                {goods === null || goods === 'PRODUCT'
+                  ? tp('products-all')
+                  : tg(goods, { count: promotion[GOODS_FIELDS[goods]].length })}
+              </p>
             ) : (
               <>
                 <ul className="flex flex-col gap-2">

@@ -25,6 +25,8 @@ const unit = (variant: number, cents: bigint) => ({
   price: AUD(cents),
   taxInclusive: true,
   special: null,
+  sale: null,
+  regularPrice: null,
   stock: { status: 'in-stock' as const, onlyLeft: null },
 });
 
@@ -93,6 +95,7 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
   let detailCalls: number;
   let storeAnswer: unknown;
   let specialRegular: ReturnType<typeof AUD> | null;
+  let specialSale: ReturnType<typeof AUD> | null;
   const make = () =>
     new SearchAssistantFacadeImplementation(
       {
@@ -115,6 +118,7 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
                   ...item(OFFER, SELLER),
                   price: AUD(990n),
                   regularPrice: specialRegular,
+                  sale: specialSale === null ? null : { from: specialSale },
                   taxInclusive: true,
                 },
               ],
@@ -132,6 +136,7 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
 
   beforeEach(() => {
     specialRegular = AUD(1250n);
+    specialSale = null;
     detailAnswer = { ok: true, value: page() };
     detailCalls = 0;
     storeAnswer = {
@@ -169,6 +174,30 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
     expect(detailCalls).toBe(1);
   });
 
+  it('tells the price the site shows while a sale lowers it', async () => {
+    const value = page();
+    const [first, second] = value.offers;
+    const onSale = (unit: (typeof first)['units'][number], cents: bigint) => ({
+      ...unit,
+      sale: { price: AUD(cents), endsAt: null },
+    });
+    detailAnswer = {
+      ok: true,
+      value: {
+        ...value,
+        offers: [first, { ...second!, units: second!.units.map((unit) => onSale(unit, 1100n)) }],
+      },
+    };
+    const found = await make().searchProducts(context, { text: 'g', categoryId: null, limit: 6 });
+    expect(found.ok && found.value.map(({ price }) => price)).toEqual([AUD(1250n), AUD(1100n)]);
+    const detail = await make().productDetail(context, PRODUCT);
+    expect(detail.ok && detail.value.offers[0]).toMatchObject({
+      offerId: OTHER_OFFER,
+      price: AUD(1100n),
+      priceFrom: false,
+    });
+  });
+
   it('leaves the price and store name empty when the page read fails: never a guess', async () => {
     detailAnswer = { ok: false, error: { code: 'search.unavailable' } };
     const found = await make().bestsellers(context, { categoryId: null, limit: 6 });
@@ -189,6 +218,15 @@ describe.each(TEST_MARKET_IDS)('SearchAssistantFacadeImplementation in market %s
           sellerName: 'Fresh Farm',
         }),
       ],
+    });
+  });
+
+  it('tells the sale on top of a special', async () => {
+    specialSale = AUD(800n);
+    const found = await make().specials(context, { categoryId: null, limit: 6 });
+    expect(found).toMatchObject({
+      ok: true,
+      value: [{ price: AUD(800n), regularPrice: AUD(1250n) }],
     });
   });
 

@@ -2,10 +2,15 @@ import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
+import type {
+  CatalogGroups,
+  GoodsGroups,
+} from '../../src/modules/promotions/application/ports/goods-groups';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
+  BatchCodeLimits,
   BatchCodeRecord,
   BatchCodeRepository,
 } from '../../src/modules/promotions/application/ports/batch-code.repository';
@@ -97,6 +102,7 @@ import type {
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
 // The promotions tables in memory, with the rules the tables enforce: a Market-unique code, one
 // open review per promotion, a zeroed usage row beside every promotion. One instance per Market
@@ -205,6 +211,14 @@ export class MemoryPromotions implements PromotionRepository {
     return (
       shown === criterion ||
       (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
+    );
+  }
+  listSaleRuns(_market: MarketContext, scope: { readonly sellerId: Id<'Seller'> }, limit: number) {
+    return Promise.resolve(
+      [...this.records.values()]
+        .filter((r) => (UNIT_SALE_TYPES as readonly string[]).includes(r.type))
+        .filter((r) => r.ownerSellerId === null || r.ownerSellerId === scope.sellerId)
+        .slice(0, limit),
     );
   }
   runningBudgets(_market: MarketContext, now: Temporal.Instant, ownerSellerId?: Id<'Seller'>) {
@@ -408,6 +422,16 @@ export class MemoryOptIns implements OptInRepository {
         .filter((row) => row.promotionId === promotionId)
         .sort((a, b) => a.optedInAt.epochMilliseconds - b.optedInAt.epochMilliseconds),
     );
+  }
+  ofSeller(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ) {
+    const rows = [...this.rows.values()].filter(
+      (row) => row.sellerId === sellerId && promotionIds.includes(row.promotionId),
+    );
+    return Promise.resolve(new Map(rows.map((row) => [row.promotionId, row] as const)));
   }
   liveSellers(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
     const map = new Map<Id<'Promotion'>, Id<'Seller'>[]>();
@@ -687,11 +711,13 @@ export class FakeSellerCatalogue implements SellerCatalogue {
   /** Null = unknown. */
   sells: ReadonlySet<Id<'Product'>> | null = new Set();
   owns = true;
+  /** The product of the sell unit asked about. */
+  product = '01990000-0000-7000-8000-0000000000d1' as Id<'Product'>;
   sellsProducts() {
     return Promise.resolve(this.sells);
   }
-  ownsSellUnit() {
-    return Promise.resolve(this.owns);
+  productOfSellUnit() {
+    return Promise.resolve(this.owns ? this.product : null);
   }
 }
 
@@ -715,17 +741,20 @@ export class FakeStepUp implements StepUpProofConsumer {
   }
 }
 
-/** The generated single-use codes in memory: unique per Market by hash, never deleted. */
+/** The generated codes in memory: unique per Market by hash, never deleted. */
 export class MemoryBatchCodes implements BatchCodeRepository {
-  readonly rows = new Map<
-    string,
-    { promotionId: Id<'Promotion'>; batchId: Id<'PromotionBatch'>; usedAt: Temporal.Instant | null }
-  >();
+  readonly rows = new Map<string, BatchCodeRecord & { readonly batchId: Id<'PromotionBatch'> }>();
+  /** The uses that hold, by order: the code and the account. */
+  readonly held = new Map<string, { readonly codeHash: string; readonly accountId: string }>();
   find(_market: MarketContext, codeHash: string) {
-    const row = this.rows.get(codeHash);
-    const record: BatchCodeRecord | null =
-      row === undefined ? null : { promotionId: row.promotionId, usedAt: row.usedAt };
+    const record: BatchCodeRecord | null = this.rows.get(codeHash) ?? null;
     return Promise.resolve(record);
+  }
+  accountUses(_market: MarketContext, codeHash: string, accountId: Id<'Account'>) {
+    return Promise.resolve(
+      [...this.held.values()].filter((u) => u.codeHash === codeHash && u.accountId === accountId)
+        .length,
+    );
   }
   existing(_market: MarketContext, hashes: readonly string[]) {
     return Promise.resolve(new Set(hashes.filter((hash) => this.rows.has(hash))));
@@ -735,10 +764,12 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     promotionId: Id<'Promotion'>,
     batchId: Id<'PromotionBatch'>,
     hashes: readonly string[],
+    _at?: Temporal.Instant,
+    limits: BatchCodeLimits = { maxUses: 1, maxUsesPerAccount: 1 },
   ) {
     for (const hash of hashes) {
       if (this.rows.has(hash)) throw new Error('unique violation: promotion_batch_codes');
-      this.rows.set(hash, { promotionId, batchId, usedAt: null });
+      this.rows.set(hash, { promotionId, batchId, ...limits, uses: 0 });
     }
     return Promise.resolve();
   }
@@ -746,15 +777,36 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     const mine = [...this.rows.values()].filter((row) => row.promotionId === promotionId);
     const count: BatchCodeCount = {
       total: mine.length,
-      used: mine.filter((row) => row.usedAt !== null).length,
+      used: mine.filter((row) => row.uses > 0).length,
+      uses: mine.reduce((sum, row) => sum + row.uses, 0),
+      maxUses: mine.reduce((sum, row) => sum + row.maxUses, 0),
     };
     return Promise.resolve(count);
   }
-  /** What package T2 does when an order redeems a code. */
-  markUsed(hash: string, at: Temporal.Instant) {
+  /** Every use of the code is taken, by orders of nobody in particular. */
+  markUsed(hash: string) {
     const row = this.rows.get(hash);
     if (row === undefined) throw new Error('no such code');
-    this.rows.set(hash, { ...row, usedAt: at });
+    this.rows.set(hash, { ...row, uses: row.maxUses });
+  }
+  take(hash: string, orderId: string, accountId: string): boolean {
+    const holds = this.held.get(orderId);
+    if (holds !== undefined) return holds.codeHash === hash;
+    const row = this.rows.get(hash);
+    const own = [...this.held.values()].filter(
+      (use) => use.codeHash === hash && use.accountId === accountId,
+    ).length;
+    if (row === undefined || row.uses >= row.maxUses || own >= row.maxUsesPerAccount) return false;
+    this.held.set(orderId, { codeHash: hash, accountId });
+    this.rows.set(hash, { ...row, uses: row.uses + 1 });
+    return true;
+  }
+  giveBack(orderId: string) {
+    const use = this.held.get(orderId);
+    if (use === undefined) return;
+    this.held.delete(orderId);
+    const row = this.rows.get(use.codeHash)!;
+    this.rows.set(use.codeHash, { ...row, uses: row.uses - 1 });
   }
 }
 
@@ -883,7 +935,6 @@ export class MemoryRedemptions implements RedemptionRepository {
       })),
     );
   }
-  readonly claims = new Map<string, string>();
   /** The rows of the discounts, without the orders' head rows. */
   get discounts(): RedemptionRecord[] {
     return this.rows.filter((row) => row.kind !== 'ORDER');
@@ -1031,19 +1082,19 @@ export class MemoryRedemptions implements RedemptionRepository {
         .reduce((sum, row) => sum + row.amount, 0n),
     );
   }
-  claimCode(_market: MarketContext, codeHash: string, orderId: Id<'Order'>, at: Temporal.Instant) {
-    const holder = this.claims.get(codeHash);
-    if (holder !== undefined) return Promise.resolve(holder === orderId);
-    this.claims.set(codeHash, orderId);
-    if (this.codes?.rows.has(codeHash)) this.codes.markUsed(codeHash, at);
-    return Promise.resolve(true);
+  claimCode(
+    _market: MarketContext,
+    codeHash: string,
+    orderId: Id<'Order'>,
+    customerAccountId: Id<'Account'>,
+  ) {
+    return Promise.resolve(this.codes?.take(codeHash, orderId, customerAccountId) ?? true);
   }
-  unclaimCode(_market: MarketContext, codeHash: string, orderId: Id<'Order'>) {
-    if (this.claims.get(codeHash) === orderId) {
-      this.claims.delete(codeHash);
-      const row = this.codes?.rows.get(codeHash);
-      if (row !== undefined) this.codes!.rows.set(codeHash, { ...row, usedAt: null });
-    }
+  confirmCodeUse() {
+    return Promise.resolve();
+  }
+  unclaimCode(_market: MarketContext, _codeHash: string, orderId: Id<'Order'>) {
+    this.codes?.giveBack(orderId);
     return Promise.resolve();
   }
   staleReservations(
@@ -1098,6 +1149,32 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
       known: true,
       value: this.lastOrder.get(accountId)!,
     } as Known<Temporal.Instant | null>);
+  }
+}
+
+/** Which goods the categories, brands and collections of a test stand for; `broken` is unknown. */
+export class FakeGoodsGroups implements GoodsGroups {
+  readonly products = new Map<string, CatalogGroups>();
+  readonly lists = new Map<string, readonly string[]>();
+  broken = false;
+  throws = false;
+  catalogReads = 0;
+  collectionReads = 0;
+  #answer<V>(value: ReadonlyMap<string, V>): Promise<Known<ReadonlyMap<string, V>>> {
+    if (this.throws) return Promise.reject(new Error('catalog unreachable'));
+    return Promise.resolve(this.broken ? { known: false } : { known: true, value });
+  }
+  catalogGroups(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    this.catalogReads += 1;
+    return this.#answer(
+      new Map([...this.products].filter(([id]) => (productIds as readonly string[]).includes(id))),
+    );
+  }
+  collections(_context: CallContext, collectionIds: readonly Id<'StorefrontShowcase'>[]) {
+    this.collectionReads += 1;
+    return this.#answer(
+      new Map([...this.lists].filter(([id]) => (collectionIds as readonly string[]).includes(id))),
+    );
   }
 }
 
@@ -1689,6 +1766,7 @@ export function phase3Fakes() {
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),
     groupMembership: new FakeGroupMembership(),

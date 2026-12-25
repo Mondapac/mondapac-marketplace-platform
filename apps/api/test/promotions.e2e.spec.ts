@@ -286,6 +286,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     maxTotalUses: null,
     maxUsesPerCustomer: null,
     productIds: [],
+    categoryIds: [],
+    brandIds: [],
+    collectionIds: [],
     sellerIds: [],
     zones: [],
     tiers: [],
@@ -734,6 +737,19 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       ).status,
     ).toBe(201);
     expect(calls.map((c) => c.input)).toEqual([tiered, flash, { ...flash, ...others }]);
+    const groups = {
+      categoryIds: [id<'Category'>(0x2001)],
+      brandIds: [id<'Brand'>(0x2002)],
+      collectionIds: [id<'StorefrontShowcase'>(0x2003)],
+    };
+    next = ok({ ...PROMOTION_VIEW, ...groups });
+    const aimed = await call('admin', 'post', '/promotions/admin/promotions', admin1, {
+      ...tiered,
+      ...groups,
+    });
+    expect(aimed.status).toBe(201);
+    expect(aimed.body).toMatchObject(groups);
+    expect(calls.at(-1)?.input).toEqual({ ...tiered, ...groups });
     const stray = await call('admin', 'post', '/promotions/admin/promotions', admin1, {
       ...tiered,
       tierBonus: 1,
@@ -795,9 +811,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(calls).toEqual([
         { name: 'generate-codes', input: { promotionId: PROMOTION, count: 2 } },
       ]);
+      await call('admin', 'post', URL, admin(), { count: 2, maxUses: 5, maxUsesPerAccount: 2 });
+      expect(calls[1]).toEqual({
+        name: 'generate-codes',
+        input: { promotionId: PROMOTION, count: 2, maxUses: 5, maxUsesPerAccount: 2 },
+      });
     });
 
-    it('needs an admin session with CSRF, a JSON body of count only, and passes the use case’s refusals on', async () => {
+    it('needs an admin session with CSRF, a JSON body of the count and the limits only, and passes the use case’s refusals on', async () => {
       await boot();
       const session = admin();
       expect(
@@ -841,16 +862,19 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
 
     it('reads the counts of a promotion’s codes, never a code', async () => {
       await boot();
-      next = ok({ promotionId: PROMOTION, total: 10, used: 2, maxPerPromotion: 1000 });
-      const response = await call('admin', 'get', URL, admin());
-      expect(response.status).toBe(200);
-      expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.body).toEqual({
+      const summary = {
         promotionId: PROMOTION,
         total: 10,
         used: 2,
+        uses: 7,
+        maxUses: 50,
         maxPerPromotion: 1000,
-      });
+      };
+      next = ok(summary);
+      const response = await call('admin', 'get', URL, admin());
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual(summary);
       expect(calls).toEqual([{ name: 'code-summary', input: { promotionId: PROMOTION } }]);
     });
   });
@@ -1087,7 +1111,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     // With a draft: the body goes to the use case whole, the answer names the draft.
     const draft = { promotionId: PROMOTION, limitedByCommission: true, commissionRateBps: 1500 };
     next = ok({ ...(next as { value: object }).value, draft });
-    const tried = { ...body, promotion: { type: 'CART_DISCOUNT' }, promotionId: PROMOTION };
+    const tried = {
+      ...body,
+      promotion: { type: 'CART_DISCOUNT' },
+      promotionId: PROMOTION,
+      insideProductIds: [PROMOTION],
+    };
     const second = await call('admin', 'post', '/promotions/admin/preview-quote', admin(), tried);
     expect(second.body).toMatchObject({ draft });
     expect(calls.at(-1)).toEqual({ name: 'preview', input: tried });
@@ -1366,8 +1395,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       session,
       {
         optIn: true,
+        expectedUpdatedAt: START.toString(),
       },
     );
+    expect(calls.at(-1)?.input).toEqual({
+      promotionId: PROMOTION,
+      optIn: true,
+      expectedUpdatedAt: START.toString(),
+    });
     expect(opted.body).toEqual({ promotionId: PROMOTION, optedIn: true });
     expect(calls.map((c) => c.name)).toEqual([
       'list-own',
@@ -1526,10 +1561,15 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       sellerPaysBps: 500,
       platformPaysBps: 500,
       minSpendMinor: null,
+      capMinor: 2500n,
+      maxPerOrderMinor: null,
+      combinable: true,
       currency: 'AUD',
+      updatedAt: START,
       optedIn: false,
       optedInAt: null,
-      eligible: { scope: 'LISTED', count: 2 },
+      leftAt: START,
+      eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION], groupIds: [] },
     };
     const PREVIEW = {
       currency: 'AUD',
@@ -1545,6 +1585,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       commission: 864n,
       sellerGets: 7772n,
       sellerReceives: 8636n,
+      sellerReceivesWithout: 9091n,
       wasPrice: null,
     };
 
@@ -1561,7 +1602,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(body.available[0]).toMatchObject({
         id: PROMOTION,
         sellerPaysBps: 500,
-        eligible: { scope: 'LISTED', count: 2 },
+        capMinor: '2500',
+        maxPerOrderMinor: null,
+        combinable: true,
+        updatedAt: START.toString(),
+        leftAt: START.toString(),
+        eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION], groupIds: [] },
       });
       expect(body.available[0]).not.toHaveProperty('budgetMinor');
       expect(calls.map((c) => c.name)).toEqual(['list-campaigns']);
@@ -1599,6 +1645,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         commissionMinor: '864',
         sellerGetsMinor: '7772',
         sellerReceivesMinor: '8636',
+        sellerReceivesWithoutMinor: '9091',
         taxRateBps: 1000,
         taxRateEstimated: true,
         wasPrice: null,

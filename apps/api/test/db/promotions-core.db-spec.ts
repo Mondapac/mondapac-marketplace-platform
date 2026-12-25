@@ -15,9 +15,13 @@ import { EditPromotion } from '../../src/modules/promotions/application/use-case
 import { CountPromotionReviews } from '../../src/modules/promotions/application/use-cases/count-promotion-reviews.use-case';
 import { ListPromotionsFull } from '../../src/modules/promotions/application/use-cases/list-promotions-full.use-case';
 import { ListPromotionReviews } from '../../src/modules/promotions/application/use-cases/list-promotion-reviews.use-case';
+import { ListSalePrices } from '../../src/modules/promotions/application/use-cases/list-sale-prices.use-case';
 import { PauseOwnPromotion } from '../../src/modules/promotions/application/use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from '../../src/modules/promotions/application/use-cases/pause-promotion.use-case';
+import { ViewAutomaticDiscount } from '../../src/modules/promotions/application/use-cases/view-automatic-discount.use-case';
+import { saleUnitKeyOf } from '../../src/modules/promotions/contracts/promotions.facade';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
+import { ListSellerCampaigns } from '../../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
 import { SetSellerShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-seller-shipping-threshold.use-case';
@@ -61,7 +65,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { promotionsCoreOwnerTestDatabaseUrl, promotionsCoreTestDatabaseUrl } from './test-database';
 
 // Promotions as the application role in both Market fixtures: the tables' own guards (the unique
 // keys, the CHECKs, never-deleted rows, column-level grants, no key to another schema) and the use
@@ -89,6 +93,7 @@ const TABLES = [
   'promotion_tiers',
   'promotion_bundle_items',
   'promotion_batch_codes',
+  'promotion_code_uses',
 ] as const;
 
 /**
@@ -152,9 +157,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
   let stepUp: FakeStepUp;
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    db = createPersistence({ databaseUrl: promotionsCoreTestDatabaseUrl() });
+    sql = new Client({ connectionString: promotionsCoreTestDatabaseUrl() });
+    owner = new Client({ connectionString: promotionsCoreOwnerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
     activity = new FakeSellerActivity();
@@ -265,6 +270,24 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
           WHERE c.contype = 'f' AND n.nspname = 'promotions' AND tn.nspname <> 'promotions'`,
       );
       expect(foreign).toEqual([]);
+    });
+
+    it('stores every kind of target the domain knows, and no other', async () => {
+      const promotion = promotionSql();
+      expect(await attempt(promotion)).toBe('allowed');
+      const target = (kind: string) =>
+        state(
+          sql.query(
+            `INSERT INTO promotions.promotion_targets
+               (market_id, tenant_id, promotion_id, kind, value)
+             VALUES ($1, 'default', $2, $3, $4)`,
+            [mk, promotion[1][0], kind, ids.next<'Product'>()],
+          ),
+        );
+      for (const kind of ['PRODUCT', 'CATEGORY', 'BRAND', 'COLLECTION', 'SELLER', 'ZONE']) {
+        expect(await target(kind)).toBe('allowed');
+      }
+      expect(await target('PAGE')).toBe(CHECK);
     });
 
     it('accepts the shapes the domain makes and refuses the ones it must not', async () => {
@@ -666,6 +689,77 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       );
     });
 
+    it('prices one unit on the stored sales as a cart of it, and stops when a sale stops (PR 2.5)', async () => {
+      expect((await make(SetPromotionsStatus).execute(admin, { status: 'active' })).ok).toBe(true);
+      const [onSale, plain] = [ids.next<'Product'>(), ids.next<'Product'>()];
+      const created = await make(CreateOwnPromotion).execute(seller, {
+        type: 'SELLER_SALE',
+        name: 'Unit price sale',
+        funding: 'SELLER',
+        productIds: [onSale],
+        startsAt: clock.now().subtract({ hours: 24 }).toString(),
+        reward: { kind: 'PERCENT', bps: 2000 },
+      });
+      expect(created).toMatchObject({ ok: true });
+      if (!created.ok) return;
+      const unit = (productId: Id<'Product'>) => ({
+        offerId: ids.next<'Offer'>(),
+        variantId: ids.next<'Variant'>(),
+        sellerId,
+        productId,
+        price: money(10000n, currency),
+      });
+      const units = [unit(onSale), unit(plain)];
+      const anonymous = testCallContext(market, 'anonymous', 'promo-db-anon-001');
+      const prices = () => make(ListSalePrices).execute(anonymous, { units });
+
+      const now = await prices();
+      expect(now.ok && [...now.value]).toEqual([
+        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null }],
+      ]);
+      const lines = units.map(({ offerId, productId, price }) => ({
+        id: offerId,
+        sellerId,
+        productId,
+        unitPrice: price,
+        quantity: 2,
+      }));
+      const cart = await make(ViewAutomaticDiscount).execute(anonymous, { lines });
+      expect(cart).toEqual({ ok: true, value: money(4000n, currency) });
+
+      const paused = await make(PauseOwnPromotion).execute(seller, {
+        promotionId: created.value.id,
+      });
+      expect(paused.ok).toBe(true);
+      const after = await prices();
+      expect(after.ok && after.value.size).toBe(0);
+
+      // The was-price rule still finds the paused sale: it ran until now. Another seller has none.
+      const repository = new PrismaPromotionRepository(db.service);
+      const runs = async (whose: Id<'Seller'>, days: number, limit = 100) => {
+        const [from, to] = [clock.now().subtract({ hours: 1 }), clock.now().add({ hours: 1 })];
+        const shift = { hours: days * 24 };
+        const read = await db.unitOfWork.run(
+          market,
+          async () =>
+            ok(
+              await repository.listSaleRuns(
+                market,
+                { sellerId: whose, from: from.add(shift), to: to.add(shift) },
+                limit,
+              ),
+            ),
+          { readOnly: true },
+        );
+        if (!read.ok) throw new Error('read failed');
+        return read.value.filter((sale) => sale.productIds.includes(onSale));
+      };
+      expect(await runs(sellerId, 0)).toMatchObject([{ status: 'PAUSED', productIds: [onSale] }]);
+      expect(await runs(ids.next<'Seller'>(), 0)).toEqual([]);
+      // Before it was made there is nothing to find.
+      expect(await runs(sellerId, -30)).toEqual([]);
+    });
+
     it('finds a promotion by its code whatever its status, in its own Market only', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
       const text = `FIND-${run}`;
@@ -768,6 +862,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       const opted = await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       expect(opted.ok && opted.value.optedIn).toBe(true);
       const live = await rows(
@@ -785,6 +880,18 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         [campaign.value.id, sellerId],
       );
       expect(withdrawn[0]?.withdrawn_at).not.toBeNull();
+      const listed = await make(ListSellerCampaigns).execute(seller, {});
+      if (!listed.ok) throw new Error('list failed');
+      const own = listed.value.find((view) => view.id === campaign.value.id);
+      expect(own?.optedIn).toBe(false);
+      expect(own?.leftAt?.epochMilliseconds).toBe((withdrawn[0]?.withdrawn_at as Date).getTime());
+      // Joining names the terms the seller read; the stored version is the one that was read.
+      const joined = await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: campaign.value.id,
+        optIn: true,
+        expectedUpdatedAt: own?.updatedAt.toString(),
+      });
+      expect(joined.ok).toBe(true);
     });
 
     it('stores a zone threshold and removes it again', async () => {
@@ -1033,7 +1140,11 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         });
       const created = await make(CreatePromotion).execute(admin, campaign());
       if (!created.ok) throw new Error('create failed');
-      await make(SetCoFundingOptIn).execute(seller, { promotionId: created.value.id, optIn: true });
+      await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: created.value.id,
+        optIn: true,
+        expectedUpdatedAt: created.value.updatedAt.toString(),
+      });
       const live = () =>
         rows(
           `SELECT 1 FROM promotions.co_funding_opt_ins WHERE promotion_id = $1 AND withdrawn_at IS NULL`,
@@ -1415,6 +1526,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       const members = await make(ViewCampaignMembers).execute(admin, {
         promotionId: campaign.value.id,

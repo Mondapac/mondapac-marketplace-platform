@@ -1,5 +1,5 @@
 /**
- * The randomness and the hash of single-use codes, behind a port so that the domain and the use
+ * The randomness and the hash of generated codes, behind a port so that the domain and the use
  * cases stay deterministic under test. The production adapter uses the platform's cryptographic
  * random source and a keyed HMAC-SHA256; a code is unguessable (the Market's config demands a minimum of
  * entropy for its length and alphabet).

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
@@ -10,7 +10,12 @@ import {
   type BackfillProgress,
   type BackfillProgressStore,
 } from './ports/backfill-progress-store';
-import { LEDGER_PAGE, type LedgerSourceEntry, type LedgerSources } from './ports/ledger-sources';
+import {
+  LEDGER_PAGE,
+  LEDGER_SOURCE_BATCH,
+  type LedgerSourceEntry,
+  type LedgerSources,
+} from './ports/ledger-sources';
 import type { SourceUnavailable } from './ports/report-sources';
 import { isFactRefusal } from './report-facts-sync';
 
@@ -138,6 +143,7 @@ async function writeLedgerPage(
   deps: LedgerFactsDependencies,
   context: CallContext,
   entries: readonly LedgerSourceEntry[],
+  job: string,
 ): Promise<{ readonly written: number; readonly refused: number; readonly transient: number }> {
   if (entries.length === 0) return { written: 0, refused: 0, transient: 0 };
   const whole = await attempt(deps, context, entries);
@@ -155,7 +161,7 @@ async function writeLedgerPage(
     else transient += 1;
     logger.error({
       msg: 'reporting.fact-write-failed',
-      job: LEDGER_BACKFILL_JOB,
+      job,
       kind: LEDGER_BACKFILL_KIND,
       refused: one.refused,
       marketId: context.market.marketId,
@@ -165,6 +171,31 @@ async function writeLedgerPage(
     });
   }
   return { written, refused, transient };
+}
+
+/**
+ * Reads the ledger rows of the seller orders again and records those reporting misses (an event that
+ * was lost), for the nightly check of net revenue. Answers how many rows could not be written; each
+ * is logged by id under `job`.
+ */
+export async function recordLedgerOf(
+  deps: LedgerFactsDependencies,
+  context: CallContext,
+  sellerOrderIds: readonly Id<'SellerOrder'>[],
+  job: string,
+): Promise<Result<{ readonly failedFacts: number }, SourceUnavailable>> {
+  let failedFacts = 0;
+  for (let start = 0; start < sellerOrderIds.length; start += LEDGER_SOURCE_BATCH) {
+    const ids = sellerOrderIds.slice(start, start + LEDGER_SOURCE_BATCH);
+    const read = await deps.sources.entriesOf(context, ids);
+    if (!read.ok) return read;
+    for (let from = 0; from < read.value.length; from += LEDGER_PAGE) {
+      const rows = read.value.slice(from, from + LEDGER_PAGE);
+      const page = await writeLedgerPage(deps, context, rows, job);
+      failedFacts += page.refused + page.transient;
+    }
+  }
+  return ok({ failedFacts });
 }
 
 /**
@@ -218,7 +249,7 @@ export async function backfillLedger(
     if (next !== null && from.after !== null && next <= from.after) {
       return err({ code: 'reporting.source-unavailable', cause: 'commission-payouts cursor' });
     }
-    const page = await writeLedgerPage(deps, context, read.value.items);
+    const page = await writeLedgerPage(deps, context, read.value.items, LEDGER_BACKFILL_JOB);
     entries += page.written;
     failedFacts += page.refused + page.transient;
     if (page.transient > 0) {

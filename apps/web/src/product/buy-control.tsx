@@ -31,6 +31,8 @@ export function BuyControl({
       : unitKey({ offerId: offer.id, variantId: offer.variantId });
   const quantity = cart[id]?.quantity ?? 0;
   const limit = lineLimit(offer.lowStock);
+  // The cart keeps the unit at its own price and takes a sale off as a discount.
+  const cartPrice = offer.cartPrice ?? offer.price;
   // After an add the seller is named ("Added from X"), so a buyer sees whose offer went in.
   const [added, setAdded] = useState(0);
   useEffect(() => {
@@ -75,7 +77,7 @@ export function BuyControl({
           {...(variant === 'small'
             ? { 'aria-label': t('add-offer', { seller: offer.seller.name }) }
             : {})}
-          onClick={() => add(id, offer.price, limit)}
+          onClick={() => add(id, cartPrice, limit)}
         >
           {variant === 'small' ? null : <Icon name="bag" />}
           {t('add-to-cart')}
@@ -104,7 +106,7 @@ export function BuyControl({
             aria-label={t('increase')}
             aria-disabled={off}
             disabled={full}
-            onClick={() => add(id, offer.price, limit)}
+            onClick={() => add(id, cartPrice, limit)}
           >
             <Icon name="plus" />
           </button>

@@ -13,6 +13,7 @@ export type {
   LineResult,
   ShippingResult,
 } from '../domain/calculation/types';
+export { CreditChanged } from '../domain/events';
 export { PROMOTIONS_STATUSES, type PromotionsStatus } from '../domain/market-status';
 export { summaryOf as discountSummaryOf } from '../domain/redemption';
 export {
@@ -39,7 +40,10 @@ export {
 export {
   BUYER_DISCOUNT_KINDS,
   CODE_REFUSAL_REASONS,
+  MAX_SALE_UNITS,
   PROMOTIONS_FACADE,
+  saleUnitKeyOf,
+  type AutomaticDiscountLine,
   type BuyerDiscount,
   type BuyerDiscountKind,
   type CartQuote,
@@ -53,10 +57,13 @@ export {
   type OfferHold,
   type SiteOfferPage,
   type SiteOfferStanding,
+  type SalePrice,
+  type SaleUnit,
   type StoreOffer,
   type PromotionsFacadeFailure,
   type DiscountSummary,
   type RedeemFacadeFailure,
+  type WasPriceUnit,
   type RedeemRequest,
   type RedeemResult,
   type RedemptionSettlement,

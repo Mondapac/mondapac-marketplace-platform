@@ -468,7 +468,7 @@ describe('ExclusivePerks', () => {
       discount: [ok({ items: [promo({ status: 'PAUSED', pausedBy: 'ADMIN' })] })],
     });
     mount();
-    await screen.findByText(/MondaPac paused this discount/);
+    await screen.findByText(/Mondapac paused this discount/);
     expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
   });
 

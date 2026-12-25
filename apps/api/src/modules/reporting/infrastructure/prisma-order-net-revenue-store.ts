@@ -9,6 +9,7 @@ import type {
   PlatformCreditStore,
   ReadOf,
   StoredOrder,
+  UnsettledOrder,
 } from '../application/ports/order-net-revenue-store';
 import type { DeliveryCostStatus } from '../domain/delivery-cost';
 import type { MarketDay } from '../domain/facts';
@@ -33,6 +34,8 @@ const SELECT = {
   currency: true,
   paidAt: true,
   paidDay: true,
+  status: true,
+  netAmount: true,
   gmvAmount: true,
   sellerOrderIds: true,
   courierSellerOrders: true,
@@ -114,6 +117,7 @@ export class PrismaOrderNetRevenueStore implements OrderNetRevenueStore {
       return {
         // The stored day stays, also when the Market's zone is configured differently later.
         order: { ...order, paidDay: dateToDay(row.paidDay) },
+        figure: { status: row.status as OrderNetRevenue['status'], net: row.netAmount },
         reads: {
           goods:
             row.goodsReadAt === null ||
@@ -211,6 +215,50 @@ export class PrismaOrderNetRevenueStore implements OrderNetRevenueStore {
       });
     }
     return [...orders.values()];
+  }
+
+  async unsettled(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly UnsettledOrder[]> {
+    const rows = await this.prisma.tx(market).reportingOrderNetRevenue.findMany({
+      where: {
+        marketId: market.marketId,
+        // The partial index `order_net_revenue_market_id_order_id_unsettled_idx`.
+        status: { in: ['waiting', 'disputed', 'unknown'] },
+        ...(after === null ? {} : { orderId: { gt: after } }),
+      },
+      select: { orderId: true, sellerOrderIds: true, goodsState: true, commissionState: true },
+      orderBy: { orderId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.orderId as Id<'Order'>,
+      ledgerBehind:
+        row.goodsState === 'known' && row.commissionState === 'waiting'
+          ? (row.sellerOrderIds as Id<'SellerOrder'>[])
+          : [],
+    }));
+  }
+
+  async paidOn(
+    market: MarketContext,
+    day: MarketDay,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly Id<'Order'>[]> {
+    const rows = await this.prisma.tx(market).reportingOrderNetRevenue.findMany({
+      where: {
+        marketId: market.marketId,
+        paidDay: dayToDate(day),
+        ...(after === null ? {} : { orderId: { gt: after } }),
+      },
+      select: { orderId: true },
+      orderBy: { orderId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => row.orderId as Id<'Order'>);
   }
 
   async save(

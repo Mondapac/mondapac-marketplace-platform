@@ -284,6 +284,44 @@ export function accountOrderOf(
   };
 }
 
+/** Whether the buyer still has a part to collect in person: then the shop's address is shown. */
+export const toCollect = (part: Pick<OrderPart, 'deliveryMethod' | 'status'>): boolean =>
+  part.deliveryMethod === 'pickup' &&
+  (part.status === 'paid' ||
+    part.status === 'awaiting-acceptance' ||
+    part.status === 'preparing' ||
+    part.status === 'confirmed');
+
+const ADDRESS_LINES = 10;
+
+/** One address as display lines, or null when it is not one the page can show. */
+function addressLinesOf(value: unknown): readonly string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > ADDRESS_LINES) return null;
+  const lines = value.map((line) => text(line, 400));
+  return lines.some((line) => line === null) ? null : (lines as string[]);
+}
+
+/**
+ * The order with where each part still to collect is collected (`GET
+ * /orders/:orderId/pickup-addresses`). `body` null means that read failed: those parts say the
+ * address cannot be shown now. A part the API answers no entry for (refunded meanwhile) shows none.
+ */
+export function withPickupAddresses(order: AccountOrder, body: unknown): AccountOrder {
+  const answered = isRecord(body) && Array.isArray(body.pickupAddresses);
+  const found = new Map<string, readonly string[] | null>();
+  for (const entry of answered ? (body.pickupAddresses as unknown[]) : []) {
+    if (isRecord(entry) && typeof entry.sellerId === 'string') {
+      found.set(entry.sellerId.toLowerCase(), addressLinesOf(entry.lines));
+    }
+  }
+  const [first, ...rest] = order.parts.map((part): OrderPart => {
+    if (!toCollect(part)) return part;
+    const address = answered ? found.get(part.sellerId.toLowerCase()) : null;
+    return address === undefined ? part : { ...part, pickupAddress: address };
+  });
+  return first === undefined ? order : { ...order, parts: [first, ...rest] };
+}
+
 /** The tab counts of `GET /orders/counts`; null when the body is not four whole numbers. */
 export function orderTabCountsOf(body: unknown): OrderTabCounts | null {
   if (!isRecord(body)) return null;
