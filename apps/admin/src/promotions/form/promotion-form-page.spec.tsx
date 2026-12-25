@@ -251,16 +251,14 @@ describe('the form', () => {
     expect(screen.queryByRole('combobox', { name: /^Customer group/ })).toBeNull();
     fireEvent.click(onlyGroup);
     expect(
-      screen.getByText(/the code SPRING15, only for the customers of one customer group\./),
+      screen.getByText(/the code SPRING15, only for customers in one customer group\./),
     ).toBeTruthy();
     press('Create promotion');
     expect(await screen.findByText('Choose a customer group.')).toBeTruthy();
     expect(sent()).toHaveLength(0);
     fireEvent.click(screen.getByRole('combobox', { name: /^Customer group/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Staff/ }));
-    expect(
-      await screen.findByText(/only for the customers of the customer group “Staff”\./),
-    ).toBeTruthy();
+    expect(await screen.findByText(/only for customers in the group “Staff”\./)).toBeTruthy();
     // The test cart asks whether its customer is in the group.
     expect(screen.getByRole('switch', { name: 'The customer belongs to the group' })).toBeTruthy();
     press('Create promotion');

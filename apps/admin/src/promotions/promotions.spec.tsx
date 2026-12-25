@@ -412,7 +412,7 @@ describe('the page of one promotion', () => {
     ).toBeTruthy();
     expect(
       await screen.findByText(
-        '15% off the chosen products in the cart with the code SPRING15, only for the customers of the customer group “Staff”.',
+        '15% off the chosen products in the cart with the code SPRING15, only for customers in the group “Staff”.',
       ),
     ).toBeTruthy();
   });

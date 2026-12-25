@@ -35313,13 +35313,13 @@
       "multi-buy": "{count} for {price}.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
-      "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for the customers of {named, select, yes {the customer group “{group}”} other {one customer group}}.",
+      "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
-      "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for the customers of {named, select, yes {the customer group “{group}”} other {one customer group}}.",
+      "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
-        "MANUAL_GROUP": "{discount} for the customers of {named, select, yes {the customer group “{group}”} other {a customer group}}.",
+        "MANUAL_GROUP": "{discount} for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
         "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
         "SELLER_NEW": "{discount} the customer’s first order from this store.",
         "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
@@ -36150,7 +36150,7 @@
       },
       "order": {
         "label": "Order",
-        "help": "Paid orders of this customer, newest first. For one older than the last 100, type its whole number.",
+        "help": "Paid orders of this customer, newest first. To find an order older than the latest 100, type its full number.",
         "choose": "Search by order number",
         "empty": "This customer has no paid order.",
         "failed": "The orders could not be loaded."
@@ -36869,6 +36869,7 @@
       "plan": "Plan a campaign",
       "confirm": "Confirm dates…",
       "change": "Change dates…",
+      "no-occasions": "No occasions left this year",
       "waiting": "Waiting for dates",
       "unconfirmed": "Dates not confirmed",
       "prepare": "Start preparing on {day}",

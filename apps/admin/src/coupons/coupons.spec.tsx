@@ -453,6 +453,8 @@ describe('giving a coupon', () => {
     expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
     expect(await search('mp-7k3d-9')).not.toContain('q=');
     expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('MP7K3D9Q')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
     expect(await search('ZZZZ')).not.toContain('q=');
     await waitFor(() => expect(screen.queryByRole('option', { name: /MP-/ })).toBeNull());
     expect(await search('7k3d 9qxa')).toContain('q=7k3d+9qxa');

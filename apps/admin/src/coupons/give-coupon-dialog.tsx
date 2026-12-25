@@ -499,18 +499,19 @@ const orderKey = (text: string): string =>
   text
     .toUpperCase()
     .replace(/[^0-9A-Z]/gu, '')
-    .replace(/^MP(?=.{8})/u, '')
     .replace(/O/gu, '0')
     .replace(/[IL]/gu, '1');
 /** The API finds an order only by its whole number, with or without the seller's part, or its id. */
 const isWholeOrderNumber = (text: string): boolean =>
-  /^\s*(?:MP)?[\s-]*[0-9A-Z]{4}[\s-]*[0-9A-Z]{4}(?:[\s-]+[1-9]\d{0,2})?\s*$/iu.test(text) ||
+  // "MP" and six characters are the start of a number typed without dashes.
+  (!/^\s*MP[\s-]*[0-9A-Z]{6}\s*$/iu.test(text) &&
+    /^\s*(?:MP)?[\s-]*[0-9A-Z]{4}[\s-]*[0-9A-Z]{4}(?:[\s-]+[1-9]\d{0,2})?\s*$/iu.test(text)) ||
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(text.trim());
 /** The orders a part of a number names; every order the API answered for a whole one or none. */
 function ordersOf(orders: readonly AdminOrderRow[], text: string): readonly AdminOrderRow[] {
   if (isWholeOrderNumber(text)) return orders;
-  const typed = orderKey(text.replace(/^\s*MP?(?:[\s-]+|$)/iu, ''));
-  return typed === '' ? orders : orders.filter((row) => orderKey(row.reference).includes(typed));
+  const typed = orderKey(text);
+  return orders.filter((row) => orderKey(row.reference).includes(typed));
 }
 
 function CustomerField({
