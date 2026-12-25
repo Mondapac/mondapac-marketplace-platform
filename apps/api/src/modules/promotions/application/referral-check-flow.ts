@@ -1,0 +1,387 @@
+import { Logger } from '@nestjs/common';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { EventDelivery } from '../../../platform/events/event-delivery';
+import {
+  auditCode,
+  ReferralRefused,
+  ReferralReleased,
+  ReferralReleaseRequested,
+  ReferralReleaseStopped,
+} from '../domain/audit';
+import {
+  checkReferral,
+  isReferralBlock,
+  REFERRAL_REFUSAL_REASONS,
+  type CreditRecord,
+  type ReferralFinding,
+  type ReferralRecord,
+} from '../domain/credit';
+import { ReferralCheckRequested } from '../domain/events';
+import { adminAccountId } from './caller';
+import { idOf, invalid, ownAccountRefusal } from './coupon-flow';
+import {
+  broughtByReferrer,
+  grantPending,
+  handled,
+  settleAndHandle,
+  switchState,
+  tryAgain,
+  type CreditFlowFailure,
+  type CreditFlowOutput,
+} from './credit-flow';
+import type { PromotionsFailure } from './failures';
+import { activeSettings, isStillActive } from './market-switch';
+import type { DeliveredSellerOrderFacts } from './ports/order-facts';
+import type { PayoutAnchor } from './ports/payout-anchors';
+import type { PromotionsSettings } from './ports/promotions-policy';
+import type { PromotionsDependencies } from './promotions-dependencies';
+import {
+  capReached,
+  lockProgram,
+  minFirstOrderOf,
+  payFor,
+  reserveRewards,
+  shortageOf,
+} from './referral-reward';
+import { auditMoney, locked } from './shared';
+
+// The review of held referrals (marketing plan PR 3.3, R16). An admin decides, but the facts a
+// decision needs (what the order kept, its payout, the comparisons) are answered to the system only.
+// So a release has two steps: the admin's request, kept on the referral with an event, and the
+// worker's check, which looks at everything again and then pays, or gives the referral back to the
+// people with what it found. "Compare again" is the same event without the request.
+//
+// A person can overrule a doubt they have seen (a shared address), never a block (one card for both,
+// goods given back, a cap, the budget). A doubt that is new since stops the release: nobody has
+// weighed it.
+
+const logger = new Logger('PromotionsReferralReview');
+
+/** A request the worker has not answered for this long may be made again (its event was lost). */
+export const RELEASE_RETRY_MINUTES = 60;
+
+/** Referrals somebody else decides about: never one the admin takes part in. */
+async function readHeld(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly referralId?: unknown },
+): Promise<Result<ReferralRecord, PromotionsFailure>> {
+  const id = idOf<'Referral'>(input?.referralId);
+  if (id === null) return err(invalid('referralId', 'value'));
+  const read = await deps.unitOfWork.run<ReferralRecord | null, PromotionsFailure>(
+    context.market,
+    async () => ok(await deps.referrals.find(context.market, id)),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  if (read.value === null) return err({ code: 'promotions.not-found' });
+  if (read.value.status !== 'HELD') return err({ code: 'promotions.referral-decided' });
+  for (const person of [read.value.referrerAccountId, read.value.refereeAccountId]) {
+    const own = await ownAccountRefusal(deps, context, person);
+    if (own !== null) return err(own);
+  }
+  return ok(read.value);
+}
+
+const heldAudit = (referral: ReferralRecord) => ({
+  heldFor: (referral.holdReasons ?? []).map(auditCode),
+  orderId: referral.qualifyingOrderId!,
+});
+
+async function publishCheck(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  referralId: Id<'Referral'>,
+): Promise<void> {
+  const requestId = deps.ids.next<'PromotionReferralCheck'>();
+  await deps.outbox.append(context, [
+    ReferralCheckRequested.record({
+      aggregateId: requestId,
+      aggregateVersion: 1,
+      occurredAt: deps.clock.now(),
+      payload: { requestId, referralId },
+    }),
+  ]);
+}
+
+export interface ReferralCheckAsked {
+  readonly referralId: Id<'Referral'>;
+}
+
+/** The worker compares a held referral again, without releasing it. */
+export async function compareReferralAgain(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly referralId?: unknown },
+): Promise<Result<ReferralCheckAsked, PromotionsFailure>> {
+  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const held = await readHeld(deps, context, input);
+  if (!held.ok) return held;
+  return deps.unitOfWork.run<ReferralCheckAsked, PromotionsFailure>(context.market, async () => {
+    await publishCheck(deps, context, held.value.id);
+    return ok({ referralId: held.value.id });
+  });
+}
+
+/** An admin wants a held referral released: the worker checks it once more and pays. */
+export async function requestReferralRelease(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly referralId?: unknown },
+): Promise<Result<ReferralCheckAsked, PromotionsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const held = await readHeld(deps, context, input);
+  if (!held.ok) return held;
+  const { market } = context;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<ReferralCheckAsked, PromotionsFailure>(market, async () => {
+    if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
+    const referral = await deps.referrals.find(market, held.value.id);
+    if (referral === null || referral.status !== 'HELD') {
+      return err({ code: 'promotions.referral-decided' });
+    }
+    // Asked already: the worker is on it.
+    const since = referral.releaseRequest?.at ?? null;
+    const lost = now.subtract({ minutes: RELEASE_RETRY_MINUTES });
+    if (since !== null && since.epochMilliseconds > lost.epochMilliseconds) {
+      return ok({ referralId: referral.id });
+    }
+    if (!(await deps.referrals.requestRelease(market, referral.id, adminId, now))) {
+      return err({ code: 'promotions.referral-decided' });
+    }
+    await publishCheck(deps, context, referral.id);
+    await deps.audit.record(
+      context,
+      ReferralReleaseRequested.entry(referral.id, { after: heldAudit(referral) }),
+    );
+    return ok({ referralId: referral.id });
+  });
+}
+
+/**
+ * An admin refuses a held referral: nobody is rewarded for it, for good. Works while promotions are
+ * off, because it spends nothing.
+ */
+export async function refuseReferral(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly referralId?: unknown; readonly reason?: unknown },
+): Promise<Result<ReferralCheckAsked, PromotionsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const reason = REFERRAL_REFUSAL_REASONS.find((one) => one === input?.reason);
+  if (reason === undefined) return err(invalid('reason', 'value'));
+  const held = await readHeld(deps, context, input);
+  if (!held.ok) return held;
+  const { market } = context;
+  return deps.unitOfWork.run<ReferralCheckAsked, PromotionsFailure>(market, async () => {
+    const refused = await deps.referrals.decideHeld(
+      market,
+      held.value.id,
+      { status: 'REJECTED', reason },
+      adminId,
+      deps.clock.now(),
+    );
+    if (!refused) return err({ code: 'promotions.referral-decided' });
+    await deps.audit.record(
+      context,
+      ReferralRefused.entry(held.value.id, {
+        after: { ...heldAudit(held.value), reason: auditCode(reason) },
+      }),
+    );
+    return ok({ referralId: held.value.id });
+  });
+}
+
+// --- the worker's check -------------------------------------------------------------------------
+
+export interface ReferralCheckInput {
+  readonly delivery: EventDelivery;
+  readonly referralId: unknown;
+}
+
+/** What was read outside the unit. */
+interface Facts {
+  readonly order: DeliveredSellerOrderFacts;
+  readonly anchor: PayoutAnchor;
+  readonly broughtBy: 'yes' | 'no';
+  readonly check: ReturnType<typeof checkReferral>;
+}
+
+/** Decides in one unit: pays when a release is wanted and nothing stands against it. */
+async function lookInUnit(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings | null,
+  id: Id<'Referral'>,
+  { order, anchor, broughtBy, check }: Facts,
+  causedBy: Id<'event'>,
+): Promise<Result<readonly CreditRecord[] | null, CreditFlowFailure>> {
+  const { market } = context;
+  const now = deps.clock.now();
+  const seen = await deps.referrals.find(market, id);
+  if (seen === null) return ok(null);
+  const program = await lockProgram(deps, context, seen);
+  if (program === 'busy') return tryAgain();
+  // Read again under the lock: a person may have decided meanwhile.
+  const referral = await deps.referrals.find(market, id);
+  if (referral === null || referral.status !== 'HELD') return ok(null);
+
+  const findings: ReferralFinding[] = check === 'same-card' ? ['SAME_CARD'] : [...check];
+  if (broughtBy === 'no') findings.push('OTHER_SOURCE');
+  if (anchor.onHold) findings.push('ORDER_ON_HOLD');
+  if (anchor.disputeLost) findings.push('ORDER_DISPUTED');
+  const kept = order.goodsPaid.amount;
+  if (kept < 1n || (program !== null && kept < minFirstOrderOf(program))) {
+    findings.push('ORDER_RETURNED');
+  }
+  const pay =
+    program === null || settings === null || order.goodsPaid.currency !== settings.currency
+      ? null
+      : payFor(program, settings, order, now);
+  if (program === null || settings === null || pay === null || pay.mode !== 'REAL') {
+    findings.push('NOT_PAYABLE');
+  } else {
+    if (await capReached(deps, context, referral, program.promotion, pay)) {
+      findings.push('CAP_REACHED');
+    }
+    const short = await locked(() => shortageOf(deps, context, settings, program, pay, now));
+    if (!short.ok) return tryAgain();
+    if (short.value !== null) findings.push(short.value);
+  }
+
+  const wanted = referral.releaseRequest;
+  const weighed: readonly ReferralFinding[] = [
+    ...(referral.holdReasons ?? []),
+    ...(referral.lastCheck?.findings ?? []),
+  ];
+  const stops = findings.some((one) => isReferralBlock(one) || !weighed.includes(one));
+  if (!(await deps.referrals.recordCheck(market, id, findings, now))) return ok(null);
+  if (wanted === null) return ok(null);
+  if (stops || settings === null || pay === null) {
+    await deps.audit.record(
+      context,
+      ReferralReleaseStopped.entry(id, {
+        after: { requestedBy: wanted.by, findings: findings.map(auditCode) },
+      }),
+    );
+    return ok(null);
+  }
+  const released = await deps.referrals.decideHeld(
+    market,
+    id,
+    { status: 'QUALIFIED', costMinor: pay.costMinor },
+    wanted.by,
+    now,
+  );
+  if (!released) return ok(null);
+  await deps.audit.record(
+    context,
+    ReferralReleased.entry(id, {
+      after: {
+        ...heldAudit(referral),
+        requestedBy: wanted.by,
+        total: auditMoney(pay.costMinor, settings.currency),
+      },
+    }),
+  );
+  const credits = await reserveRewards(
+    deps,
+    context,
+    settings,
+    referral,
+    order.orderId,
+    pay,
+    now,
+    causedBy,
+  );
+  return credits.ok ? credits : tryAgain();
+}
+
+/**
+ * `check-held-referral`, for `promotions.referral-check-requested.v1`: looks at a held referral again
+ * and, when an admin wants it released, pays it or gives it back with what was found. A repeat of a
+ * delivery finishes credits an earlier attempt reserved.
+ */
+export async function checkHeldReferral(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: ReferralCheckInput,
+): Promise<Result<CreditFlowOutput, CreditFlowFailure>> {
+  const id = idOf<'Referral'>(input?.referralId);
+  if (id === null) return err({ code: 'validation.failed' });
+  const { delivery } = input;
+  const { market } = context;
+  const pay = async (credits: readonly CreditRecord[]) => {
+    const settlements = await grantPending(deps, context, credits);
+    return settlements === null
+      ? tryAgain()
+      : settleAndHandle(deps, context, delivery, settlements, 'issued');
+  };
+
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const referral = await deps.referrals.find(market, id);
+      const credits =
+        referral?.status !== 'QUALIFIED'
+          ? []
+          : [
+              await deps.credits.findBySource(market, 'REFERRER_REWARD', id),
+              await deps.credits.findBySource(market, 'REFEREE_REWARD', id),
+            ].flatMap((credit) => (credit === null ? [] : [credit]));
+      return ok({ referral, credits });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return tryAgain();
+  const { referral, credits } = read.value;
+  if (credits.some((credit) => credit.status === 'PENDING')) return pay(credits);
+  if (
+    referral === null ||
+    referral.status !== 'HELD' ||
+    referral.qualifyingOrderId === null ||
+    referral.qualifyingSellerOrderId === null
+  ) {
+    return handled(deps, context, delivery, 'nothing');
+  }
+
+  const switched = await switchState(deps, context);
+  if (switched === 'fault') return tryAgain();
+  const orderId = referral.qualifyingOrderId;
+  const sellerOrderId = referral.qualifyingSellerOrderId;
+  const order = await deps.orderFacts.read(context, { orderId, sellerOrderId });
+  const anchor = await deps.payoutAnchors.anchorOf(context, sellerOrderId);
+  const broughtBy = await broughtByReferrer(deps, context, referral);
+  if (!order.known || !anchor.known || broughtBy === 'unknown') {
+    logger.warn({
+      msg: 'promotions.referral-check.facts-unknown',
+      referralId: id,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+    return tryAgain();
+  }
+  const { referrerAccountId, refereeAccountId } = referral;
+  const check = checkReferral(
+    await deps.referralSignals.compare(context, { referrerAccountId, refereeAccountId, orderId }),
+  );
+  const looked = await deps.unitOfWork.run(market, () =>
+    lookInUnit(
+      deps,
+      context,
+      switched === 'off' ? null : switched,
+      id,
+      { order: order.value, anchor: anchor.value, broughtBy, check },
+      delivery.eventId,
+    ),
+  );
+  if (!looked.ok) return looked;
+  return looked.value === null ? handled(deps, context, delivery, 'held') : pay(looked.value);
+}

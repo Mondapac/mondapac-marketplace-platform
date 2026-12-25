@@ -63,6 +63,7 @@ import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructu
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -259,6 +260,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       exclusiveCustomers: new FacadeExclusiveCustomers(read, checkout),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
+      referralTerms: new PrismaReferralTermsRepository(db.service),
       redemptions,
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },

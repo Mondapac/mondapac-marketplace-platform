@@ -100,6 +100,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PRODUCT_PAIRS');
   await createCopy(name, 'PROMOTIONS_CORE');
   await createCopy(name, 'PROMOTIONS_REDEMPTIONS');
+  await createCopy(name, 'REFERRAL_PROGRAM');
   await createCopy(name, 'NET_REVENUE_SYNC');
 }
 
@@ -221,6 +222,8 @@ export default async function globalSetup(): Promise<void> {
  * - `promotions_core`: promotions-core.db-spec.ts starts automatic platform discounts for every cart
  *   of a Market, and probes the owner's TRUNCATE ... CASCADE on promotions.promotions, which locks
  *   nearly every promotions table (40P01 for the writers of other files), so it keeps its own copy;
+ * - `referral_program`: promotions-referral-program.db-spec.ts publishes the referral program of the
+ *   Market, which every other spec with a referral would then follow.
  * - `promotions_redemptions`: promotions-redemptions.db-spec.ts prices an order and then redeems it at
  *   that price. An automatic discount another file started between the two changed the price, so both
  *   of two racing orders were answered `promotions.quote-changed` and none took the single-use code
@@ -283,6 +286,7 @@ async function createCopy(
     | 'PRODUCT_PAIRS'
     | 'PROMOTIONS_CORE'
     | 'PROMOTIONS_REDEMPTIONS'
+    | 'REFERRAL_PROGRAM'
     | 'NET_REVENUE_SYNC',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;

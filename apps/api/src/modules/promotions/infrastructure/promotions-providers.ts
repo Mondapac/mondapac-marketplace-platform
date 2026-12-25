@@ -141,6 +141,16 @@ import {
   type ApologyRepository,
 } from '../application/ports/apology.repository';
 import { COUPON_LIST_READER, type CouponListReader } from '../application/ports/coupon-list.reader';
+import {
+  REFERRAL_LIST_READER,
+  type ReferralListReader,
+} from '../application/ports/referral-list.reader';
+import {
+  REFERRAL_TERMS_REPOSITORY,
+  type ReferralTermsRepository,
+} from '../application/ports/referral-terms.repository';
+import { PrismaReferralListReader } from './prisma-referral-list.reader';
+import { PrismaReferralTermsRepository } from './prisma-referral-terms.repository';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -364,6 +374,17 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPORT_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditReportReader => new PrismaCreditReportReader(prisma),
+  },
+  {
+    provide: REFERRAL_TERMS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReferralTermsRepository =>
+      new PrismaReferralTermsRepository(prisma),
+  },
+  {
+    provide: REFERRAL_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReferralListReader => new PrismaReferralListReader(prisma),
   },
   {
     provide: REFERRAL_REPOSITORY,

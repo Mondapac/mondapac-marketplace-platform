@@ -11,6 +11,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
   FakeBatchCodeCrypto,
@@ -58,6 +59,8 @@ import { ListCustomerPromotionCredits } from './use-cases/list-customer-promotio
 import { ListCustomerPromotionUsages } from './use-cases/list-customer-promotion-usages.use-case';
 import type { RedemptionRecord } from '../domain/redemption';
 import { ListPromotionCredits } from './use-cases/list-promotion-credits.use-case';
+import { PausePromotion } from './use-cases/pause-promotion.use-case';
+import { ResumePromotion } from './use-cases/resume-promotion.use-case';
 import { PreviewQuote } from './use-cases/preview-quote.use-case';
 import { QualifyReferralOnDelivery } from './use-cases/qualify-referral-on-delivery.use-case';
 import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
@@ -302,8 +305,23 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     if (!r.ok) throw new Error(`create failed: ${JSON.stringify(r.error)}`);
     return r.value;
   };
-  const adminCreate = (body: Record<string, unknown>) =>
-    created(make(CreatePromotion).execute(admin(), body));
+  /** A REFERRAL promotion older than the published versions: nobody can make one any more. */
+  const olderReferral = async (body: Record<string, unknown>): Promise<PromotionRecord> => {
+    const record = olderReferralPromotion(body, {
+      id: deps.ids.next<'Promotion'>(),
+      currency,
+      createdByAccountId: ADMIN,
+      createdAt: clock.now(),
+    });
+    await promotions.insert(market, record);
+    return record;
+  };
+  const adminCreate = (
+    body: Record<string, unknown>,
+  ): Promise<{ id: Id<'Promotion'>; segment?: unknown }> =>
+    body.type === 'REFERRAL'
+      ? olderReferral(body)
+      : created(make(CreatePromotion).execute(admin(), body));
   const sellerCreate = (body: Record<string, unknown>) =>
     created(make(CreateOwnPromotion).execute(seller(), body));
   const fields = (result: { ok: boolean; error?: unknown }) =>
@@ -316,9 +334,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
 
   describe('who may make which type', () => {
     it('lets an admin make the platform types and a seller the follower offer only', async () => {
-      for (const body of [group(), referral(), cashback()]) {
+      for (const body of [group(), cashback()]) {
         expect((await make(CreatePromotion).execute(admin(), body)).ok).toBe(true);
       }
+      // The referral reward is published on its own page (referral-program-flow).
+      expect(fields(await make(CreatePromotion).execute(admin(), referral()))).toEqual([
+        'type:not-allowed',
+      ]);
       expect((await make(CreateOwnPromotion).execute(seller(), follower())).ok).toBe(true);
 
       const sellerReferral = await make(CreateOwnPromotion).execute(
@@ -343,7 +365,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     });
 
     it('refuses a customer, an anonymous call and an acting-as session', async () => {
-      const as = (context: CallContext) => make(CreatePromotion).execute(context, referral());
+      const as = (context: CallContext) => make(CreatePromotion).execute(context, cashback());
       expect(await as(actingAs(admin()))).toMatchObject({ ok: false });
       const customerResult = await as(customerOf(REFERRER));
       expect(customerResult).toMatchObject({ ok: false });
@@ -365,10 +387,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     });
 
     it('audits a creation without the code or any customer data', async () => {
-      await adminCreate(referral());
+      await adminCreate(cashback());
       const entry = audit.entries.at(-1)!;
       expect(entry.action).toBe('promotions.promotion.created');
-      expect(entry.after).toMatchObject({ type: 'referral', funding: 'platform' });
+      expect(entry.after).toMatchObject({ type: 'cashback', funding: 'platform' });
       expect(
         JSON.stringify(entry, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)),
       ).not.toMatch(/accountId|groupId|segmentGroup/i);
@@ -376,30 +398,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
   });
 
   describe('the Market limits and the tax-ruling gate', () => {
-    it('keeps a referral and a cashback inside the Market limits', async () => {
-      const referralRules = rules.referral!;
+    it('keeps a cashback inside the Market limits', async () => {
       const cashbackRules = rules.cashback!;
-      expect(
-        fields(
-          await make(CreatePromotion).execute(
-            admin(),
-            referral({
-              reward: {
-                kind: 'FIXED',
-                amountMinor: (referralRules.maxRewardMinor + 1n).toString(),
-              },
-            }),
-          ),
-        ),
-      ).toContain('reward.amountMinor:exceeds-market-limit');
-      expect(
-        fields(
-          await make(CreatePromotion).execute(
-            admin(),
-            referral({ maxUsesPerCustomer: referralRules.maxRewardedPerReferrer + 1 }),
-          ),
-        ),
-      ).toContain('maxUsesPerCustomer:exceeds-market-limit');
       expect(
         fields(
           await make(CreatePromotion).execute(
@@ -419,7 +419,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     });
 
     it('needs test mode for platform credit until the Market’s ruling is confirmed', async () => {
-      const result = await make(CreatePromotion).execute(admin(), referral({ testMode: false }));
+      const result = await make(CreatePromotion).execute(admin(), cashback({ testMode: false }));
       if (rulingConfirmed) expect(result.ok).toBe(true);
       else expect(fields(result)).toContain('testMode:required');
     });
@@ -435,12 +435,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       const above = (rules.platformBudgetStepUpMinor + 1n).toString();
       const refused = await make(CreatePromotion).execute(
         admin(),
-        referral({ budgetMinor: above }),
+        cashback({ budgetMinor: above }),
       );
       expect(refused).toMatchObject({ ok: false, error: { code: 'second-factor.required' } });
       expect(promotions.records.size).toBe(0);
       stepUp.fresh = true;
-      const made = await make(CreatePromotion).execute(admin(), referral({ budgetMinor: above }));
+      const made = await make(CreatePromotion).execute(admin(), cashback({ budgetMinor: above }));
       expect(made.ok).toBe(true);
       expect(stepUp.spent).toEqual(['promotions.platform-funding.approve']);
     });
@@ -478,14 +478,16 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(ok.ok).toBe(true);
     });
 
-    it('edits a referral’s terms inside the same limits', async () => {
+    it('leaves a referral promotion to its own page, except to stop an older one', async () => {
       const made = await adminCreate(referral());
-      const over = (rules.referral!.maxRewardMinor + 1n).toString();
-      const bad = await make(EditPromotion).execute(admin(), {
-        ...referral({ refereeRewardMinor: over }),
-        promotionId: made.id,
-      });
-      expect(fields(bad)).toContain('refereeRewardMinor:exceeds-market-limit');
+      const notEditable = { ok: false, error: { code: 'promotions.not-editable' } };
+      const { id: promotionId } = made;
+      const edit = make(EditPromotion).execute(admin(), { ...referral(), promotionId });
+      expect(await edit).toEqual(notEditable);
+      const budget = { promotionId, budgetMinor: '90000' };
+      expect(await make(SetPromotionBudget).execute(admin(), budget)).toEqual(notEditable);
+      expect((await make(PausePromotion).execute(admin(), { promotionId })).ok).toBe(true);
+      expect(await make(ResumePromotion).execute(admin(), { promotionId })).toEqual(notEditable);
     });
   });
 

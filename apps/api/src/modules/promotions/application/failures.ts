@@ -37,6 +37,10 @@ export type PromotionsFailure =
    * already, or the facts to tell could not be read. One answer for all of them.
    */
   | { readonly code: 'promotions.referral-not-eligible' }
+  /** Somebody published the buyer referral reward since the caller read it: read it again. */
+  | { readonly code: 'promotions.referral-program-changed' }
+  /** The held referral was released or refused before. */
+  | { readonly code: 'promotions.referral-decided' }
   /** The step-up refusals of identity, as the use case passes them on. */
   | { readonly code: 'second-factor.required'; readonly actionKey: string }
   | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }

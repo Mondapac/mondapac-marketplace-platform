@@ -1,11 +1,14 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   ReferralCodeRecord,
+  ReferralDecision,
   ReferralRepository,
 } from '../application/ports/credit.repository';
 import type {
+  ReferralFinding,
   ReferralHoldReason,
   ReferralRecord,
   ReferralRejectReason,
@@ -16,9 +19,10 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const fromDate = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-interface Row {
+export interface ReferralRow {
   readonly id: string;
   readonly promotionId: string;
+  readonly termsId: string | null;
   readonly referrerAccountId: string;
   readonly refereeAccountId: string;
   readonly status: string;
@@ -28,13 +32,20 @@ interface Row {
   readonly createdAt: Date;
   readonly expiresAt: Date;
   readonly decidedAt: Date | null;
+  readonly decidedByAccountId: string | null;
+  readonly costMinor: bigint | null;
+  readonly releaseRequestedAt: Date | null;
+  readonly releaseRequestedByAccountId: string | null;
+  readonly checkedAt: Date | null;
+  readonly checkReasons: readonly string[];
   readonly qualifyingOrderId: string | null;
   readonly qualifyingSellerOrderId: string | null;
 }
 
-const toRecord = (row: Row): ReferralRecord => ({
+export const referralOf = (row: ReferralRow): ReferralRecord => ({
   id: row.id as Id<'Referral'>,
   promotionId: row.promotionId as Id<'Promotion'>,
+  termsId: row.termsId as Id<'ReferralTerms'> | null,
   referrerAccountId: row.referrerAccountId as Id<'Account'>,
   refereeAccountId: row.refereeAccountId as Id<'Account'>,
   status: row.status as ReferralStatus,
@@ -44,6 +55,19 @@ const toRecord = (row: Row): ReferralRecord => ({
   createdAt: fromDate(row.createdAt),
   expiresAt: fromDate(row.expiresAt),
   decidedAt: row.decidedAt === null ? null : fromDate(row.decidedAt),
+  decidedBy: row.decidedByAccountId as Id<'Account'> | null,
+  costMinor: row.costMinor,
+  releaseRequest:
+    row.releaseRequestedAt === null || row.releaseRequestedByAccountId === null
+      ? null
+      : {
+          at: fromDate(row.releaseRequestedAt),
+          by: row.releaseRequestedByAccountId as Id<'Account'>,
+        },
+  lastCheck:
+    row.checkedAt === null
+      ? null
+      : { at: fromDate(row.checkedAt), findings: row.checkReasons as ReferralFinding[] },
   qualifyingOrderId: row.qualifyingOrderId as Id<'Order'> | null,
   qualifyingSellerOrderId: row.qualifyingSellerOrderId as Id<'SellerOrder'> | null,
 });
@@ -110,7 +134,7 @@ export class PrismaReferralRepository implements ReferralRepository {
         status: 'QUALIFIED',
       },
     });
-    return row === null ? null : toRecord(row);
+    return row === null ? null : referralOf(row);
   }
 
   async findByReferee(
@@ -120,7 +144,7 @@ export class PrismaReferralRepository implements ReferralRepository {
     const row = await this.prisma.tx(market).promotionsReferral.findFirst({
       where: { marketId: market.marketId, refereeAccountId },
     });
-    return row === null ? null : toRecord(row);
+    return row === null ? null : referralOf(row);
   }
 
   async listAfter(
@@ -137,7 +161,7 @@ export class PrismaReferralRepository implements ReferralRepository {
       orderBy: { refereeAccountId: 'asc' },
       take: limit,
     });
-    return rows.map(toRecord);
+    return rows.map(referralOf);
   }
 
   async insert(market: MarketContext, record: ReferralRecord): Promise<'inserted' | 'duplicate'> {
@@ -148,6 +172,7 @@ export class PrismaReferralRepository implements ReferralRepository {
           marketId: market.marketId,
           tenantId: market.tenantId,
           promotionId: record.promotionId,
+          termsId: record.termsId,
           referrerAccountId: record.referrerAccountId,
           refereeAccountId: record.refereeAccountId,
           status: record.status,
@@ -167,20 +192,7 @@ export class PrismaReferralRepository implements ReferralRepository {
   async decide(
     market: MarketContext,
     id: Id<'Referral'>,
-    decision:
-      | {
-          readonly status: 'QUALIFIED';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-        }
-      | {
-          readonly status: 'HELD';
-          readonly orderId: Id<'Order'>;
-          readonly sellerOrderId: Id<'SellerOrder'>;
-          readonly reasons: readonly ReferralHoldReason[];
-        }
-      | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
-      | { readonly status: 'EXPIRED' },
+    decision: ReferralDecision,
     at: Temporal.Instant,
   ): Promise<boolean> {
     const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
@@ -196,10 +208,87 @@ export class PrismaReferralRepository implements ReferralRepository {
               qualifyingSellerOrderId: decision.sellerOrderId,
             }
           : {}),
+        ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
         ...(decision.status === 'REJECTED' ? { rejectReason: decision.reason } : {}),
       },
     });
     return updated.count === 1;
+  }
+
+  async find(market: MarketContext, id: Id<'Referral'>): Promise<ReferralRecord | null> {
+    const row = await this.prisma.tx(market).promotionsReferral.findFirst({
+      where: { marketId: market.marketId, id },
+    });
+    return row === null ? null : referralOf(row);
+  }
+
+  requestRelease(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    by: Id<'Account'>,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    return this.changeHeld(market, id, {
+      releaseRequestedAt: toDate(at),
+      releaseRequestedByAccountId: by,
+    });
+  }
+
+  recordCheck(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    findings: readonly ReferralFinding[],
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    return this.changeHeld(market, id, {
+      checkedAt: toDate(at),
+      checkReasons: [...findings],
+      releaseRequestedAt: null,
+      releaseRequestedByAccountId: null,
+    });
+  }
+
+  decideHeld(
+    ...[market, id, decision, by, at]: Parameters<ReferralRepository['decideHeld']>
+  ): Promise<boolean> {
+    return this.changeHeld(market, id, {
+      status: decision.status,
+      decidedAt: toDate(at),
+      decidedByAccountId: by,
+      ...(decision.status === 'QUALIFIED'
+        ? { costMinor: decision.costMinor }
+        : { rejectReason: decision.reason }),
+    });
+  }
+
+  private async changeHeld(
+    market: MarketContext,
+    id: Id<'Referral'>,
+    data: Prisma.PromotionsReferralUncheckedUpdateManyInput,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
+      where: { marketId: market.marketId, id, status: 'HELD' },
+      data,
+    });
+    return updated.count === 1;
+  }
+
+  async costSince(
+    market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    from: Temporal.Instant,
+  ): Promise<bigint> {
+    // Through referrals_month_cost_idx.
+    const sum = await this.prisma.tx(market).promotionsReferral.aggregate({
+      where: {
+        marketId: market.marketId,
+        promotionId,
+        status: 'QUALIFIED',
+        decidedAt: { gte: toDate(from) },
+      },
+      _sum: { costMinor: true },
+    });
+    return sum._sum.costMinor ?? 0n;
   }
 
   countByReferrer(
@@ -240,6 +329,6 @@ export class PrismaReferralRepository implements ReferralRepository {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
-    return rows.map(toRecord);
+    return rows.map(referralOf);
   }
 }

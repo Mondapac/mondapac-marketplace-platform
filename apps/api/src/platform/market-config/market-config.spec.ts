@@ -2842,6 +2842,9 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     });
     expect(all?.customerGroup).toEqual({ defaultReturningDays: 60 });
     expect(all?.referral).toMatchObject({ maxRewardMinor: 2000, codeLength: 12 });
+    expect(all?.referral?.costCheck).toBeUndefined();
+    const costCheck = { exampleOrderMinor: 8000, paymentFeeBps: 165, paymentFeeFixedMinor: 30 };
+    expect(load({ referral: { ...REFERRAL, costCheck } })?.referral?.costCheck).toEqual(costCheck);
     expect(all?.cashback).toEqual(CASHBACK);
   });
 
@@ -2872,6 +2875,19 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     ['a zero rewarded-referrals limit', { referral: { ...REFERRAL, maxRewardedPerReferrer: 0 } }],
     ['a zero qualifying window', { referral: { ...REFERRAL, qualifyWithinDays: 0 } }],
     ['an unknown referral key', { referral: { ...REFERRAL, bonus: 1 } }],
+    [
+      'a cost check without its example order',
+      { referral: { ...REFERRAL, costCheck: { paymentFeeBps: 165, paymentFeeFixedMinor: 30 } } },
+    ],
+    [
+      'a card fee above 100 percent in the cost check',
+      {
+        referral: {
+          ...REFERRAL,
+          costCheck: { exampleOrderMinor: 8000, paymentFeeBps: 10001, paymentFeeFixedMinor: 30 },
+        },
+      },
+    ],
     ['a cashback above 100 percent', { cashback: { ...CASHBACK, maxBps: 10001 } }],
     ['a zero cashback cap', { cashback: { ...CASHBACK, maxCapMinor: 0 } }],
     ['an unknown cashback key', { cashback: { ...CASHBACK, rate: 1 } }],

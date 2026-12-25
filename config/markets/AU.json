@@ -165,7 +165,8 @@
       "maxRewardedPerReferrer": 10,
       "qualifyWithinDays": 30,
       "codeLength": 12,
-      "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+      "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+      "costCheck": { "exampleOrderMinor": 8000, "paymentFeeBps": 165, "paymentFeeFixedMinor": 30 }
     },
     "cashback": { "maxBps": 1000, "maxCapMinor": 5000, "sellerMinBps": 100 },
     "apologyCoupons": { "perOrderMinor": 2000, "monthlyPerStaffMinor": 20000 },

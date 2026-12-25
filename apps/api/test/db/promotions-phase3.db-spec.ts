@@ -26,6 +26,7 @@ import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infr
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -38,6 +39,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { HandledOnce, UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { olderReferralPromotion } from '../support/older-referral';
 import {
   FakeFlashSales,
   FakePriceHistory,
@@ -178,6 +180,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         NO_PERMISSION_KEYS,
       ).forModule('promotions'),
       referrals: new PrismaReferralRepository(db.service),
+      referralTerms: new PrismaReferralTermsRepository(db.service),
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },
       ids,
@@ -199,6 +202,18 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
     (await owner.query(text, values)).rows as Record<string, unknown>[];
   const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
     new type(gate, deps);
+
+  /** A referral promotion from before the published program (PR 3.3); only its own page makes one now. */
+  const olderReferral = async (body: Record<string, unknown>): Promise<string> => {
+    const record = olderReferralPromotion(body, {
+      id: ids.next<'Promotion'>(),
+      currency,
+      createdByAccountId: ids.next<'Account'>(),
+      createdAt: clock.now(),
+    });
+    await db.unitOfWork.run(market, async () => ok(await deps.promotions.insert(market, record)));
+    return record.id;
+  };
 
   const insert = (
     table: string,
@@ -811,7 +826,9 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
           [at],
         ),
       ).toBe(RESTRICT);
-      expect(await update(row.id, `status = 'QUALIFIED', decided_at = $3`, [at])).toBe('allowed');
+      expect(await update(row.id, `status = 'QUALIFIED', decided_at = $3`, [at])).toBe(CHECK);
+      const byPerson = `status = 'QUALIFIED', decided_at = $3, decided_by_account_id = $4`;
+      expect(await update(row.id, byPerson, [at, ids.next<'Account'>()])).toBe('allowed');
     });
 
     it('is refused with a reason, and keeps the order it was held at', async () => {
@@ -824,14 +841,16 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         qualifying_seller_order_id: ids.next<'SellerOrder'>(),
       };
       await sql.query(...(insert('referrals', row).slice(0, 2) as [string, unknown[]]));
-      const refuse = `status = 'REJECTED', reject_reason = 'SAME_HOUSEHOLD', decided_at = $3`;
+      const refuse = `status = 'REJECTED', reject_reason = 'SAME_HOUSEHOLD', decided_at = $3, decided_by_account_id = $4`;
+      const by = ids.next<'Account'>();
       expect(
-        await update(row.id, `${refuse}, qualifying_seller_order_id = $4`, [
+        await update(row.id, `${refuse}, qualifying_seller_order_id = $5`, [
           at,
+          by,
           ids.next<'SellerOrder'>(),
         ]),
       ).toBe(RESTRICT);
-      expect(await update(row.id, refuse, [at])).toBe('allowed');
+      expect(await update(row.id, refuse, [at, by])).toBe('allowed');
     });
 
     it('refuses a hold without a known reason, an instant or an order', async () => {
@@ -1829,6 +1848,10 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
             maxUsesPerCustomer: 2,
           },
         ]) {
+          if (body.type === 'REFERRAL') {
+            await olderReferral(body);
+            continue;
+          }
           const made = await make(CreatePromotion).execute(admin, body);
           expect(made).toMatchObject({ ok: true });
         }
@@ -1996,6 +2019,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         ...extra,
       });
       const create = async (body: Record<string, unknown>) => {
+        if (body.type === 'REFERRAL') return olderReferral(body);
         const made = await make(CreatePromotion).execute(admin, body);
         if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made.error)}`);
         return made.value.id as string;

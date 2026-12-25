@@ -1172,15 +1172,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'promotions.referrals': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'check_reasons',
+        'checked_at',
+        'cost_minor',
         'decided_at',
+        'decided_by_account_id',
         'held_at',
         'hold_reasons',
         'qualifying_order_id',
         'qualifying_seller_order_id',
         'reject_reason',
+        'release_requested_at',
+        'release_requested_by_account_id',
         'status',
       ],
     },
+    // Marketing PR 3.3: a published version of the referral reward never changes.
+    'promotions.referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 4c: a waiting cashback's amount is lowered and its wait ended or put back.
     'promotions.credit_issuances': {
       table: ['INSERT', 'SELECT'],

@@ -1153,6 +1153,7 @@
   { "name": "promotions.campaign-platform-spend", "rule": "system" },
   { "name": "promotions.cashback-of-orders", "rule": "system" },
   { "name": "promotions.cashback-on-delivery", "rule": "system" },
+  { "name": "promotions.check-held-referral", "rule": "system" },
   { "name": "promotions.check-was-price", "rule": "anonymous" },
   { "name": "promotions.claw-back-on-refund", "rule": "system" },
   { "name": "promotions.confirm-redemptions", "rule": "system" },

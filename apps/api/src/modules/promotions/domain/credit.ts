@@ -25,18 +25,60 @@ export const REFERRAL_REJECT_REASONS = [
   'BUDGET_EXHAUSTED',
   // Someone else brought the buyer: the account has one source (ADR-0065).
   'OTHER_SOURCE',
+  // Only a person says these (marketing plan PR 3.3).
+  'NOT_GENUINE',
+  'ORDER_RETURNED',
 ] as const;
 export type ReferralRejectReason = (typeof REFERRAL_REJECT_REASONS)[number];
 
-/** Why a referral waits for a person: what is shared, and what could not be compared. */
+/** Why a person may refuse a held referral. */
+export const REFERRAL_REFUSAL_REASONS = [
+  'SAME_HOUSEHOLD',
+  'SAME_PAYMENT',
+  'NOT_GENUINE',
+  'ORDER_RETURNED',
+] as const satisfies readonly ReferralRejectReason[];
+export type ReferralRefusalReason = (typeof REFERRAL_REFUSAL_REASONS)[number];
+
+/**
+ * Why a referral waits for a person: what is shared, what could not be compared, and a promised
+ * reward that cannot be paid now (the month's budget is used, or a coupon cannot be given).
+ */
 export const REFERRAL_HOLD_REASONS = [
   'SAME_ADDRESS',
   'SAME_PHONE',
   'ADDRESS_UNKNOWN',
   'PHONE_UNKNOWN',
   'CARD_UNKNOWN',
+  'BUDGET_USED',
+  'REWARD_UNAVAILABLE',
 ] as const;
 export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
+
+/** What the last look at a held referral found: doubts a person weighs, and blocks. */
+export const REFERRAL_FINDINGS = [
+  ...REFERRAL_HOLD_REASONS,
+  'SAME_CARD',
+  'OTHER_SOURCE',
+  /** The goods kept are below the first order the terms ask for. */
+  'ORDER_RETURNED',
+  'ORDER_ON_HOLD',
+  'ORDER_DISPUTED',
+  'CAP_REACHED',
+  /** The Market does not pay this program now (its tax ruling, its limits, a test program). */
+  'NOT_PAYABLE',
+] as const;
+export type ReferralFinding = (typeof REFERRAL_FINDINGS)[number];
+
+/** The findings a person weighs; every other one stops a release, whoever wants it. */
+const DOUBTS: readonly ReferralFinding[] = [
+  'SAME_ADDRESS',
+  'SAME_PHONE',
+  'ADDRESS_UNKNOWN',
+  'PHONE_UNKNOWN',
+  'CARD_UNKNOWN',
+];
+export const isReferralBlock = (finding: ReferralFinding): boolean => !DOUBTS.includes(finding);
 
 /** One credit the platform owes or has paid. */
 /**
@@ -107,6 +149,8 @@ export function keptPart(
 export interface ReferralRecord {
   readonly id: Id<'Referral'>;
   readonly promotionId: Id<'Promotion'>;
+  /** The published terms it was made under; null for one older than the versions. */
+  readonly termsId: Id<'ReferralTerms'> | null;
   readonly referrerAccountId: Id<'Account'>;
   readonly refereeAccountId: Id<'Account'>;
   readonly status: ReferralStatus;
@@ -117,6 +161,17 @@ export interface ReferralRecord {
   readonly createdAt: Temporal.Instant;
   readonly expiresAt: Temporal.Instant;
   readonly decidedAt: Temporal.Instant | null;
+  /** The admin who decided a held one; null for what the system decided. */
+  readonly decidedBy: Id<'Account'> | null;
+  /** What its rewards can cost, once rewarded under published terms. */
+  readonly costMinor: bigint | null;
+  /** An admin wants a held one released: the worker looks at it again, then pays or clears this. */
+  readonly releaseRequest: { readonly at: Temporal.Instant; readonly by: Id<'Account'> } | null;
+  /** The last look at a held one; no findings: nothing speaks against it. */
+  readonly lastCheck: {
+    readonly at: Temporal.Instant;
+    readonly findings: readonly ReferralFinding[];
+  } | null;
   readonly qualifyingOrderId: Id<'Order'> | null;
   readonly qualifyingSellerOrderId: Id<'SellerOrder'> | null;
 }

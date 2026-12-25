@@ -527,6 +527,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers phase 4c: the cashback the grant job pays after its seller order's payout release.
   'promotions.credit_issuances_pending_cashback_idx':
     "CREATE INDEX credit_issuances_pending_cashback_idx ON promotions.credit_issuances USING btree (market_id, created_at, id) WHERE ((status = 'PENDING'::text) AND (kind = 'CASHBACK'::text))",
+  // Marketing PR 3.3: what a month's rewarded referrals cost, and the referral credits left waiting.
+  'promotions.credit_issuances_pending_referral_idx':
+    "CREATE INDEX credit_issuances_pending_referral_idx ON promotions.credit_issuances USING btree (market_id, created_at, id) WHERE ((status = 'PENDING'::text) AND (source_kind = 'REFERRAL'::text))",
+  'promotions.referrals_month_cost_idx':
+    "CREATE INDEX referrals_month_cost_idx ON promotions.referrals USING btree (market_id, promotion_id, decided_at) INCLUDE (cost_minor) WHERE (status = 'QUALIFIED'::text)",
   // SOC package 2 (docs/design/data/security.md 2): one live alert per rule and key.
   'security.alerts_market_id_rule_key_type_key_value_live_key':
     "CREATE UNIQUE INDEX alerts_market_id_rule_key_type_key_value_live_key ON security.alerts USING btree (market_id, rule, key_type, key_value) WHERE ((state)::text <> 'resolved'::text)",
