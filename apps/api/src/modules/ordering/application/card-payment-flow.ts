@@ -12,10 +12,12 @@ import {
   placeOrder,
   type OrderingDependencies,
   type PaymentStep,
+  type PricedCheckout,
   type StartCheckoutFailure,
   type StartCheckoutInput,
 } from './checkout-flow';
 import { cardDueOf, type OrderState } from '../domain/order';
+import { creditOnlyStep } from './credit-only-payment';
 import type { CardPaymentAnswer } from './ports/checkout-gateway';
 
 /**
@@ -25,7 +27,8 @@ import type { CardPaymentAnswer } from './ports/checkout-gateway';
  * the buyer saw. No price, fee, discount or tax is ever taken from the client.
  */
 export interface PayByCardInput extends StartCheckoutInput {
-  readonly confirmationToken: unknown;
+  /** Not needed, and not read, when store credit pays the whole order. */
+  readonly confirmationToken?: unknown;
   readonly expectedTotal?: unknown;
   /**
    * True: pay with store credit as far as it goes, the card pays the rest. Then `expectedTotal` and
@@ -40,7 +43,8 @@ export interface CardPaymentStarted {
   readonly orderId: Id<'Order'>;
   /**
    * `authorised`: the card holds the money; the order is confirmed a moment later, when Stripe's
-   * signed event arrives (poll the order). `requires-action`: finish the bank's check in the
+   * signed event arrives (poll the order); the same when store credit pays the whole order, which no
+   * card confirms. `requires-action`: finish the bank's check in the
    * browser with `clientSecret`, then poll the order.
    */
   readonly status: CardPaymentAnswer['status'];
@@ -63,13 +67,6 @@ export async function payByCard(
   accountId: Id<'Account'>,
   input: PayByCardInput,
 ): Promise<Result<CardPaymentStarted, StartCheckoutFailure>> {
-  const token = input?.confirmationToken;
-  if (!isConfirmationToken(token)) {
-    return err({
-      code: 'validation.failed',
-      fields: [{ path: 'confirmationToken', code: token === undefined ? 'required' : 'format' }],
-    });
-  }
   const expected = parseExpectedTotal(input?.expectedTotal);
   if (!expected.ok) {
     return err({ code: 'validation.failed', fields: [{ path: 'expectedTotal', code: 'format' }] });
@@ -98,6 +95,19 @@ export async function payByCard(
       ],
     });
   }
+  // Credit for the whole total (the precheck holds both to the server's own amounts): no card is asked
+  // for, and one that is sent is never read.
+  const coveredByCredit =
+    credit.total !== null &&
+    credit.total.amount === expected.total?.amount &&
+    credit.total.currency === expected.total.currency;
+  const token = input?.confirmationToken;
+  if (!coveredByCredit && !isConfirmationToken(token)) {
+    return err({
+      code: 'validation.failed',
+      fields: [{ path: 'confirmationToken', code: token === undefined ? 'required' : 'format' }],
+    });
+  }
   // Nobody spends a customer's credit for them (marketing 3.1, R6).
   if (useCredit && isActingAs(context.actor)) return err({ code: 'access.denied' });
   // Each attempt reserves stock and calls Stripe: a customer has a few per window. A counter that
@@ -111,23 +121,50 @@ export async function payByCard(
     return err({ code: 'access.unavailable' });
   }
 
+  const amountsMoved = (total: Money, priced: PricedCheckout): StartCheckoutFailure | null => {
+    if (
+      expected.total !== null &&
+      (expected.total.amount !== total.amount || expected.total.currency !== total.currency)
+    ) {
+      return { code: 'ordering.price-changed', total };
+    }
+    // The card must never pay more than the buyer agreed to, nor their credit be used beyond it.
+    const usable = priced.credit?.usable;
+    if (
+      credit.total !== null &&
+      (usable?.amount !== credit.total.amount || usable.currency !== credit.total.currency)
+    ) {
+      return { code: 'ordering.credit-changed', credit: priced.credit };
+    }
+    return null;
+  };
+
+  if (coveredByCredit || !isConfirmationToken(token)) {
+    const covered = await placeOrder(
+      deps,
+      context,
+      accountId,
+      input,
+      creditOnlyStep(deps, context, (total, priced) =>
+        Promise.resolve(amountsMoved(total, priced)),
+      ),
+    );
+    if (!covered.ok) return covered;
+    const { order, payBy, answer } = covered.value;
+    return ok({
+      orderId: order.id,
+      status: answer.status,
+      clientSecret: null,
+      payBy,
+      total: order.total,
+    });
+  }
+
   const step: PaymentStep<CardPaymentAnswer> = {
     ...(useCredit ? { credit: 'spend' as const } : {}),
     async precheck(total, priced) {
-      if (
-        expected.total !== null &&
-        (expected.total.amount !== total.amount || expected.total.currency !== total.currency)
-      ) {
-        return { code: 'ordering.price-changed', total };
-      }
-      // The card must never pay more than the buyer agreed to, nor their credit be used beyond it.
-      const usable = priced.credit?.usable;
-      if (
-        credit.total !== null &&
-        (usable?.amount !== credit.total.amount || usable.currency !== credit.total.currency)
-      ) {
-        return { code: 'ordering.credit-changed', credit: priced.credit };
-      }
+      const moved = amountsMoved(total, priced);
+      if (moved !== null) return moved;
       const facts = await deps.gateway.readConfirmationToken(token);
       if (!facts.ok) {
         return facts.error.code === 'payment.provider-rejected'

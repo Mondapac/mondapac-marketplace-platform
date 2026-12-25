@@ -1767,11 +1767,7 @@ export class PrismaOrderRepository implements OrderRepository {
         readyAt: null,
         paidAt: { not: null },
         autoCancelApplies: true,
-        order: {
-          status: 'confirmed',
-          paymentState: 'captured',
-          stripePaymentIntentId: { not: null },
-        },
+        order: { status: 'confirmed', paymentState: 'captured' },
       },
       select: { orderId: true, id: true },
       orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
@@ -1864,11 +1860,7 @@ export class PrismaOrderRepository implements OrderRepository {
       // 30 Nov 2026, only new orders).
       autoCancelApplies: true,
       // Only orders the core can refund, so one it always refuses never starves the batch.
-      order: {
-        status: 'confirmed',
-        paymentState: 'captured',
-        stripePaymentIntentId: { not: null },
-      },
+      order: { status: 'confirmed', paymentState: 'captured' },
     } as const;
     const select = {
       orderId: true,
@@ -1950,11 +1942,7 @@ export class PrismaOrderRepository implements OrderRepository {
       // only new orders): 20261130100000 gave it its payment time as `accepted_at`.
       autoCancelApplies: true,
       refunds: { none: { state: 'pending' } },
-      order: {
-        status: 'confirmed',
-        paymentState: 'captured',
-        stripePaymentIntentId: { not: null },
-      },
+      order: { status: 'confirmed', paymentState: 'captured' },
     } as const;
     const select = { orderId: true, id: true, readyAt: true } as const;
     const [stored, unstored] = await Promise.all([

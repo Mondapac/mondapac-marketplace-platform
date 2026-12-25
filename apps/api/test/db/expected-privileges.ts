@@ -92,6 +92,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'identity.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Buyer sign-in phase 1: one code request per address, replaced by a new one, changed by
     // guarded updates (store, attempt, verify, complete) and purged when it can no longer be used.
+    // Marketing 3.1e: a request is replaced by a new row, so only the hash and the attempts change.
+    'identity.credit_confirmation_codes': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'code_hash'],
+    },
     'identity.email_sign_in_codes': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],

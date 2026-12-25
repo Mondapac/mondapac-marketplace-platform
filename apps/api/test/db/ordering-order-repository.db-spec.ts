@@ -632,6 +632,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         ...base,
         // Only the last two are captured; only the first three carry the seller's part.
         paymentState: n >= 3 ? ('captured' as const) : base.paymentState,
+        stripePaymentIntentId: n >= 3 ? `pi_${base.id}` : null,
         sellerOrders: base.sellerOrders.map((part) => ({
           ...part,
           sellerId: n < 3 ? seller : part.sellerId,
@@ -811,6 +812,9 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(await rawOrder({ stripe_session_id: session })).toBe(UNIQUE);
     // A confirmed order needs its time, a cancelled one its reason; a total is positive.
     expect(await rawOrder({ status: 'confirmed', payment_state: 'captured' })).toBe(CHECK);
+    // Money from nowhere: neither a PaymentIntent nor credit for the whole total.
+    const taken = { status: 'cancelled', cancelled_at: new Date(), payment_state: 'captured' };
+    expect(await rawOrder({ ...taken, cancel_reason: 'payment-failed' })).toBe(CHECK);
     expect(await rawOrder({ status: 'cancelled', cancelled_at: T0.toString() })).toBe(CHECK);
     expect(await rawOrder({ status: 'pending-payment', cancel_reason: 'expired' })).toBe(CHECK);
     expect(await rawOrder({ total_amount: 0 })).toBe(CHECK);

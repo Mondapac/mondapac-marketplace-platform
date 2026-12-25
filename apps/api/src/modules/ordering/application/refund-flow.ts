@@ -376,7 +376,7 @@ async function executeRefund(
     return reserved;
   }
 
-  const settled = await settle(deps, context, priced, target.paymentIntentId!);
+  const settled = await settle(deps, context, priced, target.paymentIntentId);
   if (settled.state === 'failed') return err({ code: 'ordering.refund-rejected' });
   return ok(refundView(settled.refund, settled.creditNoteId));
 }
@@ -438,9 +438,12 @@ export async function settle(
   deps: OrderingDependencies,
   context: CallContext,
   refund: Refund,
-  paymentIntentId: string,
+  /** Null only for an order without a card payment, whose refunds have no card part. */
+  paymentIntentId: string | null,
 ): Promise<Settled> {
-  if (cardPartDone(refund)) return { state: 'pending', refund, creditNoteId: null };
+  if (cardPartDone(refund) || paymentIntentId === null) {
+    return { state: 'pending', refund, creditNoteId: null };
+  }
   const answer: Result<RefundAnswer, GatewayFailure> =
     refund.stripeRefundId === null
       ? await deps.gateway.refund({
@@ -762,7 +765,7 @@ export async function adminCancelOrder(
 
   const refunds: RefundView[] = [];
   for (const { refund, target } of priced) {
-    const settled = await settle(deps, context, refund, target.paymentIntentId!);
+    const settled = await settle(deps, context, refund, target.paymentIntentId);
     refunds.push(refundView(settled.refund, settled.creditNoteId));
   }
   return ok({ orderId, refunds });

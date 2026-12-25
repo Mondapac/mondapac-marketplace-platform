@@ -160,12 +160,15 @@ export class CheckoutCreditView {
     type: MoneyView,
     description:
       'What this order would use. Send it back as expectedCredit of POST /orders/pay, with ' +
-      'useCredit. It can be less than available: the card always pays at least its minimum.',
+      'useCredit. It can be less than available: a card that pays the rest pays at least its ' +
+      'minimum.',
   })
   usable!: MoneyView;
   @ApiProperty({
     type: MoneyView,
-    description: 'What the card pays when the credit is used: the total less usable.',
+    description:
+      'What the card pays when the credit is used: the total less usable. Zero: the credit pays ' +
+      'the whole order, so Pay takes no confirmationToken.',
   })
   cardAmount!: MoneyView;
   @ApiProperty({
@@ -752,11 +755,14 @@ export class CheckoutRequest {
 
 export class PayByCardRequest extends CheckoutRequest {
   @ApiProperty({
+    required: false,
+    type: String,
     description:
       "The ConfirmationToken id (ctoken_...) from Stripe's Payment Element. The only thing of " +
-      'the card that reaches the server; single use.',
+      'the card that reaches the server; single use. Required, but for an order store credit pays ' +
+      'in full (useCredit with expectedCredit equal to expectedTotal), where no card is used.',
   })
-  confirmationToken!: string;
+  confirmationToken?: string;
 
   @ApiProperty({
     required: false,

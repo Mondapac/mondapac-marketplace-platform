@@ -419,6 +419,8 @@ export interface Charged<T> {
   readonly link: (order: OrderState) => OrderState;
   /** Whether the order already carries this provider object (a webhook got there first). */
   readonly isLinked: (order: OrderState) => boolean;
+  /** Further writes of the unit that links, once the linked order is saved. */
+  readonly linked?: (saved: OrderState) => Promise<void>;
   readonly answer: T;
 }
 
@@ -1176,8 +1178,11 @@ export async function placeOrder<T>(
           return err({ code: 'ordering.payment-unavailable' } as const);
         }
         const next = charged.value.link(fresh);
-        const saved = await deps.orders.save(context.market, next);
-        if (saved === 'saved') return ok({ ...next, version: next.version + 1 });
+        if ((await deps.orders.save(context.market, next)) === 'saved') {
+          const saved = { ...next, version: next.version + 1 };
+          await charged.value.linked?.(saved);
+          return ok(saved);
+        }
       }
       return err({ code: 'conflict.retry' } as const);
     },

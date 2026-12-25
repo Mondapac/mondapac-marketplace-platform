@@ -300,6 +300,14 @@ import { VerifyEmailSignInCode } from './application/use-cases/verify-email-sign
 import { CompleteEmailSignUp } from './application/use-cases/complete-email-sign-up.use-case';
 import { SendEmailSignInCodeMail } from './application/use-cases/send-email-sign-in-code-mail.use-case';
 import { CustomerEmailCodeController } from './presentation/customer-email-code.controller';
+import { creditConfirmationProviders } from './infrastructure/credit-confirmation/credit-confirmation-providers';
+import { CREDIT_CONFIRMATION_CODES } from './application/ports/credit-confirmation-secrets';
+import { CREDIT_CONFIRMATION_REPOSITORY } from './application/ports/credit-confirmation.repository';
+import { CheckCreditSpend } from './application/use-cases/check-credit-spend.use-case';
+import { SendCreditConfirmationMail } from './application/use-cases/send-credit-confirmation-mail.use-case';
+import { StartCreditConfirmation } from './application/use-cases/start-credit-confirmation.use-case';
+import { VerifyCreditConfirmation } from './application/use-cases/verify-credit-confirmation.use-case';
+import { CustomerCreditConfirmationController } from './presentation/customer-credit-confirmation.controller';
 import { CustomerSocialSignInController } from './presentation/customer-social-sign-in.controller';
 import { SignInSeller } from './application/use-cases/sign-in-seller.use-case';
 import { SignOut } from './application/use-cases/sign-out.use-case';
@@ -429,6 +437,8 @@ const PORT = {
   proposer: SYSTEM_ACTION_PROPOSER,
   emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
   emailCodes: EMAIL_CODES,
+  creditConfirmations: CREDIT_CONFIRMATION_REPOSITORY,
+  creditCodes: CREDIT_CONFIRMATION_CODES,
   languages: BUYER_LANGUAGES,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -675,6 +685,7 @@ function useCaseProvider<D, U>(
     CustomerSessionController,
     CustomerSocialSignInController,
     CustomerEmailCodeController,
+    CustomerCreditConfirmationController,
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
     SellerSignUpController,
@@ -725,6 +736,7 @@ function useCaseProvider<D, U>(
     ...secondFactorProviders,
     ...socialSignInProviders,
     ...emailCodeProviders,
+    ...creditConfirmationProviders,
     adminAccountReaderProvider,
     sellerAccountReaderProvider,
     {
@@ -891,8 +903,52 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
     }),
+    // The buyer's confirmation before spending store credit (marketing 3.1e).
+    useCaseProvider(CheckCreditSpend, {
+      unitOfWork: true,
+      creditConfirmations: true,
+      stepUp: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(StartCreditConfirmation, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(VerifyCreditConfirmation, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      creditCodes: true,
+      stepUp: true,
+      throttles: true,
+      keys: true,
+      records: true,
+      securityEvents: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendCreditConfirmationMail, {
+      unitOfWork: true,
+      accounts: true,
+      creditConfirmations: true,
+      creditCodes: true,
+      composer: true,
+      transport: true,
+      policy: true,
+      clock: true,
+    }),
     useCaseProvider(LinkSignInProvider, {
       unitOfWork: true,
+      creditConfirmations: true,
       accounts: true,
       externalIdentities: true,
       signInProviders: true,
@@ -923,6 +979,7 @@ function useCaseProvider<D, U>(
       clock: true,
       emailChanges: true,
       emailSignInCodes: true,
+      creditConfirmations: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).
     useCaseProvider(AdminRequestCustomerEmailChange, {
@@ -962,6 +1019,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ConfirmCustomerEmailChange, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       sessions: true,
@@ -1385,6 +1443,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(ResetPassword, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       challenges: true,
@@ -1404,6 +1463,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(ChangePassword, {
+      creditConfirmations: true,
       unitOfWork: true,
       accounts: true,
       challenges: true,
@@ -2534,6 +2594,7 @@ function useCaseProvider<D, U>(
         OrderAlertSessions,
         OwnOwnerEmail,
         RequireStepUp,
+        CheckCreditSpend,
         CustomerAccountOf,
         CustomerAccountSummaries,
         SearchCustomerAccounts,
@@ -2574,6 +2635,7 @@ function useCaseProvider<D, U>(
         orderAlertSessions: OrderAlertSessions,
         ownOwnerEmail: OwnOwnerEmail,
         requireStepUp: RequireStepUp,
+        checkCreditSpend: CheckCreditSpend,
         customerAccountOf: CustomerAccountOf,
         customerAccountSummaries: CustomerAccountSummaries,
         searchCustomerAccounts: SearchCustomerAccounts,
@@ -2614,6 +2676,7 @@ function useCaseProvider<D, U>(
           orderAlertSessions,
           ownOwnerEmail,
           requireStepUp,
+          checkCreditSpend,
           customerAccountOf,
           customerAccountSummaries,
           searchCustomerAccounts,
@@ -2714,6 +2777,7 @@ function useCaseProvider<D, U>(
         SendEmailChangeRequestedMail,
         SendEmailChangedMail,
         SendEmailSignInCodeMail,
+        SendCreditConfirmationMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -2727,6 +2791,7 @@ function useCaseProvider<D, U>(
         sendEmailChangeRequestedMail: SendEmailChangeRequestedMail,
         sendEmailChangedMail: SendEmailChangedMail,
         sendEmailSignInCodeMail: SendEmailSignInCodeMail,
+        sendCreditConfirmationMail: SendCreditConfirmationMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -2740,6 +2805,7 @@ function useCaseProvider<D, U>(
           sendEmailChangeRequestedMail,
           sendEmailChangedMail,
           sendEmailSignInCodeMail,
+          sendCreditConfirmationMail,
         ),
     ),
     // Counts for the languages Turn off impact line (language module build phase 10).

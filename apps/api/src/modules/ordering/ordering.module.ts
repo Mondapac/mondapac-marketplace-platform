@@ -147,6 +147,7 @@ import type { PickupReissueDependencies } from './application/pickup-reissue-flo
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
 import { FinishCreditOrders } from './application/use-cases/finish-credit-orders.use-case';
+import { ConfirmCreditOrder } from './application/use-cases/confirm-credit-order.use-case';
 import { SettleCancelledCredit } from './application/use-cases/settle-cancelled-credit.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
 import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
@@ -367,6 +368,7 @@ import { AdminRefundLimitsController } from './presentation/admin-refund-limits.
 import { OrderingFacadeImplementation } from './presentation/ordering.facade';
 import { carrierSubscriptions } from './presentation/subscribers/carrier.subscriptions';
 import { cancelledCreditSubscriptions } from './presentation/subscribers/cancelled-credit.subscriptions';
+import { creditOrderSubscriptions } from './presentation/subscribers/credit-order.subscriptions';
 import { deliverySubscriptions } from './presentation/subscribers/delivery.subscriptions';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: OrderingDependencies) => U;
@@ -708,6 +710,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       [SettleCancelledCredit],
       (settle: SettleCancelledCredit) => cancelledCreditSubscriptions(settle),
     ),
+    // Marketing 3.1c: an order store credit pays in full is confirmed.
+    registerSubscriptionsFrom('ordering', [ConfirmCreditOrder], (confirm: ConfirmCreditOrder) =>
+      creditOrderSubscriptions(confirm),
+    ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
     ...[AdminViewShipToRetention, AdminSetShipToRetention, PurgeSettledShipTo].map((type) =>
@@ -778,6 +784,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerRefunds,
       AdminOrderAccountOf,
       FinishCreditOrders,
+      ConfirmCreditOrder,
       SettleCancelledCredit,
       SettleRefunds,
       ExpireUnansweredOrders,

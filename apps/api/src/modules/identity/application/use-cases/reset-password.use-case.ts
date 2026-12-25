@@ -13,6 +13,7 @@ import {
 } from '../../domain/password-policy';
 import { reservationVerdict, type ThrottleReservation } from '../../domain/throttle';
 import type { AccountRepository } from '../ports/account.repository';
+import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { LinkTokens } from '../ports/link-secrets';
@@ -51,6 +52,8 @@ export type ResetPasswordFailure =
   | { readonly code: 'access.unavailable' };
 
 export interface ResetPasswordDependencies {
+  /** Marketing 3.1e: a change of the sign-in details locks the buyer's store credit for a while. */
+  readonly creditConfirmations: CreditConfirmationRepository;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly links: OneTimeLinkRepository;
@@ -235,6 +238,9 @@ export class ResetPassword extends UseCase<
           return ok({ kind: 'refused' });
         }
         await accounts.save(market, current);
+        if (population === 'customer') {
+          await this.deps.creditConfirmations.recordSignInChange(market, accountId, now);
+        }
         // Throttle rows before challenge rows (data design 3.3; Mojtaba, PR #162).
         await throttles.clearAccount(
           market,

@@ -2299,7 +2299,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(gateway.refunds).toHaveLength(0);
         });
 
-        it('leaves out of the queue an order the core could never refund, so it cannot starve the batch', async () => {
+        it('never queues an order the core could not refund: the database keeps the PaymentIntent of a card', async () => {
           const o = await waiting();
           const queued = async () => {
             const due = await db.unitOfWork.run(
@@ -2311,15 +2311,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return due.ok && due.value.some((r) => r.sellerOrderId === o.sellerOrderId);
           };
           expect(await queued()).toBe(true);
-          await sql.query(
-            'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
-            [market.marketId, o.orderId],
-          );
+          // Such an order would be refused for ever and starve the batch.
+          await expect(
+            sql.query(
+              'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE market_id = $1 AND id = $2',
+              [market.marketId, o.orderId],
+            ),
+          ).rejects.toMatchObject({ constraint: 'orders_captured_source_check' });
+          expect(await queued()).toBe(true);
+          expect((await expire(o)).ok).toBe(true);
           expect(await queued()).toBe(false);
-          expect(await expire(o)).toEqual({
-            ok: false,
-            error: { code: 'ordering.refund-not-allowed' },
-          });
         });
 
         it('lets the acceptance win when the seller accepts between the read and the write', async () => {
@@ -5256,6 +5257,46 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ]);
       expect(after.refunds[1]!.credit_amount).toBe(after.refunds[1]!.gross_amount);
       expect(after.refunded_credit_amount).toBe(after.refunds[1]!.gross_amount);
+    });
+
+    it('refunds an order credit paid in full without Stripe: a part, then the rest', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(await refund(o, 1)).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 2 });
+      expect(
+        await refund(o, 2, (shipping + (inclusive ? 0n : shippingTax)).toString()),
+      ).toMatchObject({ ok: true, value: { state: 'pending' } });
+      await settleAt({ minutes: 4 });
+
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).reduce((sum, r) => sum + r.request.amount.amount, 0n)).toBe(total);
+      expect(await creditOf(o.sellerOrderId)).toMatchObject({
+        refunded_amount: total.toString(),
+        refunded_credit_amount: total.toString(),
+        refunds: [{ state: 'succeeded' }, { state: 'succeeded' }],
+      });
+      expect(await inFull(o.sellerOrderId)).toBe(true);
+    });
+
+    it('lets an admin cancel an order credit paid in full', async () => {
+      const o = await withCredit(total);
+      await owner.query(
+        'UPDATE ordering.orders SET stripe_payment_intent_id = NULL WHERE id = $1',
+        [o.orderId],
+      );
+      expect(
+        await new AdminCancelOrder(gate, deps).execute(admin, {
+          orderId: o.orderId,
+          reason: 'other',
+        }),
+      ).toMatchObject({ ok: true, value: { refunds: [{ state: 'pending' }] } });
+      await settleAt({ minutes: 2 });
+      expect(byCard(o)).toEqual([]);
+      expect(mine(o).map((r) => r.request.amount.amount)).toEqual([total]);
     });
 
     it('moves no credit when Stripe refuses the card part, and frees both sums', async () => {

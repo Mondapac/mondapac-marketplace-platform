@@ -15,8 +15,10 @@ export interface StepUpActionDeclaration {
    * Whose panel the action is on (issue #491). Omitted: a seller action, which follows the shop's
    * rule and is listed on the shop's policy screen. `admin`: a platform admin action, which always
    * asks for a fresh code (it must be declared locked and required) and is never shown to a shop.
+   * `customer`: a buyer action, proven by an emailed code on identity's own route (marketing
+   * 3.1e); locked and required too, and never opened by `@RequiresStepUp`.
    */
-  readonly audience?: 'seller' | 'admin';
+  readonly audience?: 'seller' | 'admin' | 'customer';
   /**
    * The code opens one named subject, not the action as a whole (certificates PR 0.0): the panel
    * names the subject when it presents the code, the use case names it when it spends the proof
@@ -57,8 +59,14 @@ export class StepUpActionRegistry {
       if (action.key.split('.')[0] !== module) {
         throw new StepUpRegistryError(`Step-up action "${action.key}" is not ${module}'s`);
       }
-      if (action.audience !== undefined && !['seller', 'admin'].includes(action.audience)) {
+      if (
+        action.audience !== undefined &&
+        !['seller', 'admin', 'customer'].includes(action.audience)
+      ) {
         throw new StepUpRegistryError(`Step-up action "${action.key}" has an unknown audience`);
+      }
+      if (action.audience === 'customer' && !action.locked) {
+        throw new StepUpRegistryError(`Customer step-up action "${action.key}" must be locked`);
       }
       if (action.audience === 'admin' && !action.locked) {
         throw new StepUpRegistryError(`Admin step-up action "${action.key}" must be locked`);
