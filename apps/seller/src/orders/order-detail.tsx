@@ -43,7 +43,7 @@ import {
 
 /**
  * One paid order on its own page: summary, its lines with product names, the totals and the
- * fulfilment. The shop's one action is "Mark ready": it tells MondaPac the order is packed. The
+ * fulfilment. The shop's one action is "Mark ready": it tells Mondapac the order is packed. The
  * shop never picks a courier, a method or a provider; the customer's method is shown for
  * information, and the shipment details appear once the platform's courier has picked it up.
  */

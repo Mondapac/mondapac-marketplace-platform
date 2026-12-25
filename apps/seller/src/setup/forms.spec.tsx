@@ -262,7 +262,7 @@ describe('SetupHub', () => {
     render(wrap(<SetupHub file={{ ...emptyFile, missing: ['slug'] }} csrfToken="t" />));
     // Account created, Email confirmed and three finished steps.
     expect(screen.getAllByText('Done')).toHaveLength(5);
-    // What you sell (no choice yet), the shop web address and MondaPac reviews; Review and submit
+    // What you sell (no choice yet), the shop web address and Mondapac reviews; Review and submit
     // is Waiting.
     expect(screen.getAllByText('To do')).toHaveLength(3);
     expect(screen.getByText('1 field left')).toBeTruthy();

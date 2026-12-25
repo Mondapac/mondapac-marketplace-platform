@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'MondaPac Seller',
+  title: 'Mondapac Seller',
   // Safari reads the icon and the name under it from here, not from the manifest.
   icons: { apple: '/icons/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'Seller panel' },

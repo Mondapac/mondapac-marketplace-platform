@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { panelConfig } from '../../../../../src/server/config.ts';
-import { displayZone } from '../../../../../src/shared/format.ts';
+import { localZone } from '../../../../../src/shared/format.ts';
 import { ProductAdd } from '../../../../../src/catalog/product-form/add-form.tsx';
 import {
   EDIT_PERMISSION,
@@ -29,7 +29,7 @@ export default async function AddProductPage() {
         <ProductAdd
           csrfToken={gate.session.csrfToken}
           marketName={panelConfig().marketName}
-          timeZone={displayZone(gate.session.timezone)}
+          timeZone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           canReadTags={gate.session.permissionKeys.includes(TOPIC_READ_PERMISSION)}
           permissionKeys={gate.session.permissionKeys}
         />

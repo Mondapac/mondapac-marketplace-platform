@@ -9,7 +9,7 @@ import { panelConfig } from '../../server/config.ts';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { LIST_PERMISSION as SELLERS_VIEW_PERMISSION } from '../../sellers/types.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import {
   MENU_PAGES_API_PATH,
@@ -45,14 +45,14 @@ export async function MenusRoute({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone, csrfToken } = gate.session;
+  const { permissionKeys, timezone, marketTimezone, csrfToken } = gate.session;
   if (!permissionKeys.includes(MENU_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} activeId="mega-menus" />;
   }
   const screen = {
     gates: menuGatesOf(permissionKeys),
     csrfToken,
-    zone: displayZone(timezone),
+    zone: localZone(timezone, marketTimezone),
   };
   let content = null;
   if (menuId === undefined) {

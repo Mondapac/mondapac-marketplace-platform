@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-hint-ignores-gift-only-discount",
+  "area": "storefront",
+  "title": "Count a discount on the gift product in the spend-more hint",
+  "desc": "The hint that says how much more to spend for a gift ignores a flash sale or a new or returning customer discount that is only on the gift product. Only the hint is off, never the price.",
+  "src": "marketing plan PR 2.4, review",
+  "date": "2026-12-25",
+  "trig": "before promotions.giftWithPurchase and promotions.shopCustomerGroups are both on",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -8,6 +8,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { catalogGate } from '../../../src/server/catalog-page.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
+import { readSellerZone } from '../../../src/server/seller-zone.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 
 export async function generateMetadata() {
@@ -44,7 +45,7 @@ export default async function ProductsPage() {
       <ProductsList
         accountId={session.accountId}
         marketId={marketId}
-        timeZone={session.timezone}
+        timeZone={session.timezone ?? (await readSellerZone())}
         permissionKeys={session.permissionKeys}
         csrfToken={session.csrfToken}
         categories={tree.kind === 'ok' ? tree.body.categories : []}

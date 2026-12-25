@@ -5,7 +5,7 @@
   },
   "panel": {
     "name": "Admin",
-    "market": "MondaPac {marketName}",
+    "market": "Mondapac {marketName}",
     "support": "Need help? Email {supportEmail}."
   },
   "toast": {
@@ -1104,7 +1104,7 @@
   },
   "identity": {
     "enrol": {
-      "page-title": "Set up two-step verification – Admin account – MondaPac",
+      "page-title": "Set up two-step verification – Admin account – Mondapac",
       "title": "Set up two-step verification",
       "status": {
         "checking": "Checking your link…"
@@ -1200,7 +1200,7 @@
       }
     },
     "sign-in": {
-      "page-title": "Sign in – Admin account – MondaPac",
+      "page-title": "Sign in – Admin account – Mondapac",
       "title": "Sign in to your admin account",
       "action": {
         "submit": "Sign in",
@@ -1216,7 +1216,7 @@
     },
     "two-step": {
       "title": "Enter your 6-digit code",
-      "body": "Open your authenticator app and enter the code for MondaPac.",
+      "body": "Open your authenticator app and enter the code for Mondapac.",
       "label": {
         "code": "6-digit code",
         "digit": "Digit {position} of {total}",
@@ -1232,14 +1232,14 @@
       "help": {
         "admin": "No phone and no backup codes? Ask another admin who manages admin accounts to reset it."
       },
-      "page-title": "Two-step verification – Admin account – MondaPac"
+      "page-title": "Two-step verification – Admin account – Mondapac"
     },
     "check-email": {
       "title": "Check your email",
       "body": {
         "re-enrol": "Your two-step verification was reset. We've sent a link to {email} to set it up again. The link works for 60 minutes. Signing in again sends a new one."
       },
-      "page-title": "Check your email – Admin account – MondaPac"
+      "page-title": "Check your email – Admin account – Mondapac"
     },
     "members": {
       "title": {
@@ -1387,7 +1387,7 @@
       "viewer": "Viewer"
     },
     "forgot-password": {
-      "page-title": "Reset your password – Admin account – MondaPac",
+      "page-title": "Reset your password – Admin account – Mondapac",
       "title": "Reset your admin account password",
       "action": {
         "submit": "Send reset link"
@@ -1398,7 +1398,7 @@
       }
     },
     "reset-password": {
-      "page-title": "Choose a new password – Admin account – MondaPac",
+      "page-title": "Choose a new password – Admin account – Mondapac",
       "title": "Choose a new password",
       "body": "Changing your password signs you out everywhere. Two-step verification stays on.",
       "status": {
@@ -1417,7 +1417,7 @@
       }
     },
     "accept": {
-      "page-title": "Accept your invitation – Admin account – MondaPac",
+      "page-title": "Accept your invitation – Admin account – Mondapac",
       "title": "Set up your admin account",
       "status": {
         "checking": "Checking your invitation…"
@@ -1492,7 +1492,7 @@
       "back": "Back to roles",
       "read-only": {
         "system": "System role. It always has every permission in this panel and can't be changed or deleted.",
-        "default": "Default role from MondaPac. It can't be changed."
+        "default": "Default role from Mondapac. It can't be changed."
       },
       "selected": "{selected} of {total} permissions selected",
       "included": "Included:",
@@ -1595,7 +1595,7 @@
         "unavailable": "Unavailable"
       },
       "unnamed": "No store name yet",
-      "invited": "Invited by MondaPac",
+      "invited": "Invited by Mondapac",
       "owner-unnamed": "No name given",
       "status": {
         "details-incomplete": "Details incomplete",
@@ -1734,7 +1734,7 @@
         "origin": "Joined",
         "origin-value": {
           "self": "Signed up",
-          "invitation": "Invited by MondaPac"
+          "invitation": "Invited by Mondapac"
         },
         "slug": "Shop address",
         "started": "Started",
@@ -3952,7 +3952,7 @@
         "description": "Description for customers (required)",
         "description-help": "Up to {max} characters. Say what the platform checked. Don't claim a ruling or an outcome about the product.",
         "terms": "Claim terms (at least one, in any language)",
-        "terms-help": "Words people use for this claim in product text. One per line. People write these. MondaPac doesn't generate them. Once the type is active, text that uses them can't be saved anywhere in the Market.",
+        "terms-help": "Words people use for this claim in product text. One per line. People write these. Mondapac doesn't generate them. Once the type is active, text that uses them can't be saved anywhere in the Market.",
         "reason": "Reason",
         "optional": "optional",
         "reason-help": "Up to {max} characters. The admin who approves sees it.",
@@ -15597,6 +15597,11 @@
       "title": "This page is taking too long to load",
       "message": "Check your connection and try again. Nothing you saved was lost."
     },
+    "not-found": {
+      "title": "Page not found",
+      "message": "It may have been removed, or the link is wrong.",
+      "home": "Go to the dashboard"
+    },
     "error": {
       "title": "This page could not be shown",
       "message": "Something went wrong on our side. Try again, or go back to the dashboard. Nothing you saved was lost.",
@@ -16680,7 +16685,7 @@
       "decided-at": "Decided",
       "option": "Option",
       "option-seller": "Recovered from the seller",
-      "option-platform": "MondaPac bears it",
+      "option-platform": "Mondapac bears it",
       "reason": "Reason",
       "amount": "Amount",
       "amount-none": "None",
@@ -16707,11 +16712,11 @@
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
       "about": "{store}, seller order {order}.",
-      "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and MondaPac bears the loss.",
+      "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
         "seller": "Recover from the seller",
-        "platform": "MondaPac bears the loss"
+        "platform": "Mondapac bears the loss"
       },
       "nothing-to-recover": "Nothing is left to recover from this seller.",
       "amount": {
@@ -27074,7 +27079,7 @@
       "unknown": "Unknown"
     },
     "fleet": {
-      "mondapac_drive": "MondaPac Drive",
+      "mondapac_drive": "Mondapac Drive",
       "uber_direct": "Uber Direct",
       "zoom2u": "Zoom2u",
       "doordash_drive": "DoorDash Drive",
@@ -29173,7 +29178,7 @@
       "payout-accounts": {
         "title": "Seller accounts",
         "about": "The Stripe payout accounts of the sellers. Read only.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {
             "label": "Payouts",
@@ -29188,7 +29193,7 @@
       "payout-accounts-sellerId": {
         "title": "Seller account",
         "about": "One seller's Stripe account: whether it can receive payouts and what Stripe still needs.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {
             "label": "Payouts",
@@ -35344,25 +35349,25 @@
     },
     "rule": {
       "off": "{amount} off",
-      "cart": "{discount} the cart.",
-      "code": "{discount} the cart with the code {code}.",
+      "cart": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}}.",
+      "code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}.",
       "sale": "{discount} the chosen products.",
       "free-delivery": "Free delivery.",
       "delivery": "{discount} delivery.",
       "campaign": "{discount}, shared with the sellers who join.",
-      "tier": "{discount} carts of {threshold} or more.",
+      "tier": "{discount} {scope, select, chosen {the chosen products when the cart has {threshold} or more of them} store {the store’s products when the cart has {threshold} or more of them} other {carts of {threshold} or more}}.",
       "buy-get": "Buy {buy}, get {discount} the next {get}.",
       "buy-get-free": "Buy {buy}, get {get} free.",
       "multi-buy": "{count} for {price}.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
-      "code-group": "{discount} the cart with the code {code}, only for the customers of one customer group.",
-      "batch-code": "{discount} the cart with one of the unique codes.",
-      "batch-code-group": "{discount} the cart with one of the unique codes, only for the customers of one customer group.",
+      "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
+      "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
-        "MANUAL_GROUP": "{discount} for the customers of a customer group.",
+        "MANUAL_GROUP": "{discount} for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
         "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
         "SELLER_NEW": "{discount} the customer’s first order from this store.",
         "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
@@ -35373,10 +35378,18 @@
       "gift": "Spend {spend} at the store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "goods": {
         "ALL": "Any product",
+        "STORE": "Any product of this store",
         "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
         "CATEGORY": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
         "BRAND": "{count, plural, one {# chosen brand} other {# chosen brands}}",
         "COLLECTION": "{count, plural, one {# chosen collection} other {# chosen collections}}"
+      },
+      "goods-named": {
+        "PRODUCT": "{count, plural, one {Product} other {# products}}: {names}",
+        "CATEGORY": "{count, plural, one {Category} other {# categories}}: {names}, with the categories under {count, plural, one {it} other {them}}",
+        "BRAND": "{count, plural, one {Brand} other {# brands}}: {names}",
+        "COLLECTION": "{count, plural, one {Collection} other {# collections}}: {names}",
+        "more": "{names} and {more, number} more"
       },
       "sellers": "{count, plural, =0 {Any seller} one {# chosen seller} other {# chosen sellers}}",
       "any-zone": "All zones",
@@ -36185,7 +36198,7 @@
       },
       "order": {
         "label": "Order",
-        "help": "Paid orders of this customer, newest first.",
+        "help": "Paid orders of this customer, newest first. To find an order older than the latest 100, type its full number.",
         "choose": "Search by order number",
         "empty": "This customer has no paid order.",
         "failed": "The orders could not be loaded."
@@ -36904,6 +36917,7 @@
       "plan": "Plan a campaign",
       "confirm": "Confirm dates…",
       "change": "Change dates…",
+      "no-occasions": "No occasions left this year",
       "waiting": "Waiting for dates",
       "unconfirmed": "Dates not confirmed",
       "prepare": "Start preparing on {day}",

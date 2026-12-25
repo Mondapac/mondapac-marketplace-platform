@@ -190,6 +190,7 @@ const queue = (products = true) =>
       products={products}
       promotions={{ open: 2 }}
       canOpenSellers
+      ruleNames={{ products: true, brands: true, collections: true, customers: true }}
     />,
   );
 const commands = () =>
@@ -403,7 +404,7 @@ describe('the ways in from Marketing › Promotions', () => {
       <PromotionsView
         manager
         canOpenSellers
-        canOpenProducts
+        ruleNames={{ products: true, brands: true, collections: true, customers: true }}
         csrfToken="csrf-1"
         paging="pages"
         accountId="acc-1"
@@ -432,7 +433,14 @@ describe('the ways in from Marketing › Promotions', () => {
           ...patch,
         }}
         initialTab={undefined}
-        gates={{ sellers: true, customers: true, orders: true, products: true }}
+        gates={{
+          sellers: true,
+          customers: true,
+          orders: true,
+          products: true,
+          brands: true,
+          collections: true,
+        }}
         csrfToken="csrf-1"
         zone="Australia/Brisbane"
       />,

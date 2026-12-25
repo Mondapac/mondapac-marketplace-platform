@@ -309,7 +309,7 @@ describe('admin sign-in', () => {
     await screen.findByText('Enter your 6-digit code');
     // The title is set in an effect, after the step renders.
     await waitFor(() =>
-      expect(document.title).toBe('Two-step verification – Admin account – MondaPac'),
+      expect(document.title).toBe('Two-step verification – Admin account – Mondapac'),
     );
     view.unmount();
   });

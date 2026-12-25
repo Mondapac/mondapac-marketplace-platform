@@ -8,7 +8,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../src/server/session.ts';
-import { displayZone } from '../../../src/shared/format.ts';
+import { localZone } from '../../../src/shared/format.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -60,7 +60,7 @@ export default async function PayoutAccountsPage() {
         paging={paging}
         accountId={session.accountId}
         marketId={marketId}
-        zone={displayZone(session.timezone)}
+        zone={localZone(session.timezone, session.marketTimezone)}
       />
     </AdminShell>
   );

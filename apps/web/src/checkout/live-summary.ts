@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiResult, CheckoutSummary, OrderRequestBody } from '../account/customer-api.ts';
 import type { CartView } from '../cart/cart.ts';
+import { mayStillWork } from '../cart/discount-code.ts';
 import type { Money } from '../storefront/types.ts';
 
 // The checkout summary of the server (BUG-054). The cart does not know the discounts promotions
@@ -71,6 +72,10 @@ export type SummaryState =
  * The server's summary for `order` (null: nothing to ask). `key` names everything the price
  * depends on that the order body does not hold (the cart's lines): a new key asks again, and so
  * does `reload`. An answer to an older question is dropped.
+ *
+ * A code refused for good is not sent again, so the page's next question is the same order without
+ * it. The answer that refused the code already is the answer to that one: asking again would only
+ * switch Pay off for a moment, right when the buyer presses it.
  */
 export function useCheckoutSummary(
   order: OrderRequestBody | null,
@@ -78,25 +83,43 @@ export function useCheckoutSummary(
   read: (order: OrderRequestBody) => Promise<ApiResult<CheckoutSummary>>,
 ): { readonly state: SummaryState; readonly reload: () => void } {
   const [asked, setAsked] = useState(0);
-  const question = order === null ? null : `${JSON.stringify(order)}|${key}|${asked}`;
+  const questionOf = (body: OrderRequestBody) => `${JSON.stringify(body)}|${key}|${asked}`;
+  const question = order === null ? null : questionOf(order);
   const [answer, setAnswer] = useState<{
     readonly question: string;
+    /** The same order without the code, when this answer refused the code for good. */
+    readonly without: string | null;
     readonly state: SummaryState;
   } | null>(null);
   useEffect(() => {
     if (order === null || question === null) return;
+    if (answer !== null && answer.without === question && answer.state.kind === 'ready') {
+      // From here it is the answer without the code only: the code chosen again is asked again,
+      // and the refusal, kept with the code itself, is not shown for another code.
+      const summary = { ...answer.state.summary, code: null };
+      setAnswer({ question, without: null, state: { kind: 'ready', summary } });
+      return;
+    }
+    const withoutCode = { ...order };
+    delete withoutCode.code;
     let current = true;
     read(order).then(
       (result) => {
         if (!current) return;
+        if (result.kind !== 'ok') {
+          setAnswer({ question, without: null, state: { kind: 'failed' } });
+          return;
+        }
+        const { value: summary } = result;
+        const refused = summary.code !== null && !mayStillWork(summary.code);
         setAnswer({
           question,
-          state:
-            result.kind === 'ok' ? { kind: 'ready', summary: result.value } : { kind: 'failed' },
+          without: refused ? questionOf(withoutCode) : null,
+          state: { kind: 'ready', summary },
         });
       },
       () => {
-        if (current) setAnswer({ question, state: { kind: 'failed' } });
+        if (current) setAnswer({ question, without: null, state: { kind: 'failed' } });
       },
     );
     return () => {
@@ -109,7 +132,7 @@ export function useCheckoutSummary(
   const state: SummaryState =
     question === null
       ? { kind: 'idle' }
-      : answer !== null && answer.question === question
+      : answer !== null && (answer.question === question || answer.without === question)
         ? answer.state
         : { kind: 'loading' };
   return { state, reload };

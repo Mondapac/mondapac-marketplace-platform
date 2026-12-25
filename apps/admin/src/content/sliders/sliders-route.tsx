@@ -7,7 +7,7 @@ import { panelHostFor } from '../../server/bff.ts';
 import { panelConfig } from '../../server/config.ts';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
 import { PREVIEW_FRAME_PATH, previewFrameSource } from '../../server/security-headers.ts';
@@ -41,7 +41,7 @@ export async function SlidersRoute({ sliderId }: { readonly sliderId?: string })
   const screen = {
     gates: sliderGatesOf(permissionKeys),
     csrfToken,
-    zone: displayZone(timezone),
+    zone: localZone(timezone, marketTimezone),
   };
   let content = null;
   if (sliderId === undefined) {

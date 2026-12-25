@@ -11,7 +11,7 @@ import { UNAVAILABLE_STALE, unavailableProblemOf } from './errors.ts';
 import { liveRefunds, remainingUnits, type Money, type SellerOrderView } from './types.ts';
 
 /**
- * "Mark unavailable": the shop picks the units it cannot send; MondaPac refunds them to the
+ * "Mark unavailable": the shop picks the units it cannot send; Mondapac refunds them to the
  * customer at once at their frozen price (and the rest of the shipping fee when nothing is left to
  * send), and the shop bears the refund. A protected action: the step-up dialog may ask for a code.
  * The refund amount is worked out by the API; this dialog lists the units and shows the amount
