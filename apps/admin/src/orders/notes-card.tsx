@@ -2,10 +2,10 @@
 
 import { Banner, Button, Card, TextAreaField } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import type { AdminNote } from './types.ts';
 
 /** The note limit of the API (domain/admin-order-note.ts NOTE_MAX_LENGTH), in code points. */
@@ -30,7 +30,7 @@ export function NotesCard({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('orders.notes');
-  const locale = useLocale();
+  const instant = useInstant();
   const router = useRouter();
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
@@ -116,7 +116,7 @@ export function NotesCard({
               <span className="text-sm text-fg-muted">
                 {t('by', {
                   author: note.byYou ? t('you') : note.authorName?.trim() || t('unknown-author'),
-                  at: formatInstant(note.createdAt, locale),
+                  at: instant(note.createdAt),
                 })}
               </span>
             </li>

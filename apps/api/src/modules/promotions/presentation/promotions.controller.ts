@@ -26,6 +26,7 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
@@ -36,6 +37,8 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { clientAddressFrom } from '../../../platform/http/client-address';
+import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { ApplyReferralCode } from '../application/use-cases/apply-referral-code.use-case';
 import { ListCustomerPromotionCredits } from '../application/use-cases/list-customer-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from '../application/use-cases/list-customer-promotion-usages.use-case';
@@ -1575,8 +1578,8 @@ export class CustomerReferralController {
       'An unknown code, or a Market with no live program, is promotions.not-found. The own code, ' +
       'the code of a customer with all the rewarded friends allowed, an earlier order (or an ' +
       'unreadable order history) and an earlier referral are all ' +
-      'promotions.referral-not-eligible (409). The reward is paid after the first qualifying ' +
-      'order is delivered.',
+      'promotions.referral-not-eligible (409). Wrong codes have a limit of their own, per account ' +
+      'and per client address. The reward is paid after the first qualifying order is delivered.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ApplyReferralRequest })
@@ -1586,6 +1589,7 @@ export class CustomerReferralController {
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled or promotions.not-found' })
   @ApiConflictResponse({ ...ERROR, description: 'promotions.referral-not-eligible' })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'promotions.unavailable' })
   async applyCode(
     @Call() context: CallContext,
@@ -1595,7 +1599,13 @@ export class CustomerReferralController {
   ) {
     noStore(response);
     const { code } = bodyOf(request, requestBody, ['code']);
-    const result = await this.apply.execute(context, { code });
+    const result = await this.apply.execute(context, {
+      code,
+      clientOrigin: clientOriginOf(clientAddressFrom(request)),
+    });
+    if (!result.ok && result.error.code === 'request.throttled') {
+      response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
+    }
     return appliedReferralBody(
       settle(this.#logger, 'promotions.apply-referral-route', context, result, 'applied'),
     );

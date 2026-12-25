@@ -24,9 +24,9 @@ import { locked } from './shared';
 // which decides a referral on its own, and by the release of a held one.
 //
 // A referral is paid under the terms it was made under, so a program that was changed or switched
-// off since still pays the friends who joined before. Two things come from the newest version: the
-// month's budget (the brake of the whole program) and, for a version in test mode, whether the
-// program is real by now. A referral made before the versions existed keeps the old rule: its
+// off since still pays the friends who joined before; one made under a version in test mode stays a
+// test, also once the program is real. The month's budget (the brake of the whole program) comes
+// from the newest version. A referral made before the versions existed keeps the old rule: its
 // REFERRAL promotion, while that is live.
 //
 // The caller locks the REFERRAL promotion first (`lockProgram`): the caps and the month's budget
@@ -82,7 +82,7 @@ export const minFirstOrderOf = ({ promotion, own }: ReferralProgram): bigint =>
  * versions), or nothing may be paid in this Market yet. The size of the order is not looked at.
  */
 export function payFor(
-  { promotion, own, newest }: ReferralProgram,
+  { promotion, own }: ReferralProgram,
   settings: PromotionsSettings,
   facts: Pick<DeliveredSellerOrderFacts, 'testOrder'>,
   now: Temporal.Instant,
@@ -96,7 +96,7 @@ export function payFor(
       gstRulingConfirmed: settings.rules.gstRulingConfirmed,
     });
   if (own !== null) {
-    const mode = modeOf(own.testMode && newest?.testMode !== false);
+    const mode = modeOf(own.testMode);
     if (mode === 'SKIP') return null;
     const referrer = cappedReward(own.referrer, limits.maxRewardMinor);
     const referee = cappedReward(own.referee, limits.maxRewardMinor);

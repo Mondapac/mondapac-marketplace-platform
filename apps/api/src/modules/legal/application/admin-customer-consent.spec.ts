@@ -12,7 +12,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { ConsentSource } from '../domain/marketing-consent';
+import type { ConsentSource, MarketingChannel } from '../domain/marketing-consent';
 import { CustomerConsentFacadeImplementation } from '../presentation/customer-consent.facade';
 import type { LegalDependencies } from './legal-dependencies';
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
@@ -76,6 +76,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         source: ConsentSource,
         hours: number,
         chosen: Pick<MarketingConsentRecord, 'kinds' | 'wording'> = { kinds: null, wording: null },
+        channel: MarketingChannel = 'email',
       ) => {
         n += 1;
         const at = T0.add({ hours });
@@ -84,7 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)(
           {
             id: id<'MarketingConsent'>(0x100 + n),
             accountId,
-            channel: 'email',
+            channel,
             granted,
             source,
             ...chosen,
@@ -94,7 +95,7 @@ describe.each([['AU'], ['ZZ']] as const)(
           {
             id: id<'MarketingConsentChange'>(0x200 + n),
             accountId,
-            channel: 'email',
+            channel,
             granted,
             source,
             ...chosen,
@@ -129,6 +130,22 @@ describe.each([['AU'], ['ZZ']] as const)(
         value: {
           channels: [
             { channel: 'email', granted: false, source: null, kinds: [], changedAt: null },
+          ],
+        },
+      });
+    });
+
+    it('names notifications on a device only once the customer chose', async () => {
+      const { facade, change } = setUp();
+      const phone = { kinds: ['offers', 'news'], wording: 'phone-1' } as const;
+      await change(market, CUSTOMER, true, 'account', 1, phone, 'push');
+      const answer = await facade.adminCustomerConsent(admin(), CUSTOMER);
+      expect(answer).toMatchObject({
+        ok: true,
+        value: {
+          channels: [
+            { channel: 'email', granted: false, source: null },
+            { channel: 'push', granted: true, source: 'account', kinds: ['offers', 'news'] },
           ],
         },
       });

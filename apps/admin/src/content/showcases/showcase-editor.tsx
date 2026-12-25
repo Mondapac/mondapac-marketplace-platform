@@ -23,6 +23,12 @@ import { useCategoryChoices } from '../../catalog/product-form/category-choices.
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { pagePath } from '../pages/page-types.ts';
+import {
+  CampaignDatesNote,
+  HiddenByCampaignBadge,
+  useCampaignsOf,
+  useContentCampaigns,
+} from '../campaign-dates/campaign-notes.tsx';
 import { ShowcaseAddToPageDialog } from './showcase-add-to-page.tsx';
 import { ShowcaseConfirmDialog, ShowcasePublishDialog } from './showcase-dialogs.tsx';
 import {
@@ -122,6 +128,7 @@ export function ShowcaseEditor({
   gates,
   canAddToPage,
   canTranslate = false,
+  canOpenCampaigns = false,
   csrfToken,
   zone,
 }: {
@@ -131,6 +138,8 @@ export function ShowcaseEditor({
   readonly canAddToPage: boolean;
   /** The signed-in admin holds the translation key (the Translations window). */
   readonly canTranslate?: boolean;
+  /** The signed-in admin may open the page of a marketing campaign. */
+  readonly canOpenCampaigns?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -154,6 +163,8 @@ export function ShowcaseEditor({
   const [dialog, setDialog] = useState<Dialog>(null);
   const [previewing, setPreviewing] = useState(false);
   const { choices, load: loadChoices } = useCategoryChoices();
+
+  const campaigns = useCampaignsOf(useContentCampaigns('SHOWCASE'), detail.id);
 
   const archived = detail.status === 'archived';
   const editable = gates.edit && !archived;
@@ -363,6 +374,7 @@ export function ShowcaseEditor({
             aria-label={t('versions')}
           >
             <ShowcaseStatusBadge status={detail.status} />
+            {detail.status === 'live' ? <HiddenByCampaignBadge value={campaigns} /> : null}
             <span className="text-sm text-fg-muted">
               {detail.live === null
                 ? t('not-live')
@@ -409,6 +421,14 @@ export function ShowcaseEditor({
           </ul>
         </Banner>
       ) : null}
+      {archived ? null : (
+        <CampaignDatesNote
+          kind="SHOWCASE"
+          value={campaigns}
+          zone={zone}
+          canOpen={canOpenCampaigns}
+        />
+      )}
       {detail.checks.filter((check) => check.severity === 'warn').length > 0 ? (
         <Banner tone="attention" title={t('warnings')}>
           <ul className="m-0 list-disc ps-5">

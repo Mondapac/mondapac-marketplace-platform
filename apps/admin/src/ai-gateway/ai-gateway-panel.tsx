@@ -12,10 +12,10 @@ import {
   TextField,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { SettingHistoryCards } from '../shared/setting-history-cards.tsx';
 import { REVIEW_NOTE_MAX, isNoteFailure, useSentForReview } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -61,7 +61,7 @@ export function AiGatewayPanel({
 }) {
   const t = useTranslations('ai-gateway');
   const root = useTranslations();
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const sentForReview = useSentForReview();
   const [rows, setRows] = useState(initial);
@@ -293,7 +293,7 @@ export function AiGatewayPanel({
               help={`${t(`capabilities.help.${code}`)} ${
                 row.updatedAt === null
                   ? t('never-changed')
-                  : t('last-changed', { when: formatInstant(row.updatedAt, locale) })
+                  : t('last-changed', { when: instant(row.updatedAt) })
               }`}
               plain
             >

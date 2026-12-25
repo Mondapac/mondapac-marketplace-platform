@@ -12,7 +12,7 @@ import { InvitePage } from '../src/account/invite/invite-page.tsx';
 import { RewardsPage } from '../src/account/rewards/rewards-page.tsx';
 import { forgetWallet } from '../src/account/wallet-api.ts';
 import { reportedPath } from '../src/analytics/page-path.ts';
-import { FriendInvite } from '../src/invite/friend-invite.tsx';
+import { FriendInvite, FriendInviteUnread } from '../src/invite/friend-invite.tsx';
 import { friendOfferOf } from '../src/invite/friend-offer.ts';
 import {
   clearInvite,
@@ -283,6 +283,23 @@ describe('the kept invitation', () => {
 
 describe('the page of a friend’s link', () => {
   const page = () => <FriendInvite code={CODE} offer={friendOfferOf(offer)!} />;
+
+  it('does not call the link over while the invite cannot be read, and reads it again', async () => {
+    const refresh = vi.spyOn(router, 'refresh');
+    show(<FriendInviteUnread />);
+    expect(screen.getByText(/Try the link again in a moment/)).toBeTruthy();
+    expect(screen.queryByText(/no longer valid/)).toBeNull();
+    expect(screen.queryByText(/^It still does not open/)).toBeNull();
+    fireEvent.click(await button('Try again'));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // Still on this page after the read: it says so, and can be tried once more.
+    expect((await screen.findByText(/^It still does not open/)).getAttribute('role')).toBe(
+      'status',
+    );
+    fireEvent.click(await button('Try again'));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    refresh.mockRestore();
+  });
 
   it('says what a visitor gets and what it takes, keeps the code and uses nothing', async () => {
     answers[SESSION] = signedOut;

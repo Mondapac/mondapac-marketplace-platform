@@ -76,6 +76,15 @@ Owner, 24 Dec 2026: linked popups, slides and showcases show by the campaign's d
 - **Where**: the public popup, the slides of a page, live showcases, and what engagement counts. The
   admin's previews and the showcase health job ignore it: they look at content before it shows.
 - **A failed read hides** every popup, slide and showcase of that answer, which is then not cached.
+- **The panel says so.** `GET marketing/admin/content-campaigns?kind&ids` answers, for up to 100 popups,
+  slides (by the slide's own id) or showcases, the planned campaigns that hold them and `hidden` when
+  none runs. Its rules are the read keys of the content (`storefront.popup.read`,
+  `storefront.slide.read`, `storefront.showcase.read`), not `marketing.campaign.view`: an editor must
+  know why a piece is hidden, and gets only the name, the dates and the state. So the name and dates of
+  a planned campaign leave the protected key on purpose; drafts, budgets, goals and links do not. With the switch off it
+  reads nothing and the panel shows nothing. The lists and editors name the campaign and its dates
+  and add "Hidden by campaign" beside Live; the page of a campaign says when buyers do not see
+  a live piece, and an ended campaign calls nothing Ready. A failed read says it could not check.
 
 ## The budget check
 
@@ -327,13 +336,12 @@ campaign: docs/modules/marketing/campaign-emails.md.
 - FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
-- FE-20261224-marketing-campaign-dates-in-editors: the popup, slider and showcase editors do not say
-  yet that a campaign decides, and the page of an ended campaign still shows Live beside content that
-  buyers no longer see. Do it before `marketing.campaignDisplay` is switched on.
+- FE-20261225-marketing-campaign-dates-in-calendars: the popups calendar, the slider schedule and the
+  sliders list still go by a piece's own dates.
 - When the campaigns' times cannot be read (only with the switch on), every popup, slide and showcase
   of that answer is hidden, also those in no campaign and the fallback slide, so the top of the home
   page is empty until the next read. Before the switch goes on, connect an alert to the log line
-  `storefront.campaign-display.unavailable`.
+  `storefront.campaign-display.unavailable` (FE-20261225-campaign-display-unavailable-alert).
 - FE-20261225-seller-referral-default-roles, FE-20261225-seller-referral-buyer-check,
   FE-20261225-seller-referral-own-link-history and FE-20261225-seller-referral-notices: what the shop
   referral leaves for later.

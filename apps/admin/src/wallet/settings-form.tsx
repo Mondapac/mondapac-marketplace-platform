@@ -19,13 +19,13 @@ import {
   type BadgeTone,
   useDelayedLoading,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory, useWinnerTitle } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import {
   isNoteFailure,
   ReviewNoteField,
@@ -63,7 +63,7 @@ export function SettingsForm({
 }) {
   const t = useTranslations('wallet');
   const root = useTranslations();
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const chrome = useSettingsChrome();
   const [settings, setSettings] = useState<WalletSettings | null>(null);
@@ -328,7 +328,7 @@ export function SettingsForm({
           <p className="text-fg-muted">
             {settings.updatedAt === null
               ? t('settings.never-changed')
-              : t('settings.changed', { when: formatInstant(settings.updatedAt, locale) })}
+              : t('settings.changed', { when: instant(settings.updatedAt) })}
           </p>
           {(current === 'paused' || current === 'frozen') &&
           reasonLabel(settings.reason) !== null ? (
