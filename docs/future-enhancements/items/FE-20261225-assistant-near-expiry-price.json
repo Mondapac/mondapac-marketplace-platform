@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-assistant-near-expiry-price",
+  "area": "assistant",
+  "title": "Let the shopping assistant tell a near-expiry price with its date",
+  "desc": "The assistant's product card has no place for the date on a pack, so it tells the ordinary price of such a product, higher than the page the buyer opens. With a date field on the card it could tell the sale price.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "after promotions.nearExpirySale is on in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

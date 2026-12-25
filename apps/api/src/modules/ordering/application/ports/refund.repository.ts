@@ -3,10 +3,11 @@ import type { LedgerState } from '../../domain/order';
 import type { Refund, RefundReason, RefundState, RefundTarget } from '../../domain/refund';
 import type { RefundLimit, RefundUsage } from '../../domain/refund-limits';
 
-/** A pending refund with the PaymentIntent it gives money back from. */
+/** A pending refund with the PaymentIntent and the buyer's account it gives money back to. */
 export interface PendingRefund {
   readonly refund: Refund;
   readonly paymentIntentId: string;
+  readonly accountId: Id<'Account'>;
 }
 
 /** A succeeded refund not yet in the seller ledger, with what the ledger step needs beside it. */
@@ -181,13 +182,37 @@ export interface RefundRepository {
   ): Promise<'removed' | 'stale'>;
 
   /**
-   * Marks a pending refund succeeded and writes its credit note. False when it was no longer
+   * Notes that Stripe confirmed the card part of a pending refund that also gives credit back.
+   * False when it was noted before or the refund is no longer pending.
+   */
+  markCardSettled(
+    market: MarketContext,
+    refund: Refund,
+    stripeRefundId: string,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+
+  /**
+   * The wallet did not give the credit part back: leaves the pending refund alone until `until` and
+   * counts the attempt. With `alertAt` the admins should know: true when they were not told before
+   * (the caller tells them in the same unit).
+   */
+  postponeCredit(
+    market: MarketContext,
+    refund: Refund,
+    until: Temporal.Instant,
+    alertAt: Temporal.Instant | null,
+  ): Promise<boolean>;
+
+  /**
+   * Marks a pending refund succeeded and writes its credit note; `stripeRefundId` is null when all
+   * of it went back as store credit. False when it was no longer
    * pending (another run settled it): nothing is written.
    */
   markSucceeded(
     market: MarketContext,
     refund: Refund,
-    stripeRefundId: string,
+    stripeRefundId: string | null,
     creditNote: CreditNoteRecord,
   ): Promise<boolean>;
 
@@ -227,11 +252,16 @@ export interface RefundRepository {
 
   /**
    * Pending refunds asked for before `window.before`, oldest first: those Stripe made (read back
-   * by id) at any age, the others only after `window.after` (while Stripe keeps their key).
+   * by id) or that give back credit only at any age, the others only after `window.after` (while
+   * Stripe keeps their key). One whose credit the wallet refused comes back at its own time.
    */
   findPending(
     market: MarketContext,
-    window: { readonly after: Temporal.Instant; readonly before: Temporal.Instant },
+    window: {
+      readonly after: Temporal.Instant;
+      readonly before: Temporal.Instant;
+      readonly now: Temporal.Instant;
+    },
     limit: number,
   ): Promise<readonly PendingRefund[]>;
 }

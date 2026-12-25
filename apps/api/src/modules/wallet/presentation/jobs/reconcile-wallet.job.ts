@@ -20,7 +20,7 @@ export function reconcileWalletJob(reconcile: ReconcileWallet): JobDefinition {
     async run(context: JobContext): Promise<void> {
       const result = await reconcile.execute(context, {});
       if (!result.ok) throw new Error(`${RECONCILE_WALLET_JOB} refused: ${result.error.code}`);
-      const { mismatches, journalsRead, complete, readFailed } = result.value;
+      const { mismatches, journalsRead, complete, readError } = result.value;
       const fields = { marketId: context.market.marketId, correlationId: context.correlationId };
       for (const { check, subject } of mismatches) {
         logger.error({ msg: `${RECONCILE_WALLET_JOB}.mismatch`, ...fields, check, subject });
@@ -28,7 +28,9 @@ export function reconcileWalletJob(reconcile: ReconcileWallet): JobDefinition {
       const summary = { ...fields, mismatches: mismatches.length, journalsRead, complete };
       if (complete) logger.log({ msg: RECONCILE_WALLET_JOB, ...summary });
       else logger.warn({ msg: `${RECONCILE_WALLET_JOB}.incomplete`, ...summary });
-      if (readFailed) throw new Error(`${RECONCILE_WALLET_JOB}: the journals could not be read`);
+      if (readError !== null) {
+        throw new Error(`${RECONCILE_WALLET_JOB}: the journals could not be read (${readError})`);
+      }
     },
   };
 }

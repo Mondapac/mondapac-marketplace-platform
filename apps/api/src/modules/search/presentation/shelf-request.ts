@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import type { OffersPageRequest } from '../domain/offers-page';
 import type { BoughtTogetherRequest, ShelfRequest } from '../domain/shelf-query';
 
 const WHOLE_NUMBER = /^[0-9]{1,6}$/u;
@@ -25,12 +26,23 @@ export function boughtTogetherRequestOf(query: Record<string, unknown>): BoughtT
   return { offer, limit };
 }
 
+/** The query string of the offers route: a category, an area, a store, `limit` and `page`. */
+export const offersRequestOf = (query: Record<string, unknown>): OffersPageRequest => {
+  const { category, area, store, limit, page } = readQuery(query, OFFER_NAMES);
+  return { category, area, store, limit, page };
+};
+
+const OFFER_NAMES = ['category', 'area', 'store', 'limit', 'page'] as const;
+type QueryName = (typeof OFFER_NAMES)[number] | 'offer';
+
 function readQuery(
   query: Record<string, unknown>,
-  allowed: readonly ('category' | 'offer' | 'limit' | 'page')[],
+  allowed: readonly QueryName[],
 ): {
   category: string | undefined;
   offer: string | undefined;
+  area: string | undefined;
+  store: string | undefined;
   limit: number | undefined;
   page: number | undefined;
 } {
@@ -42,7 +54,7 @@ function readQuery(
       path: Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'),
       code: 'unknown-field',
     }));
-  const text = (name: 'category' | 'offer' | 'limit' | 'page'): string | undefined => {
+  const text = (name: QueryName): string | undefined => {
     const value = query[name];
     if (value === undefined || !allowed.includes(name)) return undefined;
     if (typeof value !== 'string') {
@@ -53,6 +65,8 @@ function readQuery(
   };
   const category = text('category');
   const offer = text('offer');
+  const area = text('area');
+  const store = text('store');
   const limitText = text('limit');
   let limit: number | undefined;
   if (limitText !== undefined) {
@@ -66,5 +80,5 @@ function readQuery(
     else fields.push({ path: 'page', code: 'range' });
   }
   if (fields.length > 0) throw fail(400, 'validation.failed', { fields });
-  return { category, offer, limit, page };
+  return { category, offer, area, store, limit, page };
 }

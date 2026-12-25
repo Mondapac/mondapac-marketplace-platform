@@ -2012,8 +2012,45 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       expect(commissionCapped.totals.platformShare).toBe(150n);
     });
 
+    it("knows a shop's new and returning customers from that shop's orders only (PR 2.4)", () => {
+      const lines = [line('l1', 's1', P), line('l2', 's2', P)];
+      const off = (
+        audience: CalculationPromotion['audience'],
+        facts: ReadonlyMap<string, number | null> | null | undefined,
+      ) =>
+        run(market, {
+          lines,
+          promotions: [
+            group({ audience, layer: 'SELLER_CART', platformShareBps: 0, sellerId: 's1' }),
+          ],
+          customer: {
+            // An old customer of the platform: says nothing about the shop.
+            daysSinceLastOrder: 400,
+            followedSellerIds: null,
+            ...(facts === undefined ? {} : { daysSinceLastOrderBySeller: facts }),
+          },
+        }).lines.map((l) => l.discount);
+      const fresh = { kind: 'SELLER_NEW' } as const;
+      const back = { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 60 } as const;
+      const TENTH = P / 10n;
+      expect(off(fresh, new Map([['s1', null]]))).toEqual([TENTH, 0n]);
+      expect(off(fresh, new Map([['s1', 0]]))).toEqual([0n, 0n]);
+      expect(off(back, new Map([['s1', 60]]))).toEqual([TENTH, 0n]);
+      expect(off(back, new Map([['s1', 59]]))).toEqual([0n, 0n]);
+      expect(off(back, new Map([['s1', null]]))).toEqual([0n, 0n]);
+      // Unknown is neither: no facts, or a shop that is not in them.
+      for (const audience of [fresh, back]) {
+        for (const facts of [undefined, null, new Map([['s2', null]]), new Map([['s2', 90]])]) {
+          expect(off(audience, facts)).toEqual([0n, 0n]);
+        }
+      }
+    });
+
     it('refuses a malformed audience for the whole cart', () => {
       const bad = [
+        { kind: 'SELLER_NEW' },
+        { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 60 },
+        { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 0 },
         { kind: 'RETURNING_CUSTOMER', minDaysSinceLastOrder: 0 },
         { kind: 'DELIVERY_ZONE', zones: [] },
         { kind: 'STORE_FOLLOWER' },

@@ -38,6 +38,8 @@ import {
 import { CUSTOMER_READ_MODEL_REPOSITORY } from './application/ports/customer-read-models.repository';
 import type { ReadModelDependencies } from './application/read-model-dependencies';
 import { ReadCustomerLastOrder } from './application/use-cases/read-customer-last-order.use-case';
+import { ReadCustomerSellerLastOrders } from './application/use-cases/read-customer-seller-last-orders.use-case';
+import { ReadOwnSellerLastOrders } from './application/use-cases/read-own-seller-last-orders.use-case';
 import { ReadOwnLastOrder } from './application/use-cases/read-own-last-order.use-case';
 import { ReconcileCustomerReadModels } from './application/use-cases/reconcile-customer-read-models.use-case';
 import { SyncCustomerReadModel } from './application/use-cases/sync-customer-read-model.use-case';
@@ -751,6 +753,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerCustomersExport,
       SellerCustomerDetail,
       SellerOrderCustomers,
+      ReadCustomerSellerLastOrders,
+      ReadOwnSellerLastOrders,
       AdminSellerCustomersList,
       AdminSellerCustomersSummary,
     ].map((type) => sellerCustomerUseCaseProvider(type as SellerCustomerUseCaseClass<unknown>)),
@@ -965,6 +969,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SellerOrderCustomers,
         ReadOwnCustomerGroupMembership,
         ReadOwnFoodPreferences,
+        ReadCustomerSellerLastOrders,
+        ReadOwnSellerLastOrders,
       ],
       useFactory: (
         read: ReadCustomerLastOrder,
@@ -974,6 +980,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         orderCustomers: SellerOrderCustomers,
         ownMembership: ReadOwnCustomerGroupMembership,
         ownFood: ReadOwnFoodPreferences,
+        sellerLastOrders: ReadCustomerSellerLastOrders,
+        ownSellerLastOrders: ReadOwnSellerLastOrders,
       ) =>
         new CustomersReadFacadeImplementation(
           read,
@@ -983,6 +991,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           orderCustomers,
           ownMembership,
           ownFood,
+          sellerLastOrders,
+          ownSellerLastOrders,
         ),
     },
     {

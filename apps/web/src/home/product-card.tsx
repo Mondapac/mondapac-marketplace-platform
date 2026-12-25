@@ -4,6 +4,7 @@ import { CertificationSeal } from '../certification/certification-seal.tsx';
 import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { CardStars } from '../reviews/card-stars.tsx';
+import { PackDateLine } from '../product/pack-date-line.tsx';
 import { productHref, productQuery } from '../storefront/links.ts';
 import { averageOf } from '../reviews/reviews-model.ts';
 import { Stars } from '../reviews/stars.tsx';
@@ -104,6 +105,7 @@ export function ProductCard({
             ) : null}
           </div>
           <div className="gst">{t('including-gst')}</div>
+          <PackDateLine packDate={product.packDate} />
           {showcase?.timeLeft === true && extra.specialEndsAt !== undefined ? (
             <ShowcaseTimer
               endsAt={extra.specialEndsAt}

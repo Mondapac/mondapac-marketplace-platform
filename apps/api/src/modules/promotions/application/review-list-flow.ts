@@ -402,7 +402,11 @@ export async function viewReview(
   if (!read.ok) return read;
   const { review, promotion } = read.value;
   const productIds = [
-    ...new Set([...promotion.productIds, ...promotion.bundleItems.map((item) => item.productId)]),
+    ...new Set([
+      ...promotion.productIds,
+      ...promotion.bundleItems.map((item) => item.productId),
+      ...(promotion.giftProductId === null ? [] : [promotion.giftProductId]),
+    ]),
   ];
   const named = await sellersNamed(deps, context, [review.sellerId]);
   const names =

@@ -8,6 +8,7 @@ import { Crumbs } from '../catalog/results.tsx';
 import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { sellerHref } from '../storefront/links.ts';
 import type { FreeDelivery } from '../storefront/types.ts';
@@ -27,6 +28,7 @@ import {
   LineStepper,
   RemoveLine,
   SellerFreeBar,
+  SellerGift,
   SummaryTotals,
   TrustLines,
   groupAnchor,
@@ -126,6 +128,7 @@ export function CartPage() {
           {view.groups.map((group) => (
             <SellerGroup
               key={group.seller.id}
+              view={view}
               group={group}
               notice={notice}
               food={food}
@@ -204,12 +207,14 @@ function CheckoutAction({
 }
 
 function SellerGroup({
+  view,
   group,
   notice,
   food,
   free,
   hours,
 }: {
+  readonly view: CartView;
   readonly group: CartGroup;
   readonly notice: boolean;
   /** The lines against the buyer's food preferences (DA4). */
@@ -254,6 +259,7 @@ function SellerGroup({
           />
         </div>
       ) : null}
+      <SellerGift view={view} sellerId={seller.id} />
       <ul className="cli">
         {group.lines.map((line) => (
           <li className="ci" key={line.id}>
@@ -263,6 +269,7 @@ function SellerGroup({
               {line.item.lowStock === undefined ? null : (
                 <span className="low">{t('only-left', { count: line.item.lowStock })}</span>
               )}
+              <CartLinePackDate view={view} line={line} />
               {notice && line.item.addedAt ? (
                 <span className="pn">{t('line-price-updated')}</span>
               ) : null}

@@ -41,6 +41,7 @@ export const PROMOTION_TYPES = [
   'STORE_FOLLOWER',
   'REFERRAL',
   'CASHBACK',
+  'GIFT_WITH_PURCHASE',
 ] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
@@ -167,12 +168,25 @@ export interface PromotionDetail {
   readonly tiers: readonly { readonly thresholdMinor: string; readonly reward: Reward }[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** The free product of a gift with purchase: `getQty` units; `reward` is their highest price. */
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly { readonly productId: string; readonly quantity: number }[];
   readonly maxRepeatsPerOrder: number | null;
-  readonly flash: { readonly unitLimit: number; readonly timeZone: string } | null;
+  readonly flash: {
+    readonly unitLimit: number;
+    readonly timeZone: string;
+    /** A seller's near-expiry sale: the date on the pack buyers are shown (`YYYY-MM-DD`). */
+    readonly packDate: { readonly kind: 'USE_BY' | 'BEST_BEFORE'; readonly date: string } | null;
+  } | null;
   readonly segment: {
-    readonly kind: 'RETURNING_CUSTOMER' | 'DELIVERY_ZONE' | 'MANUAL_GROUP' | 'SELLER_EXCLUSIVE';
+    readonly kind:
+      | 'RETURNING_CUSTOMER'
+      | 'DELIVERY_ZONE'
+      | 'MANUAL_GROUP'
+      | 'SELLER_EXCLUSIVE'
+      | 'SELLER_NEW'
+      | 'SELLER_RETURNING';
     readonly minDaysSinceLastOrder: number | null;
     readonly groupId: string | null;
   } | null;

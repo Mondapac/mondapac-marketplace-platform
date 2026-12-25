@@ -20,6 +20,7 @@ import {
   MemoryBatchCodes,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -32,6 +33,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   type FakeGoodsGroups,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -78,6 +80,7 @@ import { ViewCampaignMembers } from './use-cases/view-campaign-members.use-case'
 import { ViewPromotionActivity } from './use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './use-cases/list-promotions-full.use-case';
+import { ListSaleScopes } from './use-cases/list-sale-scopes.use-case';
 import { ListSalePrices } from './use-cases/list-sale-prices.use-case';
 import { ViewAutomaticDiscount } from './use-cases/view-automatic-discount.use-case';
 import { ListStoreOffers } from './use-cases/list-store-offers.use-case';
@@ -269,6 +272,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       priceHistory: history,
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       stepUp,
       audit,
@@ -2432,6 +2436,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         currency,
         timeZone: config.timezone,
         testModeOnly: !rules.gstRulingConfirmed,
+        gifts: false,
         stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
         codeWarningBps: 1000,
@@ -2631,34 +2636,79 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     const sold = () => ({ ...unit(1), sellerId: SELLER, productId: PRODUCT });
     it('is fail-closed while no price history exists', async () => {
       await switchOn();
-      deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve(null) } };
+      deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve([null]) } };
       const result = await make(CheckWasPrice).execute(anonymous, {
-        ...sold(),
-        price: { amountMinor: 10000n, currency },
+        asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
       });
-      expect(result).toEqual({ ok: true, value: { eligible: false } });
+      expect(result).toEqual({ ok: true, value: [false] });
     });
 
     it('answers yes only on enough days at that price', async () => {
       await switchOn();
       const ask = () =>
         make(CheckWasPrice).execute(anonymous, {
-          ...sold(),
-          price: { amountMinor: 10000n, currency },
+          asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
         });
       history.days = rules.wasPrice.minDaysAtPrice - 1;
-      expect(await ask()).toEqual({ ok: true, value: { eligible: false } });
+      expect(await ask()).toEqual({ ok: true, value: [false] });
       history.days = rules.wasPrice.minDaysAtPrice;
-      expect(await ask()).toEqual({ ok: true, value: { eligible: true } });
+      expect(await ask()).toEqual({ ok: true, value: [true] });
+    });
+
+    it('answers a whole list in order, with one read of the history and one of each seller', async () => {
+      await switchOn();
+      const reads: Id<'Seller'>[] = [];
+      const inner = promotions.listSaleRuns.bind(promotions);
+      promotions.listSaleRuns = (market, scope, limit) => {
+        reads.push(scope.sellerId);
+        return inner(market, scope, limit);
+      };
+      const { minDaysAtPrice } = rules.wasPrice;
+      const days = [minDaysAtPrice, minDaysAtPrice - 1, null, minDaysAtPrice, minDaysAtPrice];
+      const asked: number[] = [];
+      deps = {
+        ...deps,
+        priceHistory: {
+          daysSoldAtPrice: (_context, asks) => {
+            asked.push(asks.length);
+            return Promise.resolve(days);
+          },
+        },
+      };
+      const price = { amountMinor: 10000n, currency };
+      const result = await make(CheckWasPrice).execute(anonymous, {
+        asks: days.map((_, n) => ({
+          ...sold(),
+          ...(n === 4 ? { sellerId: SELLER_2 } : {}),
+          price,
+        })),
+      });
+      expect(result).toEqual({ ok: true, value: [true, false, false, true, true] });
+      expect(asked).toEqual([5]);
+      expect(reads).toEqual([SELLER, SELLER_2].sort());
+    });
+
+    it('refuses a list that is too long, and reads nothing for an empty one', async () => {
+      await switchOn();
+      const price = { amountMinor: 10000n, currency };
+      const long = Array.from({ length: 201 }, () => ({ ...sold(), price }));
+      expect(await make(CheckWasPrice).execute(anonymous, { asks: long })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'asks', code: 'size' }] },
+      });
+      expect(await make(CheckWasPrice).execute(anonymous, { asks: [] })).toEqual({
+        ok: true,
+        value: [],
+      });
+      expect(history.asked).toEqual([]);
     });
 
     describe('and the days a sale ran', () => {
       const ask = async () => {
         const answer = await make(CheckWasPrice).execute(anonymous, {
-          ...sold(),
-          price: { amountMinor: 10000n, currency },
+          asks: [{ ...sold(), price: { amountMinor: 10000n, currency } }],
         });
-        return answer.ok && answer.value.eligible;
+        return answer.ok && answer.value[0] === true;
       };
       const sale = async (over: Record<string, unknown> = {}) => {
         const created = await make(CreateOwnPromotion).execute(seller(), {
@@ -3078,8 +3128,156 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     it("answers the store and products of a seller's live automatic sale, and nothing else of it", async () => {
       await own();
       expect(await list()).toEqual([
-        { sellerId: SELLER, productIds: [product(1)], needsEveryProduct: false },
+        { sellerId: SELLER, productIds: [product(1)], needsEveryProduct: false, terms: null },
       ]);
+    });
+
+    it("tells a seller's own offer in words, unless the price of the product already does", async () => {
+      const noLimits = {
+        cap: null,
+        minSpend: null,
+        buyQty: null,
+        getQty: null,
+        groupQty: null,
+        setItems: [],
+        maxShareBps: null,
+        limitedUnits: false,
+        usesPerCustomer: null,
+        timesPerOrder: null,
+        combinable: true,
+        endsAt: null,
+      };
+      const told = async (extra: Record<string, unknown>) => {
+        const id = await own({ endsAt: null, ...extra });
+        const [offer] = await list();
+        promotions.records.delete(id);
+        return offer?.terms;
+      };
+      const percent = { kind: 'percent', bps: 1000 };
+      expect(await told({ maxUsesPerCustomer: 1, capMinor: '900' })).toEqual({
+        ...noLimits,
+        kind: 'sale',
+        reward: percent,
+        cap: { amount: 900n, currency },
+        usesPerCustomer: 1,
+      });
+      expect(await told({ combinable: false })).toMatchObject({ kind: 'sale', combinable: false });
+      expect(await told({ type: 'CART_DISCOUNT', productIds: [], minSpendMinor: '5000' })).toEqual({
+        ...noLimits,
+        kind: 'cart',
+        reward: percent,
+        minSpend: { amount: 5000n, currency },
+      });
+      expect(await told({ type: 'BUY_X_GET_Y', buyQty: 2, getQty: 1 })).toEqual({
+        ...noLimits,
+        kind: 'buy-get',
+        reward: percent,
+        buyQty: 2,
+        getQty: 1,
+      });
+      // The cart holds a different, cheaper item to the seller's share: the buyer is told.
+      expect(
+        await told({
+          type: 'BUY_X_GET_Y',
+          buyQty: 2,
+          getQty: 1,
+          reward: { kind: 'PERCENT', bps: 10_000 },
+        }),
+      ).toMatchObject({
+        maxShareBps: Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps),
+      });
+      expect(
+        await told({
+          type: 'MULTI_BUY',
+          groupQty: 3,
+          groupPriceMinor: '1000',
+          reward: undefined,
+          maxRepeatsPerOrder: 2,
+        }),
+      ).toEqual({
+        ...noLimits,
+        kind: 'multi-buy',
+        reward: { kind: 'fixed', amount: { amount: 1000n, currency } },
+        // A fixed amount never takes more than the seller's largest share of the price.
+        maxShareBps: Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps),
+        groupQty: 3,
+        timesPerOrder: 2,
+      });
+      // One that runs in some hours is told until they close.
+      const local = T0.toZonedDateTimeISO(config.timezone);
+      const at = (hours: number) =>
+        local.add({ hours }).toPlainTime().toString({ smallestUnit: 'minute' });
+      expect(
+        await told({
+          type: 'BUY_X_GET_Y',
+          buyQty: 2,
+          getQty: 1,
+          hours: { weekdays: [1, 2, 3, 4, 5, 6, 7], from: at(-1), until: at(2) },
+        }),
+      ).toMatchObject({ endsAt: T0.add({ hours: 2 }) });
+      // The platform's money or the platform's own offer is never told as the store's.
+      await platform({ sellerIds: [SELLER_2] });
+      expect((await list()).every((offer) => offer.terms === null)).toBe(true);
+    });
+
+    it('answers where the sales that are a price may apply, and nothing of the others', async () => {
+      const scopes = async () => {
+        const answer = await make(ListSaleScopes).execute(anonymous, {});
+        if (!answer.ok) throw new Error(answer.error.code);
+        return answer.value;
+      };
+      const goods = { sellerIds: [SELLER], categoryIds: [], brandIds: [], goodsKnown: true };
+      await own({ maxUsesPerCustomer: 1 });
+      await own({ combinable: false });
+      await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
+      await own({ startsAt: T0.add(DAY).toString() });
+      expect(await scopes()).toEqual([]);
+      const used = await own({ maxTotalUses: 2 });
+      expect(await scopes()).toEqual([{ ...goods, productIds: [product(1)] }]);
+      // One that is used up asks search to look at goods that cost no less.
+      promotions.usage.set(used, { ...promotions.usage.get(used)!, usesCount: 2 });
+      expect(await scopes()).toEqual([]);
+      await own();
+      await own({ productIds: [], categoryIds: [id<'Category'>(0xca01)] });
+      expect(await scopes()).toContainEqual({
+        ...goods,
+        productIds: [],
+        categoryIds: [id<'Category'>(0xca01)],
+      });
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await make(ListSaleScopes).execute(anonymous, {})).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
+    });
+
+    it('never tells a near-expiry sale in words without its date, and drops it with its switch (PR 2.4)', async () => {
+      const switchedOff = deps.policy;
+      const made = await own({ maxUsesPerCustomer: 1 });
+      const near = (extra: Partial<PromotionRecord>) =>
+        promotions.records.set(made, {
+          ...promotions.records.get(made)!,
+          type: 'FLASH_SALE',
+          flashUnitLimit: 3,
+          flashTimeZone: 'UTC',
+          packDate: { kind: 'USE_BY', date: '2026-12-31' },
+          ...extra,
+        });
+      const scopes = async () => {
+        const answer = await make(ListSaleScopes).execute(anonymous, {});
+        return answer.ok ? answer.value.length : answer.error.code;
+      };
+      near({});
+      flashSales.sold = new Map([[made, 0]]);
+      expect([await list(), await scopes()]).toEqual([[], 0]);
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      expect(await list()).toMatchObject([{ sellerId: SELLER, terms: null }]);
+      near({ packDate: null });
+      expect(await list()).toMatchObject([{ terms: { kind: 'sale', limitedUnits: true } }]);
+      near({ maxUsesPerCustomer: null });
+      expect(await scopes()).toBe(1);
+      deps = { ...deps, policy: switchedOff };
+      expect(await scopes()).toBe(0);
     });
 
     it('leaves out a code, a sale that has not started or has ended, and one that is used up', async () => {
@@ -3105,7 +3303,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       promotions.records.set(zoned, { ...promotions.records.get(zoned)!, zones: ['metro'] });
       const paid = rules.gstRulingConfirmed;
       expect(await list()).toEqual(
-        paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false }] : [],
+        paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false, terms: null }] : [],
       );
     });
 
@@ -3161,7 +3359,22 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await own({ endsAt: ends.toString() });
       const answer = await ask();
       expect([...answer.entries()]).toEqual([
-        [`${unit(1).offerId}/${unit(1).variantId}`, { price: money(900n, currency), endsAt: ends }],
+        [
+          `${unit(1).offerId}/${unit(1).variantId}`,
+          { price: money(900n, currency), endsAt: ends, packDate: null },
+        ],
+      ]);
+    });
+
+    it('says the date on the pack of a near-expiry sale, and is gone with its switch (PR 2.4)', async () => {
+      const id = await own({ endsAt: T0.add({ hours: 24 }).toString() });
+      const packDate = { kind: 'BEST_BEFORE', date: '2026-12-31' } as const;
+      change(id, { type: 'FLASH_SALE', flashUnitLimit: 3, flashTimeZone: 'UTC', packDate });
+      flashSales.sold = new Map([[id, 0]]);
+      expect((await ask()).size).toBe(0);
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      expect([...(await ask()).values()]).toMatchObject([
+        { price: money(900n, currency), packDate },
       ]);
     });
 
@@ -3248,6 +3461,24 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         const id = await own();
         change(id, { productIds: [], collectionIds: [COLLECTION] });
         expect(await listed()).toEqual([[keyOf(3), 900n]]);
+      });
+
+      it('tells a collection that cannot be read from one that is gone', async () => {
+        const id = await own();
+        change(id, { productIds: [], collectionIds: [COLLECTION] });
+        const scopes = async () => {
+          const answer = await make(ListSaleScopes).execute(anonymous, {});
+          if (!answer.ok) throw new Error(answer.error.code);
+          return answer.value.map(({ productIds, goodsKnown }) => ({ productIds, goodsKnown }));
+        };
+        expect(await scopes()).toEqual([{ productIds: [product(3)], goodsKnown: true }]);
+        for (const fault of ['broken', 'throws'] as const) {
+          groups()[fault] = true;
+          expect(await scopes()).toEqual([{ productIds: [], goodsKnown: false }]);
+          groups()[fault] = false;
+        }
+        groups().lists.clear();
+        expect(await scopes()).toEqual([]);
       });
 
       it('is not shown when the products of the group cannot be read', async () => {

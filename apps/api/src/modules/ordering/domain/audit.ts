@@ -18,6 +18,8 @@ export const RefundRequested = defineAuditAction({
   after: {
     sellerOrderId: auditField.id(),
     amount: auditField.money(),
+    /** The part of `amount` that goes back as store credit; null when all of it goes to the card. */
+    credit: auditField.optional(auditField.money()),
     /** Null when the refund reverses no tax (a zero rate). */
     tax: auditField.optional(auditField.money()),
     reason: auditField.enumOf(REFUND_REASONS),

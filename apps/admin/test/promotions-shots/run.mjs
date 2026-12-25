@@ -45,6 +45,8 @@ const views = [
   ['budget', 'campaign', 'Local Produce Week', budget, false],
   ['page', 'page', 'Rule', async () => undefined, true],
   ['page-seller', 'seller', 'Rule', async () => undefined, true],
+  ['page-near-expiry', 'near-expiry', 'Rule', async () => undefined, true],
+  ['page-new-customers', 'new-customers', 'Rule', async () => undefined, true],
   ['page-sellers-tab', 'campaign', 'Kuraby Fresh Halal', async () => undefined, true],
   ['page-activity', 'activity', 'Budget changed', async () => undefined, true],
   ['reviews', 'reviews', 'Organic honey 20% off', async () => undefined, true],
@@ -72,6 +74,8 @@ const views = [
   ['form-hours', 'form&type=CART_DISCOUNT', 'Try a cart', hours, true],
   ['form-hours-errors', 'form&type=CART_DISCOUNT', 'Try a cart', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'Try a cart', async () => undefined, true],
+  ['form-gift', 'form&type=GIFT_WITH_PURCHASE', 'Try a cart', async () => undefined, true],
+  ['form-gift-errors', 'form&type=GIFT_WITH_PURCHASE', 'Try a cart', create, true],
   ['form-category', 'form&type=CART_CODE', 'Try a cart', goods('Categories', 'Spices'), true],
   ['form-brand', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Brands', 'Zar'), true],
   [

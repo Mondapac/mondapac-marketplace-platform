@@ -23,6 +23,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   type CAMPAIGN_BUDGET_ALERT_CODES,
   type PAGE_SCHEDULE_ALERT_CODES,
@@ -34,6 +35,7 @@ import {
   type ASSISTANT_SPEND_CAPS,
   type AdminSystemRequestOverdueKind,
   type CERTIFICATE_SUBMISSIONS,
+  type ORDER_CREDIT_STEP_CODES,
   type REFUND_LIMIT_KINDS,
   type HOLD_DIRECTIONS,
   type PLATFORM_IMPORT_OUTCOMES,
@@ -119,6 +121,11 @@ export type AdminReviewItem =
       readonly mismatches: number;
     }
   | {
+      readonly kind: typeof ADMIN_ORDER_CREDIT_STUCK;
+      readonly orderId: string;
+      readonly step: (typeof ORDER_CREDIT_STEP_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_REVIEW_HELD | typeof ADMIN_REVIEW_REPORTED;
       readonly reviewId: string;
     }
@@ -183,6 +190,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { campaignId: item.campaignId, alert: item.alert };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_ORDER_CREDIT_STUCK:
+      return { orderId: item.orderId, step: item.step };
     case ADMIN_REVIEW_HELD:
     case ADMIN_REVIEW_REPORTED:
       return { reviewId: item.reviewId };
@@ -203,7 +212,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
- * `marketing.campaign-budget-alert.v1` and `wallet.books-mismatched.v1`. A product revision makes a notice only while it is still
+ * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1` and
+ * `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same
