@@ -834,6 +834,8 @@ platform's money, so no Market pays them before `gstRulingConfirmed`.
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+  Since marketing plan PR 5.2 a group may have conditions instead of members added by hand; nothing
+  changes here (docs/modules/customers/notes.md, "Groups with conditions").
 - **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
   reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
   and the worker up together and leave no older node running.

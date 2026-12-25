@@ -707,6 +707,35 @@ export class MemoryOrders implements OrderRepository {
   }
   /** Succeeded refund gross per seller order, for `sellerTotalsOf` (tests set it). */
   readonly refundedBySellerOrder = new Map<string, bigint>();
+  recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .flatMap((o) =>
+          o.marketId === market.marketId &&
+          o.accountId === accountId &&
+          o.status === 'confirmed' &&
+          o.confirmedAt !== null &&
+          o.confirmedAt.epochMilliseconds >= since.epochMilliseconds
+            ? [
+                {
+                  confirmedAt: o.confirmedAt,
+                  offerIds: o.lines.map((line) => line.offerId),
+                  deliveryQuoteIds: o.sellerOrders.flatMap((s) =>
+                    s.deliveryQuote == null ? [] : [s.deliveryQuote.quoteId],
+                  ),
+                },
+              ]
+            : [],
+        )
+        .sort((a, b) => b.confirmedAt.epochMilliseconds - a.confirmedAt.epochMilliseconds)
+        .slice(0, limit),
+    );
+  }
   totalsOf(_m: MarketContext, accountId: Id<'Account'>) {
     const confirmed = [...this.rows.values()].filter(
       (o) => o.accountId === accountId && o.status === 'confirmed',

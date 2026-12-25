@@ -195,6 +195,7 @@ import { OpenObligationsOfQuery } from './application/use-cases/open-obligations
 import { OwnOpenObligationsQuery } from './application/use-cases/own-open-obligations.use-case';
 import { CustomerOrderAccountsQuery } from './application/use-cases/customer-order-accounts.use-case';
 import { CustomerOrderStatsQuery } from './application/use-cases/customer-order-stats.use-case';
+import { CustomerAudienceFactsQuery } from './application/use-cases/customer-audience-facts.use-case';
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
@@ -747,6 +748,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       OrderNoticeQuery,
       CustomerOrderStatsQuery,
       CustomerOrderAccountsQuery,
+      CustomerAudienceFactsQuery,
       CustomerSellerStatsQuery,
       SellerCustomerOrdersQuery,
       OrderPaymentRefQuery,
@@ -1151,6 +1153,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         WaitingOrderCounts,
         DeliveredPaidGoodsQuery,
         CapturedPaymentsQuery,
+        CustomerAudienceFactsQuery,
         OwnOpenOrdersBetween,
       ],
       useFactory: (
@@ -1178,6 +1181,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         waitingCounts: WaitingOrderCounts,
         paidGoods: DeliveredPaidGoodsQuery,
         captured: CapturedPaymentsQuery,
+        audienceFacts: CustomerAudienceFactsQuery,
         openBetween: OwnOpenOrdersBetween,
       ) =>
         new OrderingFacadeImplementation(
@@ -1205,6 +1209,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           waitingCounts,
           paidGoods,
           captured,
+          audienceFacts,
           openBetween,
         ),
     },

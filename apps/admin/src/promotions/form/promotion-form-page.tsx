@@ -815,7 +815,7 @@ function share(bps: number, currency: string): string {
   return ((10n * 10n ** BigInt(decimals) * BigInt(bps)) / 10_000n).toString();
 }
 
-/** One of the Market's manual customer groups, by name. */
+/** One of the Market’s customer groups, by name. */
 function GroupField({
   value,
   allowed,
@@ -846,7 +846,8 @@ function GroupField({
   const optionOf = (group: CustomerGroup) => ({
     value: group.groupId,
     label: group.name,
-    description: t('members', { count: group.memberCount }),
+    description:
+      group.memberCount === null ? t('by-conditions') : t('members', { count: group.memberCount }),
     ...(group.archived ? { note: t('archived') } : {}),
   });
   const chosen = rows.find((group) => group.groupId === value);

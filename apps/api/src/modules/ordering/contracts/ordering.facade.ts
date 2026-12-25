@@ -361,6 +361,31 @@ export interface CustomerSellerStats {
   readonly currency: string;
 }
 
+/** The newest orders, bought offers and delivery quotes {@link CustomerAudienceFacts} holds at most. */
+export const MAX_AUDIENCE_ORDERS = 20;
+export const MAX_AUDIENCE_OFFERS = 200;
+export const MAX_AUDIENCE_QUOTES = 100;
+
+/**
+ * What one customer's confirmed orders of the last year say about which rule-based customer groups
+ * they belong to (marketing plan PR 5.2). Newest first, each list cut at its maximum. Ids and
+ * instants only: no amount, no address, no personal data.
+ */
+export interface CustomerAudienceFacts {
+  /** When each of the newest orders was confirmed. */
+  readonly orderedAt: readonly Temporal.Instant[];
+  /** Each offer bought, once, with its newest order. */
+  readonly offers: readonly {
+    readonly offerId: Id<'Offer'>;
+    readonly orderedAt: Temporal.Instant;
+  }[];
+  /** The delivery quotes charged on the newest orders (a pickup has none). */
+  readonly deliveryQuotes: readonly {
+    readonly quoteId: string;
+    readonly orderedAt: Temporal.Instant;
+  }[];
+}
+
 /** The most seller orders one page of {@link OrderingFacade.sellerCustomerOrders} holds. */
 export const MAX_SELLER_CUSTOMER_ORDERS = 100;
 
@@ -435,6 +460,12 @@ export interface OrderingFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<readonly CustomerSellerStats[], CustomerOrderStatsFailure>>;
+
+  /** Rule `system`: when, what and where to one customer ordered in the last year (ids only). */
+  customerAudienceFacts(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<CustomerAudienceFacts, CustomerOrderStatsFailure>>;
 
   /**
    * Rule `permissions [ordering.seller-order.view]`: a page of the calling seller's own paid

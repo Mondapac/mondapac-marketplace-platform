@@ -1,10 +1,16 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { CATALOG_FACADE, CatalogModule, type CatalogFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
 import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
+import {
+  SHIPPING_REPORTING_FACADE,
+  ShippingModule,
+  type ShippingReportingFacade,
+} from '../shipping';
 import { INVITATION_PEERS } from './application/ports/invitation-peers';
 import type { LateBoundInvitationPeers } from './infrastructure/late-bound-invitation-peers';
 import { CUSTOMER_READ_MODEL_PEERS } from './application/ports/customer-read-model-peers';
@@ -25,7 +31,8 @@ import { customerReadModelSubscriptions } from './presentation/subscribers/custo
 
 /**
  * Binds the customers read models (phase 1, package B1; the per-seller customers of phase 3) to
- * `identity`, `ordering` and `engagement`, and the invite links (phase 4a) to `identity`,
+ * `identity`, `ordering` and `engagement`, the facts of the rule-based groups to `catalog` and
+ * `shipping` as well (marketing plan PR 5.2), and the invite links (phase 4a) to `identity`,
  * `engagement` and `sellers`. It is a
  * module of its own because `ordering` imports `customers`: `CustomersModule` provides the use
  * cases with peers that refuse (fail closed) until this module binds the real facades at start,
@@ -35,7 +42,15 @@ import { customerReadModelSubscriptions } from './presentation/subscribers/custo
  * customers entry point, so no file cycle forms.
  */
 @Module({
-  imports: [CustomersModule, IdentityModule, OrderingModule, EngagementModule, SellersModule],
+  imports: [
+    CustomersModule,
+    IdentityModule,
+    OrderingModule,
+    CatalogModule,
+    ShippingModule,
+    EngagementModule,
+    SellersModule,
+  ],
   providers: [
     registerSubscriptionsFrom(
       'customers',
@@ -67,12 +82,16 @@ export class CustomersReadModelsModule implements OnModuleInit {
     @Inject(ENGAGEMENT_FACADE) private readonly engagement: EngagementFacade,
     @Inject(INVITATION_PEERS) private readonly invitations: LateBoundInvitationPeers,
     @Inject(SELLERS_FACADE) private readonly sellers: SellersFacade,
+    @Inject(CATALOG_FACADE) private readonly catalog: CatalogFacade,
+    @Inject(SHIPPING_REPORTING_FACADE) private readonly shipping: ShippingReportingFacade,
   ) {}
 
   onModuleInit(): void {
     this.peers.bind({
       identity: this.identity,
       ordering: this.ordering,
+      catalog: this.catalog,
+      shipping: this.shipping,
       engagement: this.engagement,
     });
     this.management.bind({ identity: this.identity, ordering: this.ordering });
