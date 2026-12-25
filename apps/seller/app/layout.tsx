@@ -1,9 +1,10 @@
 import { THEME_COOKIE, themeChoice } from '@mondapac/ui';
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { textsOf } from '../src/i18n/route-texts.tsx';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,7 +18,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Reading the request headers makes every page dynamic, so the proxy's nonce reaches Next's
   // own scripts (ADR-0034 decision 6).
   const nonce = (await headers()).get('x-nonce') ?? undefined;
-  const messages = await getMessages();
+  // Only what the error page needs; each part of the panel adds its own texts in its layout.
+  const messages = await textsOf('');
   const locale = await getLocale();
   // A saved theme is set here; "system" is resolved by the head script before the first paint,
   // which changes the attribute React rendered, hence suppressHydrationWarning.

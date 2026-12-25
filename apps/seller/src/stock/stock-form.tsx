@@ -84,6 +84,8 @@ export function StockForm({
   }
 
   const labelOf = (field: { readonly key: string; readonly labelKey: string }) =>
+    // The Market configuration names the text.
+    // messages: sellers.address
     t.has(field.labelKey) ? t(field.labelKey) : field.key;
   const invalid = [
     fieldError('name') === undefined

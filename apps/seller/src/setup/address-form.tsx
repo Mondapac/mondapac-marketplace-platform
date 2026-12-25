@@ -108,6 +108,8 @@ export function AddressForm({
   const zoneChoices = regionZones.length > 0 ? regionZones : (result?.zoneOptions ?? []);
 
   function label(key: string, fallback: string): string {
+    // The Market configuration names the text.
+    // messages: sellers.address
     return t.has(key) ? t(key) : fallback;
   }
 

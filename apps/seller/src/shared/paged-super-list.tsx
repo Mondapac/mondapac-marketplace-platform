@@ -6,6 +6,8 @@ import type { ComponentProps } from 'react';
 import { callApi } from '../api/client.ts';
 
 const runtime = {
+  // The kit's own texts; a list names its section in its config (`ns`).
+  // messages: sales-lists, load
   useTranslations,
   useLocale,
   callApi,
