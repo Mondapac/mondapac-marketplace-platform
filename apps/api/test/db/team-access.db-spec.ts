@@ -200,6 +200,55 @@ describe.each(TEST_MARKETS)('Update team access in market %s (database integrati
       )
     ).rows as unknown[];
 
+  // First in the file: the roles of the other cases carry later revisions.
+  it('offers the opening hours keys to a store that confirmed revision 1, and only those (ADR-0064)', async () => {
+    own = null;
+    await app
+      .get(SeedRoles)
+      .execute(testCallContext(market, 'system', `db-team-access-${randomUUID()}`), {});
+    const [HOURS_VIEW, HOURS_MANAGE, STATUS] = [
+      'sellers.store-hours.view',
+      'sellers.store-hours.manage',
+      'sellers.store-status.manage',
+    ] as const;
+    const sellerId = await store();
+    await sql.query(
+      `INSERT INTO identity.seller_team_access
+         (market_id, tenant_id, seller_id, revision, confirmed_by_account_id, reached_at)
+       VALUES ($1, 'default', $2, 1, NULL, $3)`,
+      [code, sellerId, CREATED],
+    );
+    const owner = await member(sellerId, await roleId('seller-owner'));
+    const manager = await member(sellerId, await roleId('store-manager'));
+    const packer = await member(sellerId, await roleId('order-fulfilment'));
+    const hoursKeysOf = async (id: Id<'Account'>) =>
+      (await keysOf(id)).filter((key) => /^sellers\.store-(hours|status)\./.test(key)).sort();
+    expect([await hoursKeysOf(manager), await hoursKeysOf(packer)]).toEqual([[], []]);
+    expect(await allowed(packer, sellerId, STATUS)).toBe(false);
+
+    const view = await app.get(ViewTeamAccessUpdate).execute(as(owner, sellerId), {});
+    if (!view.ok || view.value.pending === null) throw new Error('nothing is pending');
+    expect(view.value.pending.revision).toBe(2);
+    const waiting = view.value.pending.roles.map(
+      (role) => [role.seedCode, [...role.addedKeys].sort()] as const,
+    );
+    expect(Object.fromEntries(waiting)).toEqual({
+      'store-manager': [HOURS_MANAGE, HOURS_VIEW, STATUS],
+      'order-fulfilment': [HOURS_VIEW, STATUS],
+    });
+
+    await expect(
+      app.get(ConfirmTeamAccessUpdate).execute(as(owner, sellerId), { revision: 2 }),
+    ).resolves.toEqual({ ok: true, value: { code: 'team-access.confirmed' } });
+    expect((await stepsOf(sellerId)).map((step) => step.revision)).toEqual([1, 2]);
+    expect([await hoursKeysOf(manager), await hoursKeysOf(packer)]).toEqual([
+      [HOURS_MANAGE, HOURS_VIEW, STATUS],
+      [HOURS_VIEW, STATUS],
+    ]);
+    expect(await allowed(packer, sellerId, STATUS)).toBe(true);
+    expect(await allowed(packer, sellerId, HOURS_MANAGE)).toBe(false);
+  });
+
   it('keeps every member as it is until the owner confirms, once per revision', async () => {
     own = null;
     await ship(1, undefined);
