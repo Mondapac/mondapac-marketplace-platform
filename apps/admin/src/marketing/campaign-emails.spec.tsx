@@ -40,6 +40,7 @@ const nobody = {
 };
 const draft: CampaignEmail = {
   id: id('e1'),
+  channel: 'email',
   kind: 'offers',
   texts: {
     en: {
@@ -76,6 +77,7 @@ const link = {
 const group = { groupId: id('d1'), name: 'Regulars', archived: false };
 const read = (patch: Partial<CampaignEmails> = {}): CampaignEmails => ({
   mode: 'live',
+  pushMode: 'off',
   languages: ['en', 'fa'],
   approvalAbove: 1000,
   holdOutBps: 500,
@@ -415,6 +417,87 @@ describe('the emails of a campaign', () => {
     answers(ok(read()));
     press('Try again');
     expect((await screen.findAllByText('Your iftar table')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the phone notifications of a campaign', () => {
+  const notification: CampaignEmail = {
+    ...draft,
+    channel: 'push',
+    texts: { en: { title: 'Your iftar table', body: 'Offers until Sunday.' } },
+  };
+
+  it('are not mentioned while the Market has them off', async () => {
+    answers(ok(read()));
+    await show();
+    expect(screen.queryByRole('button', { name: 'Write notification…' })).toBeNull();
+    expect(screen.queryByText(/notification/iu)).toBeNull();
+  });
+
+  it('writes one with a title and a text', async () => {
+    answers(ok(read({ pushMode: 'live', emails: [] })));
+    await show();
+    press('Write notification…');
+    expect(dialog().queryByLabelText('Subject')).toBeNull();
+    type('Title', 'Fresh dates');
+    type('Text', 'New season dates are in.');
+    inDialog('Save draft');
+    await waitFor(() => expect(commands()).toHaveLength(1));
+    expect(commands()[0]).toEqual([
+      'POST',
+      EMAILS,
+      {
+        channel: 'push',
+        kind: 'offers',
+        linkId: id('c1'),
+        groupId: null,
+        texts: { en: { title: 'Fresh dates', body: 'New season dates are in.' } },
+      },
+    ]);
+  });
+
+  it('changes a draft as what it is, and puts a refused text at its field', async () => {
+    const refused = no(422, 'validation.failed', {
+      fields: [{ path: 'texts.en.body', code: 'address' }],
+    });
+    answers(ok(read({ pushMode: 'live', emails: [notification] })), { commands: [refused] });
+    await show();
+    menu('Edit…');
+    type('Text', 'See shop.example');
+    inDialog('Save draft');
+    expect(await dialog().findByText(/A tap opens the link you choose/u)).toBeTruthy();
+    expect(commands()[0]).toMatchObject([
+      'PATCH',
+      ONE,
+      { channel: 'push', texts: { en: { title: 'Your iftar table', body: 'See shop.example' } } },
+    ]);
+  });
+
+  it('has a mode of its own, and says which of the two is switched off', async () => {
+    answers(ok(read({ mode: 'off', pushMode: 'live', emails: [draft, notification] })));
+    await show();
+    expect(screen.getByText('Emails')).toBeTruthy();
+    expect(screen.queryByText('Phone notifications')).toBeNull();
+    expect(screen.getByText(/Sending is switched off in this market. You can write/u)).toBeTruthy();
+    const open = (index: number) => {
+      const buttons = screen.getAllByRole('button', { name: 'Actions for Your iftar table' });
+      fireEvent.click(buttons[index]!);
+      const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      return items;
+    };
+    expect(open(0)).not.toContain('Schedule…');
+    expect(open(1)).toContain('Schedule…');
+  });
+
+  it('shows its second person the title and the text', async () => {
+    const waits = { ...notification, status: 'AWAITING_APPROVAL', approvable: true } as const;
+    answers(ok(read({ pushMode: 'live', emails: [waits] })));
+    await show();
+    menu('Read and approve…');
+    expect(dialog().getByText('Offers until Sunday.')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Approve notification' })).toBeTruthy();
+    expect(dialog().queryByText(/Subject:|Button:/u)).toBeNull();
   });
 });
 

@@ -111,6 +111,29 @@ const views = [
     emailStep('Your iftar table this week', 'Read and approve…'),
     false,
   ],
+  ['push', 'push', 'Fresh dates are in', still, true],
+  ['push-new', 'push', 'Fresh dates are in', press('Write notification…'), false],
+  ['push-edit', 'push', 'Fresh dates are in', emailStep('Fresh dates are in', 'Edit…'), false],
+  [
+    'push-schedule',
+    'push',
+    'Fresh dates are in',
+    emailStep('Fresh dates are in', 'Schedule…'),
+    false,
+  ],
+  [
+    'push-approve',
+    'push',
+    'Fresh dates are in',
+    async (page) => {
+      await page
+        .getByRole('button', { name: 'Actions for Ramadan starts on Monday' })
+        .last()
+        .click();
+      await page.getByRole('menuitem', { name: 'Read and approve…' }).click();
+    },
+    false,
+  ],
   ['local', 'local', 'Goal and time', still, true],
   ['content', 'page', 'Goal and time', press('Choose site content…'), false],
   ['content-refused', 'refused', 'Goal and time', refusedContent, false],
