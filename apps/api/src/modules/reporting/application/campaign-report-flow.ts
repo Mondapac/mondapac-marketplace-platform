@@ -10,6 +10,8 @@ import {
 } from '../../marketing';
 import {
   campaignOrdersOf,
+  firstOrdersOf,
+  withoutLinksOf,
   type CampaignOrders,
   type CampaignOrderSource,
   type CampaignSellerOrder,
@@ -93,7 +95,12 @@ async function readOrders(
   const orders = campaignOrdersOf(campaign, sourcesOf(campaign.orders), uses);
   if (orders.orderIds.length > MAX_CAMPAIGN_ORDERS) return 'too-many-orders';
   const sellerOrders = await deps.reader.sellerOrdersOf(market, currency, orders.orderIds, range);
-  return { orders, sellerOrders };
+  const invited = new Set<string>(
+    campaign.orders.filter((one) => one.friendIfFirst).map((one) => one.orderId),
+  );
+  const own = withoutLinksOf(campaign, orders, firstOrdersOf(invited, sellerOrders));
+  const kept = new Set(own.orderIds);
+  return { orders: own, sellerOrders: sellerOrders.filter((one) => kept.has(one.orderId)) };
 }
 
 /**

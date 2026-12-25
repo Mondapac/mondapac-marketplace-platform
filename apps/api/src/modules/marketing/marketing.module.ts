@@ -283,14 +283,22 @@ function sourceUseCaseProvider<U>(
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGN_LINK_REPOSITORY, MARKETING_POLICY, CLOCK],
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CAMPAIGN_LINK_REPOSITORY,
+        SOURCE_REPOSITORY,
+        MARKETING_POLICY,
+        CLOCK,
+      ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: OrderSourceDependencies['unitOfWork'],
         links: OrderSourceDependencies['links'],
+        sources: OrderSourceDependencies['sources'],
         policy: OrderSourceDependencies['policy'],
         clock: OrderSourceDependencies['clock'],
-      ) => new type(gate, { unitOfWork, links, policy, clock }),
+      ) => new type(gate, { unitOfWork, links, sources, policy, clock }),
     })),
     {
       provide: MARKETING_ORDER_SOURCE_FACADE,

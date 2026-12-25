@@ -120,11 +120,25 @@ describe('campaign links', () => {
     expect(counts('2027-02-01T01:00:00Z', at('2027-01-31T23:00:00Z'))).toBe(false);
   });
 
-  it('gives an order one source: the code the buyer typed wins over the link', () => {
+  it('gives an order one source: the typed code, a friend on a first order, then the link', () => {
     const partnerId = id<'CampaignPartner'>('1');
-    const link = { id: id<'CampaignLink'>('2'), openedAt: RUN.startsAt };
-    expect(sourceOf({ partnerId, link })).toEqual({ kind: 'PARTNER_CODE', id: partnerId });
-    expect(sourceOf({ partnerId: null, link })).toEqual({ kind: 'CAMPAIGN_LINK', id: link.id });
-    expect(sourceOf({ partnerId: null, link: null })).toBeNull();
+    const linkId = id<'CampaignLink'>('2');
+    const byCode = { kind: 'PARTNER_CODE', id: partnerId };
+    const byLink = { kind: 'CAMPAIGN_LINK', id: linkId };
+    for (const friendInvite of [true, false]) {
+      const told = { friendIfFirst: friendInvite };
+      expect(sourceOf({ partnerId, linkId, friendInvite })).toEqual({
+        source: byCode,
+        friendIfFirst: false,
+      });
+      expect(sourceOf({ partnerId: null, linkId, friendInvite })).toEqual({
+        source: byLink,
+        ...told,
+      });
+      expect(sourceOf({ partnerId: null, linkId: null, friendInvite })).toEqual({
+        source: null,
+        ...told,
+      });
+    }
   });
 });

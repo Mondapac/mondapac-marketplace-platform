@@ -16,8 +16,6 @@ export class FacadeOrderSources implements OrderSources {
   constructor(private readonly marketing: MarketingOrderSourceFacade) {}
 
   async record(context: CallContext, order: Parameters<OrderSources['record']>[1]): Promise<void> {
-    // Most orders come from neither, and marketing would keep nothing of them.
-    if (order.promotionIds.length === 0 && order.campaignLink === null) return;
     const work = this.marketing.recordOrderSource(context, order).then(
       (recorded) => (recorded.ok ? null : recorded.error.code),
       () => 'failed',

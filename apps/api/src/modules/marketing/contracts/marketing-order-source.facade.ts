@@ -15,8 +15,8 @@ export interface OrderSourceFacts {
 /** What checkout tells `marketing` of a placed order (marketing plan PR 4.3). */
 export interface MarketingOrderSourceFacade {
   /**
-   * Keeps where the order came from, once per order; one from neither a partner's code nor a link
-   * is not kept. The signed-in customer of the order only. One unit, so never call it inside one.
+   * Keeps where the order came from, once per order: a partner's code, a link, and whether a
+   * friend's invite brought the customer. One from none of them is not kept. The signed-in customer of the order only. One unit, so never call it inside one.
    * Statistics only: a failure must never fail the order.
    */
   recordOrderSource(

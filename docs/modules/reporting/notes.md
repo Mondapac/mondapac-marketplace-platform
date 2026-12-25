@@ -1270,6 +1270,10 @@ reporting imports marketing, never the other way: ordering already imports marke
   when it took one of its discounts and was paid in `[startsAt, endsAt)`. It counts once. The same
   order can be in the results of two campaigns (the link of one, the discount of another), so results
   of campaigns are never added together.
+- **A friend's invite** comes before a link: a linked order that a friend brought and that was the
+  buyer's first is not the campaign's, unless it took one of its discounts while the campaign ran
+  (then it counts as one with a discount only). While the first-order flag is unknown it stays with
+  the link.
 - **Which goods.** A sourced order brings all its seller orders; one with only a discount brings those
   the discount was on, as the running discounts do. Sales are goods with tax less refunded goods, so
   they are lower than GMV, which keeps refunds in.

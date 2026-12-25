@@ -140,8 +140,8 @@ model MarketingCampaignPartner {
 }
 
 /// Where one order came from: the partner whose code the buyer typed, the last campaign link of the
-/// seven days before, or both (the partner wins). Written once at placement, never changed; it
-/// names no person. An order from neither has no row.
+/// seven days before, and whether a friend's invite brought the buyer. Written once at placement,
+/// never changed; it names no person. An order from none of them has no row.
 model MarketingOrderSource {
   marketId     String                    @map("market_id") @db.VarChar(8)
   tenantId     String                    @map("tenant_id")
@@ -151,6 +151,9 @@ model MarketingOrderSource {
   linkId       String?                   @map("link_id") @db.Uuid
   /// Set with `linkId` (CHECK).
   linkOpenedAt DateTime?                 @map("link_opened_at") @db.Timestamptz(3)
+  /// Another buyer's invite brought the buyer's account. The invite is the source of a first order
+  /// only, so it is kept for every order. False also for the rows from before the column.
+  friendInvite Boolean                   @default(false) @map("friend_invite")
   recordedAt   DateTime                  @map("recorded_at") @db.Timestamptz(3)
   partner      MarketingCampaignPartner? @relation(fields: [marketId, partnerId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   link         MarketingCampaignLink?    @relation(fields: [marketId, linkId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -158,6 +161,8 @@ model MarketingOrderSource {
   @@id([marketId, orderId])
   @@index([marketId, partnerId, recordedAt])
   @@index([marketId, linkId, recordedAt])
+  /// The orders of a period from any source (Analytics > Marketing, PR 4.5).
+  @@index([marketId, recordedAt])
   @@map("order_sources")
   @@schema("marketing")
 }
