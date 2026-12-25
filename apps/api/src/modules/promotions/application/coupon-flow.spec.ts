@@ -24,6 +24,7 @@ import {
   MemoryPromotionsSetting,
   MemoryRedemptions,
   MemoryReviewQueue,
+  MemorySavedCodes,
   MemoryThresholds,
   phase3Fakes,
 } from '../../../../test/support/promotions-fakes';
@@ -46,6 +47,7 @@ import {
 } from './coupon-flow';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
+import { saveCode } from './saved-code-flow';
 import { redeem, settleRedemptions } from './redemption-flow';
 
 // Personal coupons in both Market fixtures (AU: tax ruling open; ZZ: confirmed): who may be given
@@ -136,6 +138,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       sellerCatalogue: new FakeSellerCatalogue(),
       ...phase3,
       coupons,
+      savedCodes: new MemorySavedCodes(coupons.codes),
       redemptions: new MemoryRedemptions(promotions, coupons.codes),
       stepUp,
       audit: {
@@ -561,7 +564,9 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect(await mine()).toEqual([
         {
           id: coupon.id,
+          kind: 'coupon',
           use: couponReference(coupon.id),
+          code: null,
           state: 'ready',
           reward: { kind: 'FIXED', amount: 700n },
           currency,
@@ -607,6 +612,187 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect(
         await listCouponsOfCustomer(deps, as('customer', OWNER), { customerAccountId: OWNER }),
       ).toMatchObject({ error: { code: 'access.denied' } });
+    });
+  });
+
+  describe('a code added to the account', () => {
+    /** The seller's money, so that both Markets give it to real orders: 5.00 off. */
+    const sellers = (extra: Partial<PromotionRecord> = {}) =>
+      stored({
+        ownerSellerId: SELLER,
+        funding: 'SELLER',
+        budgetMinor: null,
+        testMode: false,
+        reward: { kind: 'FIXED', amount: 500n },
+        ...extra,
+      });
+    const publicCode = (extra: Partial<PromotionRecord> = {}) =>
+      sellers({ type: 'CART_CODE', code: 'SPRING10', ...extra });
+    const generated = async (
+      text: string,
+      limits = { maxUses: 1, maxUsesPerAccount: 1 },
+      extra: Partial<PromotionRecord> = {},
+    ) => {
+      await sellers(extra);
+      const batch = id<'PromotionBatch'>(0xba7c);
+      const hash = deps.codeCrypto.hash(text);
+      await coupons.codes.insertMany(market, PROMOTION, batch, [hash], T0, limits);
+      return hash;
+    };
+    const add = (text: unknown, accountId = OWNER) =>
+      saveCode(deps, as('customer', accountId), { code: text, clientOrigin: '203.0.113.7' });
+    const added = async (text: string, accountId = OWNER) => {
+      const result = await add(text, accountId);
+      if (!result.ok || result.value.coupon === null) throw new Error(JSON.stringify(result));
+      return result.value.coupon;
+    };
+    const REFUSED = ok({ coupon: null, refusal: 'not-usable' });
+    const wrongTries = (accountId = OWNER) =>
+      phase3.codeTries.counts.get(`discount-code:${market.marketId}:${accountId}`) ?? 0;
+
+    it('keeps a public code in every account that adds it, once, and takes no use', async () => {
+      await publicCode({ maxUsesPerCustomer: 2, minSpendMinor: 3000n });
+      const first = await added(' spring10 ');
+      expect(first).toMatchObject({
+        kind: 'code',
+        use: 'SPRING10',
+        code: 'SPRING10',
+        state: 'ready',
+        maxUses: 2,
+        uses: 0,
+        minSpendMinor: 3000n,
+      });
+      expect((await added('SPRING10')).id).toBe(first.id);
+      expect((await added('SPRING10', OTHER)).id).not.toBe(first.id);
+      expect(await mine()).toEqual([first]);
+      expect(promotions.usage.get(PROMOTION)?.usesCount ?? 0).toBe(0);
+      expect(wrongTries()).toBe(0);
+      expect((await priced(cart(first.use))).code).toBe('APPLIED');
+    });
+
+    it('ties a single-use code to one account: for everybody else it no longer exists', async () => {
+      const hash = await generated('ONLYONE22');
+      const own = await added('onlyone22');
+      expect(own).toMatchObject({ kind: 'code', code: null, state: 'ready', maxUses: 1, uses: 0 });
+      expect(own.use).toBe(`SAVED-${own.id.toUpperCase()}`);
+      expect(
+        JSON.stringify(await mine(), (_k, v) => (typeof v === 'bigint' ? `${v}` : (v as unknown))),
+      ).not.toContain(hash);
+      expect(coupons.codes.rows.get(hash)?.uses).toBe(0);
+
+      expect(await add('ONLYONE22', OTHER)).toEqual(REFUSED);
+      expect(wrongTries(OTHER)).toBe(1);
+      // By its text or by the owner's reference: exactly the answer of a text nobody knows.
+      const unknown = await priced(cart('NOSUCHCODE', OTHER));
+      expect(unknown.codeRefusal).toEqual(NOT_USABLE);
+      for (const text of ['ONLYONE22', own.use]) {
+        expect(await priced(cart(text, OTHER))).toEqual(unknown);
+        expect(await refusal(text, null)).toEqual(NOT_USABLE);
+        expect((await priced(cart(text))).code).toBe('APPLIED');
+      }
+    });
+
+    it('tells its owner the real reason, and only its owner', async () => {
+      await generated('ONLYONE22', undefined, { minSpendMinor: 8000n });
+      const own = await added('ONLYONE22');
+      for (const text of ['ONLYONE22', own.use]) {
+        expect(await refusal(text)).toEqual({ reason: 'minimum-spend', remaining: 3000n });
+        expect(await refusal(text, OTHER)).toEqual(NOT_USABLE);
+      }
+      await sellers({ status: 'PAUSED' });
+      expect(await refusal(own.use)).toEqual({ reason: 'no-saving', remaining: null });
+      // Added before: still theirs, and not a wrong try.
+      expect(await add('ONLYONE22')).toEqual(ok({ coupon: null, refusal: 'no-saving' }));
+      expect(wrongTries()).toBe(0);
+      await sellers({ endsAt: T0 });
+      expect(await refusal(own.use)).toEqual({ reason: 'ended', remaining: null });
+      expect((await mine())[0]?.state).toBe('ended');
+    });
+
+    it('keeps a family card good for everybody, and says when others have used it up', async () => {
+      const hash = await generated('FAMILY222', { maxUses: 2, maxUsesPerAccount: 1 });
+      const card = await added('FAMILY222');
+      await added('FAMILY222', OTHER);
+      const third = id<'Account'>(0xc3);
+      expect((await priced(cart('FAMILY222', third))).code).toBe('APPLIED');
+      coupons.codes.take(hash, 'order-1', OTHER);
+      expect(await refusal('FAMILY222', OTHER)).toEqual({
+        reason: 'own-limit-reached',
+        remaining: null,
+      });
+      expect((await mine(OTHER))[0]).toMatchObject({ state: 'held', uses: 1, maxUses: 1 });
+      expect((await mine())[0]).toMatchObject({ state: 'ready', uses: 0 });
+      coupons.codes.take(hash, 'order-2', third);
+      expect(await refusal(card.use)).toEqual({ reason: 'ended', remaining: null });
+      expect((await mine())[0]?.state).toBe('ended');
+      expect(await refusal('FAMILY222', id<'Account'>(0xc4))).toEqual(NOT_USABLE);
+      expect(await add('FAMILY222', id<'Account'>(0xc4))).toEqual(REFUSED);
+    });
+
+    it('adds a code of a group for its members only', async () => {
+      const group = { segmentKind: 'MANUAL_GROUP', segmentGroupId: 'g-1' } as const;
+      await publicCode(group);
+      const isMember = jest.spyOn(phase3.groupMembership, 'isMember');
+      isMember.mockResolvedValue({ known: true, value: false });
+      expect(await add('SPRING10')).toEqual(REFUSED);
+      isMember.mockResolvedValue({ known: false });
+      expect(await add('SPRING10')).toEqual(REFUSED);
+      isMember.mockRejectedValueOnce(new Error('customers unreachable'));
+      expect(await add('SPRING10')).toEqual(REFUSED);
+      isMember.mockResolvedValue({ known: true, value: true });
+      expect(await added('SPRING10')).toMatchObject({ state: 'ready' });
+    });
+
+    it('says why a public code is refused, and nothing about a generated one', async () => {
+      await publicCode({ endsAt: T0 });
+      expect(await add('SPRING10')).toEqual(ok({ coupon: null, refusal: 'ended' }));
+      expect(wrongTries()).toBe(0);
+      await generated('ONLYONE22', undefined, { endsAt: T0 });
+      expect(await add('ONLYONE22')).toEqual(REFUSED);
+      // The platform's money waits for the Market's tax ruling here too; a test is never shown.
+      await stored({ type: 'CART_CODE', code: 'GIFT2000', testMode: false });
+      const answer = await add('GIFT2000');
+      if (gstRulingConfirmed) expect(answer).toMatchObject({ value: { refusal: null } });
+      else expect(answer).toEqual(REFUSED);
+      await stored({ type: 'CART_CODE', code: 'TESTS2000', testMode: true });
+      expect(await add('TESTS2000', OTHER)).toEqual(REFUSED);
+      // The reference of a coupon or of an added code is not a code to add.
+      expect(await add(couponReference(id<'Coupon'>(1)))).toEqual(REFUSED);
+    });
+
+    it('shares the limit on trying codes, and fails closed', async () => {
+      await publicCode();
+      for (let n = 0; n < 10; n += 1) expect(await add(`WRONG${n}`)).toEqual(REFUSED);
+      expect(await add('SPRING10')).toEqual({
+        ok: false,
+        error: { code: 'request.throttled', retryAfterSeconds: 60 },
+      });
+      expect((await add('SPRING10', OTHER)).ok).toBe(true);
+      phase3.codeTries.down = true;
+      expect(await add('SPRING10', OTHER)).toMatchObject({
+        error: { code: 'promotions.unavailable' },
+      });
+      phase3.codeTries.down = false;
+      for (const text of ['', '  ', 'A B', 'x'.repeat(65), 7, undefined]) {
+        expect(await add(text)).toMatchObject({ error: { code: 'validation.failed' } });
+      }
+      expect(await saveCode(deps, admin, { code: 'SPRING10' })).toMatchObject({
+        error: { code: 'access.denied' },
+      });
+      setting.row = null;
+      expect(await add('SPRING10')).toMatchObject({ error: { code: 'promotions.disabled' } });
+    });
+
+    it('leaves with its account, and a single-use code ends with it', async () => {
+      await generated('ONLYONE22');
+      await added('ONLYONE22');
+      await publicCode();
+      await added('SPRING10');
+      await forgetCouponOwner(deps, system, { accountId: OWNER });
+      await sellers();
+      expect((await mine()).map((item) => item.code)).toEqual([null]);
+      expect(await add('ONLYONE22', OTHER)).toEqual(REFUSED);
+      expect(await refusal('ONLYONE22', OTHER)).toEqual(NOT_USABLE);
     });
   });
 });

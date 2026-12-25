@@ -1134,6 +1134,11 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
+  {
+    "name": "promotions.save-code",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-free-shipping-threshold", "rule": "anonymous" },

@@ -23,6 +23,7 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
+import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { BATCH_CODE_CRYPTO, type BatchCodeCrypto } from '../application/ports/batch-code-crypto';
 import {
@@ -59,6 +60,12 @@ import {
 } from '../application/ports/market-setting.repository';
 import { OPT_IN_REPOSITORY, type OptInRepository } from '../application/ports/opt-in.repository';
 import { COUPON_REPOSITORY, type CouponRepository } from '../application/ports/coupon.repository';
+import { CODE_TRY_COUNTERS } from '../application/ports/code-try-limits';
+import {
+  SAVED_CODE_REPOSITORY,
+  type SavedCodeRepository,
+} from '../application/ports/saved-code.repository';
+import type { CodeTryCounters } from '../contracts/code-tries';
 import { CUSTOMER_ACCOUNTS, type CustomerAccounts } from '../application/ports/customer-accounts';
 import { PRICE_HISTORY, type PriceHistory } from '../application/ports/price-history';
 import {
@@ -116,6 +123,8 @@ import {
 import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { FacadeCustomerAccounts } from './facade-customer-accounts';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
+import { PrismaSavedCodeRepository } from './prisma-saved-code.repository';
+import { SubjectCodeTryCounters } from './subject-code-try-counters';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -189,6 +198,18 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: COUPON_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CouponRepository => new PrismaCouponRepository(prisma),
+  },
+  {
+    provide: SAVED_CODE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SavedCodeRepository =>
+      new PrismaSavedCodeRepository(prisma),
+  },
+  {
+    provide: CODE_TRY_COUNTERS,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): CodeTryCounters =>
+      new SubjectCodeTryCounters(counters),
   },
   {
     provide: CUSTOMER_ACCOUNTS,

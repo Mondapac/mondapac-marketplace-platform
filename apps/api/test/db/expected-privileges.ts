@@ -1073,6 +1073,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'released_at', 'status'],
     },
+    // A code in a customer's account never changes and leaves with the account (a tied one stays: trigger).
+    'promotions.promotion_saved_codes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing phase 1: a personal coupon is inserted and then only cancelled, once.
     'promotions.promotion_coupon_grants': {
       table: ['INSERT', 'SELECT'],

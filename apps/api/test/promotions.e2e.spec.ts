@@ -38,6 +38,7 @@ import { ListCustomerPromotionUsages } from '../src/modules/promotions/applicati
 import { CancelCoupon } from '../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
 import { GrantCoupon } from '../src/modules/promotions/application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
+import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
 import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from '../src/modules/promotions/application/use-cases/view-my-upcoming-cashback.use-case';
@@ -101,6 +102,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.too-many-active': 409,
     'promotions.referral-not-eligible': 409,
     'batch.too-large': 413,
+    'request.throttled': 429,
     'access.unavailable': 503,
     'promotions.unavailable': 503,
   });
@@ -179,6 +181,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['cancel-coupon', CancelCoupon],
     ['customer-coupons', ListCustomerCoupons],
     ['my-coupons', ListMyCoupons],
+    ['save-code', SaveCode],
   ] as const;
 
   async function boot() {
@@ -1238,7 +1241,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
 
       const own = {
         id: COUPON,
+        kind: 'coupon',
         use: 'COUPON-X',
+        code: null,
         state: 'ready',
         currency: 'AUD',
         maxUses: 2,
@@ -1273,6 +1278,63 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         ],
       });
       expect(actors.at(-1)).toBe('customer');
+    });
+
+    it('adds a code to the customer’s account, with CSRF, a closed body and Retry-After', async () => {
+      await boot();
+      const session = customer();
+      const post = (headers: Record<string, string>, body: object) =>
+        http()
+          .post('/promotions/coupons')
+          .set({ 'x-market-id': code, ...headers })
+          .send(body);
+      const item = {
+        id: COUPON,
+        kind: 'code',
+        use: 'SPRING10',
+        code: 'SPRING10',
+        state: 'ready',
+        currency: 'AUD',
+        maxUses: null,
+        uses: 0,
+        limitedItems: true,
+        capMinor: null,
+        endsAt: null,
+      };
+      next = ok({
+        coupon: { ...item, reward: { kind: 'FIXED', amount: 500n }, minSpendMinor: 3000n },
+        refusal: null,
+      });
+      const added = await post(session, { code: 'spring10' });
+      expect(added.status).toBe(200);
+      expect(added.headers['cache-control']).toBe('no-store');
+      expect(added.body).toEqual({
+        coupon: {
+          ...item,
+          reward: { kind: 'FIXED', bps: null, amountMinor: '500' },
+          minSpendMinor: '3000',
+        },
+        refusal: null,
+      });
+      expect(calls.at(-1)).toEqual({
+        name: 'save-code',
+        input: { code: 'spring10', clientOrigin: expect.any(String) as string },
+      });
+      expect(actors.at(-1)).toBe('customer');
+
+      next = ok({ coupon: null, refusal: 'not-usable' });
+      const refused = await post(session, { code: 'NOSUCHCODE' });
+      expect([refused.status, refused.body]).toEqual([
+        200,
+        { coupon: null, refusal: 'not-usable' },
+      ]);
+      expect((await post({ cookie: session.cookie }, { code: 'X' })).status).toBe(403);
+      expect((await post(session, { code: 'X', customerAccountId: ADMIN })).status).toBe(400);
+      next = err({ code: 'request.throttled', retryAfterSeconds: 42 });
+      const throttled = await post(session, { code: 'X' });
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('42');
+      expect(throttled.body).toEqual({ statusCode: 429, code: 'request.throttled' });
     });
   });
 

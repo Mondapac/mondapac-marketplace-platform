@@ -92,6 +92,7 @@ const TABLES = [
   'promotion_batch_codes',
   'promotion_code_uses',
   'promotion_coupon_grants',
+  'promotion_saved_codes',
 ] as const;
 
 /**

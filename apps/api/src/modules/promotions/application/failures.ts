@@ -20,6 +20,8 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.invalid-state' }
   /** The coupon would spend the platform's money, and the Market's tax ruling is not confirmed. */
   | { readonly code: 'promotions.tax-ruling-pending' }
+  /** Over the limit on trying codes; nothing about the code is said. */
+  | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   /** The seller already has the Market's maximum of active and pending promotions. */
   | { readonly code: 'promotions.too-many-active' }
   /** Not editable by this caller: an admin on a seller's promotion, a rejected promotion. */

@@ -9,6 +9,9 @@ import type {
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
 import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
+import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
+import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
 import type { CouponRecord } from '../../src/modules/promotions/domain/coupon';
 import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
@@ -738,6 +741,8 @@ export class FakeStepUp implements StepUpProofConsumer {
 /** The generated codes in memory: unique per Market by hash, never deleted. */
 export class MemoryBatchCodes implements BatchCodeRepository {
   readonly rows = new Map<string, BatchCodeRecord & { readonly batchId: Id<'PromotionBatch'> }>();
+  /** The account a single-use code is tied to ({@link MemorySavedCodes}). */
+  readonly tied = new Map<string, string>();
   /** The uses that hold, by order: the code and the account. */
   readonly held = new Map<string, { readonly codeHash: string; readonly accountId: string }>();
   find(_market: MarketContext, codeHash: string) {
@@ -786,6 +791,7 @@ export class MemoryBatchCodes implements BatchCodeRepository {
   take(hash: string, orderId: string, accountId: string): boolean {
     const holds = this.held.get(orderId);
     if (holds !== undefined) return holds.codeHash === hash;
+    if ((this.tied.get(hash) ?? accountId) !== accountId) return false;
     const row = this.rows.get(hash);
     const own = [...this.held.values()].filter(
       (use) => use.codeHash === hash && use.accountId === accountId,
@@ -801,6 +807,94 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     this.held.delete(orderId);
     const row = this.rows.get(use.codeHash)!;
     this.rows.set(use.codeHash, { ...row, uses: row.uses - 1 });
+  }
+}
+
+/** The codes in customers' accounts, on the code rows of a {@link MemoryBatchCodes}. */
+export class MemorySavedCodes implements SavedCodeRepository {
+  readonly rows = new Map<string, SavedCode>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  /** The customer's own live uses of each public code's promotion. */
+  readonly publicUses = new Map<string, number>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: SavedCode): SavedCodeRecord {
+    const { codeHash, customerAccountId } = row;
+    if (codeHash === null) {
+      const ownUses = this.publicUses.get(row.promotionId) ?? 0;
+      return { ...row, limits: null, ownUses, ownConfirmedUses: 0 };
+    }
+    const { maxUses, maxUsesPerAccount, uses } = this.codes.rows.get(codeHash)!;
+    const own = [...this.codes.held].filter(
+      ([, use]) => use.codeHash === codeHash && use.accountId === customerAccountId,
+    );
+    return {
+      ...row,
+      limits: { maxUses, maxUsesPerAccount, uses },
+      ownUses: own.length,
+      ownConfirmedUses: own.filter(([orderId]) => this.paid.has(orderId)).length,
+    };
+  }
+  private own(accountId: Id<'Account'>) {
+    return [...this.rows.values()].filter((row) => row.customerAccountId === accountId);
+  }
+  async save(market: MarketContext, saved: SavedCode) {
+    const { codeHash, customerAccountId } = saved;
+    const generated = codeHash === null ? null : this.codes.rows.get(codeHash);
+    if (generated === undefined) return 'taken' as const;
+    if (generated !== null && codeHash !== null) {
+      const holder = this.codes.tied.get(codeHash) ?? customerAccountId;
+      if (generated.uses >= generated.maxUses || holder !== customerAccountId) return 'taken';
+      if (generated.maxUses === 1) this.codes.tied.set(codeHash, customerAccountId);
+    }
+    if ((await this.findOwn(market, customerAccountId, saved)) === null) {
+      this.rows.set(saved.id, saved);
+    }
+    return 'saved';
+  }
+  findOwn(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    { code, codeHash }: Pick<SavedCode, 'code' | 'codeHash'>,
+  ) {
+    const row = this.own(accountId).find((r) => r.code === code && r.codeHash === codeHash);
+    return Promise.resolve(row === undefined ? null : this.now(row));
+  }
+  hashOf(_market: MarketContext, accountId: Id<'Account'>, id: Id<'SavedCode'>) {
+    return Promise.resolve(this.own(accountId).find((row) => row.id === id)?.codeHash ?? null);
+  }
+  holdOf(_market: MarketContext, codeHash: string, accountId: Id<'Account'> | null) {
+    if (accountId !== null && this.own(accountId).some((row) => row.codeHash === codeHash)) {
+      return Promise.resolve('own' as const);
+    }
+    return Promise.resolve(this.codes.tied.has(codeHash) ? ('other' as const) : ('none' as const));
+  }
+  listOf(_market: MarketContext, accountId: Id<'Account'>, limit: number) {
+    const rows = this.own(accountId).sort((a, b) => (a.id < b.id ? 1 : -1));
+    return Promise.resolve(rows.slice(0, limit).map((row) => this.now(row)));
+  }
+  forget(_market: MarketContext, accountId: Id<'Account'>) {
+    const rows = this.own(accountId).filter(
+      ({ codeHash }) => codeHash === null || !this.codes.tied.has(codeHash),
+    );
+    for (const row of rows) this.rows.delete(row.id);
+    return Promise.resolve(rows.length);
+  }
+}
+
+/** The counters of code tries, in memory; `down` makes every read fail. */
+export class FakeCodeTries implements CodeTryCounters {
+  readonly counts = new Map<string, number>();
+  down = false;
+  count(subject: string) {
+    if (this.down) return Promise.reject(new Error('counters unreachable'));
+    const count = (this.counts.get(subject) ?? 0) + 1;
+    this.counts.set(subject, count);
+    return Promise.resolve({ count, retryAfterSeconds: 60 });
+  }
+  giveBack(subject: string) {
+    this.counts.set(subject, (this.counts.get(subject) ?? 0) - 1);
+    return Promise.resolve();
   }
 }
 
@@ -1841,6 +1935,8 @@ export function phase3Fakes() {
     ...NO_ACTIVITY,
     coupons: new MemoryCoupons(),
     customerAccounts: new FakeCustomerAccounts(),
+    savedCodes: new MemorySavedCodes(),
+    codeTries: new FakeCodeTries(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

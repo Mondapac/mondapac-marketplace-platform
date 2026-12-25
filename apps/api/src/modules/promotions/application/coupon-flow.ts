@@ -19,6 +19,12 @@ import {
   platformExposure,
   type PromotionRecord,
 } from '../domain/promotion';
+import {
+  ownLimitOf,
+  savedCodeReference,
+  savedCodeStateOf,
+  type SavedCodeRecord,
+} from '../domain/saved-code';
 import { adminAccountId, checkoutCustomerOf } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -369,28 +375,33 @@ export async function listCouponsOfCustomer(
   );
 }
 
-/** A coupon as its owner sees it. The promotion's name, its budget and who gave it are not in it. */
+/**
+ * A coupon, or a code the customer has added, as its owner sees it. The promotion's name, its budget
+ * and who gave it are not in it.
+ */
 export interface MyCoupon {
-  readonly id: Id<'Coupon'>;
-  /** What the cart sends as its code to use the coupon. */
+  readonly id: Id<'Coupon'> | Id<'SavedCode'>;
+  readonly kind: 'coupon' | 'code';
+  /** What the cart sends as its code to use it. */
   readonly use: string;
+  /** The text of an added public code; null for the others, whose text is not kept. */
+  readonly code: string | null;
   readonly state: CouponState;
   readonly reward: PromotionRecord['reward'];
   readonly currency: string;
   readonly capMinor: bigint | null;
   readonly minSpendMinor: bigint | null;
   readonly endsAt: Temporal.Instant | null;
-  readonly maxUses: number;
+  /** How many of this customer's orders may use it; null for no limit of their own. */
+  readonly maxUses: number | null;
   readonly uses: number;
   /** Good for some goods or some shops only. */
   readonly limitedItems: boolean;
 }
 
 /**
- * The signed-in customer's own coupons, newest first. An empty list while promotions are off. A
- * coupon of a test is never shown, and one that is ready but whose promotion cannot be used now
- * (paused, not started, the tax ruling open) is left out until it can. One whose promotion has spent
- * its budget or its uses is `ended`, as the cart says too.
+ * The signed-in customer's own coupons and added codes, newest first. An empty list while promotions
+ * are off. What is left out: see {@link myCouponsOf}.
  */
 export async function listMyCoupons(
   deps: PromotionsDependencies,
@@ -402,56 +413,124 @@ export async function listMyCoupons(
   if (!switched.ok) {
     return switched.error.code === 'promotions.disabled' ? ok({ coupons: [] }) : switched;
   }
-  const settings = switched.value;
   const now = deps.clock.now();
   return deps.unitOfWork.run<{ readonly coupons: readonly MyCoupon[] }, PromotionsFailure>(
     context.market,
     async () => {
       const views = await readCoupons(deps, context, accountId, MAX_OWN, null, now);
-      const ids = [...new Set(views.map((view) => view.promotion.id))];
-      const usage = await deps.promotions.usageOf(context.market, ids);
-      const own = await deps.redemptions.customerUses(context.market, accountId, ids);
-      return ok({
-        coupons: views.flatMap(({ coupon, promotion, state }) => {
-          if (coupon.testMode || promotion.testMode) return [];
-          if (promotion.currency !== settings.currency) return [];
-          const used = usage.get(promotion.id);
-          const isSpent =
-            budgetUsedUp({ ...promotion, spentMinor: used?.spentMinor ?? 0n }) ||
-            (promotion.maxTotalUses !== null && (used?.usesCount ?? 0) >= promotion.maxTotalUses) ||
-            (promotion.maxUsesPerCustomer !== null &&
-              (own.get(promotion.id) ?? 0) >= promotion.maxUsesPerCustomer);
-          const shown = state === 'ready' && isSpent ? 'ended' : state;
-          const isUsable =
-            promotion.status === 'ACTIVE' &&
-            promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
-            (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
-          if (shown === 'ready' && !isUsable) return [];
-          return [
-            {
-              id: coupon.id,
-              use: couponReference(coupon.id),
-              state: shown,
-              reward: withCouponAmount(promotion, coupon.amountMinor).reward,
-              currency: promotion.currency,
-              capMinor: promotion.capMinor,
-              minSpendMinor: promotion.minSpendMinor,
-              endsAt: couponEndsAt(coupon, promotion),
-              maxUses: coupon.maxUses,
-              uses: coupon.uses,
-              limitedItems: goodsKindsOf(promotion).length > 0 || promotion.sellerIds.length > 0,
-            },
-          ];
-        }),
-      });
+      const saved = await deps.savedCodes.listOf(context.market, accountId, MAX_OWN);
+      const coupons = await myCouponsOf(
+        deps,
+        context,
+        switched.value,
+        accountId,
+        views,
+        saved,
+        now,
+      );
+      return ok({ coupons: coupons.slice(0, MAX_OWN) });
     },
     { readOnly: true },
   );
 }
 
 /**
+ * One customer's coupons and added codes as they see them, newest first, inside the caller's unit.
+ * One of a test is never shown, and one that is ready but whose promotion cannot be used now (paused,
+ * not started, the tax ruling open) is left out until it can. One whose promotion has spent its
+ * budget or its uses is `ended`, as the cart says too.
+ */
+export async function myCouponsOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  accountId: Id<'Account'>,
+  views: readonly CouponView[],
+  saved: readonly SavedCodeRecord[],
+  now: Temporal.Instant,
+): Promise<readonly MyCoupon[]> {
+  const terms = new Map(
+    (
+      await deps.promotions.findMany(context.market, [
+        ...new Set(saved.map((code) => code.promotionId)),
+      ])
+    ).map((promotion) => [promotion.id, promotion]),
+  );
+  const items = [
+    ...views.map(({ coupon, promotion, state }) => ({
+      id: coupon.id,
+      kind: 'coupon' as const,
+      use: couponReference(coupon.id),
+      code: null,
+      state,
+      promotion: withCouponAmount(promotion, coupon.amountMinor),
+      isTest: coupon.testMode || promotion.testMode,
+      endsAt: couponEndsAt(coupon, promotion),
+      maxUses: coupon.maxUses,
+      uses: coupon.uses,
+      since: coupon.grantedAt,
+    })),
+    ...saved.flatMap((code) => {
+      const promotion = terms.get(code.promotionId);
+      if (promotion === undefined) return [];
+      return [
+        {
+          id: code.id,
+          kind: 'code' as const,
+          use: code.code ?? savedCodeReference(code.id),
+          code: code.code,
+          state: savedCodeStateOf(code, promotion, now),
+          promotion,
+          isTest: promotion.testMode,
+          endsAt: promotion.endsAt,
+          maxUses: ownLimitOf(code, promotion),
+          uses: code.ownUses,
+          since: code.savedAt,
+        },
+      ];
+    }),
+  ].sort((a, b) => b.since.epochMilliseconds - a.since.epochMilliseconds);
+  const ids = [...new Set(items.map((item) => item.promotion.id))];
+  const usage = await deps.promotions.usageOf(context.market, ids);
+  const own = await deps.redemptions.customerUses(context.market, accountId, ids);
+  return items.flatMap(({ promotion, isTest, ...item }) => {
+    if (isTest || promotion.currency !== settings.currency) return [];
+    const used = usage.get(promotion.id);
+    const isSpent =
+      budgetUsedUp({ ...promotion, spentMinor: used?.spentMinor ?? 0n }) ||
+      (promotion.maxTotalUses !== null && (used?.usesCount ?? 0) >= promotion.maxTotalUses) ||
+      (promotion.maxUsesPerCustomer !== null &&
+        (own.get(promotion.id) ?? 0) >= promotion.maxUsesPerCustomer);
+    const state = item.state === 'ready' && isSpent ? 'ended' : item.state;
+    const isUsable =
+      promotion.status === 'ACTIVE' &&
+      promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
+      (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
+    if (state === 'ready' && !isUsable) return [];
+    return [
+      {
+        id: item.id,
+        kind: item.kind,
+        use: item.use,
+        code: item.code,
+        state,
+        reward: promotion.reward,
+        currency: promotion.currency,
+        capMinor: promotion.capMinor,
+        minSpendMinor: promotion.minSpendMinor,
+        endsAt: item.endsAt,
+        maxUses: item.maxUses,
+        uses: item.uses,
+        limitedItems: goodsKindsOf(promotion).length > 0 || promotion.sellerIds.length > 0,
+      },
+    ];
+  });
+}
+
+/**
  * Account deletion: the coupons of the customer that are still open end. The rows stay, with the
- * account's id only, as the orders' discounts do. Safe to run twice.
+ * account's id only, as the orders' discounts do. The added codes leave the account; a single-use
+ * one stays tied to it, so it ends too. Safe to run twice.
  */
 export async function forgetCouponOwner(
   deps: PromotionsDependencies,
@@ -463,9 +542,11 @@ export async function forgetCouponOwner(
   const now = deps.clock.now();
   return deps.unitOfWork.run<{ readonly coupons: number }, PromotionsFailure>(
     context.market,
-    async () =>
-      ok({
+    async () => {
+      await deps.savedCodes.forget(context.market, accountId);
+      return ok({
         coupons: await deps.coupons.cancelAllOf(context.market, accountId, 'ACCOUNT_DELETED', now),
-      }),
+      });
+    },
   );
 }

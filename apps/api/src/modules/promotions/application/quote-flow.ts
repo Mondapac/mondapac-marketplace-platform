@@ -9,6 +9,7 @@ import type {
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
 import { couponIdOf, isCouponOver, withCouponAmount, type CouponRecord } from '../domain/coupon';
+import { savedCodeIdOf } from '../domain/saved-code';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
   Audience,
@@ -496,6 +497,8 @@ export interface LoadedCart {
   readonly foundHash: string | null;
   /** Set when the code is a personal coupon of this customer (never anybody else's). */
   readonly coupon: CouponRecord | null;
+  /** The code is this customer's: their coupon, or a code in their account. */
+  readonly own: boolean;
   /** The coupon cannot be used in this order: it is over, or it is for test orders only. */
   readonly couponClosed: boolean;
   /** The uses of the entered generated code this customer holds; 0 without a customer or a code. */
@@ -507,16 +510,16 @@ export interface LoadedCart {
 
 /**
  * The generated code behind the entered text: a personal coupon by its reference, or a code by its
- * hash (never by the text). The reference of somebody else's coupon finds nothing, as a code that
- * does not exist does.
+ * hash (never by the text), or a code in the customer's account by its reference. What is somebody
+ * else's, a coupon or a code tied to another account, finds nothing, as a code that does not exist.
  */
 async function enteredCodeOf(
   deps: PromotionsDependencies,
   context: CallContext,
   code: string | null,
   accountId: Id<'Account'> | null,
-): Promise<Pick<LoadedCart, 'found' | 'foundHash' | 'coupon'>> {
-  const nothing = { found: null, foundHash: null, coupon: null };
+): Promise<Pick<LoadedCart, 'found' | 'foundHash' | 'coupon' | 'own'>> {
+  const nothing = { found: null, foundHash: null, coupon: null, own: false };
   if (code === null) return nothing;
   const couponId = couponIdOf(code);
   if (couponId !== null) {
@@ -527,12 +530,22 @@ async function enteredCodeOf(
       found: { promotionId, maxUses, maxUsesPerAccount: maxUses, uses },
       foundHash: codeHash,
       coupon,
+      own: true,
     };
   }
   if (!deps.codeCrypto.available) return nothing;
-  const hash = deps.codeCrypto.hash(code);
-  const found = await deps.batchCodes.find(context.market, hash);
-  return found === null ? nothing : { found, foundHash: hash, coupon: null };
+  const savedId = savedCodeIdOf(code);
+  const hash =
+    savedId === null
+      ? deps.codeCrypto.hash(code)
+      : accountId === null
+        ? null
+        : await deps.savedCodes.hashOf(context.market, accountId, savedId);
+  const found = hash === null ? null : await deps.batchCodes.find(context.market, hash);
+  if (hash === null || found === null) return nothing;
+  const hold = await deps.savedCodes.holdOf(context.market, hash, accountId);
+  if (hold === 'other') return nothing;
+  return { found, foundHash: hash, coupon: null, own: hold === 'own' };
 }
 
 /** Whether the entered generated code, or coupon, has nothing left for this customer. */
@@ -561,7 +574,7 @@ export async function loadCart(
     productIds: [...new Set(request.lines.map((line) => line.productId))].sort(),
   });
   const accountId = request.customerAccountId ?? null;
-  const { found, foundHash, coupon } = await enteredCodeOf(deps, context, code, accountId);
+  const { found, foundHash, coupon, own } = await enteredCodeOf(deps, context, code, accountId);
   const records =
     coupon === null
       ? live
@@ -611,6 +624,7 @@ export async function loadCart(
     found,
     foundHash,
     coupon,
+    own,
     couponClosed:
       coupon !== null && (isCouponOver(coupon, now) || (coupon.testMode && !request.testMode)),
     foundAccountUses,
@@ -844,21 +858,25 @@ async function refusalOf(
   now: Temporal.Instant,
   again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
 ): Promise<Result<CodeRefusal, PromotionsFailure>> {
-  // A generated code never gets a reason: it may be somebody else's. A coupon found here is this
-  // customer's own, so it does (and the try is not counted: only `not-usable` is).
-  const { coupon } = cart;
-  if (cart.found !== null) {
-    if (coupon === null) return ok(NOT_USABLE);
-    if (isCouponOver(coupon, now)) return ok(refuse('ended'));
-    if (!cart.couponClosed && isFoundUsed(cart, cart.found)) return ok(refuse('own-limit-reached'));
+  // A generated code never gets a reason: it may be somebody else's. This customer's own coupon, or
+  // a code in their account, does (and the try is not counted: only `not-usable` is).
+  const { coupon, found, own } = cart;
+  if (found !== null) {
+    if (!own) return ok(NOT_USABLE);
+    if (coupon !== null && isCouponOver(coupon, now)) return ok(refuse('ended'));
+    if (!cart.couponClosed && isFoundUsed(cart, found)) {
+      // A code for several orders may be used up by others.
+      const byOwner = cart.foundAccountUses >= found.maxUsesPerAccount;
+      return ok(refuse(byOwner ? 'own-limit-reached' : 'ended'));
+    }
   }
   const read = await deps.unitOfWork.run(
     context.market,
     async () => {
       const record =
-        coupon === null
+        found === null
           ? await deps.promotions.findByCode(context.market, code)
-          : await deps.promotions.find(context.market, coupon.promotionId);
+          : await deps.promotions.find(context.market, found.promotionId);
       const usage =
         record === null
           ? undefined
@@ -886,9 +904,9 @@ async function refusalOf(
         cart.records.map((r) => (r.id === refused.id ? { ...r, minSpendMinor: null } : r)),
       ),
   });
-  // The owner knows the coupon exists: while its promotion is paused or not for them, it saves
-  // nothing, and `not-usable` stays the answer to everybody else only.
-  return ok(coupon !== null && refusal.reason === 'not-usable' ? refuse('no-saving') : refusal);
+  // The owner knows it exists: while its promotion is paused or not for them, it saves nothing, and
+  // `not-usable` stays the answer to everybody else only.
+  return ok(own && refusal.reason === 'not-usable' ? refuse('no-saving') : refusal);
 }
 
 /**

@@ -2,6 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { CouponView } from '../application/use-cases/grant-coupon.use-case';
 import type { CouponPage } from '../application/use-cases/list-customer-coupons.use-case';
 import type { MyCoupon } from '../application/use-cases/list-my-coupons.use-case';
+import type { SaveCodeAnswer } from '../application/use-cases/save-code.use-case';
+import { CODE_REFUSAL_REASONS } from '../contracts/promotions.facade';
 import {
   COUPON_CANCEL_REASONS,
   COUPON_SOURCES,
@@ -78,13 +80,27 @@ export class CustomerCouponsBody {
   next!: string | null;
 }
 
+export class SaveCodeRequest {
+  @ApiProperty({ minLength: 1, maxLength: 64, description: 'The code as it was typed.' })
+  code!: string;
+}
+
 export class MyCouponBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['coupon', 'code'], description: 'code: one the customer added.' })
+  kind!: string;
   @ApiProperty({
     description:
-      "What the cart sends as its `code` to use the coupon. It works for the coupon's owner only.",
+      'What the cart sends as its `code` to use it. For a coupon and an added single-use code it ' +
+      'works for their owner only.',
   })
   use!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The text of an added public code; the text of a generated one is not kept.',
+  })
+  code!: string | null;
   @ApiProperty({ enum: COUPON_STATES, description: STATE }) state!: string;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
@@ -92,13 +108,30 @@ export class MyCouponBody {
   capMinor!: string | null;
   @ApiProperty({ nullable: true, type: String, description: MINOR }) minSpendMinor!: string | null;
   @ApiProperty({ nullable: true, type: String }) endsAt!: string | null;
-  @ApiProperty() maxUses!: number;
-  @ApiProperty({ description: 'The uses taken, paid or not.' }) uses!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: "How many of this customer's orders may use it; null for no limit of their own.",
+  })
+  maxUses!: number | null;
+  @ApiProperty({ description: 'The uses this customer has taken, paid or not.' }) uses!: number;
   @ApiProperty({ description: 'Good for some products or shops only.' }) limitedItems!: boolean;
 }
 
 export class MyCouponsBody {
   @ApiProperty({ type: [MyCouponBody] }) coupons!: MyCouponBody[];
+}
+
+export class SaveCodeBody {
+  @ApiProperty({ nullable: true, type: MyCouponBody, description: 'Null when it was refused.' })
+  coupon!: MyCouponBody | null;
+  @ApiProperty({
+    nullable: true,
+    enum: CODE_REFUSAL_REASONS,
+    description:
+      'not-usable: one answer for a code that does not exist and for one this customer may not have.',
+  })
+  refusal!: string | null;
 }
 
 const minor = (amount: bigint | null): string | null => (amount === null ? null : String(amount));
@@ -132,18 +165,27 @@ export const customerCouponsBody = (page: CouponPage): CustomerCouponsBody => ({
   next: page.next,
 });
 
+const myCouponBody = (coupon: MyCoupon): MyCouponBody => ({
+  id: coupon.id,
+  kind: coupon.kind,
+  use: coupon.use,
+  code: coupon.code,
+  state: coupon.state,
+  reward: rewardBody(coupon.reward),
+  currency: coupon.currency,
+  capMinor: minor(coupon.capMinor),
+  minSpendMinor: minor(coupon.minSpendMinor),
+  endsAt: coupon.endsAt?.toString() ?? null,
+  maxUses: coupon.maxUses,
+  uses: coupon.uses,
+  limitedItems: coupon.limitedItems,
+});
+
 export const myCouponsBody = (view: { readonly coupons: readonly MyCoupon[] }): MyCouponsBody => ({
-  coupons: view.coupons.map((coupon) => ({
-    id: coupon.id,
-    use: coupon.use,
-    state: coupon.state,
-    reward: rewardBody(coupon.reward),
-    currency: coupon.currency,
-    capMinor: minor(coupon.capMinor),
-    minSpendMinor: minor(coupon.minSpendMinor),
-    endsAt: coupon.endsAt?.toString() ?? null,
-    maxUses: coupon.maxUses,
-    uses: coupon.uses,
-    limitedItems: coupon.limitedItems,
-  })),
+  coupons: view.coupons.map(myCouponBody),
+});
+
+export const saveCodeBody = ({ coupon, refusal }: SaveCodeAnswer): SaveCodeBody => ({
+  coupon: coupon === null ? null : myCouponBody(coupon),
+  refusal,
 });

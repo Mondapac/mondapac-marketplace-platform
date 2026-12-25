@@ -56,6 +56,8 @@ import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
+import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
+import { SAVED_CODE_REPOSITORY } from './application/ports/saved-code.repository';
 import { CUSTOMER_ACCOUNTS } from './application/ports/customer-accounts';
 import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
 import { WALLET_CREDIT } from './application/ports/wallet-credit';
@@ -86,6 +88,7 @@ import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
 import { grantDueCreditsJob } from './presentation/jobs/grant-due-credits.job';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ListCustomerPromotionCredits } from './application/use-cases/list-customer-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from './application/use-cases/list-customer-promotion-usages.use-case';
@@ -165,6 +168,7 @@ import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.u
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
 import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case';
+import { SaveCode } from './application/use-cases/save-code.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
@@ -226,6 +230,8 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeCrypto', BATCH_CODE_CRYPTO],
   ['coupons', COUPON_REPOSITORY],
   ['customerAccounts', CUSTOMER_ACCOUNTS],
+  ['savedCodes', SAVED_CODE_REPOSITORY],
+  ['codeTries', CODE_TRY_COUNTERS],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -353,6 +359,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerAuditActions('promotions', PROMOTIONS_AUDIT_ACTIONS),
     registerPermissions('promotions', PROMOTIONS_PERMISSIONS),
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
+    SubjectRateLimits,
     ...promotionsProviders,
     registerLists('promotions', PROMOTIONS_LISTS),
     {
@@ -386,6 +393,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerCoupons,
       ListMyCoupons,
       ForgetCouponOwner,
+      SaveCode,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,

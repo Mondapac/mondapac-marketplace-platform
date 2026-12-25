@@ -24,12 +24,15 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
+import { clientAddressFrom } from '../../../platform/http/client-address';
+import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import {
   ReadsSession,
   RoutePopulation,
@@ -38,6 +41,7 @@ import { CancelCoupon } from '../application/use-cases/cancel-coupon.use-case';
 import { GrantCoupon } from '../application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from '../application/use-cases/list-customer-coupons.use-case';
 import { ListMyCoupons } from '../application/use-cases/list-my-coupons.use-case';
+import { SaveCode } from '../application/use-cases/save-code.use-case';
 import {
   CouponBody,
   couponBody,
@@ -46,6 +50,9 @@ import {
   GrantCouponRequest,
   MyCouponsBody,
   myCouponsBody,
+  SaveCodeBody,
+  saveCodeBody,
+  SaveCodeRequest,
 } from './coupons.dto';
 import { closedBody, closedQuery, limitOf, refusal } from './http-answers';
 
@@ -213,13 +220,62 @@ export class AdminCouponsController {
 export class CustomerCouponsController {
   readonly #logger = new Logger('CustomerCouponsController');
 
-  constructor(private readonly listMine: ListMyCoupons) {}
+  constructor(
+    private readonly listMine: ListMyCoupons,
+    private readonly save: SaveCode,
+  ) {}
+
+  @Post()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Add a code to the customer's account",
+    description:
+      'Adding takes no use of the code and is answered with the item of the list. A public code ' +
+      'stays good for everybody, and so does a generated one for several orders; a single-use one is ' +
+      "this account's from now on. Adding a code again answers the same item. A code that was not " +
+      'added is 200 with `refusal`. Shares the limit on trying codes with the cart and Pay.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: SaveCodeRequest })
+  @ApiOkResponse({ type: SaveCodeBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async add(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const malformed = closedBody(request, requestBody, ['code']);
+    if (malformed !== null) throw malformed;
+    const result = await this.save.execute(context, {
+      code: (requestBody as Record<string, unknown>).code,
+      clientOrigin: clientOriginOf(clientAddressFrom(request)),
+    });
+    if (!result.ok && result.error.code === 'request.throttled') {
+      response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
+    }
+    return saveCodeBody(
+      settle(
+        this.#logger,
+        'promotions.save-code-route',
+        context,
+        result,
+        result.ok && result.value.refusal !== null ? 'refused' : 'added',
+      ),
+    );
+  }
 
   @Get('mine')
   @ApiOperation({
-    summary: "The customer's own coupons, newest first",
+    summary: "The customer's own coupons and added codes, newest first",
     description:
-      'At most the 200 newest. An empty list while promotions are off. A ready coupon whose ' +
+      'At most the 200 newest. An empty list while promotions are off. A ready one whose ' +
       'promotion cannot be used now is left out until it can. To use one, send its `use` as the ' +
       '`code` of the cart: one code per order, so it takes the place of a typed code.',
   })

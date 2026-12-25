@@ -17,6 +17,7 @@ import { CheckWasPrice } from '../../src/modules/promotions/application/use-case
 import { DescribeOffer } from '../../src/modules/promotions/application/use-cases/describe-offer.use-case';
 import { ViewFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/view-free-shipping-threshold.use-case';
 import { ConfirmRedemptions } from '../../src/modules/promotions/application/use-cases/confirm-redemptions.use-case';
+import type { PromotionsPolicy } from '../../src/modules/promotions/application/ports/promotions-policy';
 import { CreateOwnPromotion } from '../../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { CancelCoupon } from '../../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
@@ -34,6 +35,9 @@ import { summaryOf } from '../../src/modules/promotions/domain/redemption';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { ListMyCoupons } from '../../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
+import { SaveCode } from '../../src/modules/promotions/application/use-cases/save-code.use-case';
+import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-saved-code.repository';
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
@@ -90,7 +94,18 @@ const UNIQUE = '23505';
 describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (code) => {
   const market = marketOf(code);
   const rules = markets.get(market.marketId).promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const configured = new ConfigPromotionsPolicy(markets);
+  // A customer adds codes of real promotions only. The tests that need one of the platform's take the
+  // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
+  let isRulingConfirmed = false;
+  const policy: PromotionsPolicy = {
+    settings: (m) => {
+      const settings = configured.settings(m);
+      return settings === null || !isRulingConfirmed
+        ? settings
+        : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
+    },
+  };
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -177,6 +192,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       sellerCatalogue: new FakeSellerCatalogue(),
       ...phase3Fakes(),
       coupons: new PrismaCouponRepository(db.service),
+      savedCodes: new PrismaSavedCodeRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       redemptions,
@@ -561,6 +577,226 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(await make(ViewBatchCodeSummary).execute(admin, { promotionId })).toMatchObject({
       ok: true,
       value: { total: 0, used: 0, uses: 0, maxUses: 0 },
+    });
+  });
+
+  describe('codes added to an account', () => {
+    beforeAll(() => {
+      isRulingConfirmed = true;
+    });
+    afterAll(() => {
+      isRulingConfirmed = false;
+    });
+
+    /** A generated code of a real promotion. */
+    const realCode = async (limits: { maxUses: number; maxUsesPerAccount?: number }) => {
+      const { id } = await created(
+        make(CreatePromotion).execute(admin, {
+          type: 'BATCH_CODE',
+          name: 'Cards',
+          funding: 'PLATFORM',
+          budgetMinor: '100000',
+          testMode: false,
+          startsAt: startsAt(),
+          reward: { kind: 'PERCENT', bps: 1000 },
+        }),
+      );
+      const text = `CARD${ids.next<'code'>().replace(/-/g, '').slice(-12).toUpperCase()}`;
+      const hash = deps.codeCrypto.hash(text);
+      const batch = ids.next<'PromotionBatch'>();
+      const { maxUses, maxUsesPerAccount = 1 } = limits;
+      await db.unitOfWork.run(market, async () =>
+        ok(
+          await deps.batchCodes.insertMany(market, id, batch, [hash], clock.now(), {
+            maxUses,
+            maxUsesPerAccount,
+          }),
+        ),
+      );
+      return { promotionId: id, code: text, hash };
+    };
+    const as = (accountId: Id<'Account'>) =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'customer',
+          accountId,
+          sessionId: ids.next<'Session'>(),
+          sellerId: null,
+        }),
+        'redeem-db-customer-1',
+      );
+    const add = async (accountId: Id<'Account'>, text: string) => {
+      const result = await make(SaveCode).execute(as(accountId), { code: text });
+      if (!result.ok) throw new Error(`save failed: ${JSON.stringify(result.error)}`);
+      return result.value;
+    };
+    const listed = async (accountId: Id<'Account'>) => {
+      const result = await make(ListMyCoupons).execute(as(accountId), {});
+      if (!result.ok) throw new Error('list failed');
+      return result.value.coupons;
+    };
+    const realCart = (text: string) =>
+      request(ids.next<'Product'>(), 5000n, 1, { code: text, testMode: false });
+
+    it('ties a single-use code to one of the accounts that add it at once, in the cart and at Pay too', async () => {
+      const card = await realCode({ maxUses: 1 });
+      const accounts = [0, 1, 2, 3].map(() => ids.next<'Account'>());
+      // One of the four asks twice: it is one row still.
+      const answers = await Promise.all(
+        [...accounts, accounts[0]!].map((account) => add(account, card.code)),
+      );
+      const winners = new Set(
+        answers.flatMap((answer, n) => (answer.coupon ? [accounts[n % 4]!] : [])),
+      );
+      expect(winners.size).toBe(1);
+      for (const answer of answers) {
+        if (answer.coupon === null) expect(answer).toEqual({ coupon: null, refusal: 'not-usable' });
+      }
+      const [winner] = winners;
+      const loser = accounts.find((account) => account !== winner)!;
+      expect(
+        await rows(
+          `SELECT count(*)::int AS n FROM promotions.promotion_saved_codes WHERE code_hash = $1`,
+          [card.hash],
+        ),
+      ).toEqual([{ n: 1 }]);
+      const [own] = await listed(winner!);
+      expect(own).toMatchObject({ kind: 'code', code: null, state: 'ready', uses: 0, maxUses: 1 });
+      expect(await listed(loser)).toEqual([]);
+
+      for (const text of [card.code, own!.use]) {
+        const stranger = await pricedOrder(realCart(text), loser);
+        expect(stranger.quoted.code).toBe('UNKNOWN');
+        expect(stranger.quoted.codeRefusal).toEqual({ reason: 'not-usable', remaining: null });
+      }
+      // Even a claim of the code itself, past every quote.
+      const claimed = await db.unitOfWork.run(market, async () =>
+        ok(
+          await deps.redemptions.claimCode(
+            market,
+            card.hash,
+            ids.next<'Order'>(),
+            loser,
+            clock.now(),
+          ),
+        ),
+      );
+      expect(claimed).toEqual(ok(false));
+
+      const order = await pricedOrder(realCart(own!.use), winner);
+      expect(order.quoted.code).toBe('APPLIED');
+      expect((await order.redeem()).ok).toBe(true);
+      expect((await listed(winner!))[0]).toMatchObject({ state: 'held', uses: 1 });
+      await make(ConfirmRedemptions).execute(system, {
+        delivery: delivery(),
+        orderId: order.orderId,
+      });
+      expect((await listed(winner!))[0]?.state).toBe('used');
+      await make(ReleaseCancelledRedemptions).execute(system, {
+        delivery: delivery(),
+        orderId: order.orderId,
+      });
+      expect((await listed(winner!))[0]).toMatchObject({ state: 'ready', uses: 0 });
+      // Back with its account, and with nobody else.
+      expect((await add(loser, card.code)).refusal).toBe('not-usable');
+    });
+
+    it('gives a single-use code to an order or to an account, never to two people', async () => {
+      const card = await realCode({ maxUses: 1 });
+      const [payer, saver] = [ids.next<'Account'>(), ids.next<'Account'>()];
+      const order = await pricedOrder(realCart(card.code), payer);
+      const [paid, saved] = await Promise.all([order.redeem(), add(saver, card.code)]);
+      expect([paid.ok, saved.coupon !== null].filter(Boolean)).toHaveLength(1);
+      if (!paid.ok) expect(paid.error.code).toBe('promotions.quote-changed');
+    });
+
+    it('keeps a code for several orders, and a public one, good for every account that adds it', async () => {
+      const card = await realCode({ maxUses: 3 });
+      const [one, two, three] = [0, 1, 2].map(() => ids.next<'Account'>());
+      expect(
+        (await Promise.all([add(one!, card.code), add(two!, card.code)])).map((a) => a.refusal),
+      ).toEqual([null, null]);
+      expect((await pricedOrder(realCart(card.code), three)).quoted.code).toBe('APPLIED');
+      const text = `OPEN${ids.next<'code'>().replace(/-/g, '').slice(-12).toUpperCase()}`;
+      const open = await created(
+        make(CreatePromotion).execute(admin, {
+          type: 'CART_CODE',
+          name: 'Open code',
+          code: text,
+          funding: 'PLATFORM',
+          budgetMinor: '100000',
+          testMode: false,
+          startsAt: startsAt(),
+          maxUsesPerCustomer: 1,
+          reward: { kind: 'PERCENT', bps: 1000 },
+        }),
+      );
+      await add(one!, text);
+      await add(one!, text);
+      await add(two!, text);
+      const mine = await listed(one!);
+      expect(mine.map((item) => item.code)).toEqual(expect.arrayContaining([text, null]));
+      expect(mine).toHaveLength(2);
+      const order = await pricedOrder(realCart(text), one);
+      expect((await order.redeem()).ok).toBe(true);
+      const state = async () => (await listed(one!)).find((item) => item.code === text)?.state;
+      expect(await state()).toBe('held');
+      await make(ConfirmRedemptions).execute(system, {
+        delivery: delivery(),
+        orderId: order.orderId,
+      });
+      expect(await state()).toBe('used');
+      expect(await usage(open.id)).toMatchObject({ uses_count: 1 });
+    });
+
+    it('takes the added codes out of a deleted account, except the tied one, and never changes a row', async () => {
+      const [tied, family] = [await realCode({ maxUses: 1 }), await realCode({ maxUses: 2 })];
+      const [account, other] = [ids.next<'Account'>(), ids.next<'Account'>()];
+      await add(account, tied.code);
+      await add(account, family.code);
+      await add(other, family.code);
+      await make(ForgetCouponOwner).execute(system, { accountId: account });
+      const table = 'promotions.promotion_saved_codes';
+      const left = await rows(
+        `SELECT customer_account_id AS account, code_hash AS hash FROM ${table}
+        WHERE code_hash = ANY($1) ORDER BY exclusive DESC`,
+        [[tied.hash, family.hash]],
+      );
+      expect(left).toEqual([
+        { account, hash: tied.hash },
+        { account: other, hash: family.hash },
+      ]);
+      expect((await add(other, tied.code)).refusal).toBe('not-usable');
+
+      const own = [tied.hash];
+      expect(await state(sql.query(`UPDATE ${table} SET exclusive = false`))).toBe(NO_PRIVILEGE);
+      expect(
+        await state(owner.query(`UPDATE ${table} SET exclusive = false WHERE code_hash = $1`, own)),
+      ).toBe(RESTRICT);
+      for (const client of [sql, owner]) {
+        expect(await state(client.query(`DELETE FROM ${table} WHERE code_hash = $1`, own))).toBe(
+          RESTRICT,
+        );
+      }
+      const copy = (set: { account?: string; code?: string; hash?: string; exclusive?: string }) =>
+        state(
+          owner.query(
+            `INSERT INTO ${table} (id, market_id, tenant_id, customer_account_id, promotion_id, code,
+                                 code_hash, exclusive, saved_at)
+             SELECT gen_random_uuid(), market_id, tenant_id, ${set.account ?? 'gen_random_uuid()'},
+                    promotion_id, ${set.code ?? 'NULL'}, ${set.hash ?? 'code_hash'},
+                    ${set.exclusive ?? 'true'}, saved_at
+               FROM ${table} WHERE code_hash = $1`,
+            own,
+          ),
+        );
+      expect(await copy({})).toBe(UNIQUE);
+      expect(await copy({ account: 'customer_account_id', exclusive: 'false' })).toBe(UNIQUE);
+      expect(await copy({ code: `'BOTH1234'` })).toBe(CHECK);
+      expect(await copy({ hash: 'NULL', exclusive: 'false' })).toBe(CHECK);
+      expect(await copy({ code: `'PUBLIC12'`, hash: 'NULL' })).toBe(CHECK);
+      expect(await copy({ code: `'lower123'`, hash: 'NULL', exclusive: 'false' })).toBe(CHECK);
     });
   });
 

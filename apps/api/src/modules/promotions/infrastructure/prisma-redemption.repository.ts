@@ -364,7 +364,7 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     if (held !== null) return held.codeHash === codeHash && held.status !== 'RELEASED';
     const code = await tx.promotionsBatchCode.findFirstOrThrow({
       where: { marketId, codeHash },
-      include: { couponGrant: true },
+      include: { couponGrant: true, savedBy: { where: { exclusive: true } } },
     });
     if (code.uses >= code.maxUses) return false;
     const coupon = code.couponGrant;
@@ -374,6 +374,8 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     ) {
       return false;
     }
+    // Tied to the account that added it, whatever the price was asked with.
+    if (code.savedBy.some((saved) => saved.customerAccountId !== customerAccountId)) return false;
     const own = await tx.promotionsCodeUse.count({
       where: { marketId, codeHash, customerAccountId, status: { not: 'RELEASED' } },
     });

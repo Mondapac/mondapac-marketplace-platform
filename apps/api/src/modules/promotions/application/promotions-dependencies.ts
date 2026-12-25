@@ -16,6 +16,8 @@ import type {
   CustomerOrderHistory,
   StoreFollows,
 } from './ports/customer-facts';
+import type { CodeTryCounters } from '../contracts/code-tries';
+import type { SavedCodeRepository } from './ports/saved-code.repository';
 import type { CustomerAccounts } from './ports/customer-accounts';
 import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
@@ -60,6 +62,9 @@ export interface PromotionsDependencies {
   /** Personal coupons (marketing plan PR 1.2) and whose they may be. */
   readonly coupons: CouponRepository;
   readonly customerAccounts: CustomerAccounts;
+  /** The codes customers added to their accounts, and the limit on trying codes. */
+  readonly savedCodes: SavedCodeRepository;
+  readonly codeTries: CodeTryCounters;
   readonly flashSales: FlashSales;
   /** What orders took from the promotions, with the usage counters and the codes (package T2). */
   readonly redemptions: RedemptionRepository;

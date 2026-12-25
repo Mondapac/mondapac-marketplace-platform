@@ -88,6 +88,7 @@ model PromotionsPromotion {
   tiers              PromotionsTier[]
   bundleItems        PromotionsBundleItem[]
   batchCodes         PromotionsBatchCode[]
+  savedCodes         PromotionsSavedCode[]
   referrals          PromotionsReferral[]
   creditIssuances    PromotionsCreditIssuance[]
   redemptions        PromotionsRedemption[]
@@ -179,6 +180,7 @@ model PromotionsBatchCode {
   codeUses          PromotionsCodeUse[]
   /// Set for a personal coupon: the one account the code is for.
   couponGrant       PromotionsCouponGrant?
+  savedBy           PromotionsSavedCode[]
   promotion         PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, codeHash])
@@ -248,6 +250,34 @@ model PromotionsCouponGrant {
   /// The coupons of one customer, newest first (the ids are in time order).
   @@index([marketId, customerAccountId, id(sort: Desc)])
   @@map("promotion_coupon_grants")
+  @@schema("promotions")
+}
+
+/// A code a customer has added to their account. It takes no use of the code. A generated code for
+/// one order is then this account's alone (`exclusive`, a partial unique index over the hash). Never
+/// changed; deleted with the account, except a tied one, which keeps the code from everybody else
+/// (trigger).
+model PromotionsSavedCode {
+  id                String               @id @db.Uuid
+  marketId          String               @map("market_id") @db.VarChar(8)
+  tenantId          String               @map("tenant_id")
+  customerAccountId String               @map("customer_account_id") @db.Uuid
+  promotionId       String               @map("promotion_id") @db.Uuid
+  /// The text of a public code; null for a generated one.
+  code              String?
+  /// The hash of a generated code; null for a public one (CHECK: exactly one of the two).
+  codeHash          String?              @map("code_hash")
+  exclusive         Boolean
+  savedAt           DateTime             @map("saved_at") @db.Timestamptz(6)
+  promotion         PromotionsPromotion  @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  generated         PromotionsBatchCode? @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, customerAccountId, code])
+  @@unique([marketId, codeHash, customerAccountId])
+  /// The saved codes of one customer, newest first (the ids are in time order).
+  @@index([marketId, customerAccountId, id(sort: Desc)])
+  @@index([marketId, promotionId])
+  @@map("promotion_saved_codes")
   @@schema("promotions")
 }
 

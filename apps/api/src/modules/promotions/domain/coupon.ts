@@ -58,7 +58,7 @@ export function couponEndsAt(
   return own.epochMilliseconds <= whole.epochMilliseconds ? own : whole;
 }
 
-const isPast = (end: Temporal.Instant | null, now: Temporal.Instant): boolean =>
+export const isPast = (end: Temporal.Instant | null, now: Temporal.Instant): boolean =>
   end !== null && end.epochMilliseconds <= now.epochMilliseconds;
 
 export function couponStateOf(

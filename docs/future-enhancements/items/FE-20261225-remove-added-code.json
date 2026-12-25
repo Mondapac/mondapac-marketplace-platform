@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-remove-added-code",
+  "area": "storefront",
+  "title": "Take an added code out of the account",
+  "desc": "A customer can add a code to their account but not remove it, so ended public codes stay in the list. Add a remove action for codes that are not tied, and decide whether a tied single-use code may be let go (it would then be anybody's again).",
+  "src": "Marketing PR 1.2 part 2, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "When the Rewards page (1.5) is in use and the lists get long",
+  "prio": "پایین",
+  "status": "موکول"
+}
