@@ -23,6 +23,7 @@ export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+export const CANCELS_HELD = 'admin.cancels-held';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -93,6 +94,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'marketing.campaign.view',
   'wallet.settings.view',
   'settings.order-alerts.view',
+  'settings.order-acceptance.view',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',
@@ -171,6 +173,8 @@ export interface AdminNoticeParams {
   readonly campaignId?: string;
   /** admin.wallet-books-mismatch: how many places disagree (at most 100). */
   readonly mismatches?: number;
+  /** admin.cancels-held (sellerId above too): what cannot be read. */
+  readonly cause?: 'store-hours' | 'acceptance-rules';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

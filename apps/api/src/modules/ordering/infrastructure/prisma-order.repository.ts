@@ -1685,14 +1685,56 @@ export class PrismaOrderRepository implements OrderRepository {
           stripePaymentIntentId: { not: null },
         },
       },
-      select: { orderId: true, id: true },
+      select: { orderId: true, id: true, sellerId: true, acceptBy: true },
       orderBy: [{ acceptBy: 'asc' }, { id: 'asc' }],
       take: limit,
     });
     return rows.map((row) => ({
       orderId: row.orderId as Id<'Order'>,
       sellerOrderId: row.id as Id<'SellerOrder'>,
+      sellerId: row.sellerId as Id<'Seller'>,
+      acceptBy: toInstant(row.acceptBy!),
     }));
+  }
+
+  async postponeDeadline(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    deadline: 'accept' | 'ready',
+    until: Temporal.Instant,
+  ) {
+    const open = {
+      marketId: market.marketId,
+      id: sellerOrderId,
+      fulfilment: 'to-ship',
+      cancelledAt: null,
+      readyAt: null,
+    } as const;
+    const at = toDate(until);
+    const updated =
+      deadline === 'accept'
+        ? await this.prisma.tx(market).orderingSellerOrder.updateMany({
+            where: { ...open, acceptedAt: null, acceptBy: { lt: at } },
+            data: { acceptBy: at },
+          })
+        : await this.prisma.tx(market).orderingSellerOrder.updateMany({
+            where: {
+              ...open,
+              acceptedAt: { not: null },
+              // Null: the deadline is still worked out from the Market's grace.
+              OR: [{ readyDeadlineAt: null }, { readyDeadlineAt: { lt: at } }],
+            },
+            data: { readyDeadlineAt: at },
+          });
+    return updated.count === 0 ? ('stale' as const) : ('saved' as const);
+  }
+
+  async cancelsHeldAlerted(market: MarketContext, aggregateId: string, version: number) {
+    const found = await this.prisma.tx(market).orderingOutbox.findFirst({
+      where: { marketId: market.marketId, aggregateId, aggregateVersion: version },
+      select: { eventId: true },
+    });
+    return found !== null;
   }
 
   async findAcceptanceDueSoon(
@@ -1785,6 +1827,7 @@ export class PrismaOrderRepository implements OrderRepository {
     const select = {
       orderId: true,
       id: true,
+      sellerId: true,
       acceptedAt: true,
       deliveryMethod: true,
       deliveryWindowStart: true,
@@ -1834,6 +1877,8 @@ export class PrismaOrderRepository implements OrderRepository {
       .map((row) => ({
         orderId: row.orderId as Id<'Order'>,
         sellerOrderId: row.id as Id<'SellerOrder'>,
+        sellerId: row.sellerId as Id<'Seller'>,
+        pickup: row.deliveryMethod === 'pickup',
       }));
   }
 

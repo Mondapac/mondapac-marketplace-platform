@@ -14,6 +14,8 @@ export {
   ORDERING_SELLER_ORDER_VIEW,
 } from './permissions';
 export {
+  AutomaticCancelsHeld,
+  CANCELS_HELD_CAUSES,
   LedgerMarked,
   ORDERING_EVENTS,
   OrderCancelled,

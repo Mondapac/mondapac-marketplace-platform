@@ -15,7 +15,8 @@ import {
 } from '../../src/modules/ordering/application/carrier-flow';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
-import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
+import { holdBlockedOrders } from '../../src/modules/ordering/application/cancel-hold-flow';
+import { ACCEPTANCE_RULES_HOLD, ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type { OrderState, ShipTo } from '../../src/modules/ordering/domain/order';
 import {
   testAreas,
@@ -317,6 +318,42 @@ describe.each(TEST_MARKETS)(
         expect(payload.sellerIds[index]).toBe(sellerOrder?.sellerId);
       }
       expect(JSON.stringify(events[0]!.payload)).not.toMatch(/@|email|amount/i);
+    });
+
+    it('tells the admins once a day that the cancels of a store stand still, once per Market for the rules', async () => {
+      const rules = (await deps.policy.acceptanceRules(system))!;
+      const orders = [1, 2].map(() => ({
+        sellerOrderId: ids.next<'SellerOrder'>(),
+        sellerId: ids.next<'Seller'>(),
+      }));
+      const held = (on: AcceptanceRules | null, clock = deps.clock) =>
+        holdBlockedOrders({ ...deps, clock }, system, on, orders, {
+          deadline: 'accept',
+          until: clock.now(),
+        });
+      const alertsOf = async (aggregateId: Id) => {
+        const { rows } = await sql.query<{ type: string; payload: object }>(
+          `SELECT type, payload FROM ordering.outbox
+            WHERE market_id = $1 AND aggregate_id = $2 AND type LIKE '%cancels-held%'`,
+          [market.marketId, aggregateId],
+        );
+        return rows.map(({ payload }) => payload);
+      };
+
+      await held(rules);
+      await held(rules);
+      for (const { sellerId } of orders) {
+        expect(await alertsOf(sellerId)).toEqual([{ sellerId, cause: 'store-hours' }]);
+      }
+      const tomorrow = new FixedClock(deps.clock.now().add({ hours: 24 }));
+      await held(rules, tomorrow);
+      expect(await alertsOf(orders[0]!.sellerId)).toHaveLength(2);
+
+      await held(null);
+      await held(null);
+      expect(await alertsOf(ACCEPTANCE_RULES_HOLD)).toEqual([
+        { sellerId: orders[0]!.sellerId, cause: 'acceptance-rules' },
+      ]);
     });
 
     it('does not confirm the order when the outbox refuses the event', async () => {

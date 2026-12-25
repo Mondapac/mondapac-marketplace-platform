@@ -42,7 +42,11 @@ import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../.
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
-import { SETTINGS_AI_MODELS_MANAGE, SETTINGS_ORDER_ALERTS_VIEW } from '../../settings';
+import {
+  SETTINGS_AI_MODELS_MANAGE,
+  SETTINGS_ORDER_ACCEPTANCE_VIEW,
+  SETTINGS_ORDER_ALERTS_VIEW,
+} from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
   ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS,
@@ -59,6 +63,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
@@ -312,6 +317,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see the acceptance rules and the store hours switch see that sellers cannot answer.
+  [ADMIN_CANCELS_HELD]: {
+    name: 'notifications.see-admin-cancels-held-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ACCEPTANCE_VIEW.key] },
   },
   // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   [ADMIN_PAGE_SCHEDULE_ALERT]: {

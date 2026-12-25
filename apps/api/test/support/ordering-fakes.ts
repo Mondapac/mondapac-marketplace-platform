@@ -1270,16 +1270,54 @@ export class MemoryOrders implements OrderRepository {
                 s.fulfilment === 'to-ship' &&
                 s.readyAt === null,
             )
-            .map((s) => ({ orderId: order.id, sellerOrderId: s.id, acceptBy: s.acceptBy! })),
+            .map((s) => ({
+              orderId: order.id,
+              sellerOrderId: s.id,
+              sellerId: s.sellerId,
+              acceptBy: s.acceptBy!,
+            })),
     );
     due.sort(
       (a, b) =>
         Temporal.Instant.compare(a.acceptBy, b.acceptBy) ||
         (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
     );
-    return Promise.resolve(
-      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
+    return Promise.resolve(due.slice(0, limit));
+  }
+  postponeDeadline(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    deadline: 'accept' | 'ready',
+    until: Temporal.Instant,
+  ) {
+    const order = [...this.rows.values()].find((o) =>
+      o.sellerOrders.some((s) => s.id === sellerOrderId),
     );
+    const part = order?.sellerOrders.find((s) => s.id === sellerOrderId);
+    const field = deadline === 'accept' ? 'acceptBy' : 'readyDeadlineAt';
+    const before = part?.[field] ?? null;
+    if (
+      order === undefined ||
+      part === undefined ||
+      part.cancelledAt !== null ||
+      part.readyAt !== null ||
+      (part.acceptedAt === null) !== (deadline === 'accept') ||
+      (before === null ? deadline === 'accept' : Temporal.Instant.compare(before, until) >= 0)
+    ) {
+      return Promise.resolve('stale' as const);
+    }
+    this.rows.set(order.id, {
+      ...order,
+      sellerOrders: order.sellerOrders.map((s) =>
+        s.id === sellerOrderId ? { ...s, [field]: until } : s,
+      ),
+    });
+    return Promise.resolve('saved' as const);
+  }
+  /** The outbox keys an earlier alert took (not a domain field). */
+  readonly alerted = new Set<string>();
+  cancelsHeldAlerted(_m: MarketContext, aggregateId: string, version: number) {
+    return Promise.resolve(this.alerted.has(`${aggregateId}/${version}`));
   }
   /** Seller orders reminded of their acceptance deadline (not a domain field). */
   readonly reminded = new Map<string, Temporal.Instant>();
@@ -1353,7 +1391,15 @@ export class MemoryOrders implements OrderRepository {
               s.readyAt === null &&
               s.cancelledAt === null &&
               s.fulfilment === 'to-ship'
-              ? [{ orderId: order.id, sellerOrderId: s.id, acceptedAt: s.acceptedAt! }]
+              ? [
+                  {
+                    orderId: order.id,
+                    sellerOrderId: s.id,
+                    sellerId: s.sellerId,
+                    pickup: s.deliveryMethod === 'pickup',
+                    acceptedAt: s.acceptedAt!,
+                  },
+                ]
               : [];
           }),
     );
@@ -1362,9 +1408,7 @@ export class MemoryOrders implements OrderRepository {
         Temporal.Instant.compare(a.acceptedAt, b.acceptedAt) ||
         (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
     );
-    return Promise.resolve(
-      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
-    );
+    return Promise.resolve(due.slice(0, limit));
   }
   findPickupUncollected(
     _m: MarketContext,
@@ -2618,6 +2662,12 @@ export class FakeStoreSchedules implements StoreSchedules {
   down = false;
   constructor(private readonly fallback: StoreSchedule | null = null) {}
   hoursOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.facade(sellerIds).hoursOf(context, sellerIds);
+  }
+  unreadableOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.facade(sellerIds).unreadableOf(context, sellerIds);
+  }
+  private facade(sellerIds: readonly Id<'Seller'>[]) {
     this.calls.push(sellerIds);
     return new FacadeStoreSchedules({
       storeSchedulesOf: () =>
@@ -2638,7 +2688,7 @@ export class FakeStoreSchedules implements StoreSchedules {
                 ),
               ),
         ),
-    }).hoursOf(context, sellerIds);
+    });
   }
 }
 

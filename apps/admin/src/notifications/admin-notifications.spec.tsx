@@ -746,6 +746,31 @@ describe('AdminNotifications campaign notice', () => {
   });
 });
 
+describe('AdminNotifications held cancels notice', () => {
+  it('says why sellers cannot accept orders and opens the store or the settings', async () => {
+    const sellerId = '0198a000-0000-7000-8000-0000000000a1';
+    const items = ['store-hours', 'acceptance-rules'].map((cause) =>
+      notice(cause, { kind: 'admin.cancels-held', params: { sellerId, cause } }),
+    );
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const [name, href] of [
+      [/opening hours of a store cannot be read/, `/sellers/${sellerId}`],
+      [/order acceptance settings cannot be read/, '/settings/order-acceptance'],
+    ] as const) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(href);
+    }
+  });
+});
+
 describe('AdminNotifications wallet notice', () => {
   it('says how many store credit records disagree and links to the wallet settings', async () => {
     const items = [1, 2].map((mismatches) =>

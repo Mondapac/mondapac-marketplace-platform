@@ -10,7 +10,7 @@ import {
 import { RefundRequested } from '../domain/audit';
 import { SELLER_ORDER_EVENT_VERSION, SellerOrderCancelled } from '../domain/events';
 import { REJECT_REASONS, type RejectReason, type SellerOrder } from '../domain/order';
-import { collectDeadlineOf, readyDeadlineOf } from '../domain/acceptance';
+import { collectDeadlineOf, readyDeadlineOf, type AcceptanceRules } from '../domain/acceptance';
 import {
   planRefund,
   priceRefund,
@@ -20,6 +20,7 @@ import {
 } from '../domain/refund';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
 import { isActingAsSession } from './acting-as';
+import { holdBlockedOrders, sellersBlockedFromAnswering } from './cancel-hold-flow';
 import type { OrderingDependencies } from './checkout-flow';
 import { customerAccountId } from './customer-caller';
 import type { SellerOrderCancellation } from './ports/order.repository';
@@ -572,7 +573,19 @@ export interface AcceptanceExpiry {
    * silent. Absent when the switch is on or none is due.
    */
   readonly heldRefundsOff?: number;
+  /**
+   * Seller orders whose deadline was moved later because their seller cannot answer: the Market's
+   * acceptance rules or the store's hours cannot be read. The job warns and the admins are told.
+   */
+  readonly heldUnreadable?: number;
 }
+
+/** What a seller gets at least, after a fault that kept them from answering an order. */
+const FRESH_ANSWER_MINUTES = 30;
+/** Moved in steps, so that an order is written once in this time and not at every run. */
+const HOLD_STEP_MINUTES = 5;
+/** What one run reads while store hours count; one read of schedules takes at most 100 stores. */
+const HOLD_BATCH = 100;
 
 /**
  * The deadline job's side (`ordering.expire-unanswered-orders`, seller accept flow, phase 2): every
@@ -581,6 +594,10 @@ export interface AcceptanceExpiry {
  * switch says now, so an order that got a deadline while the step was on still expires after it
  * is switched off. Off (`tax.refundCredit.enabled`): cancels nothing, and the orders wait; how
  * many are due is answered (`heldRefundsOff`) for the job's warning.
+ *
+ * An order whose seller cannot answer, because the Market's rules or the store's hours cannot be
+ * read (Accept answers 503 then), is never cancelled. As long as that lasts its deadline is kept at
+ * least {@link FRESH_ANSWER_MINUTES} ahead, so the seller has that long once it is over.
  */
 export async function expireUnansweredSellerOrders(
   deps: OrderingDependencies,
@@ -588,23 +605,46 @@ export async function expireUnansweredSellerOrders(
 ): Promise<Result<AcceptanceExpiry, never>> {
   const none: AcceptanceExpiry = { expired: 0, answered: 0, skipped: [] };
   const refundsOn = deps.policy.refundsEnabled(context.market);
+  const now = deps.clock.now();
+  const rules = await readRules(deps, context);
+  // With the rules read and the switch off no store's hours are asked for, here or at Accept.
+  const mayBeBlocked = refundsOn && (rules === null || rules.storeHoursEnabled);
+  const until = mayBeBlocked ? now.add({ minutes: FRESH_ANSWER_MINUTES }) : now;
   const due = await deps.unitOfWork.run<
     Awaited<ReturnType<typeof deps.orders.findAcceptanceExpired>>,
     never
   >(
     context.market,
     async () =>
-      ok(await deps.orders.findAcceptanceExpired(context.market, deps.clock.now(), EXPIRE_BATCH)),
+      ok(
+        await deps.orders.findAcceptanceExpired(
+          context.market,
+          until,
+          mayBeBlocked ? HOLD_BATCH : EXPIRE_BATCH,
+        ),
+      ),
     { readOnly: true },
   );
   if (!due.ok) return ok(none);
   // Off: nothing is cancelled, but the due orders are counted, for the job's warning (BUG-F02).
   if (!refundsOn)
     return ok(due.value.length === 0 ? none : { ...none, heldRefundsOff: due.value.length });
+  const blocked = mayBeBlocked
+    ? await sellersBlockedFromAnswering(deps, context, rules, due.value)
+    : new Set<Id<'Seller'>>();
+  const held = due.value.filter(({ sellerId }) => blocked.has(sellerId));
+  await holdBlockedOrders(deps, context, rules, held, {
+    deadline: 'accept',
+    until: until.add({ minutes: HOLD_STEP_MINUTES }),
+  });
   let expired = 0;
   let answered = 0;
   const skipped: { sellerOrderId: string; code: string }[] = [];
-  for (const entry of due.value) {
+  const expiredNow = due.value.filter(
+    ({ sellerId, acceptBy }) =>
+      !blocked.has(sellerId) && Temporal.Instant.compare(acceptBy, now) <= 0,
+  );
+  for (const entry of expiredNow.slice(0, EXPIRE_BATCH)) {
     const result = await expireUnansweredSellerOrder(deps, context, entry);
     if (result.ok) expired += 1;
     else if (
@@ -615,7 +655,21 @@ export async function expireUnansweredSellerOrders(
       answered += 1;
     } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
   }
-  return ok({ expired, answered, skipped });
+  return ok({ expired, answered, skipped, ...heldOf(held.length) });
+}
+
+const heldOf = (count: number) => (count === 0 ? {} : { heldUnreadable: count });
+
+/** The Market's acceptance rules as Accept reads them: a failed read is null, never "off". */
+async function readRules(
+  deps: OrderingDependencies,
+  context: CallContext,
+): Promise<AcceptanceRules | null> {
+  try {
+    return await deps.policy.acceptanceRules(context);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -623,7 +677,8 @@ export async function expireUnansweredSellerOrders(
  * owner decision Q4): every accepted seller order still not ready `readyGraceHours` past its
  * ready-by promise is cancelled and refunded in full, one unit each (`cancelOverdueSellerOrder`).
  * Every accepted order, by its seller or at payment (one process). Off (`tax.refundCredit.enabled`), or
- * acceptance settings that cannot be read: does nothing this run.
+ * acceptance settings that cannot be read: does nothing this run. The ready mark of a pickup needs
+ * the store's hours too, so a pickup whose store cannot be read is held as an unanswered order is.
  */
 export async function cancelOverdueSellerOrders(
   deps: OrderingDependencies,
@@ -649,10 +704,19 @@ export async function cancelOverdueSellerOrders(
     { readOnly: true },
   );
   if (!due.ok) return ok(none);
+  const pickups = due.value.filter(({ pickup }) => pickup);
+  const blocked = rules.storeHoursEnabled
+    ? await sellersBlockedFromAnswering(deps, context, rules, pickups)
+    : new Set<Id<'Seller'>>();
+  const held = pickups.filter(({ sellerId }) => blocked.has(sellerId));
+  await holdBlockedOrders(deps, context, rules, held, {
+    deadline: 'ready',
+    until: deps.clock.now().add({ minutes: FRESH_ANSWER_MINUTES + HOLD_STEP_MINUTES }),
+  });
   let expired = 0;
   let answered = 0;
   const skipped: { sellerOrderId: string; code: string }[] = [];
-  for (const entry of due.value) {
+  for (const entry of due.value.filter((entry) => !held.includes(entry))) {
     const result = await cancelOverdueSellerOrder(deps, context, entry);
     if (result.ok) expired += 1;
     else if (
@@ -662,7 +726,7 @@ export async function cancelOverdueSellerOrders(
       answered += 1;
     } else skipped.push({ sellerOrderId: entry.sellerOrderId, code: result.error.code });
   }
-  return ok({ expired, answered, skipped });
+  return ok({ expired, answered, skipped, ...heldOf(held.length) });
 }
 
 /**

@@ -576,8 +576,28 @@ export interface OrderRepository {
     now: Temporal.Instant,
     limit: number,
   ): Promise<
-    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly acceptBy: Temporal.Instant;
+    }[]
   >;
+
+  /**
+   * Moves one deadline of an open seller order to `until`, only ever later: `accept` while it waits
+   * for its seller's answer, `ready` while it is accepted and not ready. `stale` when it moved on or
+   * its deadline is that late already. Only for an order its seller could not answer (a fault).
+   */
+  postponeDeadline(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    deadline: 'accept' | 'ready',
+    until: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
+  /** Whether the `AutomaticCancelsHeld` of this aggregate and version is in the outbox already. */
+  cancelsHeldAlerted(market: MarketContext, aggregateId: string, version: number): Promise<boolean>;
 
   /**
    * Paid seller orders still waiting for their seller's answer whose deadline is within the next
@@ -630,7 +650,12 @@ export interface OrderRepository {
     graceHours: number,
     limit: number,
   ): Promise<
-    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly pickup: boolean;
+    }[]
   >;
 
   /**
