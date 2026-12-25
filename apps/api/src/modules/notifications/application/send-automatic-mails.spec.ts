@@ -26,10 +26,10 @@ import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
 import type { PromotionsMessagesFacade } from '../../promotions';
-import { AUTOMATIC_MAILS, isHeldOut, type AutomaticMail } from '../domain/automatic-mail';
+import { AUTOMATIC_MAILS, type AutomaticMail } from '../domain/automatic-mail';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
-import type { AutomaticMailDependencies } from './automatic-mail-flow';
+import { isHeldOut, type AutomaticMailDependencies } from './automatic-mail-flow';
 import type { AutomaticMailSettings } from './ports/notifications-policy';
 import { SendAutomaticMails } from './use-cases/send-automatic-mails.use-case';
 
@@ -50,6 +50,18 @@ const ALICE = id<'Account'>(0xa1);
 const BOB = id<'Account'>(0xb2);
 type Account = Id<'Account'>;
 type Offer = { reward: { kind: 'percent'; bps: number }; cap: null; minSpend: null };
+
+describe('the customers held out', () => {
+  it('are the same ones every time, others for each message, and about the share asked for', () => {
+    const accounts = Array.from({ length: 4000 }, (_, n) => `account-${n}`);
+    const out = accounts.filter((account) => isHeldOut('win-back', account, 500));
+    expect(out).toEqual(accounts.filter((account) => isHeldOut('win-back', account, 500)));
+    expect(out).not.toEqual(accounts.filter((account) => isHeldOut('welcome', account, 500)));
+    expect(out.length).toBeGreaterThan(140);
+    expect(out.length).toBeLessThan(260);
+    expect(accounts.some((account) => isHeldOut('win-back', account, 0))).toBe(false);
+  });
+});
 
 describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (code) => {
   const market = testMarketContext(code, 'default');

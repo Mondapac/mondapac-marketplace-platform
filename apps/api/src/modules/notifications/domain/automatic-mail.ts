@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Temporal } from '@mondapac/shared-kernel';
 import {
   renderTemplate,
@@ -75,15 +74,6 @@ export function nextTake(
   const same = kept.find((row) => row.occasion === occasion);
   if (same === undefined) return 'insert';
   return same.state === 'weekly-limit' ? 'retry' : null;
-}
-
-/**
- * Whether the customer is in the share that gets nothing, to compare with later: by a hash of the
- * message and the account, so it is the same customers in every run.
- */
-export function isHeldOut(message: AutomaticMail, accountId: string, holdOutBps: number): boolean {
-  const hash = createHash('sha256').update(`${message}:${accountId}`).digest();
-  return hash.readUInt32BE(0) % 10_000 < holdOutBps;
 }
 
 /** The templates of the automatic emails. */

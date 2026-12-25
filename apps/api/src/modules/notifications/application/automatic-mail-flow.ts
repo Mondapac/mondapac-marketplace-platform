@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import { MailSendError } from '../../../platform/mail/mail-transport';
@@ -7,7 +8,6 @@ import {
   COUPON_ENDING_FROM_HOURS,
   COUPON_ENDING_TO_HOURS,
   isBlocked,
-  isHeldOut,
   mailInstant,
   mailPercent,
   nextTake,
@@ -232,6 +232,15 @@ const step = (
   result: AutomaticMailResult,
   stop: AutomaticMailStep['stop'] = null,
 ): AutomaticMailStep => ({ result, stop });
+
+/**
+ * Whether the customer is in the share that gets nothing, to compare with later: by a hash of the
+ * message and the account, so it is the same customers in every run.
+ */
+export function isHeldOut(message: AutomaticMail, accountId: string, holdOutBps: number): boolean {
+  const hash = createHash('sha256').update(`${message}:${accountId}`).digest();
+  return hash.readUInt32BE(0) % 10_000 < holdOutBps;
+}
 
 /** Sends the message to one customer if its moment is there. No address or id leaves in an error. */
 export async function sendAutomaticMail(
