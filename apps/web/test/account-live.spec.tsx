@@ -1247,6 +1247,45 @@ describe('settings', () => {
     expect(called('PUT', 'identity/customer/profile/language')[1]?.body).toEqual({ locale: null });
   });
 
+  it('keeps a language chosen right after the first paint, before the first effects have run', async () => {
+    // The card appears when the account has been read. A fast buyer, or a test on a loaded machine,
+    // can choose and save while the mount effects still wait: outside act, as in a browser.
+    signedIn({ 'PUT identity/customer/profile/language': { status: 200 } });
+    const flag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const before = flag.IS_REACT_ACT_ENVIRONMENT;
+    renderLive(<AccountSettings palette="B" textSize="auto" languages={['en', 'fa']} />);
+    const find = () => within(document.body).queryByRole('combobox', { name: 'Site language' });
+    expect(find()).toBeNull();
+    flag.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      // The observer answers in the microtask after the commit, before the passive effects.
+      const select = await new Promise<HTMLElement>((resolve) => {
+        const watch = new MutationObserver(() => {
+          const card = find();
+          if (card === null) return;
+          watch.disconnect();
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(
+            card,
+            'fa',
+          );
+          card.dispatchEvent(new Event('change', { bubbles: true }));
+          resolve(card);
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(select).toHaveProperty('value', 'fa');
+      within(main()).getByRole('button', { name: 'Save language' }).click();
+      await waitFor(() =>
+        expect(
+          called('PUT', 'identity/customer/profile/language').map((call) => call.body),
+        ).toEqual([{ locale: 'fa' }]),
+      );
+    } finally {
+      flag.IS_REACT_ACT_ENVIRONMENT = before;
+    }
+  });
+
   it('starts at a language picked in the header before signing in, and saves it or English', async () => {
     signedIn({ 'PUT identity/customer/profile/language': { status: 200 } });
     renderLive(
