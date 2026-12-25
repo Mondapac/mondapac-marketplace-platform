@@ -96,6 +96,9 @@ import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.u
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
 import { ViewContentTimesSystem } from './application/use-cases/view-content-times-system.use-case';
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
+import { ViewPopupCampaigns } from './application/use-cases/view-popup-campaigns.use-case';
+import { ViewShowcaseCampaigns } from './application/use-cases/view-showcase-campaigns.use-case';
+import { ViewSlideCampaigns } from './application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { CAMPAIGN_MAIL_REGISTRY, CampaignMailRegistry } from './contracts/campaign-mail';
 import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
@@ -138,6 +141,7 @@ import { AdminCampaignEmailsController } from './presentation/admin-campaign-ema
 import { AdminCampaignLinksController } from './presentation/admin-campaign-links.controller';
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
+import { AdminContentCampaignsController } from './presentation/admin-content-campaigns.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { sendCampaignEmailsJob } from './presentation/jobs/send-campaign-emails.job';
@@ -268,6 +272,7 @@ function sourceUseCaseProvider<U>(
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
+    AdminContentCampaignsController,
     AdminMarketingCalendarController,
     AdminCampaignLinksController,
     AdminCampaignEmailsController,
@@ -314,6 +319,9 @@ function sourceUseCaseProvider<U>(
       SetCampaignContent,
       ViewContentTimes,
       ViewContentTimesSystem,
+      ViewPopupCampaigns,
+      ViewSlideCampaigns,
+      ViewShowcaseCampaigns,
       ApproveCampaignEmail,
       CountCampaignEmail,
       CreateCampaignEmail,

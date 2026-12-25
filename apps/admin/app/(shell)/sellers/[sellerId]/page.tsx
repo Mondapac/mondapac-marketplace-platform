@@ -471,6 +471,7 @@ export default async function SellerReviewPage({
         <div className="flex flex-col gap-6">
           <ReviewView
             review={result.body}
+            zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             decide={decide}
             header={null}
             reveal={{
@@ -762,7 +763,14 @@ export default async function SellerReviewPage({
   if (result.kind === 'conflict') {
     // Nothing submitted yet: the page shows where the seller stands instead of a dead end.
     const progress = await loadProgress(sellerId, gate.session.permissionKeys);
-    return progress === null ? message('no-revision') : shell(<ProgressView progress={progress} />);
+    return progress === null
+      ? message('no-revision')
+      : shell(
+          <ProgressView
+            progress={progress}
+            zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          />,
+        );
   }
   return message('unavailable');
 }

@@ -34,6 +34,8 @@ export async function readAdminCustomerConsent(
       const states: AdminConsentState[] = [];
       for (const channel of MARKETING_CHANNELS) {
         const record = await deps.consents.find(context.market, accountId, channel);
+        // Notifications on a device are off in most Markets: named only once the customer chose.
+        if (record === null && channel !== 'email') continue;
         states.push({
           channel,
           granted: record?.granted ?? false,

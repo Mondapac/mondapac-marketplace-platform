@@ -2639,6 +2639,11 @@ const marketSchema = z
          */
         emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
         /**
+         * Whether a customer can turn marketing notifications on for a phone or computer (marketing
+         * plan PR 5.5). Off or absent: no device is added; turning one off always works.
+         */
+        customerPush: z.strictObject({ enabled: z.boolean() }).optional(),
+        /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
          * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
