@@ -7,9 +7,11 @@ import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
 import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { PROMOTIONS_FACADE, type PromotionsFacade } from '../../promotions';
 import { TAX_PREVIEW_FACADE, type TaxPreviewFacade } from '../../tax';
 import { CART_POLICY, type CartPolicy } from '../application/ports/cart-policy';
 import { CART_REPOSITORY, type CartRepository } from '../application/ports/cart.repository';
+import { CART_DISCOUNT_SOURCE, type CartDiscountSource } from '../application/ports/cart-discount';
 import { CART_TAX_SOURCE, type CartTaxSource } from '../application/ports/cart-tax';
 import { GUEST_TOKENS, type GuestTokens } from '../application/ports/guest-tokens';
 import { LINE_FACTS_SOURCE, type LineFactsSource } from '../application/ports/line-facts';
@@ -22,6 +24,7 @@ import {
   RATE_COUNTER_REPOSITORY,
   type RateCounterRepository,
 } from '../application/ports/rate-counter.repository';
+import { FacadeCartDiscount } from './facade-cart-discount';
 import { ConfigCartPolicy } from './config-cart-policy';
 import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { FacadeCartTax } from './facade-cart-tax';
@@ -82,6 +85,12 @@ export const cartProviders: readonly FactoryProvider[] = [
     inject: [CATALOG_FACADE, TAX_PREVIEW_FACADE],
     useFactory: (catalog: CatalogFacade, tax: TaxPreviewFacade): CartTaxSource =>
       new FacadeCartTax(catalog, tax),
+  },
+  {
+    provide: CART_DISCOUNT_SOURCE,
+    inject: [PROMOTIONS_FACADE],
+    useFactory: (promotions: PromotionsFacade): CartDiscountSource =>
+      new FacadeCartDiscount(promotions),
   },
   {
     provide: RATE_COUNTER_REPOSITORY,

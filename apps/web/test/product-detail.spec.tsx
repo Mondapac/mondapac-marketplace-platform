@@ -189,6 +189,86 @@ describe('special price on the product page', () => {
   });
 });
 
+describe('a sale on the product page', () => {
+  const aud = (amount: string) => ({ amount, currency: 'AUD' });
+  const [first, second] = TWO_SELLERS.offers;
+  const onSale = (regularPrice: { amount: string; currency: string } | null) =>
+    productDetailOf(
+      body([
+        {
+          ...first!,
+          units: [{ ...first!.units[0]!, sale: { price: aud('1500') }, regularPrice }],
+        },
+        {
+          ...second!,
+          units: [
+            { ...second!.units[0]!, sale: { price: aud('1700') }, regularPrice: aud('2100') },
+          ],
+        },
+      ]),
+      'en',
+      labels,
+    )!;
+
+  it('is the price of the offer, with the earlier price only when the API sends it', () => {
+    expect(onSale(aud('1890')).offers[0]).toMatchObject({
+      price: { amount: 1500, currency: 'AUD' },
+      wasPrice: { amount: 1890, currency: 'AUD' },
+      onSpecial: true,
+      cartPrice: { amount: 1890, currency: 'AUD' },
+    });
+    expect(onSale(null).offers[0]).not.toHaveProperty('wasPrice');
+    expect(onSale(null).offers[0]?.onSpecial).toBe(true);
+  });
+
+  it('shows the regular price of a special without a sale when the API allows it', () => {
+    const detail = productDetailOf(
+      body([
+        {
+          ...first!,
+          units: [
+            {
+              ...unit('1890'),
+              special: { endsAt: '2026-12-01T00:00:00.000Z' },
+              sale: null,
+              regularPrice: aud('2000'),
+            },
+          ],
+        },
+      ]),
+      'en',
+      labels,
+    )!;
+    expect(detail.offers[0]).toMatchObject({
+      price: { amount: 1890, currency: 'AUD' },
+      wasPrice: { amount: 2000, currency: 'AUD' },
+    });
+    expect(detail.offers[0]).not.toHaveProperty('cartPrice');
+  });
+
+  it('shows it in the buy box and beside the other sellers', () => {
+    window.matchMedia = (() => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <ProductPage product={onSale(aud('1890'))} category={undefined} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    const box = screen.getByRole('complementary', { name: 'Buy options' });
+    expect(within(box).getByText('Special price')).toBeTruthy();
+    expect(box.querySelector('.bprice b.sp')?.textContent).toBe('A$15.00');
+    expect(box.querySelector('.bprice s')?.textContent).toContain('A$18.90');
+    const other = document.querySelector('#others .opr')!;
+    expect(other.querySelector('b.sp')?.textContent).toBe('Special priceA$17.00');
+    expect(other.querySelector('s')?.textContent).toContain('A$21.00');
+  });
+});
+
 describe('product page on API data', () => {
   it('shows the price, stock and minimum order, without delivery, city or photos', () => {
     window.matchMedia = ((query: string) => ({

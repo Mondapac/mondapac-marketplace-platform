@@ -25,6 +25,8 @@ export function AddControl({
   const { cart, add, remove, online, live } = useStore();
   const off = online ? undefined : true;
   const limit = lineLimit(product.lowStock);
+  // The cart keeps the unit at its own price and takes a sale off as a discount.
+  const cartPrice = product.cartPrice ?? product.price;
   // A sample card is carted by its product id; a real one by its sell unit.
   const id = live && product.unit !== undefined ? unitKey(product.unit) : product.id;
   const quantity = cart[id]?.quantity ?? 0;
@@ -67,7 +69,7 @@ export function AddControl({
         aria-label={t('add', { name: product.name })}
         onClick={() => {
           refocus.current = 'step';
-          add(id, product.price, limit);
+          add(id, cartPrice, limit);
         }}
       >
         <Icon name="plus" />
@@ -102,7 +104,7 @@ export function AddControl({
         onClick={() => {
           // Reaching the cap disables "+": the focus then moves to "-".
           refocus.current = 'step';
-          add(id, product.price, limit);
+          add(id, cartPrice, limit);
         }}
       >
         <Icon name="plus" />

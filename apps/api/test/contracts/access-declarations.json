@@ -1116,6 +1116,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
+  { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
   { "name": "promotions.list-store-offers", "rule": "anonymous" },
   { "name": "promotions.qualify-referral-on-delivery", "rule": "system" },
@@ -1141,6 +1142,7 @@
   },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
+  { "name": "promotions.view-automatic-discount", "rule": "anonymous" },
   { "name": "promotions.view-free-shipping-threshold", "rule": "anonymous" },
   {
     "name": "promotions.view-my-referral",

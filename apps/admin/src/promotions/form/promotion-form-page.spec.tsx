@@ -179,7 +179,7 @@ describe('the form', () => {
     expect(screen.getByText(/This code gives more than 10% off/)).toBeTruthy();
     expect(screen.getByText('15% off the cart with the code SPRING15.')).toBeTruthy();
     expect(screen.getByText(/Mondapac pays the whole discount/)).toBeTruthy();
-    expect(screen.getByText(/in the cart only/)).toBeTruthy();
+    expect(screen.queryByText(/in the cart only/)).toBeNull();
     press('Create promotion');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/promotions/${ID}`));
     expect(sent()).toHaveLength(1);

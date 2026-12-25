@@ -15,8 +15,11 @@ import { EditPromotion } from '../../src/modules/promotions/application/use-case
 import { CountPromotionReviews } from '../../src/modules/promotions/application/use-cases/count-promotion-reviews.use-case';
 import { ListPromotionsFull } from '../../src/modules/promotions/application/use-cases/list-promotions-full.use-case';
 import { ListPromotionReviews } from '../../src/modules/promotions/application/use-cases/list-promotion-reviews.use-case';
+import { ListSalePrices } from '../../src/modules/promotions/application/use-cases/list-sale-prices.use-case';
 import { PauseOwnPromotion } from '../../src/modules/promotions/application/use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from '../../src/modules/promotions/application/use-cases/pause-promotion.use-case';
+import { ViewAutomaticDiscount } from '../../src/modules/promotions/application/use-cases/view-automatic-discount.use-case';
+import { saleUnitKeyOf } from '../../src/modules/promotions/contracts/promotions.facade';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { ListSellerCampaigns } from '../../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
@@ -686,6 +689,77 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(real.ok && real.value.applied.map((a) => a.promotionId)).not.toContain(
         created.value.id,
       );
+    });
+
+    it('prices one unit on the stored sales as a cart of it, and stops when a sale stops (PR 2.5)', async () => {
+      expect((await make(SetPromotionsStatus).execute(admin, { status: 'active' })).ok).toBe(true);
+      const [onSale, plain] = [ids.next<'Product'>(), ids.next<'Product'>()];
+      const created = await make(CreateOwnPromotion).execute(seller, {
+        type: 'SELLER_SALE',
+        name: 'Unit price sale',
+        funding: 'SELLER',
+        productIds: [onSale],
+        startsAt: clock.now().subtract({ hours: 24 }).toString(),
+        reward: { kind: 'PERCENT', bps: 2000 },
+      });
+      expect(created).toMatchObject({ ok: true });
+      if (!created.ok) return;
+      const unit = (productId: Id<'Product'>) => ({
+        offerId: ids.next<'Offer'>(),
+        variantId: ids.next<'Variant'>(),
+        sellerId,
+        productId,
+        price: money(10000n, currency),
+      });
+      const units = [unit(onSale), unit(plain)];
+      const anonymous = testCallContext(market, 'anonymous', 'promo-db-anon-001');
+      const prices = () => make(ListSalePrices).execute(anonymous, { units });
+
+      const now = await prices();
+      expect(now.ok && [...now.value]).toEqual([
+        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null }],
+      ]);
+      const lines = units.map(({ offerId, productId, price }) => ({
+        id: offerId,
+        sellerId,
+        productId,
+        unitPrice: price,
+        quantity: 2,
+      }));
+      const cart = await make(ViewAutomaticDiscount).execute(anonymous, { lines });
+      expect(cart).toEqual({ ok: true, value: money(4000n, currency) });
+
+      const paused = await make(PauseOwnPromotion).execute(seller, {
+        promotionId: created.value.id,
+      });
+      expect(paused.ok).toBe(true);
+      const after = await prices();
+      expect(after.ok && after.value.size).toBe(0);
+
+      // The was-price rule still finds the paused sale: it ran until now. Another seller has none.
+      const repository = new PrismaPromotionRepository(db.service);
+      const runs = async (whose: Id<'Seller'>, days: number, limit = 100) => {
+        const [from, to] = [clock.now().subtract({ hours: 1 }), clock.now().add({ hours: 1 })];
+        const shift = { hours: days * 24 };
+        const read = await db.unitOfWork.run(
+          market,
+          async () =>
+            ok(
+              await repository.listSaleRuns(
+                market,
+                { sellerId: whose, from: from.add(shift), to: to.add(shift) },
+                limit,
+              ),
+            ),
+          { readOnly: true },
+        );
+        if (!read.ok) throw new Error('read failed');
+        return read.value.filter((sale) => sale.productIds.includes(onSale));
+      };
+      expect(await runs(sellerId, 0)).toMatchObject([{ status: 'PAUSED', productIds: [onSale] }]);
+      expect(await runs(ids.next<'Seller'>(), 0)).toEqual([]);
+      // Before it was made there is nothing to find.
+      expect(await runs(sellerId, -30)).toEqual([]);
     });
 
     it('finds a promotion by its code whatever its status, in its own Market only', async () => {
