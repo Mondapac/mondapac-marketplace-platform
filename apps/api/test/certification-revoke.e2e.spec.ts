@@ -138,6 +138,7 @@ describe('certificate revoke and full history over HTTP (integration)', () => {
         requiresDocument: true,
         requiresExpiry: true,
         requirements: [],
+        typeChecks: [],
         answers: [],
         issuer: null,
         certificateNumberCiphertext: null,

@@ -322,8 +322,8 @@ The seller's side:
   (`eligible`, `not-eligible`, `unknown` when the activities could not be read).
 - The warning job, the "expires soon" status and the banner use the reminder days of the approved
   submission's own type revision, else the Market's. The day to renew by stays the Market's.
-- Review checks are in the admin answers only. PR 1.6 must keep their keys apart from the Market's
-  own check codes: `submission_review_checks.check_code` holds both kinds of text.
+- Review checks are in the admin answers only. How a reviewer records them is in "Answers and extra
+  checks on the review page".
 
 - Set no limit until every API and worker node runs this version, and clear the limits before a
   rollback: an older API node saves a type without them and does not ask for a second admin.
@@ -422,3 +422,48 @@ Limits, on purpose:
   ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
 - A type can ask for more required files than the 10 per certificate allow, because the certificate
   takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
+
+## Answers and extra checks on the review page (certificate structure PR 1.6, 2026-12-24)
+
+The server:
+
+- The checks of a review are the Market's (`reviewChecks` in the Market config) and then the extra
+  checks of the type. The extra checks come from the submission's own revision: one that an admin
+  publishes later does not change a review that is waiting.
+- An extra check is recorded as `type-check-<key>` in `submission_review_checks.check_code`. The
+  Market's policy may not use a code that starts with `type-check-`; the API refuses to start with
+  one. So the two kinds never share a code, and no migration was needed.
+- Every extra check is required. As with the Market's, the latest record must be `done` or
+  `not-applicable`. A missing check or a `problem` refuses the approval with 422
+  `review.checks-incomplete` and the check's code as the path, inside the decision's own unit.
+  Request changes and Decline never wait for a check.
+- `checks[]` of the review page has `text`: the words the admin wrote for an extra check, `null` for
+  a check of the Market, whose words come from the panel's catalogue. No seller answer has it.
+
+The admin panel (`apps/admin/src/certificates/review`):
+
+- "Seller's answers" shows each question of the submission's revision with its answer, and is hidden
+  when nothing was asked. Files that answer a question stand under it, the certificate's own files
+  under Documents. Opening one takes the recorded download route, as before.
+- Checks are in two groups, with the number settled, only when the type has extra checks.
+- Approve follows the checks, scope and confirmation as they are saved. The page is not read again
+  for that, because each reading decrypts the seller's data and writes an audit entry. The server
+  decides either way.
+- Two faults of the page were repaired on the way: the download buttons never showed, because the
+  page dropped the document's id, and files were numbered from 2.
+
+Release: set no extra checks until every API node runs this version. An older node approves without
+asking for them. Files can be opened only with `CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED=true`; while
+it is off the download button is shown, answers that downloads are off, and the reviewer cannot see
+the files of the answers.
+
+Tried on the real API, 2026-12-25 (local PostgreSQL, API, worker and the built admin panel in a
+browser, the loader's `ci` data): a new revision of `halal` with six questions and two extra checks,
+a seller's answers and file, then the review page. The answers showed, both files downloaded and
+each download was in the audit log. Approve was refused by the server with nothing recorded, with
+the Market's checks only, and with an extra check marked Problem; it went through once both were
+settled, without a reload. The malware scanner was a stand-in that answers clean.
+
+Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
+(FE-20261224-manufacturer-certificate-type-checks), and after a save the location and scope card still
+says "Not recorded yet" until the page is opened again (FE-20261225-certificate-scope-text-after-save).

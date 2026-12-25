@@ -15,6 +15,8 @@ export type CheckResultCode = 'done' | 'problem' | 'not-applicable';
 export interface ReviewCheck {
   readonly code: string;
   readonly required: boolean;
+  /** The admin's words of an extra check of the type; null for a check of the Market. */
+  readonly text?: string | null;
   readonly result: CheckResultCode | null;
   readonly recordedAt: string | null;
 }
@@ -25,12 +27,29 @@ export interface ReviewReason {
   readonly nextStep: string;
 }
 
+/** One thing the submission's own type revision asked, with the seller's answer. */
+export interface ReviewRequirement {
+  readonly key: string;
+  readonly kind: string;
+  readonly required: boolean;
+  readonly locales: Readonly<Record<string, { readonly title: string }>>;
+  readonly choices: readonly {
+    readonly key: string;
+    readonly labels: Readonly<Record<string, string>>;
+  }[];
+  readonly answered: boolean;
+  /** Null without an answer, for a file, and for a text that can no longer be opened. */
+  readonly answer: string | boolean | null;
+}
+
 export interface ReviewDocument {
   readonly documentId?: string;
   readonly position?: number;
   readonly mediaType?: string;
   readonly byteSize?: number;
   readonly pageCount?: number | null;
+  /** The file requirement it answers; null for a file of the certificate itself. */
+  readonly requirementKey?: string | null;
 }
 
 export interface ReviewPage {
@@ -69,6 +88,8 @@ export interface ReviewPage {
     readonly selfDeclarationNote: string | null;
     readonly submittedZone: string;
     readonly submittedAt: string;
+    /** Absent from an API node older than the answers. */
+    readonly requirements?: readonly ReviewRequirement[];
   };
   readonly documents: readonly ReviewDocument[];
   readonly checks: readonly ReviewCheck[];

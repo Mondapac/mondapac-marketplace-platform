@@ -786,7 +786,8 @@ model CertificationSellerCertificationHistory {
 
 /// One recorded review check (data design 3.10, slice 7; V4). Insert-only (CE3): a re-recording is
 /// a new row and the latest row per (submission, check code) counts. `check_code` is a code of the
-/// Market's `reviewChecks` (checked by the use case, not a CHECK).
+/// Market's `reviewChecks`, or `type-check-<key>` for a check of the submission's type revision;
+/// the use case checks that it is one of them, the CHECK only its form.
 model CertificationReviewCheck {
   id                  String                                     @id @db.Uuid
   marketId            String                                     @map("market_id") @db.VarChar(8)

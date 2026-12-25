@@ -80,6 +80,7 @@ describe.each(['AU', 'ZZ'] as const)('revoke and full history, Market %s', (code
       requiresDocument: true,
       requiresExpiry: true,
       requirements: [],
+      typeChecks: [],
       answers: [],
       issuer: null,
       certificateNumberCiphertext: null,

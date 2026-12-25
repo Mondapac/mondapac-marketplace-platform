@@ -363,6 +363,12 @@ without a registry issuer); an active type that needs one and has none reads "Ac
 The `tampering` text states what the reviewer looked for, not a finding about the seller. A `Problem` result is never shown to
 the seller; the reason code is.
 
+**Answers and extra checks (certificate structure PR 1.6, 2026-12-24).** When the type asks the seller something, CA2 has
+"Seller's answers" between the submitted values and Documents: each question with its answer, "Not answered" when it is
+empty, and the answer's files under their question. When the type has extra checks they follow the checks above under
+"Checks for this certificate type, {n} of {m} required checks settled", in the words the admin wrote. All of them are required. Approve
+is disabled while a required check is missing or is a `Problem`, and the text beside it says which.
+
 ### 3.4 Dialogs
 ID-UX 3.3 rules apply (title names action and object; destructive confirm opens with focus on Cancel; sheet
 layout below 480 px; focus trap and return; no outside-click close while text is typed).

@@ -698,3 +698,14 @@ admin creates or reactivates a type". Security review (Hassan): CERT-* enforceme
 
 PR 0.2 adds the panel part: the switch on Settings, Approval rules, and the activation dialog on the
 type page (`notes.md`, section "Panel: one admin activates a type").
+
+### Change log: answers and extra checks in the review (certificate structure PR 1.6, 2026-12-24)
+
+Scope added (same approval): the review page shows what the type asked and what the seller answered,
+each answer file under its question, and the type's extra checks next to the Market's.
+
+Hard rules: a seller certificate is approved only when every extra check of the submission's own
+revision is recorded as Done or Not applicable, and the server refuses it otherwise. Sending back
+and declining never wait for a check. Answers and files are read only with the review permission,
+and each file opened is recorded. Details: `notes.md`, section "Answers and extra checks on the
+review page".
