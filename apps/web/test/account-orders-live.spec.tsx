@@ -382,6 +382,28 @@ describe('order page', () => {
     );
   });
 
+  it('shows what store credit and the card paid, and never says the money goes to the card alone', async () => {
+    const cash = (amount: string) => ({ amount, currency: 'AUD' });
+    const order = real({
+      storeCredit: cash('1234'),
+      cardAmount: cash('766'),
+      sellerOrders: [
+        {
+          ...body().sellerOrders[0]!,
+          fulfilment: 'to-ship',
+          cancelledAt: '2026-10-21T01:00:00.000Z',
+          cancelKind: 'customer',
+        },
+      ],
+    });
+    renderLive([order], <OrderDetails reference={ORDER} order={order} />);
+    const page = await mainWithContent();
+    expect(within(page).getByText('Store credit').nextElementSibling?.textContent).toBe('A$12.34');
+    expect(within(page).getByText('Card').nextElementSibling?.textContent).toBe('A$7.66');
+    expect(within(page).getByText(/the way you paid \(card or store credit\)/u)).toBeTruthy();
+    expect(within(page).queryByText(/to your card/u)).toBeNull();
+  });
+
   describe('buyer cancel of one part', () => {
     const SELLER_ORDER = '6f1c2f4e-0d1b-4b43-9a53-2d2c5f2b9a10';
     const route = `POST orders/${ORDER}/seller-orders/${SELLER_ORDER}/cancel`;

@@ -173,7 +173,11 @@ export function OrderDetails({
           {ENDED.has(part.status) ? (
             <p className="ac-note" role="status">
               <Icon name="info" />
-              <span>{t(`order.ended.${endedKey(part)}`, { seller: part.sellerName })}</span>
+              <span>
+                {t(`order.ended.${endedKey(part, order.paid !== undefined)}`, {
+                  seller: part.sellerName,
+                })}
+              </span>
             </p>
           ) : (
             <Progress
@@ -300,6 +304,18 @@ export function OrderDetails({
             <dt>{t('order.total')}</dt>
             <dd className="num">{money(totals.total)}</dd>
           </div>
+          {order.paid === undefined ? null : (
+            <>
+              <div>
+                <dt>{t('order.paid-credit')}</dt>
+                <dd className="num">{money(order.paid.credit)}</dd>
+              </div>
+              <div>
+                <dt>{t('order.paid-card')}</dt>
+                <dd className="num">{money(order.paid.card)}</dd>
+              </div>
+            </>
+          )}
         </dl>
         {order.taxKnown === false ? null : (
           <small className="ac-sub">{t('order.gst', { amount: money(order.includedTax) })}</small>
@@ -424,7 +440,10 @@ function CancelPart({
           {t('cancel-part-title', { reference: ltr(part.reference, locale) })}
         </b>
         <span id={`cancel-part-body-${part.reference}`}>
-          {t('cancel-part-body', { seller: part.sellerName, count: order.parts.length })}
+          {t(order.paid === undefined ? 'cancel-part-body' : 'cancel-part-body-credit', {
+            seller: part.sellerName,
+            count: order.parts.length,
+          })}
         </span>
         <div className="ac-acts">
           <button
@@ -477,14 +496,16 @@ function CancelPart({
 }
 
 /** The sentence for a part that is over: who ended it (the buyer, an admin, the seller or the clock). */
-function endedKey(part: OrderPart): string {
+function endedKey(part: OrderPart, credit: boolean): string {
   if (part.status === 'rejected') return 'rejected';
   if (part.status === 'expired') {
     return part.cancelKind === 'not-ready' || part.cancelKind === 'uncollected'
       ? part.cancelKind
       : 'expired';
   }
-  return part.cancelKind === 'customer' ? 'customer' : 'cancelled';
+  const key = part.cancelKind === 'customer' ? 'customer' : 'cancelled';
+  // Their sentences name the card; with store credit the money goes back to both.
+  return credit ? `${key}-credit` : key;
 }
 
 /**

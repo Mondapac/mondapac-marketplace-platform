@@ -149,4 +149,17 @@ describe('order document', () => {
     show(documentOf('AUD', { line: '0', goods: '0', delivery: '0' }));
     expect(screen.queryByRole('heading', { name: 'Buyer' })).toBeNull();
   });
+
+  it.each(['AUD', 'EUR'])('shows how an order with store credit was paid, in %s', (currency) => {
+    const document = documentOf(currency, { line: '0', goods: '0', delivery: '0' });
+    const cash = (amount: string) => ({ amount, currency });
+    show({ ...document, payment: { storeCredit: cash('700'), card: cash('1000') } });
+    const valueOf = (term: string) => screen.getByText(term).nextElementSibling?.textContent;
+    expect(valueOf('Store credit')).toContain('7.00');
+    expect(valueOf('Card')).toContain('10.00');
+    cleanup();
+    show({ ...document, payment: { storeCredit: cash('0'), card: cash('1700') } });
+    expect(screen.queryByText('Store credit')).toBeNull();
+    expect(screen.queryByText('Card')).toBeNull();
+  });
 });

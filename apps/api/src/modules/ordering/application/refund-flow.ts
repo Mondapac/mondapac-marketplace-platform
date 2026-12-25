@@ -99,6 +99,8 @@ export interface RefundView {
   readonly lossBearer: LossBearer;
   readonly lossReasonCode: LossReasonCode | null;
   readonly amount: Money;
+  /** The part of `amount` that goes back as store credit; the card gets the rest. */
+  readonly storeCredit: Money;
   readonly tax: Money;
   readonly shipping: { readonly amount: Money; readonly tax: Money } | null;
   readonly lines: readonly RefundLineView[];
@@ -119,6 +121,7 @@ export function refundView(refund: Refund, creditNoteId: Id<'CreditNote'> | null
     lossBearer: refund.lossBearer,
     lossReasonCode: refund.lossReasonCode,
     amount: m(refund.gross),
+    storeCredit: m(refund.credit),
     tax: m(refund.tax),
     shipping:
       refund.shipping === null

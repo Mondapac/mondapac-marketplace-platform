@@ -667,6 +667,11 @@
         "21edc0f7bd92",
         "بخش {seller} لغو می‌شود و کل مبلغ آن، همراه با هزینهٔ ارسال، به کارت شما برمی‌گردد. {count, plural, one {} other {بخش‌های فروشندگان دیگر در این سفارش ادامه می‌یابند.}}"
       ],
+      [
+        "account.order.cancel-part-body-credit",
+        "1fad4613e8bf",
+        "بخش {seller} لغو می‌شود و کل مبلغ آن، همراه با هزینهٔ ارسال، به همان روشی که پرداخته‌اید (کارت یا اعتبار فروشگاهی) برمی‌گردد. {count, plural, one {} other {بخش‌های فروشندگان دیگر در این سفارش ادامه می‌یابند.}}"
+      ],
       ["account.order.cancel-part-yes", "3e8f7dcd4f9d", "بله، این بخش لغو شود"],
       ["account.order.cancel-part-no", "fdce5da2cec2", "نگه دارید"],
       [
@@ -703,6 +708,16 @@
         "account.order.ended.customer",
         "04c25d20ae98",
         "شما این بخش را لغو کردید. کل مبلغ آن، همراه با هزینهٔ ارسال، به کارت شما برمی‌گردد."
+      ],
+      [
+        "account.order.ended.cancelled-credit",
+        "c26199dac9d1",
+        "این بخش لغو شد. کل مبلغ به همان روشی که پرداخته‌اید (کارت یا اعتبار فروشگاهی) برمی‌گردد."
+      ],
+      [
+        "account.order.ended.customer-credit",
+        "d99db0348352",
+        "شما این بخش را لغو کردید. کل مبلغ آن، همراه با هزینهٔ ارسال، به همان روشی که پرداخته‌اید (کارت یا اعتبار فروشگاهی) برمی‌گردد."
       ],
       [
         "account.order.ended.rejected",
@@ -746,6 +761,8 @@
       ["account.order.delivery", "52bfe584a5fc", "ارسال"],
       ["account.order.delivery-discount", "ca4c44ba7a01", "تخفیف ارسال"],
       ["account.order.total", "c9b3c38247f7", "جمع کل"],
+      ["account.order.paid-credit", "53c7548e8a05", "اعتبار فروشگاهی"],
+      ["account.order.paid-card", "be3702e3f1af", "کارت"],
       ["account.order.gst", "fb59777e442e", "قیمت‌ها شامل GST است. شامل {amount} GST."],
       [
         "account.order.cashback-on",
@@ -4677,6 +4694,11 @@
         "21edc0f7bd92",
         "يُلغى جزء {seller} ويُعاد سعره كاملًا، بما في ذلك التوصيل، إلى بطاقتك. {count, plural, zero {} one {} two {تستمر أجزاء البائعين الآخرين في هذا الطلب.} few {تستمر أجزاء البائعين الآخرين في هذا الطلب.} many {تستمر أجزاء البائعين الآخرين في هذا الطلب.} other {تستمر أجزاء البائعين الآخرين في هذا الطلب.}}"
       ],
+      [
+        "account.order.cancel-part-body-credit",
+        "1fad4613e8bf",
+        "يُلغى جزء {seller} ويُعاد إليك سعره كاملًا، بما في ذلك التوصيل، بالطريقة التي دفعت بها (البطاقة أو رصيد المتجر). {count, plural, zero {} one {} two {تستمر أجزاء البائعين الآخرين في هذا الطلب.} few {تستمر أجزاء البائعين الآخرين في هذا الطلب.} many {تستمر أجزاء البائعين الآخرين في هذا الطلب.} other {تستمر أجزاء البائعين الآخرين في هذا الطلب.}}"
+      ],
       ["account.order.cancel-part-yes", "3e8f7dcd4f9d", "نعم، ألغِ هذا الجزء"],
       ["account.order.cancel-part-no", "fdce5da2cec2", "احتفظ به"],
       [
@@ -4713,6 +4735,16 @@
         "account.order.ended.customer",
         "04c25d20ae98",
         "لقد ألغيت هذا الجزء. يُعاد سعره كاملًا، بما في ذلك التوصيل، إلى بطاقتك."
+      ],
+      [
+        "account.order.ended.cancelled-credit",
+        "c26199dac9d1",
+        "تم إلغاء هذا الجزء. يُعاد إليك المبلغ كاملًا بالطريقة التي دفعت بها (البطاقة أو رصيد المتجر)."
+      ],
+      [
+        "account.order.ended.customer-credit",
+        "d99db0348352",
+        "لقد ألغيت هذا الجزء. يُعاد إليك سعره كاملًا، بما في ذلك التوصيل، بالطريقة التي دفعت بها (البطاقة أو رصيد المتجر)."
       ],
       [
         "account.order.ended.rejected",
@@ -4760,6 +4792,8 @@
       ["account.order.delivery", "52bfe584a5fc", "التوصيل"],
       ["account.order.delivery-discount", "ca4c44ba7a01", "خصم التوصيل"],
       ["account.order.total", "c9b3c38247f7", "الإجمالي"],
+      ["account.order.paid-credit", "53c7548e8a05", "رصيد المتجر"],
+      ["account.order.paid-card", "be3702e3f1af", "البطاقة"],
       ["account.order.gst", "fb59777e442e", "الأسعار شاملة GST. تشمل {amount} GST."],
       [
         "account.order.cashback-on",

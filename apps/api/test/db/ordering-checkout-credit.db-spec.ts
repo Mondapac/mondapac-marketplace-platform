@@ -11,8 +11,12 @@ import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-ca
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
 import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
 import { ConfirmCreditOrder } from '../../src/modules/ordering/application/use-cases/confirm-credit-order.use-case';
+import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
+import { RecordLedger } from '../../src/modules/ordering/application/use-cases/record-ledger.use-case';
+import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
 import { SettleCancelledCredit } from '../../src/modules/ordering/application/use-cases/settle-cancelled-credit.use-case';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
 import type { WalletDependencies } from '../../src/modules/wallet/application/wallet-dependencies';
 import { BalanceOf } from '../../src/modules/wallet/application/use-cases/balance-of.use-case';
 import { CaptureHold } from '../../src/modules/wallet/application/use-cases/capture-hold.use-case';
@@ -226,6 +230,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     };
     const context = as('customer', accountId);
     return {
+      deps,
       gateway,
       inventory,
       events,
@@ -241,6 +246,12 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
           expectedTotal: sent(TOTAL),
           useCredit: true,
           expectedCredit: sent(expected),
+        }),
+      payByCardAlone: () =>
+        new PayByCard(gate, deps).execute(context, {
+          confirmationToken: 'ctoken_test_1',
+          addressId,
+          expectedTotal: sent(TOTAL),
         }),
       confirm: (orderId: string, cardAmount: bigint) =>
         new ConfirmPayment(gate, deps).execute(system, {
@@ -361,5 +372,59 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     // What is held is exactly what the orders still waiting for their card hold.
     expect(await buyer.balance()).toEqual(paid === 1 ? [0n, 900n] : [900n, 0n]);
     expect(rows.filter(({ status }) => status === 'pending-payment')).toHaveLength(paid);
+  });
+
+  it('gives the seller ledger and the reports the same order however it was paid', async () => {
+    const byCard = await buyerWith(1001n);
+    const byBoth = await buyerWith(1001n);
+    const byCredit = await buyerWith(TOTAL);
+    const orderOf = (paid: Awaited<ReturnType<typeof byCard.pay>>): Id<'Order'> => {
+      if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+      return paid.value.orderId;
+    };
+    const card = orderOf(await byCard.payByCardAlone());
+    const both = orderOf(await byBoth.pay(1001n));
+    const credit = orderOf(await byCredit.pay(TOTAL, null));
+    expect(await byCard.confirm(card, TOTAL)).toEqual(ok('confirmed'));
+    expect(await byBoth.confirm(both, TOTAL - 1001n)).toEqual(ok('confirmed'));
+    expect(await byCredit.confirmCovered(credit)).toEqual(ok('confirmed'));
+
+    const { deps } = byCard;
+    const commission = deps.commission as FakeCommission;
+    expect((await new RecordLedger(gate, deps).execute(system, {})).ok).toBe(true);
+    /** Everything but the ids, which differ between two orders. */
+    const figures = (value: unknown): string =>
+      JSON.stringify(value, (key, each: unknown) =>
+        typeof each === 'bigint'
+          ? each.toString()
+          : /id$/iu.test(key) && typeof each === 'string'
+            ? 'id'
+            : each,
+      );
+    const factsOf = async (orderId: Id<'Order'>) => {
+      const report = await new SellerOrderReportFactsQuery(gate, deps).execute(system, {
+        sellerOrders: [{ orderId, sellerOrderId: null }],
+      });
+      const netRevenue = await new OrderNetRevenueFactsQuery(gate, {
+        unitOfWork: db.unitOfWork,
+        netRevenue: new PrismaNetRevenueReader(db.service),
+      }).execute(system, { orderIds: [orderId] });
+      if (!report.ok || !netRevenue.ok) throw new Error('reads failed');
+      const ledger = commission.recorded.filter((paid) => paid.orderId === orderId);
+      expect([report.value.length, netRevenue.value.length, ledger.length]).toEqual([2, 1, 2]);
+      const { sellerOrders, ...order } = netRevenue.value[0]!;
+      // The reads give the two seller orders in id order, which is not their order in the cart.
+      const sorted = (rows: readonly unknown[]) => rows.map(figures).sort();
+      return {
+        report: sorted(report.value),
+        order: figures(order),
+        netRevenue: sorted(sellerOrders),
+        ledger: sorted(ledger),
+      };
+    };
+    const paidByCard = await factsOf(card);
+    expect(paidByCard.ledger.join()).toContain('"lineAmount":"3000"');
+    expect(await factsOf(both)).toEqual(paidByCard);
+    expect(await factsOf(credit)).toEqual(paidByCard);
   });
 });

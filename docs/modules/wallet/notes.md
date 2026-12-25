@@ -553,7 +553,7 @@ built. It also needs `tax.refundCredit.enabled`, or a refund could not give the 
 - `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
   store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
   not charged.
-- Not built yet: the site (3.1d), and the credit on the order page, document and admin order page.
+- Not built yet: the site's checkout (3.1d part 2).
 
 ## Store credit in ordering: an order credit pays in full (marketing 3.1c, 25 Dec 2026)
 
@@ -577,3 +577,21 @@ Behind the same switch, off. No card, no Stripe call, no ConfirmationToken.
 - Migrations 20261225166200 and 166210 (CHECKs, NOT VALID), 166250 and 166260 (validate them). Their
   downs refuse while such an order exists.
 - Deploy the API and the worker together before the switch: an older worker does not know the event.
+- Before the deploy, this must answer 0, or 166250 stops the migration (a captured order that neither a
+  card nor credit paid; look at each such order by hand):
+  `SELECT count(*) FROM ordering.orders WHERE payment_state = 'captured' AND stripe_payment_intent_id IS
+  NULL AND credit_amount <> total_amount;`
+
+## Store credit on orders and documents (marketing 3.1d part 1, 25 Dec 2026)
+
+Store credit is a way to pay: it is shown under the total and changes neither the total nor the GST.
+
+- `storeCredit` and `cardAmount` on every order body (buyer and admin); together they are `total`. A
+  seller is never told how the buyer paid: its orders have neither, and its document has `payment: null`.
+- The order document has `payment: {storeCredit, card}`; the admin document prints both lines.
+- The admin order page shows both, and on a refund the part that goes back as credit (`storeCredit`).
+- Pages show nothing new for an order paid by card alone, or when an older API leaves the fields out.
+- Texts that said "to your card" have a second version for an order with store credit (en, fa, ar draft).
+- The refund emails still name only the card: their new sentence needs the owner's approval first.
+- The seller ledger and the reports get the same figures however an order was paid; a test in
+  `ordering-checkout-credit.db-spec.ts` holds that.
