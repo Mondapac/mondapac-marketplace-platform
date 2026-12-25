@@ -14,7 +14,12 @@ import {
 import { CodeBoxes } from './code-boxes.tsx';
 import { AcField } from './fields.tsx';
 import { useLegalLinks } from './legal-links.tsx';
-import { clearPendingCode, keepPendingCode, readPendingCode } from './pending-code.ts';
+import {
+  clearPendingCode,
+  keepPendingCode,
+  readPendingCode,
+  type CodeForm,
+} from './pending-code.ts';
 
 type Step = 'email' | 'code' | 'welcome';
 
@@ -82,6 +87,7 @@ export function EmailCodeSignIn({
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const legalLinks = useLegalLinks(inline);
+  const form: CodeForm = inline ? 'page' : 'other';
   const [pendingCode] = useState(() => (inline ? readPendingCode() : null));
   const [step, setStep] = useState<Step>(pendingCode === null ? 'email' : 'code');
   const [email, setEmail] = useState(pendingCode?.email ?? '');
@@ -161,7 +167,7 @@ export function EmailCodeSignIn({
     void startEmailCode(to, source).then((result) => {
       setPending(false);
       if (result.kind === 'ok') {
-        keepPendingCode(to, result.value);
+        keepPendingCode(to, result.value, form);
         setEmail(to);
         setDigits('');
         setWait(result.value.resendAfterSeconds);
@@ -174,8 +180,15 @@ export function EmailCodeSignIn({
       if (result.kind === 'invalid' && result.code === 'email-code.unavailable')
         return onUnavailable(to);
       // A refused "again" keeps the buyer on the code step with the message.
-      setProblem(refuse(result));
+      const next = refuse(result);
+      setProblem(next);
+      if (next.kind === 'email-invalid') toEmail();
     });
+  }
+
+  /** The field says what is wrong; the keyboard goes back to it, so the reason is read out. */
+  function toEmail() {
+    box.current?.querySelector<HTMLElement>('input')?.focus();
   }
 
   function check(code: string) {
@@ -189,6 +202,9 @@ export function EmailCodeSignIn({
     void verifyEmailCode(code).then(async (result) => {
       if (result.kind === 'ok' && result.value.kind === 'welcome') {
         setPending(false);
+        // The code did its work. A reload starts from the email: the API answers a request it has
+        // verified with Welcome whatever is typed, so the code step must not come back for it.
+        clearPendingCode(form);
         setWelcomeEmail(result.value.email);
         setStep('welcome');
         return;
@@ -204,7 +220,8 @@ export function EmailCodeSignIn({
       const next = refuse(result);
       setProblem(next);
       // No code of this request works any more: a reload starts from the email.
-      if (['expired', 'exhausted', 'locked', 'disabled'].includes(next.kind)) clearPendingCode();
+      if (['expired', 'exhausted', 'locked', 'disabled'].includes(next.kind))
+        clearPendingCode(form);
       // A wrong code is retyped from the start.
       if (next.kind === 'invalid') {
         setDigits('');
@@ -222,7 +239,7 @@ export function EmailCodeSignIn({
         const next = refuse(result);
         if (next.kind === 'expired') {
           // The window closed: start again from the email, with the reason said there.
-          clearPendingCode();
+          clearPendingCode(form);
           setStep('email');
           setDigits('');
         }
@@ -240,7 +257,7 @@ export function EmailCodeSignIn({
 
   /** Back from the code step to the email (Change email and the dialog's back arrow). */
   function changeEmail() {
-    clearPendingCode();
+    clearPendingCode(form);
     setProblem(null);
     setDigits('');
     setStep('email');
@@ -409,7 +426,11 @@ export function EmailCodeSignIn({
         onSubmit={(event) => {
           event.preventDefault();
           const to = email.trim();
-          if (to === '') return setProblem({ kind: 'email-invalid' });
+          if (to === '') {
+            setProblem({ kind: 'email-invalid' });
+            toEmail();
+            return;
+          }
           sendCode(to, false);
         }}
       >
@@ -417,6 +438,7 @@ export function EmailCodeSignIn({
           label={t('email')}
           name="email"
           type="email"
+          dir="ltr"
           autoComplete="email"
           inputMode="email"
           required

@@ -6302,11 +6302,11 @@ a.strig {
   max-width: 512px;
 }
 .ckacc h3 {
-  font-size: calc(17px * var(--fs));
-  line-height: calc(22px * var(--fs));
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
   font-weight: 800;
 }
-.ckacc input {
+.ckacc :is(input, .ac-note) {
   scroll-margin-block: 200px 96px;
 }
 /* The boxes keep their left-to-right order, so in a right-to-left page the start is on the right. */

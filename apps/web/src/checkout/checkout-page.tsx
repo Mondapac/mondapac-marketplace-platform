@@ -50,7 +50,7 @@ import { orderBody, payLive } from './live-pay.ts';
 import { useCheckoutSummary, withGoodsSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
 import { AuthForms } from '../account/auth-forms.tsx';
-import { readPendingCode } from '../account/pending-code.ts';
+import { onOtherFormsCode } from '../account/pending-code.ts';
 import { forgetWallet } from '../account/wallet-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { CreditBox, CreditConfirm } from './credit-box.tsx';
@@ -884,6 +884,9 @@ function HelpCard() {
   );
 }
 
+/** How long the Account step waits for the session read before it shows its form anyway. */
+const SESSION_WAIT_MS = 5000;
+
 /**
  * The guest's Account step, live: the email, the code and Welcome in the page itself (guest sign-up
  * PR 2.1); the cart is kept and merged. Until the session is read (`ready`) it shows no form, so a
@@ -894,17 +897,36 @@ function LiveAccountStep({ ready }: { readonly ready: boolean }) {
   const t = useTranslations('checkout');
   const { loginOpen, signIn, finishCodeSignIn } = useStore();
   const id = useId();
-  // A code asked for in the dialog replaces the one asked for here (one code per browser): when the
-  // dialog closes without a sign-in, the step starts again from the code that is waited for.
+  // One browser has one code request. When the dialog (or the popup) asked for a code or gave its
+  // request up, this step starts again from what is left of it: once the dialog is closed, or at
+  // once when the answer came after that. A dialog opened and closed changes nothing here.
   const [round, setRound] = useState(0);
-  const wasOpen = useRef(loginOpen);
+  const open = useRef(loginOpen);
+  const outdated = useRef(false);
+  useEffect(
+    () =>
+      onOtherFormsCode(() => {
+        if (open.current) outdated.current = true;
+        else setRound((n) => n + 1);
+      }),
+    [],
+  );
   useEffect(() => {
-    const closed = wasOpen.current && !loginOpen;
-    wasOpen.current = loginOpen;
-    if (closed && readPendingCode() !== null) setRound((n) => n + 1);
+    open.current = loginOpen;
+    if (loginOpen || !outdated.current) return;
+    outdated.current = false;
+    setRound((n) => n + 1);
   }, [loginOpen]);
+  // A session read that hangs must not lock a guest out: the form shows after a few seconds.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setWaited(true), SESSION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const shown = ready || waited;
   return (
-    <section className="stp cur" aria-labelledby={`${id}-h`} aria-busy={!ready || undefined}>
+    <section className="stp cur" aria-labelledby={`${id}-h`} aria-busy={!shown || undefined}>
       <div className="sth">
         <span className="stn" aria-hidden="true">
           1
@@ -912,7 +934,7 @@ function LiveAccountStep({ ready }: { readonly ready: boolean }) {
         <h2 id={`${id}-h`}>{t('account')}</h2>
       </div>
       <div className="stb ckacc">
-        {ready ? (
+        {shown ? (
           <AuthForms
             key={round}
             inline

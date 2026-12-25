@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -234,7 +234,8 @@ describe('live checkout', () => {
       expect(terms.getAttribute('target')).toBe('_blank');
     });
 
-    it('shows no form until the session is read', () => {
+    it('shows no form until the session is read, or five seconds have passed', () => {
+      vi.useFakeTimers();
       vi.stubGlobal(
         'fetch',
         vi.fn(() => new Promise(() => undefined)),
@@ -242,6 +243,9 @@ describe('live checkout', () => {
       renderLive();
       expect(screen.getByRole('heading', { level: 2, name: 'Account' })).toBeTruthy();
       expect(screen.queryByLabelText('Email')).toBeNull();
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(screen.getByLabelText('Email')).toBeTruthy();
+      vi.useRealTimers();
     });
 
     it('a code logs an existing buyer in and moves on to the delivery address', async () => {
@@ -346,6 +350,72 @@ describe('live checkout', () => {
       const account = await step();
       expect(await account.findByText(/^If we can email second@example.com/)).toBeTruthy();
       expect(account.queryByText(/first@example.com/)).toBeNull();
+    });
+
+    const welcome = async () => {
+      const group = await sendCode();
+      answers[`POST ${START}/verify`] = {
+        status: 200,
+        body: { code: 'welcome-required', email: 'jo@example.com', windowSeconds: 1800 },
+      };
+      typeCode(group);
+      return screen.findByLabelText<HTMLInputElement>(/^First name/);
+    };
+    const openDialog = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open log in' }));
+      return within(await screen.findByRole('dialog'));
+    };
+
+    it('a dialog that is only opened and closed leaves Welcome as it was', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      fireEvent.change(await welcome(), { target: { value: 'Jo' } });
+      const dialog = await openDialog();
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.getByRole('dialog').hasAttribute('inert')).toBe(true));
+      expect(screen.getByLabelText<HTMLInputElement>(/^First name/).value).toBe('Jo');
+    });
+
+    it('leaves Welcome when the dialog asked for a code for another address and gave it up', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      await welcome();
+      const dialog = await openDialog();
+      fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+      fireEvent.click(await dialog.findByRole('button', { name: 'Change email' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      const account = await step();
+      expect(await account.findByLabelText('Email')).toBeTruthy();
+      expect(screen.queryByLabelText(/^First name/)).toBeNull();
+    });
+
+    it('takes over a code whose answer came after the dialog closed', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      const account = await step();
+      await account.findByLabelText('Email');
+      const dialog = await openDialog();
+      fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      expect(await account.findByText(/^If we can email second@example.com/)).toBeTruthy();
+    });
+
+    it('an accepted code is not waited for again: a reload on Welcome starts from the email', async () => {
+      const { unmount } = renderLive();
+      await welcome();
+      expect(pending()).toBeNull();
+      unmount();
+      renderLive();
+      expect(await (await step()).findByLabelText('Email')).toBeTruthy();
+    });
+
+    it('a refused email puts the keyboard back in its field, which reads out the reason', async () => {
+      renderLive();
+      const account = await step();
+      const email = await account.findByLabelText('Email');
+      fireEvent.submit(email.closest('form')!);
+      const reason = await account.findByText(messages.account.auth.code.problem['email-invalid']);
+      expect(document.activeElement).toBe(email);
+      expect(email.getAttribute('aria-describedby')).toContain(reason.id);
     });
   });
 
@@ -1243,5 +1313,23 @@ describe('live checkout', () => {
     ).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Account' })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+
+    // Logged in again: back at the address, and nothing is paid by itself.
+    answers['POST identity/customer/email-code'] = {
+      status: 202,
+      body: { code: 'email-code.sent', expiresInSeconds: 300, resendAfterSeconds: 45 },
+    };
+    answers['POST identity/customer/email-code/verify'] = {
+      status: 200,
+      body: { code: 'signed-in', csrfToken: 'csrf-2' },
+    };
+    fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'jo@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    const group = await dialog.findByRole('group', { name: '6-digit code' });
+    fireEvent.change(within(group).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
+    const address = await screen.findByRole('heading', { level: 2, name: 'Delivery address' });
+    await waitFor(() => expect(screen.getByRole('dialog').hasAttribute('inert')).toBe(true));
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect(posted('orders/pay')).toHaveLength(1);
   });
 });

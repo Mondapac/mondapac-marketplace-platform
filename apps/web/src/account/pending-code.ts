@@ -2,13 +2,34 @@
 // another one: after a code asked for in the popup or the log-in dialog, or after a reload while the
 // buyer was in their mailbox. It holds the address and the times, never a code; the proof stays the
 // browser's code cookie, which no script can read. It lives in this tab (sessionStorage) for as long
-// as the code works, ten minutes at most, and goes when the buyer signs in, signs out or changes the
-// email.
+// as the code works, ten minutes at most, and goes when the code was accepted, the buyer signs in or out
+// or changes the email.
 
 const KEY = 'mp.email-code';
 const MAX_AGE_SECONDS = 10 * 60;
 /** Longer than any address the API takes: a value past it was not written here. */
 const EMAIL_MAX = 320;
+
+/** Which form changed the request: the one in the page (checkout), or one over or beside it. */
+export type CodeForm = 'page' | 'other';
+
+const listeners = new Set<() => void>();
+
+/**
+ * Tells the form in the page that another form (the log-in dialog, the popup) asked for a code or
+ * gave its request up. One browser has one request, so what the page's form shows is then out of
+ * date, whether or not a request is left to go on with.
+ */
+export function onOtherFormsCode(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function tell(by: CodeForm | undefined): void {
+  if (by === 'other') for (const listener of [...listeners]) listener();
+}
 
 /** A code that may still work. */
 export interface PendingCode {
@@ -21,6 +42,7 @@ export interface PendingCode {
 export function keepPendingCode(
   email: string,
   sent: { readonly expiresInSeconds: number; readonly resendAfterSeconds: number },
+  by?: CodeForm,
 ): void {
   const now = Date.now();
   const lifetime = Math.min(sent.expiresInSeconds, MAX_AGE_SECONDS);
@@ -37,6 +59,7 @@ export function keepPendingCode(
   } catch {
     // Storage is blocked: the buyer asks for a code again.
   }
+  tell(by);
 }
 
 /** The request that may still be answered; null when there is none, it ended or it is damaged. */
@@ -71,10 +94,12 @@ export function readPendingCode(): PendingCode | null {
   return null;
 }
 
-export function clearPendingCode(): void {
+/** `by` is the form that ended the request; the shell's own clean-up leaves it out. */
+export function clearPendingCode(by?: CodeForm): void {
   try {
     window.sessionStorage.removeItem(KEY);
   } catch {
     // Nothing to clear.
   }
+  tell(by);
 }

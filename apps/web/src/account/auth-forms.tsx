@@ -123,12 +123,18 @@ export function AuthForms({
     last.current = mode;
     const tabs = (m: Mode) => m === 'login' || m === 'new';
     if (from === mode || (tabs(from) && tabs(mode))) return;
-    box.current
-      ?.querySelector<HTMLElement>(
-        mode === 'sent' || mode === 'check' ? ".ac-note[tabindex='-1']" : 'input',
-      )
-      ?.focus({ preventScroll: true });
-  }, [mode]);
+    const target = box.current?.querySelector<HTMLElement>(
+      mode === 'sent' || mode === 'check'
+        ? ".ac-note[tabindex='-1']"
+        : // The address came along from the code steps: the password is what is left to type.
+          mode === 'login' && typedEmail !== ''
+          ? 'input[name=password]'
+          : 'input',
+    );
+    // In a page the shorter step may leave it off screen; what is in view does not move.
+    if (inline) target?.scrollIntoView?.({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [mode, inline, typedEmail]);
 
   return (
     <div className="ac-dc" ref={box}>
@@ -376,6 +382,7 @@ export function AuthForms({
                 label={t('email')}
                 name="email"
                 type="email"
+                dir="ltr"
                 autoComplete="email"
                 required
                 value={forgotEmail}
@@ -481,6 +488,7 @@ export function AuthForms({
             label={t('email')}
             name="email"
             type="email"
+            dir="ltr"
             autoComplete="email"
             required
             defaultValue={typedEmail}

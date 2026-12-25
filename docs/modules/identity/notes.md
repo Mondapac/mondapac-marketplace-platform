@@ -510,9 +510,10 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   it last asked a code for (`apps/web/src/account/pending-code.ts`, sessionStorage `mp.email-code`: the
   address and times, never a code). Every form with emailed codes writes it, so checkout goes on with a code
   asked for in the log-in dialog, in the popup (PR 1.3) or before a reload, and mails nothing again.
-- It lives as long as the code, ten minutes at most, and is removed at sign-in, sign-out, "Change email" and
+- It lives as long as the code, ten minutes at most, and is removed when the code is accepted (also on Welcome), at sign-in, sign-out, "Change email" and
   when the API says the request ended (expired, tries used up, locked, account disabled). Only `inline` forms
-  read it. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
+  read it. When another form asks for a code or gives its request up, the step in the page starts again
+  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
   popup keeps its own "open again after a reload" state.
-- Before the session is read the step shows no form, so a signed-in buyer never sees one.
+- Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.

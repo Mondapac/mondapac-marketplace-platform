@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-email-code-verified-compare",
+  "area": "users",
+  "title": "Compare the code again once a code request is verified",
+  "desc": "A request that was verified for an address without an account answers welcome-required whatever six digits are typed, for its 30-minute window. The proof is the browser's code cookie, so only the same browser can use it. Compare the code hash in the verified state too.",
+  "src": "guest sign-up PR 2.1 (security review)",
+  "date": "2026-12-25",
+  "trig": "The next change of VerifyEmailSignInCode",
+  "prio": "پایین",
+  "status": "موکول"
+}

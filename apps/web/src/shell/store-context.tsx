@@ -622,6 +622,8 @@ export function StoreProvider({
     void readCustomer().then((read) => {
       if (!current) return;
       if (read) {
+        // Also back from Google or Facebook, which signs in without this page's forms.
+        clearPendingCode();
         customerRef.current = read;
         setCustomer(read);
         void readSaved();

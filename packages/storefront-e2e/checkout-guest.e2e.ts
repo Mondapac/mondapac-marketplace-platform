@@ -39,13 +39,14 @@ test('a guest creates an account in the checkout page and keeps the cart', async
       response.url().endsWith('/api/identity/customer/email-code/verify'),
     );
     await account.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(code);
-    const status = (await answered).status();
-    if (status === 400 && attempt < 3) {
+    const response = await answered;
+    if (response.status() === 400 && attempt < 3) {
+      expect(await response.json()).toMatchObject({ code: 'code.invalid' });
       await expect(account.getByRole('alert')).toBeVisible();
       await page.waitForTimeout(1000);
       continue;
     }
-    expect(status).toBe(200);
+    expect(response.status()).toBe(200);
     break;
   }
 
