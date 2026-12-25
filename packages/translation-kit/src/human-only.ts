@@ -1,19 +1,42 @@
 /**
- * Texts that only people translate (ADR-0068 decision 5, ADR-0019 R10): the legal pages, and the texts
- * that are the badge of a certificate or name its type on the buyer site. No AI draft of them is ever
- * made: the draft tools leave them out and the import of AI drafts refuses them.
+ * Texts that only people translate (ADR-0068 decision 5, ADR-0019 R10): the legal pages and what a user
+ * agrees to or declares, and the texts that are the badge of a certificate, name its type or say its
+ * state. No AI draft of them is ever made: the draft tools leave them out and the import of AI drafts
+ * refuses them.
  *
- * An entry that ends with a dot covers every key below it; any other entry is one key. A new badge or
- * legal text adds its key here in the same pull request; taking one away needs a security review.
+ * An entry that ends with a dot covers every key below it; any other entry is one key. A new text of
+ * this sort adds its key here in the same pull request; taking one away needs a security review.
  */
 export const HUMAN_ONLY_KEYS: readonly string[] = [
+  // Legal pages, consent and declarations.
   'legal.',
+  'account.auth.agree',
+  'account.auth.code.start-note',
+  'account.auth.code.welcome.agree',
+  'account.auth.social-agree',
+  'account.food.consent',
+  'checkout.agree-account',
+  'checkout.agree-order',
+  'sell.form.privacy-notice',
+  'sell.form.terms-notice',
+  'seller-panel.certification.form.declaration.text',
+  // Certificates.
+  'assistant.declared-chip',
   'browse.certified',
   'catalog.certified',
   'coming-soon.pages.certified',
   'home.strip.certified',
   'product.certificate-checked',
   'product.certificate-declared',
+  'product.certificate-issued',
+  'product.certificate-issued-by',
+  'product.certificate-issued-manufacturer',
+  'product.certificate-issued-manufacturer-by',
+  'product.certificate-reviewed',
+  'product.certificate-valid-until',
+  'product.certificate-verified',
+  'product.declared-badge',
+  'product.declared-chip',
   'seller.certificate',
   'seller-panel.catalog.badges.status.',
   'sellers.certificate-checked',

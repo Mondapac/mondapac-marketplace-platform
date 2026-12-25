@@ -13,7 +13,7 @@ export {
   TRANSLATION_KINDS,
 } from './manifest';
 export type { Manifest, ManifestKey, ManifestSources, Panel, TranslationKind } from './manifest';
-export { DRAFT_DOUBTS, draftFindings, isCopiedText, termsIn } from './draft-checks';
+export { DRAFT_DOUBTS, NO_DOUBT, draftFindings, isCopiedText, termsIn } from './draft-checks';
 export type {
   DraftDoubt,
   DraftErrorCode,

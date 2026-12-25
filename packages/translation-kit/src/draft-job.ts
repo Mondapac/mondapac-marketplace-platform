@@ -40,9 +40,11 @@ export interface Job {
 
 export function planJob(keys: readonly ManifestKey[], glossary: Glossary): Job {
   const humanOnly: string[] = [];
+  const names = new Set(glossary.certificateNames.map((name) => name.toLowerCase()));
   const byText = new Map<string, { english: string; keys: string[] }>();
   for (const { key, english, fingerprint } of keys) {
-    if (isHumanOnlyKey(key)) {
+    // A text that is nothing but the name of a certificate type is one too, whatever its key.
+    if (isHumanOnlyKey(key) || names.has(english.trim().toLowerCase())) {
       humanOnly.push(key);
       continue;
     }
@@ -121,8 +123,11 @@ export interface JudgeContext {
   readonly language: string;
   readonly pluralCategories: readonly string[];
   readonly glossary: Glossary;
-  /** Whether the translation holds a claim word that the English does not (shared kernel). */
-  readonly isNewClaim: (english: string, text: string) => boolean;
+  /** Which of the two texts holds a claim word (the word lists of the shared kernel). */
+  readonly claimsOf: (
+    english: string,
+    text: string,
+  ) => { readonly english: boolean; readonly text: boolean };
   /** In the panels a new claim word is a doubt; everywhere else the text is refused. */
   readonly panel: boolean;
   /** By {@link readingId}. */
@@ -134,6 +139,8 @@ export interface DraftRow {
   readonly fingerprint: string;
   readonly text: string;
   readonly doubts: readonly DraftDoubt[];
+  /** The doubts in words, for the reader: which term, and what the second reading said. */
+  readonly details: string;
 }
 
 export interface DraftProblem {
@@ -153,6 +160,9 @@ export interface JudgedDraft {
   readonly doubts: readonly DraftProblem[];
   readonly readings: readonly Reading[];
 }
+
+/** The longest details of one row in the file. */
+const MAX_DETAILS = 500;
 
 const NOTHING: JudgedDraft = { rows: [], problems: [], doubts: [], readings: [] };
 
@@ -197,7 +207,7 @@ function judgeWords(
   keys: readonly string[],
   context: JudgeContext,
 ): JudgedDraft {
-  const { language, pluralCategories, glossary, isNewClaim, panel, verdicts } = context;
+  const { language, pluralCategories, glossary, claimsOf, panel, verdicts } = context;
   // With other words at some keys, a problem names the first key of its words.
   const at = keys.length === all.length ? { id } : { id, key: keys[0] as string };
   const problems: DraftProblem[] = checkTranslation(english, words, {
@@ -212,7 +222,10 @@ function judgeWords(
     const found = draftFindings({ language, english, text: words, glossary });
     for (const code of found.errors) problems.push({ ...at, code: `draft.${code}` });
     for (const { code, detail } of found.doubts) doubt(code, detail);
-    if (isNewClaim(english, words)) {
+    const claims = claimsOf(english, words);
+    // The check knows no kinds of claims, so "certificate" could have become "halal certificate".
+    if (claims.english) doubt('claim');
+    else if (claims.text) {
       if (panel) doubt('new-claim');
       else problems.push({ ...at, code: 'claim.new-claim' });
     }
@@ -228,9 +241,13 @@ function judgeWords(
       doubt('not-compared');
     } else if (!verdict.same) doubt('meaning', verdict.why);
   }
+  const details = doubts
+    .flatMap(({ code, detail }) => (detail === undefined ? [] : [`${code}: ${detail}`]))
+    .join('; ')
+    .slice(0, MAX_DETAILS);
   const codes = [...new Set(doubts.map(({ code }) => code as DraftDoubt))];
   return {
-    rows: keys.map((key) => ({ key, fingerprint: id, text: words, doubts: codes })),
+    rows: keys.map((key) => ({ key, fingerprint: id, text: words, doubts: codes, details })),
     problems: [],
     doubts,
     readings,

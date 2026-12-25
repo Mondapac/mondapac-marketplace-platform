@@ -6402,7 +6402,7 @@
       [
         "cart.gift-given",
         "2fd63186a131",
-        "{units, plural, one {{name} مجانًا مع هذا الطلب} two {# × {name} مجانًا مع هذا الطلب} few {# × {name} مجانًا مع هذا الطلب} many {# × {name} مجانًا مع هذا الطلب} other {# × {name} مجانًا مع هذا الطلب}}"
+        "{units, plural, zero {# × {name} مجانًا مع هذا الطلب} one {{name} مجانًا مع هذا الطلب} two {# × {name} مجانًا مع هذا الطلب} few {# × {name} مجانًا مع هذا الطلب} many {# × {name} مجانًا مع هذا الطلب} other {# × {name} مجانًا مع هذا الطلب}}"
       ],
       [
         "cart.gift-given-note",
@@ -6412,23 +6412,23 @@
       [
         "cart.gift-earned",
         "526d2c954a19",
-        "{units, plural, one {يمكنك الحصول على {name} مجانًا} two {يمكنك الحصول على # × {name} مجانًا} few {يمكنك الحصول على # × {name} مجانًا} many {يمكنك الحصول على # × {name} مجانًا} other {يمكنك الحصول على # × {name} مجانًا}}"
+        "{units, plural, zero {يمكنك الحصول على # × {name} مجانًا} one {يمكنك الحصول على {name} مجانًا} two {يمكنك الحصول على # × {name} مجانًا} few {يمكنك الحصول على # × {name} مجانًا} many {يمكنك الحصول على # × {name} مجانًا} other {يمكنك الحصول على # × {name} مجانًا}}"
       ],
       ["cart.gift-add", "0d837f09e8b8", "عرض الهدية وإضافتها"],
       [
         "cart.gift-spend-more",
         "f2fcb89ecd27",
-        "{units, plural, one {أضف {amount} أخرى من هذا البائع لتحصل على {name} مجانًا} two {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} few {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} many {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} other {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا}}"
+        "{units, plural, zero {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} one {أضف {amount} أخرى من هذا البائع لتحصل على {name} مجانًا} two {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} few {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} many {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا} other {أضف {amount} أخرى من هذا البائع لتحصل على # × {name} مجانًا}}"
       ],
       [
         "cart.gift-price-note",
         "8e744590a995",
-        "{units, plural, one {الهدية مجانية فقط إذا كان سعرها {amount} أو أقل.} two {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} few {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} many {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} other {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.}}"
+        "{units, plural, zero {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} one {الهدية مجانية فقط إذا كان سعرها {amount} أو أقل.} two {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} few {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} many {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.} other {الهدايا مجانية فقط إذا كان سعر الواحدة {amount} أو أقل.}}"
       ],
       [
         "cart.gift-spend-more-selected",
         "7d80222107ec",
-        "{units, plural, one {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على {name} مجانًا} two {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} few {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} many {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} other {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا}}"
+        "{units, plural, zero {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} one {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على {name} مجانًا} two {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} few {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} many {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا} other {أضف {amount} أخرى من منتجات مختارة من هذا البائع لتحصل على # × {name} مجانًا}}"
       ],
       ["cart.summary-discount-delivery", "ca4c44ba7a01", "خصم التوصيل"],
       ["cart.summary-discount-seller", "722d03e979c4", "عرض من {seller}"],
@@ -8413,12 +8413,12 @@
       [
         "account.club.more-orders",
         "8d2fd0124e11",
-        "{count, plural, one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}}"
+        "{count, plural, zero {# طلب آخر} one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}}"
       ],
       [
         "account.club.more-orders-from",
         "7cc79aa31ebb",
-        "{count, plural, one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}} بقيمة {amount} أو أكثر"
+        "{count, plural, zero {# طلب آخر} one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}} بقيمة {amount} أو أكثر"
       ],
       ["account.club.or", "c46e91aebd8c", "أو {what}"],
       ["account.club.to-reach", "66e7fbad564d", "{what} للوصول إلى {plan}"],
@@ -8439,7 +8439,7 @@
       [
         "account.club.counted-days",
         "c814492d1915",
-        "{have} خلال آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}."
+        "{have} خلال آخر {count, plural, zero {# يوم} one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}."
       ],
       ["account.club.counted", "d707456e8f72", "احتُسب {have} حتى الآن."],
       ["account.club.kept-until", "b15f790cd658", "يبقى مستواك {plan} حتى {day}."],
@@ -8450,7 +8450,7 @@
       [
         "account.club.benefits.free-per-month",
         "844cf3c7e301",
-        "{count, plural, one {توصيل مجاني واحد في الشهر كحد أقصى} two {توصيلان مجانيان في الشهر كحد أقصى} few {حتى # عمليات توصيل مجانية في الشهر} many {حتى # عملية توصيل مجانية في الشهر} other {حتى # عملية توصيل مجانية في الشهر}}"
+        "{count, plural, zero {حتى # عملية توصيل مجانية في الشهر} one {توصيل مجاني واحد في الشهر كحد أقصى} two {توصيلان مجانيان في الشهر كحد أقصى} few {حتى # عمليات توصيل مجانية في الشهر} many {حتى # عملية توصيل مجانية في الشهر} other {حتى # عملية توصيل مجانية في الشهر}}"
       ],
       ["account.club.benefits.delivery-below", "d35fa57a8768", "التوصيل دون ذلك"],
       ["account.club.benefits.delivery", "52bfe584a5fc", "التوصيل"],
@@ -8477,7 +8477,7 @@
       [
         "account.club.rules.end",
         "ddc8cf8f2529",
-        "عند انتهاء المستوى نراجع آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
+        "عند انتهاء المستوى نراجع آخر {count, plural, zero {# يوم} one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
       ],
       ["pack-date.USE_BY", "a24684530fc5", "يُستهلك قبل نهاية {date}"],
       ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "يُفضّل استهلاكه قبل {date}"],
@@ -8874,7 +8874,7 @@
       [
         "checkout.credit.code-locked",
         "da690a890f92",
-        "أُدخلت رموز خاطئة كثيرة اليوم. حاول مجدداً بعد نحو {hours, plural, one {ساعة واحدة} two {ساعتين} few {# ساعات} other {# ساعة}}، أو ادفع بالبطاقة."
+        "أُدخلت رموز خاطئة كثيرة اليوم. حاول مجدداً بعد نحو {hours, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}}، أو ادفع بالبطاقة."
       ],
       [
         "checkout.credit.email-unverified",

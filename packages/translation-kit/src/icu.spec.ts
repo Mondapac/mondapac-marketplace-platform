@@ -197,3 +197,49 @@ describe('describePlaceholders', () => {
     expect(describePlaceholders('{broken')).toEqual([]);
   });
 });
+
+describe('every form of a plural, against the English', () => {
+  const RU = ['one', 'few', 'many', 'other'];
+
+  it('lets a language with more or fewer forms keep a tag that stands in the forms', () => {
+    const english = 'In {n, plural, one {<b># place</b>} other {<b># places</b>}}';
+    const russian =
+      'В {n, plural, one {<b># месте</b>} few {<b># местах</b>} many {<b># местах</b>} other {<b># места</b>}}';
+    expect(codes(english, russian, RU, 'ru')).toEqual([]);
+    expect(codes(english, 'В <b>{n, plural, other {# мест}}</b>', ['other'], 'ja')).toEqual([]);
+    expect(codes(english, russian.replace('<b># местах</b>', '# местах'), RU, 'ru')).toEqual([
+      'icu.tags:b',
+    ]);
+  });
+
+  it('holds an added =1 and every other form to the placeholders of the English', () => {
+    const english = '{n, plural, one {# {name}} other {# {name}}}';
+    const of = (added: string) => `{n, plural, =1 {${added}} one {# {name}} other {# {name}}}`;
+    expect(codes(english, of('{name}'))).toEqual([]);
+    expect(codes(english, of('رایگان'))).toEqual(['icu.placeholder-missing:name']);
+    expect(codes(english, '{n, plural, one {#} other {# {name}}}')).toEqual([
+      'icu.placeholder-missing:name',
+    ]);
+  });
+
+  it('lets a form leave out what the English form leaves out', () => {
+    const english = '{n, plural, =0 {None} one {{name}} other {{name} and # more}}';
+    expect(codes(english, '{n, plural, =0 {هیچ} one {{name} و #} other {{name} و #}}')).toEqual([]);
+    expect(codes(english, '{n, plural, one {{name} و #} other {{name} و #}}')).toEqual([]);
+  });
+
+  it('does not take a decimal or a thousands number for a one', () => {
+    for (const number of ['1,000', '1.5', '2.1']) {
+      const english = `{n, plural, one {up to ${number} g} other {up to ${number} g each}}`;
+      expect(
+        codes(english, `{n, plural, one {تا ${number} گرم} other {هر یک تا ${number} گرم}}`),
+      ).toEqual([]);
+    }
+    expect(
+      codes(
+        '{n, plural, one {1 kg} other {1 kg each}}',
+        '{n, plural, one {1 کیلو} other {هر یک 1 کیلو}}',
+      ),
+    ).toEqual([]);
+  });
+});

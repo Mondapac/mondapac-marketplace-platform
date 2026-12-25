@@ -11,9 +11,13 @@ Only the texts of the release manifest: the site, the buyer mails and the two pa
 files of the repository, so it holds no text or data of a seller or a customer. Never add anything else to a
 file for the translator.
 
+Page texts (kind `page`) are not in the manifest: they are the published words of the Market's own pages, in the
+database. This tool cannot prepare them; slice 2.2s needs a way to export them first.
+
 `HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):
-legal pages, badge texts and the texts that name a certificate type. `prepare` leaves them out, and the import of AI
-drafts will refuse them. A text that only mentions a certificate type in a sentence is drafted and marked
+legal pages, what a user agrees to or declares, badge texts and the texts that name a certificate type or say its
+state. `prepare` leaves them out, and the import of AI drafts will refuse them. The cookie choice (`consent.`,
+`cookies.`) and the review policy (`review-policy.`) are ordinary site texts: drafted, then approved one by one. A text that only mentions a certificate type in a sentence is drafted and marked
 `certificate-name`; the reader puts the word that people chose.
 
 ## The glossary
@@ -29,6 +33,11 @@ Run `pnpm --filter "@mondapac/api^..." build` first, so that the manifest is tha
 folder **outside** the repository. Each command is
 `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/translation/drafts.mjs <command> --dir <job>`.
 
+The folder keeps only the choice (`job.json`) and the answers; every command takes the texts from the manifest of
+your commit. After a release run `prepare` again on the same folder: `todo` then holds only what has no draft yet.
+Give the translator and the second reader **only their own files**, never the folder: whoever can write to
+`verdicts` can also say "same" about their own work, and the tool cannot tell.
+
 1. `prepare --language fa --kind site [--area cart]` writes `todo/001.json`, … of about 3,000 words. A text that
    stands in many places is there once, with all its places. Addresses and texts without words are copied, not
    translated.
@@ -42,10 +51,13 @@ folder **outside** the repository. Each command is
    `{ "<id>": "same" }` or `{ "<id>": "<what is different>" }`. The id belongs to the exact words: a draft that
    changes afterwards is `not-compared` again.
 5. `package --model <name> --run <name>` writes `files/<language>-1.xlsx`, … with at most 5,000 rows each and the
-   columns Key, Fingerprint, the language, Check (the doubts), Model and Run. It refuses while a problem is left.
+   columns Key, Fingerprint, `AI draft: <language>`, Check (the doubts, or `ok`), Details, Model and Run. It
+   refuses while a problem is left.
 
-Do not import these files before the AI-draft mode of the import exists (the second part of plan 2.1): today's
-import would record the person who uploads as the author.
+Only the AI-draft mode of the import (the second part of plan 2.1) reads these files. The ordinary import records
+the person who uploads as the author, so the text column has a name that it refuses.
+
+`pnpm build` runs the whole path once on the cart texts (`scripts/check-draft-tools.mjs`).
 
 ## Rules for the translator
 - Polite form, short sentences, the words of the glossary. Digits stay 0 to 9. No bidi control characters.
@@ -62,7 +74,9 @@ import would record the person who uploads as the author.
 | `glossary` | a term of the glossary is in the English and none of its translations is in the text |
 | `english-left` | English words are left in the text |
 | `length` | far longer or shorter than the English |
+| `number` | the plural form for many things does not show the number |
 | `certificate-name` | the English names a certificate type; people choose that word |
+| `claim` | the English holds a claim word (about 810 texts): see that the text claims the same and no more |
 | `new-claim` | in a panel: a claim word the English does not have (on the site, in mails and pages it is a problem) |
 | `meaning` | the second reading found another meaning |
 | `not-compared` | nobody read it a second time |

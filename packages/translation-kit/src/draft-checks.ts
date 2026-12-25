@@ -1,4 +1,4 @@
-import { shapeOf } from './icu';
+import { partsShown, shapeOf, type MessageShape } from './icu';
 
 // The checks of a translation that a machine wrote, on top of `checkTranslation`. Pure: no I/O. An error
 // stops a draft; a doubt only marks it, so that the person who approves it reads it with more care and
@@ -8,7 +8,9 @@ export type DraftErrorCode =
   /** A digit that is not 0 to 9: every language shows Latin digits (ADR-0068). */
   | 'digits'
   /** An address of the English (`/help`, `https://…`, an email address) is gone or changed. */
-  | 'link-changed';
+  | 'link-changed'
+  /** An invisible sign: a direction mark, a zero-width space or a tag character. */
+  | 'invisible';
 
 /** Why a draft is doubtful. The import of AI drafts knows exactly these names. */
 export const DRAFT_DOUBTS = [
@@ -18,9 +20,13 @@ export const DRAFT_DOUBTS = [
   'english-left',
   /** Much longer or much shorter than the English. */
   'length',
+  /** `other` of the English shows the number and a form for many of the translation does not. */
+  'number',
   /** The English names a certificate type: people choose that word. */
   'certificate-name',
-  /** A claim word that the English does not have. */
+  /** The English holds a claim word: the reader sees to it that the text claims the same, no more. */
+  'claim',
+  /** A claim word, and the English has none. */
   'new-claim',
   /** The second reading found another meaning than the English. */
   'meaning',
@@ -53,6 +59,9 @@ export interface Glossary {
   /** Names of certificate types: people translate them (ADR-0019 R10). */
   readonly certificateNames: readonly string[];
 }
+
+/** The answer in the file for a text without a doubt, so that an emptied cell never reads as one. */
+export const NO_DOUBT = 'ok';
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
@@ -114,9 +123,16 @@ function holds(text: string, wanted: string): boolean {
   });
 }
 
-const ADDRESS = /https?:\/\/[^\s<>{}]+|[\w.+-]+@[\w-]+\.[\w.]+|(?<![\p{L}\p{N}/<])\/[a-z][\w/-]*/gu;
+const ADDRESS =
+  /https?:\/\/\w[\w./?#&=%:~+-]*|[\w.+-]+@[\w-]+\.[\w.]+|(?<![\p{L}\p{N}/<])\/[a-z][\w/-]*/gu;
+
+/** The addresses of the English; the translation has to hold each of them, whatever sign follows. */
 const addressesOf = (words: string): readonly string[] =>
-  [...words.matchAll(ADDRESS)].map(([found]) => found.replace(/[.,;:]+$/u, '')).sort();
+  [...words.matchAll(ADDRESS)].map(([found]) => found.replace(/[.,;:?]+$/u, ''));
+
+// Soft hyphens, direction marks, zero-width spaces, the byte order mark and tag characters. The
+// zero-width joiners stay: Persian and Hindi are written with them.
+const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u2060-\u2065\ufeff\u{e0000}-\u{e007f}]/u;
 
 /** A text with nothing to translate: an address, or only placeholders, digits and signs. */
 export function isCopiedText(english: string): boolean {
@@ -147,6 +163,14 @@ function leavesEnglish(
   );
   const latin = (from: string) =>
     [...from.replace(ADDRESS, ' ').matchAll(/[A-Za-z][A-Za-z'’]*/gu)].map(([word]) => word);
+  if (fold(text) === fold(english)) {
+    // Right only for names that stay and for a word that the glossary leaves in English.
+    const term = Object.values(glossary.entries).flat();
+    return (
+      !term.some((word) => fold(word) === fold(text)) &&
+      latin(text).some((word) => !kept.has(word.toLowerCase()))
+    );
+  }
   if (LATIN_LANGUAGES.has(language)) {
     const source = ` ${latin(english).join(' ').toLowerCase()} `;
     const words = latin(text);
@@ -161,24 +185,29 @@ function leavesEnglish(
   );
 }
 
-/**
- * The length of what a reader sees at once, about: the forms of a plural are all in the text and only one
- * is shown, and a language can have six of them where English has two.
- */
-function lengthOf(message: string): number {
-  let forms = 1;
-  try {
-    for (const { categories, exact } of shapeOf(message).plurals) {
-      forms = Math.max(forms, categories.length + exact.length);
-    }
-  } catch {
-    // Not a message: its own length.
-  }
-  return visible(message).replace(/\s+/gu, ' ').trim().length / forms;
+/** The length of what a reader sees at once: of a plural, only its form `other`. */
+function lengthOf(shape: MessageShape): number {
+  return partsShown(shape)
+    .map(({ kind, value }) => (kind === 'words' ? value : ''))
+    .join('')
+    .replace(/\s+/gu, ' ')
+    .trim().length;
+}
+
+/** The plural whose English `other` shows the number while a form of the text for many things does not. */
+function lostNumber(english: MessageShape, text: MessageShape): string | undefined {
+  const shown = new Set(
+    english.plurals.filter((p) => p.branches.get('other')?.hasNumber).map(({ name }) => name),
+  );
+  return text.plurals.find(
+    ({ name, branches }) =>
+      shown.has(name) &&
+      ['few', 'many', 'other'].some((form) => branches.get(form)?.hasNumber === false),
+  )?.name;
 }
 
 /** Whether the length says that something was left out or added. */
-function oddLength(english: string, text: string, language: string): boolean {
+function oddLength(english: MessageShape, text: MessageShape, language: string): boolean {
   const from = lengthOf(english);
   const to = lengthOf(text);
   if (from === 0) return false;
@@ -202,7 +231,7 @@ export interface DraftFindings {
 /**
  * What a script can see in a drafted translation that passed `checkTranslation`: wrong digits and lost
  * addresses (errors), and the doubts about the glossary, words left in English, the length and the name
- * of a certificate type. `new-claim`, `meaning` and `not-compared` come from other checks.
+ * of a certificate type. `claim`, `new-claim`, `meaning` and `not-compared` come from other checks.
  */
 export function draftFindings({ language, english, text, glossary }: DraftText): DraftFindings {
   if (isCopiedText(english)) {
@@ -212,7 +241,8 @@ export function draftFindings({ language, english, text, glossary }: DraftText):
   const target = visible(text);
   const errors: DraftErrorCode[] = [];
   if (/(?![0-9])\p{Nd}/u.test(target)) errors.push('digits');
-  if (addressesOf(source).join(' ') !== addressesOf(target).join(' ')) errors.push('link-changed');
+  if (addressesOf(source).some((address) => !target.includes(address))) errors.push('link-changed');
+  if (INVISIBLE.test(text)) errors.push('invisible');
 
   const doubts: { code: DraftDoubt; detail?: string }[] = [];
   const folded = fold(target);
@@ -223,9 +253,13 @@ export function draftFindings({ language, english, text, glossary }: DraftText):
       doubts.push({ code: 'glossary', detail: term });
   }
   for (const name of glossary.certificateNames) {
-    if (termPattern(name).test(source)) doubts.push({ code: 'certificate-name', detail: name });
+    if (termPattern(name).test(source.replaceAll('-', ' ')))
+      doubts.push({ code: 'certificate-name', detail: name });
   }
   if (leavesEnglish(source, target, language, glossary)) doubts.push({ code: 'english-left' });
-  if (oddLength(english, text, language)) doubts.push({ code: 'length' });
+  const shapes = { english: shapeOf(english), text: shapeOf(text) };
+  if (oddLength(shapes.english, shapes.text, language)) doubts.push({ code: 'length' });
+  const number = lostNumber(shapes.english, shapes.text);
+  if (number !== undefined) doubts.push({ code: 'number', detail: number });
   return { errors, doubts };
 }

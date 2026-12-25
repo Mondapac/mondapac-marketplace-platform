@@ -462,5 +462,11 @@ there: the picker and the guest's cookie follow the published list. See
 - **New check for everybody, `icu.plural-one`:** in Persian, Hindi, Russian and Filipino the plural form `one` is
   used for more numbers than 1, so a `one` that leaves out the number, or writes the digit 1 instead of `#`, tells
   a wrong number. Such a save is refused; words for exactly one go into `=1`, which every language may now add
-  even when the English has none. Texts already stored are not judged again. Seven Persian rows of
-  `draft-fa-ar.json` broke the rule and were repaired.
+  even when the English has none. Seven Persian rows of `draft-fa-ar.json` broke the rule and were repaired,
+  with eleven Arabic rows that lacked a plural form.
+- **Tags and placeholders are compared per plural form**, against the English form of the same name, or `one` or
+  `other` where the English lacks it. Before, tags were counted over the whole message: three panel texts have
+  a tag in each form, so no language with another number of forms than English (Russian, Arabic, Japanese …)
+  could ever save them. A form that drops a placeholder of the English is now refused.
+- Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
+  breaks a new rule is refused there and has to be corrected first.

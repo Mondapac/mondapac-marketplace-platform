@@ -10,7 +10,15 @@
 //   drafts.mjs check   --dir <folder>
 //   drafts.mjs compare --dir <folder>
 //   drafts.mjs package --dir <folder> --model <name> --run <name>
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -72,31 +80,47 @@ async function loadLanguage(code) {
   return { language, glossary };
 }
 
-async function prepare(dir, { language: code, kind, area }) {
+/**
+ * The texts of a job, always from this release's manifest: the folder keeps only the choice, so no file
+ * in it can bring in another text or key.
+ */
+async function planOf({ language: code, kind, area }) {
   const kit = requireOfApi('@mondapac/translation-kit');
   const { MANIFEST } = requireOfApi('@mondapac/translation-kit/manifest');
   if (!kit.TRANSLATION_KINDS.includes(kind)) {
     throw new UsageError(`--kind is one of ${kit.TRANSLATION_KINDS.join(', ')}`);
-  }
-  if (existsSync(path.join(dir, 'job.json'))) {
-    throw new UsageError(`${dir} already holds a job: use a new folder`);
   }
   const { language, glossary } = await loadLanguage(code);
   const keys = MANIFEST.keys.filter(
     (entry) => entry.kind === kind && (area === undefined || kit.areaOf(entry.key) === area),
   );
   if (keys.length === 0) throw new UsageError('no texts there');
-  const job = kit.planJob(keys, glossary);
-  mkdirSync(path.join(dir, 'drafts'), { recursive: true });
-  mkdirSync(path.join(dir, 'verdicts'), { recursive: true });
-  writeJson(path.join(dir, 'job.json'), {
-    language: code,
-    kind,
-    manifest: MANIFEST.hash,
-    texts: job.texts,
-    copied: job.copied,
-  });
-  const parts = kit.splitByWords(job.texts, PART_WORDS);
+  return { kit, language, glossary, kind, job: kit.planJob(keys, glossary) };
+}
+
+/** The drafts of the job's texts; an answer to a text that left the release is dropped with a word. */
+function readDrafts(dir, texts) {
+  const drafts = readFolder(path.join(dir, 'drafts'));
+  const known = new Set(texts.map(({ id }) => id));
+  const gone = [...drafts.keys()].filter((id) => !known.has(id));
+  for (const id of gone) drafts.delete(id);
+  if (gone.length > 0) console.warn(`${gone.length} drafts answer no text of this job: left out`);
+  return drafts;
+}
+
+/** Writes the texts that have no draft yet, so a later release or a new part of the work continues. */
+async function prepare(dir, { language: code, kind, area }) {
+  const file = path.join(dir, 'job.json');
+  const choice = { language: code, kind, ...(area === undefined ? {} : { area }) };
+  if (existsSync(file) && JSON.stringify(readJson(file)) !== JSON.stringify(choice)) {
+    throw new UsageError(`${dir} holds another job: use a new folder`);
+  }
+  const { kit, language, glossary, job } = await planOf(choice);
+  for (const name of ['drafts', 'verdicts']) mkdirSync(path.join(dir, name), { recursive: true });
+  writeJson(file, choice);
+  const drafts = readDrafts(dir, job.texts);
+  const open = job.texts.filter(({ id }) => !drafts.has(id));
+  const parts = kit.splitByWords(open, PART_WORDS);
   writeParts(
     path.join(dir, 'todo'),
     parts.map((texts) => ({
@@ -108,21 +132,16 @@ async function prepare(dir, { language: code, kind, area }) {
     })),
   );
   console.log(
-    `${keys.length} keys: ${job.texts.length} texts to draft in ${parts.length} parts, ` +
+    `${open.length} texts to draft in ${parts.length} parts, ${drafts.size} drafted before, ` +
       `${job.copied.length} copied as they are, ${job.humanOnly.length} left to people`,
   );
 }
 
-/** Reads the job and judges every draft of it. */
+/** Reads the answers and judges every one. */
 async function judge(dir) {
-  const kit = requireOfApi('@mondapac/translation-kit');
+  const { kit, language, glossary, kind, job } = await planOf(readJson(path.join(dir, 'job.json')));
   const { hasClaimWord, hasClaimWordIn } = requireOfApi('@mondapac/shared-kernel');
-  const job = readJson(path.join(dir, 'job.json'));
-  const { language, glossary } = await loadLanguage(job.language);
-  const drafts = readFolder(path.join(dir, 'drafts'));
-  const known = new Set(job.texts.map(({ id }) => id));
-  const strange = [...drafts.keys()].find((id) => !known.has(id));
-  if (strange !== undefined) throw new UsageError(`drafts: ${strange} is no text of this job`);
+  const drafts = readDrafts(dir, job.texts);
   const verdicts = new Map();
   for (const [id, verdict] of readFolder(path.join(dir, 'verdicts'))) {
     if (verdict === 'same') verdicts.set(id, { same: true });
@@ -131,11 +150,14 @@ async function judge(dir) {
     } else throw new UsageError(`verdicts: ${id} is neither "same" nor what is different`);
   }
   const context = {
-    language: job.language,
+    language: language.code,
     pluralCategories: language.pluralCategories,
     glossary,
-    isNewClaim: (english, text) => !hasClaimWord(english) && hasClaimWordIn(job.language, text),
-    panel: kit.PANELS.includes(job.kind),
+    claimsOf: (english, text) => ({
+      english: hasClaimWord(english),
+      text: hasClaimWordIn(language.code, text),
+    }),
+    panel: kit.PANELS.includes(kind),
     verdicts,
   };
   const judged = [
@@ -188,7 +210,7 @@ async function packageFiles(dir, { model, run }) {
   for (const [name, value] of Object.entries({ model, run })) {
     if (!NAME.test(value ?? '')) throw new UsageError(`--${name}: a plain name of up to 64 signs`);
   }
-  const { language, rows, problems } = await judge(dir);
+  const { kit, language, rows, problems } = await judge(dir);
   if (problems.length > 0) {
     throw new UsageError(`${problems.length} texts to repair first: run check`);
   }
@@ -201,13 +223,17 @@ async function packageFiles(dir, { model, run }) {
   for (let index = 0; index < files; index += 1) {
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet(language.englishName);
-    sheet.addRow(['Key', 'Fingerprint', language.englishName, 'Check', 'Model', 'Run']);
+    // The name of the text column is not the one a translator's file has, so that the ordinary import,
+    // which records the person who uploads as the author, refuses this file.
+    const texts = `AI draft: ${language.englishName}`;
+    sheet.addRow(['Key', 'Fingerprint', texts, 'Check', 'Details', 'Model', 'Run']);
     for (const row of rows.slice(index * FILE_ROWS, (index + 1) * FILE_ROWS)) {
       sheet.addRow([
         row.key,
         row.fingerprint,
         guardCell(row.text),
-        row.doubts.join(' '),
+        row.doubts.join(' ') || kit.NO_DOUBT,
+        guardCell(row.details),
         model,
         run,
       ]);
@@ -216,6 +242,12 @@ async function packageFiles(dir, { model, run }) {
   }
   const doubtful = rows.filter(({ doubts }) => doubts.length > 0).length;
   console.log(`${rows.length} rows in ${files} files, ${doubtful} of them doubtful`);
+}
+
+/** The path with its links resolved, also when its last folders do not exist yet. */
+function realPathOf(wanted) {
+  if (existsSync(wanted)) return realpathSync(wanted);
+  return path.join(realPathOf(path.dirname(wanted)), path.basename(wanted));
 }
 
 const COMMANDS = { prepare, check, compare, package: packageFiles };
@@ -230,8 +262,9 @@ async function main() {
   if (command === null || positionals.length !== 1 || values.dir === undefined) {
     throw new UsageError('usage: drafts.mjs prepare|check|compare|package --dir <folder> …');
   }
-  const dir = path.resolve(values.dir);
-  if (dir === ROOT || dir.startsWith(ROOT + path.sep)) {
+  const dir = realPathOf(path.resolve(values.dir));
+  const root = realpathSync(ROOT);
+  if (dir === root || dir.startsWith(root + path.sep)) {
     throw new UsageError('--dir: a folder outside the repository, so that no draft is committed');
   }
   await command(dir, values);

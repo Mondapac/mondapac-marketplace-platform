@@ -26,7 +26,10 @@ const CONTEXT: JudgeContext = {
   language: 'fa',
   pluralCategories: ['one', 'other'],
   glossary: GLOSSARY,
-  isNewClaim: (_, text) => text.includes('حلال'),
+  claimsOf: (english, text) => ({
+    english: english.includes('halal'),
+    text: text.includes('حلال'),
+  }),
   panel: false,
   verdicts: new Map(),
 };
@@ -49,6 +52,7 @@ describe('planJob', () => {
       key('legal.terms.p1', 'A legal text'),
       key('product.certificate-checked', 'Checked'),
       key('hi', 'Hi {name}'),
+      key('fields.placeholder', 'halal'),
     ],
     GLOSSARY,
   );
@@ -74,7 +78,11 @@ describe('planJob', () => {
 
   it('sets addresses apart, and never hands over a text that only people translate', () => {
     expect(job.copied.map(({ english }) => english)).toEqual(['/help']);
-    expect(job.humanOnly).toEqual(['legal.terms.p1', 'product.certificate-checked']);
+    expect(job.humanOnly).toEqual([
+      'legal.terms.p1',
+      'product.certificate-checked',
+      'fields.placeholder',
+    ]);
     expect(JSON.stringify([job.texts, job.copied])).not.toContain('legal');
   });
 
@@ -108,6 +116,7 @@ describe('judgeDraft', () => {
         fingerprint: 'f1',
         text: 'باز کردن {name}',
         doubts: [],
+        details: '',
       })),
     );
   });
@@ -132,6 +141,7 @@ describe('judgeDraft', () => {
     ]);
     const judged = judgeDraft(TEXT, 'بستن {name}', { ...CONTEXT, verdicts });
     expect(judged.rows[0]?.doubts).toEqual(['meaning']);
+    expect(judged.rows[0]?.details).toBe('meaning: says close');
     expect(judged.doubts).toEqual([{ id: 'f1', code: 'meaning', detail: 'says close' }]);
   });
 
@@ -166,6 +176,12 @@ describe('judgeDraft', () => {
     ]);
     const panel = judgeDraft(TEXT, 'حلال {name}', { ...CONTEXT, panel: true });
     expect(panel.rows[0]?.doubts).toEqual(['new-claim', 'not-compared']);
+  });
+
+  it('has a person look at every text whose English claims something', () => {
+    const claim: JobText = { ...TEXT, english: 'A halal {name}' };
+    expect(judgeDraft(claim, '{name} حلال', CONTEXT).rows[0]?.doubts).toContain('claim');
+    expect(judgeDraft(claim, '{name} خوب', CONTEXT).rows[0]?.doubts).toContain('claim');
   });
 
   it('needs no second reading of a copied text', () => {

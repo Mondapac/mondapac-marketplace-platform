@@ -18,4 +18,21 @@ describe('isHumanOnlyKey', () => {
     );
     expect(gone).toEqual([]);
   });
+
+  it('has every certificate badge and declaration of the site; add a new one to the list', () => {
+    const badges = MANIFEST.keys
+      .filter(({ kind }) => kind !== 'admin')
+      .map(({ key }) => key)
+      .filter((key) => /^[a-z-]+\.(?:certificate|declared)-|\.certified$/u.test(key));
+    expect(badges.length).toBeGreaterThan(10);
+    expect(badges.filter((key) => !isHumanOnlyKey(key))).toEqual([]);
+  });
+
+  it('has every text in which a user agrees to the terms', () => {
+    const agrees = MANIFEST.keys.filter(
+      ({ kind, english }) => kind !== 'admin' && /you agree to the <terms>/u.test(english),
+    );
+    expect(agrees.length).toBeGreaterThan(4);
+    expect(agrees.filter(({ key }) => !isHumanOnlyKey(key))).toEqual([]);
+  });
 });

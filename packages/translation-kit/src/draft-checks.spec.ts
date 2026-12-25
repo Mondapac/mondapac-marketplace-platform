@@ -108,7 +108,6 @@ describe('draftFindings', () => {
       'english-left',
     ]);
     expect(doubts(english, 'Bayaran anda belum diambil', 'ms', malay)).toEqual([]);
-    expect(doubts('Email', 'Email', 'fil', malay)).toEqual([]);
   });
 
   it('marks a text that is far too long or too short', () => {
@@ -128,5 +127,48 @@ describe('draftFindings', () => {
 
   it('marks a text that names a certificate type', () => {
     expect(doubts('Show halal meat', 'نمایش گوشت حلال')).toEqual(['certificate-name:Halal']);
+  });
+
+  it('finds an address whatever stands around it in the translation', () => {
+    expect(errors('Starting with https://.', 'با https:// شروع می‌شود.')).toEqual([]);
+    expect(errors('A page, such as /offers.', '例如/offers。')).toEqual([]);
+    expect(errors('See https://example.com/a', '请看https://example.com/a。')).toEqual([]);
+    expect(errors('See https://example.com/a', 'https://example.org/a')).toEqual(['link-changed']);
+  });
+
+  it('refuses invisible signs, and keeps the joiners of Persian and Hindi', () => {
+    for (const sign of ['\u200e', '\u200f', '\u061c', '\u200b', '\ufeff', '\u{e0068}']) {
+      expect(errors('Hello', `سلام${sign}`)).toEqual(['invisible']);
+    }
+    expect(errors('Hello', 'سلام\u200cها')).toEqual([]);
+  });
+
+  it('marks the English itself, unless it is a name or the word of the glossary', () => {
+    const german = of('de', { Status: ['Status'] });
+    expect(doubts('Save changes', 'Save changes', 'de', german)).toEqual(['english-left']);
+    expect(doubts('Status', 'Status', 'de', german)).toEqual([]);
+    expect(doubts('Google Pay', 'Google Pay', 'de', german)).toEqual([]);
+  });
+
+  it('marks a plural that lost its number', () => {
+    const english = '{n, plural, one {# item} other {# items}}';
+    expect(doubts(english, '{n, plural, one {یک مورد} other {چند مورد}}')).toEqual(['number:n']);
+    expect(doubts(english, '{n, plural, other {件}}', 'ja', of('ja', {}))).toEqual(['number:n']);
+    expect(doubts(english, '{n, plural, one {# مورد} other {# مورد}}')).toEqual([]);
+  });
+
+  it('measures only one form of a plural, inside a sentence too', () => {
+    expect(
+      doubts(
+        'We will send you an email when your order is ready within {n, plural, one {# day} other {# days}}',
+        'Kami akan menghantar e-mel apabila pesanan anda sedia dalam {n, plural, other {# hari}}',
+        'ms',
+        of('ms', {}),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a certificate name joined by a hyphen', () => {
+    expect(doubts('A halal-meat shop', 'فروشگاه گوشت حلال')).toEqual(['certificate-name:Halal']);
   });
 });
