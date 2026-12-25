@@ -307,6 +307,15 @@ describe('email code sign-in', () => {
     expect(screen.queryByRole('group', { name: '6-digit code' })).toBeNull();
   });
 
+  it('Use password instead keeps the typed address', async () => {
+    renderLive();
+    await start();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Use password instead' }));
+    expect((await within(main()).findByLabelText<HTMLInputElement>('Email')).value).toBe(
+      'jo.citizen@example.com',
+    );
+  });
+
   it('a Market without the feature (404 email-code.unavailable) shows the password form with the typed address', async () => {
     answers['POST identity/customer/email-code'] = refused(404, 'email-code.unavailable');
     renderLive();

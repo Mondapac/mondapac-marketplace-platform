@@ -26,15 +26,6 @@ export function purgeExpiredJob(purge: PurgeExpired): JobDefinition {
         correlationId: context.correlationId,
         ...result.value,
       });
-      // The daily roll-up deletes these rows on day 30, so one left for the purge was never counted.
-      if ((result.value.signUpSources ?? 0) > 0) {
-        logger.warn({
-          msg: 'identity.sign-up-sources-lost',
-          rows: result.value.signUpSources,
-          marketId: context.market.marketId,
-          correlationId: context.correlationId,
-        });
-      }
     },
   };
 }

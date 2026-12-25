@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -75,6 +76,8 @@ export interface PurgeExpiredDependencies {
   readonly signUpSources?: SignUpSourceRepository;
 }
 
+const logger = new Logger('PurgeExpired');
+
 /**
  * `identity.purge-expired` (identity design 12.2; data design 3.4 to 3.6, 9): for one Market,
  * deletes only what is already invalid, so it is safe to run twice and concurrently (PN4):
@@ -126,6 +129,17 @@ export class PurgeExpired extends UseCase<
         : await unitOfWork.run(market, async () =>
             ok(await signUpSources.purgeUntil(market, lastPurgedSignUpDay(signUpDayOf(now)))),
           );
+
+    if (purgedSources?.ok && purgedSources.value > 0) {
+      // The roll-up deletes these rows on day 30, so some left for the purge may never have been
+      // counted. Said here, before a later step can throw.
+      logger.warn({
+        msg: 'identity.sign-up-sources-lost',
+        rows: purgedSources.value,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
 
     const purgedSessions = await unitOfWork.run(market, async () =>
       ok(

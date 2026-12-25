@@ -25,6 +25,7 @@ import type { OperatingZones } from '../application/use-cases/operating-zones.us
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
+import type { StoreBreaks } from '../application/use-cases/store-breaks.use-case';
 import type { StoreSchedulesSystem } from '../application/use-cases/store-schedules-system.use-case';
 import type { StoreSchedules } from '../application/use-cases/store-schedules.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
@@ -61,6 +62,7 @@ import type {
   SellersFacade,
   SignupCulturesAttached,
   SellingEligibilityMap,
+  StoreBreaksMap,
   StoreSchedulesMap,
   SellersUnavailable,
   SellersValidationFailed,
@@ -124,6 +126,7 @@ export interface SellersFacadeUseCases {
   readonly operatingZonesSystem: OperatingZonesSystem;
   readonly storeSchedules: StoreSchedules;
   readonly storeSchedulesSystem: StoreSchedulesSystem;
+  readonly storeBreaks: StoreBreaks;
   readonly applySignupCultures: ApplySignupCultures;
   readonly cultureApprovedMembers: CultureApprovedMembers;
   readonly sellerApprovedCultures: SellerApprovedCultures;
@@ -487,6 +490,13 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.storeSchedulesSystem
         : this.useCases.storeSchedules;
     return useCase.execute(context, { sellerIds });
+  }
+
+  storeBreaksOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<StoreBreaksMap, AccessDenied | SellersValidationFailed | SellersUnavailable>> {
+    return this.useCases.storeBreaks.execute(context, { sellerIds });
   }
 
   applySignupCultures(

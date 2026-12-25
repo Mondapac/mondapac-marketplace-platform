@@ -485,12 +485,20 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
       for (const days of [33, 34, 50]) {
         fakes.signUpSources.set(`${code}|${days}`, { source: 'popup', arm: 'A', day: dayOf(days) });
       }
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       const purged = await purge(fakes.unitOfWork, true).execute(
         testCallContext(market, 'system'),
         {},
       );
       expect(purged).toMatchObject({ ok: true, value: { signUpSources: 2 } });
       expect([...fakes.signUpSources.values()].map((row) => row.day)).toEqual([dayOf(33)]);
+      await purge(fakes.unitOfWork, true).execute(testCallContext(market, 'system'), {});
+      // Only the run that found rows says so.
+      const said = warn.mock.calls.map(([line]) => line as object);
+      warn.mockRestore();
+      expect(said).toEqual([
+        expect.objectContaining({ msg: 'identity.sign-up-sources-lost', rows: 2 }),
+      ]);
     });
 
     it("deletes by the cut-offs of data design 9 and the Market's retention, one day per unit", async () => {

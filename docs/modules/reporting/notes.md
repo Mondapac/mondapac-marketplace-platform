@@ -1393,7 +1393,7 @@ without that key gets `null` from the server for that half; one that fails leave
   day once, then has identity delete the rows. A stop between the last two repeats the deletion only. A day an owner
   cannot answer stays for the next hour, and the job fails so that the alert on failed jobs sees it; on the 34th
   day identity deletes it uncounted, never half counted. In normal running the purge finds nothing: the warning
-  `identity.sign-up-sources-lost` means that a day of measurement was lost.
+  `identity.sign-up-sources-lost` means that a day may not have been counted.
 - A sign-up with `Sec-GPC`, an account erased before its day is counted, and an account not confirmed by then are not in the totals.
 - **Rules for the card (PR 3.1), the first reader.** Add the days of the period up first, then hide every group of
   fewer than `MIN_SIGN_UP_GROUP` (5) accounts; hide the complement too when it can be worked out from a shown total. Compare

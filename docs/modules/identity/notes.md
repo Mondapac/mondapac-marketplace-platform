@@ -501,6 +501,23 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   policy names the sign-up source and the cookie page the comparison group. Send `source` only when every API node
   runs this version: an older one ignores it, so the popup would have no share of its own.
 
+## Checkout step 1: the account in the page (guest sign-up PR 2.1, 2026-12-26)
+
+- A guest at checkout types the email, the code and the Welcome step inside the Account step of the page
+  (`AuthForms` with `inline` and `codeSource="checkout"`). The step's title stays "Account". No dialog
+  opens. A session that ends at Pay still opens the log-in dialog, over the same step.
+- One browser has one code request: the code cookie. The site therefore remembers in the tab which address
+  it last asked a code for (`apps/web/src/account/pending-code.ts`, sessionStorage `mp.email-code`: the
+  address and times, never a code). Every form with emailed codes writes it, so checkout goes on with a code
+  asked for in the log-in dialog, in the popup (PR 1.3) or before a reload, and mails nothing again.
+- It lives as long as the code, ten minutes at most, and is removed when the code is accepted (also on Welcome), at sign-in, sign-out, "Change email" and
+  when the API says the request ended (expired, tries used up, locked, account disabled). Only `inline` forms
+  read it. When another form asks for a code or gives its request up, the step in the page starts again
+  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
+  popup keeps its own "open again after a reload" state.
+- Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
+- Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
+
 ## Where an account was created (guest sign-up PR 1.2, 2026-12-25)
 
 - The three requests that create a customer account take an optional `source` (`popup`, `cart`, `checkout`, `follow`,
