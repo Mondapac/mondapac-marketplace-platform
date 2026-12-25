@@ -1,0 +1,49 @@
+{
+  "type": "FeatureCollection",
+  "market": "ZZ",
+  "source": {
+    "name": "Synthetic test council areas",
+    "licence": "CC0",
+    "attribution": "Test data"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "z-1",
+        "name": "West Zed"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [10, 10],
+            [11.4, 10],
+            [11.4, 11],
+            [10, 11],
+            [10, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "z-2",
+        "name": "East Zed"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.4, 10],
+            [22, 10],
+            [22, 11],
+            [11.4, 11],
+            [11.4, 10]
+          ]
+        ]
+      }
+    }
+  ]
+}

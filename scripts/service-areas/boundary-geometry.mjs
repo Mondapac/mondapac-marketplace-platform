@@ -95,7 +95,7 @@ function perpendicular(p, a, b) {
 }
 
 /** Douglas-Peucker on an open line, keeping both ends. */
-function simplifyLine(points, tolerance) {
+export function simplifyLine(points, tolerance) {
   if (points.length < 3) return points;
   let worst = 0;
   let at = 0;
