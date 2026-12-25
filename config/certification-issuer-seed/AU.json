@@ -104,6 +104,35 @@
           "locality": "Kilkenny SA"
         }
       ]
+    },
+    {
+      "typeCode": "organic",
+      "source": {
+        "publisher": "Department of Agriculture, Fisheries and Forestry",
+        "title": "Organic Approved Certifying Bodies (Export)",
+        "url": "https://www.agriculture.gov.au/about/contact/phone/approved-certifying-organisations",
+        "purpose": "export",
+        "currentAsOf": "2026-03-13",
+        "readOn": "2026-12-24"
+      },
+      "issuers": [
+        {
+          "key": "aco-certification",
+          "displayName": "ACO Certification Ltd"
+        },
+        {
+          "key": "bio-dynamic-research-institute",
+          "displayName": "Bio-Dynamic Research Institute"
+        },
+        {
+          "key": "organic-food-chain",
+          "displayName": "Organic Food Chain Pty Ltd"
+        },
+        {
+          "key": "southern-cross-certified-australia",
+          "displayName": "Southern Cross Certified Australia Pty Ltd"
+        }
+      ]
     }
   ]
 }
