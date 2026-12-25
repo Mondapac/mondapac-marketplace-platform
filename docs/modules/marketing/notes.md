@@ -291,7 +291,19 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   costs before the goal, nobody gets anything) and never blocks a publication.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
   and dates. Never the other shop's name or sales. One that is held, or reached but not rewarded yet,
-  looks like one on its way.
+  looks like one on its way until its time is over, and `waiting` after it. A sign-up nobody approved
+  yet, a last count and a check look the same: `waiting`, with no date and no reason. The invited
+  shop's own amount stops at the goal, and it reads `waiting` once it is there without its reward.
+- **What a shop sees of its rewards** is read from commission-payouts (`ownCommissionRewards`, own
+  shop only), outside the unit. Cancelled ones are left out. Not readable is `rewards: null`, never empty.
+- **The seller page** (`apps/seller/src/referrals`, `/refer-a-seller`, Marketing group): code, link, QR,
+  the terms in words, the shops it brought, and its own way to the goal when it was invited. The menu,
+  search and page hide while `marketing/seller/referral-program` answers `shown: false`: the switch is
+  off, or the program is closed and the shop is in no referral. The panel keeps that answer for a minute
+  per shop (`referral-program-switch.ts`). Screenshots: `apps/seller/test/referrals-shots`.
+- **The link** is `<seller panel>/sign-up#invite=CODE`. The part after `#` never leaves the browser, so
+  the code is in no log. The sign-up form has to read it (FE-20261225-seller-referral-sign-up-code):
+  until then a link opens the form without the code, so the switch stays off.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
@@ -300,7 +312,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 - **Deploy**: migration, then API and worker together. Before the switch goes on: every API and worker on
   the version of 20261225182150 (one before it loses the refunds Mondapac pays for, and does not take
   rewards back), the pages,
-  and the owner's terms.
+  the code field of the sign-up form, and the owner's terms.
 
 ## Occasions
 
@@ -317,8 +329,8 @@ Market's zone.
 `marketing.campaign.view` and `marketing.campaign.manage`, both platform and protected: a campaign
 shows platform budgets, so Support and Viewer do not get them. The same holds for
 `marketing.seller-referral.view` and `.manage`. A shop's side is `marketing.own-seller-referral.manage`:
-the Seller Owner has it; other seller roles get it with the page (PR 3.8). Every use case refuses an acting-as
-session. No AI use, and no AI tool may be added that creates or plans a campaign (ADR-0019 R2, R4).
+only the Seller Owner has it, as with the invite link for customers
+(FE-20261225-seller-referral-default-roles). Every use case refuses an acting-as session. No AI use, and no AI tool may be added that creates or plans a campaign (ADR-0019 R2, R4).
 
 ## Routes (`marketing/admin`)
 
@@ -330,7 +342,8 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `POST marketing/campaign-links/open`. For PR 3.5: `seller-referral-terms` (GET, POST;
 `/preview`: the cost check), `seller-referral-list` (super list; `/counts`, `/export`; saved filters under
 `admin.marketing.seller-referrals`), `seller-referrals/:id` (GET) and `/:id/decision` (POST); for shops `marketing/seller/referrals` (GET),
-`/referrals/link` (POST) and `marketing/seller/referral` (GET, POST: the shop's own); public
+`/referrals/link` (POST), `marketing/seller/referral-program` (GET: whether to show the page) and
+`marketing/seller/referral` (GET, POST: the shop's own); public
 `POST marketing/seller-referral-codes/open`. All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)
@@ -374,7 +387,8 @@ campaign: docs/modules/marketing/campaign-emails.md.
   `storefront.campaign-display.unavailable` (FE-20261225-campaign-display-unavailable-alert).
 - FE-20261225-seller-referral-default-roles, FE-20261225-seller-referral-buyer-check,
   FE-20261225-seller-referral-own-link-history and FE-20261225-seller-referral-notices: what the shop
-  referral leaves for later.
+  referral leaves for later. Before the switch: FE-20261225-seller-referral-sign-up-code
+  and FE-20261225-seller-referral-rejected-date.
 - Before PR 3.6 pays a reward: FE-20261225-seller-referral-reward-guards and
   FE-20261225-seller-referral-platform-refunds. Before the switch: FE-20261225-seller-referral-check-alert.
 - FE-20261225-stop-copying-older-sources: end the copy job once no older row is left.

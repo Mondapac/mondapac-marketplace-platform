@@ -315,11 +315,11 @@ const HEADERS: Readonly<Record<ShopReferralExportColumn, readonly string[]>> = {
   decided: ['Decided (UTC)', 'Decided by'],
 };
 const STATUS_LABELS: Readonly<Record<ReferralStatus, string>> = {
-  JOINED: 'Waiting for approval',
-  RUNNING: 'On the way',
+  JOINED: 'Shop not approved yet',
+  RUNNING: 'Selling to the goal',
   HELD: 'Needs review',
   REACHED: 'Goal reached',
-  EXPIRED: 'Ended without the goal',
+  EXPIRED: 'Goal missed',
   REJECTED: 'Closed',
 };
 const HOLD_LABELS: Readonly<Record<ReferralHoldReason, string>> = {
