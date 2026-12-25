@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -14,7 +14,15 @@ export interface CreateSellerFileInput {
   readonly delivery: EventDelivery;
   readonly sellerId: Id;
   readonly origin: SellerFileOrigin;
+  /** When the seller was registered (the event's `occurredAt`): how long they waited for the file. */
+  readonly registeredAt: Temporal.Instant;
 }
+
+/**
+ * A self-registered seller sits at the panel's first page until the file exists. From this long on
+ * that page says that it takes longer than usual, and the log says it too.
+ */
+export const LATE_FILE_MS = 30_000;
 
 export type CreateSellerFileOutput =
   | { readonly code: 'seller-file.created' }
@@ -98,6 +106,19 @@ export class CreateSellerFile extends UseCase<
       marketId: market.marketId,
       correlationId: context.correlationId,
     });
+    if (output.code === 'seller-file.created' && input.origin === 'self') {
+      const waitedMs = clock.now().since(input.registeredAt).total('milliseconds');
+      if (waitedMs > LATE_FILE_MS) {
+        this.#logger.warn({
+          msg: 'sellers.seller-file.late',
+          sellerId: input.sellerId,
+          waitedMs,
+          attempt: input.delivery.attempt,
+          marketId: market.marketId,
+          correlationId: context.correlationId,
+        });
+      }
+    }
     return ok(output);
   }
 }

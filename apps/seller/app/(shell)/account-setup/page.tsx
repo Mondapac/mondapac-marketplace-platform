@@ -1,5 +1,6 @@
 import { LoadError } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
+import { PreparingPage } from '../../../src/server/preparing-page.tsx';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import type { MyActivities } from '../../../src/setup/types.ts';
@@ -18,6 +19,7 @@ export default async function AccountSetupPage() {
     serverGet<MyActivities>('sellers/my-file/activities'),
   ]);
   const t = await getTranslations();
+  if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
   if (page.kind !== 'ok') {
     return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
   }

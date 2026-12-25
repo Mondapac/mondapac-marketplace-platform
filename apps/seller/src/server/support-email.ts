@@ -9,6 +9,8 @@ import { serverGet } from './server-fetch.ts';
 export async function supportEmail(): Promise<string> {
   const answer = await serverGet<{ email: string | null }>('notifications/support-contact', {
     anonymous: true,
+    // The page around it does not wait for a slow answer: the configured address stands in.
+    timeoutMs: 1_500,
   });
   if (answer.kind === 'ok' && typeof answer.body.email === 'string' && answer.body.email !== '') {
     return answer.body.email;
