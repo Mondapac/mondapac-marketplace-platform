@@ -852,7 +852,17 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "legal.set-push-consent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "legal.view-email-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "legal.view-push-consent",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1002,11 +1012,21 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "notifications.confirm-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  {
+    "name": "notifications.list-own-customer-push-devices",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "notifications.list-own-notices",
     "rule": "own-resources",
@@ -1042,9 +1062,19 @@
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
   {
+    "name": "notifications.turn-off-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.turn-off-push-device",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "notifications.turn-on-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
   { "name": "notifications.view-campaign-mail-readiness-system", "rule": "system" },

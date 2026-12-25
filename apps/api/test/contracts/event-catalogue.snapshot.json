@@ -1129,7 +1129,7 @@
     "aggregateType": "marketing-consent-change",
     "fields": {
       "accountId": "id",
-      "channel": "enumOf(email)"
+      "channel": "enumOf(email|push)"
     }
   },
   {

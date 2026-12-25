@@ -13,6 +13,7 @@ import { PurgeExpiredPushDevices } from '../../src/modules/notifications/applica
 import { TurnOffPushDevice } from '../../src/modules/notifications/application/use-cases/turn-off-push-device.use-case';
 import { TurnOnPushDevice } from '../../src/modules/notifications/application/use-cases/turn-on-push-device.use-case';
 import { PUSH_DEVICES_PER_ACCOUNT } from '../../src/modules/notifications/domain/push-device';
+import { PrismaCustomerPushDeviceRepository } from '../../src/modules/notifications/infrastructure/prisma-customer-push-device.repository';
 import { PrismaPushDeliveryRepository } from '../../src/modules/notifications/infrastructure/prisma-push-delivery.repository';
 import { PrismaPushDeviceRepository } from '../../src/modules/notifications/infrastructure/prisma-push-device.repository';
 import { SubjectKeyPushSubscriptionSealer } from '../../src/modules/notifications/infrastructure/subject-key-push-subscription-sealer';
@@ -62,6 +63,7 @@ describe.each(TEST_MARKETS)('push devices in market %s (database)', (code) => {
     deps = {
       unitOfWork: db.unitOfWork,
       devices: new PrismaPushDeviceRepository(db.service),
+      customerDevices: new PrismaCustomerPushDeviceRepository(db.service),
       delivery: new PrismaPushDeliveryRepository(db.service),
       notices: undefined as never,
       sealer: new SubjectKeyPushSubscriptionSealer(keys),

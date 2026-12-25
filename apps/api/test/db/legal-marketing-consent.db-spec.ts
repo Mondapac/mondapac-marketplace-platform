@@ -322,5 +322,23 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
     expect(await insertRow('sms', 'account')).toBe(CHECK);
     expect(await insertRow('email', 'admin')).toBe(CHECK);
     expect(await insertRow('email', 'account')).toBe('allowed');
+    expect(await insertRow('push', 'account')).toBe('allowed');
+  });
+
+  it('keeps the words of one channel off the other at the database', async () => {
+    const insertRow = (channel: string, wording: string) =>
+      sql
+        .query(
+          `INSERT INTO legal.marketing_consent_changes (id, market_id, tenant_id, account_id, channel, granted, source, occurred_at, kinds, wording)
+           VALUES ($1, $2, $3, $4, $5, true, 'account', now(), '{offers}', $6)`,
+          [ids.next(), market.marketId, market.tenantId, ids.next(), channel, wording],
+        )
+        .then(
+          () => 'allowed',
+          (error: { code?: string }) => error.code,
+        );
+    expect(await insertRow('push', 'phone-1')).toBe('allowed');
+    expect(await insertRow('push', 'kinds-1')).toBe(CHECK);
+    expect(await insertRow('email', 'phone-1')).toBe(CHECK);
   });
 });
