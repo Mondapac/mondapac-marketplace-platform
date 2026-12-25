@@ -28544,8 +28544,8 @@
         ]
       },
       "certificates-types-typeId-policy": {
-        "title": "Review policy",
-        "about": "How certificates of this type are reviewed and how long an approval lasts.",
+        "title": "Claim basis policy",
+        "about": "Which basis applies to claims of this certificate type, by platform category and handling type.",
         "good": ["A change that eases a rule needs a second admin."],
         "related": [
           {
