@@ -1,10 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 
-// The occasion calendar (marketing plan section 6). An occasion is a ready template from Market
-// config; its dates are never worked out by the system: an admin confirms them for each year, and
+// The occasion calendar (marketing plan section 6). An occasion is a ready template, from Market
+// config or added by an admin (occasion-list.ts); its dates are never worked out by the system: an admin confirms them for each year, and
 // until then the occasion is shown without dates.
 
-/** A template from Market config `marketing.occasions`. */
+/** A template, in the shape of Market config `marketing.occasions`. */
 export interface Occasion {
   readonly key: string;
   readonly name: string;

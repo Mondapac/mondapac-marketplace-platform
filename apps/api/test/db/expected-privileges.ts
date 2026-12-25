@@ -2167,6 +2167,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // A removed occasion keeps its row, so nothing deletes one.
+    'marketing.occasions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'categories',
+        'lead_weeks',
+        'name',
+        'over_by',
+        'removed_at',
+        'shown',
+        'suggested_text',
+        'updated_at',
+        'usually',
+        'version',
+      ],
+    },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],

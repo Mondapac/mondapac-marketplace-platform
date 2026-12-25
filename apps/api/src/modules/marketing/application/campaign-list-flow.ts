@@ -40,6 +40,7 @@ import {
   type Query,
 } from './list-input';
 import type { MarketingDependencies } from './marketing-dependencies';
+import { occasionsOf } from './occasion-list';
 import {
   CAMPAIGN_SORTS,
   type CampaignCriteria,
@@ -131,7 +132,7 @@ const criteriaOf = (selector: CampaignSelector): CampaignCriteria => ({
 export interface CampaignListRow {
   readonly campaign: CampaignRecord;
   readonly state: CampaignState;
-  /** Null: no occasion, or its template left Market config. */
+  /** Null: no occasion, or its template left Market config and no admin had changed it. */
   readonly occasionName: string | null;
   readonly promotionCount: number;
 }
@@ -187,7 +188,8 @@ export async function listCampaignPage(
         limit: paging === 'pages' ? pageSize : pageSize + 1,
       };
       const found = await deps.campaigns.search(context.market, criteriaOf(selector), window, now);
-      const rows = rowsOf(found.rows, open.value.settings.occasions, now);
+      const occasions = await occasionsOf(deps, context, open.value.settings);
+      const rows = rowsOf(found.rows, occasions, now);
       return ok({
         ...listPage(rows, paged.value, paging === 'pages' ? found.total : null),
         view: selector.view,
@@ -338,9 +340,10 @@ export async function exportCampaignList(
       : { ...criteriaOf(readCampaignSelector({}, [])), onlyIds: chosen };
 
   const now = deps.clock.now();
-  const read = await deps.unitOfWork.run<readonly CampaignRow[], MarketingFailure>(
+  const read = await deps.unitOfWork.run<readonly CampaignListRow[], MarketingFailure>(
     context.market,
     async () => {
+      const occasions = await occasionsOf(deps, context, open.value.settings);
       const rows: CampaignRow[] = [];
       for (let offset = 0; ; offset += EXPORT_BATCH) {
         const window = {
@@ -358,7 +361,7 @@ export async function exportCampaignList(
           }
         }
         rows.push(...page.rows);
-        if (page.rows.length < EXPORT_BATCH) return ok(rows);
+        if (page.rows.length < EXPORT_BATCH) return ok(rowsOf(rows, occasions, now));
       }
     },
     { readOnly: true },
@@ -373,7 +376,7 @@ export async function exportCampaignList(
       day: now.toString().slice(0, 10),
       groups: inBatches(
         header,
-        rowsOf(read.value, open.value.settings.occasions, now).map((row) => [
+        read.value.map((row) => [
           row.campaign.id,
           row.campaign.name,
           ...columns.value.flatMap((column) => cellsOf(column, row)),

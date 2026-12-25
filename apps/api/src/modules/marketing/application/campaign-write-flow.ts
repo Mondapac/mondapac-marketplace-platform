@@ -25,9 +25,12 @@ import {
   type FieldIssue,
 } from '../domain/campaign';
 import { unknownZones } from '../domain/content';
+import { isOffered } from '../domain/occasion-list';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
+import { occasionsOf } from './occasion-list';
 import type { OffersUnread } from './ports/campaign-offers';
+import type { MarketingSettings } from './ports/marketing-policy';
 import {
   atVersion,
   invalid,
@@ -57,8 +60,13 @@ async function zoneIssuesOf(
   return unknownZones(zones, await deps.zones.codesOf(context.market), held);
 }
 
-const occasionKeys = (settings: { readonly occasions: readonly { readonly key: string }[] }) =>
-  settings.occasions.map((occasion) => occasion.key);
+/** The keys a new choice of occasion may name: a hidden or removed one is not offered. In a unit. */
+const occasionKeys = async (
+  deps: MarketingDependencies,
+  context: CallContext,
+  settings: MarketingSettings,
+): Promise<string[]> =>
+  (await occasionsOf(deps, context, settings)).filter(isOffered).map((occasion) => occasion.key);
 
 export async function createCampaign(
   deps: MarketingDependencies,
@@ -68,21 +76,21 @@ export async function createCampaign(
   const open = opened(deps, context);
   if (!open.ok) return open;
   const { accountId, settings } = open.value;
-  const terms = parseCampaignTerms(input.terms, occasionKeys(settings));
-  if (!terms.ok) return invalid(terms.error);
   const now = deps.clock.now();
-  const campaign: CampaignRecord = {
-    ...terms.value,
-    id: deps.ids.next<'Campaign'>(),
-    status: 'DRAFT',
-    currency: settings.currency,
-    spend: NOTHING_SPENT,
-    version: 1,
-    createdByAccountId: accountId,
-    createdAt: now,
-    updatedAt: now,
-  };
   return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    const terms = parseCampaignTerms(input.terms, await occasionKeys(deps, context, settings));
+    if (!terms.ok) return invalid(terms.error);
+    const campaign: CampaignRecord = {
+      ...terms.value,
+      id: deps.ids.next<'Campaign'>(),
+      status: 'DRAFT',
+      currency: settings.currency,
+      spend: NOTHING_SPENT,
+      version: 1,
+      createdByAccountId: accountId,
+      createdAt: now,
+      updatedAt: now,
+    };
     const zones = await zoneIssuesOf(deps, context, campaign.zones);
     if (zones.length > 0) return invalid(zones);
     await deps.campaigns.insert(context.market, campaign);
@@ -110,8 +118,8 @@ export async function editCampaign(
     const found = await atVersion(deps, context, target.value.id, target.value.version);
     if (!found.ok) return found;
     const before = found.value;
-    // The occasion it already has stays allowed, also once its template left Market config.
-    const keys = occasionKeys(settings);
+    // The occasion it already has stays allowed, also once it is hidden, removed or left the config.
+    const keys = await occasionKeys(deps, context, settings);
     if (before.occasion !== null) keys.push(before.occasion.key);
     const terms = parseCampaignTerms(input.terms, keys);
     if (!terms.ok) return invalid(terms.error);

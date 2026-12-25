@@ -47,6 +47,7 @@ import {
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
+import { PrismaOccasionRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
 import { StorefrontCampaignTimes } from '../../src/modules/marketing/presentation/storefront-campaign-times';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -168,6 +169,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     deps = {
       unitOfWork: db.unitOfWork,
       campaigns: new PrismaCampaignRepository(db.service),
+      occasions: new PrismaOccasionRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers,
       content,
@@ -1097,7 +1099,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       policy: {
         settings: (context: Parameters<typeof deps.policy.settings>[0]) => ({
           ...deps.policy.settings(context)!,
-          occasions: [],
+          startingOccasions: [],
         }),
       },
     };
