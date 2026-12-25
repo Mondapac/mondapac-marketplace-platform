@@ -212,6 +212,18 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
     expect(await newBuyers()).toEqual(err({ code: 'access.denied' }));
   });
 
+  it('does not wait for a slow count of "bought again"', async () => {
+    deps = {
+      ...deps,
+      sources: { ...deps.sources, repeatBuyers: () => new Promise(() => undefined) },
+    };
+    const out = await new ViewMarketplaceNewBuyers(gate, deps, 10).execute(admin, PERIOD);
+    expect(out.ok && out.value.buyers).toMatchObject({
+      newBuyers: 10,
+      boughtAgain: { status: 'unavailable' },
+    });
+  });
+
   it('ranks the running discounts by sales, free delivery as one, and gives each its figures', async () => {
     const out = await discounts();
     if (!out.ok) throw new Error('expected an answer');

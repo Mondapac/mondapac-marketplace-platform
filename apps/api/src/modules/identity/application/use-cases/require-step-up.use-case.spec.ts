@@ -33,6 +33,13 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
   ]);
   registry.register('wallet', [
     { key: 'wallet.settings.change', defaultRequired: true, locked: true, audience: 'admin' },
+    {
+      key: 'wallet.record.change',
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      subjectBound: true,
+    },
   ]);
 
   let rules: Map<string, boolean>;
@@ -229,6 +236,15 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
         actor: { ...context.actor, actingAs: { sellerId: SELLER } },
       } as unknown as CallContext;
       expect(await run(actingAs, 'wallet.settings.change')).toMatchObject({ ok: false });
+      expect(proofSessions).toEqual([]);
+    });
+
+    it('never opens an action that binds a subject: only its use case knows the subject', async () => {
+      proofs.set(`${ADMIN_SESSION}:wallet.record.change`, NOW);
+      expect(await run(admin(), 'wallet.record.change')).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
       expect(proofSessions).toEqual([]);
     });
 

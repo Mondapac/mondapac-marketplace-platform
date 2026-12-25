@@ -41,7 +41,7 @@ of all-null rows: no lock is avoided, none is needed): both or neither, only wit
 rollup keys and with no index until the new-and-returning card reads them. No customer or account id
 is stored anywhere in reporting.
 
-`discount_uses` (migration `20261225131000_reporting_discount_uses`, marketing plan PR 0.8): what each
+`discount_uses` (migration `20261225141300_reporting_discount_uses`, marketing plan PR 0.8): what each
 discount took off each seller order, who paid for it and what was given back. The rules are in the
 module notes; the CHECKs hold what must always be true:
 - `part_id` is the seller order, or the order when the seller orders are not known; then `seller_order_id`,

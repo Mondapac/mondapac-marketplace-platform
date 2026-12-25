@@ -9,7 +9,7 @@ import {
   isFormType,
   zoneOf,
 } from '../../../../src/discounts/form/discount-form.ts';
-import { DISCOUNTS_MANAGE, OFFERS_VIEW } from '../../../../src/discounts/types.ts';
+import { DISCOUNTS_MANAGE, OFFERS_VIEW, isForGroups } from '../../../../src/discounts/types.ts';
 import { catalogGate } from '../../../../src/server/catalog-page.ts';
 import { discountsPage } from '../../../../src/server/discounts-page.tsx';
 
@@ -33,13 +33,14 @@ export default async function NewDiscountPage({
     ({ session, options, discount, marketId }) => {
       const zone = zoneOf(options, session.timezone, null);
       const now = new Date().toISOString();
-      if (discount !== null && !canDuplicate(discount)) {
+      const forGroups = discount !== null && isForGroups(discount);
+      if (discount !== null && (forGroups || !canDuplicate(discount))) {
         return (
           <EmptyState
             size="page"
             icon="tag"
             title={t('form.cannot-duplicate')}
-            body={t('detail.exclusive')}
+            body={t(forGroups ? 'detail.groups' : 'detail.exclusive')}
           />
         );
       }

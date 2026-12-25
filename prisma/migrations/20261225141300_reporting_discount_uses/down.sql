@@ -1,4 +1,4 @@
--- Reverses 20261225131000_reporting_discount_uses. The rows are lost; they are derived data, read
+-- Reverses 20261225141300_reporting_discount_uses. The rows are lost; they are derived data, read
 -- again by their backfill once the migration is applied again (its progress row is removed here, so
 -- it starts from the beginning).
 SET lock_timeout = '5s';

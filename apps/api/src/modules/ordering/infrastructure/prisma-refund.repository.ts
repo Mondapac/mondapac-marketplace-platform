@@ -742,8 +742,8 @@ export class PrismaRefundRepository implements RefundRepository {
     market: MarketContext,
     refundId: Id<'Refund'>,
     at: Temporal.Instant,
-  ): Promise<void> {
-    await this.prisma.tx(market).orderingRefund.updateMany({
+  ): Promise<boolean> {
+    const marked = await this.prisma.tx(market).orderingRefund.updateMany({
       where: {
         marketId: market.marketId,
         id: refundId,
@@ -752,5 +752,6 @@ export class PrismaRefundRepository implements RefundRepository {
       },
       data: { ledgerRecordedAt: toDate(at) },
     });
+    return marked.count === 1;
   }
 }

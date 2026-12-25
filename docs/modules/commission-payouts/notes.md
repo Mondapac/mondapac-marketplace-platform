@@ -186,6 +186,11 @@ that inserts nothing, and a platform-borne refund, publish nothing. Ids and the 
 amount, rate or line. `reporting` will subscribe to it for net revenue and the take rate
 (phase 5) and read the posted rows back through the facade.
 
+`commission-payouts.seller-order-dispute-decided.v1` (net revenue PR 2.2; aggregate `dispute-decision`,
+the decision's id, version 1) is written in the unit of every dispute decision, also "platform bears
+it", which posts nothing. Payload: `decisionId`, `disputeId`, `orderId`, `sellerOrderId`; no bearer, no
+amount. A `dispute-debit` or `dispute-reinstate` row still publishes no `ledger-recorded`.
+
 ## Commission base of GST-free lines (fix, 2026-11-24)
 
 The ledger took the Market's provisional tax rate (AU 10 %) out of every tax-inclusive line, so a

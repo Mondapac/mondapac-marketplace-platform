@@ -55,7 +55,7 @@ import type {
 // - A limit of units (flash sale) is spent line by line, the dearest unit price first (ties:
 //   the smaller line id), only by lines the offer wins.
 // - A tiered cart discount takes the highest tier its goods amount reaches.
-// - A single-use code that was already redeemed matches the entered code and gives nothing.
+// - A generated code with no use left matches the entered code and gives nothing.
 
 interface Placed {
   readonly kind: 'line' | 'shipping';
@@ -937,8 +937,8 @@ export function calculateDiscounts(
   const invalid = validate(input);
   if (invalid !== null) return err(invalid);
 
-  // One code per order: when a single-use code and a public code have the same text, the
-  // single-use code is the one entered and the public one is dropped.
+  // One code per order: when a generated code and a public code have the same text, the
+  // generated code is the one entered and the public one is dropped.
   const batchMatch =
     input.code !== null &&
     input.promotions.some(

@@ -1,8 +1,8 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   BatchCodeCount,
+  BatchCodeLimits,
   BatchCodeRecord,
   BatchCodeRepository,
 } from '../application/ports/batch-code.repository';
@@ -21,10 +21,9 @@ export class PrismaBatchCodeRepository implements BatchCodeRepository {
       ? null
       : {
           promotionId: row.promotionId as Id<'Promotion'>,
-          usedAt:
-            row.usedAt === null
-              ? null
-              : Temporal.Instant.fromEpochMilliseconds(row.usedAt.getTime()),
+          maxUses: row.maxUses,
+          maxUsesPerAccount: row.maxUsesPerAccount,
+          uses: row.uses,
         };
   }
 
@@ -46,6 +45,7 @@ export class PrismaBatchCodeRepository implements BatchCodeRepository {
     batchId: Id<'PromotionBatch'>,
     hashes: readonly string[],
     at: Temporal.Instant,
+    limits: BatchCodeLimits,
   ): Promise<void> {
     const createdAt = new Date(at.epochMilliseconds);
     for (let i = 0; i < hashes.length; i += CHUNK) {
@@ -57,6 +57,8 @@ export class PrismaBatchCodeRepository implements BatchCodeRepository {
           promotionId,
           batchId,
           createdAt,
+          maxUses: limits.maxUses,
+          maxUsesPerAccount: limits.maxUsesPerAccount,
         })),
       });
     }
@@ -64,12 +66,35 @@ export class PrismaBatchCodeRepository implements BatchCodeRepository {
 
   async count(market: MarketContext, promotionId: Id<'Promotion'>): Promise<BatchCodeCount> {
     const tx = this.prisma.tx(market);
-    const total = await tx.promotionsBatchCode.count({
+    const all = await tx.promotionsBatchCode.aggregate({
       where: { marketId: market.marketId, promotionId },
+      _count: { _all: true },
+      _sum: { uses: true, maxUses: true },
     });
     const used = await tx.promotionsBatchCode.count({
-      where: { marketId: market.marketId, promotionId, usedAt: { not: null } },
+      where: { marketId: market.marketId, promotionId, uses: { gt: 0 } },
     });
-    return { total, used };
+    return {
+      total: all._count._all,
+      used,
+      uses: all._sum.uses ?? 0,
+      maxUses: all._sum.maxUses ?? 0,
+    };
+  }
+
+  accountUses(
+    market: MarketContext,
+    codeHash: string,
+    customerAccountId: Id<'Account'>,
+  ): Promise<number> {
+    // Through promotion_code_uses_account_live_idx.
+    return this.prisma.tx(market).promotionsCodeUse.count({
+      where: {
+        marketId: market.marketId,
+        codeHash,
+        customerAccountId,
+        status: { not: 'RELEASED' },
+      },
+    });
   }
 }

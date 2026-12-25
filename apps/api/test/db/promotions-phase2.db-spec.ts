@@ -504,31 +504,18 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
             ),
           ),
         ).toBe(CHECK);
-        expect(
-          await attempt(
-            insert(p, HASH(base * 10 + 4), {
-              used_at: new Date('2026-10-25T09:00:00Z'),
-              redeemed_order_id: ids.next<'Order'>(),
-            }),
-          ),
-        ).toBe(CHECK);
-        // A used code names the order that redeemed it (package T2), and only a used one does.
-        expect(
-          await attempt(
-            insert(p, HASH(base * 10 + 9), { used_at: new Date('2026-10-25T11:00:00Z') }),
-          ),
-        ).toBe(CHECK);
-        expect(
-          await attempt(insert(p, HASH(base * 10 + 9), { redeemed_order_id: ids.next<'Order'>() })),
-        ).toBe(CHECK);
-        expect(
-          await attempt(
-            insert(p, HASH(base * 10 + 5), {
-              used_at: new Date('2026-10-25T11:00:00Z'),
-              redeemed_order_id: ids.next<'Order'>(),
-            }),
-          ),
-        ).toBe('allowed');
+        // 1 to 1000 uses, of which one account at most all, and never more taken than there are.
+        for (const [n, limits, answer] of [
+          [4, { max_uses: 0 }, CHECK],
+          [4, { max_uses: 1001 }, CHECK],
+          [4, { max_uses: 5, max_uses_per_account: 6 }, CHECK],
+          [4, { max_uses: 5, max_uses_per_account: 0 }, CHECK],
+          [4, { max_uses: 5, uses: 6 }, CHECK],
+          [4, { uses: -1 }, CHECK],
+          [5, { max_uses: 1000, max_uses_per_account: 1000 }, 'allowed'],
+        ] as const) {
+          expect(await attempt(insert(p, HASH(base * 10 + n), limits))).toBe(answer);
+        }
         expect(await attempt(insert(ids.next<'Promotion'>(), HASH(base * 10 + 6)))).toBe(
           FOREIGN_KEY,
         );
@@ -545,15 +532,6 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
             ),
           ),
         ).toBe(NO_PRIVILEGE);
-        // The application may claim a code (package T2), but only with the order that redeems it.
-        expect(
-          await state(
-            sql.query(
-              `UPDATE promotions.promotion_batch_codes SET used_at = now() WHERE code_hash = $1`,
-              [h],
-            ),
-          ),
-        ).toBe(CHECK);
         expect(
           await state(
             sql.query(`DELETE FROM promotions.promotion_batch_codes WHERE code_hash = $1`, [h]),
@@ -564,14 +542,23 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
             owner.query(`DELETE FROM promotions.promotion_batch_codes WHERE code_hash = $1`, [h]),
           ),
         ).toBe(RESTRICT);
-        expect(
-          await state(
-            sql.query(
-              `UPDATE promotions.promotion_batch_codes SET used_at = $2, redeemed_order_id = $3 WHERE code_hash = $1`,
-              [h, new Date('2026-10-25T12:00:00Z'), ids.next<'Order'>()],
+        // The application moves the counter only, by one use, and never past the limit.
+        const uses = (change: string, client = sql) =>
+          state(
+            client.query(
+              `UPDATE promotions.promotion_batch_codes SET ${change} WHERE market_id = $1 AND code_hash = $2`,
+              [mk, h],
             ),
-          ),
-        ).toBe('allowed');
+          );
+        expect(await uses('uses = uses')).toBe('allowed');
+        expect(await uses('uses = uses + 1')).toBe('allowed');
+        expect(await uses('uses = uses + 1')).toBe(CHECK);
+        expect(await uses('uses = uses - 1')).toBe('allowed');
+        expect(await uses('uses = uses - 1')).toBe(CHECK);
+        expect(await uses('max_uses = 5')).toBe(NO_PRIVILEGE);
+        // The limits stand for every role, and no role moves two uses at once.
+        expect(await uses('max_uses = 5', owner)).toBe(RESTRICT);
+        expect(await uses('uses = uses + 2', owner)).toBe(RESTRICT);
       });
     });
   });
@@ -681,7 +668,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       if (!generated.ok) return;
       expect(generated.value.codes).toHaveLength(3);
       const stored = await rows(
-        `SELECT code_hash, used_at FROM promotions.promotion_batch_codes WHERE promotion_id = $1`,
+        `SELECT * FROM promotions.promotion_batch_codes WHERE promotion_id = $1`,
         [created.value.id],
       );
       expect(stored).toHaveLength(3);
@@ -706,11 +693,11 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       const typed = await make(QuoteDiscounts).execute(system, request(` ${first.toLowerCase()} `));
       expect(typed.ok && typed.value.code).toBe('APPLIED');
 
-      // The owner marks the code used (the redemption of package T2 does this).
+      // Its one use is taken (the redemption does this).
       const hash = new CryptoBatchCodeCrypto(TEST_CODE_PEPPER).hash(first);
       await owner.query(
-        `UPDATE promotions.promotion_batch_codes SET used_at = $2, redeemed_order_id = $4 WHERE market_id = $3 AND code_hash = $1`,
-        [hash, clock.now().add({ minutes: 1 }).toString(), mk, ids.next<'Order'>()],
+        `UPDATE promotions.promotion_batch_codes SET uses = uses + 1 WHERE market_id = $2 AND code_hash = $1`,
+        [hash, mk],
       );
       const used = await make(QuoteDiscounts).execute(system, request(first));
       expect(used.ok && used.value.code).toBe('NOT_APPLIED');
