@@ -10529,7 +10529,9 @@
         "refunds": "Refunds",
         "refunded-commission": "Commission returned",
         "disputes": "Disputes",
-        "seller-cashback": "Cashback to exclusive customers"
+        "seller-cashback": "Cashback to exclusive customers",
+        "commission-tax": "Tax on commission",
+        "refunded-commission-tax": "Tax on commission returned"
       },
       "kind": {
         "sale": "Sale",
@@ -10540,7 +10542,10 @@
         "refund-commission": "Commission returned",
         "dispute-debit": "Dispute debit",
         "dispute-reinstate": "Dispute reinstated",
-        "cashback-seller": "Cashback to exclusive customers"
+        "cashback-seller": "Cashback to exclusive customers",
+        "refund-cashback-seller": "Cashback returned",
+        "commission-tax": "Tax on commission",
+        "refund-commission-tax": "Tax on commission returned"
       },
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
@@ -10565,8 +10570,8 @@
           "occurred": "Occurred on",
           "seller-order": "Seller order",
           "order-line": "Order line",
-          "rate": "Commission rate",
-          "base": "Amount before GST",
+          "rate": "Rate",
+          "base": "Rate applies to",
           "reward": "Taken off by a reward",
           "source": "Refund or dispute",
           "entry": "Row ID",

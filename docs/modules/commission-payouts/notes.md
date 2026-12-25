@@ -28,7 +28,8 @@ by the stored row: with a `shipping` row (an order paid before 24 Dec 2026) the 
 none, a carrier order reverses only its goods, and any other order is refused as inconsistent.
 
 Balance = sales + shipping − commission − refunded sales − refunded shipping + refunded
-commission − dispute debits + dispute reinstated. It may be negative. The seller and admin ledger
+commission − dispute debits + dispute reinstated − seller cashback − commission tax + refunded
+commission tax (the last two: "Tax on the commission" below). It may be negative. The seller and admin ledger
 endpoints return these totals beside the rows.
 
 The unique key is `(market_id, seller_order_id, kind, order_line_id, source_id)` NULLS NOT
@@ -291,3 +292,29 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   database refuses one, which is tried again in a new unit and starts after the other.
 - The seller ledger answers and exports `rewardAmount` ("Reward"); the admin ledger list has it as an
   optional column.
+
+## Tax on the commission: the readers (tax section PR 3.3, ADR-0073 decisions 7 and 11, 2026-12-25)
+
+The ledger can hold the tax on Mondapac's commission: `commission-tax` (a debit) and `refund-commission-tax`
+(a credit), at most one per commission row, with the tax rate and the commission it applies to. $100.00 of
+sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
+
+- **Nothing writes them.** The writer is PR 3.4 and waits for the tax adviser. `READ_ONLY_KINDS` in
+  `domain/ledger.ts` names both, and `PrismaLedgerRepository.append`, the only place that inserts ledger
+  rows, refuses them. `test/contracts/commission-tax-not-written.contract.spec.ts` proves both and lists the
+  files that may name the kinds. There is no setting that lifts it.
+- **Balance** = the old formula − `commissionTax` + `refundedCommissionTax` (new fields of the ledger's
+  `totals`, `'0'` today). Net per seller order, payouts, the dispute cap (`sellerShareOf`), the lists, the
+  filters, the export and both panels follow. The panels show the two tiles only once there is such a row,
+  and read an answer without the fields as 0.
+- **Reporting** gets both kinds through `LEDGER_REPORT_KINDS`: they lower a seller's net earnings and never
+  touch Mondapac's net revenue or the readiness check.
+- **A refund does not reverse the tax yet**: `recordRefund` writes what it wrote. PR 3.4 writes the row and
+  its reversal together.
+- **Left for PR 3.4:** `ORIGINAL_OF` in `recordRefund` (the cap of a reversal) needs the new pair; amount =
+  base × rate and "a tax row stands beside its commission" are the domain's to keep, the database checks
+  neither; the seller dashboard's help on net earnings should name the tax; the growth figures of
+  reporting's ledger tables double their commission part.
+- **Release:** migrations, then every API and worker node, then both panels. All of them run this version
+  before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
+  kind and pay the seller too much), and the down of the migration refuses.

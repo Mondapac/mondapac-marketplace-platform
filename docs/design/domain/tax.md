@@ -25,7 +25,7 @@ A design, not an implementation. Signatures appear only where the signature is t
 | 2 Line tax extraction with category and seller registration; facade for `ordering` (incl. the flat shipping fee) | 4.4, 4.5, 6.2 `calculateOrderTax` | Hassan; free to code (ruling 6); shipping GST a frozen working assumption |
 | 3 Document kind, required content, thresholds, issue date in the seller's zone, partial invoices (ORD-05) | 4.6, 6.2 `decideInvoiceDocument` | Hassan; **blocked until the agent's written confirmation** |
 | 4 GST reversal for refunds and adjustments (ADR-0007 decision 11) | 4.8, 6.2 `reverseRefundTax` | Hassan; **blocked until the agent's written confirmation** |
-| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation**, except the ledger readers (ADR-0073 decision 11) |
+| 5 GST on commission, both entity states (Q1, Q7), and its reversal from the frozen entry (TD M4) | 4.9, 6.2 `commissionTax`, `reverseCommissionTax` | Hassan; **blocked until the agent's written confirmation**, except the ledger readers (ADR-0073 decision 11), built in tax section PR 3.3 |
 | 6 Registration-threshold warning (P1 after launch) | 4.10, 6.3, 6.4, 11 | Hassan; T3 (turnover port) decided first |
 
 ### 1.2 What is built, and what ADR-0073 adds (2026-12-25)

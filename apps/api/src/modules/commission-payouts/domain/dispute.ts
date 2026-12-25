@@ -199,12 +199,12 @@ export function decisionRule(
 }
 
 /** The kinds that make up a seller's share of a seller order (the cap's basis). */
-const SHARE_PLUS = new Set(['sale', 'shipping', 'refund-commission']);
-const SHARE_MINUS = new Set(['commission', 'refund-sale', 'refund-shipping']);
+const SHARE_PLUS = new Set(['sale', 'shipping', 'refund-commission', 'refund-commission-tax']);
+const SHARE_MINUS = new Set(['commission', 'commission-tax', 'refund-sale', 'refund-shipping']);
 
 /**
- * A seller order's unreversed share: sale, shipping and the commission given back, less commission
- * and the refunded parts. May be negative after refunds.
+ * A seller order's unreversed share: sale, shipping and the commission (and its tax) given back,
+ * less the commission, the tax on it and the refunded parts. May be negative after refunds.
  */
 export function sellerShareOf(entries: readonly LedgerEntry[]): bigint {
   let share = 0n;
