@@ -7028,6 +7028,28 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(document.value).not.toHaveProperty('shipTo');
     });
 
+    it('says what store credit and the card paid, and never on the seller document', async () => {
+      const order = await placed();
+      await confirm(order.id);
+      const total = orders.rows.get(order.id)!.total.amount;
+      const paymentOf = async () => {
+        const [document, admin] = [await own(customer, order.id), await any(order.id)];
+        if (!document.ok || !admin.ok) throw new Error('no document');
+        expect(admin.value.payment).toEqual(document.value.payment);
+        // Credit is a way to pay: the total and the tax are those of the order.
+        expect(document.value.total.amount).toBe(total);
+        return document.value.payment;
+      };
+      const m = (amount: bigint) => money(amount, currency);
+      expect(await paymentOf()).toEqual({ storeCredit: m(0n), card: m(total) });
+      for (const credit of [1n, total]) {
+        orders.rows.set(order.id, { ...orders.rows.get(order.id)!, credit });
+        expect(await paymentOf()).toEqual({ storeCredit: m(credit), card: m(total - credit) });
+      }
+      const seller = await ofSeller(sellerA, sellerOrderOf(order.id, SELLER_A));
+      expect(seller).toMatchObject({ ok: true, value: { payment: null } });
+    });
+
     it("answers another customer's order, an unknown one and a bad id as the order page does", async () => {
       const order = await placed();
       await confirm(order.id);
