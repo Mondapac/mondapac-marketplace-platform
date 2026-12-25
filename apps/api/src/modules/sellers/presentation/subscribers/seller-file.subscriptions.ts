@@ -38,6 +38,7 @@ export function sellerFileSubscriptions(
           delivery,
           sellerId: event.payload.sellerId,
           origin: event.payload.origin,
+          registeredAt: event.occurredAt,
         });
         if (!result.ok) throw new Error(`${CREATE_FILE_SUBSCRIBER} refused: ${result.error.code}`);
       },

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { SetupStepKey } from '../setup/steps.ts';
 import { StepHeader } from '../setup/step-header.tsx';
+import { PreparingPage } from './preparing-page.tsx';
 import { SellerShell } from './seller-shell.tsx';
 import { loadSetupPage, type SetupPage } from './setup-page.ts';
 
@@ -19,6 +20,7 @@ export async function SetupStepPage({
 }) {
   const page = await loadSetupPage();
   const t = await getTranslations();
+  if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
   if (page.kind !== 'ok') {
     return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
   }

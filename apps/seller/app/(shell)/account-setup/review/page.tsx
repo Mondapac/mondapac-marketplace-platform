@@ -1,5 +1,6 @@
 import { LoadError } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { PreparingPage } from '../../../../src/server/preparing-page.tsx';
 import { SellerShell } from '../../../../src/server/seller-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { loadSetupPage } from '../../../../src/server/setup-page.ts';
@@ -23,6 +24,7 @@ export default async function ReviewPage() {
     serverGet<ActivityChoices>('catalog/own/business-activities'),
     serverGet<MyActivities>('sellers/my-file/activities'),
   ]);
+  if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
   if (page.kind !== 'ok') {
     return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
   }

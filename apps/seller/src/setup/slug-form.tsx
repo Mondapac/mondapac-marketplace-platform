@@ -3,7 +3,7 @@
 import { Button, Card, FieldStatus, FormActionBar, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { SLUG_MAX, SLUG_MIN, slugFormatOk, suggestSlug } from './slug.ts';
@@ -95,7 +95,11 @@ export function SlugForm({
     scheduleCheck(next);
   }
 
-  function onBlur() {
+  function onBlur(event: FocusEvent<HTMLInputElement>) {
+    // On the way to "Save and continue" the save itself checks the address.
+    if (event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === 'submit') {
+      return;
+    }
     if (timer.current) clearTimeout(timer.current);
     void runCheck(value);
   }
@@ -166,7 +170,11 @@ export function SlugForm({
           label={t('sellers.slug.label')}
           {...(storefrontAddress === null ? {} : { prefix: storefrontAddress })}
           help={help}
-          status={status}
+          // The line keeps its place while it is empty (two rows on a phone, where the longest text
+          // wraps): a status that appeared on blur moved the button away under a real click.
+          status={
+            error === undefined ? <div className="min-h-10 sm:min-h-5">{status}</div> : undefined
+          }
           error={error}
           value={value}
           onChange={(event) => onChange(event.target.value.toLowerCase())}

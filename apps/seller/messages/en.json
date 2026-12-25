@@ -1058,7 +1058,7 @@
       },
       "choose-region": "Choose…",
       "line1": "Street address",
-      "line2": "Apartment, suite or unit (optional)",
+      "line2": "Apartment, suite or unit",
       "suburb": "Suburb",
       "state": "State or territory",
       "postcode": "Postcode",
@@ -1164,6 +1164,16 @@
     "page": {
       "unavailable": "We couldn't load this page. Try again in a moment.",
       "title-suffix": "Seller account – Mondapac"
+    },
+    "preparing": {
+      "title": "We're getting your account ready",
+      "body": "This takes a few seconds. The page opens by itself.",
+      "slow-title": "This is taking longer than usual",
+      "slow-body": "Your account is safe, and you don't need to sign up again. You can wait here or come back later. If it still isn't ready in an hour, contact us.",
+      "still-checking": "Still working on it. The page opens by itself when your account is ready.",
+      "check-now": "Try again",
+      "contact": "Contact us",
+      "contact-subject": "My seller account isn't ready yet"
     },
     "withdraw": {
       "open": "Withdraw submission",

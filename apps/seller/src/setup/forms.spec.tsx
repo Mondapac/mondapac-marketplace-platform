@@ -149,6 +149,42 @@ describe('SlugForm', () => {
 });
 
 describe('SlugForm checks', () => {
+  // A status that appeared when the field lost the focus pushed the button away between the press
+  // and the release of a real mouse click, so the first click was lost.
+  it('keeps the place of the status line while there is none', () => {
+    render(wrap(<SlugForm file={emptyFile} csrfToken="t" storefrontAddress={null} />));
+    const input = screen.getByLabelText('Shop web address');
+    const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
+    const line = ids.map((id) => document.getElementById(id)).find((el) => el?.textContent === '');
+    expect(line?.firstElementChild?.className).toContain('min-h-');
+  });
+
+  it('starts no check on the way to the save, and checks when leaving for anything else', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { code: 'slug.available' } });
+    render(wrap(<SlugForm file={emptyFile} csrfToken="t" storefrontAddress={null} />));
+    const input = screen.getByLabelText('Shop web address');
+    fireEvent.change(input, { target: { value: 'my-shop' } });
+    fireEvent.blur(input, {
+      relatedTarget: screen.getByRole('button', { name: 'Save and continue' }),
+    });
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(call.mock.calls.map(([method, path]) => `${method} ${path}`)).toEqual([
+      'PUT sellers/my-file/slug',
+    ]);
+    await screen.findByRole('link', { name: 'Continue' });
+
+    fireEvent.change(input, { target: { value: 'my-other-shop' } });
+    fireEvent.blur(input);
+    expect(call).toHaveBeenLastCalledWith(
+      'POST',
+      'sellers/my-file/slug-check',
+      { slug: 'my-other-shop' },
+      't',
+    );
+    expect(await screen.findByText(/Available now/)).toBeTruthy();
+  });
+
   it('says so when the check is throttled', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     call.mockResolvedValue({ ok: false, failure: { status: 429, code: 'request.throttled' } });
@@ -176,6 +212,17 @@ describe('AddressForm', () => {
     },
     timezones: { QLD: ['Australia/Brisbane'], NSW: ['Australia/Sydney'] },
   } as unknown as FormDescriptors;
+
+  it('says "optional" once on the second address line', () => {
+    const [line1] = addressDescriptors.address.fields;
+    const line2 = { ...line1!, key: 'line2', labelKey: 'sellers.address.line2', required: false };
+    const withLine2 = {
+      ...addressDescriptors,
+      address: { ...addressDescriptors.address, fields: [line1!, line2] },
+    };
+    render(wrap(<AddressForm file={emptyFile} descriptors={withLine2} csrfToken="t" />));
+    expect(screen.getByLabelText('Apartment, suite or unit (optional)')).toBeTruthy();
+  });
 
   it('says so when a save gives no time zone', async () => {
     call.mockResolvedValue({

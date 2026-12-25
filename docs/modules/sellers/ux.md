@@ -115,6 +115,14 @@ time.
 | 6 | S6: summary of everything saved, what is missing, and "Submit for review". Submit is enabled only when nothing is missing and no step is blocked | `file.incomplete` with the missing field list (each links to its step; the `slug` item links to S5); `slug.taken` (the slug was lost at submission, T1); `address.outside-service-area`; `timezone.unresolved`; a definite register negative; `request.throttled` or the daily limit (5 submissions a day per seller file, DD 6.5: "You've reached today's limit for submissions. Try again later."); `seller-access.wrong-state`; `file.decision-in-progress`. The blocked rows on S6 (outside area, time zone, register negative) carry a "Contact us" link (Jafar 6; waits for the owner's support contact, Open 2) |
 | 7 | Done: S1 shows "Awaiting review" and "Submitted on {date}" in the seller's work time zone. That line is the only confirmation (no email to the seller, Jafar 8). The reviewers are told (identity E3). When approval is not required, S1 may turn to Home within moments: S1 re-reads on load and on focus (ID-UX F5), it never polls | Status unreadable: inline error with "Try again" |
 
+**Right after the email is confirmed** (sign-up journey 0.7, 2026-12-25): the worker creates the seller's file
+from `identity.seller-registered.v1` about a second after sign-in lands on S1, so `my-file` first answers 404
+`file.not-found`. S1 to S6 then show "We're getting your account ready" and ask again (after 1 second, then every 2)
+until the file is there; the page that was asked for opens by itself. After 30 seconds the page says that it takes
+longer than usual, offers "Try again" and "Contact us", and asks every 10 seconds. This wait is the only polling of the
+setup pages. Any other failed read stays an error with "Try again". The worker
+logs `sellers.seller-file.late` when it creates a self-registered seller's file more than 30 seconds late.
+
 Rules for every step page: one save per page, explicit (no autosave); the form keeps what was typed if a
 save fails; leaving with unsaved changes asks first; a page never shows another seller's data; the
 **certificate step** from `certification` sits on S1 in its own slot and is **not required to submit**
