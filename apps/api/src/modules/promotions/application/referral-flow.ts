@@ -516,7 +516,8 @@ async function applyCode(
   const expected = await deps.unitOfWork.run(context.market, check, { readOnly: true });
   if (!expected.ok) return refusalOf(expected.error);
   const { referrer, isFull } = expected.value;
-  if (isFull) return err({ code: 'promotions.referral-not-eligible' });
+  // One whose source is this friend already (an earlier try stopped half way) can join nobody else.
+  if (isFull && held === null) return err({ code: 'promotions.referral-not-eligible' });
   const claimed = await deps.accountSources.claimOwn(context, {
     kind: 'FRIEND',
     accountId: referrer,
