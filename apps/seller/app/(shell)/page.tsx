@@ -1,8 +1,10 @@
 import { LoadError, marketToday } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SellerDashboard } from '../../src/dashboard/dashboard.tsx';
 import { startSellerDashboard } from '../../src/dashboard/load.ts';
+import { GET_READY_COOKIE } from '../../src/dashboard/get-ready/types.ts';
 import { startSellerKpis } from '../../src/dashboard/kpis/load.ts';
 import { rangeZoneOf, selectionOf } from '../../src/dashboard/kpis/range.ts';
 import { DEFAULT_PERIOD } from '../../src/dashboard/kpis/types.ts';
@@ -53,6 +55,7 @@ export default async function HomePage({
           selection={selection}
           today={today}
           zone={zone}
+          getReadyCookie={(await cookies()).get(GET_READY_COOKIE)?.value}
         />
       </div>
     </SellerShell>
