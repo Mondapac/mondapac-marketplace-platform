@@ -1061,6 +1061,7 @@
   { "name": "notifications.record-review-request", "rule": "system" },
   { "name": "notifications.record-seller-notice", "rule": "system" },
   { "name": "notifications.record-seller-order-notices", "rule": "system" },
+  { "name": "notifications.send-automatic-mails", "rule": "system" },
   { "name": "notifications.send-campaign-mail", "rule": "system" },
   { "name": "notifications.send-campaign-push", "rule": "system" },
   { "name": "notifications.send-cart-reminders", "rule": "system" },

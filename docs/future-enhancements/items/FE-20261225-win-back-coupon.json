@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-win-back-coupon",
+  "area": "admin",
+  "title": "A coupon in the win-back email",
+  "desc": "The email to a customer who has been away names no discount. Giving a coupon with it needs a budget, a cost row of its own and a limit per customer.",
+  "src": "docs/modules/notifications/automatic-emails.md (marketing plan PR 5.4)",
+  "date": "2026-12-25",
+  "trig": "after the first results of the win-back email",
+  "prio": "پایین",
+  "status": "موکول"
+}
