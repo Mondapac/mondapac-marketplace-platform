@@ -165,6 +165,7 @@ import {
   CUSTOMER_NOTE_REPOSITORY,
 } from './application/ports/customer-notes.repository';
 import { CUSTOMER_TIMELINE_REPOSITORY } from './application/ports/customer-timeline.repository';
+import { AdminCustomerGroupPreview } from './application/use-cases/admin-customer-group-preview.use-case';
 import { AdminCustomerGroupCreate } from './application/use-cases/admin-customer-group-create.use-case';
 import { AdminCustomerGroupMembersAdd } from './application/use-cases/admin-customer-group-members-add.use-case';
 import { AdminCustomerGroupMembersRemove } from './application/use-cases/admin-customer-group-members-remove.use-case';
@@ -336,6 +337,8 @@ function readModelUseCaseProvider<U>(type: ReadModelUseCaseClass<U>): FactoryPro
       new type(gate, {
         identity: peers.identity,
         ordering: peers.ordering,
+        catalog: peers.catalog,
+        shipping: peers.shipping,
         unitOfWork,
         readModels,
         clock,
@@ -807,6 +810,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerGroupsList,
       AdminCustomerGroupView,
       AdminCustomerGroupCreate,
+      AdminCustomerGroupPreview,
       AdminCustomerGroupUpdate,
       AdminCustomerGroupMembersAdd,
       AdminCustomerGroupMembersRemove,
@@ -882,21 +886,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     {
       provide: ReadCustomerGroupMembership,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY],
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY, CLOCK],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: CustomerManagementDependencies['unitOfWork'],
         groups: CustomerManagementDependencies['groups'],
-      ) => new ReadCustomerGroupMembership(gate, { unitOfWork, groups }),
+        clock: CustomerManagementDependencies['clock'],
+      ) => new ReadCustomerGroupMembership(gate, { unitOfWork, groups, clock }),
     },
     {
       provide: ReadOwnCustomerGroupMembership,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY],
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_GROUP_REPOSITORY, CLOCK],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: CustomerManagementDependencies['unitOfWork'],
         groups: CustomerManagementDependencies['groups'],
-      ) => new ReadOwnCustomerGroupMembership(gate, { unitOfWork, groups }),
+        clock: CustomerManagementDependencies['clock'],
+      ) => new ReadOwnCustomerGroupMembership(gate, { unitOfWork, groups, clock }),
     },
     ...[AdminCustomersList, AdminCustomersIds].map((type) =>
       listUseCaseProvider(type as ListUseCaseClass<unknown>),

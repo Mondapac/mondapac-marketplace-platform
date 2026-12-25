@@ -299,6 +299,45 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
     expect(archived.body).toMatchObject({ archived: true, liveSegmentUse: 'none' });
   });
 
+  it('makes a group with conditions, counts before saving, and refuses members by hand', async () => {
+    await boot();
+    const manager = sessionOf(1, MANAGER);
+    const viewer = sessionOf(2, VIEWER);
+    const rule = { orders: { max: 0 } };
+    const path = '/customers/admin/groups/preview';
+    const { 'x-csrf-token': _csrf, ...noCsrf } = manager;
+    void _csrf;
+    expect((await http().post(path).set(noCsrf).send({ rule })).status).toBe(403);
+    expect((await http().post(path).set(viewer).send({ rule })).status).toBe(403);
+    const counted = await http().post(path).set(manager).send({ rule });
+    expect(counted.status).toBe(200);
+    expect(counted.headers['cache-control']).toBe('no-store');
+    expect(counted.body).toEqual({ count: expect.any(Number) as number });
+    // A condition outside the closed list, such as a guess about religion, is refused.
+    const guessed = await http()
+      .post(path)
+      .set(manager)
+      .send({ rule: { ...rule, culture: 'any' } });
+    expect(guessed.status).toBe(400);
+    expect(guessed.body).toMatchObject({
+      code: 'validation.failed',
+      details: { fields: [{ path: 'rule.culture', code: 'unknown' }] },
+    });
+    const made = await http()
+      .post('/customers/admin/groups')
+      .set(manager)
+      .send({ name: 'Newcomers', kind: 'rule', rule });
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ kind: 'rule', rule: { orders: { min: null, max: 0 } } });
+    const groupId = (made.body as { groupId: string }).groupId;
+    const added = await http()
+      .post(`/customers/admin/groups/${groupId}/members/add`)
+      .set(manager)
+      .send({ ids: [BUYER] });
+    expect(added.status).toBe(409);
+    expect(added.body).toMatchObject({ code: 'customers.group-has-rule' });
+  });
+
   it('answers a tombstone for an erased customer and 404 for an unknown one (phase 2b)', async () => {
     await boot();
     const viewer = sessionOf(2, VIEWER);

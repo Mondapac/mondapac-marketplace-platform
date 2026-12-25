@@ -2,6 +2,7 @@
 
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../format/money.ts';
+import { dateLocale } from '../i18n/locale.ts';
 import type { SlideOfferLine } from '../storefront/types.ts';
 
 /**
@@ -20,10 +21,10 @@ export function SlideOffer({ line }: { readonly line: SlideOfferLine }) {
       ? null
       : t('offer-ends', {
           // The end is the first moment it no longer runs: the last day is the one just before it.
-          date: format.dateTime(new Date(Date.parse(line.endsAt) - 1), {
+          date: new Intl.DateTimeFormat(dateLocale(locale), {
             dateStyle: 'medium',
             timeZone: line.timeZone,
-          }),
+          }).format(new Date(Date.parse(line.endsAt) - 1)),
         });
   if (line.kind === 'price') {
     return (

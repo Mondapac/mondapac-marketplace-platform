@@ -57,7 +57,14 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
     await sql.end();
   });
 
-  const deps = () => ({ unitOfWork: db.unitOfWork, consents, ids, clock, outbox });
+  const deps = () => ({
+    unitOfWork: db.unitOfWork,
+    consents,
+    policy: { emailKindsEnabled: () => true },
+    ids,
+    clock,
+    outbox,
+  });
   const eventsOf = async (accountId: string) =>
     (
       await sql.query<{
@@ -111,13 +118,16 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
       value: { marketing: true },
     });
     await set.execute(customer(market, alice), { marketing: true });
-    expect(await consentOf.execute(system, { accountId: alice })).toEqual({
+    expect(await consentOf.execute(system, { accountId: alice, kind: 'offers' })).toEqual({
       ok: true,
       value: { granted: true },
     });
-    expect(await consentOf.execute(testCallContext(other, 'system'), { accountId: alice })).toEqual(
-      { ok: true, value: { granted: false } },
-    );
+    expect(
+      await consentOf.execute(testCallContext(other, 'system'), {
+        accountId: alice,
+        kind: 'offers',
+      }),
+    ).toEqual({ ok: true, value: { granted: false } });
     expect(
       await value(market, () => consents.find(market, ids.next<'Account'>(), 'email')),
     ).toBeNull();
@@ -169,6 +179,77 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
     expect(await historyOf(accountId)).toHaveLength(1);
     // The serialization losers rolled back their event with their change.
     expect(await eventsOf(accountId)).toHaveLength(1);
+  });
+
+  it('keeps the kinds with the words agreed to, and drops both on a withdrawal', async () => {
+    const accountId = ids.next<'Account'>();
+    const set = new SetEmailPreferences(gate, deps());
+    const caller = customer(market, accountId);
+    const read = () => value(market, () => consents.find(market, accountId, 'email'));
+    await set.execute(caller, { kinds: { offers: true, news: true }, wording: 'kinds-1' });
+    expect(await read()).toMatchObject({ kinds: ['offers', 'news'], wording: 'kinds-1' });
+    clock.advance(Temporal.Duration.from({ seconds: 1 }));
+    await set.execute(caller, { marketing: false });
+    expect(await read()).toMatchObject({ granted: false, kinds: null, wording: null });
+    expect(
+      await value(market, () =>
+        consents.changesOf(market, accountId, null, 'asc', { offset: 0, limit: 5 }),
+      ),
+    ).toMatchObject([
+      { granted: true, kinds: ['offers', 'news'], wording: 'kinds-1' },
+      { granted: false, kinds: null, wording: null },
+    ]);
+  });
+
+  it('keeps both kinds when two pages of one customer save at the same time', async () => {
+    const accountId = ids.next<'Account'>();
+    const set = new SetEmailPreferences(gate, deps());
+    const caller = customer(market, accountId);
+    const results = await Promise.all(
+      ['offers', 'news'].map((kind) =>
+        set.execute(caller, { kinds: { [kind]: true }, wording: 'kinds-1' }),
+      ),
+    );
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(await value(market, () => consents.find(market, accountId, 'email'))).toMatchObject({
+      kinds: ['offers', 'news'],
+    });
+  });
+
+  it('takes the write of an API node older than the kinds, and reads it by its screen', async () => {
+    const accountId = ids.next<'Account'>();
+    await sql.query(
+      `INSERT INTO legal.marketing_consents (id, market_id, tenant_id, account_id, channel, granted, source, changed_at, created_at)
+       VALUES ($1, $2, $3, $4, 'email', true, 'sign-up', now(), now())`,
+      [ids.next(), market.marketId, market.tenantId, accountId],
+    );
+    const consentOf = new MarketingEmailConsentOf(gate, deps());
+    const system = testCallContext(market, 'system');
+    const may = (kind: 'offers' | 'cart-reminders') =>
+      consentOf.execute(system, { accountId, kind });
+    expect(await may('offers')).toMatchObject({ value: { granted: true } });
+    expect(await may('cart-reminders')).toMatchObject({ value: { granted: false } });
+  });
+
+  it('refuses unknown kinds or words, and kinds without words, at the database', async () => {
+    const insertRow = (kinds: (string | null)[] | null, wording: string | null) =>
+      sql
+        .query(
+          `INSERT INTO legal.marketing_consent_changes (id, market_id, tenant_id, account_id, channel, granted, source, occurred_at, kinds, wording)
+           VALUES ($1, $2, $3, $4, 'email', true, 'account', now(), $5, $6)`,
+          [ids.next(), market.marketId, market.tenantId, ids.next(), kinds, wording],
+        )
+        .then(
+          () => 'allowed',
+          (error: { code?: string }) => error.code,
+        );
+    expect(await insertRow(['sms'], 'kinds-1')).toBe(CHECK);
+    expect(await insertRow(['offers', null], 'kinds-1')).toBe(CHECK);
+    expect(await insertRow(['offers'], 'other')).toBe(CHECK);
+    expect(await insertRow(['offers'], null)).toBe(CHECK);
+    expect(await insertRow([], 'kinds-1')).toBe(CHECK);
+    expect(await insertRow([], null)).toBe('allowed');
+    expect(await insertRow(['offers'], 'kinds-1')).toBe('allowed');
   });
 
   it('refuses an unknown channel or source at the database', async () => {

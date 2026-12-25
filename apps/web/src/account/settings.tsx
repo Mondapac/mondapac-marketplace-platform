@@ -18,7 +18,13 @@ import {
   type Profile,
 } from './account-state.tsx';
 import { DeletionEntry, useDeletion } from './account-deletion.tsx';
-import { readMarketingConsent, saveLanguage, saveMarketingConsent } from './customer-api.ts';
+import {
+  EMAIL_KINDS,
+  readEmailChoices,
+  saveEmailChoice,
+  saveLanguage,
+  type EmailChoices,
+} from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
@@ -516,61 +522,107 @@ function ChangePasswordCard() {
 
 type ConsentState = 'loading' | 'ready' | 'saving' | 'saved' | 'load-failed' | 'save-failed';
 
+const NO_EMAIL: EmailChoices = { marketing: false, kinds: null };
+
 /**
- * Emails: order updates (always sent) and marketing email, the one choice the API holds. Live, the
- * switch shows the kept consent and saves on change; a save that failed puts it back and says so.
- * Until the consent is read there is no switch, so it never shows a state the account may not have.
+ * Emails: order updates (always sent) and marketing email: one switch, or a switch per kind where
+ * the Market offers it (the API's answer says so). Live, a switch shows the kept consent and saves
+ * on change; a save that failed puts it back and says so. Until the consent is read there is no
+ * switch, so it never shows a state the account may not have.
  */
 function EmailsCard() {
   const t = useTranslations('account.settings');
   const { setCustomer } = useStore();
   const { live } = useAccount().source;
-  const [on, setOn] = useState(false);
+  const [choices, setChoices] = useState<EmailChoices>(NO_EMAIL);
   const [state, setState] = useState<ConsentState>(live ? 'loading' : 'ready');
   useEffect(() => {
     if (!live) return;
     let current = true;
-    void readMarketingConsent().then((read) => {
+    void readEmailChoices().then((read) => {
       if (!current) return;
       if (read.kind === 'signed-out') return setCustomer(null);
       if (read.kind !== 'ok') return setState('load-failed');
-      setOn(read.value);
+      setChoices(read.value);
       setState('ready');
     });
     return () => {
       current = false;
     };
   }, [live, setCustomer]);
-  const change = (next: boolean) => {
+  /** Shows `next` at once and saves `change`; the answer, or the choices before, then stand. */
+  const save = (next: EmailChoices, change: Parameters<typeof saveEmailChoice>[0]) => {
     // One save at a time: the switch keeps focus, a second press waits for the answer.
     if (state === 'saving') return;
-    setOn(next);
+    const before = choices;
+    setChoices(next);
     if (!live) return;
     setState('saving');
-    void saveMarketingConsent(next).then((result) => {
+    void saveEmailChoice(change).then((result) => {
       if (result.kind === 'ok') {
-        setOn(result.value);
+        setChoices(result.value);
         return setState('saved');
       }
-      setOn(!next);
+      setChoices(before);
       setState('save-failed');
       if (result.kind === 'signed-out') setCustomer(null);
     });
   };
+  const { kinds } = choices;
   return (
     <section className="ac-card" aria-labelledby="settings-emails">
       <h2 id="settings-emails">{t('emails')}</h2>
       <div>
         <Toggle title={t('email-order')} body={t('email-order-body')} on locked />
-        {state === 'loading' || state === 'load-failed' ? null : (
+        {state === 'loading' || state === 'load-failed' ? null : kinds === null ? (
           <Toggle
             title={t('email-offers')}
             body={t('email-marketing-body')}
-            on={on}
-            onChange={change}
+            on={choices.marketing}
+            onChange={(marketing) => save({ marketing, kinds }, { marketing })}
           />
+        ) : (
+          EMAIL_KINDS.map((kind) => (
+            <Toggle
+              key={kind}
+              title={t(`email-kinds.${kind}`)}
+              body={t(`email-kinds.${kind}-body`)}
+              on={kinds[kind]}
+              onChange={(on) => {
+                const next = { ...kinds, [kind]: on };
+                save({ marketing: Object.values(next).includes(true), kinds: next }, { kind, on });
+              }}
+            />
+          ))
         )}
       </div>
+      {kinds === null ? null : (
+        <div className="ac-acts">
+          <button
+            type="button"
+            className="btn ghost"
+            // Not `disabled`: the button keeps the focus after it turned everything off.
+            aria-disabled={!choices.marketing}
+            onClick={() => {
+              if (!choices.marketing) return;
+              save(
+                {
+                  marketing: false,
+                  kinds: {
+                    offers: false,
+                    news: false,
+                    'cart-reminders': false,
+                    'review-requests': false,
+                  },
+                },
+                { marketing: false },
+              );
+            }}
+          >
+            {t('email-kinds.none')}
+          </button>
+        </div>
+      )}
       <div className="ac-live" role="status">
         {state === 'saved' ? (
           <p className="ac-note">

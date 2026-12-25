@@ -4,6 +4,7 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { AccountRepository } from '../ports/account.repository';
+import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import {
@@ -29,6 +30,8 @@ export type LinkSignInProviderFailure =
   | { readonly code: 'access.unavailable' };
 
 export interface LinkSignInProviderDependencies {
+  /** Marketing 3.1e: a change of the sign-in details locks the buyer's store credit for a while. */
+  readonly creditConfirmations: CreditConfirmationRepository;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly externalIdentities: ExternalIdentityRepository;
@@ -106,13 +109,16 @@ export class LinkSignInProvider extends UseCase<
               ? ok({ code: 'linked' })
               : err({ code: 'identity.taken' });
           }
+          const now = this.deps.clock.now();
           const added = await externalIdentities.add(market, {
             accountId: account.state.id,
             provider: input.provider,
             subject: person.subject,
-            createdAt: this.deps.clock.now(),
+            createdAt: now,
           });
-          return added.ok ? ok({ code: 'linked' }) : err({ code: 'identity.taken' });
+          if (!added.ok) return err({ code: 'identity.taken' });
+          await this.deps.creditConfirmations.recordSignInChange(market, account.state.id, now);
+          return ok({ code: 'linked' });
         },
       );
       return run;

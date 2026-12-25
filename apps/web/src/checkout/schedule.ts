@@ -4,7 +4,7 @@
 // `HH:MM`; the zone is the seller's IANA zone, so a daylight-saving change moves the instant and
 // not the local time. Pure functions over an injected `now`.
 
-import { intlLocale } from '../i18n/locale.ts';
+import { dateLocale } from '../i18n/locale.ts';
 
 /** Windows are offered between these local hours (the seller's day for deliveries). */
 export const FIRST_WINDOW_HOUR = 8;
@@ -150,7 +150,7 @@ const spaces = (text: string): string => text.replace(/[\u00a0\u202f]/g, ' ');
 export function clockLabel(time: string, locale: string): string {
   const [hh, mm] = time.split(':').map(Number) as [number, number];
   return spaces(
-    new Intl.DateTimeFormat(intlLocale(locale), {
+    new Intl.DateTimeFormat(dateLocale(locale), {
       timeZone: 'UTC',
       hour: 'numeric',
       minute: '2-digit',
@@ -161,7 +161,7 @@ export function clockLabel(time: string, locale: string): string {
 /** "Tue, 27 Oct" for a local day. */
 export function dayLabel(day: string, locale: string): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(intlLocale(locale), {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     timeZone: 'UTC',
     weekday: 'short',
     day: 'numeric',
@@ -184,7 +184,7 @@ export function zoneLabel(zone: string, locale: string): string {
   const city = parts.length > 1 && parts[0] !== 'Etc' ? parts[parts.length - 1]! : null;
   if (city !== null) return city.replaceAll('_', ' ');
   try {
-    const name = new Intl.DateTimeFormat(intlLocale(locale), {
+    const name = new Intl.DateTimeFormat(dateLocale(locale), {
       timeZone: zone,
       timeZoneName: 'longGeneric',
     })

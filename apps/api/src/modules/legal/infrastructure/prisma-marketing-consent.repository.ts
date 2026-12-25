@@ -6,11 +6,25 @@ import type {
   MarketingConsentRecord,
   MarketingConsentRepository,
 } from '../application/ports/marketing-consent.repository';
-import type { ConsentSource, MarketingChannel } from '../domain/marketing-consent';
+import type {
+  ConsentSource,
+  ConsentWording,
+  EmailKind,
+  MarketingChannel,
+} from '../domain/marketing-consent';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+/**
+ * The kinds and the words of a row. Both are recorded together or not at all (a CHECK): without
+ * words there are no kinds recorded, which Prisma reads as an empty list.
+ */
+const agreedOf = (row: { readonly kinds: readonly string[]; readonly wording: string | null }) => ({
+  kinds: row.wording === null ? null : (row.kinds as readonly EmailKind[]),
+  wording: row.wording as ConsentWording | null,
+});
 
 const changesWhere = (
   market: MarketContext,
@@ -44,6 +58,7 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
       channel: row.channel as MarketingChannel,
       granted: row.granted,
       source: row.source as ConsentSource,
+      ...agreedOf(row),
       changedAt: toInstant(row.changedAt),
       createdAt: toInstant(row.createdAt),
     };
@@ -64,6 +79,8 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
         channel: true,
         granted: true,
         source: true,
+        kinds: true,
+        wording: true,
         occurredAt: true,
       },
       orderBy: [{ occurredAt: direction }, { id: direction }],
@@ -76,6 +93,7 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
       channel: row.channel as MarketingChannel,
       granted: row.granted,
       source: row.source as ConsentSource,
+      ...agreedOf(row),
       occurredAt: toInstant(row.occurredAt),
     }));
   }
@@ -101,6 +119,8 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
       data: {
         granted: current.granted,
         source: current.source,
+        kinds: [...(current.kinds ?? [])],
+        wording: current.wording,
         changedAt: toDate(current.changedAt),
       },
     });
@@ -114,6 +134,8 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
           channel: current.channel,
           granted: current.granted,
           source: current.source,
+          kinds: [...(current.kinds ?? [])],
+          wording: current.wording,
           changedAt: toDate(current.changedAt),
           createdAt: toDate(current.createdAt),
         },
@@ -128,6 +150,8 @@ export class PrismaMarketingConsentRepository implements MarketingConsentReposit
         channel: change.channel,
         granted: change.granted,
         source: change.source,
+        kinds: [...(change.kinds ?? [])],
+        wording: change.wording,
         occurredAt: toDate(change.occurredAt),
       },
     });

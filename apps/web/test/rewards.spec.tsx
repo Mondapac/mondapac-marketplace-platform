@@ -572,6 +572,24 @@ describe('the code box', () => {
     expect(sent?.[1]?.body).toBe(JSON.stringify({ code: 'spring10' }));
   });
 
+  it('takes the good news of one code away when the next one is refused', async () => {
+    const added = coupon('new', { code: 'SPRING10', use: 'SPRING10' });
+    answers[MINE] = mine([BAKERY]);
+    answers[ADD] = () => {
+      answers[MINE] = mine([added, BAKERY]);
+      return { status: 200, body: { coupon: added, refusal: null } };
+    };
+    await draw();
+    const { part } = await typed('SPRING10');
+    await waitFor(() => expect(within(part).getByRole('status').textContent).not.toBe(''));
+    answers[ADD] = { status: 200, body: { coupon: null, refusal: 'not-usable' } };
+    await typed('WRONG');
+    expect((await within(part).findByRole('alert')).textContent).toBe('This code does not work.');
+    expect(within(part).getByRole('status').textContent).toBe('');
+    // The coupon itself stays, in its place.
+    expect(within(part).getAllByRole('listitem')[0]?.textContent).toContain('SPRING10');
+  });
+
   it.each([
     [
       'a wrong code',

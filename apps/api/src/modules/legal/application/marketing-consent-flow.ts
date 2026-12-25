@@ -2,8 +2,15 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { MarketingConsentChanged } from '../domain/events';
 import {
+  EMAIL_KINDS,
   isCustomerConsentSource,
+  isEmailKind,
+  KIND_WORDINGS,
+  kindsOf,
+  SINGLE_CHOICE,
   type ConsentSource,
+  type ConsentWording,
+  type EmailKind,
   type MarketingChannel,
 } from '../domain/marketing-consent';
 import type { LegalDependencies } from './legal-dependencies';
@@ -12,7 +19,8 @@ import type { MarketingConsentRecord } from './ports/marketing-consent.repositor
 // Marketing email consent (personalization package 1b, customers package 4). Express opt-in: no
 // record means no consent. A signed-in customer reads and changes their own consent; the
 // one-click unsubscribe link (notifications) withdraws it; a marketing send asks whether it is
-// granted. Only a real change is recorded, and every change is appended to the history with its
+// granted for its kind (marketing plan PR 5.1). The consent row holds the kinds: `granted` is true
+// while at least one is agreed to, and the unsubscribe link takes all of them away. Only a real change is recorded, and every change is appended to the history with its
 // source and time, and announced as `legal.marketing-consent-changed.v1` (the account and the
 // channel; customers copies it onto the customer's timeline). No email address, and no consent
 // value or source, reaches a log or an event.
@@ -27,11 +35,16 @@ export type EmailPreferencesFailure =
 export interface EmailPreferencesView {
   /** Whether the customer agreed to receive marketing email. */
   readonly marketing: boolean;
+  /** The choice per kind; null while the Market offers one choice for all. */
+  readonly kinds: Readonly<Record<EmailKind, boolean>> | null;
   /** When it last changed; null when the customer never chose. */
   readonly changedAt: Temporal.Instant | null;
 }
 
-/** The body of a change: `marketing` (required) and `source` (`sign-up` or `account`). */
+/**
+ * The body of a change. One choice for all: `marketing` and `source` (`sign-up` or `account`). Or
+ * a choice per kind, while the Market offers it: `kinds` (only the kinds that change) and `wording`.
+ */
 export type EmailPreferencesInput = Readonly<Record<string, unknown>>;
 
 const EMAIL: MarketingChannel = 'email';
@@ -45,32 +58,63 @@ function customerOf(context: CallContext): Id<'Account'> | null {
   return actor.kind === 'authenticated' && actor.population === 'customer' ? actor.accountId : null;
 }
 
-const viewOf = (record: MarketingConsentRecord | null): EmailPreferencesView => ({
-  marketing: record?.granted === true,
-  changedAt: record?.changedAt ?? null,
-});
+/** A consent as it should stand: the kinds, and the words when the customer agreed to any. */
+interface Choice {
+  readonly kinds: readonly EmailKind[];
+  readonly wording: ConsentWording;
+}
+
+const viewOf = (
+  deps: LegalDependencies,
+  context: CallContext,
+  record: MarketingConsentRecord | null,
+): EmailPreferencesView => {
+  const held = kindsOf(record);
+  return {
+    marketing: record?.granted === true,
+    kinds: deps.policy.emailKindsEnabled(context.market)
+      ? (Object.fromEntries(EMAIL_KINDS.map((kind) => [kind, held.includes(kind)])) as Record<
+          EmailKind,
+          boolean
+        >)
+      : null,
+    changedAt: record?.changedAt ?? null,
+  };
+};
+
+const sameKinds = (a: readonly EmailKind[], b: readonly EmailKind[]): boolean =>
+  a.length === b.length && a.every((kind) => b.includes(kind));
 
 /**
- * Sets the consent, appends the change and writes its event, unless it already holds that value.
- * Runs inside the caller's unit of work (so the event is written with the change, or neither is).
- * Answers the record as it now stands.
+ * Sets the consent to what `choose` makes of the kinds held now, appends the change and writes its
+ * event, unless nothing changes. Runs inside the caller's unit of work (so the event is written
+ * with the change, or neither is). Answers the record as it now stands.
  */
 async function change(
   deps: LegalDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
-  granted: boolean,
   source: ConsentSource,
+  choose: (held: readonly EmailKind[]) => Choice | null,
 ): Promise<{ readonly record: MarketingConsentRecord | null; readonly changed: boolean }> {
   const before = await deps.consents.find(context.market, accountId, EMAIL);
-  if ((before?.granted ?? false) === granted) return { record: before, changed: false };
+  const held = kindsOf(before);
+  const choice = choose(held);
+  const granted = choice !== null && choice.kinds.length > 0;
+  if ((before?.granted ?? false) === granted && sameKinds(held, choice?.kinds ?? [])) {
+    return { record: before, changed: false };
+  }
   const now = deps.clock.now();
+  const agreed = granted
+    ? { kinds: choice.kinds, wording: choice.wording }
+    : { kinds: null, wording: null };
   const record: MarketingConsentRecord = {
     id: before?.id ?? deps.ids.next<'MarketingConsent'>(),
     accountId,
     channel: EMAIL,
     granted,
     source,
+    ...agreed,
     changedAt: now,
     createdAt: before?.createdAt ?? now,
   };
@@ -81,9 +125,10 @@ async function change(
     channel: EMAIL,
     granted,
     source,
+    ...agreed,
     occurredAt: now,
   });
-  // The account and the channel only: the value and the source stay in legal's history.
+  // The account and the channel only: the value, the kinds and the source stay in legal's history.
   await deps.outbox.append(context, [
     MarketingConsentChanged.record({
       aggregateId: changeId,
@@ -95,6 +140,73 @@ async function change(
   return { record, changed: true };
 }
 
+const isMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+type Fields = { path: string; code: string }[];
+
+/** The change a body asks for, or the fields it gets wrong. */
+function parseChange(
+  input: EmailPreferencesInput,
+  kindsEnabled: boolean,
+): {
+  readonly fields: Fields;
+  readonly source: 'sign-up' | 'account';
+  readonly choose: (held: readonly EmailKind[]) => Choice | null;
+} {
+  const fields: Fields = [];
+  const { marketing, kinds, wording } = input ?? {};
+  const source = input?.source ?? 'account';
+  if (!isCustomerConsentSource(source)) fields.push({ path: 'source', code: 'one-of' });
+  const from = source === 'sign-up' ? 'sign-up' : 'account';
+
+  if (kinds === undefined) {
+    if (marketing === undefined) fields.push({ path: 'marketing', code: 'required' });
+    else if (typeof marketing !== 'boolean') fields.push({ path: 'marketing', code: 'type' });
+    if (wording !== undefined) fields.push({ path: 'wording', code: 'unknown-field' });
+    return {
+      fields,
+      source: from,
+      // A customer who already gets some mail keeps the kinds they chose: this says nothing new.
+      choose: (held) => {
+        const single = SINGLE_CHOICE[from];
+        if (marketing !== true) return null;
+        return held.length > 0 ? { kinds: held, wording: single.wording } : single;
+      },
+    };
+  }
+
+  if (!kindsEnabled) fields.push({ path: 'kinds', code: 'unknown-field' });
+  else if (!isMap(kinds)) fields.push({ path: 'kinds', code: 'type' });
+  else {
+    const names = Object.keys(kinds);
+    if (names.length === 0) fields.push({ path: 'kinds', code: 'required' });
+    for (const name of names) {
+      if (!isEmailKind(name)) fields.push({ path: `kinds.${name}`, code: 'unknown-field' });
+      else if (typeof kinds[name] !== 'boolean')
+        fields.push({ path: `kinds.${name}`, code: 'type' });
+    }
+  }
+  // One or the other: a body with both could say two different things.
+  if (marketing !== undefined) fields.push({ path: 'marketing', code: 'unknown-field' });
+  if (from === 'sign-up') fields.push({ path: 'source', code: 'one-of' });
+  if (wording === undefined) fields.push({ path: 'wording', code: 'required' });
+  else if (!(KIND_WORDINGS as readonly unknown[]).includes(wording))
+    fields.push({ path: 'wording', code: 'one-of' });
+  return {
+    fields,
+    source: from,
+    // Only the kinds named change; the others stay as they are held now, not as the page saw them.
+    choose: (held) => {
+      const wanted = kinds as Readonly<Partial<Record<EmailKind, boolean>>>;
+      return {
+        kinds: EMAIL_KINDS.filter((kind) => wanted[kind] ?? held.includes(kind)),
+        wording: wording as ConsentWording,
+      };
+    },
+  };
+}
+
 /** The customer reads their email preferences. */
 export async function viewEmailPreferences(
   deps: LegalDependencies,
@@ -104,16 +216,18 @@ export async function viewEmailPreferences(
   if (accountId === null) return err({ code: 'access.denied' });
   return deps.unitOfWork.run<EmailPreferencesView, EmailPreferencesFailure>(
     context.market,
-    async () => ok(viewOf(await deps.consents.find(context.market, accountId, EMAIL))),
+    async () =>
+      ok(viewOf(deps, context, await deps.consents.find(context.market, accountId, EMAIL))),
     { readOnly: true },
   );
 }
 
 /**
- * The customer changes their marketing email consent: `marketing` true or false, and `source`,
- * the screen it was given on (`sign-up`: the unticked box of the sign-up page, sent right after
- * the account was created; `account`: the account page, the default). Nothing is recorded when
- * the value does not change.
+ * The customer changes their marketing email consent. `marketing` true or false is the one choice
+ * for all, with `source`, the screen it was given on (`sign-up`: the unticked box of the sign-up
+ * page, sent right after the account was created; `account`: the account page, the default); it
+ * covers the kinds that screen's words name. `kinds` changes only the kinds it names, with
+ * `wording`, the version of the words shown. Nothing is recorded when nothing changes.
  */
 export async function setEmailPreferences(
   deps: LegalDependencies,
@@ -122,51 +236,44 @@ export async function setEmailPreferences(
 ): Promise<Result<EmailPreferencesView, EmailPreferencesFailure>> {
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
-  const fields: { path: string; code: string }[] = [];
-  const marketing = input?.marketing;
-  if (marketing === undefined) fields.push({ path: 'marketing', code: 'required' });
-  else if (typeof marketing !== 'boolean') fields.push({ path: 'marketing', code: 'type' });
-  const source = input?.source ?? 'account';
-  if (!isCustomerConsentSource(source)) fields.push({ path: 'source', code: 'one-of' });
+  const { fields, source, choose } = parseChange(
+    input,
+    deps.policy.emailKindsEnabled(context.market),
+  );
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
 
   return deps.unitOfWork.run<EmailPreferencesView, EmailPreferencesFailure>(
     context.market,
     async () => {
-      const { record } = await change(
-        deps,
-        context,
-        accountId,
-        marketing as boolean,
-        source as ConsentSource,
-      );
-      return ok(viewOf(record));
+      const { record } = await change(deps, context, accountId, source, choose);
+      return ok(viewOf(deps, context, record));
     },
     SERIAL,
   );
 }
 
 /**
- * Whether a marketing email may be sent to this customer account now (system actor only: the
- * marketing sends are jobs). False when the account never agreed or withdrew.
+ * Whether a marketing email of this kind may be sent to this customer account now (system actor
+ * only: the marketing sends are jobs). False when the account never agreed to the kind or withdrew.
+ * The kinds a customer chose count whether or not the Market still offers the choice.
  */
 export async function marketingEmailConsentOf(
   deps: LegalDependencies,
   context: CallContext,
-  input: { readonly accountId: Id<'Account'> },
+  input: { readonly accountId: Id<'Account'>; readonly kind: EmailKind },
 ): Promise<Result<{ readonly granted: boolean }, never>> {
   return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
     context.market,
     async () => {
       const record = await deps.consents.find(context.market, input.accountId, EMAIL);
-      return ok({ granted: record?.granted === true });
+      return ok({ granted: kindsOf(record).includes(input.kind) });
     },
     { readOnly: true },
   );
 }
 
 /**
- * Withdraws the marketing email consent of the account named by a verified unsubscribe link
+ * Withdraws the marketing email consent, every kind of it, of the account named by a verified unsubscribe link
  * (notifications checks the link's signature before it calls). Answers whether anything changed;
  * a second click changes nothing and is not an error.
  */
@@ -178,7 +285,13 @@ export async function withdrawMarketingEmailByLink(
   return deps.unitOfWork.run<{ readonly withdrawn: boolean }, never>(
     context.market,
     async () => {
-      const { changed } = await change(deps, context, input.accountId, false, 'unsubscribe-link');
+      const { changed } = await change(
+        deps,
+        context,
+        input.accountId,
+        'unsubscribe-link',
+        () => null,
+      );
       return ok({ withdrawn: changed });
     },
     SERIAL,

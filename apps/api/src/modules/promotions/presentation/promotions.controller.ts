@@ -1283,7 +1283,8 @@ export class SellerPromotionsController {
     @Query() query: Record<string, unknown>,
   ) {
     noStore(response);
-    const result = await this.list.execute(context, listQueryOf(query));
+    const { status, limit } = listQueryOf(query);
+    const result = await this.list.execute(context, { status, limit: limitOf(limit) });
     const items = settle(this.#logger, 'promotions.list-own-route', context, result, 'read');
     return { items: items.map(ownBody) };
   }

@@ -228,6 +228,7 @@ function card(rows: WorkQueueRow[], extra: Partial<Parameters<typeof WorkQueueCa
       labels={labels}
       locale="en-AU"
       now={NOW}
+      zone="Australia/Brisbane"
       open={{
         href: '/work-queue',
         label: 'Open work queue (4 queues)',
@@ -263,7 +264,8 @@ describe('WorkQueueCard', () => {
     expect(review.className).toContain('bg-success-bg');
     expect(review.textContent).toContain('0 items · all clear');
     expect(region.getByRole('link', { name: 'Open work queue (4 queues)' })).toBeTruthy();
-    expect(region.getByText(/^Counted \d{1,2}:\d{2}/)).toBeTruthy();
+    // 12:00 UTC on the server is 10 pm for a viewer in Brisbane.
+    expect(region.getByText(/^Counted 10:00\spm$/)).toBeTruthy();
   });
 
   it('lists each queue with its count and status in words, linked to its list', () => {

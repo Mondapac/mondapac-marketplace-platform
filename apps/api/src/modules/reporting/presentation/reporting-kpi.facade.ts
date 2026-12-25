@@ -22,6 +22,7 @@ import type { ViewMarketplaceDeliveryResult } from '../application/use-cases/vie
 import type { ViewMarketplacePaidOrders } from '../application/use-cases/view-marketplace-paid-orders.use-case';
 import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
+import type { ViewMarketplaceCoupons } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { ViewMarketplaceNewBuyers } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
@@ -45,10 +46,11 @@ export interface NetRevenueReads {
   readonly commission: ViewMarketplaceCommission;
 }
 
-/** The two sections of Analytics > Marketing beside the discount cost (marketing plan PR 0.8). */
+/** The sections of Analytics > Marketing beside the discount cost (marketing plan PR 0.8). */
 export interface MarketingSections {
   readonly newBuyers: ViewMarketplaceNewBuyers;
   readonly runningDiscounts: ViewMarketplaceRunningDiscounts;
+  readonly coupons: ViewMarketplaceCoupons;
 }
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -125,6 +127,10 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceRunningDiscounts(context: CallContext, input: KpiPeriodInput) {
     return this.marketing.runningDiscounts.execute(context, input);
+  }
+
+  marketplaceCoupons(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.coupons.execute(context, input);
   }
 
   marketplaceDeliveryCosts(context: CallContext, input: KpiPeriodInput) {

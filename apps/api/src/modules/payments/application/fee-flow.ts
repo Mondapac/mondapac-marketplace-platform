@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { OrderPaymentRef } from '../../ordering';
 import { FeeCharged } from '../domain/events';
 import { feeRetrySeconds, MAX_REFUSED_FEE_READS, type FeeKind } from '../domain/fee-charge';
 import type { PaymentsDependencies } from './payments-dependencies';
@@ -114,20 +115,33 @@ export async function enqueueOrderFee(
   const ref = await deps.ordering.orderPaymentRef(context, orderId);
   if (!ref.ok) return ref;
   return deps.unitOfWork.run<void, never>(context.market, async () => {
-    await deps.fees.enqueue(
-      context.market,
-      [
-        {
-          kind: 'payment-processing',
-          subjectId: ref.value.orderId,
-          orderId: ref.value.orderId,
-          providerRef: ref.value.paymentIntentId,
-        },
-      ],
-      deps.clock.now(),
-    );
+    await enqueuePayments(deps, context, [ref.value], deps.clock.now());
     return ok(undefined);
   });
+}
+
+/**
+ * Queues the processing fees of paid orders, inside the caller's unit. An order that store credit
+ * paid in full has nothing to read: its fee is known to be none at once. Returns how many are new.
+ */
+async function enqueuePayments(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  payments: readonly OrderPaymentRef[],
+  at: Temporal.Instant,
+): Promise<number> {
+  const subjects = payments.map(({ orderId, paymentIntentId, withoutCard }) => ({
+    kind: 'payment-processing' as const,
+    subjectId: orderId,
+    orderId,
+    providerRef: paymentIntentId,
+    withoutCard,
+  }));
+  const added = await deps.fees.enqueue(context.market, subjects, at);
+  for (const subject of subjects) {
+    if (subject.withoutCard) await deps.fees.markRead(context.market, subject, at);
+  }
+  return added;
 }
 
 export interface ReadFeesSummary {
@@ -350,16 +364,7 @@ export async function backfillFees(
       market,
       async () => {
         const now = deps.clock.now();
-        const added = await deps.fees.enqueue(
-          market,
-          page.value.items.map((item) => ({
-            kind: 'payment-processing' as const,
-            subjectId: item.orderId,
-            orderId: item.orderId,
-            providerRef: item.paymentIntentId,
-          })),
-          now,
-        );
+        const added = await enqueuePayments(deps, context, page.value.items, now);
         if (!(await deps.fees.advanceBackfill(market, current, page.value.next, now))) {
           return err({ code: 'conflict' });
         }

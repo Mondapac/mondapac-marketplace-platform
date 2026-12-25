@@ -342,7 +342,7 @@ export function SellerDashboard({
   readonly selection?: Selection;
   /** The day now (`YYYY-MM-DD`): the last day a custom range may end on. */
   readonly today: string;
-  /** The IANA zone the file name's day is read in. */
+  /** The IANA zone of the counted time and of the file name's day. */
   readonly zone?: string | null;
 }) {
   const t = useTranslations('dashboard');
@@ -367,7 +367,7 @@ export function SellerDashboard({
           className={`col-span-12 min-w-0 xl:order-1 ${kpis == null ? '' : 'xl:col-span-3'}`}
         />
         <Notices data={data} />
-        <TodaysTasks source={data.tasks} layout={layout.tasks} />
+        <TodaysTasks source={data.tasks} zone={zone} layout={layout.tasks} />
         {kpis == null ? (
           <DashboardSlot source={absent(data.lowStock)} fallback={null}>
             {(refused) => (refused ? <NoFigures permissionKeys={permissionKeys} /> : null)}

@@ -1,6 +1,6 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../../platform/authz';
-import type { DiscountTotals } from '../../domain/discount-cost';
+import type { CodeKind, DiscountTotals } from '../../domain/discount-cost';
 import type { InstantWindow } from '../../domain/period';
 
 /**
@@ -14,6 +14,13 @@ export interface DiscountSources {
     currency: string,
     window: InstantWindow,
   ): Promise<Result<DiscountTotals, AccessDenied | { readonly code: 'access.unavailable' }>>;
+  /** Which of these promotions are used with a code or a coupon; the others are absent. */
+  codeKinds(
+    context: CallContext,
+    keys: readonly string[],
+  ): Promise<
+    Result<ReadonlyMap<string, CodeKind>, AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
 }
 
 export const DISCOUNT_SOURCES = Symbol('reporting.DiscountSources');

@@ -26,6 +26,8 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
   mode, a fee whose lines do not add up) is `failed` after 12 attempts and logged as an error
   `payments.read-fees.failed`. Nothing tries a `failed` row again: fix the cause, then set the row
   to `pending` by hand.
+- **No card, no fee.** An order store credit paid in full has no PaymentIntent and nothing to read: its
+  row is `read` at once, without a reference (marketing 3.1c).
 - **Never guessed.** The amount and the tax are Stripe's own numbers; `tax` is null when Stripe
   lists none. The currency is the Stripe balance's and can differ from the order's: the reader of
   the facade decides what to do then.

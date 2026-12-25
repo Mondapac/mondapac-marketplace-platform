@@ -84,7 +84,21 @@ export interface ConsentState {
   readonly granted: boolean;
   readonly source: string | null;
   readonly changedAt: string | null;
+  /** The kinds of marketing mail agreed to; empty without consent, absent from an older API. */
+  readonly kinds?: readonly string[];
 }
+const EMAIL_KINDS: readonly string[] = ['offers', 'news', 'cart-reminders', 'review-requests'];
+
+/** The kinds of marketing mail in words, in the order the API gives them; an unknown one as it is. */
+export const kindsText = (
+  kinds: readonly string[],
+  label: (kind: string) => string,
+  locale: string,
+): string =>
+  new Intl.ListFormat(locale, { type: 'unit' }).format(
+    kinds.map((kind) => (EMAIL_KINDS.includes(kind) ? label(kind) : kind)),
+  );
+
 export interface ConsentView {
   readonly channels: readonly ConsentState[];
 }
@@ -92,6 +106,8 @@ export interface ConsentChange {
   readonly channel: string;
   readonly granted: boolean;
   readonly source: string;
+  /** The kinds held after the change; empty after a withdrawal, absent from an older API. */
+  readonly kinds?: readonly string[];
   readonly occurredAt: string;
 }
 export interface PersonalizationView {

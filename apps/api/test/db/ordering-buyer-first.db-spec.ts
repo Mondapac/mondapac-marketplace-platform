@@ -380,7 +380,10 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
     const confirmUnit = (order: OrderState, beforeCommit: () => Promise<void>) =>
       db.unitOfWork.run(market, async () => {
         const found = (await orders.findById(market, order.id))!;
-        const next = confirmOrder(found, T0, { kind: 'accepted-at-payment' })!;
+        const next = {
+          ...confirmOrder(found, T0, { kind: 'accepted-at-payment' })!,
+          stripePaymentIntentId: `pi_${order.id}`,
+        };
         expect(await orders.save(market, next)).toBe('saved');
         const flagged = await orders.claimBuyerFirst(market, {
           ...next,

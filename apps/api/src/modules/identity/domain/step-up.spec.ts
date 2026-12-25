@@ -45,6 +45,7 @@ describe('stepUpAudienceOf', () => {
     expect(stepUpAudienceOf({})).toBe('seller');
     expect(stepUpAudienceOf({ audience: 'seller' })).toBe('seller');
     expect(stepUpAudienceOf({ audience: 'admin' })).toBe('admin');
+    expect(stepUpAudienceOf({ audience: 'customer' })).toBe('customer');
   });
 });
 

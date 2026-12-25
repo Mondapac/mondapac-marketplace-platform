@@ -119,7 +119,9 @@ export class AdminDashboardController {
       'period, first against repeat seller orders, how many of an earlier group bought again ' +
       'within 30 days, and what the first-order discount cost per new buyer; the same keys), ' +
       '`runningDiscounts` (how many discounts run now, and the five that sold the most in the ' +
-      'period, with who pays, their budget and end; the same keys), `deliveryCosts` (what the courier deliveries of the orders ' +
+      'period, with who pays, their budget and end; the same keys), `coupons` (how codes and ' +
+      'coupons did in the period: uses, cost, ended unused, apologies, and what is ready now; the ' +
+      'same keys, the apologies also `promotions.promotion.view`), `deliveryCosts` (what the courier deliveries of the orders ' +
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +
       '`reporting.delivery-report.view`, which the Viewer role does not hold), `netRevenue` (read only by name: Mondapac net revenue of ' +

@@ -48,6 +48,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'catalog.photo-studio.change', // setPhotoStudioSettings: every change but switching the studio off
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 
 /**

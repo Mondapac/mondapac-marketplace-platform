@@ -84,18 +84,20 @@ export const STEP_UP_ACTION_KEYS = [
   'system-requests.request.decide-high',
   'wallet.credit.approve',
   'wallet.credit.issue',
+  'wallet.credit.spend',
   'wallet.settings.change',
 ] as const;
 
 /**
  * Whose panel an action belongs to (issue #491). A seller action follows the shop's rule and is
  * listed on the shop's policy screen; an admin action always asks a platform admin for a fresh
- * code (no per-shop rule) and is never listed to a shop. A declaration without one is a seller's.
+ * code (no per-shop rule) and is never listed to a shop. A customer action is proven by an emailed
+ * code (marketing 3.1e), on its own route only. A declaration without one is a seller's.
  */
-export type StepUpAudience = 'seller' | 'admin';
+export type StepUpAudience = 'seller' | 'admin' | 'customer';
 
 export function stepUpAudienceOf(action: { readonly audience?: StepUpAudience }): StepUpAudience {
-  return action.audience === 'admin' ? 'admin' : 'seller';
+  return action.audience ?? 'seller';
 }
 
 /**

@@ -59,7 +59,7 @@ const wrap = (node: React.ReactNode) =>
       <StepUpProvider>{node}</StepUpProvider>
     </NextIntlClientProvider>,
   );
-const page = (type: FormType, saved: PromotionDetail | null = null) =>
+const page = (type: FormType, saved: PromotionDetail | null = null, customers = false) =>
   wrap(
     <PromotionFormPage
       initial={saved === null ? emptyForm(type, OPTIONS, NOW) : formOf(saved, OPTIONS)}
@@ -70,7 +70,7 @@ const page = (type: FormType, saved: PromotionDetail | null = null) =>
         brands: false,
         collections: false,
         sellers: false,
-        customers: false,
+        customers,
       }}
       csrfToken="csrf-1"
     />,
@@ -219,7 +219,7 @@ describe('the form', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('opens the Codes tab after single-use codes are created', async () => {
+  it('opens the Codes tab after a promotion with unique codes is created', async () => {
     answer(ok({ id: ID }));
     page('BATCH_CODE');
     expect(screen.queryByRole('textbox', { name: 'Code' })).toBeNull();
@@ -228,6 +228,54 @@ describe('the form', () => {
     fill('Total budget (AUD)', '100');
     press('Create promotion');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/promotions/${ID}?tab=codes`));
+  });
+
+  it('makes a code for one customer group, and asks which one before it saves', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path === 'customers/admin/groups'
+          ? ok({ items: [{ groupId: 'g-1', name: 'Staff', memberCount: 4, archived: false }] })
+          : method === 'GET'
+            ? ok({ items: [] })
+            : ok({ id: ID }),
+      ),
+    );
+    page('CART_CODE', null, true);
+    spring();
+    const onlyGroup = screen.getByRole('switch', { name: 'Only for one customer group' });
+    expect(screen.queryByRole('combobox', { name: /^Customer group/ })).toBeNull();
+    fireEvent.click(onlyGroup);
+    expect(
+      screen.getByText(/the code SPRING15, only for the customers of one customer group\./),
+    ).toBeTruthy();
+    press('Create promotion');
+    expect(await screen.findByText('Choose a customer group.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('combobox', { name: /^Customer group/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Staff/ }));
+    // The test cart asks whether its customer is in the group.
+    expect(screen.getByRole('switch', { name: 'The customer belongs to the group' })).toBeTruthy();
+    press('Create promotion');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({ segment: { kind: 'MANUAL_GROUP', groupId: 'g-1' } });
+  });
+
+  it('keeps the group of a saved code for an admin who may not read the groups', () => {
+    page('CART_CODE', {
+      ...saved,
+      segment: { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: 'g-1' },
+    });
+    const onlyGroup = screen.getByRole<HTMLButtonElement>('switch', {
+      name: 'Only for one customer group',
+    });
+    expect(onlyGroup.getAttribute('aria-checked')).toBe('true');
+    expect(onlyGroup.disabled).toBe(true);
+    expect(screen.getByText('You need access to customers to choose a group.')).toBeTruthy();
   });
 
   it('empties the discounts of the steps when the kind changes', () => {
@@ -484,9 +532,16 @@ describe('the test cart', () => {
 });
 
 describe('Generate codes', () => {
-  const dialog = (onMade = vi.fn()) => {
+  const dialog = (onMade = vi.fn(), madeUses = 0) => {
     wrap(
-      <GenerateCodesDialog id={ID} most={500} csrfToken="c" onClose={vi.fn()} onMade={onMade} />,
+      <GenerateCodesDialog
+        promotion={{ id: ID, maxTotalUses: 300, maxUsesPerCustomer: 1 }}
+        most={500}
+        madeUses={madeUses}
+        csrfToken="c"
+        onClose={vi.fn()}
+        onMade={onMade}
+      />,
     );
     return onMade;
   };
@@ -510,7 +565,61 @@ describe('Generate codes', () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     const [address, init] = send.mock.calls[0] as unknown as [string, RequestInit];
     expect(address).toBe(`/api/promotions/admin/promotions/${ID}/batch-codes`);
-    expect(init).toMatchObject({ method: 'POST', body: '{"count":200}' });
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: '{"count":200,"maxUses":1,"maxUsesPerAccount":1}',
+    });
+  });
+
+  it('makes codes for several orders, and says what they allow before it does', async () => {
+    const send = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: 'validation.failed',
+            details: { fields: [{ path: 'maxUsesPerAccount', code: 'too-many' }] },
+          }),
+          { status: 400 },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', send);
+    dialog();
+    const each = 'Orders per customer with the same code';
+    // One order has one customer, so there is nothing more to ask.
+    expect(screen.queryByRole('textbox', { name: each })).toBeNull();
+    fill('How many codes', '200');
+    expect(screen.getByText(/^200 codes, each good for one order\./)).toBeTruthy();
+    fill('Orders per code', '1001');
+    press('Generate and download');
+    expect(screen.getByText('Enter a whole number from 1 to 1,000.')).toBeTruthy();
+    // The wrong field takes the focus, so it is seen on a phone and read out.
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Orders per code' }));
+    fill('Orders per code', '5');
+    fill(each, '6');
+    press('Generate and download');
+    expect(screen.getByText('Enter a whole number from 1 to 5.')).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    fill(each, '2');
+    expect(
+      screen.getByText(/^200 codes, each good for 5 orders, at most 2 by the same customer/)
+        .textContent,
+    ).toContain('up to 1,000 orders. You can’t change this');
+    // The limits of the promotion are tighter than the codes.
+    expect(screen.getByText(/^Not all of these orders .* stops after 300 orders/)).toBeTruthy();
+    expect(screen.getByText(/^Each customer gets the discount on 1 order at most/)).toBeTruthy();
+    press('Generate and download');
+    expect(await screen.findByText('Enter a whole number from 1 to 5.')).toBeTruthy();
+    const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBe('{"count":200,"maxUses":5,"maxUsesPerAccount":2}');
+  });
+
+  it('counts the codes made before when it compares with the total limit', () => {
+    dialog(vi.fn(), 200);
+    fill('How many codes', '100');
+    expect(screen.queryByText(/^Not all of these orders/)).toBeNull();
+    fill('How many codes', '101');
+    expect(screen.getByText(/^Not all of these orders .* stops after 300 orders/)).toBeTruthy();
   });
 
   it('tells to look at the number made when the answer is lost', async () => {

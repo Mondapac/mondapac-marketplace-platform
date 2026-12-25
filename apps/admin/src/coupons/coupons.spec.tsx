@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { BulkCancelDialog } from './cancel-coupon.tsx';
 import { CouponsView, type CouponGates } from './coupons-view.tsx';
 import { CustomerCouponsCard } from './customer-coupons-card.tsx';
@@ -23,6 +24,9 @@ import {
   type CouponRow,
   type PendingApology,
 } from './types.ts';
+
+/** The orders list as the API names it: its rows are `orders`, not `items`. */
+type OrdersAnswer = Record<keyof Pick<AdminOrderPage, 'orders'>, readonly Partial<AdminOrderRow>[]>;
 
 const call = vi.mocked(callApi);
 const id = (n: string) => `0190a000-0000-7000-8000-0000000000${n}`;
@@ -190,7 +194,7 @@ const pick = async (field: RegExp, option: RegExp) => {
 };
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-/** Sends the form: its button is on once the options are read and no request runs. */
+/** Sends the form: its button is on once the options are read. */
 const submit = async (name: string) => {
   await waitFor(() =>
     expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false),
@@ -231,7 +235,7 @@ beforeEach(() => {
       }
       if (path.startsWith('ordering/')) {
         return ok({
-          items: [
+          orders: [
             {
               orderId: ORDER,
               reference: 'MP-7K3D-9QXA',
@@ -239,7 +243,7 @@ beforeEach(() => {
               total: { amount: '8000', currency: 'AUD' },
             },
           ],
-        });
+        } satisfies OrdersAnswer);
       }
       if (path.includes('/customers/')) return ok({ items: reply.coupons, next: null });
       if (path.includes('/counts')) {
