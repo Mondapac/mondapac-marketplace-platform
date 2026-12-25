@@ -4,6 +4,8 @@ import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   AUTHORISATION_CHECK,
   registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
@@ -52,6 +54,10 @@ import { purgeMarketingMailSlotsJob } from './presentation/jobs/purge-marketing-
 import { AUTOMATIC_MAIL_REPOSITORY } from './application/ports/automatic-mail.repository';
 import type { AutomaticMailDependencies } from './application/automatic-mail-flow';
 import { SendAutomaticMails } from './application/use-cases/send-automatic-mails.use-case';
+import type { AutomaticMailAdminDependencies } from './application/automatic-mail-switch-flow';
+import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
+import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
+import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
 import { sendAutomaticMailsJob } from './presentation/jobs/send-automatic-mails.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
@@ -134,7 +140,7 @@ import { SupportContactFacadeImplementation } from './presentation/support-conta
 import { ViewSupportContactHistory } from './application/use-cases/view-support-contact-history.use-case';
 import { ViewSupportContact } from './application/use-cases/view-support-contact.use-case';
 import { ViewUnsubscribeLink } from './application/use-cases/view-unsubscribe-link.use-case';
-import { NOTIFICATIONS_PERMISSIONS } from './contracts';
+import { NOTIFICATIONS_PERMISSIONS, NOTIFICATIONS_STEP_UP_ACTIONS } from './contracts';
 import { NOTIFICATIONS_AUDIT_ACTIONS } from './domain/audit';
 import { notificationsProviders } from './infrastructure/notifications-providers';
 import { AdminNoticesController } from './presentation/admin-notices.controller';
@@ -311,6 +317,33 @@ const automaticMailProvider: FactoryProvider<SendAutomaticMails> = {
       ) as unknown as AutomaticMailDependencies,
     ),
 };
+
+const AUTOMATIC_MAIL_ADMIN_PORTS: readonly [
+  keyof AutomaticMailAdminDependencies,
+  InjectionToken,
+][] = [
+  ...PORTS,
+  ['mails', AUTOMATIC_MAIL_REPOSITORY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['sender', MAIL_SENDER_IDENTITY],
+];
+
+/** The admin page of the automatic emails: the switches, the counts and the audit. */
+function automaticMailAdminProvider<U>(
+  type: new (gate: UseCaseGate, deps: AutomaticMailAdminDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...AUTOMATIC_MAIL_ADMIN_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          AUTOMATIC_MAIL_ADMIN_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AutomaticMailAdminDependencies,
+      ),
+  };
+}
 
 const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, InjectionToken][] = [
   ...MARKETING_PORTS,
@@ -579,6 +612,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     ReviewsModule,
   ],
   controllers: [
+    AdminAutomaticMailsController,
     AdminNoticesController,
     AdminSupportContactController,
     CustomerNoticesController,
@@ -596,6 +630,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     changeTrailProvider(),
     registerAuditActions('notifications', NOTIFICATIONS_AUDIT_ACTIONS),
     registerPermissions('notifications', NOTIFICATIONS_PERMISSIONS),
+    registerStepUpActions('notifications', NOTIFICATIONS_STEP_UP_ACTIONS),
     ...notificationsProviders,
     ...[
       SetSupportContact,
@@ -676,6 +711,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     },
     cartReminderProvider,
     automaticMailProvider,
+    automaticMailAdminProvider(ViewAutomaticMails),
+    automaticMailAdminProvider(SwitchAutomaticMail),
     {
       provide: PurgeMarketingMailSlots,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKETING_MAIL_SLOT_REPOSITORY, CLOCK],

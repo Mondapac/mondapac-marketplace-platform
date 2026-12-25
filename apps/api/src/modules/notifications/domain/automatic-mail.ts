@@ -34,6 +34,13 @@ export const AUTOMATIC_MAIL_GAP_HOURS = 72;
 /** A mail the customer's full week kept back is tried again after this long, while it is due. */
 export const WEEKLY_LIMIT_RETRY_HOURS = 24;
 
+/** Rows are kept this many days: longer than any message can be due. The admin counts cover them. */
+export const AUTOMATIC_MAIL_KEPT_DAYS = 30;
+
+/** What the two-step code to switch a message on is for: that message at that version. */
+export const automaticMailProofSubject = (message: AutomaticMail, version: number): string =>
+  `${message}:${version}`;
+
 /** What became of one automatic email; `taken` is one whose send never answered. */
 export const AUTOMATIC_MAIL_STATES = [
   'taken',

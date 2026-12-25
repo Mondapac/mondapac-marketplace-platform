@@ -12,6 +12,12 @@ export interface AutomaticMailKey {
   readonly occasion: string;
 }
 
+/** The switch of one message; version 0 while no admin ever changed it. */
+export interface AutomaticMailSwitch {
+  readonly isOn: boolean;
+  readonly version: number;
+}
+
 /**
  * The automatic emails taken for sending (`notifications.automatic_mails`) and the switch of each
  * message (`notifications.automatic_mail_switches`). Every method runs in the open unit of the
@@ -20,6 +26,23 @@ export interface AutomaticMailKey {
 export interface AutomaticMailRepository {
   /** The messages an admin switched on; a message without a row is off. */
   switchedOn(market: MarketContext): Promise<ReadonlySet<AutomaticMail>>;
+
+  /** The switches that were ever changed. */
+  switches(market: MarketContext): Promise<ReadonlyMap<AutomaticMail, AutomaticMailSwitch>>;
+
+  /** Writes a switch over the version before it; false when another change came first. */
+  writeSwitch(
+    market: MarketContext,
+    message: AutomaticMail,
+    next: AutomaticMailSwitch,
+    by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
+  ): Promise<boolean>;
+
+  /** How many rows taken since then are in each state, by message. */
+  countsSince(
+    market: MarketContext,
+    since: Temporal.Instant,
+  ): Promise<ReadonlyMap<AutomaticMail, Readonly<Partial<Record<AutomaticMailState, number>>>>>;
 
   /** The rows kept of a message for these customers. */
   keptOf(

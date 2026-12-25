@@ -2,7 +2,11 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { AUTOMATIC_MAILS, type AutomaticMail } from '../../domain/automatic-mail';
+import {
+  AUTOMATIC_MAIL_KEPT_DAYS,
+  AUTOMATIC_MAILS,
+  type AutomaticMail,
+} from '../../domain/automatic-mail';
 import {
   AutomaticMailReadError,
   candidatesOf,
@@ -22,8 +26,6 @@ export const AUTOMATIC_MAIL_PAGE_SIZE = 500;
 export const AUTOMATIC_MAIL_MESSAGE_MS = 80_000;
 /** This many refusals in a row end the run: the mail provider refuses everything. */
 export const MAX_REFUSALS_IN_A_ROW = 5;
-/** Rows are kept this many days: longer than any message can be due. */
-export const AUTOMATIC_MAIL_RETENTION_DAYS = 30;
 /** Rows deleted per unit, and units per run; the next run continues. */
 export const AUTOMATIC_MAIL_PURGE_BATCH = 1000;
 export const MAX_AUTOMATIC_MAIL_PURGE_BATCHES = 10;
@@ -205,7 +207,7 @@ export class SendAutomaticMails extends UseCase<
   /** Deletes the rows past their retention; null when that fails. */
   async #purge({ market }: CallContext): Promise<number | null> {
     const { clock, mails, unitOfWork } = this.deps;
-    const cutoff = clock.now().subtract({ hours: AUTOMATIC_MAIL_RETENTION_DAYS * 24 });
+    const cutoff = clock.now().subtract({ hours: AUTOMATIC_MAIL_KEPT_DAYS * 24 });
     let purged = 0;
     try {
       for (let batch = 0; batch < MAX_AUTOMATIC_MAIL_PURGE_BATCHES; batch += 1) {

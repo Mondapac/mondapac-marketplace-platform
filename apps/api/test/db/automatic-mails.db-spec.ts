@@ -110,6 +110,39 @@ describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) =
     await expect(write('birthday', true)).rejects.toMatchObject({ code: CHECK });
   });
 
+  it('writes a switch over the version before it only, and counts by message and state', async () => {
+    // The application role may not delete a switch, so this one takes a message no other test writes.
+    const write = (isOn: boolean, version: number) =>
+      run(() =>
+        mails.writeSwitch(
+          market,
+          'coupon-ending',
+          { isOn, version },
+          { changedAt: NOW, changedBy: accountId },
+        ),
+      );
+    expect([await write(true, 2), await write(true, 1), await write(true, 1)]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect([await write(false, 2), await write(true, 2)]).toEqual([true, false]);
+    expect((await run(() => mails.switches(market))).get('coupon-ending')).toEqual({
+      isOn: false,
+      version: 2,
+    });
+
+    await clean();
+    await run(() => mails.insert(market, key('a'), 'sent', NOW));
+    await run(() => mails.insert(market, key('b'), 'sent', NOW));
+    await run(() => mails.insert(market, key('c'), 'failed', NOW));
+    await run(() => mails.insert(market, key('d'), 'sent', NOW.subtract({ hours: 1 })));
+    expect(await run(() => mails.countsSince(market, NOW))).toEqual(
+      new Map([['coupon-ending', { sent: 2, failed: 1 }]]),
+    );
+    expect(await run(() => mails.countsSince(other, NOW), other)).toEqual(new Map());
+  });
+
   it('purges the oldest rows past the cutoff, of this Market', async () => {
     await clean();
     const old = NOW.subtract({ hours: 24 * 31 });
