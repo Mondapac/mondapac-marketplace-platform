@@ -58,6 +58,10 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return settings === undefined ? null : { from: settings.quietFrom, until: settings.quietUntil };
   }
 
+  customerPushEnabled(market: MarketContext): boolean {
+    return this.markets.get(market.marketId).notifications?.customerPush?.enabled === true;
+  }
+
   cartReminders(market: MarketContext): CartReminderSettings | null {
     const settings = this.markets.get(market.marketId).notifications?.cartReminders;
     if (settings === undefined) return null;

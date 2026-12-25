@@ -12,6 +12,7 @@ import {
   type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
+import { platformLanguage } from '@mondapac/ui/languages';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
@@ -286,7 +287,8 @@ export function AdminNotifications({
       case LANGUAGE_TURNED_OFF:
         return t.rich('kind.language-turned-off', {
           strong,
-          language: notice.params.language ?? 'other',
+          known: platformLanguage(notice.params.language) === null ? 'no' : 'yes',
+          language: platformLanguage(notice.params.language)?.englishName ?? '',
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {

@@ -5,6 +5,9 @@ import {
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../src/modules/promotions/contracts/permissions';
+import { ViewPopupCampaigns } from '../../src/modules/marketing/application/use-cases/view-popup-campaigns.use-case';
+import { ViewShowcaseCampaigns } from '../../src/modules/marketing/application/use-cases/view-showcase-campaigns.use-case';
+import { ViewSlideCampaigns } from '../../src/modules/marketing/application/use-cases/view-slide-campaigns.use-case';
 import { SumDiscountCost } from '../../src/modules/promotions/application/use-cases/sum-discount-cost.use-case';
 import { ViewMarketplaceDiscountCost } from '../../src/modules/reporting/application/use-cases/view-marketplace-discount-cost.use-case';
 import { ViewMarketplaceActiveSellers } from '../../src/modules/reporting/application/use-cases/view-marketplace-active-sellers.use-case';
@@ -564,6 +567,22 @@ describe('the one-figure reads of the analytics highlights', () => {
     expect(useCase.access).toEqual({
       name: `reporting.view-marketplace-${name}`,
       rule: { kind: 'permissions', allOf: [key] },
+    });
+  });
+});
+
+// Marketing plan PR 4.2: the name and dates of the campaigns of a piece are read with the key that
+// reads the piece, each kind with its own.
+describe('the campaigns that decide when content shows', () => {
+  it.each([
+    ['popup', ViewPopupCampaigns],
+    ['slide', ViewSlideCampaigns],
+    ['showcase', ViewShowcaseCampaigns],
+  ] as const)('for a %s requires exactly its read key', (kind, useCase) => {
+    expect(useCase.access.name).toBe(`marketing.view-${kind}-campaigns`);
+    expect(useCase.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [`storefront.${kind}.read`],
     });
   });
 });

@@ -278,6 +278,37 @@ model NotificationsPushDevice {
   @@schema("notifications")
 }
 
+/// A browser in which a customer turned marketing notifications on (marketing plan PR 5.5). As
+/// `push_devices`, without a seller. The consent itself is legal's (channel `push`). The CHECKs and
+/// the grants are hand-written in the migration.
+model NotificationsCustomerPushDevice {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  /// A UUIDv7.
+  id                 String   @db.Uuid
+  tenantId           String   @map("tenant_id")
+  /// The customer and the session it was last confirmed with (plain ids, no foreign key).
+  accountId          String   @map("account_id") @db.Uuid
+  sessionId          String   @map("session_id") @db.Uuid
+  /// SHA-256 of the push address: one row per browser and Market.
+  endpointHash       Bytes    @map("endpoint_hash")
+  /// The push address and the browser's two keys, sealed under the account's data key.
+  subscriptionCipher String   @map("subscription_cipher")
+  /// The coarse device (`chrome.android`); null when the request named none.
+  device             String?
+  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
+  /// When the site last confirmed it; kept 90 days from then.
+  renewedAt          DateTime @map("renewed_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@unique([marketId, endpointHash])
+  /// The customer's own devices: the list, the limit, a send.
+  @@index([marketId, accountId])
+  /// The daily purge.
+  @@index([marketId, renewedAt])
+  @@map("customer_push_devices")
+  @@schema("notifications")
+}
+
 /// Requests to one push service in one quarter of an hour, by what became of them (Web Push, panel
 /// sound phase 2). No seller, member or device. Deleted after 30 days. The CHECKs and the grants are
 /// hand-written in the migration.

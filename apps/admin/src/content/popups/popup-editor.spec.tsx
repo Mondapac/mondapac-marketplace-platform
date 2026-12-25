@@ -8,9 +8,16 @@ const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 // The Offer section reads the offers when the editor opens; popup-offer.spec.tsx covers it.
 vi.mock('../../api/client.ts', () => ({
-  callApi: vi.fn(() => Promise.resolve({ ok: false, failure: { status: 503, code: 'network' } })),
+  callApi: vi.fn((_method: string, path: string) =>
+    Promise.resolve(
+      path.startsWith('marketing/admin/content-campaigns?') && campaigns !== null
+        ? { ok: true, status: 200, body: { byCampaignDates: true, items: campaigns } }
+        : { ok: false, failure: { status: 503, code: 'network' } },
+    ),
+  ),
 }));
 
+import type { ContentCampaigns } from '../campaign-dates/content-campaigns.ts';
 import { PopupEditor } from './popup-editor.tsx';
 import {
   gatesOf,
@@ -22,6 +29,9 @@ import {
 
 // What is left of the lock of popup upgrade 1.4 (Y5) in the editor: areas are named by code since
 // PR 4.2, so a live popup aimed at a UUID says buyers do not see it.
+
+/** The campaigns the popup is in; null: the read fails. */
+let campaigns: readonly ContentCampaigns[] | null = [];
 
 const OLD_AREA = '0190a000-0000-7000-8000-0000000000e1';
 
@@ -84,7 +94,10 @@ function mount(detail: PopupDetail) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  campaigns = [];
+});
 
 describe('popup editor: an area saved before areas had codes', () => {
   it('says buyers do not see the live popup, and lets the area be taken out', () => {
@@ -109,5 +122,52 @@ describe('popup editor: an area saved before areas had codes', () => {
       screen.getByRole('button', { name: `Remove Area …${OLD_AREA.slice(-8).toUpperCase()}` }),
     );
     expect(screen.getByText(/^Shows on the home page, .* in every area\.$/u)).toBeTruthy();
+  });
+});
+
+describe('popup editor: a popup whose campaign sets its dates', () => {
+  const live = () =>
+    popup(
+      {
+        audience: 'everyone',
+        devices: 'all',
+        areas: [],
+        pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
+      },
+      [],
+    );
+  const held = (state: 'SCHEDULED' | 'RUNNING'): ContentCampaigns => ({
+    id: live().id,
+    hidden: state !== 'RUNNING',
+    campaigns: [
+      {
+        id: 'c1',
+        name: 'Ramadan 2027',
+        state,
+        startsAt: '2027-02-07T14:00:00Z',
+        endsAt: '2027-03-09T14:00:00Z',
+      },
+    ],
+  });
+
+  it('says a live popup is hidden until the campaign starts', async () => {
+    campaigns = [held('SCHEDULED')];
+    mount(live());
+    expect(await screen.findByText('Hidden until its campaign starts')).toBeTruthy();
+    expect(screen.getByText(/“Ramadan 2027” runs from/)).toBeTruthy();
+    expect(screen.getByText('Hidden by campaign')).toBeTruthy();
+  });
+
+  it('names the running campaign and does not call the popup hidden', async () => {
+    campaigns = [held('RUNNING')];
+    mount(live());
+    expect(await screen.findByText('A campaign sets when this popup shows')).toBeTruthy();
+    expect(screen.queryByText('Hidden by campaign')).toBeNull();
+  });
+
+  it('says when it could not check', async () => {
+    campaigns = null;
+    mount(live());
+    expect(await screen.findByText(/could not check if a campaign/)).toBeTruthy();
   });
 });

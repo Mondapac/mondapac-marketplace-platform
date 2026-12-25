@@ -38,6 +38,9 @@ import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastruct
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaApologyRepository } from '../../src/modules/promotions/infrastructure/prisma-apology.repository';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { ViewRewardHistory } from '../../src/modules/promotions/application/use-cases/view-reward-history.use-case';
+import { PrismaRewardHistoryReader } from '../../src/modules/promotions/infrastructure/prisma-reward-history.reader';
+import type { CreditMovement, CreditMovementsPage } from '../../src/modules/wallet';
 import { ListMyCoupons } from '../../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
 import { SaveCode } from '../../src/modules/promotions/application/use-cases/save-code.use-case';
 import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-saved-code.repository';
@@ -1177,6 +1180,173 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       customerAccountId: ids.next<'Account'>(),
     });
     expect(nobody.ok && nobody.value.items).toEqual([]);
+  });
+
+  it('tells a customer the coupons their paid orders used, in one list with their credit (marketing plan PR 3.9)', async () => {
+    const customerAccountId = ids.next<'Account'>();
+    const customer = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'customer',
+        accountId: customerAccountId,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'history-db-customer',
+    );
+    const used = async (testMode: boolean) => {
+      isRulingConfirmed = !testMode;
+      try {
+        const p = await created(
+          make(CreatePromotion).execute(admin, {
+            type: 'BATCH_CODE',
+            name: 'History',
+            funding: 'PLATFORM',
+            startsAt: startsAt(),
+            budgetMinor: '100000',
+            testMode,
+            reward: { kind: 'FIXED', amountMinor: '500' },
+          }),
+        );
+        const made = await make(GenerateBatchCodes).execute(admin, { promotionId: p.id, count: 1 });
+        if (!made.ok) throw new Error('generate failed');
+        const order = await pricedOrder(
+          request(ids.next<'Product'>(), 5000n, 1, { testMode, code: made.value.codes[0]! }),
+          customerAccountId,
+        );
+        expect((await order.redeem()).ok).toBe(true);
+        return order.orderId;
+      } finally {
+        isRulingConfirmed = false;
+      }
+    };
+    const paid = [await used(false), await used(false)];
+    const unpaid = await used(false);
+    const testOrder = await used(true);
+    for (const orderId of [...paid, testOrder]) {
+      expect((await facade().settleRedemptions(system, { orderId, outcome: 'paid' })).ok).toBe(
+        true,
+      );
+    }
+
+    // The wallet's rows, answered as its facade does: older than the point, newest first.
+    const at = clock.now();
+    const movement = (
+      kind: CreditMovement['kind'],
+      amountMinor: bigint,
+      when: Temporal.Instant,
+      orderId: Id<'Order'> | null = null,
+    ): CreditMovement => ({
+      id: ids.next<'WalletJournal'>(),
+      kind,
+      amountMinor,
+      orderId,
+      at: when,
+    });
+    const spentOn = ids.next<'Order'>();
+    const friendsOrder = ids.next<'Order'>();
+    const movements = [
+      movement('used', -300n, at.add({ minutes: 1 }), spentOn),
+      // The highest id of its instant, so that it comes before the coupons of the same instant.
+      {
+        ...movement('given', 700n, at, friendsOrder),
+        id: `${ids.next().slice(0, 14)}7fff-bfff-ffffffffffff` as Id<'WalletJournal'>,
+      },
+      movement('given', 200n, at.subtract({ minutes: 1 })),
+    ];
+    // The credit of 700 came from an invite; this module keeps that, the wallet does not.
+    const promotion = await codeFor({});
+    await owner.query(
+      `INSERT INTO promotions.credit_issuances (id, market_id, tenant_id, promotion_id, kind,
+         recipient_account_id, order_id, source_kind, source_id, amount_minor, currency, status,
+         wallet_journal_id, idempotency_key, created_at, settled_at)
+       VALUES ($1, $2, 'default', $3, 'REFERRER_REWARD', $4, $5, 'REFERRAL', $6, 700, $7, 'GRANTED',
+         $8, $9, now(), now())`,
+      [
+        ids.next<'CreditIssuance'>(),
+        market.marketId,
+        promotion.promotionId,
+        customerAccountId,
+        ids.next<'Order'>(),
+        ids.next<'Referral'>(),
+        currency,
+        movements[1]!.id,
+        `history-${ids.next<'Order'>()}`,
+      ],
+    );
+    let walletFails: string | null = null;
+    const wallet = {
+      ownCreditMovements: (_context: unknown, { limit, before }: CreditMovementsPage) =>
+        Promise.resolve(
+          walletFails !== null
+            ? { ok: false as const, error: { code: walletFails } as never }
+            : ok(
+                movements
+                  .filter(
+                    (row) =>
+                      before === null ||
+                      Temporal.Instant.compare(row.at, before.at) < 0 ||
+                      (row.at.equals(before.at) && row.id < before.id),
+                  )
+                  .slice(0, limit),
+              ),
+        ),
+    };
+    const view = new ViewRewardHistory(gate, {
+      unitOfWork: deps.unitOfWork,
+      policy,
+      history: new PrismaRewardHistoryReader(db.service),
+      wallet,
+    });
+    const read = async (input: Record<string, unknown>, context = customer) => {
+      const result = await view.execute(context, input);
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+
+    const all = await read({});
+    expect(all).toMatchObject({ currency, nextCursor: null });
+    expect(all.items.map((row) => [row.kind, row.amountMinor])).toEqual([
+      ['credit-used', -300n],
+      // One instant: the higher id first.
+      ['credit-from-invite', 700n],
+      ['coupon-used', -500n],
+      ['coupon-used', -500n],
+      ['credit-added', 200n],
+    ]);
+    const orders = all.items.flatMap(({ orderId }) => (orderId === null ? [] : [orderId]));
+    // Never the order of the friend whose invite was rewarded.
+    expect(new Set(orders)).toEqual(new Set([...paid, spentOn]));
+    expect(orders).not.toContain(unpaid);
+
+    // Page by page the list is the same, also between rows of one instant.
+    const paged: unknown[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof read>> = await read({
+        limit: 2,
+        ...(cursor === null ? {} : { cursor }),
+      });
+      paged.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(paged).toEqual(all.items);
+
+    // A wallet that is off has no rows; one that cannot be read fails the list.
+    walletFails = 'wallet.disabled';
+    expect((await read({})).items.map(({ kind }) => kind)).toEqual(['coupon-used', 'coupon-used']);
+    walletFails = 'wallet.unavailable';
+    expect(await view.execute(customer, {})).toMatchObject({
+      error: { code: 'promotions.unavailable' },
+    });
+    walletFails = null;
+    for (const input of [{ limit: 0 }, { limit: 51 }, { cursor: 'x' }, { cursor: 7 }]) {
+      expect(await view.execute(customer, input)).toMatchObject({
+        error: { code: 'validation.failed' },
+      });
+    }
+    expect(await view.execute(admin, {})).toMatchObject({ error: { code: 'access.denied' } });
+    expect(await view.execute(seller, {})).toMatchObject({ error: { code: 'access.denied' } });
   });
 
   it('backs the per-customer first-order rule and the codes with constraints', async () => {

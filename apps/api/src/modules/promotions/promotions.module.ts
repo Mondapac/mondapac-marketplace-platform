@@ -27,7 +27,7 @@ import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identit
 import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
-import { WalletModule } from '../wallet';
+import { WALLET_FACADE, WalletModule } from '../wallet';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { BATCH_CODE_CRYPTO } from './application/ports/batch-code-crypto';
 import { CREDIT_REPOSITORY, REFERRAL_REPOSITORY } from './application/ports/credit.repository';
@@ -65,6 +65,10 @@ import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
 import { SAVED_CODE_REPOSITORY } from './application/ports/saved-code.repository';
 import { CUSTOMER_ACCOUNTS } from './application/ports/customer-accounts';
 import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
+import { REWARD_HISTORY_READER } from './application/ports/reward-history.reader';
+import type { RewardHistoryDependencies } from './application/reward-history-flow';
+import { ViewRewardHistory } from './application/use-cases/view-reward-history.use-case';
+import { RewardHistoryController } from './presentation/reward-history.controller';
 import { WALLET_CREDIT } from './application/ports/wallet-credit';
 import { BATCH_CODE_REPOSITORY } from './application/ports/batch-code.repository';
 import { FLASH_SALES } from './application/ports/flash-sales';
@@ -93,7 +97,9 @@ import type {
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
+import { DecideDueReferrals } from './application/use-cases/decide-due-referrals.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
+import { decideDueReferralsJob } from './presentation/jobs/decide-due-referrals.job';
 import { grantDueCreditsJob } from './presentation/jobs/grant-due-credits.job';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -535,6 +541,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     ReferralOfferController,
     CustomerCashbackController,
     CustomerCouponsController,
+    RewardHistoryController,
     StoreFollowGiftController,
   ],
   providers: [
@@ -584,6 +591,23 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(CountReviewQueue),
     listUseCaseProvider(ExportReviewQueue),
     listUseCaseProvider(ViewPromotionReview),
+    {
+      provide: ViewRewardHistory,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        PROMOTIONS_POLICY,
+        REWARD_HISTORY_READER,
+        WALLET_FACADE,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: RewardHistoryDependencies['unitOfWork'],
+        policy: RewardHistoryDependencies['policy'],
+        history: RewardHistoryDependencies['history'],
+        wallet: RewardHistoryDependencies['wallet'],
+      ) => new ViewRewardHistory(gate, { unitOfWork, policy, history, wallet }),
+    },
     {
       provide: ListMyCoupons,
       inject: [USE_CASE_GATE, PUBLIC_STORES, ...PORTS.map(([, token]) => token)],
@@ -693,6 +717,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ReleaseReferral,
       RefuseReferral,
       CheckHeldReferral,
+      DecideDueReferrals,
       GrantDueCredits,
       ClawBackOnRefund,
       CountGroupSegmentUses,
@@ -701,6 +726,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Customers phase 4c: the cashback that waited for its seller order's payout release.
     registerJobsFrom('promotions', [GrantDueCredits], (grantDue: GrantDueCredits) => [
       grantDueCreditsJob(grantDue),
+    ]),
+    // The friend referrals whose order can no longer be returned.
+    registerJobsFrom('promotions', [DecideDueReferrals], (decideDue: DecideDueReferrals) => [
+      decideDueReferralsJob(decideDue),
     ]),
     {
       provide: PROMOTIONS_FACADE,

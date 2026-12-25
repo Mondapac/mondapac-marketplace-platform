@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { withCampaigns } from '../campaign-dates-data.ts';
 import { answerOf, uuid } from '../mega-menus-data.ts';
 import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
@@ -512,7 +513,7 @@ const translated = (language: string) =>
 const view = window.location.hash.slice(1);
 const REVIEWED = ['review', 'own', 'versions'];
 let links = 0;
-window.fetch = ((input: string, init?: RequestInit) => {
+window.fetch = withCampaigns(((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   if (path.startsWith('lists/')) {
     return Promise.resolve(
@@ -595,7 +596,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
         hasNext: false,
       };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
-}) as typeof fetch;
+}) as typeof fetch);
 
 const keys = [
   'storefront.popup.read',
@@ -675,6 +676,7 @@ createRoot(document.getElementById('root')!).render(
             csrfToken="tok"
             zone="Australia/Brisbane"
             canTranslate
+            canOpenCampaigns
             pictures={{
               marketId: 'AU',
               browse: view !== 'pictures-ready-only',
