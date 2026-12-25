@@ -97,6 +97,11 @@ import {
   ViewAdminKpis,
   type AdminKpisDependencies,
 } from './application/use-cases/view-admin-kpis.use-case';
+import {
+  NOW_TIMEOUT_MS,
+  ViewAdminNow,
+  type AdminNowDependencies,
+} from './application/use-cases/view-admin-now.use-case';
 import { ViewSellerTasks } from './application/use-cases/view-seller-tasks.use-case';
 import { WorkQueueCache } from './application/work-queue-cache';
 import { WORK_QUEUE_TIMEOUT_MS } from './application/work-queue-flow';
@@ -582,6 +587,32 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           timeoutMs: KPI_TIMEOUT_MS,
         };
         return new ViewAdminKpis(gate, deps);
+      },
+    },
+    {
+      provide: ViewAdminNow,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        REPORTING_KPI_FACADE,
+        ORDERING_WORK_QUEUE_FACADE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        reporting: ReportingKpiFacade,
+        ordering: OrderingWorkQueueFacade,
+        clock: Clock,
+      ) => {
+        const deps: AdminNowDependencies = {
+          viewer,
+          reporting,
+          ordering,
+          clock,
+          timeoutMs: NOW_TIMEOUT_MS,
+        };
+        return new ViewAdminNow(gate, deps);
       },
     },
     { provide: WorkQueueCache, useFactory: () => new WorkQueueCache() },

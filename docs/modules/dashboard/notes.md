@@ -929,3 +929,18 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
   Load a neighbour's file when its `box` meets the view.
 - **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.
+
+## Today so far and Orders in progress: the read (dashboard v3 PR 2, 2026-12-26)
+
+`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The card is dashboard v3 PR 4.
+
+- **Three parts, each null without its key.** `todaySales` (`commission-payouts.settlement.view`), `todayOrders`
+  and `ordersInProgress` (both `ordering.order.view`). The owner checks the same key again. A platform admin acting as
+  themselves only. No key of its own (`own-resources`), as the work queue.
+- **It does not follow the period.** `window` says what is compared: `day` up to `until`, with `comparedDay` (the same
+  weekday last week) up to `comparedUntil`. The rules are in docs/modules/reporting/notes.md, "Today so far".
+- **A failure is `status: error`, never 0.** Each part has 1.5 s of its own. Only an answer in time is kept.
+- **Kept 60 s** per Market, permission set and part (`WorkQueueCache`, one per part, per API process). The two parts about today also carry
+  the Market's day, so yesterday's figure is not shown after midnight. The panel shows `until` and `countedAt`, not the time of the
+  request. `Cache-Control: no-store`.
+- **Time.** 25 to 40 ms for the three uncached on 1M seller orders (local container, 26 December 2026).

@@ -6,6 +6,8 @@ import type { MarketDay } from '../../src/modules/reporting/domain/facts';
 import { sameDayShareOf } from '../../src/modules/reporting/domain/admin-health';
 import { PrismaAdminKpiReader } from '../../src/modules/reporting/infrastructure/prisma-admin-kpi-reader';
 import { PrismaFactStore } from '../../src/modules/reporting/infrastructure/prisma-fact-store';
+import type { DaySoFar } from '../../src/modules/reporting/domain/today-so-far';
+import { PrismaTodayReader } from '../../src/modules/reporting/infrastructure/prisma-today-reader';
 import { PrismaRollupStore } from '../../src/modules/reporting/infrastructure/prisma-rollup-store';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -526,5 +528,60 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
       { state: 'QLD', orders: 2 },
     ]);
     expect(await read(market, 'XXX')).toEqual({ paid: 0, states: [] });
+  });
+
+  // "Today so far" (dashboard v3, PR 2). A year of its own keeps its days away from the tests above.
+  it('reads one Market day, up to a time when asked, with the sales of the GMV card', async () => {
+    const today = new PrismaTodayReader(db.service);
+    const DAY = day(`2027-${M}-10`);
+    const paid = (time: string, goods: bigint, first: boolean | null, of?: SellerOrderFact) =>
+      order(idOf<'Seller'>(), `2027-${M}-${time}Z`, goods, {
+        buyerFirst: { order: first, withSeller: first },
+        ...(of === undefined ? {} : { orderId: of.orderId }),
+      });
+    const checkout = paid('10T01:00:00', 10_000n, true);
+    for (const fact of [
+      checkout,
+      // The same checkout at a second seller: another seller order, the same first-time buyer.
+      paid('10T01:00:00', 5_000n, true, checkout),
+      paid('10T02:00:00', 2_000n, null), // unknown: not counted as a first order
+      paid('10T02:30:00', 1_000n, false),
+      paid('10T03:00:00', 400n, true), // exactly at the cut: outside it
+      paid('09T01:00:00', 90_000n, true), // the day before
+    ]) {
+      await record(market, fact);
+    }
+    await record(
+      other,
+      order(idOf<'Seller'>(), `2027-${M}-10T01:00:00Z`, 60_000n, {}, CURRENCIES[other.marketId]),
+    );
+
+    const unit = await db.unitOfWork.run(
+      market,
+      async () => {
+        const read = async (part: DaySoFar, rowCurrency = currency) => ({
+          ...(await today.salesOf(market, rowCurrency, part)),
+          ...(await today.ordersOf(market, rowCurrency, part)),
+        });
+        return ok({
+          whole: await read({ day: DAY, before: null }),
+          cut: await read({ day: DAY, before: at(`2027-${M}-10T03:00:00Z`) }),
+          noSale: await read({ day: day(`2027-${M}-20`), before: null }),
+          otherCurrency: await read({ day: DAY, before: null }, 'XXX'),
+          // The KPI cards of the same day: GMV and Seller orders paid.
+          cards: await reader.dailyTotals(market, currency, { from: DAY, to: DAY }),
+        });
+      },
+      { readOnly: true },
+    );
+    if (!unit.ok) throw new Error('read failed');
+    const none = { sellerOrders: 0, goodsAmount: 0n, firstTimeBuyers: 0 };
+    const { whole, cut, noSale, otherCurrency, cards } = unit.value;
+    expect(whole).toEqual({ sellerOrders: 5, goodsAmount: 18_400n, firstTimeBuyers: 2 });
+    expect(cut).toEqual({ sellerOrders: 4, goodsAmount: 18_000n, firstTimeBuyers: 1 });
+    expect([noSale, otherCurrency]).toEqual([none, none]);
+    expect(cards.days.map((row) => [row.ordersPaid, row.goodsAmount])).toEqual([
+      [whole.sellerOrders, whole.goodsAmount],
+    ]);
   });
 });

@@ -110,3 +110,15 @@ stored and its discounts are redeemed, checkout holds what that quote counted, l
 A hold that is refused, short or slow (1 s for a lock) is a warning in the log and nothing else: the buyer
 pays the same and the seller the full commission. `settle-stale-redemptions` has a third pass that settles
 the rewards of orders that were cancelled without their event.
+
+## Orders in progress for the dashboard (dashboard v3 PR 2, 2026-12-26)
+
+`ordersInProgress` of the work-queue facade: orders at awaiting-acceptance, to-prepare, ready, pickup-waiting and shipped,
+each the number on that chip of the Orders list. The chip and the count share one part condition
+(`IN_PROGRESS_PARTS` in `fulfilment-stage-where.ts`), and `ordering-order-stage-list.db-spec.ts` compares them.
+
+- It reads the distinct orders of `seller_orders`, not `countStages`, which counts every chip and every order. An order with parts at two stages is
+  counted at both, so the five do not add up.
+- Two partial indexes hold only open work: `seller_orders_market_id_open_to_ship_idx` (paid, to ship, not cancelled, not refunded
+  in full) and `seller_orders_market_id_shipped_idx` (paid, on its way). Without them each count read 20,000 to 40,000 pages on 1M seller orders
+  (110 to 150 ms); with them the five take about 30 ms, one after another on one connection.

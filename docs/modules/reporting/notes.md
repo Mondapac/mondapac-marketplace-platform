@@ -1382,3 +1382,16 @@ without that key gets `null` from the server for that half; one that fails leave
 - **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
+
+## Today so far (dashboard v3 PR 2, 2026-12-26)
+
+`marketplaceTodaySales` and `marketplaceTodayOrders` read `reporting.seller_orders` for one Market day, not the
+rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaTodayReader`).
+
+- **Compared with** the same weekday last week up to the same time on the clock, not 168 hours ago: when the clocks
+  changed in between, it is 167 or 169. A time that last week skipped is read an hour later; of a time it had twice, the first counts.
+- **Sales** are goods with tax before refunds: the GMV card for `today`. The KPI period `today` keeps its own comparison,
+  with the whole of yesterday.
+- **Orders** are seller orders paid. **First-time buyers** are distinct orders known to be the buyer's first; an unknown one is
+  not counted.
+- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse. The values are always given.

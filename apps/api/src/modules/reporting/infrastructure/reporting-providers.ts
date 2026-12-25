@@ -19,6 +19,8 @@ import {
 import { ROLLUP_STORE, type RollupStore } from '../application/ports/rollup-store';
 import { PrismaBackfillProgressStore } from './prisma-backfill-progress-store';
 import { PrismaAdminKpiReader } from './prisma-admin-kpi-reader';
+import { TODAY_READER, type TodayReader } from '../application/ports/today-reader';
+import { PrismaTodayReader } from './prisma-today-reader';
 import { PrismaFactStore } from './prisma-fact-store';
 import { SELLER_KPI_READER, type SellerKpiReader } from '../application/ports/seller-kpi-reader';
 import { PrismaSellerKpiReader } from './prisma-seller-kpi-reader';
@@ -182,6 +184,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: ADMIN_KPI_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminKpiReader => new PrismaAdminKpiReader(prisma),
+  },
+  {
+    provide: TODAY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TodayReader => new PrismaTodayReader(prisma),
   },
   {
     provide: BACKFILL_PROGRESS_STORE,

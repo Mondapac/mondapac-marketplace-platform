@@ -24,6 +24,7 @@ import { CountPendingRefunds } from './use-cases/count-pending-refunds.use-case'
 import { CountAwaitingAcceptance } from './use-cases/count-awaiting-acceptance.use-case';
 import { CountPickupsUncollected } from './use-cases/count-pickups-uncollected.use-case';
 import { CountCostOverCap } from './use-cases/count-cost-over-cap.use-case';
+import { CountOrdersInProgress } from './use-cases/count-orders-in-progress.use-case';
 import { CountDeliveryProblems } from './use-cases/count-delivery-problems.use-case';
 
 // The ordering counts of the dashboard's work queue (dashboards upgrade, phase 1), on both Market
@@ -40,6 +41,13 @@ const id = <T extends string>(n: number): Id<T> => {
 const NOW = Temporal.Instant.from('2026-11-22T01:00:00Z');
 const STALE = NOW.subtract({ hours: 1 });
 const COUNT = { count: 3, overdue: 1, oldestAt: NOW.subtract({ hours: 4 }) };
+const IN_PROGRESS = {
+  'awaiting-acceptance': 1,
+  'to-prepare': 2,
+  ready: 3,
+  'pickup-waiting': 1,
+  shipped: 4,
+};
 
 describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
@@ -104,6 +112,11 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       reads.push({ method: 'over-cap', market: m, times: [] });
       return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
     },
+    ordersInProgress: (m, signal) => {
+      signals.push(signal);
+      reads.push({ method: 'in-progress', market: m, times: [] });
+      return failing ? Promise.reject(new Error('down')) : Promise.resolve(IN_PROGRESS);
+    },
     // The seller tasks have their own spec (seller-work-queue-counts.spec.ts).
     sellerLateOrders: () => Promise.reject(new Error('not an admin count')),
     sellerToShipToday: () => Promise.reject(new Error('not an admin count')),
@@ -117,6 +130,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
   const pickups = new CountPickupsUncollected(gate, { unitOfWork, counts });
   const problems = new CountDeliveryProblems(gate, { unitOfWork, counts });
   const overCap = new CountCostOverCap(gate, { unitOfWork, counts });
+  const inProgress = new CountOrdersInProgress(gate, { unitOfWork, counts });
   const query = (signal: AbortSignal = new AbortController().signal) => ({
     now: NOW,
     staleBefore: STALE,
@@ -185,6 +199,25 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
     ]);
     expect(reads).toEqual([{ method: 'over-cap', market, times: [] }]);
     expect(await overCap.execute(actor('seller'), query())).toEqual(err({ code: 'access.denied' }));
+    expect(reads).toHaveLength(1);
+  });
+
+  it('counts the orders in progress for a platform admin with ordering.order.view', async () => {
+    const waiting = new AbortController();
+    expect(await inProgress.execute(actor('admin'), query(waiting.signal))).toEqual(
+      ok(IN_PROGRESS),
+    );
+    expect(declarations.map((d) => [d.name, d.rule])).toEqual([
+      [
+        'ordering.count-orders-in-progress',
+        { kind: 'permissions', allOf: [ORDERING_ORDER_VIEW.key] },
+      ],
+    ]);
+    expect(reads).toEqual([{ method: 'in-progress', market, times: [] }]);
+    expect(signals).toEqual([waiting.signal]);
+    expect(await inProgress.execute(actor('seller'), query())).toEqual(
+      err({ code: 'access.denied' }),
+    );
     expect(reads).toHaveLength(1);
   });
 

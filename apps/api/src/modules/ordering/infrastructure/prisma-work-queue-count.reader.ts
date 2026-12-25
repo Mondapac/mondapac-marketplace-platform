@@ -8,7 +8,12 @@ import {
   type WorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
 import { attentionWhere } from '../domain/delivery-method';
-import { costOverCapWhere } from './fulfilment-stage-where';
+import {
+  IN_PROGRESS_STAGES,
+  type InProgressStage,
+  type OrdersInProgress,
+} from '../domain/fulfilment-stage';
+import { costOverCapWhere, inProgressPartWhere } from './fulfilment-stage-where';
 
 export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 export const toInstant = (date: Date): Temporal.Instant =>
@@ -224,6 +229,27 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       },
     });
     return { count, overdue: 0, oldestAt: null };
+  }
+
+  /**
+   * The orders on each in-progress chip, read from their parts: one row per order, never a count over
+   * `orders`, whose plan scans the whole table once the parts are misestimated. The partial indexes
+   * `seller_orders_market_id_open_to_ship_idx` and `seller_orders_market_id_shipped_idx` hold only
+   * the parts that are open or on their way. One stage after another, so the card takes one
+   * connection, and nothing is read once the caller gave up.
+   */
+  async ordersInProgress(market: MarketContext, signal: AbortSignal): Promise<OrdersInProgress> {
+    const parts = this.prisma.tx(market).orderingSellerOrder;
+    const counts = new Map<InProgressStage, number>();
+    for (const stage of IN_PROGRESS_STAGES) {
+      if (signal.aborted) throw new Error('The dashboard stopped waiting');
+      const orders = await parts.groupBy({
+        by: ['orderId'],
+        where: { marketId: market.marketId, ...inProgressPartWhere(stage) },
+      });
+      counts.set(stage, orders.length);
+    }
+    return Object.fromEntries(counts) as OrdersInProgress;
   }
 
   /** The ready pickups not collected, for the Market or (with `scope`) one seller's. */
