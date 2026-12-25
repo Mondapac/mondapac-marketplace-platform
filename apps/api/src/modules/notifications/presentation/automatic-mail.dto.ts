@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { lastChangedBody } from '../../../platform/audit/change-trail';
 import { LastChangedDto } from '../../../platform/audit/change-trail.dto';
-import type { AutomaticMailsView } from '../application/automatic-mail-switch-flow';
+import type { AutomaticMailsView } from '../application/use-cases/view-automatic-mails.use-case';
 import { AUTOMATIC_MAILS, type AutomaticMail } from '../domain/automatic-mail';
 
 // Bodies of the automatic email routes (marketing plan PR 5.4). Numbers only: no route says who

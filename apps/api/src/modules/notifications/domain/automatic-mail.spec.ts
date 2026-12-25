@@ -1,7 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   isBlocked,
-  isHeldOut,
   mailInstant,
   mailPercent,
   nextTake,
@@ -42,18 +41,6 @@ describe('taking an automatic email', () => {
   });
 });
 
-describe('the customers held out', () => {
-  it('are the same ones every time, others for each message, and about the share asked for', () => {
-    const accounts = Array.from({ length: 4000 }, (_, n) => `account-${n}`);
-    const out = accounts.filter((account) => isHeldOut('win-back', account, 500));
-    expect(out).toEqual(accounts.filter((account) => isHeldOut('win-back', account, 500)));
-    expect(out).not.toEqual(accounts.filter((account) => isHeldOut('welcome', account, 500)));
-    expect(out.length).toBeGreaterThan(140);
-    expect(out.length).toBeLessThan(260);
-    expect(accounts.some((account) => isHeldOut('win-back', account, 0))).toBe(false);
-  });
-});
-
 describe('the text of an automatic email', () => {
   const shopUrl = 'https://shop.example/';
 
@@ -62,7 +49,8 @@ describe('the text of an automatic email', () => {
     const { text } = renderAutomaticMail('welcome-offer', 'en', values);
     expect(text).toContain('First order discount: 10%\nMaximum discount: $15.00\n');
     expect(text).not.toContain('Minimum spend');
-    expect(text).not.toMatch(/\{\w+\}|\u0000/);
+    expect(text).not.toMatch(/\{\w+\}/);
+    expect(text).not.toContain('\u0000');
   });
 
   it('writes the end with its day, time and zone, and a percentage without needless digits', () => {

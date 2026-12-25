@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Temporal } from '@mondapac/shared-kernel';
 import {
   renderTemplate,
@@ -84,15 +83,6 @@ export function nextTake(
   return same.state === 'weekly-limit' ? 'retry' : null;
 }
 
-/**
- * Whether the customer is in the share that gets nothing, to compare with later: by a hash of the
- * message and the account, so it is the same customers in every run.
- */
-export function isHeldOut(message: AutomaticMail, accountId: string, holdOutBps: number): boolean {
-  const hash = createHash('sha256').update(`${message}:${accountId}`).digest();
-  return hash.readUInt32BE(0) % 10_000 < holdOutBps;
-}
-
 /** The templates of the automatic emails. */
 export const AUTOMATIC_TEMPLATES = [
   'welcome',
@@ -137,7 +127,7 @@ export const mailInstant = (at: Temporal.Instant, locale: string, timeZone: stri
     minute: '2-digit',
     timeZone,
     timeZoneName: 'short',
-  }).format(new Date(at.epochMilliseconds));
+  }).format(at.epochMilliseconds);
 
 /** Basis points as a percentage without needless digits ("10%", "7.5%"). */
 export const mailPercent = (bps: number): string => `${bps / 100}%`;

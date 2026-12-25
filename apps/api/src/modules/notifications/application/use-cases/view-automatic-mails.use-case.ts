@@ -8,6 +8,8 @@ import {
   type AutomaticMailsView,
 } from '../automatic-mail-switch-flow';
 
+export type { AutomaticMailsView } from '../automatic-mail-switch-flow';
+
 type Input = Record<string, never>;
 
 /** `notifications.view-automatic-mails`: the automatic emails, their switches and counts. */
