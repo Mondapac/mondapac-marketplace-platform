@@ -1,7 +1,8 @@
 'use client';
 
-import { absoluteTime, relativeTime } from '@mondapac/ui';
+import { relativeTime } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useInstant } from '../shared/panel-zone.tsx';
 import type { LanguageHistoryEntry } from './types.ts';
 
 /** Changes of the Market's languages, newest first: when, which language, from and to, the reason. */
@@ -18,6 +19,7 @@ export function HistoryList({
   const t = useTranslations('languages.history');
   const state = useTranslations('languages.state');
   const locale = useLocale();
+  const instant = useInstant();
   if (entries.length === 0) return <p className="text-sm text-fg-muted">{t('empty')}</p>;
   return (
     <ul className="flex flex-col divide-y divide-line-row text-sm">
@@ -38,14 +40,14 @@ export function HistoryList({
             </div>
           )}
           <time
-            // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
-            // "how long ago" depends on the moment it is worked out, so the hint may differ.
+            // "How long ago" depends on the moment it is worked out, so the hint may differ between the
+            // server and the browser.
             suppressHydrationWarning
             className="whitespace-nowrap text-fg-muted"
             dateTime={entry.changedAt}
             title={relativeTime(entry.changedAt, locale)}
           >
-            {`${absoluteTime(entry.changedAt, locale, 'UTC')} UTC`}
+            {instant(entry.changedAt)}
           </time>
         </li>
       ))}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-issuer-contact-source",
+  "area": "admin",
+  "title": "Record where an issuer's contact came from",
+  "desc": "Nothing records the source of a registered contact, and the reviewer does not see who added it or when. Ask for a source reference on Add, show the date to the reviewer, and consider a warning when the reviewer also added the contact.",
+  "src": "PR of issuer contacts (Hassan)",
+  "date": "2026-12-25",
+  "trig": "Before more than one person edits issuers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

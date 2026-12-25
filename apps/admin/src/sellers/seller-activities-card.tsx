@@ -10,12 +10,12 @@ import {
   TextField,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { SectionResult } from '@mondapac/ui';
 import type { ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { useSellerSection } from './seller-edit-form.tsx';
 import {
   EXTRA_MAX,
@@ -64,7 +64,7 @@ export function SellerActivitiesCard({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('sellers.activities');
-  const locale = useLocale();
+  const instant = useInstant();
   const [current, setCurrent] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [main, setMain] = useState<SearchSelectOption | null>(null);
@@ -227,7 +227,7 @@ export function SellerActivitiesCard({
         {current.lastChange === null ? null : (
           <p className="text-sm text-fg-muted">
             {t('last-change', {
-              when: formatInstant(current.lastChange.changedAt, locale),
+              when: instant(current.lastChange.changedAt),
               reason: current.lastChange.reason,
             })}
           </p>
@@ -250,7 +250,7 @@ export function SellerActivitiesCard({
               </div>
             )}
             <p className="text-sm text-fg-muted">
-              {t('request-when', { when: formatInstant(asked.requestedAt, locale) })}
+              {t('request-when', { when: instant(asked.requestedAt) })}
             </p>
             {canEdit && !editing ? (
               <ActionRow>

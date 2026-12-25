@@ -60,10 +60,11 @@ import {
   campaignEmailBody,
   campaignEmailsBody,
   EmailTextsBody,
+  PushTextsBody,
 } from './campaign-email.dto';
 import { bodyOf, DOCS, noStore, settle, versionIn } from './http-answers';
 
-const TERMS = ['kind', 'texts', 'linkId', 'groupId'] as const;
+const TERMS = ['channel', 'kind', 'texts', 'linkId', 'groupId'] as const;
 
 /** The answers every route of one email shares, besides its own success and conflict. */
 const EmailRoute = (summary: string, description: string, conflict: string) =>
@@ -86,7 +87,7 @@ const PROOF =
 
 /** The emails of a campaign, for admins (marketing plan PR 5.3). */
 @ApiTags('marketing')
-@ApiExtraModels(EmailTextsBody)
+@ApiExtraModels(EmailTextsBody, PushTextsBody)
 @RoutePopulation('admin')
 @ReadsSession()
 @Controller('marketing/admin')
@@ -144,8 +145,15 @@ export class AdminCampaignEmailsController {
     @Body() requestBody: unknown,
   ): Promise<CampaignEmailBody> {
     noStore(response);
-    const { kind, texts, linkId, groupId } = bodyOf(request, requestBody, TERMS);
-    const result = await this.create.execute(context, { campaignId, kind, texts, linkId, groupId });
+    const { channel, kind, texts, linkId, groupId } = bodyOf(request, requestBody, TERMS);
+    const result = await this.create.execute(context, {
+      campaignId,
+      channel,
+      kind,
+      texts,
+      linkId,
+      groupId,
+    });
     return campaignEmailBody(settle(this.#logger, 'marketing.email-create-route', context, result));
   }
 
@@ -166,8 +174,12 @@ export class AdminCampaignEmailsController {
   ): Promise<CampaignEmailBody> {
     noStore(response);
     const allowed = ['expectedVersion', ...TERMS];
-    const { expectedVersion, kind, texts, linkId, groupId } = bodyOf(request, requestBody, allowed);
-    const input = { emailId, expectedVersion, kind, texts, linkId, groupId };
+    const { expectedVersion, channel, kind, texts, linkId, groupId } = bodyOf(
+      request,
+      requestBody,
+      allowed,
+    );
+    const input = { emailId, expectedVersion, channel, kind, texts, linkId, groupId };
     const result = await this.edit.execute(context, input);
     return campaignEmailBody(settle(this.#logger, 'marketing.email-edit-route', context, result));
   }

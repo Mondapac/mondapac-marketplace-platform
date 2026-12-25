@@ -28,7 +28,7 @@ export const LIMITS: SliderLimits = {
   text: 160,
   buttonLabel: 24,
   alt: 160,
-  languages: 10,
+  languages: 20,
   minSeconds: 5,
   maxSeconds: 10,
 };

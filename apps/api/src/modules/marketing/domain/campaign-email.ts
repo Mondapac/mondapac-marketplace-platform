@@ -2,9 +2,14 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import { instantOf, type CampaignRecord, type FieldIssue } from './campaign';
 
-// The email of a campaign (marketing plan PR 5.3; docs/modules/marketing/campaign-emails.md): its
+// The email of a campaign (marketing plan PR 5.3; docs/modules/marketing/campaign-emails.md), and
+// since PR 5.5 its phone notification, which is the same but for its texts and its channel: its
 // texts per language, who gets it, when it goes, and the rules that decide whether it may. Pure:
 // the Market's numbers, the languages and the time come in. Sending itself is notifications' work.
+
+/** How it reaches a customer: a mail, or a notification on the devices they turned it on for. */
+export const CAMPAIGN_EMAIL_CHANNELS = ['email', 'push'] as const;
+export type CampaignEmailChannel = (typeof CAMPAIGN_EMAIL_CHANNELS)[number];
 
 /** The kinds of marketing mail a campaign may send; the customer agrees to each on its own. */
 export const CAMPAIGN_EMAIL_KINDS = ['offers', 'news'] as const;
@@ -63,6 +68,9 @@ export const MAX_EMAIL_HEADING = 80;
 export const MAX_EMAIL_PARAGRAPH = 500;
 export const MAX_EMAIL_PARAGRAPHS = 4;
 export const MAX_EMAIL_BUTTON = 30;
+/** What a closed notification shows of itself on common phones, with some room. */
+export const MAX_PUSH_TITLE = 50;
+export const MAX_PUSH_BODY = 120;
 /** An email that could not go to everybody by then ends; an offer is not mailed days late. */
 export const MAX_SENDING_HOURS = 72;
 /** A count older than this is taken again before the email is scheduled. */
@@ -80,16 +88,35 @@ export interface EmailTexts {
   readonly button: string;
 }
 
-/** What the admin writes. Every change of it needs a new count, sample and approval. */
-export interface CampaignEmailTerms {
+/** One notification in one language: plain text on one line each. A tap opens the link. */
+export interface PushTexts {
+  readonly title: string;
+  readonly body: string;
+}
+
+interface CommonTerms {
   readonly kind: CampaignEmailKind;
-  /** By language; the Market's default language is always there. */
-  readonly texts: Readonly<Record<string, EmailTexts>>;
-  /** The campaign's link the button opens. */
+  /** The campaign's link the button, or a tap on the notification, opens. */
   readonly linkId: Id<'CampaignLink'>;
   /** Only customers of this group; null is everybody who agreed to the kind. */
   readonly groupId: Id<'CustomerGroup'> | null;
 }
+
+/** The texts by language; the Market's default language is always there. */
+export interface MailTerms {
+  readonly channel: 'email';
+  readonly texts: Readonly<Record<string, EmailTexts>>;
+}
+export interface PushTerms {
+  readonly channel: 'push';
+  readonly texts: Readonly<Record<string, PushTexts>>;
+}
+
+/**
+ * What the admin writes. Every change of it needs a new count, sample and approval. The channel
+ * never changes: who agreed to it, and what a text may be, hang on it.
+ */
+export type CampaignEmailTerms = CommonTerms & (MailTerms | PushTerms);
 
 /** Who a count was made of: the staff test accounts, or every customer who agreed. */
 export type CountedMode = 'test' | 'live';
@@ -114,7 +141,7 @@ export interface EmailSample {
   readonly at: Temporal.Instant;
 }
 
-export interface CampaignEmailRecord extends CampaignEmailTerms {
+interface CampaignEmailState {
   readonly id: Id<'CampaignEmail'>;
   readonly campaignId: Id<'Campaign'>;
   readonly status: CampaignEmailStatus;
@@ -146,6 +173,8 @@ export interface CampaignEmailRecord extends CampaignEmailTerms {
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
+
+export type CampaignEmailRecord = CampaignEmailTerms & CampaignEmailState;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -205,14 +234,50 @@ function textsOf(raw: unknown, path: string, issues: FieldIssue[]): EmailTexts {
   };
 }
 
+function pushTextsOf(raw: unknown, path: string, issues: FieldIssue[]): PushTexts {
+  const input = isRecord(raw) ? raw : {};
+  if (!isRecord(raw)) issues.push({ path, code: 'type' });
+  return {
+    title: textOf(input.title, MAX_PUSH_TITLE, `${path}.title`, issues),
+    body: textOf(input.body, MAX_PUSH_BODY, `${path}.body`, issues),
+  };
+}
+
+/** The texts of every language. `languages` are those they may be written in, the default first. */
+function textsByLanguage<T>(
+  raw: unknown,
+  languages: readonly string[],
+  one: (raw: unknown, path: string, issues: FieldIssue[]) => T,
+  issues: FieldIssue[],
+): Record<string, T> {
+  const texts: Record<string, T> = {};
+  if (!isRecord(raw)) {
+    issues.push({ path: 'texts', code: 'type' });
+    return texts;
+  }
+  const first = languages[0];
+  if (first === undefined || !Object.hasOwn(raw, first)) {
+    issues.push({ path: `texts.${first ?? 'default'}`, code: 'required' });
+  }
+  for (const [language, value] of Object.entries(raw)) {
+    if (languages.includes(language)) texts[language] = one(value, `texts.${language}`, issues);
+    else issues.push({ path: 'texts', code: 'language' });
+  }
+  return texts;
+}
+
 function idOf<T extends string>(raw: unknown): Id<T> | null {
   const id = typeof raw === 'string' ? parseId<T>(raw) : null;
   return id !== null && id.ok ? id.value : null;
 }
 
-/** The terms of an email. `languages` are those texts may be written in, the default first. */
+/**
+ * The terms of an email or a notification; without a channel it is an email. `languages` are those
+ * texts may be written in, the default first.
+ */
 export function parseEmailTerms(
   raw: {
+    readonly channel?: unknown;
     readonly kind?: unknown;
     readonly texts?: unknown;
     readonly linkId?: unknown;
@@ -221,6 +286,11 @@ export function parseEmailTerms(
   languages: readonly string[],
 ): Result<CampaignEmailTerms, readonly FieldIssue[]> {
   const issues: FieldIssue[] = [];
+  const channel =
+    raw.channel === undefined
+      ? 'email'
+      : CAMPAIGN_EMAIL_CHANNELS.find((one) => one === raw.channel);
+  if (channel === undefined) return err([{ path: 'channel', code: 'value' }]);
   const kind = CAMPAIGN_EMAIL_KINDS.find((one) => one === raw.kind);
   if (kind === undefined) issues.push({ path: 'kind', code: 'value' });
   const linkId = idOf<'CampaignLink'>(raw.linkId);
@@ -230,37 +300,31 @@ export function parseEmailTerms(
   if (raw.groupId !== undefined && raw.groupId !== null && groupId === null) {
     issues.push({ path: 'groupId', code: 'value' });
   }
-  const texts: Record<string, EmailTexts> = {};
-  if (isRecord(raw.texts)) {
-    const first = languages[0];
-    if (first === undefined || !Object.hasOwn(raw.texts, first)) {
-      issues.push({ path: `texts.${first ?? 'default'}`, code: 'required' });
-    }
-    for (const [language, value] of Object.entries(raw.texts)) {
-      if (languages.includes(language)) {
-        texts[language] = textsOf(value, `texts.${language}`, issues);
-      } else {
-        issues.push({ path: 'texts', code: 'language' });
-      }
-    }
-  } else {
-    issues.push({ path: 'texts', code: 'type' });
-  }
+  const terms: MailTerms | PushTerms =
+    channel === 'email'
+      ? { channel, texts: textsByLanguage(raw.texts, languages, textsOf, issues) }
+      : { channel, texts: textsByLanguage(raw.texts, languages, pushTextsOf, issues) };
   return issues.length > 0 || kind === undefined || linkId === null
     ? err(issues)
-    : ok({ kind, texts, linkId, groupId });
+    : ok({ ...terms, kind, linkId, groupId });
 }
+
+const linesOf = (texts: EmailTexts | PushTexts): readonly unknown[] =>
+  'title' in texts
+    ? [texts.title, texts.body]
+    : [texts.subject, texts.heading, texts.paragraphs, texts.button];
 
 /** The same terms, whatever the order the languages came in. */
 export function sameTerms(a: CampaignEmailTerms, b: CampaignEmailTerms): boolean {
   const flat = (terms: CampaignEmailTerms) =>
     JSON.stringify([
+      terms.channel,
       terms.kind,
       terms.linkId,
       terms.groupId,
-      Object.entries(terms.texts)
+      Object.entries<EmailTexts | PushTexts>(terms.texts)
         .sort(([x], [y]) => (x < y ? -1 : 1))
-        .map(([language, one]) => [language, one.subject, one.heading, one.paragraphs, one.button]),
+        .map(([language, one]) => [language, linesOf(one)]),
     ]);
   return flat(a) === flat(b);
 }
@@ -303,8 +367,12 @@ export const EMAIL_BLOCKERS = [
 export type EmailBlocker = (typeof EMAIL_BLOCKERS)[number];
 
 export interface EmailSurroundings {
+  /** The mode of its channel. */
   readonly mode: 'off' | 'test' | 'live';
-  /** Business details name the sender, and the mail can carry its unsubscribe link and contact. */
+  /**
+   * Business details name the sender, and the mail can carry its unsubscribe link and contact; for a
+   * notification: the server has its push key and the Market lets customers turn it on.
+   */
   readonly senderReady: boolean;
   readonly campaign: Pick<CampaignRecord, 'status' | 'endsAt'>;
   readonly link: { readonly path: string; readonly active: boolean } | null;

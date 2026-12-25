@@ -51,6 +51,7 @@ import {
   type CampaignRepository,
 } from '../application/ports/campaign.repository';
 import { DELIVERY_ZONES, type DeliveryZones } from '../application/ports/delivery-zones';
+import { CAMPAIGN_PUSH_REGISTRY, type CampaignPushRegistry } from '../contracts/campaign-push';
 import { EMAIL_AUDIENCE, type EmailAudience } from '../application/ports/email-audience';
 import { EMAIL_SAMPLE_LIMIT, type EmailSampleLimit } from '../application/ports/email-sample-limit';
 import { MARKETING_POLICY, type MarketingPolicy } from '../application/ports/marketing-policy';
@@ -120,9 +121,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: EMAIL_AUDIENCE,
-    inject: [LEGAL_FACADE, CUSTOMER_GROUP_AUDIENCE_FACADE],
-    useFactory: (legal: LegalFacade, groups: CustomerGroupAudienceFacade): EmailAudience =>
-      new FacadeEmailAudience(legal, groups),
+    inject: [LEGAL_FACADE, CUSTOMER_GROUP_AUDIENCE_FACADE, CAMPAIGN_PUSH_REGISTRY],
+    useFactory: (
+      legal: LegalFacade,
+      groups: CustomerGroupAudienceFacade,
+      push: CampaignPushRegistry,
+    ): EmailAudience => new FacadeEmailAudience(legal, groups, push),
   },
   {
     provide: TEXT_LANGUAGES,

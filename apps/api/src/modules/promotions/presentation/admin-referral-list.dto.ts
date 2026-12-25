@@ -59,6 +59,13 @@ export class ReferralRowBody {
   people!: ReferralPeopleBody | null;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) orderId!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) heldAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When a WAITING referral (its order can still be returned) is looked at again.',
+  })
+  dueAt!: string | null;
   @ApiProperty({ enum: REFERRAL_HOLD_REASONS, isArray: true }) holdReasons!: string[];
   @ApiProperty({
     nullable: true,
@@ -130,6 +137,7 @@ const rowBody = (row: ReferralListRow): ReferralRowBody => ({
   people: row.people,
   orderId: row.orderId,
   heldAt: row.heldAt?.toString() ?? null,
+  dueAt: row.dueAt?.toString() ?? null,
   holdReasons: [...row.holdReasons],
   releaseRequestedAt: row.releaseRequestedAt?.toString() ?? null,
   lastCheck:

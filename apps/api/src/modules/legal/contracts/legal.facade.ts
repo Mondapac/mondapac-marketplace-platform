@@ -46,6 +46,52 @@ export interface LegalFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<{ readonly withdrawn: boolean }, AccessDenied>>;
+
+  /**
+   * Whether the signed-in customer agreed to marketing notifications on their devices (channel
+   * `push`, marketing plan PR 5.5). Rule `own-resources`: the account is the session's.
+   */
+  ownPushConsent(
+    context: CallContext,
+  ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
+
+  /**
+   * The signed-in customer agrees to marketing notifications on their devices, with the version of
+   * the words that were shown (`validation.failed` for any other), or takes that back. Rule
+   * `own-resources`. Notifications calls it from the switch of a device, never on its own.
+   */
+  setOwnPushConsent(
+    context: CallContext,
+    consent: { readonly granted: true; readonly wording: unknown } | { readonly granted: false },
+  ): Promise<
+    Result<
+      { readonly granted: boolean },
+      | AccessDenied
+      | {
+          readonly code: 'validation.failed';
+          readonly fields: readonly { readonly path: string; readonly code: string }[];
+        }
+    >
+  >;
+
+  /**
+   * Whether a marketing notification of this kind may go to the devices of this customer account
+   * now, from the consent of the channel `push` alone. Rule `system`.
+   */
+  marketingPushConsentOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    kind: EmailKind,
+  ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
+
+  /**
+   * A page of the customer accounts that agree now to marketing notifications of this kind, read
+   * like {@link marketingEmailAudience}. Whether they still have a device is not legal's to know.
+   */
+  marketingPushAudience(
+    context: CallContext,
+    page: Parameters<LegalFacade['marketingEmailAudience']>[1],
+  ): ReturnType<LegalFacade['marketingEmailAudience']>;
 }
 
 export const LEGAL_FACADE = Symbol('LEGAL_FACADE');

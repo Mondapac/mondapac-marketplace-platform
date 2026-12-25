@@ -35,7 +35,9 @@ export function BarList({
           <>
             <span className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 break-words text-fg">{item.label}</span>
-              <span className="shrink-0 font-medium text-fg">{item.display}</span>
+              <span className="shrink-0 font-medium text-fg">
+                <bdi>{item.display}</bdi>
+              </span>
             </span>
             {item.value === null ? null : (
               <span
@@ -100,7 +102,7 @@ export function Funnel({
             <span className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 break-words text-fg">{step.label}</span>
               <span className="shrink-0 font-medium text-fg">
-                {step.display}
+                <bdi>{step.display}</bdi>
                 {i === 0 || !showShare ? null : (
                   <span className="ms-2 text-xs font-normal text-fg-muted">
                     {Math.round(share)}%

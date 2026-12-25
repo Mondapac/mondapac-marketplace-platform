@@ -748,6 +748,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: a promotion has at most one open review entry (a unique key over open rows only).
   'promotions.promotion_reviews_one_open_idx':
     "CREATE UNIQUE INDEX promotion_reviews_one_open_idx ON promotions.promotion_reviews USING btree (market_id, promotion_id) WHERE (status = 'OPEN'::text)",
+  // Promotions: the gift coupons that wait for a second admin, longest wait first.
+  'promotions.promotion_gift_coupons_pending_idx':
+    "CREATE INDEX promotion_gift_coupons_pending_idx ON promotions.promotion_gift_coupons USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",
   // Promotions: the apology coupons that wait for a second admin, longest wait first.
   'promotions.promotion_apologies_pending_idx':
     "CREATE INDEX promotion_apologies_pending_idx ON promotions.promotion_apologies USING btree (market_id, requested_at, id) WHERE (status = 'PENDING'::text)",
@@ -774,6 +777,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_reserved_idx ON promotions.redemptions USING btree (market_id, reserved_at, id) WHERE (status = 'RESERVED'::text)",
   'promotions.redemptions_units_live_idx':
     "CREATE INDEX redemptions_units_live_idx ON promotions.redemptions USING btree (market_id, promotion_id, units) WHERE ((status <> 'RELEASED'::text) AND (units IS NOT NULL))",
+  // FE-20261225-referral-reward-after-refund-window: the referrals whose return period is over.
+  'promotions.referrals_due_idx':
+    "CREATE INDEX referrals_due_idx ON promotions.referrals USING btree (market_id, due_at, id) WHERE (status = 'WAITING'::text)",
   'promotions.referrals_held_idx':
     "CREATE INDEX referrals_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (status = 'HELD'::text)",
 };

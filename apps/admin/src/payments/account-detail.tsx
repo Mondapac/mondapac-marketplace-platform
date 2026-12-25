@@ -1,6 +1,8 @@
+'use client';
+
 import { Banner, Card, PageHeader } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
-import { formatInstant } from '../shared/format.ts';
+import { useTranslations } from 'next-intl';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { known } from '../sellers/format.ts';
 import { AccountStatusBadge } from './status-badge.tsx';
 import { CHANGE_KINDS, type ConnectedAccountDetail } from './types.ts';
@@ -8,15 +10,15 @@ import { CHANGE_KINDS, type ConnectedAccountDetail } from './types.ts';
 /** One connected account with its change history. Read-only. */
 export function AccountDetail({ account }: { readonly account: ConnectedAccountDetail }) {
   const t = useTranslations('payments.accounts');
-  const locale = useLocale();
+  const instant = useInstant();
   const rows: readonly { readonly label: string; readonly value: string }[] = [
     { label: t('col.ready'), value: t(account.ready ? 'yes' : 'no') },
     { label: t('col.requirements'), value: String(account.requirementsDue) },
     { label: t('field.past-due'), value: t(account.requirementsPastDue ? 'yes' : 'no') },
-    { label: t('col.cooling-off'), value: formatInstant(account.coolingOffUntil, locale) },
+    { label: t('col.cooling-off'), value: instant(account.coolingOffUntil) },
     { label: t('col.paused'), value: t(account.payoutsPaused ? 'yes' : 'no') },
-    { label: t('col.last-read'), value: formatInstant(account.lastReadAt, locale) },
-    { label: t('field.created'), value: formatInstant(account.createdAt, locale) },
+    { label: t('col.last-read'), value: instant(account.lastReadAt) },
+    { label: t('field.created'), value: instant(account.createdAt) },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -58,7 +60,7 @@ export function AccountDetail({ account }: { readonly account: ConnectedAccountD
                 key={`${change.detectedAt}-${change.kind}`}
                 className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:grid sm:grid-cols-[minmax(0,var(--mp-size-data-label))_minmax(0,1fr)] sm:gap-x-6"
               >
-                <span className="text-fg-muted">{formatInstant(change.detectedAt, locale)}</span>
+                <span className="text-fg-muted">{instant(change.detectedAt)}</span>
                 <span className="font-medium">
                   {t(`change.${known(change.kind, CHANGE_KINDS)}`)}
                 </span>

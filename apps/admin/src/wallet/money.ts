@@ -100,3 +100,6 @@ const big = (value: string): bigint => (DIGITS.test(value) ? BigInt(value) : 0n)
 export const isMore = (left: string, right: string): boolean => big(left) > big(right);
 export const sumMinor = (left: string, right: string): string =>
   (big(left) + big(right)).toString();
+/** One amount as many times as it can be taken. */
+export const timesMinor = (value: string, times: number): string =>
+  (big(value) * BigInt(times)).toString();

@@ -7,11 +7,11 @@ import {
   type StoreSchedule,
 } from './store-schedule';
 
-// Which time a scheduled delivery may use (ADR-0064 decisions 4 and 5). A store with hours of its
-// own delivers inside its open time. A store on the Market's week keeps the Market's rule, which
-// limits no window, except in the time one of its own special days or its status covers. Published
-// with the sellers contract like the questions of `store-schedule.ts`. Also when the store's next
-// working day ends, which a cancel of the platform waits for (decision 6). Pure: no clock, no I/O.
+// Which time a scheduled delivery may use (ADR-0064 decision 4, ADR-0069): the store's open time,
+// whether the week is its own or the Market's. Also when the store's next working day ends, which a
+// cancel of the platform waits for, and whether a time is left as the week has it, which decides that
+// for a store on the Market's week (ADR-0064 decisions 5 and 6). Published with the sellers contract
+// like the questions of `store-schedule.ts`. Pure: no clock, no I/O.
 
 const compare = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b);
 
@@ -54,36 +54,60 @@ function coveredTime(schedule: StoreSchedule): readonly OpenSpan[] {
   ];
 }
 
-/**
- * The stretches of `from` to `to` a scheduled delivery window may lie in, in order, joined where
- * they touch and cut to the range. A window is on offer when one stretch holds all of it.
- */
-export function deliverySpans(
+/** The open time that touches `from` to `to`, in order; not cut to the range. */
+function openAround(
   schedule: StoreSchedule,
   from: Temporal.Instant,
   to: Temporal.Instant,
 ): readonly OpenSpan[] {
-  if (compare(from, to) >= 0) return [];
   const dateOf = (at: Temporal.Instant) => at.toZonedDateTimeISO(schedule.zone).toPlainDate();
   // From the day before: its evening may still run.
   const first = dateOf(from).subtract({ days: 1 });
-  const open = openSpans(
-    schedule,
-    first,
-    first.until(dateOf(to), { largestUnit: 'days' }).days + 1,
-  );
-  const free =
-    schedule.weekOf === 'store'
-      ? []
-      : coveredTime(schedule).reduce(without, [{ start: from, end: to }] as readonly OpenSpan[]);
-  return joined(
-    [...open, ...free]
+  return openSpans(schedule, first, first.until(dateOf(to), { largestUnit: 'days' }).days + 1);
+}
+
+/** `spans` joined where they touch and cut to the range `from` to `to`. */
+const cutTo = (
+  spans: readonly OpenSpan[],
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+): readonly OpenSpan[] =>
+  joined(
+    spans
       .map((span) => ({
         start: compare(span.start, from) > 0 ? span.start : from,
         end: compare(span.end, to) < 0 ? span.end : to,
       }))
       .filter((span) => compare(span.start, span.end) < 0),
   );
+
+/**
+ * The stretches of `from` to `to` a scheduled delivery window may lie in: the store's open time, in
+ * order, joined where they touch and cut to the range. A window is on offer when one stretch holds
+ * all of it.
+ */
+export const deliverySpans = (
+  schedule: StoreSchedule,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+): readonly OpenSpan[] =>
+  compare(from, to) >= 0 ? [] : cutTo(openAround(schedule, from, to), from, to);
+
+/**
+ * Whether no special day, closed days or pause of the store closes any of `from` to `to`. Time that
+ * only the week closes does not count, and neither does busy time.
+ */
+export function isWeekKeptBetween(
+  schedule: StoreSchedule,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+): boolean {
+  if (compare(from, to) >= 0) return true;
+  const uncovered = coveredTime(schedule).reduce(without, [
+    { start: from, end: to },
+  ] as readonly OpenSpan[]);
+  const [span] = cutTo([...uncovered, ...openAround(schedule, from, to)], from, to);
+  return span !== undefined && span.start.equals(from) && span.end.equals(to);
 }
 
 /**

@@ -70,7 +70,7 @@ export function Ring({ label, percent, display, caption, size = 140, emptyLabel 
           title={shown}
           className={`max-w-[70%] truncate font-semibold text-fg ${shown.length > 9 ? 'text-sm' : shown.length > 6 ? 'text-lg' : 'text-2xl'}`}
         >
-          {shown}
+          <bdi>{shown}</bdi>
         </span>
         {caption === undefined ? null : <span className="text-xs text-fg-muted">{caption}</span>}
       </div>

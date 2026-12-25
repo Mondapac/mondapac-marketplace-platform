@@ -1,8 +1,9 @@
 'use client';
 
-import { absoluteTime, Banner, Button, Dialog, relativeTime } from '@mondapac/ui';
+import { Banner, Button, Dialog, relativeTime } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { useInstant } from '../../shared/panel-zone.tsx';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
 import { OnlyApproverNote } from './only-approver-note.tsx';
 import { SelfApproveDialog } from './self-approve-dialog.tsx';
@@ -56,6 +57,7 @@ export function TypeCreationCard({
   const td = useTranslations('certificates.types.dialog');
   const tr = useTranslations();
   const locale = useLocale();
+  const instant = useInstant();
   const call = useTypeCall(csrfToken);
   const cancel = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<Answer | null>(null);
@@ -108,16 +110,15 @@ export function TypeCreationCard({
       <p className="text-sm">{t('hidden')}</p>
       <p className="text-sm wrap-anywhere">
         {proposer ? t('proposed-by-you') : t('proposed-by-other')} {t('on')}{' '}
-        {/* UTC, as every other time on the type pages. */}
         <time
-          // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
-          // "how long ago" depends on the moment it is worked out, so the hint may differ.
+          // "How long ago" depends on the moment it is worked out, so the hint may differ between the
+          // server and the browser.
           suppressHydrationWarning
           dateTime={proposal.proposedAt}
           title={relativeTime(proposal.proposedAt, locale)}
           className="whitespace-nowrap"
         >
-          {t('utc', { time: absoluteTime(proposal.proposedAt, locale, 'UTC') || '-' })}
+          {instant(proposal.proposedAt)}
         </time>
         {reason === null ? null : (
           <>

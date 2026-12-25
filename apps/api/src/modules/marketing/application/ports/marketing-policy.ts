@@ -27,6 +27,8 @@ export interface MarketingSettings {
 export interface CampaignEmailSettings {
   /** `test` counts and mails only the test accounts. */
   readonly mode: 'off' | 'test' | 'live';
+  /** The same for the phone notifications of campaigns; everything below holds for both. */
+  readonly pushMode: 'off' | 'test' | 'live';
   readonly testAccountIds: readonly Id<'Account'>[];
   /** More recipients than this need a second person. */
   readonly approvalAbove: number;

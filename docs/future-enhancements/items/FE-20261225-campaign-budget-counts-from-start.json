@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-budget-counts-from-start",
+  "area": "admin",
+  "title": "Count a campaign's spend from its first order, not from its first check",
+  "desc": "The budget check (countSpend in marketing/domain/budget.ts) takes its first reading, up to five minutes after the start, as the baseline. What was spent between the start and that reading is never counted: in the try the page said 'Spent here' 16.40 while the results said 'Discount cost' 22.41. The budget can therefore be passed by the spend of the first minutes. Take the baseline when the campaign starts running.",
+  "src": "Second browser try on the real API, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "Before the first real campaign with a budget",
+  "prio": "متوسط",
+  "status": "موکول"
+}

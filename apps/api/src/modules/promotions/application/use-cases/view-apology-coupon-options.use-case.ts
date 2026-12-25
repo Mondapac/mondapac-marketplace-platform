@@ -1,11 +1,11 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PROMOTIONS_APOLOGY_COUPON_GIVE } from '../../contracts/permissions';
-import { viewApologyOptions, type ApologyOptions } from '../apology-flow';
+import { viewApologyOptions, type ApologyOptions, type CouponOptions } from '../apology-flow';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
-export type { ApologyOptions };
+export type { ApologyOptions, CouponOptions };
 
 type Input = Record<string, never>;
 type Output = ApologyOptions;

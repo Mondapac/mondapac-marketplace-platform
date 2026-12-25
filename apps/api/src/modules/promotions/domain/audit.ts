@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { GIFT_DECLINE_REASONS, GIFT_LIMITS } from './gift-coupon';
 import { APOLOGY_DECLINE_REASONS, APOLOGY_LIMITS, APOLOGY_REASONS } from './apology';
 import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
@@ -35,6 +36,7 @@ export const PROMOTIONS_SETTINGS_TARGET = 'promotions.market-settings';
 export const PROMOTION_TARGET = 'promotions.promotion';
 export const COUPON_TARGET = 'promotions.coupon';
 export const APOLOGY_TARGET = 'promotions.apology-coupon';
+export const GIFT_COUPON_TARGET = 'promotions.gift-coupon';
 export const REFERRAL_PROGRAM_TARGET = 'promotions.referral-program';
 export const REFERRAL_TARGET = 'promotions.referral';
 export const PROMOTION_REVIEW_TARGET = 'promotions.promotion-review';
@@ -269,6 +271,7 @@ export const CouponGranted = defineAuditAction({
     source: auditField.enumOf(codesOf(COUPON_SOURCES)),
     maxUses: auditField.integer(),
     amount: auditField.optional(auditField.money()),
+    cap: auditField.optional(auditField.money()),
     endsAt: auditField.optional(auditField.instant()),
     testMode: auditField.boolean(),
     ...stepUp,
@@ -334,6 +337,50 @@ export const ApologyDeclined = defineAuditAction({
     ...apology,
     requestedBy: auditField.id(),
     declineReason: auditField.enumOf(codesOf(APOLOGY_DECLINE_REASONS)),
+  },
+});
+
+/** What an audit row says about a gift coupon: the most it can cost, and never the note. */
+const giftCoupon = {
+  promotionId: auditField.id(),
+  customerAccountId: auditField.id(),
+  maxUses: auditField.integer(),
+  value: auditField.money(),
+};
+
+/** An admin gave a gift coupon within the limits. */
+export const GiftCouponGiven = defineAuditAction({
+  action: 'promotions.gift-coupon.given',
+  targetType: GIFT_COUPON_TARGET,
+  actors: ['authenticated'],
+  after: { ...giftCoupon, couponId: auditField.id() },
+});
+
+/** An admin asked for a gift coupon above a limit; no coupon exists yet. */
+export const GiftCouponRequested = defineAuditAction({
+  action: 'promotions.gift-coupon.requested',
+  targetType: GIFT_COUPON_TARGET,
+  actors: ['authenticated'],
+  after: { ...giftCoupon, overLimit: auditField.enumOf(codesOf(GIFT_LIMITS)) },
+});
+
+/** A second admin approved it: the coupon was given. */
+export const GiftCouponApproved = defineAuditAction({
+  action: 'promotions.gift-coupon.approved',
+  targetType: GIFT_COUPON_TARGET,
+  actors: ['authenticated'],
+  after: { ...giftCoupon, requestedBy: auditField.id(), couponId: auditField.id(), ...stepUp },
+});
+
+/** A second admin declined it. */
+export const GiftCouponDeclined = defineAuditAction({
+  action: 'promotions.gift-coupon.declined',
+  targetType: GIFT_COUPON_TARGET,
+  actors: ['authenticated'],
+  after: {
+    ...giftCoupon,
+    requestedBy: auditField.id(),
+    declineReason: auditField.enumOf(codesOf(GIFT_DECLINE_REASONS)),
   },
 });
 
@@ -436,6 +483,10 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   ApologyRequested,
   ApologyApproved,
   ApologyDeclined,
+  GiftCouponGiven,
+  GiftCouponRequested,
+  GiftCouponApproved,
+  GiftCouponDeclined,
   ReferralProgramPublished,
   ReferralReleaseRequested,
   ReferralReleased,

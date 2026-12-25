@@ -49,6 +49,7 @@ import {
 import { TypeRevisionReverter } from '../application/registry/registry-reverters';
 import type { RegistryDependencies } from '../application/registry/registry.shared';
 import { IssuerActivate } from '../application/use-cases/issuer-activate.use-case';
+import { IssuerAddContact } from '../application/use-cases/issuer-add-contact.use-case';
 import { IssuerApproveReactivation } from '../application/use-cases/issuer-approve-reactivation.use-case';
 import { IssuerCloseToNew } from '../application/use-cases/issuer-close-to-new.use-case';
 import { IssuerCreate } from '../application/use-cases/issuer-create.use-case';
@@ -58,6 +59,7 @@ import { IssuerProposalReject } from '../application/use-cases/issuer-proposal-r
 import { IssuerProposalWithdraw } from '../application/use-cases/issuer-proposal-withdraw.use-case';
 import { IssuerRead } from '../application/use-cases/issuer-read.use-case';
 import { IssuerRequestReactivation } from '../application/use-cases/issuer-request-reactivation.use-case';
+import { IssuerRetireContact } from '../application/use-cases/issuer-retire-contact.use-case';
 import { IssuersList } from '../application/use-cases/issuers-list.use-case';
 import {
   SendDerecognitionMail,
@@ -112,6 +114,8 @@ export const registryUseCases = [
   IssuerApproveReactivation,
   IssuerProposalReject,
   IssuerProposalWithdraw,
+  IssuerAddContact,
+  IssuerRetireContact,
 ] as const;
 
 const useCaseProviders: readonly FactoryProvider[] = registryUseCases.map(

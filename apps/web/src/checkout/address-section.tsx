@@ -20,7 +20,7 @@ import type {
 import { AREA_CHECK_MIN, useAreaCheck, type AreaCheck } from '../delivery/area-check.ts';
 import { AddressCard, AddressDialog } from './address-picker.tsx';
 import { isPostcodeQuery, placeLine, suggestPlaces } from './address-search.ts';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 
 // The checkout's Delivery address section: one row per saved address, or a new address found
 // with one search field (postcode or street; a suburb pick narrows to its streets) and confirmed
@@ -215,7 +215,7 @@ export function AddressSection({
               {recipientName(a)}
               {a.isDefault ? <span className="badge">{t('default')}</span> : null}
             </b>
-            <span>{savedLine(a)}</span>
+            <span>{isolate(savedLine(a), locale)}</span>
             <span>{ltr(a.phone, locale)}</span>
           </label>
         ))}
@@ -390,9 +390,11 @@ function PickedAddress({
       <div className={problem ? 'acsel bad' : 'acsel'}>
         <Icon name="pin" />
         <div>
-          <b>{place.street}</b>
+          <b>{isolate(place.street, locale)}</b>
           <small>
-            {place.suburb} {place.regionCode} {place.postcode}
+            <bdi>
+              {place.suburb} {place.regionCode} {place.postcode}
+            </bdi>
           </small>
         </div>
         {areaCheck.state === 'in' ? (
@@ -435,6 +437,7 @@ function AddressSearch({
   readonly onChange: (value: NewAddress) => void;
   readonly focusOnShow: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations('checkout');
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -497,7 +500,7 @@ function AddressSearch({
         <div className="acchip">
           <span>
             <Icon name="pin" />
-            {placeLine(value.suburbPick)}
+            {isolate(placeLine(value.suburbPick), locale)}
           </span>
           <button
             className="lnk"
@@ -552,12 +555,16 @@ function AddressSearch({
               <Icon name="pin" />
               {place.street === '' ? (
                 <span>
-                  <b>{place.suburb}</b> {place.regionCode} {place.postcode}
+                  <bdi>
+                    <b>{place.suburb}</b> {place.regionCode} {place.postcode}
+                  </bdi>
                   <small>{t('suburb-then-street')}</small>
                 </span>
               ) : (
                 <span>
-                  <b>{place.street}</b>, {place.suburb} {place.regionCode} {place.postcode}
+                  <bdi>
+                    <b>{place.street}</b>, {place.suburb} {place.regionCode} {place.postcode}
+                  </bdi>
                 </span>
               )}
             </li>

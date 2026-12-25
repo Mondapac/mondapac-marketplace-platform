@@ -88,6 +88,7 @@ function filtersOf(query: Query): Record<string, string> {
 const ICON: Readonly<Record<string, IconName>> = {
   account: 'user',
   orders: 'receipt',
+  reviews: 'star',
   admin: 'shield-check',
 };
 
