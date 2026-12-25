@@ -51,7 +51,11 @@ describe.each(TEST_MARKETS)('Update team access in market %s (database integrati
   const checkedIn = new CheckedInRoleSeed().roles();
   /** This file's role, as the build under test ships it. */
   let own: SeededRole | null = null;
-  const seed: RoleSeed = { roles: () => (own === null ? checkedIn : [...checkedIn, own]) };
+  /** Roles of the build whose seed transaction has not run or failed. */
+  let notSeeded: readonly SeededRole[] = [];
+  const seed: RoleSeed = {
+    roles: () => [...checkedIn, ...(own === null ? [] : [own]), ...notSeeded],
+  };
   let app: NestExpressApplication;
   let sql: Client;
   let logs: jest.SpyInstance[];
@@ -80,6 +84,7 @@ describe.each(TEST_MARKETS)('Update team access in market %s (database integrati
     await app.close();
   });
   beforeEach(() => {
+    notSeeded = [];
     logs = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
       jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
     );
@@ -299,6 +304,37 @@ describe.each(TEST_MARKETS)('Update team access in market %s (database integrati
     ]);
     expect(await stepsOf(sellerId)).toHaveLength(1);
     expect(await auditOf(sellerId)).toHaveLength(1);
+  });
+
+  it('offers and accepts nothing while a default role is not seeded at the version of the build', async () => {
+    own = null;
+    await ship(1, [{ key: FIRST, revision: 9201 }]);
+    const sellerId = await store();
+    const owner = await member(sellerId, await roleId('seller-owner'));
+    const view = async () => {
+      const read = await app.get(ViewTeamAccessUpdate).execute(as(owner, sellerId), {});
+      return read.ok && read.value.pending?.revision;
+    };
+    const confirm = () =>
+      app.get(ConfirmTeamAccessUpdate).execute(as(owner, sellerId), { revision: 9201 });
+    expect(await view()).toBe(9201);
+
+    // The build ships another role with a key of the same revision; its seed has not run yet.
+    const late = { ...own!, seedCode: `db-access-${randomBytes(4).toString('hex')}` };
+    const shipped = own;
+    notSeeded = [late];
+    expect(await view()).toBeUndefined();
+    expect(await confirm()).toEqual({ ok: false, error: { code: 'team-access.changed' } });
+    // The same for a role that is stored, at an older version.
+    notSeeded = [];
+    own = { ...shipped!, seedVersion: 2 };
+    expect(await view()).toBeUndefined();
+    expect(await confirm()).toEqual({ ok: false, error: { code: 'team-access.changed' } });
+    expect(await stepsOf(sellerId)).toEqual([]);
+
+    own = shipped;
+    expect(await view()).toBe(9201);
+    expect(await confirm()).toMatchObject({ value: { code: 'team-access.confirmed' } });
   });
 
   it('refuses malformed rows and any edit of a step as the application role', async () => {
