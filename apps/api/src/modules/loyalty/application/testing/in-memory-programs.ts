@@ -19,6 +19,14 @@ export class InMemoryPrograms implements ProgramRepository {
     return Promise.resolve(begun.at(-1) ?? null);
   }
 
+  startedRates(_market: MarketContext, at: Temporal.Instant) {
+    return Promise.resolve(
+      this.versions
+        .filter((one) => one.cancelledAt === null && compare(one.effectiveFrom, at) <= 0)
+        .flatMap(({ rows }) => rows),
+    );
+  }
+
   scheduled(_market: MarketContext, after: Temporal.Instant) {
     return Promise.resolve(
       this.versions.find(

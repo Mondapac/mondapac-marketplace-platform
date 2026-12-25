@@ -1,9 +1,9 @@
 import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type ConsumedStepUp } from '../../../platform/authz';
 import { LOYALTY_PROGRAM_STEP_UP } from '../contracts/step-up';
 import { ProgramChangeCancelled, ProgramPublished, ProgramRenamed } from '../domain/audit';
-import { costOf, type ProgramCost } from '../domain/program-cost';
+import { costOf, highestReturnBps, type ProgramCost } from '../domain/program-cost';
 import {
   earliestWorseStart,
   readProgramDraft,
@@ -13,7 +13,7 @@ import {
   type ProgramDraft,
 } from '../domain/program-draft';
 import { lossesOf, type ProgramLoss } from '../domain/program-losses';
-import { rateRowsJson, type ProgramVersion } from '../domain/program-terms';
+import { rateRowsJson, type ProgramVersion, type RateRow } from '../domain/program-terms';
 import { rewardJson, type FieldIssue } from '../domain/rewards';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import type { ProgramName } from './ports/program.repository';
@@ -205,17 +205,41 @@ const textOf = ({ rows, rewards, expiryMonths }: ProgramDraft): string =>
     expiryMonths,
   ]);
 
-function checkDraft(input: DraftInput, open: Opened, current: ProgramVersion | null): CheckedDraft {
+interface Published {
+  readonly current: ProgramVersion | null;
+  /** The rates buyers have earned at so far. */
+  readonly started: readonly RateRow[];
+}
+
+/** Inside a unit. */
+const publishedAt = async (
+  { programs }: ProgramDependencies,
+  market: MarketContext,
+  now: Temporal.Instant,
+): Promise<Published> => ({
+  current: await programs.inForce(market, now),
+  started: await programs.startedRates(market, now),
+});
+
+function checkDraft(
+  input: DraftInput,
+  open: Opened,
+  { current, started }: Published,
+): CheckedDraft {
   const { settings, plans } = open;
-  const { maxRewardMinor, maxReturnBps, currency } = settings;
-  const { draft, issues } = readProgramDraft(input, { plans, current, maxRewardMinor });
+  const { draft, issues } = readProgramDraft(input, { ...settings, plans, current });
   if (issues.length > 0) return { draft, issues, cost: null, losses: [], unchanged: false };
-  const cost = costOf(draft, minorUnitExponent(currency));
-  const tooMuch = cost !== null && cost.highBps > maxReturnBps;
+  const exponent = minorUnitExponent(settings.currency);
+  const tooMuch = (rows: readonly RateRow[]) =>
+    highestReturnBps(draft.rewards, rows, exponent) > settings.maxReturnBps;
   return {
     draft,
-    issues: tooMuch ? [{ path: 'rates', code: 'return-too-high' }] : [],
-    cost,
+    issues: tooMuch(draft.rows)
+      ? [{ path: 'rates', code: 'return-too-high' }]
+      : tooMuch(started)
+        ? [{ path: 'rewards', code: 'held-points-too-high' }]
+        : [],
+    cost: costOf(draft, exponent),
     losses: current === null ? [] : lossesOf(current, draft),
     unchanged: current !== null && textOf(current) === textOf(draft),
   };
@@ -248,9 +272,9 @@ export async function previewProgram(
   if (!open.ok) return open;
   const { market } = context;
   const now = deps.clock.now();
-  const read = await deps.unitOfWork.run<ProgramVersion | null, ProgramFailure>(
+  const read = await deps.unitOfWork.run<Published, ProgramFailure>(
     market,
-    async () => ok(await deps.programs.inForce(market, now)),
+    async () => ok(await publishedAt(deps, market, now)),
     { readOnly: true },
   );
   if (!read.ok) return read;
@@ -294,14 +318,15 @@ export async function publishProgram(
   return deps.unitOfWork.run<ProgramVersion, ProgramFailure>(market, async () => {
     const now = deps.clock.now();
     const waiting = await deps.programs.scheduled(market, now);
-    const current = await deps.programs.inForce(market, now);
+    const published = await publishedAt(deps, market, now);
     // Read last: when nothing was published until here, the two above are what the admin saw too.
     if ((await deps.programs.lastVersion(market)) !== expected.value) {
       return err({ code: 'loyalty.program-changed' });
     }
     if (waiting !== null) return err({ code: 'loyalty.change-scheduled' });
     if ((await deps.programs.name(market)) === null) return err({ code: 'loyalty.name-missing' });
-    const { draft, issues, losses, unchanged } = checkDraft(input, open.value, current);
+    const { draft, issues, losses, unchanged } = checkDraft(input, open.value, published);
+    const { current } = published;
     if (issues.length > 0) return invalid(issues);
     if (current !== null && unchanged) return ok(current);
     const worse = losses.length > 0;
@@ -309,7 +334,7 @@ export async function publishProgram(
     if ('issue' in start) return invalid([start.issue]);
     const proof = await spendProof(deps, context);
     if (!proof.ok) return proof;
-    const published: ProgramVersion = {
+    const next: ProgramVersion = {
       version: expected.value + 1,
       currency: settings.currency,
       effectiveFrom: start.at,
@@ -324,7 +349,7 @@ export async function publishProgram(
       publishedBy: accountId,
       cancelledAt: null,
     };
-    if (!(await deps.programs.insert(market, published))) {
+    if (!(await deps.programs.insert(market, next))) {
       return err({ code: 'loyalty.program-changed' });
     }
     await deps.audit.record(
@@ -332,18 +357,18 @@ export async function publishProgram(
       ProgramPublished.entry(TARGET, {
         before: { version: current?.version ?? null },
         after: {
-          version: published.version,
-          startsAt: published.effectiveFrom,
+          version: next.version,
+          startsAt: next.effectiveFrom,
           worse,
-          baseRate: published.rows[0]!.base,
-          rateRows: published.rows.length,
-          rewardsOn: published.rewards.filter(({ on }) => on).length,
-          expiryMonths: published.expiryMonths,
+          baseRate: next.rows[0]!.base,
+          rateRows: next.rows.length,
+          rewardsOn: next.rewards.filter(({ on }) => on).length,
+          expiryMonths: next.expiryMonths,
           ...proofOf(proof.value),
         },
       }),
     );
-    return ok(published);
+    return ok(next);
   });
 }
 

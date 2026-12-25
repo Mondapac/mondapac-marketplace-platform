@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { ProgramVersion } from '../../domain/program-terms';
+import type { ProgramVersion, RateRow } from '../../domain/program-terms';
 
 /** What buyers call the points. The highest version is the name now. */
 export interface ProgramName {
@@ -16,6 +16,8 @@ export interface ProgramName {
 export interface ProgramRepository {
   /** The version in force at an instant; one that was cancelled never is. */
   inForce(market: MarketContext, at: Temporal.Instant): Promise<ProgramVersion | null>;
+  /** The rates of every version that began by an instant and was not cancelled. */
+  startedRates(market: MarketContext, at: Temporal.Instant): Promise<readonly RateRow[]>;
   /** The version that waits to start after an instant, if one does. */
   scheduled(market: MarketContext, after: Temporal.Instant): Promise<ProgramVersion | null>;
   /** The number of the newest version, cancelled or not; 0 before the first. */

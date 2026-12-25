@@ -18,6 +18,9 @@ export interface ProgramSettings extends LoyaltySettings {
   readonly timeZone: string;
   /** The most money one reward may give. */
   readonly maxRewardMinor: bigint;
+  /** The least points of a free delivery, and of one month of a plan. */
+  readonly minDeliveryPoints: number;
+  readonly minPlanMonthPoints: number;
   /** The most of a purchase the points may give back, in hundredths of a percent. */
   readonly maxReturnBps: number;
 }

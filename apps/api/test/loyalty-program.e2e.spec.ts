@@ -188,6 +188,8 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         timeZone: 'Australia/Sydney',
         maxRewardMinor: 2000n,
         maxReturnBps: 1000,
+        minDeliveryPoints: 300,
+        minPlanMonthPoints: 200,
       },
       earliestWorseStart: Temporal.PlainDate.from('2027-05-02'),
     });
@@ -202,7 +204,12 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         plans: [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }],
         currency: 'AUD',
         timeZone: 'Australia/Sydney',
-        limits: { maxRewardMinor: '2000', maxReturnBps: 1000 },
+        limits: {
+          maxRewardMinor: '2000',
+          maxReturnBps: 1000,
+          minDeliveryPoints: 300,
+          minPlanMonthPoints: 200,
+        },
         earliestWorseStart: '2027-05-02',
         enabled: false,
         taxConfirmed: false,

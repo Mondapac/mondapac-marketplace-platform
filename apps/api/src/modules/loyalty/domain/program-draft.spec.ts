@@ -81,6 +81,8 @@ const FACTS: DraftFacts = {
   ],
   current: inForce(PROMISE),
   maxRewardMinor: 2000n,
+  minDeliveryPoints: 1200,
+  minPlanMonthPoints: 1000,
 };
 const sent = (promise: ProgramPromise = PROMISE) => ({
   rates: promise.rows.map(({ fromMinor, on, base, plans }) => ({
@@ -147,6 +149,18 @@ describe('a draft of the points program', () => {
     expect(one(GOLD_MONTH, { planId: SILVER, on: false })).toEqual(['rewards.0.planId:changed']);
     expect(one(GOLD_MONTH, { planId: SILVER, id: null })).toEqual(['rewards.0.planId:unavailable']);
     expect(one(GOLD_MONTH, { planId: SILVER, id: null, on: false })).toEqual([]);
+    // Nothing prices these two, so a mistyped number has to be stopped here.
+    expect(one(DELIVERY, { points: 1199 })).toEqual(['rewards.0.points:too-few']);
+    expect(one(GOLD_MONTH, { months: 2, points: 1999 })).toEqual(['rewards.0.points:too-few']);
+    expect(one(GOLD_MONTH, { points: 1, on: false })).toEqual([]);
+    // What buyers have now may stay after its plan was retired; a new one of it may not come.
+    const retired = { ...FACTS, plans: [] };
+    const plain = { rates: [{ ...sent().rates[0]!, plans: {} }] };
+    const month = rewardJson(GOLD_MONTH);
+    expect(issuesOf({ ...sent(), ...plain, rewards: [month] }, retired)).toEqual([]);
+    expect(issuesOf({ ...sent(), ...plain, rewards: [{ ...month, id: null }] }, retired)).toEqual([
+      'rewards.0.planId:unavailable',
+    ]);
     expect(issuesOf({ ...sent(), rewards: [rewardJson(CREDIT), rewardJson(CREDIT)] })).toEqual([
       'rewards.1.id:duplicate',
     ]);

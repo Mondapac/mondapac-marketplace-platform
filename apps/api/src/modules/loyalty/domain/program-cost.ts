@@ -32,6 +32,28 @@ export interface ProgramCost {
   readonly highBps: number;
 }
 
+const shareOf = (
+  rate: number,
+  best: NonNullable<ReturnType<typeof bestReward>>,
+  exponent: number,
+) => Number(up(BigInt(rate) * best.amountMinor * 100n, best.points * 10n ** BigInt(exponent)));
+
+const ratesOf = (rows: readonly RateRow[]) =>
+  rows.filter(({ on }) => on).flatMap(({ base, plans }) => [base, ...plans.values()]);
+
+/**
+ * The most these rewards give back of a purchase that earned at any of these rates, in hundredths of a
+ * percent. Buyers keep the points of earlier, higher rates, so those count too.
+ */
+export function highestReturnBps(
+  rewards: readonly RewardDraft[],
+  rows: readonly RateRow[],
+  minorUnitExponent: number,
+): number {
+  const best = bestReward(rewards);
+  return best === null ? 0 : shareOf(Math.max(0, ...ratesOf(rows)), best, minorUnitExponent);
+}
+
 /** Null while no reward gives money: the points have no price yet. */
 export function costOf(
   promise: ProgramPromise<RewardDraft>,
@@ -41,18 +63,14 @@ export function costOf(
   const rows = promise.rows.filter(({ on }) => on);
   if (best === null || rows.length === 0) return null;
   const perHundred = (rate: number) => up(BigInt(rate) * best.amountMinor, best.points);
-  const bps = (rate: number) =>
-    Number(
-      up(BigInt(rate) * best.amountMinor * 100n, best.points * 10n ** BigInt(minorUnitExponent)),
-    );
-  const rates = rows.flatMap(({ base, plans }: RateRow) => [base, ...plans.values()]);
+  const rates = ratesOf(rows);
   return {
     rows: rows.map(({ fromMinor, base, plans }) => ({
       fromMinor,
       baseMinor: perHundred(base),
       plans: new Map([...plans].map(([id, rate]) => [id, perHundred(rate)])),
     })),
-    lowBps: bps(Math.min(...rates)),
-    highBps: bps(Math.max(...rates)),
+    lowBps: shareOf(Math.min(...rates), best, minorUnitExponent),
+    highBps: shareOf(Math.max(...rates), best, minorUnitExponent),
   };
 }

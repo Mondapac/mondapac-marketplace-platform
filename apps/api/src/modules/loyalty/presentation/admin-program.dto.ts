@@ -150,6 +150,9 @@ export class ProgramLimitsBody {
   maxRewardMinor!: string;
   @ApiProperty({ description: 'The most the points may give back, in basis points.' })
   maxReturnBps!: number;
+  @ApiProperty({ description: 'The least points of a free delivery.' }) minDeliveryPoints!: number;
+  @ApiProperty({ description: 'The least points of one month of a plan.' })
+  minPlanMonthPoints!: number;
 }
 
 export class ProgramBody {
@@ -248,6 +251,8 @@ export const programBody = (view: ProgramView): ProgramBody => ({
   limits: {
     maxRewardMinor: String(view.settings.maxRewardMinor),
     maxReturnBps: view.settings.maxReturnBps,
+    minDeliveryPoints: view.settings.minDeliveryPoints,
+    minPlanMonthPoints: view.settings.minPlanMonthPoints,
   },
   earliestWorseStart: view.earliestWorseStart.toString(),
   enabled: view.settings.enabled,

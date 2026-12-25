@@ -33,7 +33,8 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // each runs here under a Market id of its own with the settings of the fixture.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const T0 = Temporal.Instant.from('2027-03-01T09:00:00Z');
+// Now: the database compares a cancellation with its own clock too.
+const T0 = Temporal.Instant.fromEpochMilliseconds(Temporal.Now.instant().epochMilliseconds);
 const CHECK = '23514';
 const DENIED = '42501';
 const RESTRICT = '23001';
@@ -203,6 +204,8 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
       `INSERT INTO loyalty.program_cancellations VALUES ('${marketId}', 'default', ${n}, '${at.toString()}', '${ids.next()}')`;
     await refused(cancel(1, T0), RESTRICT);
     await refused(cancel(8, T0), RESTRICT);
+    // Back-dated to before its start.
+    await refused(cancel(1, T0.subtract({ hours: 1 })), RESTRICT);
     const name = (value: string) =>
       `INSERT INTO loyalty.program_names VALUES ('${marketId}', 'default', 9, '${value}', now(), '${ids.next()}')`;
     for (const bad of ['', ' x', 'a\nb']) await refused(name(bad), CHECK);

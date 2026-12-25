@@ -13,10 +13,13 @@ const toInstant = (date: Date): Temporal.Instant =>
 const include = { cancellation: true } satisfies Prisma.LoyaltyProgramVersionInclude;
 type Row = Prisma.LoyaltyProgramVersionGetPayload<{ include: typeof include }>;
 
+const unreadable = (version: number) =>
+  new Error(`loyalty: version ${version} of the program is unreadable`);
+
 function versionOf(row: Row): ProgramVersion {
   const [rows, rewards] = [parseRateRows(row.rates), parseRewards(row.rewards)];
   if (rows === null || rewards === null) {
-    throw new Error(`loyalty: version ${row.version} of the program is unreadable`);
+    throw unreadable(row.version);
   }
   return {
     version: row.version,
@@ -43,6 +46,18 @@ export class PrismaProgramRepository implements ProgramRepository {
       include,
     });
     return row && versionOf(row);
+  }
+
+  async startedRates(market: MarketContext, at: Temporal.Instant) {
+    const versions = await this.prisma.tx(market).loyaltyProgramVersion.findMany({
+      where: { marketId: market.marketId, effectiveFrom: { lte: toDate(at) }, cancellation: null },
+      select: { version: true, rates: true },
+    });
+    return versions.flatMap(({ version, rates }) => {
+      const rows = parseRateRows(rates);
+      if (rows === null) throw unreadable(version);
+      return rows;
+    });
   }
 
   async scheduled(market: MarketContext, after: Temporal.Instant) {

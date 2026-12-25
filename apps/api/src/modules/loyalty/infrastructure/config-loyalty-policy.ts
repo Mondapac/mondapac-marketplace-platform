@@ -28,6 +28,8 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       currency: defaultCurrency,
       timeZone: timezone,
       maxRewardMinor: BigInt(loyalty.maxRewardMinor),
+      minDeliveryPoints: loyalty.minDeliveryPoints,
+      minPlanMonthPoints: loyalty.minPlanMonthPoints,
       maxReturnBps: loyalty.maxReturnBps,
     };
   }

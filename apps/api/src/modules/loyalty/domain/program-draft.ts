@@ -37,6 +37,9 @@ export interface DraftFacts {
   readonly current: ProgramVersion | null;
   /** The most money one reward may give. */
   readonly maxRewardMinor: bigint;
+  /** The least points of a free delivery and of one month of a plan: they have no price to check. */
+  readonly minDeliveryPoints: number;
+  readonly minPlanMonthPoints: number;
 }
 
 function readRows(value: unknown, facts: DraftFacts, issues: FieldIssue[]): readonly RateRow[] {
@@ -101,11 +104,12 @@ function checkRewards(
   facts: DraftFacts,
   issues: FieldIssue[],
 ): void {
-  const before = new Map(facts.current?.rewards.map((one) => [one.id, one.benefit]));
-  for (const [index, { id, on, benefit }] of rewards.entries()) {
+  const before = new Map(facts.current?.rewards.map((one) => [one.id, one]));
+  for (const [index, { id, on, points, benefit }] of rewards.entries()) {
     const wrong = (field: string, code: string) =>
       issues.push({ path: `rewards.${index}.${field}`, code });
-    const was = id === null ? undefined : before.get(id);
+    const earlier = id === null ? undefined : before.get(id);
+    const was = earlier?.benefit;
     if (id !== null && was === undefined) wrong('id', 'unknown');
     // Another kind or plan is another reward: under the same id nothing could be compared.
     if (was !== undefined && was.kind !== benefit.kind) wrong('kind', 'changed');
@@ -118,7 +122,16 @@ function checkRewards(
     if (benefit.kind === 'COUPON' && benefit.minSpendMinor < benefit.amountMinor) {
       wrong('minSpendMinor', 'below-amount');
     }
-    if (benefit.kind === 'PLAN' && on) {
+    const least =
+      benefit.kind === 'FREE_DELIVERY'
+        ? facts.minDeliveryPoints
+        : benefit.kind === 'PLAN'
+          ? facts.minPlanMonthPoints * benefit.months
+          : 0;
+    if (on && points < least) wrong('points', 'too-few');
+    // One that is offered now may stay when its plan was retired: taking it off is a loss, and would
+    // hold every other change back for the notice time.
+    if (benefit.kind === 'PLAN' && on && earlier?.on !== true) {
       const plan = facts.plans.find((one) => one.id === benefit.planId);
       if (plan === undefined || !plan.published) wrong('planId', 'unavailable');
     }

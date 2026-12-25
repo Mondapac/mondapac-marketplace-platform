@@ -66,13 +66,14 @@ CREATE TRIGGER "program_names_no_change" BEFORE UPDATE OR DELETE ON "loyalty"."p
 CREATE TRIGGER "program_names_no_truncate" BEFORE TRUNCATE ON "loyalty"."program_names"
   FOR EACH STATEMENT EXECUTE FUNCTION "loyalty"."reject_mutation"();
 
--- Hand-written: a version that began is never taken back; orders were placed under it.
+-- Hand-written: a version that began is never taken back; orders were placed under it. By the clock of
+-- the database too, so that neither a slow request nor a back-dated row takes one back.
 CREATE FUNCTION "loyalty"."guard_program_cancellation"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM "loyalty"."program_versions"
                   WHERE "market_id" = NEW."market_id" AND "version" = NEW."version"
-                    AND "effective_from" > NEW."cancelled_at") THEN
+                    AND "effective_from" > GREATEST(NEW."cancelled_at", clock_timestamp())) THEN
     RAISE EXCEPTION 'loyalty.program_cancellations: the version is not waiting to start'
       USING ERRCODE = 'restrict_violation';
   END IF;

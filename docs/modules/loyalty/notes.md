@@ -98,9 +98,11 @@ unit that writes; naming the points asks for none.
   and it is never in force. One that began cannot be cancelled: publish another.
 - **A reward keeps its id** from version to version; its kind and, for a plan, the plan cannot change under
   it. A plan reward carries its own number of free deliveries a month (R18). A plan that was retired
-  keeps its rate, and a reward of it has to be switched off with the next version.
+  keeps its rate, and a reward of it may stay; PR 6.3 must not give it while the plan is gone.
 - **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
-  points of a purchase may give back). The cost check prices points by the reward that gives the most money
+  points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
+  delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
+  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. The cost check prices points by the reward that gives the most money
   for them; free deliveries and plan months have no fixed price and are not in it. The month's figure uses
   reporting's sales of the last 30 days and is left out when those are unknown or not for this admin.
 - **The name** is `loyalty.program_names`, the highest version. It counts at once. Nothing can be published
@@ -119,11 +121,14 @@ a late order event writes nothing. The rows stay with ids only. A shortage stays
 ## Deploy
 
 PR 6.2: migration `loyalty_program_terms`, then API and worker together, before the first publication: an
-older node does not know cancelled versions. `down.sql` loses rewards, names and cancellations.
+older node does not know cancelled versions. `down.sql` refuses once a version is published.
 
 Migration first, then API and worker together. The purchase events reach loyalty from the first start:
 with the program off each paid order leaves one PROGRAM_OFF decision. Turn `loyalty.enabled` on only when
-every API and worker node runs this version and rates are published (PR 6.2). Rolling back the code is safe: the
+every API and worker node runs this version and rates are published (PR 6.2). Once a version was
+cancelled, never roll back past PR 6.2 while `loyalty.enabled` is on: the older code would put the
+cancelled version in force and give points at its rates for good. Turn the program off first. Otherwise
+rolling back the code is safe: the
 older worker knows no loyalty subscription, so deliveries that still wait are marked dead, with an alert,
 and after the next deploy the sweep makes up for up to 14 days; `down.sql` loses every
 point, so never use it after points were given.

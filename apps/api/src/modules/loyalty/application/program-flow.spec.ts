@@ -261,6 +261,25 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     expect(programs.versions).toHaveLength(1);
   });
 
+  it('prices a cheaper reward by the points buyers hold from higher rates', async () => {
+    await rename('Mondapoint');
+    const credit = draft().rewards[0] as object;
+    const rates = (base: number) => ({ rates: [{ fromMinor: '0', on: true, base, plans: {} }] });
+    // Ten points a unit, then one: the points of the first version stay.
+    await publish(draft(0, rates(1000)));
+    const cheap = {
+      ...rates(100),
+      rewards: [{ ...credit, id: programs.versions[0]!.rewards[0]!.id, points: 499 }],
+    };
+    const held = wrong('rewards', 'held-points-too-high');
+    const startsOn = (await view()).earliestWorseStart.toString();
+    expect(await publish({ ...draft(), ...cheap, startsOn })).toEqual(held);
+    // Not by way of a lower rate first, either.
+    expect(await publish({ ...again(), ...rates(100), startsOn })).toMatchObject({ ok: true });
+    clock.set(programs.versions[1]!.effectiveFrom);
+    expect(await publish({ ...draft(), ...cheap })).toEqual(held);
+  });
+
   it('lists the versions by page, also when nobody can name the admins', async () => {
     await started();
     for (let base = 101; base <= 121; base += 1) await publish(again(base));
