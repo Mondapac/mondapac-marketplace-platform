@@ -28,6 +28,7 @@ import {
   isOrderReferenceCode,
   type OrderReferenceCode,
 } from '../domain/order-reference';
+import { creditOf } from '../domain/order';
 import type {
   CancelKind,
   CancelReason,
@@ -416,6 +417,7 @@ export class PrismaOrderRepository implements OrderRepository {
           paymentState: order.paymentState,
           currency: order.total.currency,
           totalAmount: order.total.amount,
+          creditAmount: creditOf(order),
           reservationId: order.reservationId,
           stripeIdempotencyKey: order.stripeIdempotencyKey,
           stripePaymentIntentId: order.stripePaymentIntentId,
@@ -447,6 +449,7 @@ export class PrismaOrderRepository implements OrderRepository {
         shippingTaxAmount: s.shippingTax,
         shippingTaxInclusive: s.shippingTaxInclusive,
         totalAmount: s.total,
+        creditAmount: s.credit ?? 0n,
         fulfilment: s.fulfilment,
         paidAt: paidAtOf(order),
         // Paid by this release: the automatic cancels apply (see `save`).

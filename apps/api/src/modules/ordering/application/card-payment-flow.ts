@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import { isActingAs } from '../../../platform/authz';
 import {
   cardPaymentMayHoldMoney,
   isAcceptedCard,
@@ -14,7 +15,7 @@ import {
   type StartCheckoutFailure,
   type StartCheckoutInput,
 } from './checkout-flow';
-import type { OrderState } from '../domain/order';
+import { cardDueOf, type OrderState } from '../domain/order';
 import type { CardPaymentAnswer } from './ports/checkout-gateway';
 
 /**
@@ -26,6 +27,13 @@ import type { CardPaymentAnswer } from './ports/checkout-gateway';
 export interface PayByCardInput extends StartCheckoutInput {
   readonly confirmationToken: unknown;
   readonly expectedTotal?: unknown;
+  /**
+   * True: pay with store credit as far as it goes, the card pays the rest. Then `expectedTotal` and
+   * `expectedCredit`, the credit the buyer saw, are required; both are only compared with what the
+   * server works out, so the card never pays more than the buyer agreed to.
+   */
+  readonly useCredit?: unknown;
+  readonly expectedCredit?: unknown;
 }
 
 export interface CardPaymentStarted {
@@ -66,6 +74,32 @@ export async function payByCard(
   if (!expected.ok) {
     return err({ code: 'validation.failed', fields: [{ path: 'expectedTotal', code: 'format' }] });
   }
+  const useCredit = input?.useCredit ?? false;
+  if (typeof useCredit !== 'boolean') {
+    return err({ code: 'validation.failed', fields: [{ path: 'useCredit', code: 'type' }] });
+  }
+  // With credit both amounts are the buyer's agreement: without the total, a total that rose would
+  // be charged to the card unseen.
+  if (useCredit && expected.total === null) {
+    return err({
+      code: 'validation.failed',
+      fields: [{ path: 'expectedTotal', code: 'required' }],
+    });
+  }
+  const credit = parseExpectedTotal(useCredit ? input.expectedCredit : null);
+  if (!credit.ok || (useCredit && (credit.total === null || credit.total.amount === 0n))) {
+    return err({
+      code: 'validation.failed',
+      fields: [
+        {
+          path: 'expectedCredit',
+          code: input.expectedCredit === undefined ? 'required' : 'format',
+        },
+      ],
+    });
+  }
+  // Nobody spends a customer's credit for them (marketing 3.1, R6).
+  if (useCredit && isActingAs(context.actor)) return err({ code: 'access.denied' });
   // Each attempt reserves stock and calls Stripe: a customer has a few per window. A counter that
   // cannot be read refuses the attempt (fail closed).
   try {
@@ -78,12 +112,21 @@ export async function payByCard(
   }
 
   const step: PaymentStep<CardPaymentAnswer> = {
-    async precheck(total) {
+    ...(useCredit ? { credit: 'spend' as const } : {}),
+    async precheck(total, priced) {
       if (
         expected.total !== null &&
         (expected.total.amount !== total.amount || expected.total.currency !== total.currency)
       ) {
         return { code: 'ordering.price-changed', total };
+      }
+      // The card must never pay more than the buyer agreed to, nor their credit be used beyond it.
+      const usable = priced.credit?.usable;
+      if (
+        credit.total !== null &&
+        (usable?.amount !== credit.total.amount || usable.currency !== credit.total.currency)
+      ) {
+        return { code: 'ordering.credit-changed', credit: priced.credit };
       }
       const facts = await deps.gateway.readConfirmationToken(token);
       if (!facts.ok) {
@@ -101,7 +144,7 @@ export async function payByCard(
         orderId: order.id,
         marketId: order.marketId,
         currency: order.total.currency,
-        amount: order.total.amount,
+        amount: cardDueOf(order),
         confirmationToken: token,
         returnUrl,
         idempotencyKey: order.stripeIdempotencyKey,

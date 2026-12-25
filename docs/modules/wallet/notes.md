@@ -524,3 +524,34 @@ Still dormant: checkout writes no credit and places no hold before part 3.
   wallet by hand.
 - Migrations 20261225166100 (columns, CHECKs, grants), 166120 (partial index, CONCURRENTLY) and 166150
   (validates the CHECKs).
+
+## Store credit in ordering: checkout (marketing 3.1b, part 3, 25 Dec 2026)
+
+Everything is off: `wallet.spendAtCheckout` is `enabled: false` in Australia, and start-up refuses
+`true` until the buyer's fresh confirmation (3.1e) and FE-20261225-wallet-promo-credit-linked-shop are
+built. It also needs `tax.refundCredit.enabled`, or a refund could not give the credit back.
+
+- Three operations of the customer's own session, `own-resources`, refused to an admin acting as the
+  customer: `wallet.own-spendable-credit` (expired credit the sweep has not taken yet is not counted),
+  `wallet.hold-own-credit` and `wallet.release-own-credit`. The account is always the session's.
+- `POST /orders/summary` answers `credit` (`available`, `usable`, `cardAmount`, `held`) or null: switched
+  off, wallet stopped or not answering, a cart without an address.
+- `POST /orders/pay` takes `useCredit: true` with `expectedTotal` and `expectedCredit` (the `total` and `usable` the
+  buyer saw), both required then: the card never pays more than the buyer agreed to. Another credit
+  amount now is `409 ordering.credit-changed` with `details.credit`, before anything is reserved.
+- `usable` is the balance up to the total, lowered so the card pays at least `minimumCardMinor` (AU 50).
+  Until 3.1c the card always pays that minimum, also when the credit covers the whole order.
+- The credit is split over the seller orders by their totals (largest remainder, the earlier position
+  first) and frozen on both.
+- The hold is the last step before the card: `ordering:<orderId>:credit-hold`, until three hours after
+  the payment window, so the sweep of unpaid orders (one hour after it) always comes first. A refused
+  hold cancels the order (`payment-failed`) and answers `ordering.credit-changed`; no answer from the
+  wallet is `ordering.payment-unavailable`. The card is never charged more instead.
+- When the card is refused, checkout releases the hold itself at once, so the buyer can try again with
+  the credit. The key is the one of `ordering.settle-cancelled-credit`, which repeats it harmlessly.
+- An unfinished bank check keeps its credit in `held` until that order ends.
+- `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
+  store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
+  not charged.
+- Not built yet: the site (3.1d), the credit on the order page, document and admin order page, and the
+  reports (credit spent is money in; the card fee is only on the card's part).

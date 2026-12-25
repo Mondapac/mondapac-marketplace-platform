@@ -47,6 +47,7 @@ import { CARD_PAYMENT_IN_FLIGHT, PAYMENT_ATTEMPTS_PER_WINDOW } from '../domain/c
 import { CART_SUMMARIES_PER_WINDOW, SUMMARIES_PER_WINDOW } from './checkout-summary-flow';
 import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
+import { payByCard } from './card-payment-flow';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
@@ -317,6 +318,250 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     expect(paid).toEqual(err({ code: 'conflict.retry' }));
     expect(gateway.voided).toEqual([['pi_card_1', 'void-pi_card_1']]);
     expect(inventory.calls).toEqual(['reserve', 'release-own']);
+  });
+
+  describe('with store credit (marketing 3.1b)', () => {
+    let wallet: FakeOrderWallet;
+    const MINIMUM = 50n;
+    const amount = (minor: bigint) => ({ amount: minor.toString(), currency });
+    const withCredit = (minor: bigint, input: Record<string, unknown> = {}) =>
+      pay({
+        expectedTotal: amount(TOTAL),
+        useCredit: true,
+        expectedCredit: amount(minor),
+        ...input,
+      });
+    const summary = (input: { addressId: unknown } = { addressId: ADDRESS }) =>
+      new CheckoutSummaryOf(gate, deps).execute(customer, input);
+    const switchedTo = (rules: { minimumCardMinor: bigint } | null) => {
+      const policy = testOrderingPolicy(markets);
+      policy.storeCredit = () => rules;
+      deps = { ...deps, wallet, policy };
+    };
+    beforeEach(() => {
+      wallet = new FakeOrderWallet();
+      wallet.spendable = money(1000n, currency);
+      switchedTo({ minimumCardMinor: MINIMUM });
+    });
+    const nothingHappened = () => {
+      expect(orders.rows.size).toBe(0);
+      expect(inventory.calls).toEqual([]);
+      expect(wallet.heldRequests).toEqual([]);
+      expect(gateway.cardPayments).toEqual([]);
+    };
+
+    it('holds the credit, splits it over the sellers and charges the card for the rest', async () => {
+      const paid = await withCredit(1000n);
+      expect(paid).toMatchObject({ ok: true, value: { total: money(TOTAL, currency) } });
+      const order = onlyOrder();
+      expect(order).toMatchObject({ total: money(TOTAL, currency), credit: 1000n });
+      expect(order.sellerOrders.reduce((sum, seller) => sum + (seller.credit ?? 0n), 0n)).toBe(
+        1000n,
+      );
+      expect(order.sellerOrders.every((seller) => seller.credit! < seller.total)).toBe(true);
+      expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: TOTAL - 1000n })]);
+      expect(wallet.heldRequests).toEqual([
+        {
+          orderId: order.id,
+          amount: money(1000n, currency),
+          expiresAt: order.paymentExpiresAt.add({ hours: 3 }),
+          idempotencyKey: `ordering:${order.id}:credit-hold`,
+        },
+      ]);
+    });
+
+    it('tells marketing where an order paid partly with credit came from', async () => {
+      const paid = await withCredit(1000n, { campaignLink: 'eid-bread.1766570400' });
+
+      expect(paid.ok).toBe(true);
+      expect(orderSources.told).toEqual([
+        expect.objectContaining({
+          orderId: onlyOrder().id,
+          campaignLink: 'eid-bread.1766570400',
+        }),
+      ]);
+    });
+
+    it('holds the credit only once the stock and the order are there, and before the card', async () => {
+      wallet.beforeHold = () => {
+        expect(inventory.calls).toEqual(['reserve']);
+        expect(orders.rows.size).toBe(1);
+        expect(gateway.cardPayments).toEqual([]);
+      };
+      expect((await withCredit(1000n)).ok).toBe(true);
+      expect(wallet.heldRequests).toHaveLength(1);
+    });
+
+    it.each([
+      ['the rest would be under the card minimum', TOTAL - 10n],
+      ['the credit covers the whole order (not built yet)', TOTAL],
+      ['there is more than enough', TOTAL * 3n],
+    ])('leaves the card its minimum when %s', async (_name, spendable) => {
+      wallet.spendable = money(spendable, currency);
+      expect(await summary()).toMatchObject({
+        ok: true,
+        value: { credit: { usable: money(TOTAL - MINIMUM, currency) } },
+      });
+      expect((await withCredit(TOTAL - MINIMUM)).ok).toBe(true);
+      expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: MINIMUM })]);
+    });
+
+    it('never touches the credit when the buyer did not ask for it', async () => {
+      expect((await pay({ expectedCredit: amount(1000n) })).ok).toBe(true);
+      expect(onlyOrder()).not.toHaveProperty('credit');
+      expect(onlyOrder().sellerOrders.some((seller) => 'credit' in seller)).toBe(false);
+      expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: TOTAL })]);
+      expect(wallet.heldRequests).toEqual([]);
+    });
+
+    it('refuses a credit that moved before anything is reserved, and says what can be used', async () => {
+      expect(await withCredit(900n)).toEqual(
+        err({
+          code: 'ordering.credit-changed',
+          credit: {
+            available: money(1000n, currency),
+            usable: money(1000n, currency),
+            held: money(0n, currency),
+          },
+        }),
+      );
+      wallet.spendable = null;
+      expect(await withCredit(1000n)).toEqual(
+        err({ code: 'ordering.credit-changed', credit: null }),
+      );
+      wallet.spendable = money(1000n, currency);
+      switchedTo(null);
+      expect(await withCredit(1000n)).toEqual(
+        err({ code: 'ordering.credit-changed', credit: null }),
+      );
+      wallet.down = true;
+      switchedTo({ minimumCardMinor: MINIMUM });
+      expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.check-unavailable' }));
+      nothingHappened();
+    });
+
+    it('says the total moved before it speaks of the credit', async () => {
+      expect(await withCredit(1n, { expectedTotal: amount(1n) })).toMatchObject({
+        error: { code: 'ordering.price-changed' },
+      });
+    });
+
+    it.each([
+      ['useCredit is not a boolean', { useCredit: 'true' }, 'useCredit', 'type'],
+      ['no total was seen', { expectedTotal: undefined }, 'expectedTotal', 'required'],
+      ['the total seen is null', { expectedTotal: null }, 'expectedTotal', 'required'],
+      ['no credit was seen', { expectedCredit: undefined }, 'expectedCredit', 'required'],
+      [
+        'a credit of nothing',
+        { expectedCredit: { amount: '0', currency: 'AUD' } },
+        'expectedCredit',
+        'format',
+      ],
+      [
+        'a negative credit',
+        { expectedCredit: { amount: '-5', currency: 'AUD' } },
+        'expectedCredit',
+        'format',
+      ],
+    ])('refuses the request when %s', async (_name, input, path, fieldCode) => {
+      expect(await withCredit(1000n, input)).toEqual(
+        err({ code: 'validation.failed', fields: [{ path, code: fieldCode }] }),
+      );
+      nothingHappened();
+    });
+
+    it('refuses an admin acting as the customer, who may still pay by card', async () => {
+      // The gate lets no context through that it did not make, so the marker is tested on the flow.
+      const actingAs = {
+        ...customer,
+        actor: { ...customer.actor, actingAs: { adminAccountId: ACCOUNT } },
+      } as unknown as CallContext;
+      const payAs = (input: object) =>
+        payByCard(deps, actingAs, ACCOUNT, {
+          addressId: ADDRESS,
+          confirmationToken: TOKEN,
+          ...input,
+        });
+      expect(
+        await payAs({
+          useCredit: true,
+          expectedTotal: amount(TOTAL),
+          expectedCredit: amount(1000n),
+        }),
+      ).toEqual(err({ code: 'access.denied' }));
+      nothingHappened();
+      expect((await payAs({})).ok).toBe(true);
+    });
+
+    it('cancels the order and never charges the card more when the credit is gone at the hold', async () => {
+      wallet.beforeHold = () => (wallet.spendable = money(200n, currency));
+      expect(await withCredit(1000n)).toMatchObject({
+        error: {
+          code: 'ordering.credit-changed',
+          credit: { available: money(200n, currency), usable: money(200n, currency) },
+        },
+      });
+      expect(onlyOrder()).toMatchObject({ status: 'cancelled', cancelReason: 'payment-failed' });
+      expect(inventory.calls).toEqual(['reserve', 'release-own']);
+      expect(gateway.cardPayments).toEqual([]);
+    });
+
+    it.each([
+      ['does not answer', () => (wallet.down = true)],
+      ['is unavailable', () => (wallet.refuses = { code: 'wallet.unavailable' })],
+    ])('charges nothing and cancels the order when the wallet %s at the hold', async (_n, fail) => {
+      wallet.beforeHold = fail;
+      expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.payment-unavailable' }));
+      expect(onlyOrder().status).toBe('cancelled');
+      expect(inventory.calls).toEqual(['reserve', 'release-own']);
+      expect(gateway.cardPayments).toEqual([]);
+    });
+
+    it('gives the credit back at once when the bank refuses the card, so the buyer can try again', async () => {
+      gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: null };
+      expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.card-declined' }));
+      expect(wallet.steps).toEqual([`authenticated:ordering:${onlyOrder().id}:credit-release`]);
+      gateway.cardFails = null;
+      expect((await withCredit(1000n)).ok).toBe(true);
+    });
+
+    it('answers the declined card as such when the credit cannot be released now', async () => {
+      gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: null };
+      gateway.duringCardPayment = () => {
+        wallet.down = true;
+        return Promise.resolve();
+      };
+      expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.card-declined' }));
+      expect(onlyOrder().status).toBe('cancelled');
+    });
+
+    it('shows the credit in the summary, but not for a cart, a wallet that fails or a switch that is off', async () => {
+      wallet.holds.set('another-order', { amount: money(300n, currency), status: 'held' });
+      expect(await summary()).toMatchObject({
+        ok: true,
+        value: {
+          credit: {
+            available: money(1000n, currency),
+            usable: money(1000n, currency),
+            held: money(300n, currency),
+          },
+        },
+      });
+      const none = { ok: true, value: { credit: null, total: money(TOTAL, currency) } };
+      expect(await summary({ addressId: null })).toMatchObject({
+        ok: true,
+        value: { credit: null },
+      });
+      wallet.down = true;
+      expect(await summary()).toMatchObject(none);
+      wallet.down = false;
+      switchedTo(null);
+      expect(await summary()).toMatchObject(none);
+    });
+
+    it('stays off in every Market until its config and its refunds are on', () => {
+      expect(testOrderingPolicy(markets).storeCredit(customer.market)).toBeNull();
+    });
   });
 
   it('accepts the total the buyer saw when it equals the server total', async () => {
