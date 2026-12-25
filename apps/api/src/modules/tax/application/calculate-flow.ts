@@ -6,8 +6,8 @@ import { isActingAsSession } from './acting-as';
 import type { TaxDependencies } from './tax-dependencies';
 
 // The tax of order lines under the Market's strategy in force (the active one, else the built-in
-// flat strategy). Only checkout calls this, as the signed-in customer; the caller freezes the
-// answer on the order, so a later strategy change never touches a placed order.
+// strategy of the Market file). Only checkout calls this, as the signed-in customer; the caller
+// freezes the answer on the order, so a later strategy change never touches a placed order.
 
 const MAX_LINES = 200;
 /** Keeps every amount a plain money value (and gross, at most 1.5 times it, inside a BIGINT). */
@@ -60,10 +60,7 @@ export async function calculateTax(
         // A damaged stored strategy: tax must not be guessed, so the caller fails closed.
         return err({ code: 'tax.unavailable' } as const);
       }
-      const params: TaxStrategyParams = active?.params ?? {
-        kind: 'flat-rate',
-        rateBps: settings.defaultRateBps,
-      };
+      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
       return ok({
         strategyId: active?.id ?? null,
         lines: lines.map((line) => computeLineTax(line, params)),
@@ -121,10 +118,7 @@ export async function categoryRates(
       } catch {
         return err({ code: 'tax.unavailable' } as const);
       }
-      const params: TaxStrategyParams = active?.params ?? {
-        kind: 'flat-rate',
-        rateBps: settings.defaultRateBps,
-      };
+      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
       return ok({
         ratesBps: codes.map((code) => rateFor(params, code)),
       });

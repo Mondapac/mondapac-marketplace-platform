@@ -19,6 +19,7 @@ const PLAIN = new Set([
   'request.throttled',
   'lookup.limit',
   'address.outside-service-area',
+  'tax.effective-from-future',
   'seller-access.reapply-limit',
 ]);
 
@@ -34,6 +35,10 @@ export function messageKeyOf(failure: ApiFailure): string {
       return 'sellers.validation.invalid';
     case 'identifier.not-matched':
       return 'sellers.number.status.not-matched';
+    case 'terms.outdated':
+      return 'sellers.submit.agree.outdated';
+    case 'terms.unavailable':
+      return 'sellers.submit.agree.unavailable';
     case 'request.csrf':
       return 'identity.error.request.csrf';
     default:

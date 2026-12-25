@@ -57,6 +57,7 @@ import { MyFileSaveAddress } from './my-file-save-address.use-case';
 import { MyFileSaveGeneral } from './my-file-save-general.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from './my-file-save-tax-registration.use-case';
 import { MyFileValidateIdentifier } from './my-file-validate-identifier.use-case';
 import { FixedServiceAreaReader } from '../../../../platform/market-config/service-area-reader';
 
@@ -325,6 +326,7 @@ function setUp() {
       slugs,
       policy,
     }),
+    saveTaxRegistration: new MyFileSaveTaxRegistration(gate, { ...common, files, policy }),
     saveIdentifier: new MyFileSaveIdentifier(gate, {
       ...common,
       files,
@@ -374,7 +376,15 @@ function seller(t: Setup, code: string, hasApprovedRevision = false) {
   // The seller has chosen its business activities (my-file-activities.use-case.spec.ts).
   const at = `${code}|${sellerId}`;
   const state = t.files.stored.get(at)!;
-  t.files.stored.set(at, { ...state, draft: { ...state.draft, activityRequested: true } });
+  t.files.stored.set(at, {
+    ...state,
+    draft: {
+      ...state.draft,
+      activityRequested: true,
+      // Answered with a no; the route itself is tested below.
+      taxRegistration: { registered: false, effectiveFrom: null },
+    },
+  });
   if (hasApprovedRevision) {
     // Slice 5 supplies this from `approved_revision_id`; here the stored state carries it.
     const key = `${code}|${sellerId}`;
@@ -1422,6 +1432,72 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
         expect(answer).toEqual({ ok: false, error: { code: 'access.unavailable' } });
       }
       expect(t.files.stored.get(`${code}|${sellerId}`)!.version).toBe(1);
+    });
+  });
+
+  describe('my-file.save-tax-registration (ADR-0071 decision 4)', () => {
+    const storedOf = (t: Setup, sellerId: Id<'Seller'>) =>
+      t.files.stored.get(`${code}|${sellerId}`)!;
+    const refusedDate = (problem: string) => ({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'effectiveFrom', code: problem }] },
+    });
+
+    it('saves a yes with its date and a no without one, and shows the answer', async () => {
+      const t = setUp();
+      const { sellerId, context } = seller(t, code);
+      const yes = await t.saveTaxRegistration.execute(context, {
+        registered: true,
+        effectiveFrom: '2024-07-01',
+        expectedVersion: 1,
+      });
+      expect(yes).toMatchObject({ ok: true, value: { version: 2, submissionWithdrawn: false } });
+      const read = await t.read.execute(context, {});
+      expect(read.ok && read.value.taxRegistration?.registered).toBe(true);
+      expect(read.ok && read.value.taxRegistration?.effectiveFrom?.toString()).toBe('2024-07-01');
+
+      const no = { registered: false, effectiveFrom: null, expectedVersion: 2 };
+      expect(await t.saveTaxRegistration.execute(context, no)).toMatchObject({
+        ok: true,
+        value: { version: 3 },
+      });
+      // The same answer again changes nothing.
+      expect(
+        await t.saveTaxRegistration.execute(context, { ...no, expectedVersion: 3 }),
+      ).toMatchObject({ ok: true, value: { version: 3 } });
+      expect(storedOf(t, sellerId).draft.taxRegistration).toEqual({
+        registered: false,
+        effectiveFrom: null,
+      });
+    });
+
+    it('refuses a date in the future, a missing one, one with a no and one that is no date', async () => {
+      const t = setUp();
+      const { sellerId, context } = seller(t, code);
+      const save = (registered: boolean, effectiveFrom: string | null) =>
+        t.saveTaxRegistration.execute(context, { registered, effectiveFrom, expectedVersion: 1 });
+      const tomorrow = t.clock.now().toZonedDateTimeISO('Pacific/Kiritimati').add({ days: 1 });
+      expect(await save(true, tomorrow.toPlainDate().toString())).toEqual(refusedDate('future'));
+      expect(await save(true, null)).toEqual(refusedDate('required'));
+      expect(await save(false, '2024-07-01')).toEqual(refusedDate('unexpected'));
+      expect(await save(true, '1900-01-01')).toEqual(refusedDate('range'));
+      expect(await save(true, '2024-02-30')).toEqual(refusedDate('format'));
+      expect(storedOf(t, sellerId).version).toBe(1);
+    });
+
+    it('refuses another version than the page showed, and a file with an approved revision', async () => {
+      const t = setUp();
+      const { sellerId, context } = seller(t, code);
+      const answer = { registered: true, effectiveFrom: '2024-07-01' };
+      expect(
+        await t.saveTaxRegistration.execute(context, { ...answer, expectedVersion: 7 }),
+      ).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+      expect(storedOf(t, sellerId).version).toBe(1);
+
+      const approved = seller(t, code, true);
+      expect(
+        await t.saveTaxRegistration.execute(approved.context, { ...answer, expectedVersion: 1 }),
+      ).toEqual({ ok: false, error: { code: 'file.change-request-required' } });
     });
   });
 

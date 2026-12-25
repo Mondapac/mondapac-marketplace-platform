@@ -182,6 +182,52 @@ describe('admin seller review page', () => {
     ).toBeTruthy();
   });
 
+  it('shows the GST answer of the seller, and warns when it differs from the register', async () => {
+    const register: ReviewRead['register'] = {
+      lookup: 'configured',
+      state: 'none',
+      mismatches: [],
+      staleReason: null,
+      checkedAt: null,
+      blocksApproval: false,
+      manualCheck: null,
+    };
+    const show = async (
+      current: Partial<ReviewRevision>,
+      today: Partial<ReviewRead['register']> = {},
+    ) => {
+      cleanup();
+      render(
+        await ReviewView({
+          review: review({ current: revision(current), register: { ...register, ...today } }),
+        }),
+      );
+    };
+    const yes = { registered: true, effectiveFrom: '2024-07-01', zone: 'Australia/Brisbane' };
+    await show({ taxRegistration: yes });
+    expect(screen.getByText("Seller's GST answer")).toBeTruthy();
+    expect(screen.getByText(/Registered since 1 July 2024/)).toBeTruthy();
+    expect(screen.queryByText('Differs from the register')).toBeNull();
+
+    const differs = {
+      outcome: 'active',
+      mismatches: ['indirect-tax-registration'],
+      checkedAt: '2026-10-08T00:59:00.000Z',
+    };
+    await show({
+      taxRegistration: { ...yes, registered: false, effectiveFrom: null },
+      registerAtSubmission: differs,
+    });
+    expect(screen.getByText('Differs from the register')).toBeTruthy();
+    // The register was asked again and agrees now: today's answer replaces the one of the submission.
+    await show({ taxRegistration: yes, registerAtSubmission: differs }, { state: 'active' });
+    expect(screen.queryByText('Differs from the register')).toBeNull();
+    // An application older than the question has no answer to compare.
+    await show({ taxRegistration: null, registerAtSubmission: differs });
+    expect(screen.getByText("Seller's GST answer")).toBeTruthy();
+    expect(screen.queryByText('Differs from the register')).toBeNull();
+  });
+
   it('explains a market with no register lookup', async () => {
     render(
       await ReviewView({

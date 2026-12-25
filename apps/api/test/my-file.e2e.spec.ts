@@ -12,15 +12,18 @@ import { MyFileRead } from '../src/modules/sellers/application/use-cases/my-file
 import { MyFileSaveAddress } from '../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
 import { ReviewRegisterCheckRead } from '../src/modules/sellers/application/use-cases/review-register-check-read.use-case';
 import { MyFileValidateIdentifier } from '../src/modules/sellers/application/use-cases/my-file-validate-identifier.use-case';
 import { MyFileSaveGeneral } from '../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
+import { MyFileDocumentsRead } from '../src/modules/sellers/application/use-cases/my-file-documents-read.use-case';
 import { MyFileSubmit } from '../src/modules/sellers/application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from '../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import { IdentityFakes } from './support/identity-fakes';
 import { SharedTestApps } from './support/shared-test-app';
 import { completionLineOf, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import { AGREED } from './support/seller-agreement';
 
 // The seller's draft routes over HTTP (sellers design 6.2, 8.3; slice 2): the real guards, the
 // real controller and a real seller session (identity's database ports as in-memory fakes). The
@@ -60,6 +63,9 @@ const cookieOf = (setCookie: unknown): string => {
 const detailsOf = (response: { body: unknown }): unknown =>
   (response.body as { details?: unknown }).details;
 
+/** A no to the tax question, over the first version of the file. */
+const TAX_NO = { registered: false, effectiveFrom: null, expectedVersion: 1 };
+
 const SAVED = {
   version: 2,
   draftComplete: false,
@@ -76,10 +82,12 @@ describe('the seller draft over HTTP (integration)', () => {
     address: new Stub(),
     slug: new Stub(),
     saveSlug: new Stub(),
+    saveTax: new Stub(),
     saveIdentifier: new Stub(),
     validateIdentifier: new Stub(),
     descriptors: new Stub(),
     review: new Stub(),
+    documents: new Stub(),
     submit: new Stub(),
     withdraw: new Stub(),
   };
@@ -102,6 +110,8 @@ describe('the seller draft over HTTP (integration)', () => {
               .useValue(stubs.address)
               .overrideProvider(MyFileSaveSlug)
               .useValue(stubs.saveSlug)
+              .overrideProvider(MyFileSaveTaxRegistration)
+              .useValue(stubs.saveTax)
               .overrideProvider(MyFileCheckSlug)
               .useValue(stubs.slug)
               .overrideProvider(MyFileSaveIdentifier)
@@ -112,6 +122,8 @@ describe('the seller draft over HTTP (integration)', () => {
               .useValue(stubs.descriptors)
               .overrideProvider(ReviewRegisterCheckRead)
               .useValue(stubs.review)
+              .overrideProvider(MyFileDocumentsRead)
+              .useValue(stubs.documents)
               .overrideProvider(MyFileSubmit)
               .useValue(stubs.submit)
               .overrideProvider(MyFileWithdraw)
@@ -246,13 +258,15 @@ describe('the seller draft over HTTP (integration)', () => {
       const routes = [
         ['get', '/sellers/my-file', {}],
         ['get', '/sellers/my-file/form-descriptors', {}],
+        ['get', '/sellers/my-file/documents', {}],
         ['put', '/sellers/my-file/general', { phone: '0400' }],
         ['put', '/sellers/my-file/address', { address: { line1: 'x' } }],
         ['put', '/sellers/my-file/slug', { slug: 'a-shop' }],
+        ['put', '/sellers/my-file/tax-registration', TAX_NO],
         ['post', '/sellers/my-file/slug-check', { slug: 'a-shop' }],
         ['put', '/sellers/my-file/identifier', { identifier: '1' }],
         ['post', '/sellers/my-file/identifier-check', { identifier: '1' }],
-        ['post', '/sellers/my-file/submit', {}],
+        ['post', '/sellers/my-file/submit', AGREED],
         ['post', '/sellers/my-file/withdraw', {}],
       ] as const;
 
@@ -304,6 +318,10 @@ describe('the seller draft over HTTP (integration)', () => {
         value: {
           version: 1,
           general: { phone: '0400' },
+          taxRegistration: {
+            registered: true,
+            effectiveFrom: Temporal.PlainDate.from('2024-07-01'),
+          },
           status: 'awaiting-review',
           submission: { revisionNo: 2, submittedAt: at },
           latestWithdrawal: { cause: 'edited', byKind: 'seller', at },
@@ -318,6 +336,8 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(response.body).toEqual({
         version: 1,
         general: { phone: '0400' },
+        // A calendar day, never an instant.
+        taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
         status: 'awaiting-review',
         submission: { revisionNo: 2, submittedAt: '2026-10-08T10:00:00Z' },
         latestWithdrawal: { cause: 'edited', byKind: 'seller', at: '2026-10-08T10:00:00Z' },
@@ -337,6 +357,38 @@ describe('the seller draft over HTTP (integration)', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ phone: { maxLength: 32 } });
+    });
+
+    it('saves the tax answer: the date as sent, no-store, and refuses a body of another shape', async () => {
+      await boot(true);
+      const session = await signedIn(code);
+      stubs.saveTax.next = { ok: true, value: SAVED };
+      const send = (body: object) =>
+        http().put('/sellers/my-file/tax-registration').set(session.headers).send(body);
+      const yes = { registered: true, effectiveFrom: '2024-07-01', expectedVersion: 1 };
+
+      const saved = await send(yes);
+
+      expect(saved.status).toBe(200);
+      expect(saved.headers['cache-control']).toBe('no-store');
+      expect(saved.body).toEqual(SAVED);
+      expect(stubs.saveTax.calls.map((call) => call.input)).toEqual([yes]);
+      expect((await send(TAX_NO)).status).toBe(200);
+      for (const body of [
+        {},
+        { ...yes, registered: 'yes' },
+        { ...yes, effectiveFrom: 20240701 },
+        { ...yes, expectedVersion: 0 },
+        { ...yes, expectedVersion: '1' },
+        { registered: true, effectiveFrom: '2024-07-01' },
+        { ...yes, sellerId: 'x' },
+      ]) {
+        expect([body, (await send(body)).status]).toEqual([body, 400]);
+      }
+      expect(stubs.saveTax.calls).toHaveLength(2);
+
+      stubs.saveTax.next = { ok: false, error: { code: 'conflict.stale' } };
+      expect((await send(yes)).status).toBe(409);
     });
 
     it('saves the General group: forwards only the named fields, no-store, CSRF required', async () => {
@@ -605,10 +657,11 @@ describe('the seller draft over HTTP (integration)', () => {
       ['put', '/sellers/my-file/general', { phone: '0400' }],
       ['put', '/sellers/my-file/address', { address: { line1: 'x' } }],
       ['put', '/sellers/my-file/slug', { slug: 'a-shop' }],
+      ['put', '/sellers/my-file/tax-registration', TAX_NO],
       ['post', '/sellers/my-file/slug-check', { slug: 'a-shop' }],
       ['put', '/sellers/my-file/identifier', { identifier: '1' }],
       ['post', '/sellers/my-file/identifier-check', { identifier: '1' }],
-      ['post', '/sellers/my-file/submit', {}],
+      ['post', '/sellers/my-file/submit', AGREED],
       ['post', '/sellers/my-file/withdraw', {}],
     ] as const)(
       '%s %s: a missing or invalid CSRF token answers 403 request.csrf, no-store, without a call',
@@ -638,7 +691,7 @@ describe('the seller draft over HTTP (integration)', () => {
       ['put', '/sellers/my-file/slug', { slug: 'a-shop' }, 'saveSlug'],
       ['put', '/sellers/my-file/identifier', { identifier: '1' }, 'saveIdentifier'],
       ['post', '/sellers/my-file/identifier-check', { identifier: '1' }, 'validateIdentifier'],
-      ['post', '/sellers/my-file/submit', {}, 'submit'],
+      ['post', '/sellers/my-file/submit', AGREED, 'submit'],
       ['post', '/sellers/my-file/withdraw', {}, 'withdraw'],
     ] as const)(
       '%s %s: request.throttled answers 429 with Retry-After',
@@ -840,7 +893,7 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(JSON.stringify(logLines)).not.toContain('SECRET-NUMBER');
     });
 
-    it('submits with the origin of the socket and nothing from the body, and answers the revision', async () => {
+    it('submits the versions the seller ticked with the origin of the socket, and answers the revision', async () => {
       await boot(true);
       const session = await signedIn(code);
       const at = Temporal.Instant.from('2026-10-08T10:00:00Z');
@@ -849,36 +902,93 @@ describe('the seller draft over HTTP (integration)', () => {
         value: { revisionNo: 1, version: 7, submittedAt: at, resubmission: false },
       };
 
-      const empty = await http().post('/sellers/my-file/submit').set(session.headers);
-      const object = await http().post('/sellers/my-file/submit').set(session.headers).send({});
+      const response = await http()
+        .post('/sellers/my-file/submit')
+        .set(session.headers)
+        .send({ ...AGREED, sellerTerms: 3 });
 
-      for (const response of [empty, object]) {
-        expect(response.status).toBe(200);
-        expect(response.headers['cache-control']).toBe('no-store');
-        expect(response.body).toEqual({
-          revisionNo: 1,
-          version: 7,
-          submittedAt: '2026-10-08T10:00:00Z',
-          resubmission: false,
-        });
-      }
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual({
+        revisionNo: 1,
+        version: 7,
+        submittedAt: '2026-10-08T10:00:00Z',
+        resubmission: false,
+      });
       expect(stubs.submit.calls.map((call) => call.input)).toEqual([
-        { origin: ORIGIN },
-        { origin: ORIGIN },
+        { agreed: { ...AGREED, sellerTerms: 3 }, origin: ORIGIN },
       ]);
       const [call] = stubs.submit.calls;
       expect(call!.context.market.marketId).toBe(code);
       expect(call!.context.actor).toMatchObject({ kind: 'authenticated', population: 'seller' });
     });
 
-    it.each(['submit', 'withdraw'] as const)(
-      '%s takes nothing: a field (a seller id, a state) is 400 and a non-JSON body 415, without a call',
-      async (route) => {
+    it.each([
+      [undefined, ['sellerTerms', 'licenceStatement', 'detailsStatement'], 'required'],
+      [{}, ['sellerTerms', 'licenceStatement', 'detailsStatement'], 'required'],
+      [{ sellerTerms: 1, licenceStatement: 1 }, ['detailsStatement'], 'required'],
+      [{ ...AGREED, sellerTerms: null }, ['sellerTerms'], 'required'],
+      [{ ...AGREED, sellerTerms: 0 }, ['sellerTerms'], 'type'],
+      [{ ...AGREED, licenceStatement: '1' }, ['licenceStatement'], 'type'],
+      [{ ...AGREED, detailsStatement: true }, ['detailsStatement'], 'type'],
+      [{ ...AGREED, sellerTerms: 1.5 }, ['sellerTerms'], 'type'],
+    ])('refuses a submit without all three ticks: %j', async (body, paths, problem) => {
+      await boot(true);
+      const session = await signedIn(code);
+
+      const response = await http().post('/sellers/my-file/submit').set(session.headers).send(body);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        statusCode: 400,
+        code: 'validation.failed',
+        details: { fields: paths.map((path) => ({ path, code: problem })) },
+      });
+      expect(stubs.submit.calls).toHaveLength(0);
+    });
+
+    it('answers what the seller agrees to; unavailable terms are 503', async () => {
+      await boot(true);
+      const session = await signedIn(code);
+      stubs.documents.next = {
+        ok: true,
+        value: {
+          sellerTerms: {
+            versionNo: 2,
+            publishedAt: Temporal.Instant.from('2026-10-01T00:00:00Z'),
+          },
+          licenceStatement: { versionNo: 1, text: 'Licences.' },
+          detailsStatement: { versionNo: 1, text: 'True.' },
+        },
+      };
+      const read = () => http().get('/sellers/my-file/documents').set(session.headers);
+
+      const documents = await read();
+      stubs.documents.next = { ok: false, error: { code: 'terms.unavailable' } };
+      const none = await read();
+
+      expect(documents.status).toBe(200);
+      expect(documents.headers['cache-control']).toBe('no-store');
+      expect(documents.body).toEqual({
+        sellerTerms: { versionNo: 2, publishedAt: '2026-10-01T00:00:00Z' },
+        licenceStatement: { versionNo: 1, text: 'Licences.' },
+        detailsStatement: { versionNo: 1, text: 'True.' },
+      });
+      expect(none.status).toBe(503);
+      expect(none.body).toEqual({ statusCode: 503, code: 'terms.unavailable' });
+    });
+
+    it.each([
+      ['submit', AGREED],
+      ['withdraw', {}],
+    ] as const)(
+      '%s: another field (a seller id, a state) is 400 and a non-JSON body 415, without a call',
+      async (route, body) => {
         await boot(true);
         const session = await signedIn(code);
         const post = () => http().post(`/sellers/my-file/${route}`).set(session.headers);
 
-        const extra = await post().send({ sellerId: 'x', state: 'approved' });
+        const extra = await post().send({ ...body, sellerId: 'x', state: 'approved' });
         const text = await post().set('content-type', 'text/plain').send('approve');
 
         expect(extra.status).toBe(400);
@@ -910,6 +1020,8 @@ describe('the seller draft over HTTP (integration)', () => {
       [{ code: 'conflict.stale' }, 409],
       [{ code: 'file.not-found' }, 404],
       [{ code: 'lookup.limit', retryAfterSeconds: 9 }, 429],
+      [{ code: 'terms.outdated', document: 'seller-terms', currentVersionNo: 2 }, 409],
+      [{ code: 'terms.unavailable' }, 503],
       [{ code: 'sellers.unavailable' }, 503],
       [{ code: 'access.unavailable' }, 503],
     ] as const)('maps the submit failure %j to %s, no-store', async (failure, status) => {
@@ -917,7 +1029,10 @@ describe('the seller draft over HTTP (integration)', () => {
       const session = await signedIn(code);
       stubs.submit.next = { ok: false, error: failure };
 
-      const response = await http().post('/sellers/my-file/submit').set(session.headers).send({});
+      const response = await http()
+        .post('/sellers/my-file/submit')
+        .set(session.headers)
+        .send(AGREED);
 
       expect(response.status).toBe(status);
       expect(response.headers['cache-control']).toBe('no-store');
@@ -929,6 +1044,9 @@ describe('the seller draft over HTTP (integration)', () => {
             { path: 'slug', code: 'required' },
           ],
         });
+      }
+      if (failure.code === 'terms.outdated') {
+        expect(detailsOf(response)).toEqual({ document: 'seller-terms', currentVersionNo: 2 });
       }
       if (failure.code === 'lookup.limit') expect(response.headers['retry-after']).toBe('9');
     });
@@ -966,18 +1084,18 @@ describe('the seller draft over HTTP (integration)', () => {
       const foreign = await http()
         .post('/sellers/my-file/submit')
         .set({ ...session.headers, origin: 'https://evil.example' })
-        .send({});
+        .send(AGREED);
       const crossSite = await http()
         .post('/sellers/my-file/submit')
         .set({ ...session.headers, 'sec-fetch-site': 'cross-site' })
-        .send({});
+        .send(AGREED);
 
       expect(foreign.status).toBe(403);
       expect(crossSite.status).toBe(403);
       expect(stubs.submit.calls).toHaveLength(0);
     });
 
-    it('is in the OpenAPI document with its ten routes, the CSRF header, 415 and 429', async () => {
+    it('is in the OpenAPI document with its eleven routes, the CSRF header, 415 and 429', async () => {
       await boot(true, { API_DOCS_ENABLED: 'true' });
 
       const response = await http().get('/docs-json').expect(200);
@@ -990,6 +1108,7 @@ describe('the seller draft over HTTP (integration)', () => {
       const routes = [
         ['get', '/sellers/my-file'],
         ['get', '/sellers/my-file/form-descriptors'],
+        ['get', '/sellers/my-file/documents'],
         ['put', '/sellers/my-file/general'],
         ['put', '/sellers/my-file/address'],
         ['put', '/sellers/my-file/slug'],
@@ -1000,7 +1119,7 @@ describe('the seller draft over HTTP (integration)', () => {
         ['post', '/sellers/my-file/withdraw'],
       ] as const;
       for (const [method, path] of routes) expect(paths[path]?.[method]).toBeDefined();
-      for (const [method, path] of routes.slice(2)) {
+      for (const [method, path] of routes.slice(3)) {
         const operation = paths[path]![method]!;
         expect(operation.parameters?.map((p) => p.name.toLowerCase())).toContain('x-csrf-token');
         expect(Object.keys(operation.responses)).toEqual(expect.arrayContaining(['415', '429']));

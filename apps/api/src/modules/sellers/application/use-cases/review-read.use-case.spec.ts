@@ -37,6 +37,7 @@ import { registerCheckAfter } from '../../domain/register-check';
 import { SellerFile } from '../../domain/seller-file';
 import type { RegisterLookupSettings } from '../ports/register-lookup-policy';
 import { ReviewRead } from './review-read.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The review page of slice 7a-read (sellers design 6.2, 8.3, 9; AC 1), on both Market fixtures, in
 // memory: the content in clear, the audit row, the hash check, the register state, and the refusals
@@ -181,10 +182,12 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       ...patch,
@@ -343,7 +346,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       expect(shown).not.toContain(secret);
     }
     // Allow-list: exactly these keys leave a masked revision, and every content value is masked
-    // except the public store name and the tax flag.
+    // except the public store name, the tax flag and the tax answer.
     expect(Object.keys(masked.value.current).sort()).toEqual(
       [
         'id',
@@ -358,6 +361,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         'registerAtSubmission',
         'storeNameClaimWords',
         'content',
+        'taxRegistration',
       ].sort(),
     );
     expect(masked.value.current.content.phone).toBe('••••000');

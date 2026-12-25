@@ -1131,6 +1131,15 @@
         "store-name": "Customers see this name. Don't use words that claim a certification, and don't copy another brand.",
         "business-name": "The legal name of your business.",
         "contact-email": "For customers and Mondapac to reach your business. You still sign in with {signInEmail}."
+      },
+      "tax": {
+        "title": "GST",
+        "question": "Are you registered for GST?",
+        "yes": "Yes",
+        "no": "No",
+        "note": "You can change your answer until your application is approved.",
+        "effective-from": "Date your GST registration started",
+        "effective-from-help": "If your registration starts later, choose No for now."
       }
     },
     "address": {
@@ -1197,7 +1206,8 @@
       "not-active": "This choice is no longer available. Choose another.",
       "invalid": "Check this detail and try again.",
       "summary": "Check the details below and try again.",
-      "blocked-term": "This text has a word that is not allowed. Change the wording."
+      "blocked-term": "This text has a word that is not allowed. Change the wording.",
+      "future": "This date can't be in the future."
     },
     "error": {
       "phone": {
@@ -1241,6 +1251,9 @@
       "slug-lost": "That web address was taken before you submitted. Choose another.",
       "seller-access": {
         "reapply-limit": "You've reached the limit for new applications. Contact us if you have questions."
+      },
+      "tax": {
+        "effective-from-future": "Your GST registration date is in the future. Change it in your business details."
       }
     },
     "common": {
@@ -1296,10 +1309,27 @@
         "activity": "Main business activity",
         "extra-activities": "Other business activities",
         "registered": "Registered business address",
-        "address": "Where your shop works from"
+        "address": "Where your shop works from",
+        "tax": "GST"
       },
       "locked": "Your application is waiting for review.",
-      "details": "Your details"
+      "details": "Your details",
+      "tax": {
+        "yes": "Registered since {date}",
+        "no": "Not registered"
+      },
+      "agree": {
+        "title": "Before you submit",
+        "terms": "I agree to the Seller terms",
+        "read": "Read the Seller terms",
+        "terms-title": "Seller terms",
+        "version": "Version {version}, published {date}",
+        "close": "Close",
+        "all": "Tick all three boxes to submit.",
+        "missing": "You haven't ticked every box. Tick all three to submit.",
+        "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
+        "unavailable": "You can't submit right now because the Seller terms aren't available. Your details are saved. Try again later."
+      }
     },
     "edit-warning": {
       "banner": "Your application is waiting for review. If you change anything, your submission is withdrawn and you'll need to submit again.",

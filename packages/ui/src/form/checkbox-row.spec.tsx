@@ -12,6 +12,13 @@ describe('CheckboxRow', () => {
     expect(html).toContain(`<p id="${id}-help"`);
   });
 
+  it('adds the message named by describedBy to its description', () => {
+    const own = renderToStaticMarkup(<CheckboxRow label="A" describedBy="why" />);
+    expect(own).toContain('aria-describedby="why"');
+    const both = renderToStaticMarkup(<CheckboxRow label="A" help="B" describedBy="why" />);
+    expect(both).toMatch(/aria-describedby="[^" ]+-help why"/u);
+  });
+
   it('keeps the desktop layout unless touch is set', () => {
     const html = renderToStaticMarkup(<CheckboxRow label="Photos match" />);
     expect(html).not.toContain('max-lg:py-3.5');

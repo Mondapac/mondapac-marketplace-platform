@@ -1,7 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 
-/** The codes of an admin flag (data design 3.13; `register-recheck` joins with slice 11). */
-export const ADMIN_FLAG_CODES = ['identifier-claim-conflict'] as const;
+/**
+ * The codes of an admin flag (data design 3.13; `register-recheck` joins with slice 11).
+ * `tax-registration-missing`: the seller was approved without a tax period, because its application
+ * is older than the question (ADR-0071 decision 4); it never stops an approval or a sale.
+ */
+export const ADMIN_FLAG_CODES = ['identifier-claim-conflict', 'tax-registration-missing'] as const;
 export type AdminFlagCode = (typeof ADMIN_FLAG_CODES)[number];
 
 /**

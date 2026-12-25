@@ -33,6 +33,12 @@ export interface SellerMarketPolicy {
    * identifier is optional.
    */
   businessIdentifier(market: MarketContext): BusinessIdentifierRule | null;
+
+  /**
+   * The Market's own zone (IANA id): only a fallback for a seller that has no operating zone yet
+   * (ADR-0005).
+   */
+  timezone(market: MarketContext): string;
 }
 
 export const SELLER_MARKET_POLICY = Symbol('SELLER_MARKET_POLICY');

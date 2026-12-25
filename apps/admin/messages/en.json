@@ -1930,6 +1930,12 @@
           "indirect-tax-registration": "GST registration",
           "postcode": "Postcode",
           "unknown": "Other"
+        },
+        "seller-tax": {
+          "label": "Seller's GST answer",
+          "yes": "Registered since {date}",
+          "no": "Not registered",
+          "differs": "Differs from the register"
         }
       },
       "no-access": {
@@ -24398,8 +24404,9 @@
     "section": "Tax strategy",
     "intro": "How the tax of an order line is worked out. A new strategy applies to new orders only; the tax already frozen on an order never changes.",
     "read-only": "You can see the tax strategies but not change them. Changing them needs the tax strategy manage permission.",
-    "built-in": "Built-in rate",
-    "built-in-note": "Built-in rate {rate} applies when none is active.",
+    "built-in": "Built-in rates",
+    "built-in-rates": "{rates}. Delivery and anything else: {rate}",
+    "built-in-note": "Built-in rates when none is active: {rate}",
     "active-now": "In force now",
     "col": {
       "name": "Name",
@@ -24416,13 +24423,13 @@
     "status-active": "Active",
     "status-idle": "Not active",
     "empty-title": "No tax strategies yet",
-    "empty-body": "The built-in rate applies. Add a strategy to charge another rate.",
+    "empty-body": "The built-in rates apply. Add a strategy to charge other rates.",
     "add": "Add strategy",
     "edit": "Edit…",
     "activate": "Activate…",
     "delete": "Delete…",
     "actions-for": "Actions for {name}",
-    "back-to-built-in": "Back to built-in rate",
+    "back-to-built-in": "Back to built-in rates",
     "dialog": {
       "add-title": "Add tax strategy",
       "edit-title": "Edit {name}",
@@ -24447,10 +24454,10 @@
       "done": "{name} is now in force."
     },
     "built-in-dialog": {
-      "title": "Go back to the built-in rate?",
-      "body": "The built-in rate of {rate} applies to new orders only. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
-      "confirm": "Use built-in rate",
-      "done": "The built-in rate is in force."
+      "title": "Go back to the built-in rates?",
+      "body": "The built-in rates apply to new orders only. {rate}. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
+      "confirm": "Use built-in rates",
+      "done": "The built-in rates are in force."
     },
     "delete-dialog": {
       "title": "Delete {name}?",
@@ -24462,7 +24469,7 @@
     "cancel": "Cancel",
     "error": {
       "invalid": "The strategy was refused. Check the name and the rates.",
-      "active": "This strategy is in force. Activate another one or the built-in rate first.",
+      "active": "This strategy is in force. Activate another one or the built-in rates first.",
       "not-found": "This strategy no longer exists. The list was refreshed.",
       "throttled": "Too many attempts. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",

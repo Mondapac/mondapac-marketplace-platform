@@ -99,6 +99,8 @@ export interface Snapshottable {
 export class TransactionalUnitOfWork implements UnitOfWork {
   readonly readOnly: boolean[] = [];
   readonly handled = new Set<string>();
+  /** Whether a unit of work runs now: shows what a use case calls outside its own units. */
+  open = false;
 
   constructor(private readonly stores: readonly Snapshottable[]) {}
 
@@ -109,6 +111,8 @@ export class TransactionalUnitOfWork implements UnitOfWork {
   ): Promise<Result<T, E>> {
     this.readOnly.push(options?.readOnly === true);
     const restores = this.stores.map((store) => store.snapshot());
+    const outer = this.open;
+    this.open = true;
     try {
       const result = await work();
       if (!result.ok) restores.forEach((restore) => restore());
@@ -116,6 +120,8 @@ export class TransactionalUnitOfWork implements UnitOfWork {
     } catch (error) {
       restores.forEach((restore) => restore());
       throw error;
+    } finally {
+      this.open = outer;
     }
   }
 
@@ -262,6 +268,16 @@ export class InMemoryFiles implements SellerFileRepository, Snapshottable {
     const key = this.key(market, sellerId);
     const state = this.stored.get(key)!;
     this.stored.set(key, { ...state, draft: { ...state.draft, activityRequested: true } });
+  }
+
+  /** The seller has answered the tax question with a no, without the version moving. */
+  answerTax(market: MarketContext, sellerId: Id<'Seller'>): void {
+    const key = this.key(market, sellerId);
+    const state = this.stored.get(key)!;
+    this.stored.set(key, {
+      ...state,
+      draft: { ...state.draft, taxRegistration: { registered: false, effectiveFrom: null } },
+    });
   }
 
   /** Marks the file as having an approved revision (slice 7 sets the pointer; here the state). */

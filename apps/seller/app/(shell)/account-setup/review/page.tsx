@@ -4,9 +4,14 @@ import { PreparingPage } from '../../../../src/server/preparing-page.tsx';
 import { SellerShell } from '../../../../src/server/seller-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { loadSetupPage } from '../../../../src/server/setup-page.ts';
+import { loadSubmitDocuments } from '../../../../src/server/submit-documents.ts';
 import { activityName } from '../../../../src/setup/activity-name.ts';
 import type { ActivityChoices, MyActivities } from '../../../../src/setup/types.ts';
-import { ReviewSubmit, type ReviewActivities } from '../../../../src/setup/review-submit.tsx';
+import {
+  isSubmittable,
+  ReviewSubmit,
+  type ReviewActivities,
+} from '../../../../src/setup/review-submit.tsx';
 
 // Personal data: never prerendered or cached.
 export const dynamic = 'force-dynamic';
@@ -41,6 +46,7 @@ export default async function ReviewPage() {
       extras: asked === null ? [] : asked.extraActivityIds.map(nameOf),
     };
   }
+  const documents = isSubmittable(page.file) ? await loadSubmitDocuments() : null;
   return (
     <SellerShell session={page.session} activeId="s_setup" title={t('nav.setup')}>
       <ReviewSubmit
@@ -48,6 +54,7 @@ export default async function ReviewPage() {
         descriptors={page.descriptors}
         csrfToken={page.session.csrfToken}
         activities={activities}
+        documents={documents}
       />
     </SellerShell>
   );
