@@ -22,6 +22,7 @@ import {
   revokedMail,
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
+import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
 import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
@@ -252,6 +253,16 @@ function sellerNoticeSamples(): Sample[] {
         ],
         productsPage: 'https://seller.au.mondapac.test/products',
       }),
+    ),
+    ...[false, true].map((resubmission) =>
+      account(
+        `sellers-application-receipt${resubmission ? '-again' : ''}`,
+        applicationReceiptMail({
+          resubmission,
+          submittedAt: '25 December 2026 at 11:00 am AEST',
+          signInPage: 'https://seller.au.mondapac.test/sign-in',
+        }),
+      ),
     ),
     account('sellers-ai-access-enabled', aiAccessEnabledMail()),
     account(

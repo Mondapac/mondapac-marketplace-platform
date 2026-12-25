@@ -148,9 +148,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   });
 
   it.each([
-    [true, "We're reviewing your application"],
-    [false, 'Sign in to go to your seller panel.'],
-  ])('writes the seller welcome (E2) with its body by approval: required %s', (required, body) => {
+    [true, 'We start our review after you submit it.', 'Continue your application'],
+    [false, 'Sign in to go to your seller panel.', 'View your account'],
+  ])('writes the seller welcome (E2) by approval: required %s', (required, body, action) => {
     const mail = composer.compose(testMarketContext('AU', 'default'), {
       template: 'welcome',
       population: 'seller',
@@ -160,21 +160,30 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
     expect(mail.subject).toBe('Welcome to Mondapac: your seller account');
     expect(mail.text).toContain(body);
-    expect(mail.text).toContain('View your account: https://seller.au.mondapac.test/sign-in');
+    expect(mail.text).toContain(`${action}: https://seller.au.mondapac.test/sign-in`);
+    // Nothing was submitted yet when the welcome goes out, so it never says a review is under way.
+    expect(mail.text).not.toMatch(/reviewing/i);
     expect(mail.text).not.toMatch(/\{[a-z]+\}/);
   });
 
-  it('writes the welcome in the synthetic Market locale too', () => {
-    const mail = composer.compose(testMarketContext('ZZ', 'default'), {
-      template: 'welcome',
-      population: 'seller',
-      url: 'https://seller.zz.test/konto/anmelden',
-      approvalRequired: false,
-    });
+  it.each([
+    [true, '審査は申請の送信後に始まります。', '申請を続ける'],
+    [false, '出品者パネル', 'アカウントを見る'],
+  ])(
+    'writes the welcome in the synthetic Market locale too: required %s',
+    (required, body, action) => {
+      const mail = composer.compose(testMarketContext('ZZ', 'default'), {
+        template: 'welcome',
+        population: 'seller',
+        url: 'https://seller.zz.test/konto/anmelden',
+        approvalRequired: required,
+      });
 
-    expect(mail.subject).toBe('ようこそ：出品者アカウント');
-    expect(mail.text).toContain('出品者パネル');
-  });
+      expect(mail.subject).toBe('ようこそ：出品者アカウント');
+      expect(mail.text).toContain(body);
+      expect(mail.text).toContain(`${action}: https://seller.zz.test/konto/anmelden`);
+    },
+  );
 
   it.each([
     [

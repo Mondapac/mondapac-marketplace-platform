@@ -32,6 +32,7 @@ export const MAIL_KEYS = [
   'identity.mail.welcome.seller.body',
   'identity.mail.welcome.seller.body.no-approval',
   'identity.mail.welcome.seller.action',
+  'identity.mail.welcome.seller.action.no-approval',
   'identity.mail.reset-password.customer.subject',
   'identity.mail.reset-password.customer.heading',
   'identity.mail.reset-password.customer.body',
@@ -285,20 +286,23 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     if (!(MAIL_KEYS as readonly string[]).includes(accountLine)) {
       throw new Error(`identity has no account line for the ${mail.population} population`);
     }
-    // E2 has two bodies, by whether the seller waits for approval (`ux.md` 3.4); the
-    // second-factor notice one per change (slice 7b).
-    const body =
-      mail.template === 'welcome' && !mail.approvalRequired
-        ? 'body.no-approval'
-        : mail.template === 'second-factor-changed'
-          ? `body.${mail.change}`
-          : 'body';
+    // E2 has two bodies and two buttons, by whether the seller needs approval (`ux.md` 3.4): one
+    // leads to finishing the application, the other to the panel. The second-factor notice has one
+    // body per change (slice 7b).
+    const noApproval = mail.template === 'welcome' && !mail.approvalRequired;
+    const body = noApproval
+      ? 'body.no-approval'
+      : mail.template === 'second-factor-changed'
+        ? `body.${mail.change}`
+        : 'body';
     // E13 and the factor notice have no button: "if this wasn't you" in place of "ignore this".
     // E6 (suspended) has none either: the seller cannot sign in while suspended.
     const action =
       notice || mail.template === 'seller-suspended'
         ? []
-        : [`${line(key('action'))}: ${(mail as { url: string }).url}`];
+        : [
+            `${line(key(noApproval ? 'action.no-approval' : 'action'))}: ${(mail as { url: string }).url}`,
+          ];
     // E3 and the decision mails E4 to E7 answer no request of the reader, so "ignore this" does
     // not fit them (identity design 8.7; `ux.md` 3.4).
     // The email change notices send the reader to support, not to a reset (Hassan R9).
