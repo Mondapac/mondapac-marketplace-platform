@@ -261,6 +261,7 @@ describe.each(TEST_MARKETS)(
         }),
         summaries,
         contract: new SellerAccessContractImplementation({
+          eraseSellerAccess: notUsed(),
           sellerAccessOf: notUsed(),
           sellerAccessOfSystem: notUsed(),
           sellerAccountSummaries: summaries,

@@ -385,3 +385,35 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - The owner approved the text of the code mail and of the sentence about the lock in the "password
   changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
   spent.
+
+## Erasing a seller that was never approved (sellers R-9, seller sign-up journey 0.6a)
+
+- `SellerAccessContract.eraseSellerAccess(context, sellerId)`, for the system actor only. **Nothing
+  calls it yet**, and it cannot be undone. The purge of `sellers` (0.6b) will, from its handler of
+  `sellers.seller-file-purged.v1`, once the retention period is decided.
+- Refused `seller-access.not-erasable` unless the seller is `pending` or `rejected` and no decision
+  shows an approval, ever. An unknown, unregistered or other Market's seller is `seller.unknown`.
+  Safe to call twice (`seller-access.already-erased`). An error thrown means nothing was erased.
+- Gone: every member's account with its credential, sessions, links, second factor and role, the
+  memberships, the seller's invitations, the data keys of the accounts and of the seller. The
+  address can sign up again at once. A customer account with the same address is not touched.
+- Kept: the `seller_access` row (`erased_at` set) and its decisions, as ids and codes, their reasons
+  unreadable; the step-up rules and team access steps of the seller (ids and switches only); the
+  sign-in records until their own retention ends; the audit rows.
+- **For 0.6b.** `identity` knows neither the period nor the activity on the file, and a seller that
+  applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
+  its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing
+  that must survive may be sealed under it. No event is published.
+- **For 0.6b, the time between the two units.** The erasure comes later, from an at-least-once
+  handler, and until then the seller is registered and can sign in, and
+  `backfill-seller-files.use-case.ts` makes a new file for a registered seller without one. A
+  delayed event could then erase a new application. So `sellers` needs a lasting "purged" mark,
+  written with the deletion of the file, that stops the backfill, a new file and a submission
+  until the erasure answered. Treat `seller.unknown` and `already-erased` both as done (Hassan M1,
+  Mojtaba L2).
+- A new read of `identity.seller_access` for "registered" sellers must also filter
+  `erased_at IS NULL`; in the domain `SellerAccess.isRegistered` covers both.
+- Migration `20261225185400_identity_seller_access_erased`: one nullable column and a CHECK. Its
+  `down` leaves an erased seller as one that was never registered. The code that calls the erasure may
+  ship only after every API and worker node runs this version: an older node would still list the
+  seller, fail on its approval and could store a new invitation for it (Mojtaba M2).

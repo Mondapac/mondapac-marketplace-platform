@@ -203,8 +203,9 @@ and U+200D accepted). `roles.name` has the same CHECK with 80 (3.9).
   key, then deletes the account; C8 removes its credential, sessions, challenges, links and second
   factor. A membership, an assignment and a `seller_access` are removed first by the same use case
   (RESTRICT). The address becomes free again. What remains elsewhere is the account id as an
-  opaque value (C4) and a key tombstone. In Phase 2 only the purge job deletes accounts, one
-  `serializable` unit per account (C11), so a conflict retries one account, never a batch.
+  opaque value (C4) and a key tombstone. The purge job and the erasures (a customer's; a
+  never-approved seller's, sellers R-9) delete accounts, one
+  `serializable` unit per account, or per seller for the last one (C11), so a conflict retries one account, never a batch.
 - First-admin routine (D 7.4): "the Market already has an admin account" is a probe of the unique
   `(market_id, population, email_normalized)` on its first two columns.
 
@@ -249,6 +250,13 @@ not block the foreign-key checks (`FOR KEY SHARE`) of inserts into `sessions` or
   **Accepted residual:** a reset or change of a member's password and a reject or suspend of its
   seller both update that account's session rows, reached through different indexes, so a
   deadlock (40P01) is possible; the unit of work retries it, as the other accepted conflicts here.
+- **The erasure of a never-approved seller** (sellers R-9) runs `serializable` in the order of a
+  sign-in: each member's account lock, by account id, then the `seller_access` row, then the
+  members' rows, the seller's invitations, the key and the mark. A decision, a re-application, an
+  acceptance or a sign-in at the same time either commits first, and the erasure starts again and
+  reads it, or waits and finds the seller erased. An invitation for an existing seller
+  (`InviteSeller` with a seller id) takes the seller's row before any invitation row for the same
+  reason (test `seller-erasure.db-spec.ts`).
 - **Throttle before challenge** (slice 7b; Mojtaba, PR #162). Units that do not take the
   account lock and touch both take the throttle row first: the code step's reservation unit
   reserves the throttle counters, then the challenge's attempt. Because that unit takes no
@@ -430,9 +438,14 @@ rows (the requeue routine) and one for pruning delivered rows.
 | `state_changed_at` | `timestamptz(6)` | no | Returned by `sellerAccessOf` |
 | `reapply_count` | `smallint` | no | CHECK `>= 0`; the limit is Market policy |
 | `registered_at` | `timestamptz(6)` | yes | When `identity.seller-registered.v1` was recorded (M4, confirmed). NULL means the 7-day purge may still delete the row |
+| `erased_at` | `timestamptz(6)` | yes | When a seller that was never approved was erased (sellers R-9; migration `20261225185400`). The row stays because `access_decisions` is append-only and points at it (RESTRICT); it holds ids, codes and instants only. CHECK `seller_access_erased_check`: set only with `registered_at` set and `state` `pending` or `rejected` |
 | `version`, `created_at` | | no | C5 |
 
 Admin list of sellers by state (D 8.6 row 8): `(market_id, state, state_changed_at)`.
+
+Every read of "registered" sellers filters `registered_at IS NOT NULL AND erased_at IS NULL`: an
+erased seller answers as an unknown one. No index for it: erased rows are few and every such read
+already walks one of this table's indexes.
 
 **`identity.seller_memberships`**: `id` PK; `account_id` FK to `accounts`, RESTRICT; `seller_id`
 FK to `seller_access`, RESTRICT; `state` CHECK `active`, `removed`; `removed_at` with CHECK
@@ -613,7 +626,7 @@ timestamptz(6) NOT NULL`, the credential's `changed_at` at issue, which the clos
   2026-10-08); from slice 7b the hourly job deletes those too (9). A new `seller-owner` invitation may
   name a seller that never had a member (3.9): "never had a member" means no
   `seller_memberships` row of the seller in any state, `active` or `removed` (memberships are
-  never deleted while the seller exists).
+  never deleted while the seller exists; an erased seller, 3.9, takes no invitation).
 - Acceptance writes `accounts`, `seller_memberships` and `role_assignments`, so it runs
   `serializable` (C11): two concurrent first-admin acceptances cannot both see "no administrator".
 
@@ -717,6 +730,10 @@ Inviting, re-sending and revoking an admin invitation stay at READ COMMITTED on 
 actor re-check is a statement snapshot, which revoke only narrows, and an invite or re-send is
 re-checked at acceptance in its serializable unit (`inviterMayStillGrant`) (Mojtaba, PR #187).
 
+**Writer added with the seller sign-up journey** (0.6a): the erasure of a never-approved seller, one
+`serializable` unit per seller (`seller_memberships`, `role_assignments`, `accounts`,
+`invitations`, `seller_access`); its races are tested in `apps/api/test/db/seller-erasure.db-spec.ts`.
+
 ## 6. `platform.audit_log`: the `ANONYMOUS` actor type
 
 Decided (A3): **yes**, with both conditions below, before the writer's first row; it closes that
@@ -782,7 +799,7 @@ function and gets no grant.
 | `identity.role_access_additions` | `SELECT, INSERT, DELETE` | Written by the seed; a row is never edited |
 | `identity.seller_team_access` | `SELECT, INSERT` | Append-only: who confirmed what stays; removed only by the cascade from its seller |
 | `identity.password_credentials`, `identity.recovery_codes` | `SELECT, INSERT, UPDATE`; `recovery_codes` also `DELETE` (regeneration) | A credential is removed only by the cascade from its account: measured, the cascade needs no `DELETE` grant on the child |
-| `identity.accounts`, `sessions`, `sign_in_throttles`, `one_time_links`, `seller_access`, `seller_memberships`, `roles`, `role_assignments`, `second_factors`, `sign_in_challenges`, `invitations` | `SELECT, INSERT, UPDATE, DELETE` | Ordinary tables; `DELETE` is used by the purge jobs, by erasure and by the use cases that remove a row (voided challenges, a reset factor, a cleared counter). On `accounts`, only the purge job in Phase 2 (A2, H5) |
+| `identity.accounts`, `sessions`, `sign_in_throttles`, `one_time_links`, `seller_access`, `seller_memberships`, `roles`, `role_assignments`, `second_factors`, `sign_in_challenges`, `invitations` | `SELECT, INSERT, UPDATE, DELETE` | Ordinary tables; `DELETE` is used by the purge jobs, by erasure and by the use cases that remove a row (voided challenges, a reset factor, a cleared counter). On `accounts`, only the purge job and the erasures of a customer and of a never-approved seller (A2, H5) |
 
 **Column-level `UPDATE`** (A1; platform.md 10.2 as approved) is used on `outbox`, `subject_keys`
 and `event_delivery`, under the four conditions of 10.2: it stands in place of table-level

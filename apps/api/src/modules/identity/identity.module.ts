@@ -270,6 +270,7 @@ import { AdminSendCustomerPasswordReset } from './application/use-cases/admin-se
 import { EndAllCustomerSessions } from './application/use-cases/end-all-customer-sessions.use-case';
 import { EndOtherCustomerSessions } from './application/use-cases/end-other-customer-sessions.use-case';
 import { EraseCustomerAccount } from './application/use-cases/erase-customer-account.use-case';
+import { EraseSellerAccess } from './application/use-cases/erase-seller-access.use-case';
 import { PurgeUnverifiedAccounts } from './application/use-cases/purge-unverified-accounts.use-case';
 import { RegisterCustomer } from './application/use-cases/register-customer.use-case';
 import { ViewPasswordRules } from './application/use-cases/view-password-rules.use-case';
@@ -1637,6 +1638,17 @@ function useCaseProvider<D, U>(
       emailMarks: true,
       clock: true,
     }),
+    useCaseProvider(EraseSellerAccess, {
+      unitOfWork: true,
+      accounts: true,
+      memberships: true,
+      assignments: true,
+      invitations: true,
+      sellerAccess: true,
+      decisions: true,
+      audit: true,
+      clock: true,
+    }),
     useCaseProvider(SendOtherSessionsSignedOutMail, {
       unitOfWork: true,
       accounts: true,
@@ -2772,6 +2784,7 @@ function useCaseProvider<D, U>(
         DescribeSellerStatus,
         ListSellerAccessDecisions,
         FindAccessDecisionsByBasis,
+        EraseSellerAccess,
       ],
       useFactory: (
         sellerAccessOf: SellerAccessOf,
@@ -2786,6 +2799,7 @@ function useCaseProvider<D, U>(
         describeSellerStatus: DescribeSellerStatus,
         listSellerAccessDecisions: ListSellerAccessDecisions,
         findAccessDecisionsByBasis: FindAccessDecisionsByBasis,
+        eraseSellerAccess: EraseSellerAccess,
       ) =>
         new SellerAccessContractImplementation({
           sellerAccessOf,
@@ -2800,6 +2814,7 @@ function useCaseProvider<D, U>(
           describeSellerStatus,
           listSellerAccessDecisions,
           findAccessDecisionsByBasis,
+          eraseSellerAccess,
         }),
     },
     registerJobsFrom(
