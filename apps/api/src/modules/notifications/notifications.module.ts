@@ -69,6 +69,7 @@ import { ViewPushDelivery } from './application/use-cases/view-push-delivery.use
 import { DropPushDevicesWithoutAccess } from './application/use-cases/drop-push-devices-without-access.use-case';
 import { ConfirmCustomerPushDevice } from './application/use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from './application/use-cases/list-own-customer-push-devices.use-case';
+import { StopOwnCustomerPush } from './application/use-cases/stop-own-customer-push.use-case';
 import { TurnOffCustomerPushDevice } from './application/use-cases/turn-off-customer-push-device.use-case';
 import { TurnOnCustomerPushDevice } from './application/use-cases/turn-on-customer-push-device.use-case';
 import { ListOwnPushDevices } from './application/use-cases/list-own-push-devices.use-case';
@@ -610,6 +611,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       TurnOnCustomerPushDevice,
       ConfirmCustomerPushDevice,
       TurnOffCustomerPushDevice,
+      StopOwnCustomerPush,
     ].map((type) =>
       customerPushProvider(
         type as new (gate: UseCaseGate, deps: CustomerPushDependencies) => unknown,

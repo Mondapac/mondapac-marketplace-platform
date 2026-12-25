@@ -75,6 +75,13 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
     return deleted.count > 0;
   }
 
+  async removeAll(market: MarketContext, accountId: Id<'Account'>) {
+    const deleted = await this.prisma.tx(market).notificationsCustomerPushDevice.deleteMany({
+      where: { marketId: market.marketId, accountId },
+    });
+    return deleted.count;
+  }
+
   async purge(market: MarketContext, before: Temporal.Instant) {
     const deleted = await this.prisma.tx(market).notificationsCustomerPushDevice.deleteMany({
       where: { marketId: market.marketId, renewedAt: { lt: date(before) } },

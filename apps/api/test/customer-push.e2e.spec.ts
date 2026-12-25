@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { ConfirmCustomerPushDevice } from '../src/modules/notifications/application/use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from '../src/modules/notifications/application/use-cases/list-own-customer-push-devices.use-case';
+import { StopOwnCustomerPush } from '../src/modules/notifications/application/use-cases/stop-own-customer-push.use-case';
 import { TurnOffCustomerPushDevice } from '../src/modules/notifications/application/use-cases/turn-off-customer-push-device.use-case';
 import { TurnOnCustomerPushDevice } from '../src/modules/notifications/application/use-cases/turn-on-customer-push-device.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -79,7 +80,9 @@ describe.each(TEST_MARKETS)('buyer push notifications over HTTP in market %s', (
           .overrideProvider(ConfirmCustomerPushDevice)
           .useValue(stub('confirm'))
           .overrideProvider(TurnOffCustomerPushDevice)
-          .useValue(stub('off')),
+          .useValue(stub('off'))
+          .overrideProvider(StopOwnCustomerPush)
+          .useValue(stub('stop')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'notice-seed-0001'), {});
     for (const [accountId, population, label] of [
@@ -182,7 +185,9 @@ describe.each(TEST_MARKETS)('buyer push notifications over HTTP in market %s', (
     next = ok({ code: 'turned-off' });
     const off = await http().delete(`${PATH}/devices/${DEVICE_ID}`).set(headers(session));
     expect(off.status).toBe(204);
-    for (const answer of [list, on, confirmed, off]) {
+    const stopped = await http().delete(PATH).set(headers(session));
+    expect(stopped.status).toBe(204);
+    for (const answer of [list, on, confirmed, off, stopped]) {
       expect(answer.headers['cache-control']).toBe('no-store');
     }
     const device = 'chrome.android';
@@ -191,6 +196,7 @@ describe.each(TEST_MARKETS)('buyer push notifications over HTTP in market %s', (
       { name: 'on', input: { ...BROWSER, wording: 'phone-1', device }, actor: 'customer' },
       { name: 'confirm', input: { ...BROWSER, device }, actor: 'customer' },
       { name: 'off', input: { deviceId: DEVICE_ID }, actor: 'customer' },
+      { name: 'stop', input: {}, actor: 'customer' },
     ]);
   });
 
@@ -200,6 +206,7 @@ describe.each(TEST_MARKETS)('buyer push notifications over HTTP in market %s', (
     expect((await post('/devices/confirm', { cookie }, BROWSER)).status).toBe(403);
     const off = await http().delete(`${PATH}/devices/${DEVICE_ID}`).set(headers({ cookie }));
     expect(off.status).toBe(403);
+    expect((await http().delete(PATH).set(headers({ cookie }))).status).toBe(403);
     expect(calls).toEqual([]);
   });
 

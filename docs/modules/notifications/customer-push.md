@@ -23,6 +23,8 @@ or confirmed. Turning a device off always works.
 - **Only the switch gives consent** (`POST devices` with `wording`). A page that merely opens sends
   `POST devices/confirm`, which adds no device and gives no consent.
 - One consent for the account, whichever devices it has. Turning off the last device withdraws it.
+- The consent can outlive the devices (90 days passed, another customer took over the browser). The
+  site then shows the switch as off, and `DELETE /notifications/me/push` withdraws it.
 - A device without consent, or a consent without a device, gets nothing: every send must ask legal
   again right before it goes out.
 
@@ -34,9 +36,10 @@ or confirmed. Turning a device off always works.
 | `POST devices` `{ endpoint, keys, wording }` | The switch was turned on: keeps this browser and records the consent |
 | `POST devices/confirm` `{ endpoint, keys }` | The site was opened: keeps an own device for another 90 days |
 | `DELETE devices/:id` | Turns one off, this one or a lost phone |
+| `DELETE` | Stops everywhere: withdraws the consent and deletes every device |
 
-Codes: `validation.failed`, `notifications.push-device-limit` (409, ten devices),
-`notifications.push-device-not-found` (404), `notifications.push-unavailable` (503). On a 404 from
+Codes: `validation.failed`, `notifications.push-device-limit` (409, ten devices), `notifications.conflict` (409, turned off in
+another tab meanwhile), `notifications.push-device-not-found` (404), `notifications.push-unavailable` (503). On a 404 from
 `confirm` the browser drops its subscription; on a 503 it keeps it, because the switch may come back.
 
 ## When a device leaves
@@ -59,4 +62,5 @@ Migrations `20261225183000` (new empty table) and `20261225183010` (wider CHECKs
 worker together**: the event `legal.marketing-consent-changed.v1` can now say `channel: push`, which a
 worker of the version before does not read. With the switch off nobody can create such an event.
 Rolling back `20261225183010` deletes the `push` consents and their history; export them first if any
-notification was ever sent.
+notification was ever sent, and let the outbox deliver its `push` events before the older version
+starts.

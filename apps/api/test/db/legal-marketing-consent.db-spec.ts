@@ -322,7 +322,8 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
     expect(await insertRow('sms', 'account')).toBe(CHECK);
     expect(await insertRow('email', 'admin')).toBe(CHECK);
     expect(await insertRow('email', 'account')).toBe('allowed');
-    expect(await insertRow('push', 'account')).toBe('allowed');
+    // Agreeing to notifications without the words agreed to.
+    expect(await insertRow('push', 'account')).toBe(CHECK);
   });
 
   it('keeps the words of one channel off the other at the database', async () => {

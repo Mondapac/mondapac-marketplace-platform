@@ -37,6 +37,7 @@ import {
 import { deviceOf } from '../../identity';
 import { ConfirmCustomerPushDevice } from '../application/use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from '../application/use-cases/list-own-customer-push-devices.use-case';
+import { StopOwnCustomerPush } from '../application/use-cases/stop-own-customer-push.use-case';
 import { TurnOffCustomerPushDevice } from '../application/use-cases/turn-off-customer-push-device.use-case';
 import { TurnOnCustomerPushDevice } from '../application/use-cases/turn-on-customer-push-device.use-case';
 import {
@@ -71,6 +72,7 @@ export class CustomerPushController {
     private readonly turnOn: TurnOnCustomerPushDevice,
     private readonly confirm: ConfirmCustomerPushDevice,
     private readonly turnOff: TurnOffCustomerPushDevice,
+    private readonly stop: StopOwnCustomerPush,
   ) {}
 
   @Get()
@@ -99,7 +101,8 @@ export class CustomerPushController {
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'notifications.push-device-limit: the buyer has 10 devices; turn one off first',
+    description:
+      'notifications.push-device-limit: the buyer has 10 devices; turn one off first. notifications.conflict: turned off meanwhile',
   })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'request.body-unsupported' })
   @ApiServiceUnavailableResponse({
@@ -178,6 +181,25 @@ export class CustomerPushController {
   ): Promise<void> {
     response.setHeader('Cache-Control', 'no-store');
     this.answer('off', context, await this.turnOff.execute(context, { deviceId }));
+  }
+
+  @Delete()
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Stop marketing notifications on every device and withdraw the consent',
+    description: 'Safe to repeat. Works while the Market is off.',
+  })
+  @ApiHeader(CSRF)
+  @ApiNoContentResponse()
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async offEverywhere(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    response.setHeader('Cache-Control', 'no-store');
+    this.answer('stop', context, await this.stop.execute(context, {}));
   }
 
   /** The value of a result, or its refusal as an HTTP error; logs which. */

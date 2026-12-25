@@ -31,6 +31,9 @@ export interface CustomerPushDeviceRepository {
     id: Id<'CustomerPushDevice'>,
   ): Promise<boolean>;
 
+  /** Deletes every device of the account; answers how many. */
+  removeAll(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
+
   /** Deletes the devices renewed before `before`; answers how many. */
   purge(market: MarketContext, before: Temporal.Instant): Promise<number>;
 }

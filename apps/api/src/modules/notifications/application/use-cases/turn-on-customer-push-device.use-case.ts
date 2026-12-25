@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { PUSH_CHOICE } from '../../../legal';
 import {
   CUSTOMER_PUSH_DEVICES_PER_ACCOUNT,
   type CustomerPushDevice,
@@ -27,7 +28,9 @@ export type TurnOnCustomerPushDeviceFailure =
       readonly code: 'validation.failed';
       readonly fields: readonly { readonly path: string; readonly code: string }[];
     }
-  | { readonly code: 'notifications.push-device-limit' };
+  | { readonly code: 'notifications.push-device-limit' }
+  /** The device was turned off again meanwhile: nothing is on, and the customer may try again. */
+  | { readonly code: 'notifications.conflict' };
 
 /**
  * The customer turned the switch on: keeps this browser and records the consent (marketing plan
@@ -41,6 +44,8 @@ export type TurnOnCustomerPushDeviceFailure =
  * - The device is kept first and the consent is recorded after it, in legal's own unit. When legal
  *   refuses, a device added here goes again; should that fail too, the device is silent all the
  *   same, because every send asks for the consent.
+ * - The device is then looked up once more: when it was turned off between the two steps, the
+ *   consent goes with it, so an "off" is never overtaken by the "on" before it.
  *
  * The answer and the log never hold the address or a key.
  */
@@ -72,6 +77,10 @@ export class TurnOnCustomerPushDevice extends UseCase<
     const { customerDevices } = this.deps;
     const checked = await checkBrowser(this.deps, context, input);
     if (!checked.ok) return checked;
+    // Before anything is written: a page with older words changes nothing. Legal checks it again.
+    if (input.wording !== PUSH_CHOICE.wording) {
+      return err({ code: 'validation.failed', fields: [{ path: 'wording', code: 'one-of' }] });
+    }
     const { accountId, sessionId, endpointHash, sealed } = checked.value;
     const now = this.deps.clock.now();
     const edge = customerPushEdge(this.deps.clock);
@@ -119,6 +128,19 @@ export class TurnOnCustomerPushDevice extends UseCase<
       this.log(context, consent.error.code);
       const refused = consent.error;
       return err(refused.code === 'validation.failed' ? refused : { code: 'access.denied' });
+    }
+    const kept = await this.deps.unitOfWork.run(
+      market,
+      async () => ok(await customerDevices.ofAccount(market, accountId, edge)),
+      { readOnly: true },
+    );
+    if (!kept.ok) return kept;
+    if (!kept.value.some((one) => one.id === device.id)) {
+      if (kept.value.length === 0) {
+        await this.deps.legal.setOwnPushConsent(context, { granted: false });
+      }
+      this.log(context, 'notifications.conflict');
+      return err({ code: 'notifications.conflict' });
     }
     this.log(context, added ? 'added' : 'renewed', device);
     return ok(viewOfCustomerDevice(device, sessionId));

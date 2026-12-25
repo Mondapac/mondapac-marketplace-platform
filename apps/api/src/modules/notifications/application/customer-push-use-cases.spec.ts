@@ -26,6 +26,7 @@ import type { CustomerPushDependencies } from './customer-push-flow';
 import type { CustomerPushDeviceRepository } from './ports/customer-push-devices';
 import { ConfirmCustomerPushDevice } from './use-cases/confirm-customer-push-device.use-case';
 import { ListOwnCustomerPushDevices } from './use-cases/list-own-customer-push-devices.use-case';
+import { StopOwnCustomerPush } from './use-cases/stop-own-customer-push.use-case';
 import { TurnOffCustomerPushDevice } from './use-cases/turn-off-customer-push-device.use-case';
 import { TurnOnCustomerPushDevice } from './use-cases/turn-on-customer-push-device.use-case';
 
@@ -84,6 +85,11 @@ class MemoryDevices implements CustomerPushDeviceRepository {
     );
     return Promise.resolve(gone > 0);
   }
+  removeAll(market: MarketContext, accountId: Id<'Account'>) {
+    const own = ({ market: on, device }: (typeof this.rows)[0]) =>
+      on === market.marketId && device.accountId === accountId;
+    return Promise.resolve(this.drop(own));
+  }
   purge(market: MarketContext, before: Temporal.Instant) {
     const old = ({ market: on, device }: (typeof this.rows)[0]) =>
       on === market.marketId && Temporal.Instant.compare(device.renewedAt, before) < 0;
@@ -102,6 +108,8 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
   let publicKey: string | null;
   let agreed: Set<string>;
   let consentCalls: unknown[];
+  /** Runs once, right before the next consent is recorded: what another tab does meanwhile. */
+  let meanwhile: (() => Promise<unknown>) | null;
   let nextId: number;
   let logged: unknown[];
 
@@ -126,6 +134,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     new ConfirmCustomerPushDevice(gate, deps).execute(context, bodyOf(browser));
   const turnOff = (context: CallContext, deviceId: string) =>
     new TurnOffCustomerPushDevice(gate, deps).execute(context, { deviceId });
+  const stop = (context: CallContext) => new StopOwnCustomerPush(gate, deps).execute(context, {});
   const list = (context: CallContext) =>
     new ListOwnCustomerPushDevices(gate, deps).execute(context, {});
   const onDevice = async (context: CallContext, browser: FakeBrowser) => {
@@ -142,6 +151,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     publicKey = KEY;
     agreed = new Set();
     consentCalls = [];
+    meanwhile = null;
     nextId = 0x1000;
     logged = [];
     jest.spyOn(Logger.prototype, 'log').mockImplementation((...[line]: unknown[]) => {
@@ -165,15 +175,18 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
       legal: {
         ownPushConsent: (context) =>
           Promise.resolve(ok({ granted: agreed.has(accountOf(context)) })),
-        setOwnPushConsent: (context, consent) => {
+        setOwnPushConsent: async (context, consent) => {
+          const before = meanwhile;
+          meanwhile = null;
+          await before?.();
           consentCalls.push(consent);
           if (consent.granted && consent.wording !== 'phone-1') {
             const fields = [{ path: 'wording', code: 'one-of' }];
-            return Promise.resolve(err({ code: 'validation.failed', fields }));
+            return err({ code: 'validation.failed', fields });
           }
           if (consent.granted) agreed.add(accountOf(context));
           else agreed.delete(accountOf(context));
-          return Promise.resolve(ok({ granted: consent.granted }));
+          return ok({ granted: consent.granted });
         },
       },
       policy: { customerPushEnabled: () => enabled },
@@ -218,8 +231,28 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     expect(devices.rows).toEqual([]);
     // A browser that was on already stays as it was.
     await onDevice(customer(), browserOf('two'));
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
     expect(await turnOn(customer(), browserOf('two'), null)).toMatchObject(refused);
-    expect(devices.rows).toHaveLength(1);
+    expect(await turnOn(customer(BOB), browserOf('two'), 'phone-0')).toMatchObject(refused);
+    expect(devices.rows.map((row) => row.device)).toMatchObject([
+      { accountId: ALICE, renewedAt: T0 },
+    ]);
+  });
+
+  it('is not overtaken: turned off or confirmed before the consent, nothing stays on', async () => {
+    const conflict = { ok: false, error: { code: 'notifications.conflict' } };
+    meanwhile = () => turnOff(customer(), devices.rows[0]!.device.id);
+    expect(await turnOn(customer(), browserOf('one'))).toEqual(conflict);
+    expect(agreed.has(ALICE)).toBe(false);
+    meanwhile = () => confirm(customer(), browserOf('two'));
+    expect(await turnOn(customer(), browserOf('two'))).toEqual(conflict);
+    expect(agreed.has(ALICE)).toBe(false);
+    expect(devices.rows).toEqual([]);
+    // Another device that is on keeps the consent.
+    await onDevice(customer(), browserOf('stays'));
+    meanwhile = () => turnOff(customer(), devices.rows[1]!.device.id);
+    expect(await turnOn(customer(), browserOf('three'))).toEqual(conflict);
+    expect(agreed.has(ALICE)).toBe(true);
   });
 
   it('keeps one row per browser: renewed for its customer, replaced for the next', async () => {
@@ -309,6 +342,19 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
     });
   });
 
+  it('stops everywhere, also when only the consent is left', async () => {
+    await onDevice(customer(), browserOf('one'));
+    await onDevice(customer(), browserOf('two'));
+    await onDevice(customer(BOB), browserOf('bob'));
+    enabled = false;
+    expect(await stop(customer())).toEqual({ ok: true, value: { code: 'stopped' } });
+    expect(devices.rows.map((row) => row.device.accountId)).toEqual([BOB]);
+    expect([...agreed]).toEqual([BOB]);
+    agreed.add(ALICE);
+    expect(await stop(customer())).toMatchObject({ ok: true });
+    expect(agreed.has(ALICE)).toBe(false);
+  });
+
   it('is closed while the Market or the server has it off, except for turning off', async () => {
     const one = await onDevice(customer(), browserOf('one'));
     const closed = { ok: false, error: { code: 'notifications.push-unavailable' } };
@@ -345,13 +391,17 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
       testCallContext(market, 'anonymous'),
       testCallContext(market, 'system'),
       testCallContext(market, seller),
-      { ...own, actor: { ...own.actor, actingAs: { adminAccountId: id(0xad) } } } as CallContext,
+      {
+        ...own,
+        actor: { ...own.actor, actingAs: { adminAccountId: id(0xad) } },
+      } as unknown as CallContext,
     ];
     for (const context of others) {
       expect((await list(context)).ok).toBe(false);
       expect((await turnOn(context, browserOf('x'))).ok).toBe(false);
       expect((await confirm(context, browserOf('x'))).ok).toBe(false);
       expect((await turnOff(context, id(1))).ok).toBe(false);
+      expect((await stop(context)).ok).toBe(false);
     }
     expect(devices.rows).toEqual([]);
     expect(consentCalls).toEqual([]);

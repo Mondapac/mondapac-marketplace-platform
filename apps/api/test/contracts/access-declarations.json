@@ -1062,6 +1062,11 @@
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
   {
+    "name": "notifications.stop-own-customer-push",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.turn-off-customer-push-device",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

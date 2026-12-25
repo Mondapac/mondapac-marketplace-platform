@@ -189,6 +189,17 @@ describe.each(TEST_MARKETS)('customer push devices in market %s (database)', (co
     expect(agreed.has(who.accountId)).toBe(false);
   });
 
+  it('deletes every device of the account in this Market', async () => {
+    const who = await customer();
+    const neighbour = await customer();
+    for (const one of [who, who, neighbour]) await turnOn(one, browserOf());
+    const removed = await db.unitOfWork.run(market, async () =>
+      ok(await deps.customerDevices.removeAll(market, who.accountId)),
+    );
+    expect(removed).toEqual(ok(2));
+    expect(await rowsOf(neighbour.accountId)).toHaveLength(1);
+  });
+
   it('purges the devices not confirmed for 90 days in this Market', async () => {
     const old = await customer();
     const elsewhere = await customer(other);
