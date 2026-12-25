@@ -75,6 +75,8 @@ export class FakeRegisterLookup implements BusinessRegisterLookup {
         businessName: `Fake Trading ${request.identifier.slice(-4)}`,
         registeredForIndirectTax: null,
         postcode: null,
+        entityKind: null,
+        indirectTaxRegisteredFrom: null,
       },
     });
   }

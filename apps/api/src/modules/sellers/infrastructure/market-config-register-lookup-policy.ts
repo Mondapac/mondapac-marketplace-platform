@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type {
@@ -12,13 +13,19 @@ import { NONE_REGISTER_ADAPTER } from './register-lookups/none';
  * configuration (sellers design 4.1, 4.2), read once and frozen. The constructor is the start-up
  * check (Hassan L3): every hosted Market that has a `sellers` section must name `none` or an
  * adapter this environment has, or it throws {@link UnknownRegisterLookupAdapterError} and the
- * Region Stack does not start. A Market never reads another Market's values, and a Market with
- * no `sellers` section has no register (`none`).
+ * Region Stack does not start. An adapter that needs an access key the Market was not given is
+ * `none` for that Market, with one warning at start-up: today's manual check stays. A Market
+ * never reads another Market's values, and a Market with no `sellers` section has no register
+ * (`none`).
  */
 export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
   readonly #byMarket = new Map<string, RegisterLookupSettings>();
 
-  constructor(markets: MarketRegistry, availableAdapters: ReadonlySet<string>) {
+  constructor(
+    markets: MarketRegistry,
+    availableAdapters: ReadonlySet<string>,
+    keyed: (adapter: string, marketId: string) => boolean = () => true,
+  ) {
     for (const marketId of markets.hostedMarketIds()) {
       const lookup = markets.get(marketId).sellers?.registerLookup;
       if (lookup === undefined || lookup.adapter === NONE_REGISTER_ADAPTER) {
@@ -27,6 +34,15 @@ export class MarketConfigRegisterLookupPolicy implements RegisterLookupPolicy {
       }
       if (!availableAdapters.has(lookup.adapter)) {
         throw new UnknownRegisterLookupAdapterError(marketId, lookup.adapter);
+      }
+      if (!keyed(lookup.adapter, marketId)) {
+        new Logger('SellersRegisterLookup').warn({
+          msg: 'sellers.register-lookup.no-access-key',
+          adapter: lookup.adapter,
+          marketId,
+        });
+        this.#byMarket.set(marketId, { kind: 'none' });
+        continue;
       }
       this.#byMarket.set(marketId, {
         kind: 'configured',
