@@ -1,5 +1,6 @@
 import type {
   AdminKpis,
+  CouponsKpis,
   DiscountCostKpis,
   KpiMoney,
   NewBuyersKpis,
@@ -7,11 +8,11 @@ import type {
   RunningFigures,
 } from '../dashboard/kpi-types.ts';
 
-// Answers of the three sections of Analytics > Marketing, for its tests and its pictures.
+// Answers of the four sections of Analytics > Marketing, for its tests and its pictures.
 
 const aud = (minor: number): KpiMoney => ({ amountMinor: String(minor), currency: 'AUD' });
 const up = (value: number) => ({ value, direction: 'up' as const, state: 'ok' as const });
-const none = (kind: 'first-order' | 'free-shipping') => ({
+const none = (kind: 'first-order' | 'free-shipping' | 'coupon') => ({
   kind,
   uses: 0,
   amount: aud(0),
@@ -34,12 +35,13 @@ export const COST: DiscountCostKpis = {
     { kind: 'promotion', uses: 268, amount: aud(920_000), platformShare: aud(0), shareBp: 10_000 },
     none('first-order'),
     none('free-shipping'),
+    none('coupon'),
   ],
   released: { orders: 6, amount: aud(14_200) },
   returned: { orders: 9, amount: aud(8_150) },
   refundsCounted: true,
 };
-/** Every kind on. */
+/** Every kind on; the coupons were part of the promotions before they got their own row. */
 export const COST_ALL: DiscountCostKpis = {
   ...COST,
   orders: 598,
@@ -48,7 +50,7 @@ export const COST_ALL: DiscountCostKpis = {
   platformShareBp: 3867,
   gmvShareBp: 740,
   byKind: [
-    { kind: 'promotion', uses: 268, amount: aud(920_000), platformShare: aud(0), shareBp: 6133 },
+    { kind: 'promotion', uses: 176, amount: aud(805_000), platformShare: aud(0), shareBp: 5366 },
     {
       kind: 'first-order',
       uses: 108,
@@ -63,6 +65,7 @@ export const COST_ALL: DiscountCostKpis = {
       platformShare: aud(472_000),
       shareBp: 3147,
     },
+    { kind: 'coupon', uses: 92, amount: aud(115_000), platformShare: aud(0), shareBp: 767 },
   ],
 };
 
@@ -91,6 +94,21 @@ export const BUYERS_ALL: NewBuyersKpis = {
     shareBp: 5806,
   },
 };
+
+export const COUPONS: Extract<CouponsKpis, { status: 'available' }> = {
+  status: 'available',
+  uses: 92,
+  publicUses: 28,
+  previousUses: 76,
+  change: up(2105),
+  amount: aud(115_000),
+  endedUnused: 38,
+  apology: { uses: 6, amount: aud(9_500) },
+  now: { ready: 410, endingSoon: 52 },
+  endsSoonDays: 7,
+  refundsCounted: true,
+};
+const COUPONS_OFF: CouponsKpis = { status: 'off' };
 
 const figures = (orders: number, sales: number, cost: number): RunningFigures => ({
   status: 'available',
@@ -185,16 +203,18 @@ export const FIRST_ORDER: RunningDiscount = {
   figures: figures(108, 812_000, 108_000),
 };
 
-type Answer = Pick<AdminKpis, 'discountCost' | 'newBuyers' | 'runningDiscounts'>;
+type Answer = Pick<AdminKpis, 'discountCost' | 'newBuyers' | 'runningDiscounts' | 'coupons'>;
 const answer = (
   cost: DiscountCostKpis,
   buyers: NewBuyersKpis,
   running: number,
   rows: readonly RunningDiscount[],
+  coupons: CouponsKpis = COUPONS_OFF,
 ): Answer => ({
   discountCost: { status: 'ok', kpis: cost },
   newBuyers: { status: 'ok', kpis: buyers },
   runningDiscounts: { status: 'ok', kpis: { running, rows } },
+  coupons: { status: 'ok', kpis: coupons },
 });
 const PREPARING = { status: 'preparing' as const };
 const FEW = { status: 'not-enough-data' as const, minimum: 5 };
@@ -202,13 +222,13 @@ const again = { withinDays: 30, group: BUYERS.boughtAgain.group };
 
 /** Before the tax answer, as the page looks at the end of phase 0. */
 export const PHASE_0: Answer = answer(COST, BUYERS, 3, [LAMB, NUTS, SWEETS]);
-export const ALL_ON: Answer = answer(COST_ALL, BUYERS_ALL, 17, [
-  FREE_DELIVERY,
-  CAMPAIGN,
-  FIRST_ORDER,
-  LAMB,
-  NUTS,
-]);
+export const ALL_ON: Answer = answer(
+  COST_ALL,
+  BUYERS_ALL,
+  17,
+  [FREE_DELIVERY, CAMPAIGN, FIRST_ORDER, LAMB, NUTS],
+  COUPONS,
+);
 /** The first minutes after a deploy: the older orders are still being read. */
 export const STILL_READING: Answer = answer(
   { ...COST_ALL, returned: null, refundsCounted: false },
@@ -219,6 +239,7 @@ export const STILL_READING: Answer = answer(
   },
   3,
   [FIRST_ORDER, LAMB, NUTS].map((row) => ({ ...row, figures: PREPARING })),
+  { ...COUPONS, refundsCounted: false },
 );
 /** 1 to 4 of everything. */
 export const TOO_FEW: Answer = answer(
@@ -236,11 +257,23 @@ export const TOO_FEW: Answer = answer(
     { ...LAMB, figures: FEW },
     { ...SWEETS, budget: budget(100, 25_000), figures: FEW },
   ],
+  {
+    ...COUPONS,
+    uses: 3,
+    publicUses: 1,
+    previousUses: 0,
+    change: { value: 0, direction: 'flat', state: 'na' },
+    amount: null,
+    endedUnused: 12,
+    apology: { uses: 1, amount: null },
+    now: { ready: 24, endingSoon: 2 },
+  },
 );
 export const FAILED: Answer = {
   discountCost: { status: 'error' },
   newBuyers: { status: 'error' },
   runningDiscounts: { status: 'error' },
+  coupons: { status: 'error' },
 };
 /** Nothing sold, nothing running. */
 export const NOTHING: Answer = answer(
@@ -255,6 +288,17 @@ export const NOTHING: Answer = answer(
   },
   0,
   [],
+  {
+    ...COUPONS,
+    uses: 0,
+    publicUses: 0,
+    previousUses: 0,
+    change: { value: 0, direction: 'flat', state: 'na' },
+    amount: aud(0),
+    endedUnused: 0,
+    apology: { uses: 0, amount: aud(0) },
+    now: { ready: 24, endingSoon: 0 },
+  },
 );
 
 const SCENARIOS: Readonly<Record<string, Answer>> = {

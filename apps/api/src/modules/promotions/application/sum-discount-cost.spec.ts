@@ -108,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions.sum-discount-cost in market
     const order2 = id<'Order'>(0x0de2);
     const order3 = id<'Order'>(0x0de3);
     const promo = id<'Promotion'>(0x0f1);
+    redemptions.types.set(promo, 'BATCH_CODE');
     redemptions.rows.push(
       row({ orderId: order1 }),
       row({
@@ -170,6 +171,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions.sum-discount-cost in market
           { kind: 'FIRST_ORDER', uses: 1, amount: 500n, platformShare: 500n, sellerShare: 0n },
           { kind: 'FREE_SHIPPING', uses: 1, amount: 900n, platformShare: 900n, sellerShare: 0n },
         ],
+        codes: { uses: 1, publicUses: 0, amount: 1_000n, platformShare: 400n, sellerShare: 600n },
         released: { orders: 1, amount: 300n, platformShare: 100n, sellerShare: 200n },
       },
     });

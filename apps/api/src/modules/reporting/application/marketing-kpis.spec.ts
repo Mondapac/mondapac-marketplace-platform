@@ -17,13 +17,12 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { RunningDiscount, RunningDiscounts } from '../../promotions';
-import type { DiscountTotals } from '../domain/discount-cost';
 import type { BuyerCounts } from '../domain/new-buyers';
 import { windowOf } from '../domain/period';
 import type { DiscountSales } from '../domain/running-discounts';
 import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
 import type { MarketingDependencies } from './marketing-flow';
-import type { MarketingReader } from './ports/discount-use-store';
+import type { MarketingReader, RecordedTotals } from './ports/discount-use-store';
 import type { MarketingSources, MarketingSourceFailure } from './ports/marketing-sources';
 import { ViewMarketplaceNewBuyers } from './use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './use-cases/view-marketplace-running-discounts.use-case';
@@ -136,7 +135,7 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
         discountTotals: () =>
           Promise.resolve({
             byKind: [{ kind: 'first-order', ...firstOrder }],
-          } as unknown as DiscountTotals),
+          } as unknown as RecordedTotals),
         salesByDiscount: (_market, currency) => {
           asked.currencies.push(currency);
           return Promise.resolve(sales);
@@ -146,6 +145,7 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
           ranges += 1;
           return Promise.resolve(buyers[ranges - 1]!);
         },
+        costOfUses: () => Promise.reject(new Error('not asked')),
       } satisfies MarketingReader,
       sources: {
         running: (context, rankedKeys, limit) => {
@@ -156,6 +156,7 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
           asked.again.push({ context, window, withinDays });
           return Promise.resolve(again);
         },
+        couponFigures: () => Promise.reject(new Error('not asked')),
       } satisfies MarketingSources,
       zone,
       clock: new FixedClock(NOW),

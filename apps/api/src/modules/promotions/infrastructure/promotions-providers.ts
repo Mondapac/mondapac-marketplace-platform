@@ -131,6 +131,7 @@ import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { FacadeCustomerAccounts } from './facade-customer-accounts';
 import { BoundApologyOrders } from './bound-apology-orders';
 import { PrismaApologyRepository } from './prisma-apology.repository';
+import { PrismaCouponFiguresReader } from './prisma-coupon-figures.reader';
 import { PrismaCouponListReader } from './prisma-coupon-list.reader';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
 import { PrismaSavedCodeRepository } from './prisma-saved-code.repository';
@@ -140,6 +141,10 @@ import {
   APOLOGY_REPOSITORY,
   type ApologyRepository,
 } from '../application/ports/apology.repository';
+import {
+  COUPON_FIGURES_READER,
+  type CouponFiguresReader,
+} from '../application/ports/coupon-figures.reader';
 import { COUPON_LIST_READER, type CouponListReader } from '../application/ports/coupon-list.reader';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
@@ -226,6 +231,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [SubjectRateLimits],
     useFactory: (counters: SubjectRateLimits): CodeTryCounters =>
       new SubjectCodeTryCounters(counters),
+  },
+  {
+    provide: COUPON_FIGURES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CouponFiguresReader =>
+      new PrismaCouponFiguresReader(prisma),
   },
   {
     provide: COUPON_LIST_READER,

@@ -349,6 +349,10 @@ describe.each(TEST_MARKETS)('reporting discount uses in market %s (database)', (
         { kind: 'first-order', uses: 1, amount: 1_000n, platformShare: 1_000n, sellerShare: 0n },
         { kind: 'free-shipping', uses: 1, amount: 550n, platformShare: 550n, sellerShare: 0n },
       ],
+      promotions: expect.arrayContaining([
+        { key: a, uses: 2, amount: 500n, platformShare: 500n, sellerShare: 0n },
+        { key: b, uses: 1, amount: 300n, platformShare: 0n, sellerShare: 300n },
+      ]) as unknown,
       released: { orders: 1, amount: 300n, platformShare: 300n, sellerShare: 0n },
       returned: { orders: 1, amount: 400n },
     });
@@ -363,6 +367,17 @@ describe.each(TEST_MARKETS)('reporting discount uses in market %s (database)', (
     expect(of('free-shipping:metro')).toMatchObject({ kind: 'free-shipping', cost: 550n });
 
     expect(await reading(() => reader.salesByDiscount(market, 'XXX', days))).toEqual([]);
+    // Only the named discount of the named orders, after refunds; a cancelled one is gone.
+    const costOf = (named: readonly { orderId: string; key: string }[]) =>
+      reading(() => reader.costOfUses(market, currency, days, named));
+    expect(
+      await costOf([
+        { orderId: both.orderId, key: b },
+        { orderId: cancelled.orderId, key: a },
+        { orderId: outside.orderId, key: a },
+      ]),
+    ).toEqual({ uses: 1, amount: 300n });
+    expect(await costOf([])).toEqual({ uses: 0, amount: 0n });
     const nothing = await reading(() => reader.discountTotals(other, currency, days), other);
     expect(nothing.kept.orders).toBe(0);
   });

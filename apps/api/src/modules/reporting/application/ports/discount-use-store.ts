@@ -1,5 +1,5 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { DiscountTotals } from '../../domain/discount-cost';
+import type { DiscountTotals, PromotionTotals } from '../../domain/discount-cost';
 import type { DiscountUseRow } from '../../domain/discount-use';
 import type { MarketDay } from '../../domain/facts';
 import type { BuyerCounts } from '../../domain/new-buyers';
@@ -25,12 +25,31 @@ export interface DiscountUseStore {
 
 export const DISCOUNT_USE_STORE = Symbol('reporting.DiscountUseStore');
 
+/** What the own rows of a range add up to; which promotions need a code is promotions' to say. */
+export type RecordedTotals = Omit<DiscountTotals, 'codes'> & {
+  /** The kind `promotion` of `byKind`, promotion by promotion. */
+  readonly promotions: readonly PromotionTotals[];
+};
+
+/** One order's use of one discount. */
+export interface DiscountUseRef {
+  readonly orderId: string;
+  readonly key: string;
+}
+
 /** The figures of Analytics > Marketing. Read-only, scoped to the Market and one currency. */
 export interface MarketingReader {
   /** Whether the uses from before the table are all in: until then a sum over them is short. */
   historyRead(market: MarketContext): Promise<boolean>;
   /** What the discounts of the orders paid in the range cost. */
-  discountTotals(market: MarketContext, currency: string, range: DayRange): Promise<DiscountTotals>;
+  discountTotals(market: MarketContext, currency: string, range: DayRange): Promise<RecordedTotals>;
+  /** How many of these uses are recorded and still stand, and what they cost after refunds. */
+  costOfUses(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    uses: readonly DiscountUseRef[],
+  ): Promise<{ readonly uses: number; readonly amount: bigint }>;
   /** The orders, sales and cost of every discount used in the range; released uses are left out. */
   salesByDiscount(
     market: MarketContext,

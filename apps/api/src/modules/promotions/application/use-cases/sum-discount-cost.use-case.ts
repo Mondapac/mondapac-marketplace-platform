@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   isPlatformAdminActor,
   UseCase,
@@ -10,21 +10,14 @@ import {
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
 import {
-  MAX_DISCOUNT_COST_WINDOW_DAYS,
   type DiscountCostFailure,
   type DiscountCostRequest,
   type DiscountCostTotals,
 } from '../../contracts/promotions-reporting.facade';
+import { isDiscountCostRequest } from '../discount-cost-request';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
 const logger = new Logger('SumDiscountCost');
-
-const DAY_MS = 86_400_000;
-
-const isInstant = (value: unknown): value is Temporal.Instant =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as { epochNanoseconds?: unknown }).epochNanoseconds === 'bigint';
 
 /**
  * `promotions.sum-discount-cost` (dashboards v2, phase 2): the discount cost of the orders whose
@@ -36,7 +29,7 @@ const isInstant = (value: unknown): value is Temporal.Instant =>
  * Rule: both `commission-payouts.settlement.view` (the dashboard's money key) and
  * `promotions.promotion.manage` (in promotions, spend is for managers: a holder of
  * `promotions.promotion.view` alone, such as the default Viewer, sees usage counts only; owner
- * decision of 28 October); a platform admin acting as themselves only. The window is at most {@link MAX_DISCOUNT_COST_WINDOW_DAYS}
+ * decision of 28 October); a platform admin acting as themselves only. The window is at most `MAX_DISCOUNT_COST_WINDOW_DAYS`
  * days (13 months of Market days). One read-only unit (ADR-0025).
  */
 export class SumDiscountCost extends UseCase<
@@ -64,18 +57,8 @@ export class SumDiscountCost extends UseCase<
     input: DiscountCostRequest,
   ): Promise<Result<DiscountCostTotals, DiscountCostFailure>> {
     if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
-    const window = input?.window;
-    if (!isInstant(window?.from) || !isInstant(window.to)) {
-      return err({ code: 'validation.failed' });
-    }
-    const span = window.to.epochMilliseconds - window.from.epochMilliseconds;
-    if (!(span > 0) || span > MAX_DISCOUNT_COST_WINDOW_DAYS * DAY_MS) {
-      return err({ code: 'validation.failed' });
-    }
-    const currency = input.currency;
-    if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) {
-      return err({ code: 'validation.failed' });
-    }
+    if (!isDiscountCostRequest(input)) return err({ code: 'validation.failed' });
+    const { window, currency } = input;
     try {
       const unit = await this.deps.unitOfWork.run(
         context.market,
