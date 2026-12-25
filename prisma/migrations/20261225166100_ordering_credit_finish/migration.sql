@@ -19,10 +19,5 @@ ALTER TABLE "ordering"."refunds"
   ADD CONSTRAINT "refunds_credit_alerted_check" CHECK (
     "credit_alerted_at" IS NULL OR "card_settled_at" IS NOT NULL) NOT VALID;
 
--- The worker's queue: only orders with credit that wait for their payment to be finished.
-CREATE INDEX "orders_market_id_credit_finish_at_id_idx" ON "ordering"."orders"
-  ("market_id", "credit_finish_at", "id")
-  WHERE "status" = 'pending-payment' AND "credit_finish_at" IS NOT NULL;
-
 GRANT UPDATE ("credit_finish_at", "credit_finish_attempts") ON TABLE "ordering"."orders" TO "mondapac_app";
 GRANT UPDATE ("credit_alerted_at") ON TABLE "ordering"."refunds" TO "mondapac_app";

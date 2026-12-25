@@ -515,4 +515,12 @@ Still dormant: checkout writes no credit and places no hold before part 3.
   (`order-cancelled`, key `ordering:<orderId>:credit-return`). A refusal is retried by the outbox and
   dead-lettered with an alert at the end. It does not depend on `tax.refundCredit.enabled`. A paid
   order is left to its refunds.
-- Migrations 20261225166100 (columns, partial index, grants) and 166150 (validates the CHECKs).
+- What to do on the payment notice: read the error lines of the order (`ordering.order-credit.*`,
+  `ordering.finish-credit-orders.failed`) and look at its PaymentIntent in the Stripe dashboard. Wallet
+  or Stripe unreachable: nothing by hand, the worker finishes it. One case never ends by itself: the
+  card was charged, the confirmation was not written, and another order of the same cart was confirmed
+  meanwhile. Then refund the whole PaymentIntent in the Stripe dashboard and have the order cancelled by
+  an engineer with its `ordering.order-cancelled.v1` event, which gives the credit back. Never edit the
+  wallet by hand.
+- Migrations 20261225166100 (columns, CHECKs, grants), 166120 (partial index, CONCURRENTLY) and 166150
+  (validates the CHECKs).

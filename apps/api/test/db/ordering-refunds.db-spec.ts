@@ -5214,6 +5214,20 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       expect((await rowsOf(o.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
     });
 
+    it('settles a card refund behind a full batch of refunds that wait for the wallet', async () => {
+      for (let n = 0; n < 20; n += 1) await everything(await withCredit(1000n));
+      const card = await paidOrder();
+      gateway.refundFails = { code: 'payment.provider-unavailable' };
+      await refund(card, 1);
+      gateway.refundFails = null;
+      wallet.down = true;
+      for (const minutes of [2, 3, 4]) await settleAt({ minutes });
+      expect(wallet.returns.length).toBeGreaterThanOrEqual(20);
+      expect((await rowsOf(card.sellerOrderId)).refunds.map((r) => r.state)).toEqual(['succeeded']);
+      wallet.down = false;
+      for (const minutes of [10, 11]) await settleAt({ minutes });
+    });
+
     it('asks a closed wallet once a day, tells the admins once, and never pays the card instead', async () => {
       const o = await withCredit(1000n);
       await everything(o);

@@ -11,7 +11,6 @@ BEGIN
   END IF;
 END $$;
 
-DROP INDEX "ordering"."orders_market_id_credit_finish_at_id_idx";
 ALTER TABLE "ordering"."refunds" DROP CONSTRAINT "refunds_credit_alerted_check";
 ALTER TABLE "ordering"."orders" DROP CONSTRAINT "orders_credit_finish_check";
 ALTER TABLE "ordering"."refunds" DROP COLUMN "credit_alerted_at";
