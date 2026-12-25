@@ -54,6 +54,12 @@ export interface NotificationsPolicy {
   /** Whether customers can turn marketing notifications on for their devices (off when unset). */
   customerPushEnabled(market: MarketContext): boolean;
 
+  /**
+   * The storefront page where a buyer sees their points (sign-in needed): the link of the mail about
+   * a change of the points program. Null when the Market configures none.
+   */
+  pointsPage(market: MarketContext): string | null;
+
   /** The Market's cart reminder settings; null when it configures none (no reminder). */
   cartReminders(market: MarketContext): CartReminderSettings | null;
 

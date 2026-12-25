@@ -19,7 +19,8 @@ do not go around that refusal, it puts the company's Stripe account at risk.
 In a shared codespace the mail is not shared, because Mailpit holds every sign-in code: the
 codespace's owner opens it and gives a tester their own confirmation link. Never make its port public.
 
-Everybody else can follow the orders in the panels: those pages do not talk to Stripe from the browser.
+A person whose network Stripe does not serve can walk the same path with the stand-in, at the end of
+this page. Everybody else can follow the orders in the panels: those pages do not talk to Stripe from the browser.
 
 ## Set it up once
 
@@ -75,3 +76,24 @@ Any future expiry date, any three digits, any name.
 | No card fields at checkout | `STRIPE_TEST_PUBLISHABLE_KEY` is missing, or the browser's network is refused |
 | Every card is refused | The two keys are not from the same Stripe account |
 | The page stays on "We are confirming your payment" | The window MondaPac Stripe events is closed, or the worker is not running |
+
+## Without Stripe: the stand-in
+
+`scripts\pilot-stand-in.bat` starts the pilot with a stand-in for Stripe on this computer, for a person
+whose network Stripe does not serve. **It is not Stripe**: no card is charged, no money moves, and a
+payment that works here says nothing about Stripe itself. It needs no key and no call leaves the
+computer: the API, the worker and the events window send every Stripe call to the window
+**MondaPac Stripe stand-in**. Leave that window and **MondaPac Stripe events** open.
+
+- Walk the path above. The card fields carry a yellow note and take only the test cards of the table (and
+  `5555 5555 5555 4444`, `3782 822463 10005`); any other number is refused on the page and sent nowhere.
+- 3-D Secure opens a small dialog: Complete or Fail.
+- `http://127.0.0.1:4010` lists the payments and refunds, in place of the Stripe Dashboard.
+- The payout account opens a page of the stand-in with one button that fills in test details.
+- Not covered: disputes, Apple Pay, Google Pay, and every other thing Stripe itself decides.
+
+The orders and a payout account made this way stay in this computer's data, and Stripe does not know
+them: with real test keys later, those orders cannot be refunded and that seller's payout account cannot
+be opened. Build the pilot's data again (`scripts\pilot-local.bat build`) before trying real keys on the
+same seller. It is the same the other way round: the stand-in does not know a payment or a payout account
+made at Stripe. `scripts\pilot-local.bat` starts without the stand-in again.

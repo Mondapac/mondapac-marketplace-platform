@@ -4,6 +4,7 @@ import type { MembershipsDependencies } from '../../src/modules/memberships/appl
 import { ListProgramChoices } from '../../src/modules/memberships/application/use-cases/list-program-choices.use-case';
 import { ReadBuyerLevel } from '../../src/modules/memberships/application/use-cases/read-buyer-level.use-case';
 import { ReadBuyerPlanAt } from '../../src/modules/memberships/application/use-cases/read-buyer-plan-at.use-case';
+import { ReadBuyerPlanNames } from '../../src/modules/memberships/application/use-cases/read-buyer-plan-names.use-case';
 import { ReadBuyerPlans } from '../../src/modules/memberships/application/use-cases/read-buyer-plans.use-case';
 import { ReadBuyersOnPlan } from '../../src/modules/memberships/application/use-cases/read-buyers-on-plan.use-case';
 import { ReadMemberBenefits } from '../../src/modules/memberships/application/use-cases/read-member-benefits.use-case';
@@ -32,6 +33,7 @@ export const facadeOf = (
     preview: new ReadPreviewProgram(gate, deps),
     choices: new ListProgramChoices(gate, deps),
     planAt: new ReadBuyerPlanAt(gate, deps),
+    planNames: new ReadBuyerPlanNames(gate, deps),
     buyerPlans: new ReadBuyerPlans(gate, deps as MembersDependencies),
     buyersOnPlan: new ReadBuyersOnPlan(gate, deps as MembersDependencies),
   });
