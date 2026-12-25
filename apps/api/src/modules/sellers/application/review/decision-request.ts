@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { BusinessActivitiesChanged } from '../../domain/audit';
 import type { DecisionIntentKind } from '../../domain/decision-intent';
 import {
   checklistGuard,
@@ -9,7 +11,10 @@ import {
   type RegisterGuardRefused,
 } from '../../domain/review-check';
 import {
+  allActivityIds,
+  parseActivityRequest,
   sameAssignment,
+  type ActivityAssignment,
   type StoredActivityAssignment,
 } from '../../domain/seller-business-activities';
 import type { BusinessActivityChecklists } from '../ports/business-activity-directory';
@@ -19,6 +24,7 @@ import type { RegisterCheckRepository } from '../ports/register-check.repository
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
 import type { ReviewCheckRepository } from '../ports/review-check.repository';
+import type { SellerActivityRequestRepository } from '../ports/seller-activity-request.repository';
 import type { AccessDecisionAnswer, SellerAccessDecider } from '../ports/seller-access-decider';
 import type { ServiceAreas } from '../ports/seller-market-formats';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
@@ -45,6 +51,12 @@ export interface ReviewDecisionInput {
    * reviewer ticked, every item of every activity the seller carries. Left out is none.
    */
   readonly checklistItemIds?: unknown;
+  /**
+   * Approve only: the activities the seller asked for, as the reviewer read them, when the seller
+   * carries none yet: `{ mainActivityId, extraActivityIds }`. The approval then assigns them. Left
+   * out, a seller that carries none is refused (`review.activity-required`).
+   */
+  readonly requestedActivities?: unknown;
 }
 
 /**
@@ -76,7 +88,10 @@ export type ReviewDecisionFailure =
   | { readonly code: 'file.decision-in-progress' }
   /** Another seller of the Market holds the identifier (AC 21). Never told to the seller. */
   | { readonly code: 'review.identifier-claimed' }
-  /** The seller carries no main business activity (ADR-0040 decision 4): set it, then approve. */
+  /**
+   * The seller carries no main business activity (ADR-0040 decision 4) and the request names no
+   * set to assign, or one with an activity that is no longer active: set it, then approve.
+   */
   | { readonly code: 'review.activity-required' }
   /**
    * Not every review checklist item of the seller's activities was ticked (ADR-0040 decision 4).
@@ -86,7 +101,10 @@ export type ReviewDecisionFailure =
       readonly code: 'review.checklist-incomplete';
       readonly missing: readonly Id<'ActivityChecklistItem'>[];
     }
-  /** The ticked items are not the seller's checklist now (an item or an activity changed). */
+  /**
+   * What the reviewer read is not so now: an item, the seller's activities, or the activities the
+   * seller asked for.
+   */
   | { readonly code: 'review.checklist-changed' }
   /**
    * An area change since the submission left the revision's postcode in no area (ADR-0060
@@ -110,6 +128,8 @@ export interface ReviewDecisionDependencies extends SettlementDependencies {
   readonly registerPolicy: RegisterLookupPolicy;
   readonly reviewChecks: ReviewCheckRepository;
   readonly businessActivities: SellerBusinessActivityRepository;
+  readonly activityRequests: SellerActivityRequestRepository;
+  readonly audit: AuditWriter;
   /** The review checklists of the seller's activities, from catalog (phase 5). */
   readonly activityChecklists: BusinessActivityChecklists;
   readonly areas: ServiceAreas;
@@ -119,6 +139,9 @@ export interface ReviewDecisionDependencies extends SettlementDependencies {
 /** The most checklist item ids an approval may name (10 activities of 10 items, with room). */
 export const MAX_CHECKLIST_ITEM_IDS = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What the change log says of a set that an approval assigned. */
+export const APPROVED_WITH_REQUEST_REASON = 'Asked for by the seller, applied at approval';
 
 /** The largest reason passed on; `identity` applies its own rule (HF13) within it. */
 export const MAX_REASON_LENGTH = 2000;
@@ -135,6 +158,7 @@ function parsed(
     revisionId: Id<'BusinessFileRevision'>;
     reason: string;
     checklistItemIds: readonly Id<'ActivityChecklistItem'>[];
+    requestedActivities: ActivityAssignment | null;
   },
   | FileNotFound
   | Extract<ReviewDecisionFailure, { code: 'validation.failed' }>
@@ -169,10 +193,32 @@ function parsed(
       }
     }
   }
+  let requestedActivities: ActivityAssignment | null = null;
+  if (input.requestedActivities !== undefined && input.requestedActivities !== null) {
+    if (kind !== 'approve') fields.push({ path: 'requestedActivities', code: 'type' });
+    else {
+      const named = parseActivityRequest(input.requestedActivities);
+      if (named.ok) requestedActivities = named.value;
+      else {
+        for (const { path, code } of named.error) {
+          fields.push({
+            path: path === '' ? 'requestedActivities' : `requestedActivities.${path}`,
+            code,
+          });
+        }
+      }
+    }
+  }
   if (fields.length > 0 || revision === null || !revision.ok) {
     return err({ code: 'validation.failed', fields });
   }
-  return ok({ sellerId: seller.value, revisionId: revision.value, reason, checklistItemIds });
+  return ok({
+    sellerId: seller.value,
+    revisionId: revision.value,
+    reason,
+    checklistItemIds,
+    requestedActivities,
+  });
 }
 
 /**
@@ -185,7 +231,9 @@ function parsed(
  *    other decision is in flight, and for an approval (which first takes the Market's area-set
  *    lock shared) that the revision's postcode still falls in an area (ADR-0060 decision 7,
  *    `address.outside-service-area`), the register guard of revision N (3.4, `registerGuard`) and
- *    the identifier claim (AC 21). Any refusal rolls the unit back;
+ *    the identifier claim (AC 21). A seller that carries no activities gets the ones it asked for,
+ *    when the reviewer named exactly those. Any refusal here rolls the unit back; a refusal of
+ *    `identity` in step 3 leaves the activities (and the ticks) for the next attempt;
  * 3. `identity` decides, outside any unit, under the reviewer's own context (double gate) and
  *    with `basisId` = N, within 30 seconds;
  * 4. unit 2 settles: the decision is recorded (`settleDecision`), or after a refusal the claim and
@@ -202,7 +250,7 @@ export async function decideOnRevision(
 ): Promise<Result<ReviewDecided, ReviewDecisionFailure>> {
   const request = parsed(input ?? {}, kind);
   if (!request.ok) return request;
-  const { sellerId, revisionId, reason, checklistItemIds } = request.value;
+  const { sellerId, revisionId, reason, checklistItemIds, requestedActivities } = request.value;
   const { market } = context;
 
   let access;
@@ -218,7 +266,13 @@ export async function decideOnRevision(
   // unit of its own); unit 1 checks that the activities it was read for are still the seller's.
   let checklist: ChecklistBasis | null = null;
   if (kind === 'approve') {
-    const basis = await checklistBasis(deps, context, sellerId, checklistItemIds);
+    const basis = await checklistBasis(
+      deps,
+      context,
+      sellerId,
+      checklistItemIds,
+      requestedActivities,
+    );
     if (!basis.ok) return basis;
     checklist = basis.value;
   }
@@ -346,13 +400,27 @@ async function beginDecision(
   }
 
   // ADR-0040 decision 4: a seller is approved with a main business activity, or its category
-  // picker stays empty. The reviewer sets it first (PUT sellers/admin/:sellerId/business-activities).
+  // picker stays empty. It is the set the seller carries (PUT sellers/admin/:sellerId/
+  // business-activities), else the one it asked for, which this unit assigns below. The lock on
+  // the seller's setting row keeps an admin change of the set out until this unit ends.
+  if (!(await deps.businessActivities.lock(market, sellerId))) {
+    return err({ code: 'file.not-found' });
+  }
   const carried = await deps.businessActivities.find(market, [sellerId]);
   const assignment = carried.get(sellerId) ?? NO_ACTIVITIES;
-  if (assignment.mainActivityId === null) return err({ code: 'review.activity-required' });
+  const apply = checklist?.apply ?? null;
+  if (assignment.mainActivityId === null && apply === null) {
+    return err({ code: 'review.activity-required' });
+  }
   // The checklist was judged for these activities; another set (changed since) is a stale page.
   if (checklist === null || !sameAssignment(checklist.assignment, assignment)) {
     return err({ code: 'review.checklist-changed' });
+  }
+  if (apply !== null) {
+    const asked = await deps.activityRequests.find(market, sellerId);
+    if (asked === null || !sameAssignment(asked, apply)) {
+      return err({ code: 'review.checklist-changed' });
+    }
   }
 
   const settings = deps.registerPolicy.settingsOf(market);
@@ -382,6 +450,31 @@ async function beginDecision(
     }
   }
   const { actor } = context;
+  if (apply !== null) {
+    // The set names who assigned it: the reviewer (fail closed without an account).
+    if (actor.kind !== 'authenticated') return err({ code: 'access.unavailable' });
+    const by = actor.accountId;
+    await deps.businessActivities.replace(market, sellerId, { ...apply, by, at: now });
+    await deps.businessActivities.appendChange(market, {
+      id: deps.ids.next<'SellerActivityChange'>(),
+      sellerId,
+      by,
+      at: now,
+      reason: APPROVED_WITH_REQUEST_REASON,
+      before: assignment,
+      after: apply,
+    });
+    await deps.audit.record(
+      context,
+      BusinessActivitiesChanged.entry(sellerId, {
+        before: {
+          mainActivityId: assignment.mainActivityId,
+          extraActivityIds: assignment.extraActivityIds,
+        },
+        after: apply,
+      }),
+    );
+  }
   if (checklist.itemIds.length > 0) {
     // Ticks name the reviewer; a caller without an account cannot stand behind them (fail closed).
     if (actor.kind !== 'authenticated') return err({ code: 'access.unavailable' });
@@ -399,20 +492,25 @@ const NO_ACTIVITIES: StoredActivityAssignment = { mainActivityId: null, extraAct
 /** The seller's activities an approval's checklist was judged for, and the items ticked. */
 interface ChecklistBasis {
   readonly assignment: StoredActivityAssignment;
+  /** The set the seller asked for, which the approval assigns; null when the seller carries one. */
+  readonly apply: ActivityAssignment | null;
   readonly itemIds: readonly Id<'ActivityChecklistItem'>[];
 }
 
 /**
  * Reads the seller's activities (a read-only unit) and their review checklists (catalog, its own
- * unit), and judges the ticked items against them ({@link checklistGuard}). A seller without a
- * main activity passes here: unit 1 refuses it (`review.activity-required`). Catalog unavailable
- * refuses the approval (fail closed).
+ * unit), and judges the ticked items against them ({@link checklistGuard}). For a seller that
+ * carries none they are the `requested` ones the reviewer named; each must be active, as in an
+ * admin change. A reviewer who named requested ones while the seller carries a set read a stale
+ * page. With neither it passes here: unit 1 refuses it (`review.activity-required`). Catalog
+ * unavailable refuses the approval (fail closed).
  */
 async function checklistBasis(
   deps: ReviewDecisionDependencies,
   context: CallContext,
   sellerId: Id<'Seller'>,
   given: readonly Id<'ActivityChecklistItem'>[],
+  requested: ActivityAssignment | null,
 ): Promise<Result<ChecklistBasis, ReviewDecisionFailure>> {
   const { market } = context;
   let assignment: StoredActivityAssignment;
@@ -426,19 +524,22 @@ async function checklistBasis(
   } catch (error) {
     return unavailable(context, 'checklist-activities-failed', error);
   }
-  const activityIds = [
-    ...(assignment.mainActivityId === null ? [] : [assignment.mainActivityId]),
-    ...assignment.extraActivityIds,
-  ];
-  if (activityIds.length === 0) return ok({ assignment, itemIds: [] });
+  if (requested !== null && assignment.mainActivityId !== null) {
+    return err({ code: 'review.checklist-changed' });
+  }
+  const activityIds = allActivityIds(requested ?? assignment);
+  if (activityIds.length === 0) return ok({ assignment, apply: null, itemIds: [] });
   const lists = await deps.activityChecklists.checklistsOf(context, activityIds);
   if (!lists.ok) return err({ code: 'access.unavailable' });
+  if (requested !== null && !activityIds.every((id) => lists.value.get(id)?.active === true)) {
+    return err({ code: 'review.activity-required' });
+  }
   const required = activityIds.flatMap(
     (id) => lists.value.get(id)?.items.map((item) => item.id) ?? [],
   );
   const judged = checklistGuard(required, given);
   if (!judged.ok) return judged;
-  return ok({ assignment, itemIds: required });
+  return ok({ assignment, apply: requested, itemIds: required });
 }
 
 function refusalOf(code: string, rule: string | undefined): ReviewDecisionFailure {

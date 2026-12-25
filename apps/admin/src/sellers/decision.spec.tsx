@@ -17,7 +17,17 @@ import { expectNoToast, expectToast } from '../../test/toast-spy.ts';
 const call = vi.mocked(callApi);
 /** Every call but the checklist read (phase 5), which `checklist` answers. */
 const post = vi.fn<(...args: Parameters<typeof callApi>) => Promise<unknown>>();
-let checklist: unknown = { activities: [], required: 0 };
+const MAIN = {
+  activityId: 'a1',
+  code: 'butcher',
+  name: 'Butcher',
+  active: true,
+  main: true,
+  items: [],
+};
+const EXTRA = { ...MAIN, activityId: 'a2', code: 'bakery', name: 'Bakery', main: false };
+const ASSIGNED = { source: 'assigned', activities: [MAIN], required: 0 };
+let checklist: unknown = ASSIGNED;
 const ITEM_A = '0190a000-0000-7000-8000-0000000000c1';
 const ITEM_B = '0190a000-0000-7000-8000-0000000000c2';
 /** The Yes, approve button once the checklist is read. */
@@ -62,7 +72,7 @@ function mount(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  checklist = { activities: [], required: 0 };
+  checklist = ASSIGNED;
   call.mockImplementation(((...args: Parameters<typeof callApi>) =>
     args[0] === 'GET' && args[1].includes('/review/checklist')
       ? Promise.resolve({ ok: true, status: 200, body: checklist })
@@ -212,6 +222,59 @@ describe('DecisionPanel', () => {
     expect(await screen.findByText(/could not be sent/)).toBeTruthy();
   });
 
+  it('names what the seller asked for before Approve is pressed, and sends it with the approval', async () => {
+    checklist = { source: 'requested', activities: [MAIN, EXTRA], required: 0 };
+    post.mockResolvedValue({ ok: true, status: 200, body: {} });
+    mount();
+
+    expect(
+      await screen.findByText(
+        'Approving also sets the business activities the seller asked for: Butcher (main), Bakery.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(await yesButton());
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        'POST',
+        `sellers/admin/${SELLER}/review/approve`,
+        {
+          revisionId: REVISION,
+          requestedActivities: { mainActivityId: 'a1', extraActivityIds: ['a2'] },
+        },
+        'csrf',
+      ),
+    );
+  });
+
+  it.each([
+    [{ source: 'none', activities: [], required: 0 }, /the seller has not asked for one/],
+    [
+      { source: 'requested', activities: [MAIN, { ...EXTRA, active: false }], required: 0 },
+      /asked for Butcher \(main\), Bakery, but not every one/,
+    ],
+  ])(
+    'turns Approve off without activities to set, says why and leads there',
+    async (read, line) => {
+      checklist = read;
+      mount();
+
+      expect(await screen.findByText(line)).toBeTruthy();
+      const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' });
+      expect(button.disabled).toBe(true);
+      expect(
+        document.getElementById(button.getAttribute('aria-describedby')!)?.textContent,
+      ).toMatch(line);
+      expect(
+        screen.getByRole('link', { name: 'Open Business activities' }).getAttribute('href'),
+      ).toBe(`/sellers/${SELLER}?tab=selling`);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Reject' }).disabled).toBe(
+        false,
+      );
+    },
+  );
+
   it('asks for every checklist item before approving, and sends their ids (phase 5)', async () => {
     checklist = {
       required: 2,
@@ -273,11 +336,12 @@ describe('DecisionPanel', () => {
     expect(screen.getByText('Inactive')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Licence seen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
-    expect(await screen.findByText(/review checklist changed meanwhile/)).toBeTruthy();
+    expect(await screen.findByText(/their checklist changed meanwhile/)).toBeTruthy();
     await waitFor(() =>
       expect(
         call.mock.calls.filter(([m, path]) => m === 'GET' && path.includes('/checklist')),
-      ).toHaveLength(2),
+        // On arrival, on Approve, and after the refusal.
+      ).toHaveLength(3),
     );
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Licence seen' }).checked).toBe(
       false,

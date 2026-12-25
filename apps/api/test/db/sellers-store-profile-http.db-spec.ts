@@ -339,6 +339,14 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       `db-profile-${randomUUID()}`,
     );
     const slug = `shop-${randomUUID().slice(0, 8)}`;
+    // The mandatory choice of activities (plain ids, no foreign key).
+    await owner.query(
+      `INSERT INTO sellers.seller_activity_requests
+         (market_id, tenant_id, seller_id, main_activity_id, extra_activity_ids, requested_by, requested_at)
+       SELECT market_id, tenant_id, seller_id, $3::uuid, '{}', $4::uuid, now()
+         FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId, v7(), randomUUID()],
+    );
     for (const step of [
       await app.get(MyFileSaveGeneral).execute(context, GENERAL),
       await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address }),

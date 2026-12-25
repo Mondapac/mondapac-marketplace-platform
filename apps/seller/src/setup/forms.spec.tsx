@@ -329,7 +329,7 @@ describe('SetupHub', () => {
   });
 
   it('marks a step done when none of its parts is missing', () => {
-    render(wrap(<SetupHub file={{ ...emptyFile, missing: ['slug'] }} csrfToken="t" />));
+    render(wrap(<SetupHub file={{ ...emptyFile, missing: ['activity', 'slug'] }} csrfToken="t" />));
     // Account created, Email confirmed and three finished steps.
     expect(screen.getAllByText('Done')).toHaveLength(5);
     // What you sell (no choice yet), the shop web address and Mondapac reviews; Review and submit

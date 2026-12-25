@@ -1751,6 +1751,7 @@
         "left": "{count, plural, one {# field left} other {# fields left}}",
         "step": {
           "business": "Business details",
+          "activity": "Business activities",
           "address": "Address and time zone",
           "number": "Business number",
           "slug": "Shop address",
@@ -1926,7 +1927,7 @@
       "error": {
         "not-current": "The seller changed the application after this page was opened.",
         "identifier-claimed": "Another seller already holds this business identifier.",
-        "activity-required": "Set the seller's main business activity in the Business activities card, then approve.",
+        "activity-required": "No business activity can be set with this approval. Set the main activity in the Business activities card, then approve.",
         "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Reject it so the seller can change the address.",
         "register-negative": "The register shows this business as not found or cancelled, so it can't be approved.",
         "check-required": "Record a manual register check before approving.",
@@ -1942,13 +1943,21 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unknown": "Something went wrong. Try again.",
         "checklist-incomplete": "Tick every item of the review checklist, then approve.",
-        "checklist-changed": "The review checklist changed meanwhile. It was read again: tick its items, then approve."
+        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve."
       },
       "checklist": {
         "loading": "Loading the review checklist…",
         "failed": "The review checklist could not be loaded, so the application cannot be approved yet.",
         "retry": "Try again",
         "gone": "Deleted activity"
+      },
+      "activities": {
+        "assigned": "Business activities: {names}.",
+        "requested": "Approving also sets the business activities the seller asked for: {names}.",
+        "none": "No business activity is set, and the seller has not asked for one. Set the main activity before you approve.",
+        "inactive": "The seller asked for {names}, but not every one of these is available any more. Set the business activities before you approve.",
+        "main": "{name} (main)",
+        "open": "Open Business activities"
       }
     },
     "access": {
@@ -2340,8 +2349,8 @@
       "unknown-activity": "Unknown activity",
       "last-change": "Last changed {when}. Reason: {reason}",
       "request-title": "Asked for by the seller",
-      "request-when": "Saved by the seller {when}. It only takes effect when you confirm it.",
-      "request-use": "Use this request",
+      "request-when": "Saved by the seller {when}. It takes effect when you approve the application, or when you use it here.",
+      "request-use": "Use what the seller asked for",
       "request-reason": "Confirmed what the seller asked for at sign-up",
       "edit": "Change activities",
       "cancel": "Cancel",

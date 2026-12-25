@@ -2,6 +2,7 @@
 
 import { ActionRow, Banner, Button, Card, Select, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
@@ -18,6 +19,8 @@ const OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
 
 /** GET `sellers/admin/:sellerId/review/checklist` (business activities v2, phase 5). */
 interface ChecklistBody {
+  /** Whose activities: the set the seller carries, or, when it carries none, the one it asked for. */
+  readonly source?: 'assigned' | 'requested' | 'none';
   readonly activities: readonly {
     readonly activityId: string;
     readonly code: string | null;
@@ -31,7 +34,13 @@ interface ChecklistBody {
 type Checklist =
   | { readonly state: 'loading' }
   | { readonly state: 'failed' }
-  | { readonly state: 'ready'; readonly groups: readonly TickGroup[] };
+  | {
+      readonly state: 'ready';
+      readonly source: 'assigned' | 'requested' | 'none';
+      readonly groups: readonly TickGroup[];
+    };
+/** The id of the line that says why Approve waits for the business activities. */
+const ACTIVITIES_LINE_ID = 'review-activities-line';
 const REASON_MAX = 2000;
 
 /** A call of this panel: the manual register check, approve or reject. */
@@ -43,7 +52,9 @@ type Notice = 'approved' | 'rejected' | 'settling' | 'checked';
 /**
  * Approve, reject and the manual register check of a pending seller application. The buttons act
  * on the revision the page was rendered with; the API refuses a decision on a newer one
- * (`review.not-current-revision`), and every answer re-reads the page.
+ * (`review.not-current-revision`), and every answer re-reads the page. The seller's business
+ * activities are named before Approve is pressed: a seller that carries none gets the ones it asked
+ * for with the approval, and without any of them Approve is off and the line says what to do.
  */
 export function DecisionPanel({
   sellerId,
@@ -74,7 +85,8 @@ export function DecisionPanel({
   const [settling, setSettling] = useState(false);
   const [problem, setProblem] = useState<DecisionProblem | null>(null);
   const busy = useRef(false);
-  // Phase 5: the review checklist of the seller's activities, read when Approve is chosen.
+  // Phase 5: the review checklist of the seller's activities, read with the panel and again when
+  // Approve is chosen.
   const [checklist, setChecklist] = useState<Checklist>({ state: 'loading' });
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
@@ -86,7 +98,7 @@ export function DecisionPanel({
   const base = `sellers/admin/${sellerId}/review`;
 
   useEffect(() => {
-    if (step !== 'confirm-approve') return;
+    if (!canDecide) return;
     let live = true;
     setChecklist({ state: 'loading' });
     void callApi<ChecklistBody>(
@@ -101,6 +113,7 @@ export function DecisionPanel({
       }
       setChecklist({
         state: 'ready',
+        source: result.body.source ?? (result.body.activities.length === 0 ? 'none' : 'assigned'),
         groups: result.body.activities.map((activity) => ({
           key: activity.activityId,
           title: activity.name ?? activity.code ?? t('sellers.decision.checklist.gone'),
@@ -113,10 +126,40 @@ export function DecisionPanel({
     return () => {
       live = false;
     };
-  }, [step, base, revisionId, checklistRead, t]);
+  }, [canDecide, base, revisionId, checklistRead, t]);
   const required =
     checklist.state === 'ready' ? checklist.groups.flatMap((group) => group.items) : [];
   const allTicked = required.every((item) => ticked.has(item.id));
+  // An approval assigns only active activities; one the seller carries already may be inactive.
+  const activitiesLine =
+    checklist.state !== 'ready'
+      ? null
+      : checklist.source === 'requested' && !checklist.groups.every((group) => group.active)
+        ? 'inactive'
+        : checklist.source;
+  const noActivity = activitiesLine === 'none' || activitiesLine === 'inactive';
+  const activityNames =
+    checklist.state !== 'ready'
+      ? ''
+      : checklist.groups
+          .map((group) =>
+            group.main ? t('sellers.decision.activities.main', { name: group.title }) : group.title,
+          )
+          .join(', ');
+  const requestedMain =
+    checklist.state === 'ready' && checklist.source === 'requested'
+      ? checklist.groups.find((group) => group.main)
+      : undefined;
+  const requested =
+    checklist.state !== 'ready' || requestedMain === undefined
+      ? null
+      : {
+          mainActivityId: requestedMain.key,
+          extraActivityIds: checklist.groups
+            .filter((group) => !group.main)
+            .map((group) => group.key),
+        };
+
   async function send(
     action: Action,
     method: 'POST' | 'PUT',
@@ -244,6 +287,23 @@ export function DecisionPanel({
           {register.blocksApproval ? (
             <Banner tone="attention">{t('sellers.decision.blocked')}</Banner>
           ) : null}
+          {activitiesLine === null ? null : noActivity ? (
+            <Banner tone="attention">
+              <span id={ACTIVITIES_LINE_ID}>
+                {t(`sellers.decision.activities.${activitiesLine}`, { names: activityNames })}
+              </span>{' '}
+              <Link
+                href={`/sellers/${sellerId}?tab=selling`}
+                className="font-medium text-link underline-offset-2 hover:underline"
+              >
+                {t('sellers.decision.activities.open')}
+              </Link>
+            </Banner>
+          ) : (
+            <p className="m-0 text-sm text-fg">
+              {t(`sellers.decision.activities.${activitiesLine}`, { names: activityNames })}
+            </p>
+          )}
           {step === 'confirm-approve' ? (
             <div className="flex flex-col gap-3">
               <p>{t('sellers.decision.approve-confirm')}</p>
@@ -270,7 +330,9 @@ export function DecisionPanel({
               <ActionRow>
                 <Button
                   loading={running === 'approve'}
-                  disabled={lockedFor('approve') || checklist.state !== 'ready' || !allTicked}
+                  disabled={
+                    lockedFor('approve') || checklist.state !== 'ready' || noActivity || !allTicked
+                  }
                   {...(checklist.state === 'ready' && !allTicked
                     ? { 'aria-describedby': CHECKLIST_HELP_ID }
                     : {})}
@@ -284,6 +346,9 @@ export function DecisionPanel({
                         ...(required.length === 0
                           ? {}
                           : { checklistItemIds: required.map((item) => item.id) }),
+                        // The set this page showed: the API refuses when the seller asks for
+                        // another one now.
+                        ...(requested === null ? {} : { requestedActivities: requested }),
                       },
                       (status) => (status === 202 ? 'settling' : 'approved'),
                     )
@@ -332,12 +397,14 @@ export function DecisionPanel({
           {step === 'idle' ? (
             <ActionRow>
               <Button
-                disabled={locked || register.blocksApproval}
+                disabled={locked || register.blocksApproval || noActivity}
+                {...(noActivity ? { 'aria-describedby': ACTIVITIES_LINE_ID } : {})}
                 onClick={() => {
                   setProblem(null);
                   setSettling(false);
                   setTicked(new Set());
                   setMissing(new Set());
+                  setChecklistRead((value) => value + 1);
                   setStep('confirm-approve');
                 }}
               >

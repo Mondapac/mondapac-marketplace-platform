@@ -127,11 +127,21 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       serviceAreaName: null,
       outsideServiceArea: null,
       timezone: null,
-      missing: ['storeName', 'businessName', 'phone', 'address', 'timezone', 'identifier', 'slug'],
+      missing: [
+        'storeName',
+        'businessName',
+        'phone',
+        'activity',
+        'address',
+        'timezone',
+        'identifier',
+        'slug',
+      ],
       submitted: false,
     });
     expect(result.value.steps.map((step) => [step.titleKey, step.state, step.fieldsLeft])).toEqual([
       ['sellers.steps.business', 'to-do', 3],
+      ['sellers.steps.activity', 'to-do', 1],
       ['sellers.steps.address', 'to-do', 2],
       ['sellers.steps.number', 'to-do', 1],
       ['sellers.steps.slug', 'to-do', 1],
@@ -154,6 +164,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       } as never,
       identifier: { scheme, sealed: SEALED, index: SEALED },
       slug: 'r9-test-grocer' as never,
+      activityRequested: true,
     });
 
     const result = await useCase().execute(admin(), { sellerId });

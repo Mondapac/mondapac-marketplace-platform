@@ -41,6 +41,12 @@ export interface SellerFileDraft {
   readonly slug: ShopSlug | null;
   /** The business identifier: scheme (clear), sealed normalised value and its keyed index. */
   readonly identifier: DraftIdentifier | null;
+  /**
+   * The seller has chosen its business activities (ADR-0040 decision 4). The choice itself is kept
+   * in `seller_activity_requests`; the draft only knows that there is one. A set that an admin
+   * assigned does not count: the seller still has to say what it does.
+   */
+  readonly activityRequested: boolean;
 }
 
 export const EMPTY_DRAFT: SellerFileDraft = Object.freeze({
@@ -54,6 +60,7 @@ export const EMPTY_DRAFT: SellerFileDraft = Object.freeze({
   zone: null,
   slug: null,
   identifier: null,
+  activityRequested: false,
 });
 
 export interface SellerFileState {
@@ -138,13 +145,14 @@ export type DraftRefused =
   DraftFrozen | { readonly code: 'phone.required' } | { readonly code: 'timezone.not-selectable' };
 
 /**
- * The parts of a complete draft (brief AC 5), in the order of the form: details, address, number,
- * slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
+ * The parts of a complete draft (brief AC 5), in the order of the form: details, activities,
+ * address, number, slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
  */
 export const DRAFT_PARTS = [
   'storeName',
   'businessName',
   'phone',
+  'activity',
   'address',
   'timezone',
   'identifier',
@@ -291,9 +299,15 @@ export class SellerFile {
     return null;
   }
 
-  /** The mandatory parts the draft does not hold yet, in the order of the form. */
+  /**
+   * The mandatory parts the draft does not hold yet, in the order of the form. An approved file
+   * never misses its activities: it was approved with a set, chosen by the seller or by an admin.
+   */
   missing(requirements: DraftRequirements): readonly DraftPart[] {
-    return missingParts(this.#state.draft, requirements);
+    const missing = missingParts(this.#state.draft, requirements);
+    return this.#state.hasApprovedRevision
+      ? missing.filter((part) => part !== 'activity')
+      : missing;
   }
 
   /** Saves the General group (store name, business name, phone, contact email). */
@@ -382,6 +396,22 @@ export class SellerFile {
     if (sameIdentifier(this.#state.draft.identifier, identifier)) return ok(undefined);
     this.apply({ ...this.#state.draft, identifier }, now, requirements);
     return ok(undefined);
+  }
+
+  /**
+   * Records that the seller has chosen its business activities (the choice is saved by the use
+   * case in the same unit). Only the first choice changes the file: it completes the part, raises
+   * the version and answers true. A later choice, and one on an approved file, leaves the file as
+   * it is. A pending submission stays: its content does not hold the activities.
+   */
+  recordActivityRequest(
+    now: Temporal.Instant,
+    requirements: DraftRequirements,
+  ): Result<boolean, DecisionLocked> {
+    if (this.#state.draft.activityRequested || this.#state.hasApprovedRevision) return ok(false);
+    if (this.#state.decisionIntent !== null) return err({ code: 'file.decision-in-progress' });
+    this.apply({ ...this.#state.draft, activityRequested: true }, now, requirements);
+    return ok(true);
   }
 
   /**
@@ -530,6 +560,7 @@ export function missingParts(
     storeName: draft.storeName !== null,
     businessName: draft.businessName !== null,
     phone: draft.phone !== null,
+    activity: draft.activityRequested,
     address: draft.address !== null,
     timezone: draft.zone !== null,
     identifier:

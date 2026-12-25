@@ -219,3 +219,23 @@ Nothing is decrypted and the index does not leave the module. Revisions that wer
 `sameOwner` (use case `sellers.same-owner`, rule `system`; PR 3.6) opens the approved revisions of both shops
 and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
 answer leaves the module; what was opened is never returned, logged or audited.
+
+## The choice of activities is mandatory, and the reason of a rejection (seller sign-up PR 0.2, 2026-12-25)
+
+- The draft part `activity` (the seller's own choice, `seller_activity_requests`) is mandatory for a first
+  application: the setup page and the review page say "Missing", and a submission answers `file.incomplete`.
+  An application already waiting is not touched and can be approved.
+- Approving assigns what the seller asked for in the same step, when the reviewer's page showed exactly that
+  set (`requestedActivities`); no extra code. Changing the set still asks for one. With no set the
+  Approval line says so before the button is pressed, and the approval is refused.
+- The setup page shows the Owner the reason of a rejection as plain text, from `identity/seller/status`. The
+  page reads it for a rejected seller only; staff get no reason from the API. It is never logged.
+- **Before deploy.** The list of business activities of every Market that takes sellers needs at least one
+  active activity (admin panel, Business activities), or nobody of that Market can submit. Check:
+  `SELECT market_id, count(*) FROM catalog.business_activities WHERE status = 'active' GROUP BY 1`.
+- **Deploy order.** API and worker, then the panels: an older API refuses `requestedActivities` with 400. In
+  between, the older admin panel approves as before (set the activities first). The migration only recomputes
+  `draft_complete` and may run before the API; an older API node that saves a draft writes the old value,
+  which the next save corrects.
+- The data loaders (`scripts/ops-data`, `scripts/demo-seed`) create the activities first and choose one for
+  each seller before they submit.

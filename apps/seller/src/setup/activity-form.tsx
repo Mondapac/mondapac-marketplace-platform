@@ -16,9 +16,9 @@ import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
 /**
- * S2b: the seller asks for one main business activity and up to nine more (BUG-012 step 2). It is
- * a request: the reviewer confirms or changes it before approval, so nothing here changes the
- * seller's own scope. Both pickers search the list in the browser (the Market holds a short list).
+ * S2b: the seller asks for one main business activity and up to nine more (BUG-012 step 2). The main
+ * one is needed to submit the application. It is a request: approving the application applies it, and
+ * the reviewer may set another, so nothing here changes the seller's own scope. Both pickers search the list in the browser (the Market holds a short list).
  */
 export function ActivityForm({
   file,
@@ -44,8 +44,11 @@ export function ActivityForm({
   const [extras, setExtras] = useState<readonly string[]>(initialExtras);
   const [initial] = useState(JSON.stringify([initialMain, initialExtras]));
   const { pending, problem, save, focusKeys } = useStepSave(csrfToken);
+  // Set by a save without a main activity; a new object each time, so the field takes the focus again.
+  const [unchosen, setUnchosen] = useState<Readonly<Record<string, string>>>({});
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
+  useFocusFirstInvalid(formRef, unchosen);
 
   const options = useMemo<SearchSelectOption[]>(
     () =>
@@ -71,7 +74,7 @@ export function ActivityForm({
     none: t('sellers.activity.labels.none'),
   };
   const fieldError = (path: string): string | undefined => {
-    const key = problem?.fields[path];
+    const key = unchosen[path] ?? problem?.fields[path];
     return key === undefined ? undefined : t(key);
   };
   const extrasError =
@@ -82,8 +85,9 @@ export function ActivityForm({
     event.preventDefault();
     if (pending) return;
     if (main === null) {
-      // A request needs a main activity; with none chosen the seller may continue without one.
-      router.push(nextHref('activity'));
+      // With nothing to choose from the seller goes on with the other steps; this one stays open.
+      if (options.length === 0) router.push(nextHref('activity'));
+      else setUnchosen({ mainActivityId: 'sellers.activity.main.required' });
       return;
     }
     const changed = JSON.stringify([main, extras]) !== initial;
@@ -131,6 +135,7 @@ export function ActivityForm({
               labels={labels}
               onChange={(next) => {
                 setMain(next === null ? null : next.value);
+                setUnchosen({});
                 // The main activity is never also an extra.
                 if (next !== null)
                   setExtras((current) => current.filter((id) => id !== next.value));

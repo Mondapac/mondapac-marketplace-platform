@@ -248,12 +248,17 @@ export class MyFileController {
     summary: 'Ask for the business activities of the store',
     description:
       'One main activity and up to nine extras, all active in the Market. This is a request: ' +
-      'it does not change what the seller carries; the reviewer confirms or changes it before ' +
-      'the approval. Allowed while the seller is not approved.',
+      'it does not change what the seller carries; the approval ' +
+      'applies it, or the reviewer sets another. An application cannot be submitted without it. ' +
+      'Allowed while the seller is not approved.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
   @ApiBody({ type: SaveActivitiesRequest })
   @ApiOkResponse({ type: ActivitiesSavedBody })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'file.decision-in-progress or conflict.stale (the first choice only)',
+  })
   @ApiBadRequestResponse({
     type: SellersErrorBody,
     description: 'validation.failed (details.fields: paths and codes)',

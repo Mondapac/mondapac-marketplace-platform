@@ -11,9 +11,7 @@ import type { MissingPart, MyFile } from './types.ts';
 // each step's state from `missing` (sellers ux 3.1 S1 and 3.3).
 const PARTS: Readonly<Record<SetupStepKey, readonly MissingPart[]>> = {
   business: ['storeName', 'businessName', 'phone'],
-  // The activity choice has no missing part: the API does not hold the submit back for it; the
-  // hub reads whether the seller has made a choice.
-  activity: [],
+  activity: ['activity'],
   address: ['address', 'timezone'],
   number: ['identifier'],
   slug: ['slug'],
@@ -130,7 +128,7 @@ export function SetupHub({
   file,
   csrfToken,
   certificates = false,
-  activityChosen = false,
+  rejectionReason = null,
 }: {
   readonly file: MyFile;
   readonly csrfToken: string;
@@ -139,8 +137,11 @@ export function SetupHub({
    * send a certificate with the application, but needs none to submit it.
    */
   readonly certificates?: boolean;
-  /** The seller has asked for a main business activity (or an admin has assigned one). */
-  readonly activityChosen?: boolean;
+  /**
+   * Why the application was rejected, exactly as the reviewer wrote it. The API sends it to the
+   * Seller Owner only; null for anyone else, and when there is nothing to show.
+   */
+  readonly rejectionReason?: string | null;
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
@@ -172,6 +173,12 @@ export function SetupHub({
       <Banner tone={BANNER_TONE[state]} title={t(`account.banner.${state}.title`)}>
         {t(`account.banner.${state}.body`)}
       </Banner>
+      {!waiting && rejectionReason !== null ? (
+        <Card title={t('account.rejection.title')}>
+          <p className="break-words whitespace-pre-wrap text-fg">{rejectionReason}</p>
+          <p className="text-sm text-fg-muted">{t('account.rejection.note')}</p>
+        </Card>
+      ) : null}
       {waiting && file.submission !== null ? (
         <p className="text-sm text-fg-muted">
           {t('account.submitted-on', { dateTime: when(file.submission.submittedAt, 'dateTime') })}
@@ -189,25 +196,14 @@ export function SetupHub({
           {SETUP_STEPS.map((step) => {
             const count = left(step.key);
             const needs = outside && step.key === 'address';
-            const picked = step.key === 'activity';
-            const stepState: StepState = needs
-              ? 'needs'
-              : picked
-                ? activityChosen
-                  ? 'done'
-                  : 'todo'
-                : count === 0
-                  ? 'done'
-                  : 'todo';
+            const stepState: StepState = needs ? 'needs' : count === 0 ? 'done' : 'todo';
             const detail = needs
               ? t('account.detail-not-in-area')
-              : picked
-                ? activityChosen
-                  ? undefined
-                  : t('account.detail-activity')
-                : count > 0
-                  ? t('account.detail-fields-left', { count })
-                  : undefined;
+              : count === 0
+                ? undefined
+                : step.key === 'activity'
+                  ? t('account.detail-activity')
+                  : t('account.detail-fields-left', { count });
             return (
               <Row
                 key={step.key}

@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { InMemoryFiles } from '../../../../../test/support/sellers-submit-fakes';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -15,6 +16,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { SellerFile } from '../../domain/seller-file';
 import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
 import type { BusinessActivityDirectory } from '../ports/business-activity-directory';
 import type {
@@ -22,7 +24,7 @@ import type {
   StoredActivityRequest,
 } from '../ports/seller-activity-request.repository';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
-import type { SellerFileRepository } from '../ports/seller-file.repository';
+import { MarketConfigSellerPolicy } from '../../infrastructure/market-config-seller-policy';
 import { MyFileActivitiesRead } from './my-file-activities-read.use-case';
 import { MyFileActivitiesSave } from './my-file-activities-save.use-case';
 
@@ -64,11 +66,17 @@ function setUp() {
       return Promise.resolve(found);
     },
   } as unknown as SellerBusinessActivityRepository;
-  const files = {
-    findById: (market: MarketContext, sellerId: Id<'Seller'>) =>
-      Promise.resolve(sellers.has(key(market, sellerId)) ? {} : null),
-  } as unknown as SellerFileRepository;
-  const sellers = new Set<string>();
+  const files = new InMemoryFiles();
+  const addSeller = (market: MarketContext, sellerId: Id<'Seller'>) =>
+    files.add(
+      SellerFile.create({
+        sellerId,
+        marketId: market.marketId,
+        origin: 'self',
+        approvalRequiredAtRegistration: true,
+        now: START,
+      }),
+    );
   const active = new Set<string>();
   let directoryDown = false;
   const asked: ActivityId[][] = [];
@@ -103,7 +111,8 @@ function setUp() {
     ids,
     requests,
     assigned,
-    sellers,
+    files,
+    addSeller,
     active,
     asked,
     saves: () => saves,
@@ -120,6 +129,7 @@ function setUp() {
       files,
       activityRequests,
       activityDirectory,
+      policy: new MarketConfigSellerPolicy(markets),
       counters,
       counterKeys,
       clock,
@@ -158,7 +168,7 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
   function withSeller() {
     const t = setUp();
     const sellerId = t.ids.next<'Seller'>();
-    t.sellers.add(key(market, sellerId));
+    t.addSeller(market, sellerId);
     const [a, b, c] = [
       t.ids.next<'BusinessActivity'>(),
       t.ids.next<'BusinessActivity'>(),
@@ -199,6 +209,36 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
     expect(t.requests.get(key(market, sellerId))?.by).toBe(
       own.actor.kind === 'authenticated' ? own.actor.accountId : '',
     );
+  });
+
+  it('completes the draft part with the first request only', async () => {
+    const { t, sellerId, a, b, own } = withSeller();
+    const file = () => t.files.stored.get(t.files.key(market, sellerId))!;
+    await t.save.execute(own, { body: { mainActivityId: a, extraActivityIds: [] } });
+    expect(file()).toMatchObject({ version: 2, draft: { activityRequested: true } });
+    await t.save.execute(own, { body: { mainActivityId: b, extraActivityIds: [] } });
+    expect(file().version).toBe(2);
+  });
+
+  it('saves nothing when another save of the file commits first, or while it is being decided', async () => {
+    const { t, sellerId, a, own } = withSeller();
+    const at = t.files.key(market, sellerId);
+    const body = { mainActivityId: a, extraActivityIds: [] };
+    t.files.beforeWrite = () => {
+      t.files.beforeWrite = null;
+      t.files.stored.set(at, { ...t.files.stored.get(at)!, version: 7 });
+    };
+    expect(await t.save.execute(own, { body })).toEqual(err({ code: 'conflict.stale' }));
+
+    const decisionIntent = {
+      kind: 'approve-requested' as const,
+      attemptId: t.ids.next<'DecisionAttempt'>(),
+      revisionId: t.ids.next<'BusinessFileRevision'>(),
+      since: START,
+    };
+    t.files.stored.set(at, { ...t.files.stored.get(at)!, decisionIntent });
+    expect(await t.save.execute(own, { body })).toEqual(err({ code: 'file.decision-in-progress' }));
+    expect(t.saves()).toBe(0);
   });
 
   it('writes nothing when the same set is saved again, and replaces a different one', async () => {
@@ -284,7 +324,7 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
   it('never takes the seller from the request: another seller keeps its own request', async () => {
     const { t, sellerId, a, own } = withSeller();
     const other = t.ids.next<'Seller'>();
-    t.sellers.add(key(market, other));
+    t.addSeller(market, other);
     await t.save.execute(own, { body: { mainActivityId: a, extraActivityIds: [] } });
     const view = await t.read.execute(as(t, code, 'seller', other), {});
     expect(view).toEqual(

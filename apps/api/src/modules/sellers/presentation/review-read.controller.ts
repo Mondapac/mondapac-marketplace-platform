@@ -62,7 +62,7 @@ export class ReviewReadController {
     summary: "The review checklist of a seller's business activities (reviewer)",
     description:
       'Every item a reviewer ticks to approve the seller, by activity the seller carries (main ' +
-      'first), and for revisionId which items were ticked, by whom and when (business ' +
+      'first; when it carries none, the ones it asked for), and for revisionId which items were ticked, by whom and when (business ' +
       'activities v2 phase 5). Needs sellers.seller-file.review.',
   })
   @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
@@ -98,6 +98,7 @@ export class ReviewReadController {
     });
     if (!result.ok) throw errorOf(result.error, response);
     return {
+      source: result.value.source,
       activities: result.value.activities.map((activity) => ({
         ...activity,
         items: activity.items.map((item) => ({
