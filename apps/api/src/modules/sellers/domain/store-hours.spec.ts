@@ -6,7 +6,12 @@ import {
   specialDayOverlaps,
   type StoreHoursLimits,
 } from './store-hours';
-import type { SpecialDay, StoreSchedule, WeeklyPeriod } from './store-schedule';
+import {
+  STORE_SCHEDULE_WALK_DAYS,
+  type SpecialDay,
+  type StoreSchedule,
+  type WeeklyPeriod,
+} from './store-schedule';
 
 const TODAY = Temporal.PlainDate.from('2027-01-04'); // a Monday
 const LIMITS: StoreHoursLimits = {
@@ -200,15 +205,25 @@ describe('whether the acceptance minutes are always reachable', () => {
     ).toBe(false);
   });
 
-  it('is quick enough to run inside a save, at the limits of a Market', () => {
+  it('does work in step with the days it walks, at the limits of a Market', () => {
     const week = [1, 2, 3, 4, 5, 6, 7].flatMap((d) =>
       [0, 360, 720, 1080].map((start) => period(d, start, 180)),
     );
     const specialDays = Array.from({ length: 60 }, (_, i) =>
       day(TODAY.add({ days: 340 + i }).toString(), []),
     );
-    const started = performance.now();
-    openMinutesAlwaysReachable(store({ week, specialDays }), TODAY, 480);
-    expect(performance.now() - started).toBeLessThan(1000);
+    // Counted, not timed: a clock would measure the machine. It runs inside a save, so each period
+    // is placed on the time line once (its start and its end) and no date searches all special days.
+    const conversions = jest.spyOn(Temporal.PlainDateTime.prototype, 'toZonedDateTime');
+    const searches = jest.spyOn(Temporal.PlainDate.prototype, 'equals');
+    try {
+      expect(openMinutesAlwaysReachable(store({ week, specialDays }), TODAY, 480)).toBe(false);
+      const walked = 340 + specialDays.length + 7 + STORE_SCHEDULE_WALK_DAYS;
+      expect(conversions.mock.calls.length).toBeLessThanOrEqual(walked * 4 * 2);
+      expect(searches.mock.calls.length).toBeLessThanOrEqual(specialDays.length);
+    } finally {
+      conversions.mockRestore();
+      searches.mockRestore();
+    }
   });
 });
