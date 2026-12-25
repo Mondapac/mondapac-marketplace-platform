@@ -753,17 +753,23 @@ async function readDirectory(
   let hoursUnknown = false;
   for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
     let answer = await read(directoryParams(query, page, ratingsOff, hoursUnknown));
-    // A rating filter or sort left in an old URL is refused while seller ratings are off: read
-    // again without it, so the page still opens.
-    if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
-      ratingsOff = true;
-      answer = await read(directoryParams(query, page, true, hoursUnknown));
-    }
-    // An API from before the store hours does not know the "Open now" filter: it is then not
-    // offered either (no count), so the list opens without it.
-    if (answer.kind === 'failed' && answer.status === 400 && query.filters.openNow) {
-      hoursUnknown = true;
-      answer = await read(directoryParams(query, page, ratingsOff, true));
+    // Read again without what the API may refuse, so the page still opens: a rating filter or sort
+    // left in an old URL while seller ratings are off, or "Open now" with an API from before the
+    // store hours (it then sends no count, so the filter is not offered either). One at a time
+    // first: the other one is kept when it is not the refused one.
+    if (!ratingsOff && !hoursUnknown) {
+      const without: readonly (readonly [boolean, boolean])[] = query.filters.openNow
+        ? [
+            [true, false],
+            [false, true],
+            [true, true],
+          ]
+        : [[true, false]];
+      for (const [ratings, hours] of without) {
+        if (answer.kind !== 'failed' || answer.status !== 400) break;
+        [ratingsOff, hoursUnknown] = [ratings, hours];
+        answer = await read(directoryParams(query, page, ratings, hours));
+      }
     }
     if (answer.kind !== 'ok') {
       if (page === 1) return answer;

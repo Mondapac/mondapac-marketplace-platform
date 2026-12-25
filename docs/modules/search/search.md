@@ -780,7 +780,7 @@ Phase 3 adds the two sales sorts and two filters:
 
 Seller panel upgrade PR 1.6 adds **`open=1`** ("Open now", ADR-0064), behind the Market's store hours switch:
 
-- The composition keeps each store's open spans from yesterday to three days ahead
+- The composition keeps each store's open spans of yesterday, today and tomorrow
   (`SellersFacade.storeSchedulesOf` in batches of 100, then `openSpans`), so a cached composition is judged
   against the clock of each request and an opening or closing shows at once. A pause or a changed week shows
   when the composition is rebuilt, at most 60 seconds later.

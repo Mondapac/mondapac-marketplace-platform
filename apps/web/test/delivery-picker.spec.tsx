@@ -459,7 +459,7 @@ describe('the opening hours of the stores at checkout', () => {
     show({ kind: 'options', options: { ...options, methods: [] } });
     expect(await screen.findByText('Closed now. Opens Wed 10:00 am')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe(
-      "This store can't take your order right now. Try again when it opens.",
+      "This store can't take your order right now. Try again later.",
     );
     cleanup();
     answer(openingsOf(openingOf(SELLER, CLOSED_NOW)));

@@ -8711,6 +8711,11 @@ a.strig {
   .shop-boxes {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   }
+  /* About beside the shop details and, under them, the opening hours */
+  .shop-boxes:has(> .sh-box) > .shop-box:first-child:not(:nth-last-child(2)) {
+    grid-row: span 2;
+    align-self: start;
+  }
 }
 @media (min-width: 700px) and (max-width: 1000.98px) {
   .shop-banner {

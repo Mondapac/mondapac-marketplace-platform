@@ -1828,8 +1828,8 @@
     "schedule-pick-window": "Choose a window",
     "schedule-window-hint": "Choose a day first to see the windows.",
     "methods-unpriced": "A courier price isn't available for some methods right now. Choose another method or try again.",
-    "methods-closed": "This store can't take your order right now. Try again when it opens.",
-    "methods-closed-others": "This store can't take your order right now. Try again when it opens, or remove its items to order from your other stores.",
+    "methods-closed": "This store can't take your order right now. Try again later.",
+    "methods-closed-others": "This store can't take your order right now. Try again later, or remove its items to order from your other stores.",
     "schedule-none": "No delivery windows are left. Choose another method.",
     "pay-block-choose": "Choose a delivery method for each seller to pay.",
     "pay-block-choose-above": "Choose a delivery method for each seller above to pay."

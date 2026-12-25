@@ -678,7 +678,7 @@ function PickupAddressCard({
           ))}
         </address>
       )}
-      <StoreStatus hours={hours} message />
+      <StoreStatus hours={hours} message away />
       {ready ? null : <p className="ac-pickup-hint">{t('wait')}</p>}
       {lines === null ? null : (
         <a

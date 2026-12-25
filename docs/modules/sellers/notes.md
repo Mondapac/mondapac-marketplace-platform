@@ -126,6 +126,7 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   `sellers.buyer-pickup-address`: a signed-in customer only. It gives the operating address of the
   seller's **approved** revision and nothing else (no phone, no legal name). A pending change shows
   only after it is approved. It is the same decrypting read as `carrierPickup`.
+- **Later.** FE-20261225-pickup-address-single-caller-guard and FE-20261225-pickup-address-card-retry.
 - **Audit.** One `sellers.pickup-address.read-by-buyer` row per read, naming the customer, the seller,
   the revision and the seller order, never the address. When the row is refused nothing is returned.
 - **Who may see it.** sellers does not know orders, so the caller must first find the seller order
@@ -139,8 +140,8 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   ids, `no-store`). Switch off: `{ enabled: false, stores: [] }`, and no schedule is read. A store that is not
   approved, or whose schedule cannot be read, is left out; a failed read of all is 503.
 - **What it says.** The store's zone, status, `openNow`, `closesAt`, `opensAt`, `changesAt`, the busy minutes, the
-  week, the special days of the next 28 days and the closed days. The store's message is given only once the
-  closed days have begun, so a planned holiday is not announced early. No reason, name of a member or audit data.
+  week, the special days of the next 28 days and the closed days. The first and last closed
+  day are given ahead, so a buyer can plan; the store's message only once the closed days have begun. No reason, name of a member or audit data.
 - **Cost.** `domain/store-opening.ts` walks 4 days, then 10, then 61 only when nothing was found, because the full
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".

@@ -354,6 +354,17 @@ describe('sellers page read from the directory', () => {
     expect(old.total).toBe(2);
     expect(old.facets).not.toHaveProperty('openNow');
     expect(reads.paths.at(-1)).not.toContain('open=1');
+
+    // Only the refused one is left out: the rating filter stays when the API does not know "open".
+    const both = { ...query, filters: { ...query.filters, topRated: true } };
+    reads.answers = [refused, refused, directory(1)];
+    await loadSellers(both);
+    expect(reads.paths.at(-1)).toContain('rating=4');
+    expect(reads.paths.at(-1)).not.toContain('open=1');
+    reads.answers = [refused, directory(1)];
+    await loadSellers(both);
+    expect(reads.paths.at(-1)).toContain('open=1');
+    expect(reads.paths.at(-1)).not.toContain('rating=4');
   });
 
   it('always names the sort, and leaves free delivery out while the Market gives none (null)', async () => {

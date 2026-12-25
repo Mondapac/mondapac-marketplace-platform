@@ -545,7 +545,9 @@ describe('order details', () => {
   it('says at the pickup address whether the store is open', async () => {
     const SELLER = '0198a2c4-7d1e-7b3a-9c55-2f6e8a1b4d90';
     const fetch = vi.fn(() =>
-      Promise.resolve(Response.json(openingsOf(openingOf(SELLER, CLOSED_NOW)))),
+      Promise.resolve(
+        Response.json(openingsOf(openingOf(SELLER, { ...CLOSED_NOW, status: 'paused' }))),
+      ),
     );
     vi.stubGlobal('fetch', fetch);
     const source = {

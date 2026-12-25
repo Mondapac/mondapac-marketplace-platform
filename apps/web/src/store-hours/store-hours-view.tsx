@@ -24,11 +24,11 @@ export function useWhen(): (iso: string, zone: string, now: string) => string {
   };
 }
 
-function useStatusText(): (hours: StoreHours) => string {
+function useStatusText(): (hours: StoreHours, away: boolean) => string {
   const t = useTranslations('store-hours');
   const locale = useLocale();
   const when = useWhen();
-  return (hours) => {
+  return (hours, away) => {
     const words = statusWordsOf(hours);
     const { zone, asOf } = hours;
     switch (words.kind) {
@@ -39,6 +39,7 @@ function useStatusText(): (hours: StoreHours) => string {
       case 'opens':
         return t('opens', { when: when(words.at, zone, asOf) });
       case 'back': {
+        if (away) return t('opens', { when: when(words.at, zone, asOf) });
         const { day, time } = whenOf(words.at, zone, asOf, locale);
         return day === undefined ? t('back-at', { time }) : t('back-on', { day, time });
       }
@@ -55,16 +56,19 @@ function useStatusText(): (hours: StoreHours) => string {
 
 /**
  * The store's state in one line. `ahead` adds that a paused or closed store still takes orders for
- * later; `message` adds the store's own words while it is closed for days.
+ * later; `message` adds the store's own words while it is closed for days; `away` says "Closed now"
+ * for a paused store too, for a place that is not about the store itself.
  */
 export function StoreStatus({
   hours,
   ahead = false,
   message = false,
+  away = false,
 }: {
   readonly hours: StoreHours | undefined;
   readonly ahead?: boolean;
   readonly message?: boolean;
+  readonly away?: boolean;
 }) {
   const t = useTranslations('store-hours');
   const text = useStatusText();
@@ -75,7 +79,7 @@ export function StoreStatus({
     <div className="sh-now">
       <p className={`sh-line ${tone}`}>
         <i aria-hidden="true" />
-        <span>{text(hours)}</span>
+        <span>{text(hours, away)}</span>
       </p>
       {own === null ? null : (
         <p className="sh-own" dir="auto">
