@@ -32,6 +32,7 @@ export const CUSTOMERS_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'customers.group-name-taken': 409,
   'customers.group-limit-reached': 409,
   'customers.group-archived': 409,
+  'customers.group-has-rule': 409,
   // Customers admin email change ('customers.customer-not-eligible' is shared with phase 2).
   'customers.email-taken': 409,
   'customers.account-deletion-pending': 409,

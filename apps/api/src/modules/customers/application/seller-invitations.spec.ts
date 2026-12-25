@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { MemoryAccountSources } from '../../../../test/support/account-sources-fake';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -252,6 +253,7 @@ describe.each(['AU', 'ZZ'] as const)('invite links in market %s', (code) => {
   let outbox: RecordingOutbox;
   let stepUp: RecordingStepUp;
   let peers: FakeInvitationPeers;
+  let accountSources: MemoryAccountSources;
   let deps: InvitationDependencies;
   let uc: ReturnType<typeof useCases>;
   // The admin's own panel zone, when a test sets one; otherwise the Market's (ADR-0005).
@@ -308,6 +310,7 @@ describe.each(['AU', 'ZZ'] as const)('invite links in market %s', (code) => {
     outbox = new RecordingOutbox();
     stepUp = new RecordingStepUp();
     peers = new FakeInvitationPeers();
+    accountSources = new MemoryAccountSources();
     ownZone.value = null;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -321,6 +324,7 @@ describe.each(['AU', 'ZZ'] as const)('invite links in market %s', (code) => {
       outbox,
       invitationPeers: peers,
       invitationRules: new ConfigInvitationRules(markets),
+      accountSources,
       stepUp,
       sheetWriter: {
         xlsx: async function* (_name, rows) {
@@ -436,6 +440,35 @@ describe.each(['AU', 'ZZ'] as const)('invite links in market %s', (code) => {
     expect(
       await exclusiveSellerOf(deps, customer(alice), alice, T0.subtract({ hours: 1 })),
     ).toEqual(ok(null));
+  });
+
+  it('claims the one source of the account first, and only for a claim it would record', async () => {
+    const token = await drawLink();
+    const source = { kind: 'SELLER', sellerId: SHOP };
+    const alice = signUp(2);
+    expect((await join(alice, token)).ok).toBe(true);
+    expect(accountSources.rows.get(alice)).toEqual(source);
+
+    // A friend's code came first: refused like any other claim, nothing recorded or followed.
+    const bob = signUp(2);
+    accountSources.rows.set(bob, { kind: 'FRIEND', accountId: alice });
+    expect(failure(await join(bob, token))).toBe('customers.invitation-not-eligible');
+    // The source cannot be read: ask again later, nothing recorded.
+    const carol = signUp(2);
+    accountSources.broken = true;
+    expect(failure(await join(carol, token))).toBe('customers.unavailable');
+    accountSources.broken = false;
+    expect(attributions.rows.map((row) => row.accountId)).toEqual([alice]);
+    expect(peers.followed).toHaveLength(1);
+
+    // A member of the store's own team and an old account claim nothing.
+    const claims = accountSources.claims.length;
+    const member = signUp(2);
+    peers.team.add(`${SHOP}:${member}`);
+    expect(failure(await join(member, token))).toBe('customers.invitation-not-eligible');
+    const old = signUp(rules.signUpWindowDays * 24 + 1);
+    expect(failure(await join(old, token))).toBe('customers.invitation-not-eligible');
+    expect(accountSources.claims).toHaveLength(claims);
   });
 
   it('answers the exclusive seller to the system actor only (customers.read-exclusive-seller)', async () => {

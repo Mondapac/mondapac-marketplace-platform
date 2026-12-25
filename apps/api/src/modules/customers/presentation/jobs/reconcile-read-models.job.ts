@@ -23,12 +23,14 @@ export function reconcileReadModelsJob(reconcile: ReconcileCustomerReadModels): 
     async run(context: JobContext): Promise<void> {
       const result = await reconcile.execute(context, {});
       if (!result.ok) throw new Error(`${RECONCILE_READ_MODELS_JOB} refused: ${result.error.code}`);
-      logger.log({
+      const entry = {
         msg: RECONCILE_READ_MODELS_JOB,
         marketId: context.market.marketId,
         correlationId: context.correlationId,
         ...result.value,
-      });
+      };
+      if (result.value.failed > 0) logger.warn(entry);
+      else logger.log(entry);
     },
   };
 }

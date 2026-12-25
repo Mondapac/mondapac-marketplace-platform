@@ -395,6 +395,10 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(ok([]));
   }
 
+  customerAudienceFacts(): ReturnType<OrderingFacade['customerAudienceFacts']> {
+    return Promise.resolve(ok({ orderedAt: [], offers: [], deliveryQuotes: [] }));
+  }
+
   sellerCustomerOrders(): ReturnType<OrderingFacade['sellerCustomerOrders']> {
     return Promise.resolve(ok({ items: [], total: 0 }));
   }

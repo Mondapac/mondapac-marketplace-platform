@@ -5,8 +5,9 @@ import type { CustomerManagementDependencies } from '../customer-management-depe
 import { listGroups, type CustomerGroupView, type GroupFailure } from '../customer-groups-flow';
 
 /**
- * `customers.admin-customer-groups-list`: every manual group of the Market with its member count,
- * live ones first (a simple list: a Market keeps at most 500). Rule: `customers.customers.view`
+ * `customers.admin-customer-groups-list`: every group of the Market with its member
+ * count, live ones first (a simple list: a Market keeps at most 500). The live rule groups are
+ * counted only when asked (`counts: 'live'`). Rule: `customers.customers.view`
  * and the admin population.
  */
 export class AdminCustomerGroupsList extends UseCase<
@@ -28,7 +29,8 @@ export class AdminCustomerGroupsList extends UseCase<
 
   protected handle(
     context: CallContext,
+    input: unknown,
   ): Promise<Result<{ readonly items: readonly CustomerGroupView[] }, GroupFailure>> {
-    return listGroups(this.deps, context);
+    return listGroups(this.deps, context, input);
   }
 }

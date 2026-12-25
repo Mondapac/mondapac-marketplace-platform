@@ -1717,9 +1717,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // removed; notes and timeline rows are written once and go only with the customer's erasure.
     'customers.customer_groups': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['archived_at', 'description', 'name', 'updated_at', 'version'],
+      columnUpdate: ['archived_at', 'description', 'name', 'rule', 'updated_at', 'version'],
     },
     'customers.customer_group_members': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 5.2: the order facts of the rule-based groups are deleted and inserted by
+    // the sync, never updated; the erasure cascades from the directory row.
+    'customers.customer_group_rules': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'customers.customer_recent_orders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'customers.customer_order_marks': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'customers.customer_notes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'customers.customer_timeline': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 3: the per-seller customers are replaced by the sync and removed when the
@@ -1949,6 +1954,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'zones',
       ],
     },
+    // Marketing PR 3.2: a source is written once.
+    'marketing.account_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],

@@ -193,6 +193,10 @@ promotion data; nothing is hardcoded.
   customer who has never ordered (asked of `CustomerOrderHistory`; unknown refuses). Own code, repeat referral,
   prior orders and unreadable history all answer `promotions.referral-not-eligible` (409); an unknown or
   malformed code answers `promotions.not-found`, so the answer does not reveal which codes exist.
+  Marketing plan PR 3.2 (ADR-0065): the buyer's one source is read before the code and claimed from
+  `marketing` before the referral is written; a buyer brought by a shop's invite is not eligible, and
+  `promotions.unavailable` when the source cannot be asked. The source is read again before the reward: a
+  referrer who is not the source is `REJECTED`, `OTHER_SOURCE`.
   After the referred customer's qualifying seller order is delivered (`ordering.seller-order-delivered.v1`,
   handler `promotions.qualify-referral-on-delivery`) the abuse check runs (`ReferralSignals`: same household,
   same payment; unknown leaves the referral pending until it expires), then the per-referrer cap and the
@@ -830,6 +834,8 @@ platform's money, so no Market pays them before `gstRulingConfirmed`.
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+  Since marketing plan PR 5.2 a group may have conditions instead of members added by hand; nothing
+  changes here (docs/modules/customers/notes.md, "Groups with conditions").
 - **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
   reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
   and the worker up together and leave no older node running.
