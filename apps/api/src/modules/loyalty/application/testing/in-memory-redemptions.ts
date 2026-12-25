@@ -1,6 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { endedWithBuyer, type Redemption } from '../../domain/redemption';
-import type { RedemptionRepository, RedemptionSwitch } from '../ports/redemption.repository';
+import type {
+  DueRedemption,
+  RedemptionRepository,
+  RedemptionSwitch,
+} from '../ports/redemption.repository';
 
 /** {@link RedemptionRepository} of one Market in memory, for the use-case tests. */
 export class InMemoryRedemptions implements RedemptionRepository {
@@ -38,14 +42,16 @@ export class InMemoryRedemptions implements RedemptionRepository {
     return this.add(market, redemption);
   }
 
-  due(_market: MarketContext, now: Temporal.Instant, limit: number) {
+  due(_market: MarketContext, now: Temporal.Instant, after: DueRedemption | null, limit: number) {
+    const order = (a: DueRedemption, b: DueRedemption) =>
+      a.checkAt.epochMilliseconds - b.checkAt.epochMilliseconds || (a.id < b.id ? -1 : 1);
     return Promise.resolve(
       [...this.rows.values()]
-        .filter(
-          ({ checkAt }) => checkAt !== null && checkAt.epochMilliseconds <= now.epochMilliseconds,
-        )
-        .slice(0, limit)
-        .map(({ id }) => id),
+        .flatMap(({ id, checkAt }) => (checkAt === null ? [] : [{ id, checkAt }]))
+        .filter(({ checkAt }) => checkAt.epochMilliseconds <= now.epochMilliseconds)
+        .filter((one) => after === null || (one.id !== after.id && order(one, after) > 0))
+        .sort(order)
+        .slice(0, limit),
     );
   }
 

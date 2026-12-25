@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { RewardBenefit, RewardKind } from '../../domain/rewards';
 
 export type BenefitOf<K extends RewardKind> = Extract<RewardBenefit, { readonly kind: K }>;
@@ -10,6 +10,11 @@ export interface RewardOrder<K extends RewardKind = RewardKind> {
   readonly accountId: Id<'Account'>;
   readonly currency: string;
   readonly benefit: BenefitOf<K>;
+  /**
+   * When the buyer asked. Days and months are counted from here, never from now, so that a repeat asks
+   * for exactly the same.
+   */
+  readonly requestedAt: Temporal.Instant;
 }
 
 export interface MakeRefusal {
@@ -35,6 +40,8 @@ export interface RewardMaker<K extends RewardKind = RewardKind> {
    * days later. So the owner looks its key up FIRST, before any check that may have changed since
    * (switched off, over a limit, plan retired, account closed): a refusal with `retry: false` for a
    * reward that was made gives the buyer both. A fault or an unknown answer is thrown or `retry: true`.
+   * `madeId` is a UUID of its own per redemption. An account that was erased gets nothing, or what it
+   * got is ended by the owner.
    */
   make(
     context: CallContext,

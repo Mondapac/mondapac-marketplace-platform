@@ -81,7 +81,11 @@ async function giveBack(
   return 'returned';
 }
 
-async function isStopped(deps: MakeRewardDependencies, market: MarketContext): Promise<boolean> {
+/** Nothing is asked of any owner: the program is off, or an admin stopped it. In the open unit. */
+export async function isStopped(
+  deps: MakeRewardDependencies,
+  market: MarketContext,
+): Promise<boolean> {
   return !isOpen(deps.policy.program(market)) || !(await deps.redemptions.switchState(market)).on;
 }
 
@@ -171,9 +175,12 @@ export async function makeReward(
     if (sent !== 'waiting') return sent;
   }
   if (maker === null) return later('no-maker');
+  // Too late: another try may be at work, and could have given the points back meanwhile.
+  if (mine.checkAt!.epochMilliseconds <= deps.clock.now().epochMilliseconds) return 'waiting';
 
+  const requestedAt = mine.createdAt;
   const made = await maker
-    .make(context, { redemptionId: id, accountId, currency, benefit })
+    .make(context, { redemptionId: id, accountId, currency, benefit, requestedAt })
     .catch((error: unknown) => ({
       ok: false as const,
       error: { retry: true, code: reasonOf(error) },
@@ -189,7 +196,10 @@ export async function makeReward(
     }
     // Its owner broke the promise of `RewardMaker.make`: the buyer has the reward and the points.
     if (redemption.state === 'RETURNED') log('error', 'loyalty.reward-made-after-return');
-    return redemption.state === 'ENDED' ? 'ended' : 'nothing-to-do';
+    if (redemption.state !== 'ENDED') return 'nothing-to-do';
+    // Erased while the owner was at work: the reward stays with an account nobody can use.
+    log('warn', 'loyalty.reward-made-after-erasure');
+    return 'ended';
   });
   return outcome ?? 'nothing-to-do';
 }

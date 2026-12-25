@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  DueRedemption,
   RedemptionRepository,
   RedemptionSwitch,
 } from '../application/ports/redemption.repository';
@@ -109,14 +110,34 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     });
   }
 
-  async due(market: MarketContext, now: Temporal.Instant, limit: number) {
+  async due(
+    market: MarketContext,
+    now: Temporal.Instant,
+    after: DueRedemption | null,
+    limit: number,
+  ) {
     const rows = await this.prisma.tx(market).loyaltyRedemption.findMany({
-      where: { marketId: market.marketId, state: 'HELD', checkAt: { lte: toDate(now) } },
+      where: {
+        marketId: market.marketId,
+        state: 'HELD',
+        checkAt: { lte: toDate(now) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { checkAt: { gt: toDate(after.checkAt) } },
+                { checkAt: toDate(after.checkAt), id: { gt: after.id } },
+              ],
+            }),
+      },
       orderBy: [{ checkAt: 'asc' }, { id: 'asc' }],
       take: limit,
-      select: { id: true },
+      select: { id: true, checkAt: true },
     });
-    return rows.map(({ id }) => id as Redemption['id']);
+    return rows.map((row) => ({
+      id: row.id as Redemption['id'],
+      checkAt: toInstant(row.checkAt!),
+    }));
   }
 
   async endHeld(market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {

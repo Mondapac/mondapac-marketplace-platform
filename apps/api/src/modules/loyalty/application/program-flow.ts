@@ -447,9 +447,13 @@ export async function renameProgram(
   });
 }
 
+/** How often a stop is written again when another admin's press took its number. */
+const STOP_TRIES = 3;
+
 /**
  * Stops buyers from turning points into rewards, or lets them again. A stop holds at once and asks no
- * code: it is for when something is wrong. A reward that is being made is not taken back.
+ * code: it is for when something is wrong. A reward that is being made is not taken back. Every stop is
+ * written, also when it is off: so it meets an admin who starts it at the same moment, and comes last.
  */
 export async function switchRedemption(
   deps: ProgramDependencies,
@@ -458,35 +462,41 @@ export async function switchRedemption(
 ): Promise<Result<RedemptionSwitch, ProgramFailure>> {
   const accountId = adminOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
-  const expected = expectedOf(input.expectedVersion);
-  if (!expected.ok) return expected;
   const { on } = input;
   if (typeof on !== 'boolean') return invalid([{ path: 'on', code: 'type' }]);
+  const expected = on ? expectedOf(input.expectedVersion) : ok(null);
+  if (!expected.ok) return expected;
   const { market } = context;
   if (deps.policy.program(market) === null) return err({ code: 'loyalty.unavailable' });
-  return deps.unitOfWork.run<RedemptionSwitch, ProgramFailure>(market, async () => {
-    const before = await deps.redemptions.switchState(market);
-    // The same state again is no change, whoever set it: a stop never fails on a stale page.
-    if (before.on === on) return ok(before);
-    if (on && before.version !== expected.value) return err({ code: 'loyalty.program-changed' });
-    const proof = on ? await spendProof(deps, context) : null;
-    if (proof !== null && !proof.ok) return proof;
-    const next: RedemptionSwitch = { version: before.version + 1, on };
-    if (!(await deps.redemptions.setSwitch(market, next, accountId, deps.clock.now()))) {
-      return err({ code: 'loyalty.program-changed' });
-    }
-    await deps.audit.record(
-      context,
-      RedemptionSwitched.entry(TARGET, {
-        before: { on: before.on },
-        after: {
-          ...next,
-          ...(proof === null
-            ? { stepUpSessionId: null, stepUpVerifiedAt: null }
-            : proofOf(proof.value)),
-        },
-      }),
-    );
-    return ok(next);
-  });
+  const write = () =>
+    deps.unitOfWork.run<RedemptionSwitch, ProgramFailure>(market, async () => {
+      const before = await deps.redemptions.switchState(market);
+      if (on && before.on) return ok(before);
+      if (on && before.version !== expected.value) return err({ code: 'loyalty.program-changed' });
+      const proof = on ? await spendProof(deps, context) : null;
+      if (proof !== null && !proof.ok) return proof;
+      const next: RedemptionSwitch = { version: before.version + 1, on };
+      if (!(await deps.redemptions.setSwitch(market, next, accountId, deps.clock.now()))) {
+        return err({ code: 'loyalty.program-changed' });
+      }
+      await deps.audit.record(
+        context,
+        RedemptionSwitched.entry(TARGET, {
+          before: { on: before.on },
+          after: {
+            ...next,
+            ...(proof === null
+              ? { stepUpSessionId: null, stepUpVerifiedAt: null }
+              : proofOf(proof.value)),
+          },
+        }),
+      );
+      return ok(next);
+    });
+  let result = await write();
+  for (let again = 0; !on && !result.ok && again < STOP_TRIES; again += 1) {
+    if (result.error.code !== 'loyalty.program-changed') break;
+    result = await write();
+  }
+  return result;
 }

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { RewardRequested } from '../domain/events';
@@ -14,15 +15,21 @@ import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
+import { reasonOf } from './run-tally';
 
 // The buyer's side of turning points into a reward (marketing PR 6.3). It only takes the points and
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
+
+const logger = new Logger('LoyaltyRedeem');
 
 /** Both switches of the Market's config, as for giving points (R12). */
 export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
   settings !== null && settings.enabled && settings.taxConfirmed;
 
-/** Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. */
+/**
+ * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
+ * that fails takes only its own rewards off.
+ */
 async function offeredAmong(
   deps: RedeemDependencies,
   context: CallContext,
@@ -34,10 +41,22 @@ async function offeredAmong(
       const maker = deps.makers.of(kind);
       if (maker === null) return [];
       const same = rewards.filter(({ benefit }) => benefit.kind === kind);
-      const answers = await maker.offered(
-        context,
-        same.map(({ benefit }) => benefit),
-      );
+      const answers = await maker
+        .offered(
+          context,
+          same.map(({ benefit }) => benefit),
+        )
+        .catch((error: unknown) => {
+          const { correlationId, market } = context;
+          logger.warn({
+            msg: 'loyalty.offered-failed',
+            kind,
+            error: reasonOf(error),
+            marketId: market.marketId,
+            correlationId,
+          });
+          return [];
+        });
       return same.filter((_, index) => answers[index] === true).map(({ id }) => id);
     }),
   );

@@ -26,6 +26,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { truncateRefusal } from './truncate-support';
 
 // The points ledger as the application role, in both Market fixtures (marketing PR 6.1, R19): points
 // once per order under repeated and concurrent calls, refunds down to exactly zero, erasure against
@@ -496,9 +497,7 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
           await expect(owner.query(`DELETE FROM loyalty.${table}`)).rejects.toMatchObject({
             code: RESTRICT,
           });
-          await expect(owner.query(`TRUNCATE loyalty.${table} CASCADE`)).rejects.toMatchObject({
-            code: RESTRICT,
-          });
+          expect(await truncateRefusal(owner, `loyalty.${table}`)).toBe(RESTRICT);
         }
         await expect(
           owner.query(`UPDATE loyalty.point_entries SET tenant_id = 'x'`),

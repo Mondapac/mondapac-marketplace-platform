@@ -27,6 +27,7 @@ import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { truncateRefusal } from './truncate-support';
 
 // The points program as the application role (marketing PR 6.2): versions, one cancellation and the
 // name on the real tables, two admins at once, and the checks, triggers and grants. The rows are
@@ -221,7 +222,7 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         await refused(update, DENIED);
         await refused(`DELETE FROM loyalty.${table} WHERE market_id = '${marketId}'`, DENIED);
         await refused(update, RESTRICT, owner);
-        await refused(`TRUNCATE loyalty.${table} CASCADE`, RESTRICT, owner);
+        expect(await truncateRefusal(owner, `loyalty.${table}`)).toBe(RESTRICT);
       }
     } finally {
       await owner.end();

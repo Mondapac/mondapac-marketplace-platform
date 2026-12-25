@@ -41,7 +41,13 @@ describe.each([
     } as unknown as ConstructorParameters<typeof FacadeCreditRewardMaker>[0]);
     const benefit = { kind: 'STORE_CREDIT', amountMinor: 500n } as const;
     const make = () =>
-      maker.make(context, { redemptionId: REDEMPTION, accountId: BUYER, currency, benefit });
+      maker.make(context, {
+        redemptionId: REDEMPTION,
+        accountId: BUYER,
+        currency,
+        benefit,
+        requestedAt: T0,
+      });
     beforeEach(() => {
       asked = [];
     });
@@ -63,6 +69,7 @@ describe.each([
     it.each([
       ['wallet.cap-exceeded', false],
       ['wallet.account-not-active', false],
+      ['validation.failed', true],
       ['wallet.conflict', true],
       ['access.denied', true],
       ['idempotency.key-reused', true],

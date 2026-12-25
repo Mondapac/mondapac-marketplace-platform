@@ -4,17 +4,10 @@ import type { WalletFacade } from '../../wallet';
 import type { BenefitOf, RewardMaker, RewardOrder } from '../application/ports/reward-makers';
 
 /**
- * The wallet's refusals after which there is no credit for this key and none will come. The wallet
- * looks the key up before each of them. Any other answer may change: tried again.
+ * The wallet's refusals after which there is no credit for this key: it looks the key up before each of
+ * them. Any other answer is tried again; `validation.failed` comes before that look, so it proves nothing.
  */
-const FINAL = new Set([
-  'wallet.disabled',
-  'wallet.account-not-active',
-  'wallet.cap-exceeded',
-  'wallet.customer-not-found',
-  'wallet.not-found',
-  'validation.failed',
-]);
+const FINAL = new Set(['wallet.disabled', 'wallet.account-not-active', 'wallet.cap-exceeded']);
 
 /** Store credit as a reward, on `wallet`'s public facade: promo credit, never money to a bank. */
 export class FacadeCreditRewardMaker implements RewardMaker<'STORE_CREDIT'> {

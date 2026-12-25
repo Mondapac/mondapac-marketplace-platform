@@ -5,6 +5,11 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- Hand-written: the order of every writer (the account, then its entries), so none of them waits for this
+-- migration while it waits for them.
+LOCK TABLE "loyalty"."accounts" IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE "loyalty"."point_entries" IN ACCESS EXCLUSIVE MODE;
+
 -- AlterTable
 ALTER TABLE "loyalty"."point_entries" ADD COLUMN     "redemption_id" UUID;
 
@@ -88,6 +93,10 @@ ALTER TABLE "loyalty"."redemptions" ADD CONSTRAINT "redemptions_market_id_progra
 -- Hand-written: the redemptions the job tries (again), by time.
 CREATE INDEX "redemptions_held_idx"
   ON "loyalty"."redemptions" ("market_id", "check_at", "id") WHERE "state" = 'HELD';
+
+-- Hand-written: one reward is made for one redemption.
+CREATE UNIQUE INDEX "redemptions_made_key"
+  ON "loyalty"."redemptions" ("market_id", "kind", "made_id") WHERE "made_id" IS NOT NULL;
 
 -- Hand-written: scope, shape and state checks.
 ALTER TABLE "loyalty"."redemptions"
@@ -181,7 +190,7 @@ CREATE TRIGGER "redemptions_guard" BEFORE UPDATE ON "loyalty"."redemptions"
   FOR EACH ROW EXECUTE FUNCTION "loyalty"."guard_redemption_update"();
 
 -- Hand-written, at commit: a redemption took its points, and has them back exactly when it is RETURNED.
--- Two rows at most, by the unique key of the entries.
+-- Two rows at most, by the unique key of the entries. It ENDED without either only for an erased buyer.
 CREATE FUNCTION "loyalty"."check_redemption"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -195,7 +204,7 @@ BEGIN
   ELSE
     this_id := NEW."id";
   END IF;
-  SELECT "points", "state" INTO redemption FROM "loyalty"."redemptions"
+  SELECT "points", "state", "account_id" INTO redemption FROM "loyalty"."redemptions"
    WHERE "market_id" = NEW."market_id" AND "id" = this_id;
   SELECT COALESCE(SUM("available_delta") FILTER (WHERE "source_step" = 0), 0) AS taken,
          COALESCE(SUM("available_delta") FILTER (WHERE "source_step" = 1), 0) AS given_back
@@ -205,6 +214,13 @@ BEGIN
   IF total.taken <> - redemption."points"
      OR total.given_back <> (CASE WHEN redemption."state" = 'RETURNED' THEN redemption."points" ELSE 0 END) THEN
     RAISE EXCEPTION 'loyalty.redemptions: the redemption does not match its entries'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF redemption."state" = 'ENDED' AND NOT EXISTS (
+    SELECT 1 FROM "loyalty"."accounts"
+     WHERE "market_id" = NEW."market_id" AND "account_id" = redemption."account_id"
+       AND "closed_at" IS NOT NULL) THEN
+    RAISE EXCEPTION 'loyalty.redemptions: only an erased buyer loses the points and the reward'
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NULL;

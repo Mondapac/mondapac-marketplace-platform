@@ -394,16 +394,17 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     const set = (on: unknown, expectedVersion: unknown, context = admin) =>
       new SwitchRedemption(gate, deps).execute(context, { on, expectedVersion });
     expect(await set(true, 0)).toEqual(ok({ version: 0, on: true }));
-    // A stale page never keeps an admin from stopping.
+    // A stale page or no version never keeps an admin from stopping, and each stop is written.
     expect(await set(false, 7)).toEqual(ok({ version: 1, on: false }));
-    expect(await set(false, 0)).toEqual(ok({ version: 1, on: false }));
+    expect(await set(false, undefined)).toEqual(ok({ version: 2, on: false }));
     const seen = await new ViewProgram(gate, deps).execute(admin, undefined);
-    expect(seen).toMatchObject({ value: { redemption: { version: 1, on: false } } });
+    expect(seen).toMatchObject({ value: { redemption: { version: 2, on: false } } });
     expect(await set(true, 0)).toEqual(err({ code: 'loyalty.program-changed' }));
+    expect(await set(true, undefined)).toMatchObject({ error: { code: 'validation.failed' } });
     stepUp.fresh = false;
-    expect(await set(true, 1)).toEqual(err({ code: 'second-factor.required', actionKey: STEP_UP }));
+    expect(await set(true, 2)).toEqual(err({ code: 'second-factor.required', actionKey: STEP_UP }));
     stepUp.fresh = true;
-    expect(await set(true, 1)).toEqual(ok({ version: 2, on: true }));
+    expect(await set(true, 2)).toEqual(ok({ version: 3, on: true }));
     redemptions.taken = true;
     expect(await set(false, 2)).toEqual(err({ code: 'loyalty.program-changed' }));
     expect(await set('off', 2)).toMatchObject({ error: { fields: [{ path: 'on' }] } });
@@ -414,6 +415,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         (after as { on?: boolean } | null | undefined)?.on,
       ]),
     ).toEqual([
+      ['loyalty.redemption.switched', false],
       ['loyalty.redemption.switched', false],
       ['loyalty.redemption.switched', true],
     ]);

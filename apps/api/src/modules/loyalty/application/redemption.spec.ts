@@ -429,6 +429,19 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       expect(balance()).toBe(400n);
     });
 
+    it('asks no owner once its time is over: a later try may have given the points back', async () => {
+      const id = await held();
+      const slow = jest.spyOn(deps.checks, 'objection').mockImplementation(() => {
+        clock.advance(Temporal.Duration.from({ minutes: 3 }));
+        return Promise.resolve(null);
+      });
+      expect(await make(id)).toBe('waiting');
+      expect(credits.size).toBe(0);
+      slow.mockRestore();
+      expect(await make(id)).toBe('done');
+      expectOne(id, 'DONE');
+    });
+
     it('gives an erased buyer neither', async () => {
       const id = await held();
       await forgetBuyer(deps, market, BUYER);
@@ -441,6 +454,32 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     });
   });
 
+  it('looks at each redemption once a run, so those that fail stop no other', async () => {
+    publish([reward(CREDIT, { points: 1 })]);
+    const broken = new Set<string>();
+    for (let n = 0; n < 60; n += 1) {
+      if (n % 20 === 0) clock.advance(Temporal.Duration.from({ hours: 25 }));
+      const id = await held();
+      if (n < 55) broken.add(id);
+    }
+    const find = redemptions.find.bind(redemptions);
+    jest
+      .spyOn(redemptions, 'find')
+      .mockImplementation((of, id) =>
+        broken.has(id) ? Promise.reject(new Error('unreadable')) : find(of, id),
+      );
+    expect(await new FinishRedemptions(gate, deps).execute(system, {})).toEqual(
+      ok({ done: 5, failed: 55, finished: true }),
+    );
+  });
+
+  it('takes only the rewards of an owner that fails off the list', async () => {
+    deps.makers.of('STORE_CREDIT')!.offered = () => Promise.reject(new Error('down'));
+    const seen = await new ViewMyPoints(gate, deps).execute(buyer, {});
+    expect(seen).toMatchObject({ ok: true, value: { available: 1000n } });
+    expect(await redeem()).toEqual(err({ code: 'loyalty.reward-not-available' }));
+  });
+
   it('finishes what stopped half-way, and fails the run for a buyer who waits for a day', async () => {
     publish([reward(CREDIT, { points: 10 })]);
     const all = [await held(), await held(), await held()];
@@ -450,6 +489,11 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     expect(await finish()).toEqual(ok({ done: 0, failed: 0, finished: true }));
     clock.advance(Temporal.Duration.from({ hours: 25 }));
     expect(await finish()).toEqual(ok({ done: 0, failed: 3, finished: true }));
+    // Stopped on purpose: no alert.
+    redemptions.switches.push({ version: 1, on: false });
+    clock.advance(Temporal.Duration.from({ hours: 7 }));
+    expect(await finish()).toEqual(ok({ done: 3, failed: 0, finished: true }));
+    redemptions.switches.push({ version: 2, on: true });
     refusal = null;
     clock.advance(Temporal.Duration.from({ hours: 7 }));
     expect(await finish()).toEqual(ok({ done: 3, failed: 0, finished: true }));

@@ -95,8 +95,11 @@ export class RenameProgramRequest {
 
 export class SwitchRedemptionRequest {
   @ApiProperty({ description: 'False stops it at once, without a two-step code.' }) on!: boolean;
-  @ApiProperty({ description: 'The version of the switch as it was read; 0 before the first.' })
-  expectedVersion!: number;
+  @ApiProperty({
+    required: false,
+    description: 'To start: the version of the switch as it was read, 0 before the first.',
+  })
+  expectedVersion?: number;
 }
 
 export class ProgramVersionBody extends ProgramDraftRequest {

@@ -7,6 +7,12 @@ export interface RedemptionSwitch {
   readonly on: boolean;
 }
 
+/** A HELD redemption by its time; also the place to go on from. */
+export interface DueRedemption {
+  readonly id: Id<'LoyaltyRedemption'>;
+  readonly checkAt: Temporal.Instant;
+}
+
 /**
  * What buyers turned points into, inside the caller's unit and scoped to its Market. Every write is
  * under the lock of the buyer's points account (`PointsRepository.lockAccount`).
@@ -26,12 +32,13 @@ export interface RedemptionRepository {
   ): Promise<readonly TakenBefore[]>;
   add(market: MarketContext, redemption: Redemption): Promise<void>;
   save(market: MarketContext, redemption: Redemption): Promise<void>;
-  /** The HELD ones whose time has come, the longest waiting first. */
+  /** The HELD ones whose time has come after `after`, the longest waiting first. */
   due(
     market: MarketContext,
     now: Temporal.Instant,
+    after: DueRedemption | null,
     limit: number,
-  ): Promise<readonly Id<'LoyaltyRedemption'>[]>;
+  ): Promise<readonly DueRedemption[]>;
   /** Ends the HELD ones of a buyer who was erased. */
   endHeld(market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant): Promise<void>;
   /** On, as version 0, when no admin ever stopped it. */

@@ -14,6 +14,7 @@ import {
   settlePart,
 } from '../../src/modules/loyalty/application/points-ledger';
 import type { MakeRefusal } from '../../src/modules/loyalty/application/ports/reward-makers';
+import type { DueRedemption } from '../../src/modules/loyalty/application/ports/redemption.repository';
 import { redeemPoints } from '../../src/modules/loyalty/application/redeem-flow';
 import type {
   MakeRewardDependencies,
@@ -36,6 +37,7 @@ import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { truncateRefusal } from './truncate-support';
 
 // Points turned into rewards as the application role (marketing PR 6.3): requests at once, the points
 // back once, erasure, and what the checks, triggers and grants refuse whoever writes. Each Market runs
@@ -234,16 +236,28 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
     const id = await held(context);
     const due = async (now: Temporal.Instant, target = market) => {
       const read = await db.unitOfWork.run(target, async () =>
-        ok(await deps.redemptions.due(target, now, 100)),
+        ok(await deps.redemptions.due(target, now, null, 100)),
       );
-      return read.ok ? read.value : [];
+      return read.ok ? read.value.map(({ id: found }) => found) : [];
     };
     const later = T0.add({ hours: 1 });
+    const second = await held((await buyerWith(600n)).context);
     expect(await due(later)).toContain(id);
     expect(await due(T0.subtract({ hours: 1 }))).toEqual([]);
     expect(await due(later, testMarketContext(`${code}_RDO`, PLATFORM_TENANT_ID))).toEqual([]);
-    await makeReward(deps, system, id);
-    expect(await due(later)).not.toContain(id);
+    const page = async (after: DueRedemption | null) => {
+      const read = await db.unitOfWork.run(market, async () =>
+        ok(await deps.redemptions.due(market, later, after, 1)),
+      );
+      return read.ok ? read.value[0] : undefined;
+    };
+    const walked: string[] = [];
+    for (let one = await page(null); one !== undefined; one = await page(one)) walked.push(one.id);
+    // Each once, in the order of their time; other tests left some too.
+    expect(walked).toEqual(await due(later));
+    expect(walked).toEqual(expect.arrayContaining([id, second]));
+    for (const one of walked) await makeReward(deps, system, one as typeof id);
+    expect(await due(later)).toEqual([]);
   });
 
   it('ends what an erased buyer was waiting for', async () => {
@@ -292,6 +306,8 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       // At commit: the points did not come back.
       await refused(change(id, `state = 'RETURNED', refusal = 'STOPPED', ${settled}`), CHECK);
       await refused(change(id, `state = 'DONE', ${settled}`), CHECK);
+      // Not erased.
+      await refused(change(id, `state = 'ENDED', ${settled}`), CHECK);
       await refused(change(id, `state = 'HELD', made_id = gen_random_uuid()`), CHECK);
       const copy = `INSERT INTO loyalty.redemptions (id, market_id, tenant_id, account_id, request_key,
           program_version, reward_id, kind, points, currency, benefit, state, attempts, check_at, created_at)
@@ -332,9 +348,9 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
         const remove = 'DELETE FROM loyalty.redemptions WHERE market_id = $1';
         await refused(sql.query(remove, [marketId]), DENIED);
         await refused(owner.query(remove, [marketId]), RESTRICT);
-        await refused(owner.query('TRUNCATE loyalty.redemptions CASCADE'), RESTRICT);
+        expect(await truncateRefusal(owner, 'loyalty.redemptions')).toBe(RESTRICT);
         await refused(sql.query('UPDATE loyalty.redemption_switches SET "on" = false'), DENIED);
-        await refused(owner.query('TRUNCATE loyalty.redemption_switches'), RESTRICT);
+        expect(await truncateRefusal(owner, 'loyalty.redemption_switches')).toBe(RESTRICT);
       } finally {
         await owner.end();
       }

@@ -135,7 +135,8 @@ answer NOT_AVAILABLE and take no points until their module is bound: coupon and 
    `loyalty.finish-redemptions` (every minute). A customer's request cannot do it: it never gets a system
    context, which the other modules ask for.
 3. **The end:** DONE with the id of what was made, RETURNED with the points back and a reason, or ENDED for
-   an erased buyer (points and reward are both gone). The database checks at commit that a redemption took
+   an erased buyer (points and reward are both gone; a reward that was at that moment being made stays with
+   the erased account and is logged as `loyalty.reward-made-after-erasure`). The database checks at commit that a redemption took
    exactly its points and has them back exactly when it is RETURNED.
 
 The buyer never ends with both or neither, by three rules:
@@ -145,26 +146,43 @@ The buyer never ends with both or neither, by three rules:
 - `sent_at` is written before the owner is asked. Without it loyalty may give the points back itself. With
   it, only the owner's own final refusal does; after an unclear answer the redemption waits.
 - A refusal counts only for the try that is the last one begun (`attempts`), so a slow old answer never
-  gives points back for a reward that a later try got.
+  gives points back for a reward that a later try got. A try asks no owner once its two minutes are over.
+  What is left: a process that stops for minutes between that look and the owner's own transaction, while
+  a later try is refused. The buyer then has both; the log says `loyalty.reward-made-after-return`
+  (error), and an admin takes the credit back.
 
 **Before the first try** the buyer is checked (`infrastructure/facade-buyer-checks.ts`): a verified email, no
 account opened again after an erasure, no refund on its way and no open dispute among the paid orders of
 the last 540 days. An objection gives the points back; the buyer sees EMAIL_NOT_VERIFIED or
 ACCOUNT_CHECK, and only the log says which check it was. A check that cannot be read waits. Accounts that share a card are not
-found, because no module can say so (FE-20261225-points-shared-card-check).
+found, because no module can say so (FE-20261225-points-shared-card-check). Of a buyer with more than
+500 paid orders in that time only the newest 500 are looked at.
 
 **The stop** (`PUT loyalty/admin/program/redemption`, permission `loyalty.program.publish`) is for an
-emergency. Off needs no code and no current version, on needs the two-step code. While it is off nobody
+emergency. Off needs no code and no `expectedVersion`, and every press is written; on needs both. While it is off nobody
 can redeem, points that were not sent to an owner yet go back, and what was sent waits. The
 panel has no button for it yet (FE-20261225-points-stop-button).
 
-**Tries** come after 2, 4, 8 ... minutes, at most 6 hours apart. A buyer who waits for more than 24 hours
-fails the run of the job, which alerts.
+**Tries** come after 2, 4, 8 ... minutes, at most 6 hours apart. A buyer who waits for more than 24 hours,
+while nothing is stopped, fails the run of the job (`job.failed` in the log; the first time up to 30 hours
+after the request).
+
+**Before turning the program off or rolling back:** press the stop only after no HELD row with a `sent_at`
+is left, because while stopped nobody asks the owner about it and it waits.
 
 **A new kind of reward** implements `RewardMaker` (`application/ports/reward-makers.ts`) and is bound by a
 module of its own, like `LoyaltyCreditRewardModule`. Store credit is promo credit from `wallet.grantCredit`
 with the reason `points-reward` and the key `points-reward:<redemption>`; its limits and its end are the
-wallet's.
+wallet's. ADR-0066 is about spending credit, so it does not ask for a code here; spending this credit
+does.
+
+**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
+`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
+module. Owners check the topic of their own reward too, after the key.
+
+**Before `loyalty.enabled`:** the stop button, the shared card, an alert on `job.failed` and on the two
+`loyalty.reward-made-after-*` lines, and the daily check of the sums
+(FE-20261225-points-stop-button, FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check).
 
 ## An erased buyer (R22)
 
@@ -176,7 +194,8 @@ a late order event writes nothing. A redemption that is HELD ends without its re
 
 PR 6.3: migration `loyalty_redemptions`, then API and worker together: an older worker does not know
 `loyalty.reward-requested.v1`. `down.sql` refuses once a redemption exists; stop redemptions first when
-rolling back the code. The program must be off or stopped until every node runs it.
+rolling back the code. The program must be off or stopped until every node runs it. `down.sql` also
+forgets the stop: after another up, redemption is on again.
 
 PR 6.2: migration `loyalty_program_terms`, then API and worker together, before the first publication: an
 older node does not know cancelled versions. `down.sql` refuses once a version is published.
