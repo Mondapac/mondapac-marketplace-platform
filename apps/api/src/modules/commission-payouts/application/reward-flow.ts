@@ -199,7 +199,7 @@ const isSellerOrder = (value: RewardedSellerOrder): boolean =>
   isId(value.sellerId) &&
   Array.isArray(value.lines) &&
   value.lines.length <= MAX_LINES &&
-  value.lines.every(
+  (value.lines as RewardedSellerOrder['lines']).every(
     (line) =>
       isId(line?.orderLineId) &&
       typeof line.lineAmount === 'bigint' &&
