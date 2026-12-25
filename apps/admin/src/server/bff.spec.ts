@@ -8173,6 +8173,7 @@ describe('relay of the seller referral terms and referrals (marketing plan PR 3.
     ],
     ['GET', `${list}?reason=${HELD_FOR.join('%2C')}`],
     ['GET', `${list}?refusal=${CLOSED_FOR.join('%2C')}`],
+    ['GET', `${list}?page=400`],
     ['GET', `${list}/counts?reason=OWNER_UNKNOWN&shop=${id}`],
     ['GET', `${list}/export?format=xlsx&columns=invited-by%2Csales&ids=${id}%2C${id}`],
     ['GET', one],
@@ -8187,6 +8188,7 @@ describe('relay of the seller referral terms and referrals (marketing plan PR 3.
   it.each([
     `${list}?shop=someone`,
     `${list}?view=held`,
+    `${list}?page=401`,
     `${list}?reason=SAME_OWNER`,
     `${list}/counts?refusal=`,
     `${list}/export?format=csv&columns=email`,

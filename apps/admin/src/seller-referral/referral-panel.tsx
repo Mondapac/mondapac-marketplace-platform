@@ -9,6 +9,7 @@ import {
   LoadError,
   RadioGroup,
   SidePanel,
+  Spinner,
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
@@ -64,7 +65,11 @@ export function SellerReferralPanel({
   const command = useCouponCommand(csrfToken);
   const [row, setRow] = useState<SellerReferral>(initial);
   const [failed, setFailed] = useState(false);
-  const [dialog, setDialog] = useState<'approve' | 'close' | null>(null);
+  const [dialog, setDialog] = useState<{
+    readonly kind: 'approve' | 'close';
+    /** As it was when the admin chose: a later read never changes what they decide on. */
+    readonly on: SellerReferral;
+  } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The list may be old: nothing is decided before the referral was read again. */
   const [fresh, setFresh] = useState(false);
@@ -72,6 +77,8 @@ export function SellerReferralPanel({
   const path = `${SELLER_REFERRALS_PATH}/${encodeURIComponent(initial.id)}`;
 
   const read = useCallback(async () => {
+    setFresh(false);
+    setFailed(false);
     const result = await callApi<SellerReferral>('GET', path);
     if (!live.current) return;
     if (!result.ok && result.failure.status === 401) window.location.assign('/session-ended');
@@ -87,10 +94,10 @@ export function SellerReferralPanel({
     };
   }, [read]);
 
-  async function decide(decision: 'approve' | 'reject', reason?: ClosedFor) {
+  async function decide(on: SellerReferral, decision: 'approve' | 'reject', reason?: ClosedFor) {
     setProblem(null);
     const answer = await command.run<SellerReferral>(`${path}/decision`, {
-      expectedVersion: row.version,
+      expectedVersion: on.version,
       decision,
       ...(reason === undefined ? {} : { reason }),
     });
@@ -128,13 +135,13 @@ export function SellerReferralPanel({
     );
   };
   const held = status === 'HELD';
+  const over = status === 'EXPIRED' || status === 'REJECTED';
   const checked = isCheckFresh(row, Date.now());
   const why = !program.enabled ? 'blocked-off' : checked ? null : 'blocked-old';
-  const taken = hasReward(row);
   const stuck = command.pending || !fresh;
-  const doubts = (
+  const doubtsOf = ({ holdReasons }: SellerReferral) => (
     <ul className="list-disc ps-5">
-      {row.holdReasons.map((one) => (
+      {holdReasons.map((one) => (
         <li key={one}>
           <span className="font-medium">{t(`held-for.${one}`)}</span>
           <span className="block text-sm text-fg-muted">{t(`held-help.${one}`)}</span>
@@ -159,8 +166,14 @@ export function SellerReferralPanel({
       closeLabel={tp('close')}
     >
       <div className="flex min-h-full flex-col gap-4">
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <SellerReferralBadge status={status} />
+          {fresh || failed ? null : (
+            <span role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
+              <Spinner />
+              {tp('loading')}
+            </span>
+          )}
         </div>
         {failed ? (
           <LoadError message={tp('failed')} retryLabel={tl('retry')} onRetry={() => void read()} />
@@ -168,7 +181,7 @@ export function SellerReferralPanel({
         {dialog === null ? error : null}
         {held ? (
           <Card title={tp('why')}>
-            {doubts}
+            {doubtsOf(row)}
             <p className="text-sm text-fg-muted">
               {row.countedAt === null
                 ? tp('no-check')
@@ -218,8 +231,9 @@ export function SellerReferralPanel({
           <DataList
             missing="—"
             rows={[
+              { label: tp('state'), value: t(`reward-state.${rewardWordOf(row)}`) },
               {
-                label: tp('referrer-gets'),
+                label: tp(over ? 'referrer-offered' : 'referrer-gets'),
                 value:
                   status === 'REACHED' && !row.referrerRewarded ? (
                     tp('limit-used')
@@ -228,10 +242,9 @@ export function SellerReferralPanel({
                   ),
               },
               {
-                label: tp('shop-gets'),
+                label: tp(over ? 'shop-offered' : 'shop-gets'),
                 value: <RewardLines lines={reward(terms.shop, terms.currency)} />,
               },
-              { label: tp('state'), value: t(`reward-state.${rewardWordOf(row)}`) },
               ...when('early', row.earlyRateAt),
               { label: tp('version'), value: t('row-version', { version: terms.version }) },
             ]}
@@ -243,17 +256,24 @@ export function SellerReferralPanel({
         {manager && status !== 'REJECTED' ? (
           <div className="flex flex-wrap gap-2">
             {held ? (
-              <Button disabled={stuck || why !== null} onClick={() => setDialog('approve')}>
+              <Button
+                disabled={stuck || why !== null}
+                onClick={() => setDialog({ kind: 'approve', on: row })}
+              >
                 {tp('approve')}
               </Button>
             ) : null}
-            <Button variant="destructive" disabled={stuck} onClick={() => setDialog('close')}>
+            <Button
+              variant="destructive"
+              disabled={stuck}
+              onClick={() => setDialog({ kind: 'close', on: row })}
+            >
               {tp('reject')}
             </Button>
           </div>
         ) : null}
       </div>
-      {dialog === 'approve' ? (
+      {dialog?.kind === 'approve' ? (
         <Dialog
           open
           title={tp('approve-dialog.title')}
@@ -263,7 +283,7 @@ export function SellerReferralPanel({
               <Button variant="secondary" disabled={command.pending} onClick={cancel}>
                 {tp('cancel')}
               </Button>
-              <Button loading={command.pending} onClick={() => void decide('approve')}>
+              <Button loading={command.pending} onClick={() => void decide(dialog.on, 'approve')}>
                 {tp('approve-dialog.action')}
               </Button>
             </>
@@ -273,18 +293,20 @@ export function SellerReferralPanel({
             {error}
             <p>{tp('approve-dialog.body')}</p>
             <p>{tp('approve-dialog.doubts')}</p>
-            {doubts}
+            {doubtsOf(dialog.on)}
+            {program.rewardsAllowed ? null : <p>{tp('rewards-wait')}</p>}
             <p className="text-sm text-fg-muted">{t('program.dialog.code')}</p>
           </div>
         </Dialog>
       ) : null}
-      {dialog === 'close' ? (
+      {dialog?.kind === 'close' ? (
         <CloseDialog
           pending={command.pending}
           error={error}
-          taken={taken}
+          taken={hasReward(dialog.on)}
+          reached={dialog.on.status === 'REACHED'}
           onCancel={cancel}
-          onReject={(reason) => void decide('reject', reason)}
+          onReject={(reason) => void decide(dialog.on, 'reject', reason)}
         />
       ) : null}
     </SidePanel>
@@ -295,13 +317,16 @@ function CloseDialog({
   pending,
   error,
   taken,
+  reached,
   onCancel,
   onReject,
 }: {
   readonly pending: boolean;
   readonly error: React.ReactNode;
-  /** A reward was given: closing it takes back what is left. */
+  /** A reward was given: closing it takes back what is left, with a two-step code. */
   readonly taken: boolean;
+  /** Its reward may be on its way at this moment. */
+  readonly reached: boolean;
   readonly onCancel: () => void;
   readonly onReject: (reason: ClosedFor) => void;
 }) {
@@ -336,7 +361,7 @@ function CloseDialog({
     >
       <div ref={options} className="flex flex-col gap-4">
         {error}
-        <p>{tr(taken ? 'body-given' : 'body')}</p>
+        <p>{tr(taken || reached ? 'body-given' : 'body')}</p>
         <RadioGroup
           legend={tr('reason')}
           name="closed-for"

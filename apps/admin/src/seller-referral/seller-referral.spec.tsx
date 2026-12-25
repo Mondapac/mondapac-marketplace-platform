@@ -241,7 +241,7 @@ describe('the terms', () => {
   it('is read only for a viewer, and where the market has no seller referral', () => {
     page('rewards', { manager: false });
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByText('Up to 10 a year')).toBeTruthy();
+    expect(screen.getByText('Up to 10')).toBeTruthy();
     cleanup();
     page('rewards', { program: { ...PROGRAM, enabled: false, maxRateBps: null } });
     expect(screen.queryByRole('switch')).toBeNull();
@@ -354,7 +354,7 @@ describe('one referral', () => {
     reply.row = row('a1', { status: 'REACHED', rewardState: 'GIVEN', referrerRewarded: true });
     await open();
     fireEvent.click(button('Close…'));
-    expect(screen.getByText(/^Both shops lose what is left/)).toBeTruthy();
+    expect(screen.getByText(/^Any reward already given ends now/)).toBeTruthy();
     fireEvent.click(button('Close referral'));
     expect(screen.getByText('Choose a reason.')).toBeTruthy();
     expect(commands()).toEqual([]);
@@ -378,6 +378,34 @@ describe('one referral', () => {
     expect(await screen.findByText(/^This referral changed meanwhile/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect((await screen.findAllByText('Bank account changed')).length).toBeGreaterThan(0);
+  });
+
+  it('decides nothing after a change until the referral was read again', async () => {
+    await open();
+    const usual = call.getMockImplementation()!;
+    let answerRead: (value: Answer) => void = () => undefined;
+    call.mockImplementation((method, path, body, csrf) => {
+      if (path.endsWith('/decision')) return Promise.resolve(no(409, 'marketing.changed'));
+      if (path.includes('seller-referrals/')) {
+        return new Promise((resolve) => {
+          answerRead = resolve as typeof answerRead;
+        });
+      }
+      return usual(method, path, body, csrf);
+    });
+    fireEvent.click(button('Approve…'));
+    fireEvent.click(button('Approve'));
+    await screen.findByText(/^This referral changed meanwhile/);
+    expect(button('Approve…').disabled).toBe(true);
+    expect(button('Close…').disabled).toBe(true);
+    answerRead(ok(row('a1', { version: 8 })));
+    await waitFor(() => expect(button('Approve…').disabled).toBe(false));
+  });
+
+  it('starts the queue with the longest wait where the list has no sort', async () => {
+    page('review', { paging: 'prev-next' });
+    await waitFor(() => expect(lists()).toHaveLength(1));
+    expect(lists()[0]).toContain('sort=reached&direction=asc');
   });
 
   it('gives no commands to a viewer, nor on a closed one', async () => {

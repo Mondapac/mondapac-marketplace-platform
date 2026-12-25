@@ -243,7 +243,12 @@ export function SellerReferralList({
       rowId: (row) => row.id,
       rowName: nameOf,
       tabs: queue ? [REVIEW] : ALL_VIEWS,
-      tabParams: (tab) => ({ view: tab, ...(shop === null ? {} : { shop }) }),
+      // Previous and Next has no sort of its own, and the queue starts with the longest wait there too.
+      tabParams: (tab) => ({
+        view: tab,
+        ...(queue ? { sort: 'reached', direction: 'asc' } : {}),
+        ...(shop === null ? {} : { shop }),
+      }),
       search: { max: 80, accepts: (text) => text.trim().length >= 2 },
       sorts: [
         { id: 'joined', orders: orders('joined'), defaultDirection: 'desc' },
@@ -304,11 +309,7 @@ export function SellerReferralList({
 
   return (
     <>
-      {capped ? (
-        <div role="status">
-          <Banner tone="attention">{t('search-capped')}</Banner>
-        </div>
-      ) : null}
+      {capped ? <Banner tone="attention">{t('search-capped')}</Banner> : null}
       <PagedSuperList
         config={config}
         paging={paging}

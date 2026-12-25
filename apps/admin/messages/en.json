@@ -31225,7 +31225,7 @@
           "The cost check adds the most each reward can cost and sets it next to what a shop leaves us at the goal. It warns, but does not stop you. Free delivery is not included.",
           "When the goal is reached we compare the two shops. The same business or the same bank account closes the referral.",
           "A referral waits under Needs review when something could not be compared, a bank account changed, the owner may be the same, or one of the shops does not sell now.",
-          "Approve gives both shops their reward after one more comparison. Close ends the referral and takes back what is left of its rewards. Closing cannot be undone.",
+          "Approve gives the rewards after one more comparison, if it finds nothing new. Close ends the referral and takes back what is left of its rewards. Closing cannot be undone.",
           "Shops that already joined go on when you switch new invites off."
         ],
         "related": [
@@ -37036,13 +37036,13 @@
       "never": "Nothing is published yet. Shops cannot invite shops.",
       "version": "Version {version}, published {when}",
       "off-in-market": "Seller referral is off in this market, so nothing can be published. You can still see and close referrals.",
-      "rewards-wait": "We are waiting for a tax ruling. Shops can join, but no reward is given until then.",
+      "rewards-wait": "We are waiting for a tax ruling. No reward is given until then.",
       "switch": "New invites",
       "switch-help": "While this is off, no new shop can join with an invite code. Shops that already joined go on.",
       "publish": "Publish changes",
       "publish-first": "Publish",
       "first-summary": "Not published yet",
-      "applies": "Changes apply to new referrals only. Shops already invited keep their terms.",
+      "applies": "Changes apply to shops that join from now on. Shops that already joined keep their terms.",
       "done": "Version {version} is published",
       "dialog": {
         "title-on": "Publish these rewards?",
@@ -37139,9 +37139,9 @@
       "goal-value": "{count, plural, one {{amount} of delivered sales, within # day after approval} other {{amount} of delivered sales, within # days after approval}}",
       "referrer": "Shop that invites gets",
       "shop": "New shop gets",
-      "limit": "Rewards for one shop",
-      "limit-value": "Up to {count, number} a year",
-      "start": "New shop’s commission starts",
+      "limit": "Rewards a year, shop that invites",
+      "limit-value": "Up to {count, number}",
+      "start": "New shop’s lower commission starts",
       "start-value": {
         "GOAL": "When the goal is reached",
         "APPROVAL": "When the shop is approved"
@@ -37157,7 +37157,7 @@
       "older": "Only the newest 50 versions are shown."
     },
     "status": {
-      "JOINED": "Waiting for approval",
+      "JOINED": "Shop not approved yet",
       "RUNNING": "Selling to the goal",
       "HELD": "Needs review",
       "REACHED": "Goal reached",
@@ -37249,7 +37249,7 @@
       "referrer-gets": "Shop that invites gets",
       "limit-used": "Nothing. It used all its rewards of the year.",
       "shop-gets": "New shop gets",
-      "state": "State",
+      "state": "Reward status",
       "early": "Lower commission since",
       "version": "Terms",
       "rewards-wait": "No reward is given until the tax ruling.",
@@ -37259,21 +37259,24 @@
       "approve-dialog": {
         "title": "Approve this referral?",
         "action": "Approve",
-        "body": "We compare the two shops once more, then give the rewards. The shop that invites gets nothing if it used all its rewards of the year.",
+        "body": "We compare the two shops once more, usually within an hour. If we find nothing new, the rewards are given. The shop that invites gets nothing if it used all its rewards of the year.",
         "doubts": "You are approving it although we found:"
       },
       "close-dialog": {
         "title": "Close this referral?",
         "action": "Close referral",
         "body": "Neither shop gets a reward for it. This cannot be undone.",
-        "body-given": "Both shops lose what is left of their rewards. What orders already used stays. This cannot be undone.",
+        "body-given": "Any reward already given ends now, and no new one is given. What orders already used stays. This cannot be undone.",
         "reason": "Why?",
         "reason-required": "Choose a reason."
       },
       "done": {
         "approve": "Referral approved",
         "reject": "Referral closed"
-      }
+      },
+      "loading": "Loading",
+      "referrer-offered": "Offered to the shop that invites",
+      "shop-offered": "Offered to the new shop"
     },
     "problem": {
       "network": "No connection. Check your internet and try again.",
@@ -37292,7 +37295,7 @@
       "tabs": "Referral views",
       "tab": {
         "all": "All",
-        "waiting": "Waiting for approval",
+        "waiting": "Shop not approved yet",
         "running": "Selling to the goal",
         "reached": "Goal reached",
         "expired": "Goal missed",

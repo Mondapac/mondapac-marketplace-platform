@@ -361,6 +361,7 @@ function TermsEditor({
               <>
                 <p className="font-medium">{total(check)}</p>
                 <CostWarnings check={check} />
+                <p className="text-sm text-fg-muted">{tc('left-out')}</p>
               </>
             )}
             {asked.open ? null : <p>{tp('dialog.off')}</p>}

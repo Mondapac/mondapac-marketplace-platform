@@ -3637,7 +3637,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'marketing/admin/seller-referral-list': {
     ...SELLER_REFERRAL_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    // The last page of 10,000 rows, as the API has it.
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
