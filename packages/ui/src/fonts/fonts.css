@@ -231,7 +231,8 @@
 
 /* One line per script, on the page's own language only: a field in another language on an English
  * page keeps the English look. Chinese, Japanese and Korean use the device's own fonts, named so
- * that each language gets its own shapes of the shared characters. */
+ * that each language gets its own shapes of the shared characters; `system-ui` comes after them,
+ * because on a device set to another of these languages it would draw that language's shapes. */
 html[lang|='fa'] {
   --mp-font-family-sans: 'Vazirmatn', 'IBM Plex Sans', system-ui, sans-serif;
 }
@@ -251,18 +252,18 @@ html[lang|='el'] {
 
 html[lang|='zh'] {
   --mp-font-family-sans:
-    'IBM Plex Sans', system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
-    'Noto Sans SC', sans-serif;
+    'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
 }
 
 html[lang|='ja'] {
   --mp-font-family-sans:
-    'IBM Plex Sans', system-ui, 'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP',
-    'Noto Sans JP', sans-serif;
+    'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, 'Hiragino Sans', 'Yu Gothic', 'Meiryo',
+    'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
 }
 
 html[lang|='ko'] {
   --mp-font-family-sans:
-    'IBM Plex Sans', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR',
-    'Noto Sans KR', sans-serif;
+    'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, 'Apple SD Gothic Neo', 'Malgun Gothic',
+    'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif;
 }

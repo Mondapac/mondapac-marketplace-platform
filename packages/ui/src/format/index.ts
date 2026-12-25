@@ -15,4 +15,5 @@ export {
   type Instant,
   type MoneyValue,
   type PanelNumberFormat,
+  type PanelRelativeTimeFormat,
 } from './format.ts';

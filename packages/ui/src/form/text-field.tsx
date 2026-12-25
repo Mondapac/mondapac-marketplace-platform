@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { inputRowDirection } from './input-direction.ts';
 
 export interface TextFieldProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -33,9 +34,6 @@ export interface TextFieldProps extends Omit<
   /** Announces the error text as it appears (`role="alert"`): for a form that shows its errors after Apply. */
   readonly announceError?: boolean;
 }
-
-/** What these hold is Latin and reads left to right, also half typed ("+61"). */
-const LATIN_TYPES: ReadonlySet<string> = new Set(['email', 'tel', 'url']);
 
 /** A labelled input with help and error text wired through aria-describedby (WCAG 2.2 AA). */
 export function TextField({
@@ -93,8 +91,7 @@ export function TextField({
         </label>
       )}
       <div
-        // A currency or an address start reads before what is typed after it, in every language.
-        {...(prefix ? { dir: 'ltr' } : {})}
+        {...inputRowDirection(type, prefix)}
         className={
           prefix && framedPrefix
             ? [
@@ -117,7 +114,6 @@ export function TextField({
         <input
           id={id}
           type={isPassword && revealed ? 'text' : type}
-          {...(type !== undefined && LATIN_TYPES.has(type) ? { dir: 'ltr' } : {})}
           aria-invalid={bad ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[

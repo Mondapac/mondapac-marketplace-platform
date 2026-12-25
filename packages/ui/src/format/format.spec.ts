@@ -31,10 +31,17 @@ describe('numbers and money', () => {
     expect(bare(formatMoney({ amount: '-123456750', currency: 'AUD' }, locale))).toMatch(
       /^-A?\$1,234,567\.50$/,
     );
-    // The word of a unit is in the language, its number is not, also at four digits.
-    expect(numberFormat(locale, { style: 'unit', unit: 'hour' }).format(1234.5)).toContain(
-      '1,234.5',
-    );
+    // The words around it are in the language, the number is not: groups of three everywhere.
+    for (const value of [1234.5, 1234567.5]) {
+      const number = formatNumber(value, 'en');
+      for (const options of [
+        { style: 'unit', unit: 'hour' },
+        { style: 'currency', currency: 'AUD', currencyDisplay: 'name', minimumFractionDigits: 1 },
+      ] as const) {
+        expect(numberFormat(locale, options).format(value)).toContain(number);
+      }
+      expect(relativeTimeFormat(locale).format(-value, 'day')).toContain(number);
+    }
   });
 
   it("keeps the Market's own currency sign when the locale names its region", () => {
@@ -118,6 +125,8 @@ describe('direction', () => {
     expect(formatNumber(-5, 'fa')).toBe('\u2066-5\u2069');
     expect(formatPercent(0.5, 'ar')).toBe('\u206650%\u2069');
     expect(formatNumber(-5, 'de')).toBe('-5');
+    // A phrase of the language keeps the order of the page.
+    expect(numberFormat('fa', { style: 'unit', unit: 'day' }).format(3)).toBe('\u20673 روز\u2069');
     expect(ltr('ORD-12', 'ar')).toBe('\u2066ORD-12\u2069');
     expect(isolate('Ada', 'fa')).toBe('\u2068Ada\u2069');
     expect(ltr('', 'fa')).toBe('');

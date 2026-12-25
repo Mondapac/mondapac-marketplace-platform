@@ -207,11 +207,11 @@ export function LineAreaChart({
                   <th scope="col" className="px-3 py-2 font-medium">
                     {labels.dateColumn}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {seriesLabel}
                   </th>
                   {compare === undefined ? null : (
-                    <th scope="col" className="px-3 py-2 text-end font-medium">
+                    <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                       {compareLabel ?? ''}
                     </th>
                   )}
@@ -233,10 +233,12 @@ export function LineAreaChart({
                         </a>
                       )}
                     </th>
-                    <td className="px-3 py-2 text-end text-fg">{formatValue(p.value)}</td>
+                    <td className="px-3 py-2 text-end rtl:text-start text-fg">
+                      <bdi>{formatValue(p.value)}</bdi>
+                    </td>
                     {compare === undefined ? null : (
-                      <td className="px-3 py-2 text-end text-fg-secondary">
-                        {cmp?.[i] === undefined ? '' : formatValue(cmp[i].value)}
+                      <td className="px-3 py-2 text-end rtl:text-start text-fg-secondary">
+                        {cmp?.[i] === undefined ? '' : <bdi>{formatValue(cmp[i].value)}</bdi>}
                       </td>
                     )}
                   </tr>
@@ -416,11 +418,11 @@ export function LineAreaChart({
                 <div className="text-chart-tooltip-muted">{shown.label}</div>
                 <div className={measure ? 'whitespace-nowrap' : 'font-semibold'}>
                   {measure ? `${seriesLabel}: ` : ''}
-                  {formatValue(shown.value)}
+                  <bdi>{formatValue(shown.value)}</bdi>
                 </div>
                 {shownCompare === undefined || compareLabel === undefined ? null : (
                   <div className={measure ? 'whitespace-nowrap' : 'text-chart-tooltip-muted'}>
-                    {compareLabel}: {formatValue(shownCompare.value)}
+                    {compareLabel}: <bdi>{formatValue(shownCompare.value)}</bdi>
                   </div>
                 )}
                 {shownLink === null || labels.openPointLink === undefined ? null : (

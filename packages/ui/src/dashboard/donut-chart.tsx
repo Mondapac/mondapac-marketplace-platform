@@ -183,10 +183,10 @@ export function DonutChart({
                     <th scope="col" className="px-3 py-2 text-start font-medium">
                       {labels.categoryColumn}
                     </th>
-                    <th scope="col" className="px-3 py-2 text-end font-medium">
+                    <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                       {labels.valueColumn}
                     </th>
-                    <th scope="col" className="px-3 py-2 text-end font-medium">
+                    <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                       {labels.shareColumn}
                     </th>
                   </tr>
@@ -209,10 +209,10 @@ export function DonutChart({
                           </span>
                         </span>
                       </th>
-                      <td className="px-3 py-2 text-end text-fg tabular-nums">
+                      <td className="px-3 py-2 text-end rtl:text-start text-fg tabular-nums">
                         <bdi>{formatValue(s.value)}</bdi>
                       </td>
-                      <td className="px-3 py-2 text-end text-fg-secondary tabular-nums">
+                      <td className="px-3 py-2 text-end rtl:text-start text-fg-secondary tabular-nums">
                         <bdi>{formatShare(s.share)}</bdi>
                       </td>
                     </tr>
@@ -342,10 +342,10 @@ export function DonutChart({
                       <span className="min-w-0 break-words text-fg-secondary" title={s.label}>
                         {s.label}
                       </span>
-                      <span className="min-w-20 text-end font-medium text-fg tabular-nums">
+                      <span className="min-w-20 text-end rtl:text-start font-medium text-fg tabular-nums">
                         <bdi>{formatValue(s.value)}</bdi>
                       </span>
-                      <span className="w-14 text-end text-fg-muted tabular-nums">
+                      <span className="w-14 text-end rtl:text-start text-fg-muted tabular-nums">
                         <bdi>{formatShare(s.share)}</bdi>
                       </span>
                     </li>

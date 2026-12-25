@@ -28,6 +28,7 @@ export function directionOf(locale: string): TextDirection {
 }
 
 const LRI = '\u2066';
+const RLI = '\u2067';
 const FSI = '\u2068';
 const PDI = '\u2069';
 
@@ -38,6 +39,11 @@ const PDI = '\u2069';
  */
 export function ltr(text: string, locale: string): string {
   return text === '' || directionOf(locale) === 'ltr' ? text : `${LRI}${text}${PDI}`;
+}
+
+/** Words of the page's own language with a number in them ("3 hours"), as one island. */
+export function phrase(text: string, locale: string): string {
+  return text === '' || directionOf(locale) === 'ltr' ? text : `${RLI}${text}${PDI}`;
 }
 
 /**

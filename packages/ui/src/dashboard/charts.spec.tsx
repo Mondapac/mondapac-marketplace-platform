@@ -171,7 +171,7 @@ describe('LineAreaChart', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View as table' }));
     expect(screen.getByRole('table', { name: 'GMV' })).toBeTruthy();
     expect(screen.getByText('A$40')).toBeTruthy();
-    expect(screen.getByText('A$20', { selector: 'td.text-fg-secondary' })).toBeTruthy();
+    expect(screen.getByText('A$20', { selector: 'td.text-fg-secondary bdi' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View as chart' }));
     expect(screen.queryByRole('table')).toBeNull();
   });

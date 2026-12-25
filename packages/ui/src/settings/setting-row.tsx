@@ -20,6 +20,7 @@ import {
   SwitchStateText,
   type SwitchStateTextProps,
 } from '../form/switch-row.tsx';
+import { inputRowDirection } from '../form/input-direction.ts';
 
 interface SettingField {
   readonly id: string;
@@ -205,7 +206,7 @@ export interface SettingInputProps extends Omit<
 export function SettingInput({ prefix, className, ...rest }: SettingInputProps) {
   const field = useSettingField();
   return (
-    <div {...(prefix ? { dir: 'ltr' } : {})} className="flex items-center">
+    <div {...inputRowDirection(rest.type, prefix)} className="flex items-center">
       {prefix ? (
         <span className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted">
           {prefix}

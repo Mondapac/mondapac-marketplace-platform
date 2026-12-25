@@ -4,7 +4,7 @@ declare module 'use-intl-format-message' {
     getNumberFormat(
       locale?: Intl.LocalesArgument,
       options?: Intl.NumberFormatOptions,
-    ): Pick<Intl.NumberFormat, 'format' | 'formatToParts' | 'resolvedOptions'>;
+    ): { format(value: number): string };
     getDateTimeFormat(
       locale?: Intl.LocalesArgument,
       options?: Intl.DateTimeFormatOptions,

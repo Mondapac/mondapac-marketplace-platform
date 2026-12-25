@@ -63,7 +63,7 @@ export function ActivityTable<Row>({
             <th
               key={column.id}
               scope="col"
-              className={`px-4 py-3 font-medium ${column.align === 'end' ? 'text-end' : ''}`}
+              className={`px-4 py-3 font-medium ${column.align === 'end' ? 'text-end rtl:text-start' : ''}`}
             >
               {column.header}
             </th>
@@ -78,7 +78,7 @@ export function ActivityTable<Row>({
                 key={column.id}
                 data-label={column.kind === 'labelled' ? column.header : undefined}
                 className={`${CARD_TABLE[column.kind === 'title' ? 'cell' : column.kind]} ${
-                  column.align === 'end' ? 'lg:text-end' : ''
+                  column.align === 'end' ? 'lg:text-end lg:rtl:text-start' : ''
                 } break-words`}
               >
                 {column.cell(row)}

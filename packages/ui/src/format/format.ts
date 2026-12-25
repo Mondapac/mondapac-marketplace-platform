@@ -1,4 +1,4 @@
-import { isolate, ltr } from './direction.ts';
+import { ltr, phrase } from './direction.ts';
 
 // The one way the panels write numbers, money, dates and times (docs/design/panel-languages.md).
 // Every function takes the panel's locale: the language, with the Market's region when it is known
@@ -53,42 +53,74 @@ export function wordLocaleOf(locale: string): string {
   return new Intl.Locale(locale, { calendar: 'gregory', numberingSystem: 'latn' }).toString();
 }
 
-export type PanelNumberFormat = Pick<
-  Intl.NumberFormat,
-  'format' | 'formatToParts' | 'resolvedOptions'
->;
+export interface PanelNumberFormat {
+  format(value: number | bigint | Intl.StringNumericLiteral): string;
+  formatToParts(value?: number): Intl.NumberFormatPart[];
+  resolvedOptions(): Intl.ResolvedNumberFormatOptions;
+}
+
+export type PanelRelativeTimeFormat = Pick<Intl.RelativeTimeFormat, 'format'>;
 
 /** Only digits, grouping and point: such a number needs no isolate. */
 const PLAIN = /^[\d.,]*$/;
 
+const NUMBER_PARTS: ReadonlySet<string> = new Set(['integer', 'group', 'decimal', 'fraction']);
+
+/**
+ * The parts of a worded value ("3 hours", "vor 3 Stunden") with its number written the panels' way:
+ * languages differ in the marks and in the size of the groups (Hindi writes 1,23,456).
+ */
+const withPanelNumber = <T extends { readonly type: string; readonly value: string }>(
+  parts: readonly T[],
+  number: string,
+): T[] => {
+  const first = parts.findIndex((part) => NUMBER_PARTS.has(part.type));
+  return parts.flatMap((part, index) =>
+    index === first ? [{ ...part, value: number }] : NUMBER_PARTS.has(part.type) ? [] : [part],
+  );
+};
+
+const textOf = (parts: readonly { readonly value: string }[]) =>
+  parts.map((part) => part.value).join('');
+
 const makeNumberFormat = (locale: string, options: Intl.NumberFormatOptions): PanelNumberFormat => {
+  const own = new Intl.NumberFormat(numberLocaleOf(locale), options);
+  if (isEnglish(locale)) return own;
   // A unit or a currency's name is a word: it stays in the language, its number does not.
-  const worded = options.style === 'unit' || options.currencyDisplay === 'name';
-  if (isEnglish(locale)) return new Intl.NumberFormat(numberLocaleOf(locale), options);
-  // Some languages group four digits only when asked ("1234 h"); the panels always do.
-  const format = worded
-    ? new Intl.NumberFormat(wordLocaleOf(locale), { useGrouping: 'always', ...options })
-    : new Intl.NumberFormat(numberLocaleOf(locale), options);
-  const parts: Intl.NumberFormat['formatToParts'] = (value) =>
-    format
-      .formatToParts(value as number)
-      .map((part) =>
-        part.type === 'group'
-          ? { ...part, value: ',' }
-          : part.type === 'decimal'
-            ? { ...part, value: '.' }
-            : part,
-      );
+  if (options.style !== 'unit' && options.currencyDisplay !== 'name') {
+    return {
+      format: (value: Parameters<PanelNumberFormat['format']>[0]) => {
+        const text = own.format(value);
+        return PLAIN.test(text) ? text : ltr(text, locale);
+      },
+      formatToParts: (value?: number) => own.formatToParts(value),
+      resolvedOptions: () => own.resolvedOptions(),
+    };
+  }
+  const worded = new Intl.NumberFormat(wordLocaleOf(locale), options);
+  const parts = (value: Parameters<PanelNumberFormat['format']>[0]) => {
+    const number = textOf(own.formatToParts(value).filter((part) => NUMBER_PARTS.has(part.type)));
+    return withPanelNumber(worded.formatToParts(value), number);
+  };
   return {
-    format: (value: Parameters<Intl.NumberFormat['format']>[0]) => {
-      const text = parts(value)
-        .map((part) => part.value)
-        .join('');
-      if (PLAIN.test(text)) return text;
-      return worded ? isolate(text, locale) : ltr(text, locale);
-    },
-    formatToParts: parts,
-    resolvedOptions: () => format.resolvedOptions(),
+    format: (value: Parameters<PanelNumberFormat['format']>[0]) =>
+      phrase(textOf(parts(value)), locale),
+    formatToParts: (value?: number) => parts(value ?? Number.NaN),
+    resolvedOptions: () => worded.resolvedOptions(),
+  };
+};
+
+const makeRelativeTimeFormat = (
+  locale: string,
+  options: Intl.RelativeTimeFormatOptions,
+): PanelRelativeTimeFormat => {
+  const own = new Intl.RelativeTimeFormat(wordLocaleOf(locale), options);
+  if (isEnglish(locale)) return own;
+  return {
+    format: (value, unit) =>
+      textOf(
+        withPanelNumber(own.formatToParts(value, unit), formatNumber(Math.abs(value), locale)),
+      ),
   };
 };
 
@@ -97,10 +129,7 @@ const dates = cached(
   (locale, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(wordLocaleOf(locale), options),
 );
-const relatives = cached(
-  (locale, options: Intl.RelativeTimeFormatOptions) =>
-    new Intl.RelativeTimeFormat(wordLocaleOf(locale), options),
-);
+const relatives = cached(makeRelativeTimeFormat);
 const lists = cached(
   (locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options),
 );
@@ -121,7 +150,7 @@ export const dateFormat = (
 export const relativeTimeFormat = (
   locale: string,
   options: Intl.RelativeTimeFormatOptions = {},
-): Intl.RelativeTimeFormat => relatives(locale, options);
+): PanelRelativeTimeFormat => relatives(locale, options);
 
 /** `Intl.ListFormat`, built once: "a, b and c" in the language. */
 export const listFormat = (locale: string, options: Intl.ListFormatOptions = {}): Intl.ListFormat =>

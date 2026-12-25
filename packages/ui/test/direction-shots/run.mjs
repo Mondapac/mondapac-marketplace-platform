@@ -1,3 +1,4 @@
+/* global document -- used inside page.evaluate, which runs in the browser */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';

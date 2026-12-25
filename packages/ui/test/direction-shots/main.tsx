@@ -258,7 +258,11 @@ function Board() {
         <RevisionCard
           title={say('Revision 2', 'نسخهٔ 2')}
           summary={say('3 values added', '3 مقدار اضافه شد')}
-          meta={say('Sara K. · 18 Dec 2026', 'Sara K. · 18 دسامبر 2026')}
+          meta={
+            <>
+              <bdi>Sara K.</bdi> · <bdi>{say('18 Dec 2026', '18 دسامبر 2026')}</bdi>
+            </>
+          }
           open={open}
           onToggle={() => setOpen(!open)}
         />
@@ -281,7 +285,7 @@ function Board() {
           },
         ]}
         label={(key) => key}
-        labels={{ viewOnly: say('View only', 'فقط دیدن') } as never}
+        labels={{ viewOnly: say('View only', 'فقط دیدن') }}
       />
     </div>
   );
@@ -357,7 +361,14 @@ createRoot(document.getElementById('root')!).render(
       showcaseTitle={say('One panel for the whole market.', 'یک پنل برای همهٔ بازار.')}
       showcaseCards={[]}
     >
-      <TextField label={say('Email', 'ایمیل')} defaultValue="ada@example.com" />
+      <TextField label={say('Email', 'ایمیل')} type="email" defaultValue="ada@example.com" />
+      <TextField
+        label={say('Password', 'گذرواژه')}
+        type="password"
+        defaultValue="Pass123!"
+        showLabel={say('Show', 'نمایش')}
+        hideLabel={say('Hide', 'پنهان')}
+      />
     </AuthLayout>
   ) : (
     <Shell />

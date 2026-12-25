@@ -192,7 +192,11 @@ export function StackedBarChart({
                     {labels.dateColumn}
                   </th>
                   {cols.map((c) => (
-                    <th key={c.id} scope="col" className="px-3 py-2 text-end font-medium">
+                    <th
+                      key={c.id}
+                      scope="col"
+                      className="px-3 py-2 text-end rtl:text-start font-medium"
+                    >
                       <span className="inline-flex max-w-40 items-center gap-2">
                         <span
                           aria-hidden="true"
@@ -205,7 +209,7 @@ export function StackedBarChart({
                       </span>
                     </th>
                   ))}
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {totalLabel}
                   </th>
                 </tr>
@@ -217,12 +221,15 @@ export function StackedBarChart({
                       {p.label}
                     </th>
                     {cols.map((c) => (
-                      <td key={c.id} className="px-3 py-2 text-end text-fg-secondary tabular-nums">
-                        {formatValue(c.values[j]!)}
+                      <td
+                        key={c.id}
+                        className="px-3 py-2 text-end rtl:text-start text-fg-secondary tabular-nums"
+                      >
+                        <bdi>{formatValue(c.values[j]!)}</bdi>
                       </td>
                     ))}
-                    <td className="px-3 py-2 text-end font-medium text-fg tabular-nums">
-                      {formatValue(totals[j]!)}
+                    <td className="px-3 py-2 text-end rtl:text-start font-medium text-fg tabular-nums">
+                      <bdi>{formatValue(totals[j]!)}</bdi>
                     </td>
                   </tr>
                 ))}
@@ -252,12 +259,12 @@ export function StackedBarChart({
                         {c.label}
                       </span>
                       <span className="font-semibold text-fg tabular-nums">
-                        {formatValue(c.values[active]!)}
+                        <bdi>{formatValue(c.values[active]!)}</bdi>
                       </span>
                     </span>
                   ))}
                   <span className="ms-auto font-semibold text-fg tabular-nums">
-                    {totalLabel} {formatValue(totals[active]!)}
+                    {totalLabel} <bdi>{formatValue(totals[active]!)}</bdi>
                   </span>
                 </>
               )}

@@ -158,7 +158,7 @@ function Row({
   return (
     <li className="col-span-full grid min-h-12 grid-cols-subgrid items-center py-2">
       {name}
-      <span className="text-end font-semibold tabular-nums">
+      <span className="text-end rtl:text-start font-semibold tabular-nums">
         {row.state.kind === 'ok' ? formatNumber(row.state.count, locale) : ''}
       </span>
       <span className="min-w-24">{text === '' ? null : <Badge tone={tone}>{text}</Badge>}</span>

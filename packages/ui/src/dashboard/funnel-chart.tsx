@@ -129,10 +129,10 @@ export function FunnelChart({ title, steps, labels, view, panelId }: FunnelChart
                   <th scope="col" className="px-3 py-2 text-start font-medium">
                     {labels.stepColumn}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {labels.valueColumn}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-end font-medium">
+                  <th scope="col" className="px-3 py-2 text-end rtl:text-start font-medium">
                     {labels.conversionColumn}
                   </th>
                 </tr>
@@ -143,10 +143,10 @@ export function FunnelChart({ title, steps, labels, view, panelId }: FunnelChart
                     <th scope="row" className="px-3 py-2 text-start font-normal text-fg-secondary">
                       {step.label}
                     </th>
-                    <td className="px-3 py-2 text-end text-fg">
+                    <td className="px-3 py-2 text-end rtl:text-start text-fg">
                       <bdi>{step.display}</bdi>
                     </td>
-                    <td className="px-3 py-2 text-end text-fg-secondary">
+                    <td className="px-3 py-2 text-end rtl:text-start text-fg-secondary">
                       <bdi>{conv}</bdi>
                     </td>
                   </tr>
