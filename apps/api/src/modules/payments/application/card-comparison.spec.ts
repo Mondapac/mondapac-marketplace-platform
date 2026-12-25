@@ -67,12 +67,12 @@ describe.each(['AU', 'ZZ'])('compareOrderCard in market %s', (code) => {
   it('knows nothing without a payment, an answer of Stripe, or this Market and order', async () => {
     cards.set('pi_1', { cardFingerprint: 'fp_a' });
     expect(await compare(null, 'pi_1')).toEqual(ok('unknown'));
-    expect(await compare('pi_order', 'pi_1')).toEqual(ok('unknown'));
+    expect(await compare('pi_order', 'pi_1')).toEqual(ok('unread'));
     cards.set('pi_order', { cardFingerprint: 'fp_a', metadataOrderId: REFERRER });
     expect(await compare('pi_order', 'pi_1')).toEqual(ok('unknown'));
     cards.set('pi_order', { cardFingerprint: 'fp_a' });
     expect(await compare('pi_order')).toEqual(ok('unknown'));
-    expect(await compare('pi_order', 'pi_gone')).toEqual(ok('unknown'));
+    expect(await compare('pi_order', 'pi_gone')).toEqual(ok('unread'));
     cards.set('pi_1', {
       cardFingerprint: 'fp_a',
       metadataMarketId: 'QQ',
@@ -86,7 +86,7 @@ describe.each(['AU', 'ZZ'])('compareOrderCard in market %s', (code) => {
       jest.spyOn(reader, 'readPaymentIntent').mockReturnValue(new Promise(() => undefined));
       const answer = compare('pi_order', 'pi_1');
       await jest.advanceTimersByTimeAsync(COMPARISON_DEADLINE_MS);
-      expect(await answer).toEqual(ok('unknown'));
+      expect(await answer).toEqual(ok('unread'));
     } finally {
       jest.useRealTimers();
     }
@@ -111,7 +111,7 @@ describe.each(['AU', 'ZZ'])('compareOrderCard in market %s', (code) => {
       );
       const answer = compare('pi_order', 'pi_1');
       await jest.advanceTimersByTimeAsync(COMPARISON_DEADLINE_MS);
-      expect(await answer).toEqual(ok('unknown'));
+      expect(await answer).toEqual(ok('unread'));
       answerFirst();
       await jest.advanceTimersByTimeAsync(0);
       expect(read).toHaveBeenCalledTimes(1);

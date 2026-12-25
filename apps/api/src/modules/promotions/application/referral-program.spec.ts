@@ -37,6 +37,7 @@ import { parseDraft, type PromotionRecord } from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { grantDueCredits, qualifyReferralOnDelivery } from './credit-flow';
 import type { ReferralListDependencies } from './promotions-dependencies';
+import { COMPARED_FRIENDS } from './referral-comparison';
 import {
   checkHeldReferral,
   compareReferralAgain,
@@ -707,6 +708,39 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         p3.referralSignals.friends.set(FRIEND_2, { phone: 'same' });
         expect(await deliver(FRIEND_3)).toBe('held');
         expect(referralOf(FRIEND_3).holdReasons).toEqual(['FRIENDS_SAME_PHONE']);
+      });
+
+      it('holds a friend when a comparison with another one did not happen', async () => {
+        await deliver(FRIEND);
+        p3.referralSignals.friends.set(FRIEND, { card: 'unread' });
+        expect(await deliver(FRIEND_2)).toBe('held');
+        expect(referralOf(FRIEND_2).holdReasons).toEqual(['FRIENDS_NOT_COMPARED']);
+      });
+
+      it('compares ten friends, the paid ones first, and says when there are more', async () => {
+        await deliver(FRIEND);
+        const paid = referralOf(FRIEND);
+        p3.referralSignals.friends.set(FRIEND, { card: 'same' });
+        p3.referralSignals.isFriend = (account) => account !== REFERRER;
+        for (let i = 0; i < COMPARED_FRIENDS; i += 1) {
+          const id = `refused-${i}` as Id<'Referral'>;
+          const refereeAccountId = `refused-friend-${i}` as Id<'Account'>;
+          const createdAt = paid.createdAt.add({ minutes: i + 1 });
+          p3.referrals.rows.set(id, {
+            ...paid,
+            id,
+            refereeAccountId,
+            createdAt,
+            status: 'REJECTED',
+          });
+        }
+        p3.referralSignals.calls = 0;
+        expect(await deliver(FRIEND_2)).toBe('held');
+        expect(p3.referralSignals.calls).toBe(1 + COMPARED_FRIENDS);
+        expect(referralOf(FRIEND_2).holdReasons).toEqual([
+          'FRIENDS_SAME_CARD',
+          'FRIENDS_NOT_COMPARED',
+        ]);
       });
 
       it('compares with nobody who has no order yet, and pays when nothing is shared', async () => {

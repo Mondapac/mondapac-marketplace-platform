@@ -261,11 +261,15 @@ handled without reading anything.
   identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
   no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
 - **The friends of one referrer** are compared with each other too, because one person with several new accounts
-  shares nothing with the referrer: the order against the paid orders of the referrer's newest 10 other friends who
-  came to an order, by the same two facade calls (3 at a time, no more after 8 s; `referral-comparison.ts`). Something
-  shared holds the referral (`FRIENDS_SAME_ADDRESS`, `FRIENDS_SAME_PHONE`, `FRIENDS_SAME_CARD`), a doubt a person may
-  overrule: it can be a family. Unknown between friends is no doubt. A friend paid earlier stays paid. Migration
-  `20261225178070_promotions_referral_friends_compared`.
+  shares nothing with the referrer: the order against the paid orders of 10 of the referrer's other friends who came to
+  an order, the paid ones first and then the newest, by the same two facade calls (3 at a time, no more after 8 s;
+  `referral-comparison.ts`). Something shared holds the referral (`FRIENDS_SAME_ADDRESS`, `FRIENDS_SAME_PHONE`,
+  `FRIENDS_SAME_CARD`), and so does a friend who was left out or a comparison that did not happen
+  (`FRIENDS_NOT_COMPARED`): doubts a person may overrule, because it can be a family. Too little to tell between
+  friends is no doubt. A friend paid earlier stays paid. Migration
+  `20261225178070_promotions_referral_friends_compared`. Not noticed: a chain, where each friend invites the next, and a
+  friend refused before an order was kept (FE-20261225-referral-chains-of-accounts); and two friends of a replayed
+  delivery, more than a return period late, that are decided at the same moment.
 - How a held referral is decided: "The buyer referral reward and its review" below.
 - Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 

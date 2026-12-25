@@ -115,6 +115,7 @@ export const HOLD_REASONS = [
   'FRIENDS_SAME_ADDRESS',
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
+  'FRIENDS_NOT_COMPARED',
 ] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 export type Finding =
@@ -136,6 +137,7 @@ const DOUBTS: readonly Finding[] = [
   'FRIENDS_SAME_ADDRESS',
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
+  'FRIENDS_NOT_COMPARED',
 ];
 export const isBlock = (finding: Finding): boolean => !DOUBTS.includes(finding);
 /** Blocks that somebody can take away: more budget, another promotion, a released payout. */

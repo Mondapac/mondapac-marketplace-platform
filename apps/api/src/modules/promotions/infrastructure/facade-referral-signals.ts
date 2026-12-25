@@ -20,9 +20,9 @@ export class FacadeReferralSignals implements ReferralSignals {
       answered('payments', context, this.payments.compareOrderCard(context, request)),
     ]);
     return {
-      address: contact?.address ?? 'unknown',
-      phone: contact?.phone ?? 'unknown',
-      card: card ?? 'unknown',
+      address: contact?.address ?? 'unread',
+      phone: contact?.phone ?? 'unread',
+      card: card ?? 'unread',
     };
   }
 }

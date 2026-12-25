@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
 import { pictureUrlOf } from '../content/sliders/slider-tools.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
+import { HOLD_REASONS } from '../referrals/types.ts';
 import { relay, upstreamHeaders } from './bff.ts';
 import type { PanelConfig } from './config.ts';
 
@@ -8002,6 +8003,8 @@ describe('relay of the buyer referral reward and its referrals (marketing plan P
       'GET',
       `${list}?view=review&q=${id}&reason=SAME_ADDRESS%2CSAME_PHONE&refusal=NOT_GENUINE&customer=${id}&sort=held&direction=asc&page=2&pageSize=25&paging=pages`,
     ],
+    ['GET', `${list}?view=return-period`],
+    ['GET', `${list}?reason=${HOLD_REASONS.join('%2C')}`],
     ['GET', `${list}/counts?reason=BUDGET_USED&customer=${id}`],
     ['GET', `${list}/export?format=xlsx&columns=people%2Ccost&ids=${id}%2C${id}`],
     ['POST', `${list}/${id}/check`],

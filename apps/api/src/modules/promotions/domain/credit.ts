@@ -70,6 +70,7 @@ export const REFERRAL_HOLD_REASONS = [
   'FRIENDS_SAME_ADDRESS',
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
+  'FRIENDS_NOT_COMPARED',
 ] as const;
 export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
 
@@ -98,6 +99,7 @@ const DOUBTS: readonly ReferralFinding[] = [
   'FRIENDS_SAME_ADDRESS',
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
+  'FRIENDS_NOT_COMPARED',
 ];
 export const isReferralBlock = (finding: ReferralFinding): boolean => !DOUBTS.includes(finding);
 
@@ -255,8 +257,11 @@ export function wholeDaysBetween(earlier: Temporal.Instant, later: Temporal.Inst
 export const creditKey = (kind: CreditKind, sourceId: string): string =>
   `promotions:${kind.toLowerCase().replaceAll('_', '-')}:${sourceId}`;
 
-/** What a comparison of two accounts may say; nothing else leaves the module that owns the data. */
-export type Match = 'same' | 'different' | 'unknown';
+/**
+ * What a comparison of two accounts may say; nothing else leaves the module that owns the data.
+ * `unknown`: too little to tell. `unread`: the comparison did not happen (an outage, no time).
+ */
+export type Match = 'same' | 'different' | 'unknown' | 'unread';
 
 /** The new customer's qualifying order against the referrer's own paid orders. */
 export interface ReferralMatches {
@@ -273,27 +278,31 @@ export function checkReferral(
   matches: ReferralMatches,
 ): 'same-card' | readonly ReferralHoldReason[] {
   if (matches.card === 'same') return 'same-card';
+  const isOpen = (match: Match) => match === 'unknown' || match === 'unread';
   const reasons: ReferralHoldReason[] = [];
   if (matches.address === 'same') reasons.push('SAME_ADDRESS');
   if (matches.phone === 'same') reasons.push('SAME_PHONE');
-  if (matches.address === 'unknown') reasons.push('ADDRESS_UNKNOWN');
-  if (matches.phone === 'unknown') reasons.push('PHONE_UNKNOWN');
-  if (matches.card === 'unknown') reasons.push('CARD_UNKNOWN');
+  if (isOpen(matches.address)) reasons.push('ADDRESS_UNKNOWN');
+  if (isOpen(matches.phone)) reasons.push('PHONE_UNKNOWN');
+  if (isOpen(matches.card)) reasons.push('CARD_UNKNOWN');
   return reasons;
 }
 
 /**
  * What a new customer shares with the referrer's other friends: one person with several accounts, or
- * a family, so a person looks. What could not be compared says nothing: most friends have too few
- * orders to tell, and an outage already shows in the comparison with the referrer.
+ * a family, so a person looks. Too little to tell is no doubt, because most friends have few orders;
+ * a comparison that did not happen, or friends left out of it, is one.
  */
 export const sharedWithFriends = (
   matches: readonly ReferralMatches[],
+  areAllCompared: boolean,
 ): readonly ReferralHoldReason[] => {
   const isShared = (field: keyof ReferralMatches) => matches.some((one) => one[field] === 'same');
+  const isUnread = matches.some((one) => Object.values(one).includes('unread'));
   return [
     ...(isShared('address') ? (['FRIENDS_SAME_ADDRESS'] as const) : []),
     ...(isShared('phone') ? (['FRIENDS_SAME_PHONE'] as const) : []),
     ...(isShared('card') ? (['FRIENDS_SAME_CARD'] as const) : []),
+    ...(isUnread || !areAllCompared ? (['FRIENDS_NOT_COMPARED'] as const) : []),
   ];
 };

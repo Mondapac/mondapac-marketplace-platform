@@ -852,7 +852,7 @@ export async function qualifyReferralOnDelivery(
     }
   }
 
-  // The abuse check (R16): one card with the referrer is refused; a shared address or phone may be a family,
+  // The abuse check (R16): one card with the referrer is refused; a shared address may be a family,
   // and what could not be compared is not a guess, so both wait for a person.
   const check = await compareAccounts(deps, context, referral, order.orderId);
 

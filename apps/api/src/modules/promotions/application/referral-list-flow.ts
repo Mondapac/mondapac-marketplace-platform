@@ -359,6 +359,7 @@ const REASON_LABELS: Readonly<Record<ReferralFinding | ReferralRejectReason, str
   FRIENDS_SAME_ADDRESS: 'Same address as another friend',
   FRIENDS_SAME_PHONE: 'Same phone number as another friend',
   FRIENDS_SAME_CARD: 'Same card as another friend',
+  FRIENDS_NOT_COMPARED: 'Not compared with every friend',
   SAME_CARD: 'Same card',
   OTHER_SOURCE: 'Someone else brought the buyer',
   ORDER_RETURNED: 'Order returned',

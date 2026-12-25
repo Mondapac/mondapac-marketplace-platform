@@ -1,16 +1,16 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { ReferralMatches } from '../../domain/credit';
 
-export const NOTHING_KNOWN: ReferralMatches = Object.freeze({
-  address: 'unknown',
-  phone: 'unknown',
-  card: 'unknown',
+export const NOTHING_READ: ReferralMatches = Object.freeze({
+  address: 'unread',
+  phone: 'unread',
+  card: 'unread',
 });
 
 /**
  * The abuse check of a referral (R16): whether the new customer shares a delivery address, a phone
  * or a card with another account. `ordering` compares the first two and `payments` the card. Never
- * throws: what could not be compared is `unknown`.
+ * throws: what could not be compared is `unread`.
  */
 export interface ReferralSignals {
   compare(
