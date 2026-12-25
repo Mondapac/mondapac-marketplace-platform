@@ -28,6 +28,11 @@ vi.mock('../../../../src/sellers/review-view.tsx', () => ({
   ReviewView: ({ header }: { header?: ReactNode }) => <div>{header}</div>,
   BackToSellers: ({ label }: { label: string }) => <a href="/sellers">{label}</a>,
 }));
+vi.mock('../../../../src/sellers/register-now-card.tsx', () => ({
+  RegisterNowCard: ({ check }: { check: { state: string } }) => (
+    <section data-state={check.state}>register now card</section>
+  ),
+}));
 vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
   ProgressView: ({ progress }: { progress: { status: string } }) => (
     <section data-status={progress.status}>progress view</section>
@@ -573,6 +578,44 @@ describe('admin seller page: a seller that has submitted nothing', () => {
     expect(screen.getByText('progress view').getAttribute('data-status')).toBe('ready-to-submit');
     expect(mocks.get).toHaveBeenCalledWith(`sellers/admin/${SELLER}/progress`);
     expect(screen.queryByText('Nothing submitted yet')).toBeNull();
+  });
+
+  const CHECK = 'sellers.seller-file.review';
+  const withRegister = (over: object) =>
+    mocks.get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/review')
+          ? { kind: 'conflict', code: 'review.no-revision' }
+          : path.endsWith('/register-check')
+            ? {
+                kind: 'ok',
+                body: { lookup: 'configured', identifierSaved: true, state: 'negative', ...over },
+              }
+            : { kind: 'ok', body: { status: 'ready-to-submit' } },
+      ),
+    );
+
+  it('shows the register card, so a wrong "not found" can be asked again before a submission', async () => {
+    withRegister({});
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW, LIST, CHECK]) });
+    await show();
+    expect(screen.getByText('register now card').getAttribute('data-state')).toBe('negative');
+  });
+
+  it('shows no register card without a lookup, without a saved number or without the key', async () => {
+    for (const over of [{ lookup: 'none' }, { identifierSaved: false }]) {
+      withRegister(over);
+      mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW, LIST, CHECK]) });
+      await show();
+      expect(screen.queryByText('register now card')).toBeNull();
+      cleanup();
+    }
+    withRegister({});
+    mocks.get.mockClear();
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([REVIEW, LIST]) });
+    await show();
+    expect(screen.queryByText('register now card')).toBeNull();
+    expect(mocks.get).not.toHaveBeenCalledWith(`sellers/admin/${SELLER}/register-check`);
   });
 
   it('keeps the empty state without the list key, and reads nothing more', async () => {

@@ -325,3 +325,22 @@ describe('decisionProblemOf', () => {
     ).toBe(true);
   });
 });
+
+describe('why Approve is blocked', () => {
+  afterEach(cleanup);
+  it('names the way out: a manual check, the register, or neither for a negative', () => {
+    const blocked = { blocksApproval: true } as const;
+    mount({}, register(blocked));
+    expect(screen.getByText(/until a manual register check is recorded/)).toBeTruthy();
+    cleanup();
+    mount({}, register({ ...blocked, lookup: 'configured', state: 'unavailable' }));
+    expect(screen.getByText(/Ask the register again, or record a manual check/)).toBeTruthy();
+    cleanup();
+    mount({}, register({ ...blocked, lookup: 'configured', state: 'negative' }));
+    expect(screen.getByText(/A manual check can't change that/)).toBeTruthy();
+    cleanup();
+    const manualCheck = { observedOutcome: 'not-found', recordedAt: '2026-10-08T01:00:00.000Z' };
+    mount({}, register({ ...blocked, lookup: 'configured', state: 'active', manualCheck }));
+    expect(screen.getByText(/record a new manual check/)).toBeTruthy();
+  });
+});
