@@ -1149,6 +1149,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/sellers/:id/reinstate',
     // Queue a recount of one seller's health (sellers, seller health package 5).
     'sellers/admin/:id/health/recalculate',
+    // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
+    'sellers/admin/:id/register-check',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).

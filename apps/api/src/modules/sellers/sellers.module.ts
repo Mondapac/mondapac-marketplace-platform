@@ -138,6 +138,7 @@ import { ReviewerBusinessDetailsRead } from './application/use-cases/reviewer-bu
 import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
+import { ReviewRegisterRelookup } from './application/use-cases/review-register-relookup.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
 import { SellerList } from './application/use-cases/list.use-case';
@@ -1131,6 +1132,22 @@ const REVIEW_DECISION_PORTS = {
       files: true,
       registerChecks: true,
       registerPolicy: true,
+      clock: true,
+    }),
+    // Seller sign-up PR 2.1b: a reviewer asks the register again (design 6.5, 7.7).
+    useCaseProvider(ReviewRegisterRelookup, {
+      unitOfWork: true,
+      files: true,
+      registerChecks: true,
+      registerLookups: true,
+      registerPolicy: true,
+      counters: true,
+      counterKeys: true,
+      taxProfiles: true,
+      addressFormats: true,
+      identifierSchemes: true,
+      cipher: true,
+      audit: true,
       clock: true,
     }),
     // Slice 7a-decide, the reviewer's decision (design 3.1, 7.3): approve and reject under

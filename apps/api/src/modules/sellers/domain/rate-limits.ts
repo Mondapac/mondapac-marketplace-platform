@@ -95,6 +95,9 @@ export const lookupOriginLimits = (perOrigin: number): readonly RateLimit[] =>
 export const lookupMarketLimits = (dailyBudget: number): readonly RateLimit[] =>
   dailyLimit('lookup.market', dailyBudget);
 
+/** A reviewer's re-lookups (design 6.5, Hassan): 30 per admin account per 24 h, in every Market. */
+export const LOOKUP_ADMIN_LIMITS: readonly RateLimit[] = dailyLimit('lookup.admin', 30);
+
 /** The share of the Market budget at which an alert is logged (design 6.5: 80%). */
 export const MARKET_BUDGET_ALERT_SHARE = 0.8;
 
