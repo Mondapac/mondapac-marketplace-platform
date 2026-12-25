@@ -1,26 +1,44 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { CustomerGroup, CustomerGroupWithCount } from '../../domain/customer-groups';
+import type { CustomerGroupRule } from '../../domain/customer-group-rule';
+import type {
+  CustomerGroup,
+  CustomerGroupKind,
+  CustomerGroupWithCount,
+} from '../../domain/customer-groups';
 
-/** A change of a group's name, description or archive flag, under the version read. */
+/** A change of a group's name, description, rule or archive flag, under the version read. */
 export interface GroupChange {
   readonly id: Id<'CustomerGroup'>;
   readonly expectedVersion: number;
   readonly name: string;
   readonly description: string | null;
+  /** The rule from now on; null for a manual group (the kind never changes). */
+  readonly rule: CustomerGroupRule | null;
   readonly archivedAt: Temporal.Instant | null;
   readonly updatedAt: Temporal.Instant;
 }
 
 /**
- * The admin's manual groups and their members (`customers.customer_groups`,
- * `customer_group_members`), through the Market-scoped client in the open unit of the use case.
+ * The admin's groups and the members of the manual ones (`customers.customer_groups`,
+ * `customer_group_members`), through the Market-scoped client in the open unit of the use case. The
+ * members of a rule group are worked out at `now`, from the active customers only.
  */
 export interface CustomerGroupRepository {
   /** Every group of the Market with its member count, live ones first, newest first. */
-  list(market: MarketContext): Promise<readonly CustomerGroupWithCount[]>;
-  find(market: MarketContext, id: Id<'CustomerGroup'>): Promise<CustomerGroupWithCount | null>;
-  /** The groups of the Market, archived ones included. */
-  count(market: MarketContext): Promise<number>;
+  list(market: MarketContext, now: Temporal.Instant): Promise<readonly CustomerGroupWithCount[]>;
+  find(
+    market: MarketContext,
+    id: Id<'CustomerGroup'>,
+    now: Temporal.Instant,
+  ): Promise<CustomerGroupWithCount | null>;
+  /** The groups of the Market (of one kind), archived ones included. */
+  count(market: MarketContext, kind?: CustomerGroupKind): Promise<number>;
+  /** How many customers meet a rule at `now`. */
+  countMatching(
+    market: MarketContext,
+    rule: CustomerGroupRule,
+    now: Temporal.Instant,
+  ): Promise<number>;
   /** `name-taken`: another group of the Market has the name, whatever its case (unique index). */
   insert(market: MarketContext, group: CustomerGroup): Promise<'ok' | 'name-taken'>;
   /** `stale` when the version moved on (a concurrent change): nothing was written. */
@@ -43,7 +61,7 @@ export interface CustomerGroupRepository {
     groupId: Id<'CustomerGroup'>,
     accountIds: readonly Id<'Account'>[],
   ): Promise<readonly Id<'Account'>[]>;
-  /** The live and archived groups of each customer, by account. */
+  /** The live and archived manual groups of each customer, by account. */
   groupsOf(
     market: MarketContext,
     accountIds: readonly Id<'Account'>[],
@@ -58,6 +76,7 @@ export interface CustomerGroupRepository {
     market: MarketContext,
     groupId: Id<'CustomerGroup'>,
     accountId: Id<'Account'>,
+    now: Temporal.Instant,
   ): Promise<{ readonly member: boolean; readonly archived: boolean } | null>;
 }
 

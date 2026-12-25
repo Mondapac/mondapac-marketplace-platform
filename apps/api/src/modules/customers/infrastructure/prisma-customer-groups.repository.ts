@@ -1,11 +1,18 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   CustomerGroupRepository,
   GroupChange,
 } from '../application/ports/customer-groups.repository';
-import type { CustomerGroup, CustomerGroupWithCount } from '../domain/customer-groups';
+import type { CustomerGroupRule } from '../domain/customer-group-rule';
+import type {
+  CustomerGroup,
+  CustomerGroupKind,
+  CustomerGroupWithCount,
+} from '../domain/customer-groups';
+import { ruleWhere, storedRule } from './customer-rule-where';
 
 /** The case-insensitive name unique of the migration. */
 const UNIQUE_NAME = 'customer_groups_name_key';
@@ -18,6 +25,8 @@ interface GroupRow {
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
+  readonly kind: string;
+  readonly rule: Prisma.JsonValue;
   readonly archivedAt: Date | null;
   readonly createdByAccountId: string;
   readonly createdAt: Date;
@@ -26,11 +35,13 @@ interface GroupRow {
   readonly _count: { readonly members: number };
 }
 
+/** A group with its member rows; a rule group's count is worked out by the caller. */
 const groupOf = (row: GroupRow): CustomerGroupWithCount => ({
   id: row.id as Id<'CustomerGroup'>,
   name: row.name,
   description: row.description,
-  kind: 'manual',
+  kind: row.kind === 'rule' ? 'rule' : 'manual',
+  rule: storedRule(row),
   archivedAt: row.archivedAt === null ? null : instant(row.archivedAt),
   createdByAccountId: row.createdByAccountId as Id<'Account'>,
   createdAt: instant(row.createdAt),
@@ -43,7 +54,10 @@ const groupOf = (row: GroupRow): CustomerGroupWithCount => ({
 export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(market: MarketContext): Promise<readonly CustomerGroupWithCount[]> {
+  async list(
+    market: MarketContext,
+    now: Temporal.Instant,
+  ): Promise<readonly CustomerGroupWithCount[]> {
     const rows = await this.prisma.tx(market).customersCustomerGroup.findMany({
       where: { marketId: market.marketId },
       include: { _count: { select: { members: true } } },
@@ -53,21 +67,45 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
         { id: 'desc' },
       ],
     });
-    return rows.map(groupOf);
+    const out: CustomerGroupWithCount[] = [];
+    // One count per rule group, and a Market has at most RULE_GROUPS_PER_MARKET_MAX of them.
+    for (const row of rows) out.push(await this.#counted(market, groupOf(row), now));
+    return out;
   }
 
-  async find(market: MarketContext, id: Id<'CustomerGroup'>) {
+  /** The group with the customers who meet its rule now; a manual one as it is. */
+  async #counted(
+    market: MarketContext,
+    group: CustomerGroupWithCount,
+    now: Temporal.Instant,
+  ): Promise<CustomerGroupWithCount> {
+    if (group.kind === 'manual') return group;
+    const memberCount = group.rule === null ? 0 : await this.countMatching(market, group.rule, now);
+    return { ...group, memberCount };
+  }
+
+  countMatching(
+    market: MarketContext,
+    rule: CustomerGroupRule,
+    now: Temporal.Instant,
+  ): Promise<number> {
+    return this.prisma.tx(market).customersCustomerDirectory.count({
+      where: { marketId: market.marketId, AND: ruleWhere(rule, now) },
+    });
+  }
+
+  async find(market: MarketContext, id: Id<'CustomerGroup'>, now: Temporal.Instant) {
     const row = await this.prisma.tx(market).customersCustomerGroup.findFirst({
       where: { marketId: market.marketId, id },
       include: { _count: { select: { members: true } } },
     });
-    return row === null ? null : groupOf(row);
+    return row === null ? null : this.#counted(market, groupOf(row), now);
   }
 
-  count(market: MarketContext): Promise<number> {
-    return this.prisma
-      .tx(market)
-      .customersCustomerGroup.count({ where: { marketId: market.marketId } });
+  count(market: MarketContext, kind?: CustomerGroupKind): Promise<number> {
+    return this.prisma.tx(market).customersCustomerGroup.count({
+      where: { marketId: market.marketId, ...(kind === undefined ? {} : { kind }) },
+    });
   }
 
   async insert(market: MarketContext, group: CustomerGroup): Promise<'ok' | 'name-taken'> {
@@ -80,6 +118,8 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
           name: group.name,
           description: group.description,
           kind: group.kind,
+          // Left out for a manual group: the column is null exactly then (CHECK).
+          ...(group.rule === null ? {} : { rule: ruleJson(group.rule) }),
           archivedAt: group.archivedAt === null ? null : date(group.archivedAt),
           createdByAccountId: group.createdByAccountId,
           createdAt: date(group.createdAt),
@@ -102,6 +142,7 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
         data: {
           name: change.name,
           description: change.description,
+          ...(change.rule === null ? {} : { rule: ruleJson(change.rule) }),
           archivedAt: change.archivedAt === null ? null : date(change.archivedAt),
           updatedAt: date(change.updatedAt),
           version: change.expectedVersion + 1,
@@ -198,13 +239,28 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
     return out;
   }
 
-  async isMember(market: MarketContext, groupId: Id<'CustomerGroup'>, accountId: Id<'Account'>) {
+  async isMember(
+    market: MarketContext,
+    groupId: Id<'CustomerGroup'>,
+    accountId: Id<'Account'>,
+    now: Temporal.Instant,
+  ) {
     const tx = this.prisma.tx(market);
     const group = await tx.customersCustomerGroup.findFirst({
       where: { marketId: market.marketId, id: groupId },
-      select: { archivedAt: true },
+      select: { archivedAt: true, kind: true, rule: true },
     });
     if (group === null) return null;
+    if (group.kind === 'rule') {
+      const rule = storedRule(group);
+      const matches =
+        rule === null
+          ? 0
+          : await tx.customersCustomerDirectory.count({
+              where: { marketId: market.marketId, accountId, AND: ruleWhere(rule, now) },
+            });
+      return { member: matches > 0, archived: group.archivedAt !== null };
+    }
     const member = await tx.customersCustomerGroupMember.findFirst({
       where: { marketId: market.marketId, groupId, accountId },
       select: { accountId: true },
@@ -212,6 +268,8 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
     return { member: member !== null, archived: group.archivedAt !== null };
   }
 }
+
+const ruleJson = (rule: CustomerGroupRule) => rule as unknown as Prisma.InputJsonObject;
 
 /** Statements of at most this many customers (six columns each: far below 32,767 parameters). */
 const SLICE = 1000;

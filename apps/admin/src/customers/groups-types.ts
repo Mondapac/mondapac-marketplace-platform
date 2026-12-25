@@ -1,7 +1,8 @@
-// Customers management phase 2a: manual customer groups, internal notes, the activity timeline
+// Customers management phase 2a: customer groups (manual, or with conditions: marketing plan PR 5.2), internal notes, the activity timeline
 // and the name edit, as the API answers them (docs/modules/customers/notes.md, "Phase 2, PR 2a").
 
 import { orderHref } from '../orders/order-href.ts';
+import type { GroupRule } from './group-rule.ts';
 
 /** Change a group or its members (protected key, with the view key). */
 export const GROUPS_MANAGE = 'customers.groups.manage';
@@ -17,12 +18,18 @@ export const MEMBER_IDS_MAX = 1000;
 /** Chips shown on the Overview before "Show all N". */
 export const GROUP_CHIPS_SHOWN = 10;
 
+/** `manual`: customers are added by hand. `rule`: whoever meets its conditions is in it. */
+export type GroupKind = 'manual' | 'rule';
+export type GroupLiveUse = 'some' | 'none' | 'unknown';
+
 /** GET customers/admin/groups (each item) and GET customers/admin/groups/:groupId. */
 export interface CustomerGroup {
   readonly groupId: string;
   readonly name: string;
   readonly description: string | null;
-  readonly kind: 'manual';
+  readonly kind: GroupKind;
+  /** The conditions of a group with a rule; null for a manual one. */
+  readonly rule: GroupRule | null;
   readonly archived: boolean;
   readonly archivedAt: string | null;
   readonly memberCount: number;
@@ -30,6 +37,8 @@ export interface CustomerGroup {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly version: number;
+  /** On the answer of an archive and of changed conditions: does a live promotion name the group. */
+  readonly liveSegmentUse?: GroupLiveUse;
 }
 
 export interface CustomerGroupsAnswer {
@@ -41,6 +50,8 @@ export interface GroupRef {
   readonly groupId: string;
   readonly name: string;
   readonly archived: boolean;
+  /** Only where the groups themselves were read; a customer row names manual groups only. */
+  readonly kind?: GroupKind;
 }
 
 /** POST customers/admin/groups/:groupId/members/add|remove. */

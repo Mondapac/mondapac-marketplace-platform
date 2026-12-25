@@ -14,8 +14,11 @@ import {
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { SELLER_VIEW_PERMISSION } from '../offer-review/standing.ts';
 import { CustomersList } from './customers-list.tsx';
 import { GroupArchiveDialog, GroupDialog } from './group-dialog.tsx';
+import { GroupRuleSummary } from './group-rule-summary.tsx';
+import { ruleKey } from './group-rule.ts';
 import { GROUPS_MANAGE, type CustomerGroup } from './groups-types.ts';
 
 type Load =
@@ -25,10 +28,11 @@ type Load =
   | { readonly state: 'ready'; readonly group: CustomerGroup };
 
 /**
- * One manual customer group (customers management phase 2a): its name, description and member
+ * One customer group (customers management phase 2a): its name, description and member
  * count with Rename… and Archive… (or Restore…), then its members as the Customers super list
  * scoped to the group (same tabs, filters, columns, export; the Bulk menu removes from this
- * group). An archived group says so: its members stay, it takes no new ones.
+ * group). An archived group says so: its members stay, it takes no new ones. A group with
+ * conditions (marketing plan PR 5.2) shows them, has Edit… and no member is added or removed.
  */
 export function GroupPage({
   groupId,
@@ -52,6 +56,7 @@ export function GroupPage({
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState<CustomerGroup | null>(null);
   const canManage = permissionKeys.includes(GROUPS_MANAGE);
+  const canReadAreas = permissionKeys.includes(SELLER_VIEW_PERMISSION);
 
   const read = useCallback(
     async (quiet = false) => {
@@ -131,6 +136,7 @@ export function GroupPage({
         },
       ];
   const saved = (next: CustomerGroup) => setLoad({ state: 'ready', group: next });
+  const hasRule = group.kind === 'rule';
 
   return (
     <div className="flex flex-col gap-4">
@@ -146,13 +152,14 @@ export function GroupPage({
               <span className="text-sm text-fg-secondary">
                 {t('members-count', { count: group.memberCount })}
               </span>
+              <Badge tone="neutral">{t(`kind.${group.kind}`)}</Badge>
               {group.archived ? <Badge tone="neutral">{t('archived-badge')}</Badge> : null}
             </div>
           </div>
           {canManage ? (
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <Button variant="secondary" onClick={() => setEditing(true)}>
-                {t('row.rename')}
+                {t(hasRule ? 'row.edit' : 'row.rename')}
               </Button>
               <Menu label={t('more')} icon="more-horizontal" items={more} />
             </div>
@@ -160,13 +167,25 @@ export function GroupPage({
         </div>
         {group.archived ? (
           <div className="mt-3">
-            <Banner tone="info">{t('archived-banner')}</Banner>
+            <Banner tone="info">{t(hasRule ? 'archived-banner-rule' : 'archived-banner')}</Banner>
           </div>
         ) : null}
       </Card>
+      {hasRule ? (
+        <Card>
+          <h2 className="mb-1 text-lg font-semibold">{t('rule.legend')}</h2>
+          <p className="mb-3 text-sm text-fg-muted">{t('rule.page-help')}</p>
+          {group.rule === null ? (
+            <Banner tone="attention">{t('rule.unreadable')}</Banner>
+          ) : (
+            <GroupRuleSummary rule={group.rule} canReadAreas={canReadAreas} />
+          )}
+        </Card>
+      ) : null}
       <h2 className="sr-only">{t('members-heading')}</h2>
       <CustomersList
-        key={group.groupId}
+        // New conditions give other members: the list is read again.
+        key={`${group.groupId}:${group.rule === null ? '' : ruleKey(group.rule)}`}
         accountId={accountId}
         marketId={marketId}
         zone={zone}
@@ -179,6 +198,7 @@ export function GroupPage({
       <GroupDialog
         open={editing}
         group={group}
+        canReadAreas={canReadAreas}
         csrfToken={csrfToken}
         onClose={() => setEditing(false)}
         onSaved={saved}

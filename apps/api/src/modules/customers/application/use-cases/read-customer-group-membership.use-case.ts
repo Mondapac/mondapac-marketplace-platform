@@ -14,8 +14,8 @@ export interface GroupMembershipInput {
 }
 
 /**
- * `customers.read-customer-group-membership`: whether a customer is in one of the Market's manual
- * groups. Rule `system` (promotions asks with the Market's system actor to evaluate a group
+ * `customers.read-customer-group-membership`: whether a customer is in one of the Market's groups:
+ * a manual one by its members, one with a rule by whether the customer meets it now. Rule `system` (promotions asks with the Market's system actor to evaluate a group
  * condition). An archived group has no members for this answer; an unknown group is
  * `customers.group-not-found`, so the caller fails closed. Ids and a boolean only.
  */
@@ -31,7 +31,7 @@ export class ReadCustomerGroupMembership extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: Pick<CustomerManagementDependencies, 'unitOfWork' | 'groups'>,
+    private readonly deps: Pick<CustomerManagementDependencies, 'unitOfWork' | 'groups' | 'clock'>,
   ) {
     super(gate);
   }
@@ -54,6 +54,7 @@ export class ReadCustomerGroupMembership extends UseCase<
           context.market,
           groupId.value,
           accountId.value,
+          this.deps.clock.now(),
         );
         if (answer === null) return err({ code: 'customers.group-not-found' } as const);
         return ok({ member: answer.member && !answer.archived });

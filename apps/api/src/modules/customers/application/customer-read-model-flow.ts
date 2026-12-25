@@ -1,8 +1,14 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
-import type { CustomerDirectoryEntry, CustomerStatsEntry } from '../domain/customer-read-models';
-import type { DirectoryRecordPeer } from './ports/customer-read-model-peers';
+import { RULE_DAYS_MAX } from '../domain/customer-group-rule';
+import type {
+  CustomerDirectoryEntry,
+  CustomerOrderFacts,
+  CustomerOrderMark,
+  CustomerStatsEntry,
+} from '../domain/customer-read-models';
+import type { DirectoryRecordPeer, OrderStatsPeer } from './ports/customer-read-model-peers';
 import type { ReadModelDependencies } from './read-model-dependencies';
 
 export type ReadModelFailure =
@@ -16,6 +22,11 @@ const SWEEP_PAGE = 100;
 /** The most pages one reconcile run walks per phase (40,000 customers); the next night continues from the start, so a Market this size is reconciled by the events. */
 const MAX_PAGES = 200;
 
+/** Marks and orders older than the longest window of a rule are not kept. */
+const FACTS_KEPT_HOURS = RULE_DAYS_MAX * 24;
+/** Shipping keeps a quote for about a day; an older order's is not asked for. */
+const QUOTES_ASKED_HOURS = 3 * 24;
+
 function toDirectoryEntry(record: DirectoryRecordPeer): CustomerDirectoryEntry {
   return {
     accountId: record.accountId,
@@ -28,10 +39,72 @@ function toDirectoryEntry(record: DirectoryRecordPeer): CustomerDirectoryEntry {
 }
 
 /**
- * Brings one customer's two read model rows in line with their owners: the account is read from
- * `identity` and the order totals from `ordering`, both before any unit opens, and the rows are
- * written in one unit. The write replaces, never increments, so a repeated or late event changes
- * nothing. An account `identity` no longer has (erased) loses both rows; stats are kept only for an
+ * What the account's orders say for the rule-based groups (marketing plan PR 5.2): when they
+ * ordered, the ServiceAreas they had delivered to and the categories they bought from, as codes and
+ * ids. A peer that cannot answer fails the whole sync, so the event is delivered again while
+ * shipping still has the quote; a goods or an area nobody can tell any more is simply left out.
+ */
+async function orderFactsOf(
+  deps: ReadModelDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<Result<CustomerOrderFacts, ReadModelFailure>> {
+  const read = await deps.ordering.customerAudienceFacts(context, accountId);
+  if (!read.ok) return err({ code: 'customers.unavailable' });
+  const { orderedAt, offers, deliveryQuotes } = read.value;
+  const marks = new Map<string, CustomerOrderMark>();
+  const add = (mark: CustomerOrderMark) => {
+    const key = `${mark.kind}:${mark.key}`;
+    const seen = marks.get(key);
+    if (
+      seen === undefined ||
+      seen.lastOrderedAt.epochMilliseconds < mark.lastOrderedAt.epochMilliseconds
+    ) {
+      marks.set(key, mark);
+    }
+  };
+
+  const asked = deps.clock.now().subtract({ hours: QUOTES_ASKED_HOURS }).epochMilliseconds;
+  const quotes = deliveryQuotes.filter((quote) => quote.orderedAt.epochMilliseconds >= asked);
+  if (quotes.length > 0) {
+    const areas = await deps.shipping.deliveryServiceAreas(context, {
+      quoteIds: quotes.map((quote) => quote.quoteId),
+    });
+    if (!areas.ok) return err({ code: 'customers.unavailable' });
+    for (const quote of quotes) {
+      const code = areas.value.get(quote.quoteId);
+      if (code !== undefined) add({ kind: 'area', key: code, lastOrderedAt: quote.orderedAt });
+    }
+  }
+
+  if (offers.length > 0) {
+    const units = await deps.catalog.offerSellUnits(
+      context,
+      offers.map((offer) => offer.offerId),
+    );
+    if (!units.ok) return err({ code: 'customers.unavailable' });
+    const products = [...new Set([...units.value.values()].map((unit) => unit.productId))];
+    const groups =
+      products.length === 0
+        ? ok(new Map<Id<'Product'>, { readonly categoryIds: readonly Id<'Category'>[] }>())
+        : await deps.catalog.productGroups(context, products);
+    if (!groups.ok) return err({ code: 'customers.unavailable' });
+    for (const offer of offers) {
+      const product = units.value.get(offer.offerId)?.productId;
+      const categories = product === undefined ? [] : groups.value.get(product)?.categoryIds;
+      for (const categoryId of categories ?? [])
+        add({ kind: 'category', key: categoryId, lastOrderedAt: offer.orderedAt });
+    }
+  }
+  return ok({ accountId, orderedAt, marks: [...marks.values()] });
+}
+
+/**
+ * Brings one customer's read model rows in line with their owners: the account is read from
+ * `identity`, the order totals from `ordering` and the facts of the rule-based groups from
+ * `ordering`, `catalog` and `shipping`, all before any unit opens, and the rows are written in one
+ * unit. The write replaces, never increments, so a repeated or late event changes
+ * nothing. An account `identity` no longer has (erased) loses every row; stats are kept only for an
  * account with a directory row. With a `delivery` the unit is the subscriber's once-only unit.
  */
 export async function syncCustomer(
@@ -45,6 +118,7 @@ export async function syncCustomer(
   const record = records.value.find((candidate) => candidate.accountId === accountId) ?? null;
 
   let stats: CustomerStatsEntry | null = null;
+  let facts: CustomerOrderFacts | null = null;
   if (record !== null) {
     const totals = await deps.ordering.customerOrderStats(context, accountId);
     if (!totals.ok) return err({ code: 'customers.unavailable' });
@@ -58,6 +132,11 @@ export async function syncCustomer(
       refundCount: totals.value.refundCount,
       refundedMinor: totals.value.refundedMinor,
     };
+    if (stats.orderCount > 0) {
+      const read = await orderFactsOf(deps, context, accountId);
+      if (!read.ok) return read;
+      facts = read.value;
+    }
   }
 
   const work = async (): Promise<Result<{ readonly kept: boolean }, ReadModelFailure>> => {
@@ -68,6 +147,10 @@ export async function syncCustomer(
     }
     await deps.readModels.upsertDirectory(context.market, toDirectoryEntry(record), now);
     await deps.readModels.upsertStats(context.market, stats, now);
+    if (facts !== null) {
+      const keepSince = now.subtract({ hours: FACTS_KEPT_HOURS });
+      await deps.readModels.recordOrderFacts(context.market, facts, keepSince);
+    }
     return ok({ kept: true });
   };
   const written =
@@ -93,7 +176,7 @@ export async function syncCustomer(
 
 /** The account that paid a confirmed order, through `ordering`. */
 export async function accountOfOrder(
-  deps: Pick<ReadModelDependencies, 'ordering'>,
+  deps: { readonly ordering: OrderStatsPeer },
   context: CallContext,
   orderId: string,
 ): Promise<Result<Id<'Account'> | null, ReadModelFailure>> {
@@ -107,7 +190,7 @@ export async function accountOfOrder(
 
 /** The account a refund went back to, through `ordering`. */
 export async function accountOfRefund(
-  deps: Pick<ReadModelDependencies, 'ordering'>,
+  deps: { readonly ordering: OrderStatsPeer },
   context: CallContext,
   orderId: string,
   refundId: string,

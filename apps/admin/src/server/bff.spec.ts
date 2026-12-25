@@ -2198,6 +2198,7 @@ describe('relay of the customers list and customer page', () => {
     it.each([
       ['GET', 'customers/admin/groups'],
       ['POST', 'customers/admin/groups'],
+      ['POST', 'customers/admin/groups/preview'],
       ['GET', `customers/admin/groups/${G}`],
       ['PUT', `customers/admin/groups/${G}`],
       ['POST', `customers/admin/groups/${G}/members/add`],
@@ -2217,6 +2218,7 @@ describe('relay of the customers list and customer page', () => {
 
     it.each([
       ['DELETE', `customers/admin/groups/${G}`],
+      ['GET', 'customers/admin/groups/preview'],
       ['PUT', `customers/admin/groups/not-a-uuid`],
       ['POST', `customers/admin/groups/${G}/members/purge`],
       ['GET', `customers/admin/customers/${ID}/activity`],

@@ -296,7 +296,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/admin/saved-filters',
     // The saved views of the admin Sales lists (lists; query: `listKey`, see QUERY_SHAPES).
     'lists/admin/saved-filters',
-    // The manual customer groups (customers, phase 2a), at most 500 per Market.
+    // The customer groups (customers, phase 2a), at most 500 per Market.
     'customers/admin/groups',
     // The buyer account deletion setting, read again after a conflict, and the Account deletion
     // requests super list (customers; query: `view`, `status`, the filters, `sort`, `direction`,
@@ -906,8 +906,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/admin/seller-attributions/export',
     // Save the current view of a Sales list as a tab (lists): a closed body, for me or everyone.
     'lists/admin/saved-filters',
-    // Make a manual customer group (customers, phase 2a).
+    // Make a customer group (customers, phase 2a), and how many customers meet some conditions
+    // before they are saved (marketing plan PR 5.2).
     'customers/admin/groups',
+    'customers/admin/groups/preview',
   ]),
 };
 

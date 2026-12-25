@@ -104,6 +104,7 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
     name,
     description: null,
     kind: 'manual',
+    rule: null,
     archivedAt: null,
     createdByAccountId: admin,
     createdAt: T0,
@@ -141,18 +142,19 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
         expectedVersion: 1,
         name: `${tag} renamed`,
         description: 'Cafés',
+        rule: null,
         archivedAt: null,
         updatedAt: T0.add({ minutes: 1 }),
       };
       expect(await inUnit(market, () => groups.update(market, change))).toBe('ok');
       expect(await inUnit(market, () => groups.update(market, change))).toBe('stale');
-      const found = await inUnit(market, () => groups.find(market, made.id));
+      const found = await inUnit(market, () => groups.find(market, made.id, T0));
       expect([found?.name, found?.version, found?.description]).toEqual([
         `${tag} renamed`,
         2,
         'Cafés',
       ]);
-      expect(await inUnit(other, () => groups.find(other, made.id))).toBeNull();
+      expect(await inUnit(other, () => groups.find(other, made.id, T0))).toBeNull();
     });
 
     it('adds only the Market’s directory rows, once, and the list filters and shows the group', async () => {
@@ -168,7 +170,7 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       expect(
         await inUnit(market, () => groups.addMembers(market, made.id, [a], admin, T0)),
       ).toEqual([]);
-      const found = await inUnit(market, () => groups.find(market, made.id));
+      const found = await inUnit(market, () => groups.find(market, made.id, T0));
       expect(found?.memberCount).toBe(2);
       const listed = await inUnit(market, () =>
         reader.ids(market, { selector: { ...BLANK, group: made.id }, now: T0, zone: 'UTC' }, 100),
@@ -176,16 +178,16 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       expect([...listed].sort()).toEqual([a, b].sort());
       const [row] = await inUnit(market, () => reader.rowsByIds(market, [a]));
       expect(row?.groups).toEqual([{ groupId: made.id, name: `${tag} members`, archived: false }]);
-      expect(await inUnit(market, () => groups.isMember(market, made.id, a))).toEqual({
+      expect(await inUnit(market, () => groups.isMember(market, made.id, a, T0))).toEqual({
         member: true,
         archived: false,
       });
-      expect(await inUnit(other, () => groups.isMember(other, made.id, a))).toBeNull();
+      expect(await inUnit(other, () => groups.isMember(other, made.id, a, T0))).toBeNull();
       const removed = await inUnit(market, () =>
         groups.removeMembers(market, made.id, [a, foreign]),
       );
       expect(removed).toEqual([a]);
-      expect(await inUnit(market, () => groups.isMember(market, made.id, a))).toEqual({
+      expect(await inUnit(market, () => groups.isMember(market, made.id, a, T0))).toEqual({
         member: false,
         archived: false,
       });
@@ -422,6 +424,6 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       );
       expect([table, left.rowCount]).toEqual([table, 0]);
     }
-    expect((await inUnit(market, () => groups.find(market, made.id)))?.memberCount).toBe(0);
+    expect((await inUnit(market, () => groups.find(market, made.id, T0)))?.memberCount).toBe(0);
   });
 });

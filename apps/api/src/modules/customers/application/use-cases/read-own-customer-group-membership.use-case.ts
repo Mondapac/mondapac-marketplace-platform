@@ -6,7 +6,7 @@ import type { GroupMembershipFailure } from './read-customer-group-membership.us
 
 /**
  * `customers.read-own-customer-group-membership`: whether the signed-in customer is in one of the
- * Market's manual groups (rule `own-resources`; a customer session only). The same answer as
+ * Market's groups (rule `own-resources`; a customer session only). The same answer as
  * {@link ReadCustomerGroupMembership} for the customer's own account: reviews asks it with the
  * buyer's context to learn whether the buyer is a team account (reviews v2 phase 0, PR 1b: the
  * group named in `reviews-team-group`). No other customer can be asked about; ids and a boolean.
@@ -24,7 +24,7 @@ export class ReadOwnCustomerGroupMembership extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: Pick<CustomerManagementDependencies, 'unitOfWork' | 'groups'>,
+    private readonly deps: Pick<CustomerManagementDependencies, 'unitOfWork' | 'groups' | 'clock'>,
   ) {
     super(gate);
   }
@@ -46,7 +46,12 @@ export class ReadOwnCustomerGroupMembership extends UseCase<
     return this.deps.unitOfWork.run<{ readonly member: boolean }, GroupMembershipFailure>(
       context.market,
       async () => {
-        const answer = await this.deps.groups.isMember(context.market, groupId.value, accountId);
+        const answer = await this.deps.groups.isMember(
+          context.market,
+          groupId.value,
+          accountId,
+          this.deps.clock.now(),
+        );
         if (answer === null) return err({ code: 'customers.group-not-found' } as const);
         return ok({ member: answer.member && !answer.archived });
       },

@@ -38,6 +38,7 @@ export {
   MAX_DELIVERED_SELLER_ORDERS,
   MAX_SELLER_CUSTOMER_ORDERS,
   ORDERING_FACADE,
+  type CustomerAudienceFacts,
   type CustomerSellerStats,
   type SellerCustomerOrder,
   type SellerCustomerOrders,

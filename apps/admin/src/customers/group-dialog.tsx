@@ -1,10 +1,26 @@
 'use client';
 
-import { Button, ConfirmAction, Dialog, TextAreaField, TextField, toast } from '@mondapac/ui';
+import {
+  Button,
+  ConfirmAction,
+  Dialog,
+  RadioGroup,
+  TextAreaField,
+  TextField,
+  toast,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
-import { GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX, type CustomerGroup } from './groups-types.ts';
+import { GroupRuleFields } from './group-rule-fields.tsx';
+import { RulePreviewNote, useRulePreview } from './group-rule-preview.tsx';
+import { EMPTY_RULE_FORM, readRuleForm, ruleFormOf, ruleKey, type RuleForm } from './group-rule.ts';
+import {
+  GROUP_DESCRIPTION_MAX,
+  GROUP_NAME_MAX,
+  type CustomerGroup,
+  type GroupKind,
+} from './groups-types.ts';
 
 /** The message key (under `customers.groups.error`) of a refused group change. */
 export function groupProblemOf(failure: ApiFailure): string {
@@ -29,51 +45,84 @@ export function groupProblemOf(failure: ApiFailure): string {
 }
 
 /**
- * New group… and Rename… (customers management phase 2a): a name (1 to 80 characters, one per
- * Market whatever its case) and an optional description (at most 500). The help line says a
- * group is a label for admins, so no personal data goes in it. A rename sends the version read;
- * a stale one says another admin changed the group first.
+ * New group…, Rename… and, for a group with conditions, Edit… (customers management phase 2a,
+ * marketing plan PR 5.2): a name (1 to 80 characters, one per Market whatever its case) and an
+ * optional description (at most 500). The help line says a group is a label for admins, so no
+ * personal data goes in it. A new group is manual or has conditions, which never changes later;
+ * with conditions the dialog says how many customers meet them now, before they are saved. A
+ * change sends the version read; a stale one says another admin changed the group first.
  */
 export function GroupDialog({
   open,
   group,
+  canReadAreas,
   csrfToken,
   onClose,
   onSaved,
 }: {
   readonly open: boolean;
-  /** The group to rename; null makes a new one. */
+  /** The group to change; null makes a new one. */
   readonly group: CustomerGroup | null;
+  /** The admin can read the delivery areas (`sellers.seller.view`). */
+  readonly canReadAreas: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onSaved: (group: CustomerGroup) => void;
 }) {
   const t = useTranslations('customers.groups');
+  const [kind, setKind] = useState<GroupKind>('manual');
+  const [ruleForm, setRuleForm] = useState<RuleForm>(EMPTY_RULE_FORM);
+  const [checked, setChecked] = useState(false);
+  // Counts refused saves: each one takes the admin to the first field to correct.
+  const [refusals, setRefusals] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const read = open && kind === 'rule' ? readRuleForm(ruleForm) : null;
+  const rule = read?.ok === true ? read.rule : null;
+  const ruleChanged = rule !== null && (!group?.rule || ruleKey(rule) !== ruleKey(group.rule));
+  const { preview, retry } = useRulePreview(rule, group?.groupId ?? null, csrfToken);
+  const counting = preview.state === 'loading';
 
   useEffect(() => {
     if (!open) return;
+    setKind(group?.kind ?? 'manual');
+    setRuleForm(group?.rule ? ruleFormOf(group.rule) : EMPTY_RULE_FORM);
+    setChecked(false);
     setName(group?.name ?? '');
     setDescription(group?.description ?? '');
     setNameError(null);
     setError(null);
   }, [open, group]);
 
+  useEffect(() => {
+    if (refusals > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [refusals]);
+
   async function save(event?: FormEvent) {
     event?.preventDefault();
-    if (busy.current) return;
+    if (busy.current || counting) return;
+    setChecked(true);
     const cleanName = name.trim();
     if (cleanName === '') {
       setNameError(t('error.name-required'));
+      setRefusals((count) => count + 1);
       return;
     }
     if (cleanName.length > GROUP_NAME_MAX) {
       setNameError(t('error.name-long', { max: GROUP_NAME_MAX }));
+      setRefusals((count) => count + 1);
+      return;
+    }
+    if (read?.ok === false) {
+      setNameError(null);
+      setRefusals((count) => count + 1);
       return;
     }
     const cleanDescription = description.trim();
@@ -89,6 +138,7 @@ export function GroupDialog({
             {
               name: cleanName,
               ...(cleanDescription === '' ? {} : { description: cleanDescription }),
+              ...(rule === null ? {} : { kind, rule }),
             },
             csrfToken,
           )
@@ -99,6 +149,7 @@ export function GroupDialog({
               expectedVersion: group.version,
               name: cleanName,
               description: cleanDescription === '' ? null : cleanDescription,
+              ...(ruleChanged ? { rule } : {}),
             },
             csrfToken,
           );
@@ -115,8 +166,10 @@ export function GroupDialog({
       return;
     }
     const problem = groupProblemOf(result.failure);
-    if (problem === 'name-taken') setNameError(t('error.name-taken'));
-    else setError(t(`error.${problem}`, { max: result.failure.details?.max ?? 0 }));
+    if (problem === 'name-taken') {
+      setNameError(t('error.name-taken'));
+      setRefusals((count) => count + 1);
+    } else setError(t(`error.${problem}`, { max: result.failure.details?.max ?? 0 }));
   }
 
   const close = () => {
@@ -126,20 +179,26 @@ export function GroupDialog({
   return (
     <Dialog
       open={open}
-      title={group === null ? t('new-title') : t('rename-title')}
+      title={t(group === null ? 'new-title' : kind === 'rule' ? 'edit-title' : 'rename-title')}
+      size="form"
       onClose={close}
       actions={
         <>
           <Button variant="secondary" disabled={pending} onClick={close}>
             {t('cancel')}
           </Button>
-          <Button loading={pending} onClick={() => void save()}>
+          <Button loading={pending} disabled={counting} onClick={() => void save()}>
             {group === null ? t('create') : t('save')}
           </Button>
         </>
       }
     >
-      <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
+      <form
+        ref={formRef}
+        className="flex flex-col gap-4"
+        onSubmit={(event) => void save(event)}
+        noValidate
+      >
         <TextField
           label={t('name')}
           value={name}
@@ -157,6 +216,40 @@ export function GroupDialog({
           rows={3}
           onChange={(event) => setDescription(event.target.value)}
         />
+        {group === null ? (
+          <RadioGroup
+            legend={t('kind.legend')}
+            name="kind"
+            value={kind}
+            disabled={pending}
+            options={(['manual', 'rule'] as const).map((value) => ({
+              value,
+              label: t(`kind.${value}`),
+              help: t(`kind.${value}-help`),
+            }))}
+            onChange={(value) => {
+              setKind(value === 'rule' ? 'rule' : 'manual');
+              setChecked(false);
+            }}
+          />
+        ) : null}
+        {kind === 'rule' ? (
+          <>
+            <GroupRuleFields
+              form={ruleForm}
+              errors={checked && read?.ok === false ? read.errors : {}}
+              startingPoints={group === null}
+              canReadAreas={canReadAreas}
+              disabled={pending}
+              onChange={setRuleForm}
+            />
+            <RulePreviewNote
+              preview={preview}
+              changed={group !== null && ruleChanged}
+              onRetry={retry}
+            />
+          </>
+        ) : null}
         {error === null ? null : (
           <p role="alert" className="text-sm text-critical-fg">
             {error}
@@ -226,7 +319,11 @@ export function GroupArchiveDialog({
       title={t(archiving ? 'archive-title' : 'restore-title', { name: group?.name ?? '' })}
       body={
         <p className="wrap-anywhere">
-          {archiving ? t('archive-body', { count: group?.memberCount ?? 0 }) : t('restore-body')}
+          {group?.kind === 'rule'
+            ? t(archiving ? 'archive-body-rule' : 'restore-body-rule')
+            : archiving
+              ? t('archive-body', { count: group?.memberCount ?? 0 })
+              : t('restore-body')}
         </p>
       }
       rowName={group?.name ?? ''}

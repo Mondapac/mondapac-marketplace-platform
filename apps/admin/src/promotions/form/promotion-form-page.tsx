@@ -717,7 +717,7 @@ function share(bps: number, currency: string): string {
   return ((10n * 10n ** BigInt(decimals) * BigInt(bps)) / 10_000n).toString();
 }
 
-/** One of the Market's manual customer groups, by name. */
+/** One of the Market’s customer groups, by name. */
 function GroupField({
   value,
   allowed,

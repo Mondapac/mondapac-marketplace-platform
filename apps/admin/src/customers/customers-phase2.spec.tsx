@@ -65,6 +65,7 @@ const group = (over: Partial<CustomerGroup> = {}): CustomerGroup => ({
   name: 'Ramadan regulars',
   description: 'Bought during Ramadan',
   kind: 'manual',
+  rule: null,
   archived: false,
   archivedAt: null,
   memberCount: 12,

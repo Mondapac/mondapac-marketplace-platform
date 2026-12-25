@@ -36,6 +36,7 @@ import { AdminCustomerAddresses } from './use-cases/admin-customer-addresses.use
 import { AdminCustomerGroupCreate } from './use-cases/admin-customer-group-create.use-case';
 import { AdminCustomerGroupMembersAdd } from './use-cases/admin-customer-group-members-add.use-case';
 import { AdminCustomerGroupMembersRemove } from './use-cases/admin-customer-group-members-remove.use-case';
+import { AdminCustomerGroupPreview } from './use-cases/admin-customer-group-preview.use-case';
 import { AdminCustomerGroupUpdate } from './use-cases/admin-customer-group-update.use-case';
 import { AdminCustomerGroupView } from './use-cases/admin-customer-group-view.use-case';
 import { AdminCustomerGroupsList } from './use-cases/admin-customer-groups-list.use-case';
@@ -248,6 +249,7 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
       system: testCallContext(market, 'system'),
       create: new AdminCustomerGroupCreate(gate, deps),
       update: new AdminCustomerGroupUpdate(gate, deps),
+      preview: new AdminCustomerGroupPreview(gate, deps),
       view: new AdminCustomerGroupView(gate, deps),
       list: new AdminCustomerGroupsList(gate, deps),
       add: new AdminCustomerGroupMembersAdd(gate, deps),
@@ -271,6 +273,170 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
     }
     return text;
   }
+
+  describe('groups with conditions (marketing plan PR 5.2)', () => {
+    const NEWCOMER = { orders: { max: 0 } };
+    const LEAVING = { lastOrder: { olderThanDays: 60 } };
+    const people = (t: ReturnType<typeof setup>) => {
+      const newcomer = row();
+      const regular = row({ orderCount: 4, lastOrderAt: NOW.subtract({ hours: 24 * 3 }) });
+      const leaving = row({ orderCount: 2, lastOrderAt: NOW.subtract({ hours: 24 * 90 }) });
+      const disabled = row({ status: 'disabled' });
+      t.listReader.add(market, newcomer, regular, leaving, disabled);
+      return { newcomer, regular, leaving, disabled };
+    };
+
+    it('counts who meets the conditions before saving, and writes nothing', async () => {
+      const t = setup();
+      people(t);
+      const manager = t.admin([VIEW, MANAGE]);
+      expect(await t.preview.execute(manager.context, { rule: NEWCOMER })).toEqual(
+        ok({ count: 1 }),
+      );
+      expect(t.groups.groups.size).toBe(0);
+      expect(t.audits).toEqual([]);
+      const viewer = t.admin([VIEW]);
+      expect(failure(await t.preview.execute(viewer.context, { rule: NEWCOMER }))).toBe(
+        'access.denied',
+      );
+      expect(await t.preview.execute(manager.context, { rule: {} })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'rule', code: 'required' }] }),
+      );
+    });
+
+    it('makes a group whose members follow its conditions', async () => {
+      const t = setup();
+      const { newcomer, regular, disabled } = people(t);
+      const manager = t.admin([VIEW, MANAGE]);
+      const made = await t.create.execute(manager.context, {
+        name: 'Newcomers',
+        kind: 'rule',
+        rule: NEWCOMER,
+      });
+      if (!made.ok) throw new Error('refused');
+      expect(made.value).toMatchObject({
+        kind: 'rule',
+        memberCount: 1,
+        rule: { v: 1, orders: { min: null, max: 0 }, lastOrder: null },
+      });
+      expect(t.audits[0]).toMatchObject({
+        action: 'customers.customer-group.created',
+        after: { kind: 'rule', ordersMin: null, ordersMax: 0, categoryIds: [] },
+      });
+      const { groupId } = made.value;
+      const member = (accountId: string) => t.membership.execute(t.system, { groupId, accountId });
+      expect(await member(newcomer.accountId)).toEqual(ok({ member: true }));
+      expect(await member(regular.accountId)).toEqual(ok({ member: false }));
+      expect(await member(disabled.accountId)).toEqual(ok({ member: false }));
+      // The first order takes the customer out at once; nobody edits a list.
+      t.listReader.rowsOf.set(market.marketId, [{ ...newcomer, orderCount: 1, lastOrderAt: NOW }]);
+      expect(await member(newcomer.accountId)).toEqual(ok({ member: false }));
+      const listed = await t.list.execute(manager.context, {});
+      expect(listed.ok && listed.value.items[0]!.memberCount).toBe(0);
+    });
+
+    it('takes no member by hand, and keeps its kind', async () => {
+      const t = setup();
+      const { regular } = people(t);
+      const manager = t.admin([VIEW, MANAGE]);
+      const rule = await t.create.execute(manager.context, {
+        name: 'Newcomers',
+        kind: 'rule',
+        rule: NEWCOMER,
+      });
+      const manual = await t.create.execute(manager.context, { name: 'By hand' });
+      if (!rule.ok || !manual.ok) throw new Error('refused');
+      const change = { groupId: rule.value.groupId, ids: [regular.accountId] };
+      expect(failure(await t.add.execute(manager.context, change))).toBe(
+        'customers.group-has-rule',
+      );
+      expect(failure(await t.remove.execute(manager.context, change))).toBe(
+        'customers.group-has-rule',
+      );
+      const conflict = err({
+        code: 'validation.failed',
+        fields: [{ path: 'rule', code: 'conflict' }],
+      });
+      expect(
+        await t.update.execute(manager.context, {
+          groupId: manual.value.groupId,
+          expectedVersion: 1,
+          rule: NEWCOMER,
+        }),
+      ).toEqual(conflict);
+      expect(await t.create.execute(manager.context, { name: 'X', rule: NEWCOMER })).toEqual(
+        conflict,
+      );
+      expect(failure(await t.create.execute(manager.context, { name: 'X', kind: 'rule' }))).toBe(
+        'validation.failed',
+      );
+      expect(failure(await t.create.execute(manager.context, { name: 'X', kind: 'smart' }))).toBe(
+        'validation.failed',
+      );
+    });
+
+    it('changes the conditions under the version, says who still uses the group, and audits both', async () => {
+      const t = setup();
+      people(t);
+      t.groupUses.answer = 1;
+      const manager = t.admin([VIEW, MANAGE]);
+      const made = await t.create.execute(manager.context, {
+        name: 'Target',
+        kind: 'rule',
+        rule: NEWCOMER,
+      });
+      if (!made.ok) throw new Error('refused');
+      const { groupId } = made.value;
+      expect(await t.preview.execute(manager.context, { groupId, rule: LEAVING })).toEqual(
+        ok({ count: 1, liveSegmentUse: 'some' }),
+      );
+      const change = { groupId, expectedVersion: 1, rule: LEAVING };
+      expect(await t.update.execute(manager.context, change)).toMatchObject(
+        ok({ version: 2, memberCount: 1, liveSegmentUse: 'some' }),
+      );
+      expect(failure(await t.update.execute(manager.context, change))).toBe('customers.conflict');
+      expect(t.audits.at(-1)).toMatchObject({
+        action: 'customers.customer-group.changed',
+        before: { ordersMax: 0, lastOrderOlderThanDays: null },
+        after: {
+          ruleChanged: true,
+          ordersMax: null,
+          lastOrderOlderThanDays: 60,
+          liveSegmentUse: 'some',
+        },
+      });
+      // The same conditions again: nothing changes, nothing is written.
+      const rows = t.audits.length;
+      expect(
+        await t.update.execute(manager.context, { groupId, expectedVersion: 2, rule: LEAVING }),
+      ).toMatchObject(ok({ version: 2 }));
+      expect(t.audits).toHaveLength(rows);
+      // Archived: nobody is a member, whoever meets the conditions.
+      await t.update.execute(manager.context, { groupId, expectedVersion: 2, archived: true });
+      const { leaving } = { leaving: t.listReader.rowsOf.get(market.marketId)![2]! };
+      expect(
+        await t.membership.execute(t.system, { groupId, accountId: leaving.accountId }),
+      ).toEqual(ok({ member: false }));
+    });
+
+    it('holds at most 50 of them in a Market', async () => {
+      const t = setup();
+      const manager = t.admin([VIEW, MANAGE]);
+      for (let n = 0; n < 50; n += 1) {
+        const made = await t.create.execute(manager.context, {
+          name: `Rule ${n}`,
+          kind: 'rule',
+          rule: NEWCOMER,
+        });
+        expect(made.ok).toBe(true);
+      }
+      const more = { name: 'One more', kind: 'rule', rule: NEWCOMER };
+      expect(await t.create.execute(manager.context, more)).toEqual(
+        err({ code: 'customers.group-limit-reached', max: 50 }),
+      );
+      expect((await t.create.execute(manager.context, { name: 'By hand' })).ok).toBe(true);
+    });
+  });
 
   describe('manual groups', () => {
     it('needs the view and manage keys to change a group, and view to read one', async () => {

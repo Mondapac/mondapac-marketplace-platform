@@ -176,6 +176,10 @@ model CustomersCustomerDirectory {
   sellerCustomers  CustomersSellerCustomer[]
   /// The seller whose invite link the customer signed up through (phase 4); deleted with this row.
   attribution      CustomersSellerAttribution?
+  /// What the rule-based groups match on beside the stats (marketing plan PR 5.2); deleted with
+  /// this row.
+  recentOrders     CustomersCustomerRecentOrder[]
+  orderMarks       CustomersCustomerOrderMark[]
 
   @@id([marketId, accountId])
   @@index([marketId, signedUpAt(sort: Desc), accountId(sort: Desc)])
@@ -251,8 +255,11 @@ model CustomersCustomerGroup {
   tenantId           String                         @map("tenant_id")
   name               String
   description        String?
-  /// manual (CHECK); rule-based kinds are a later phase.
+  /// manual (members added by hand) or rule (members follow from `rule`); CHECK, never changed.
   kind               String
+  /// The conditions of a rule group, a closed document the application validates (marketing plan
+  /// PR 5.2); null exactly for a manual group (CHECK). Members are worked out at each read.
+  rule               Json?                          @db.JsonB
   /// Set while the group is archived; NULL for a live group.
   archivedAt         DateTime?                      @map("archived_at") @db.Timestamptz(6)
   /// The admin who made it (identity account id, no foreign key).
@@ -286,6 +293,44 @@ model CustomersCustomerGroupMember {
   @@id([marketId, groupId, accountId])
   @@index([marketId, accountId])
   @@map("customer_group_members")
+  @@schema("customers")
+}
+
+/// When a customer's newest confirmed orders were paid, 1 the newest, at most 20 and at most a year
+/// old: "at least N orders in D days" is row N. Kept by the read model sync (marketing plan
+/// PR 5.2). CHECKs and grants are hand-written in the migration.
+model CustomersCustomerRecentOrder {
+  marketId  String                     @map("market_id") @db.VarChar(8)
+  tenantId  String                     @map("tenant_id")
+  accountId String                     @map("account_id") @db.Uuid
+  rank      Int                        @db.SmallInt
+  orderedAt DateTime                   @map("ordered_at") @db.Timestamptz(6)
+  directory CustomersCustomerDirectory @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, accountId, rank])
+  @@index([marketId, rank, orderedAt])
+  @@map("customer_recent_orders")
+  @@schema("customers")
+}
+
+/// Where a customer's paid orders went (a ServiceArea code) and which categories they bought from
+/// (with the categories above them), each with its newest order (marketing plan PR 5.2). Never a
+/// postcode or an address. A mark is kept once known, for a year: ordering and shipping no longer
+/// tell the area after about a day. CHECKs and grants are hand-written in the migration.
+model CustomersCustomerOrderMark {
+  marketId      String                     @map("market_id") @db.VarChar(8)
+  tenantId      String                     @map("tenant_id")
+  accountId     String                     @map("account_id") @db.Uuid
+  /// area or category (CHECK).
+  kind          String
+  /// The ServiceArea code, or the category id (a plain id, no foreign key).
+  key           String                     @db.VarChar(64)
+  lastOrderedAt DateTime                   @map("last_ordered_at") @db.Timestamptz(6)
+  directory     CustomersCustomerDirectory @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, accountId, kind, key])
+  @@index([marketId, kind, key, lastOrderedAt])
+  @@map("customer_order_marks")
   @@schema("customers")
 }
 

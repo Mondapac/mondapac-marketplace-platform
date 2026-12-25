@@ -21,7 +21,11 @@ import {
 } from '../domain/seller-customers';
 import type { ReadModelFailure } from './customer-read-model-flow';
 import type { CustomerReadModelRepository } from './ports/customer-read-models.repository';
-import type { CustomerReadModelPeers } from './ports/customer-read-model-peers';
+import type {
+  CustomerReadModelPeers,
+  OrderStatsPeer,
+  SellerOrdersPeer,
+} from './ports/customer-read-model-peers';
 import type {
   CustomerCodes,
   MonthlyCount,
@@ -35,7 +39,10 @@ import type { SellerAttributionRepository } from './ports/seller-invitations.rep
 // and `engagement`, the nightly reconcile, and the reads of the seller's Customers list and the
 // admin's Customers tab of a seller. Plain functions: use cases cannot extend one another.
 
-export interface SellerCustomerDependencies extends CustomerReadModelPeers {
+export interface SellerCustomerDependencies {
+  readonly identity: CustomerReadModelPeers['identity'];
+  readonly ordering: OrderStatsPeer & SellerOrdersPeer;
+  readonly engagement: CustomerReadModelPeers['engagement'];
   readonly unitOfWork: UnitOfWork;
   readonly sellerCustomers: SellerCustomerRepository;
   readonly codes: CustomerCodes;

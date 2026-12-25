@@ -202,6 +202,13 @@ export interface AccountSellerTotals {
   readonly currency: string;
 }
 
+/** One confirmed order as the audience facts read it: ids and an instant. */
+export interface RecentPurchase {
+  readonly confirmedAt: Temporal.Instant;
+  readonly offerIds: readonly Id<'Offer'>[];
+  readonly deliveryQuoteIds: readonly string[];
+}
+
 export interface OrderRepository {
   /**
    * One row per seller the account has a confirmed order with: how many seller orders, the first
@@ -211,6 +218,17 @@ export interface OrderRepository {
     market: MarketContext,
     accountId: Id<'Account'>,
   ): Promise<readonly AccountSellerTotals[]>;
+
+  /**
+   * The account's confirmed orders since an instant, newest first, at most `limit`, each with the
+   * offers of its lines and the delivery quotes of its seller orders.
+   */
+  recentPurchasesOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly RecentPurchase[]>;
 
   /** The totals of one account's confirmed orders and succeeded refunds, read in one unit. */
   totalsOf(market: MarketContext, accountId: Id<'Account'>): Promise<AccountOrderTotals>;
