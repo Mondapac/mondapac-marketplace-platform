@@ -1259,10 +1259,11 @@ describe('settings', () => {
     flag.IS_REACT_ACT_ENVIRONMENT = false;
     try {
       // The observer answers in the microtask after the commit, before the passive effects.
-      const select = await new Promise<HTMLElement>((resolve) => {
+      const select = await new Promise<HTMLElement>((resolve, reject) => {
         const watch = new MutationObserver(() => {
           const card = find();
           if (card === null) return;
+          clearTimeout(missing);
           watch.disconnect();
           Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(
             card,
@@ -1271,6 +1272,11 @@ describe('settings', () => {
           card.dispatchEvent(new Event('change', { bubbles: true }));
           resolve(card);
         });
+        // Ends here, not at the test's own limit, so that the flag below is always put back.
+        const missing = setTimeout(() => {
+          watch.disconnect();
+          reject(new Error('The Language card did not appear'));
+        }, 3000);
         watch.observe(document.body, { childList: true, subtree: true });
       });
       await new Promise((resolve) => setTimeout(resolve, 50));
