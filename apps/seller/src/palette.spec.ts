@@ -81,6 +81,17 @@ describe('seller palette index', () => {
     expect(searchPalette(sellerPaletteEntries('approved', [], text), 'bank')).toEqual([]);
   });
 
+  it('finds the Marketing pages by their words, with Marketing as their place', () => {
+    const entries = sellerPaletteEntries('approved', ALL_KEYS, text);
+    const found = (query: string) => searchPalette(entries, query)[0];
+    expect(found('QR code')?.href).toBe('/invite-customers');
+    expect(found('cashback')?.href).toBe('/exclusive-perks');
+    expect(found('coupon')?.href).toBe('/discounts');
+    for (const query of ['QR code', 'cashback', 'coupon']) {
+      expect(found(query)?.context, query).toBe('Marketing');
+    }
+  });
+
   it('has unique setting ids, each on a page of the settings map', () => {
     const ids = settingEntries.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -22,6 +22,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -163,6 +164,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts,
     };
@@ -1063,6 +1065,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   describe('settling the payment (the webhook path)', () => {
     const confirm = (orderId: string, over: Record<string, unknown> = {}) =>
       new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId,
         paymentIntentId: 'pi_card_1',
         amount: money(TOTAL, currency),
@@ -1189,6 +1193,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   describe('Pay again on a cart a paid order was placed from (FE-20261128-checkout-idempotency-key)', () => {
     const confirm = (orderId: string) =>
       new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId,
         paymentIntentId: 'pi_card_1',
         amount: money(TOTAL, currency),
@@ -1316,6 +1322,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
       // The second payment's signed event: the same cart is paid already, so it is voided.
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
         amount: money(TOTAL, currency),
@@ -1337,6 +1345,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       if (!second.ok) throw new Error('pay failed');
 
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
         amount: money(TOTAL, currency),

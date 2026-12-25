@@ -42,6 +42,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -153,6 +154,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -233,6 +235,8 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -270,6 +274,8 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
     });
     if (!stored.ok) throw new Error('could not store the order');
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

@@ -138,6 +138,8 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
           acceptedAt: paidAt,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
