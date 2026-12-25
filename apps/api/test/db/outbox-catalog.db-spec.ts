@@ -581,6 +581,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Net revenue PR 1.2: the relay's claim indexes of promotions.outbox and wallet.outbox.
   'marketing.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON marketing.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Marketing PR 3.5: one live invite code per shop, and the referrals the hourly check walks.
+  'marketing.seller_referral_links_one_live_per_seller_key':
+    'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
+  'marketing.seller_referrals_open_idx':
+    "CREATE INDEX seller_referrals_open_idx ON marketing.seller_referrals USING btree (market_id, id) WHERE (status = ANY (ARRAY['JOINED'::text, 'RUNNING'::text, 'HELD'::text]))",
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':

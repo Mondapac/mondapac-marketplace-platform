@@ -22,6 +22,7 @@ import { OrderingModule } from './ordering';
 import { PaymentsModule } from './payments';
 import { CommissionPayoutsModule } from './commission-payouts';
 import { CommissionPayoutsDisputesModule } from './commission-payouts/disputes-binding.module';
+import { MarketingPaymentsModule } from './marketing/payments-binding.module';
 import { MembershipsOrderEventsModule } from './memberships/memberships-order-events.module';
 import { PromotionsOrderEventsModule } from './promotions/promotions-order-events.module';
 import { TaxModule } from './tax';
@@ -93,13 +94,15 @@ export const CORE_MODULES = [
  * `CustomersSectionsModule` binds the customer page's sections to the modules that own their data.
  * `SellerHealthModule` binds the three health feeds (ordering, reviews, commission-payouts) to the
  * sellers nightly run. `SellerStoreStatusModule` binds the open orders a store confirms before it
- * closes for days to ordering. `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
- * and ordering, which reach commission-payouts. `PromotionsOrderEventsModule` subscribes promotions
- * to ordering's events (ordering imports promotions). `MembershipsOrderEventsModule` feeds the buyer
- * club's order counting from ordering the same way. `LanguagesGateBindingModule` binds catalog's and
- * certification's fixed-list counts to the languages publish gate (catalog reaches languages).
- * `CourierInvoiceOrdersModule` binds ordering's references and frozen quotes to the check of a
- * courier's invoice in shipping (ordering imports shipping).
+ * closes for days to ordering. `CommissionPayoutsDisputesModule` binds the dispute consumer of
+ * commission-payouts to payments and ordering, which reach commission-payouts.
+ * `MarketingPaymentsModule` binds the bank account comparison of the shop referral to payments
+ * (payments reaches marketing through ordering). `PromotionsOrderEventsModule` subscribes
+ * promotions to ordering's events (ordering imports promotions). `MembershipsOrderEventsModule`
+ * feeds the buyer club's order counting from ordering the same way. `LanguagesGateBindingModule`
+ * binds catalog's and certification's fixed-list counts to the languages publish gate (catalog
+ * reaches languages). `CourierInvoiceOrdersModule` binds ordering's references and frozen quotes to
+ * the check of a courier's invoice in shipping (ordering imports shipping).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -109,6 +112,7 @@ export const BINDING_MODULES = [
   CustomersReadModelsModule,
   CustomersSectionsModule,
   CommissionPayoutsDisputesModule,
+  MarketingPaymentsModule,
   PromotionsOrderEventsModule,
   MembershipsOrderEventsModule,
   LanguagesGateBindingModule,

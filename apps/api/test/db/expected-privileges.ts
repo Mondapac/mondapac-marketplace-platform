@@ -1964,6 +1964,31 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 3.2: a source is written once.
     'marketing.account_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 3.5: published terms and a drawn invite code never change; a referral keeps its
+    // two shops, link, terms and joining time.
+    'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'marketing.seller_referral_links': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['revoked_at'],
+    },
+    'marketing.seller_referrals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'counted_at',
+        'counted_minor',
+        'decided_at',
+        'decided_by_account_id',
+        'goal_ends_at',
+        'goal_reached_at',
+        'hold_reasons',
+        'referrer_reward_slot',
+        'referrer_reward_year',
+        'reject_reason',
+        'status',
+        'version',
+      ],
+    },
     'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],

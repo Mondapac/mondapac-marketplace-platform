@@ -8,9 +8,21 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  */
 export const MARKETING_CAMPAIGN_BUDGET_STEP_UP = 'marketing.campaign-budget.approve';
 
+/**
+ * Publishing new terms of the shop referral program: always (R15). The use case spends the proof in
+ * the unit that writes the version, as the campaign budget does.
+ */
+export const MARKETING_SELLER_REFERRAL_TERMS_STEP_UP = 'marketing.seller-referral-terms.publish';
+
 export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
     key: MARKETING_CAMPAIGN_BUDGET_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  {
+    key: MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

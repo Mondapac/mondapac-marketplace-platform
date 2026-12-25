@@ -413,6 +413,7 @@
   { "name": "commission-payouts.record-seller-cashback-return", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-delivered", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-paid", "rule": "system" },
+  { "name": "commission-payouts.released-sales", "rule": "system" },
   { "name": "commission-payouts.run-payouts", "rule": "system" },
   { "name": "commission-payouts.seller-lost-disputes", "rule": "system" },
   { "name": "commission-payouts.seller-order-payout-anchor", "rule": "system" },
@@ -918,6 +919,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
+  { "name": "marketing.check-seller-referrals", "rule": "system" },
   {
     "name": "marketing.claim-own-account-source",
     "rule": "own-resources",
@@ -928,8 +930,14 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  {
+    "name": "marketing.join-by-referral-code",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "marketing.move-account-sources", "rule": "system" },
   { "name": "marketing.open-campaign-link", "rule": "anonymous" },
+  { "name": "marketing.open-referral-code", "rule": "anonymous" },
   { "name": "marketing.read-account-source", "rule": "system" },
   {
     "name": "marketing.read-own-account-source",
@@ -945,6 +953,11 @@
   { "name": "marketing.view-content-times", "rule": "anonymous" },
   { "name": "marketing.view-content-times-system", "rule": "system" },
   { "name": "marketing.view-link-counting", "rule": "anonymous" },
+  {
+    "name": "marketing.view-own-referral-progress",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "memberships.count-club-order", "rule": "system" },
   { "name": "memberships.evaluate-buyer", "rule": "system" },
   { "name": "memberships.forget-club-buyer", "rule": "system" },
@@ -1149,6 +1162,7 @@
   { "name": "payments.read-fees", "rule": "system" },
   { "name": "payments.receive-stripe-event", "rule": "anonymous" },
   { "name": "payments.resolve-transfers", "rule": "system" },
+  { "name": "payments.same-payout-account", "rule": "system" },
   { "name": "payments.sync-payout-schedules", "rule": "system" },
   { "name": "payments.transfer-by-key", "rule": "system" },
   {
@@ -1484,6 +1498,7 @@
   },
   { "name": "sellers.run-seller-health", "rule": "system" },
   { "name": "sellers.run-seller-health-requests", "rule": "system" },
+  { "name": "sellers.same-business", "rule": "system" },
   { "name": "sellers.search-store-names", "rule": "anonymous" },
   { "name": "sellers.seed-seller-cultures", "rule": "system" },
   { "name": "sellers.seed-service-areas", "rule": "system" },

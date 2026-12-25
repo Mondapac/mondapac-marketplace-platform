@@ -13,6 +13,10 @@ export interface MarketingSettings {
   readonly campaignDisplay: boolean;
   /** Whether campaign links are counted and tied to orders; off, a link only opens its page. */
   readonly campaignLinks: boolean;
+  /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
+  readonly sellerReferral: boolean;
+  /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
+  readonly commissionRateBps: number | null;
 }
 
 export interface MarketingPolicy {

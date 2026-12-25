@@ -10,6 +10,11 @@ import {
   LEDGER_REPORT_READER,
   type LedgerReportReader,
 } from '../application/ports/ledger-report.reader';
+import {
+  RELEASED_SALES_READER,
+  type ReleasedSalesReader,
+} from '../application/ports/released-sales.reader';
+import { PrismaReleasedSalesReader } from './prisma-released-sales.reader';
 import { PrismaLedgerReportReader } from './prisma-ledger-report.reader';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
@@ -91,6 +96,12 @@ import { SellersSellerDirectory } from './sellers-seller-directory';
 
 /** Binds the ports of commission-payouts. Only this layer may reach `PrismaService`. */
 export const commissionPayoutsProviders: readonly FactoryProvider[] = [
+  {
+    provide: RELEASED_SALES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReleasedSalesReader =>
+      new PrismaReleasedSalesReader(prisma),
+  },
   {
     provide: LEDGER_REPORT_READER,
     inject: [PrismaService],

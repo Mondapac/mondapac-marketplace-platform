@@ -37,7 +37,14 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
 import type { PaymentsDependencies } from './application/payments-dependencies';
-import { CONNECTED_ACCOUNT_STORE } from './application/ports/connected-account-store';
+import {
+  CONNECTED_ACCOUNT_STORE,
+  type ConnectedAccountStore,
+} from './application/ports/connected-account-store';
+import {
+  PAYOUT_ACCOUNT_FINGERPRINTS,
+  type PayoutAccountFingerprints,
+} from './application/ports/payout-account-fingerprints';
 import { CONNECT_GATEWAY } from './application/ports/connect-gateway';
 import { DISPUTE_STORE } from './application/ports/dispute-store';
 import { EXTERNAL_ACCOUNT_KEYRING } from './application/ports/external-account-keyring';
@@ -70,13 +77,19 @@ import { OpenPayoutAccountLink } from './application/use-cases/open-payout-accou
 import { OrderDisputeFactsQuery } from './application/use-cases/order-dispute-facts.use-case';
 import { OrderFeeFactsQuery } from './application/use-cases/order-fee-facts.use-case';
 import { PayoutReadinessQuery } from './application/use-cases/payout-readiness.use-case';
+import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
-import { PAYMENTS_FACADE, PAYMENTS_REPORTING_FACADE } from './contracts';
+import {
+  PAYMENTS_ACCOUNT_MATCH_FACADE,
+  PAYMENTS_FACADE,
+  PAYMENTS_REPORTING_FACADE,
+  type PaymentsAccountMatchFacade,
+} from './contracts';
 import { PAYMENTS_PERMISSIONS } from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
@@ -293,6 +306,23 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       ) => new type(gate, { unitOfWork, ordering, disputes, audit, stepUp, sheetWriter, clock }),
     })),
     {
+      provide: SamePayoutAccount,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CONNECTED_ACCOUNT_STORE, PAYOUT_ACCOUNT_FINGERPRINTS],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        accounts: ConnectedAccountStore,
+        fingerprints: PayoutAccountFingerprints,
+      ) => new SamePayoutAccount(gate, { unitOfWork, accounts, fingerprints }),
+    },
+    {
+      provide: PAYMENTS_ACCOUNT_MATCH_FACADE,
+      inject: [SamePayoutAccount],
+      useFactory: (same: SamePayoutAccount): PaymentsAccountMatchFacade => ({
+        samePayoutAccount: (context, first, second) => same.execute(context, { first, second }),
+      }),
+    },
+    {
       provide: PAYMENTS_FACADE,
       inject: [
         PayoutReadinessQuery,
@@ -349,6 +379,11 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       feeReadSubscriptions(enqueue),
     ),
   ],
-  exports: [PAYMENTS_FACADE, PAYMENTS_WORK_QUEUE_FACADE, PAYMENTS_REPORTING_FACADE],
+  exports: [
+    PAYMENTS_FACADE,
+    PAYMENTS_ACCOUNT_MATCH_FACADE,
+    PAYMENTS_WORK_QUEUE_FACADE,
+    PAYMENTS_REPORTING_FACADE,
+  ],
 })
 export class PaymentsModule {}
