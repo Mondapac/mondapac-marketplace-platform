@@ -47,6 +47,16 @@ export const lineTaxBps = (
   provisionalTaxBps: number,
 ): number => frozenTaxRateBps ?? provisionalTaxBps;
 
+/** The highest tax rate a line may carry: the tax module's own bound (50 %). */
+const MAX_LINE_TAX_BPS = 5000;
+/** A frozen line tax rate: null (a line placed before rates were frozen) or 0 to 50 % in bps. */
+export const taxRateFits = (value: unknown): boolean =>
+  value === null ||
+  (typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= MAX_LINE_TAX_BPS);
+
 /** One line's commission, worked out the one way the ledger posts it. */
 export interface LineCommission {
   /** The amount the rate is applied to: the line without its tax. */

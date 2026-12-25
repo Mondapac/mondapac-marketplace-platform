@@ -6,7 +6,13 @@ import type {
   SellerCashback,
   SellerCashbackReturn,
 } from '../contracts/commission-payouts.facade';
-import { commissionOn, isRateBps, lineCommission, lineTaxBps } from '../domain/commission';
+import {
+  commissionOn,
+  isRateBps,
+  lineCommission,
+  lineTaxBps,
+  taxRateFits,
+} from '../domain/commission';
 import {
   isCredit,
   totalsOf,
@@ -20,6 +26,7 @@ import { reverseLine, reverseShipping } from '../domain/reversal';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import type { LedgerPage } from './ports/ledger.repository';
 import { sellerIdOf } from './rate-flow';
+import { lockRewardsToReturn, lockRewardsToUse } from './reward-flow';
 
 // The seller ledger (Phase 5 package 5): when a seller order is paid, one `sale` row per line,
 // one `commission` row per line (on the line amount without GST, at the rate frozen at
@@ -30,6 +37,8 @@ import { sellerIdOf } from './rate-flow';
 // `refund-commission` per refunded line, `refund-shipping` for a shipping part), each worked out
 // from the stored rows of the seller order, never from a price. A refund the platform bears
 // posts nothing (owner decision Q-O2).
+// Marketing plan PR 3.6: a reward the seller order holds lowers its commission rows, which keep the
+// part not taken (`reward_amount`); a refund the seller bears gives its share of that part back.
 
 export type LedgerFailure =
   | { readonly code: 'access.denied' }
@@ -56,6 +65,8 @@ export interface LedgerEntryView {
   readonly amount: bigint;
   readonly rateBps: number | null;
   readonly baseAmount: bigint | null;
+  /** The part of the commission a reward took off (a reversal: gave back); null without one. */
+  readonly rewardAmount: bigint | null;
   /** The refund (or dispute) a reversal row comes from; null for the original kinds. */
   readonly sourceId: string | null;
   readonly occurredAt: Temporal.Instant;
@@ -119,6 +130,7 @@ const view = (entry: LedgerEntry): LedgerEntryView => ({
   amount: entry.amount.amount,
   rateBps: entry.rateBps,
   baseAmount: entry.baseAmount,
+  rewardAmount: entry.rewardAmount ?? null,
   sourceId: entry.sourceId,
   occurredAt: entry.occurredAt,
   recordedAt: entry.recordedAt,
@@ -205,17 +217,6 @@ const isAmount = (value: unknown): value is bigint =>
 /** A line's standard rate: absent or null, or a rate never below the line's own. */
 const standardRateFits = (standard: unknown, rateBps: number): boolean =>
   standard === undefined || standard === null || (isRateBps(standard) && standard >= rateBps);
-
-/** The highest tax rate a line may carry: the tax module's own bound (50 %). */
-const MAX_LINE_TAX_BPS = 5000;
-
-/** A frozen line tax rate: null (a line placed before rates were frozen) or 0 to 50 % in bps. */
-const taxRateFits = (value: unknown): boolean =>
-  value === null ||
-  (typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0 &&
-    value <= MAX_LINE_TAX_BPS);
 
 /** Checks the facts ordering sends; anything malformed refuses the whole seller order. */
 function checkPaid(paid: PaidSellerOrder, currency: string): readonly string[] {
@@ -364,10 +365,16 @@ export async function recordSellerOrderPaid(
   return deps.unitOfWork.run<'recorded' | 'already-recorded', LedgerFailure>(
     context.market,
     async () => {
+      // The rewards are locked before the ledger is read, as a release does: only one of them wins.
+      const rewards = await lockRewardsToUse(deps, context.market, paid);
       if (await deps.ledger.hasSellerOrder(context.market, paid.sellerOrderId)) {
         return ok('already-recorded' as const);
       }
-      const inserted = await deps.ledger.append(context.market, entries);
+      const used = await rewards.use(commissionsOf(entries), now);
+      const inserted = await deps.ledger.append(
+        context.market,
+        used.size === 0 ? entries : entries.map((entry) => lowered(entry, used)),
+      );
       if (inserted > 0) {
         await publishPosting(deps, context, {
           sellerOrderId: paid.sellerOrderId,
@@ -380,6 +387,27 @@ export async function recordSellerOrderPaid(
       return ok(inserted === 0 ? ('already-recorded' as const) : ('recorded' as const));
     },
   );
+}
+
+/** The commission of each line, as its row says it. */
+const commissionsOf = (entries: readonly LedgerEntry[]): ReadonlyMap<Id<'OrderLine'>, bigint> =>
+  new Map(
+    entries.flatMap((entry) =>
+      entry.kind === 'commission' && entry.orderLineId !== null
+        ? [[entry.orderLineId, entry.amount.amount] as const]
+        : [],
+    ),
+  );
+
+/** A commission row less the reward its line uses, which the row keeps. */
+function lowered(entry: LedgerEntry, used: ReadonlyMap<Id<'OrderLine'>, bigint>): LedgerEntry {
+  const reward =
+    entry.kind === 'commission' && entry.orderLineId !== null
+      ? used.get(entry.orderLineId)
+      : undefined;
+  if (reward === undefined) return entry;
+  const { amount, currency } = entry.amount;
+  return { ...entry, amount: money(amount - reward, currency), rewardAmount: reward };
 }
 
 const MAX_LINE_QUANTITY = 999;
@@ -468,6 +496,7 @@ export async function recordRefund(
   return deps.unitOfWork.run<'recorded' | 'already-recorded' | 'nothing-to-post', LedgerFailure>(
     context.market,
     async () => {
+      const rewards = await lockRewardsToReturn(deps, context.market, refund.sellerOrderId);
       const stored = await deps.ledger.listSellerOrder(context.market, refund.sellerOrderId);
       // Every line was free and the platform's carrier delivers: the paid flow wrote no rows, so a
       // refund of the delivery fee alone has nothing to reverse.
@@ -518,6 +547,7 @@ export async function recordRefund(
             commission: commission.amount.amount,
             commissionBase: commission.baseAmount,
             saved,
+            reward: commission.rewardAmount ?? null,
           },
           line.unitsBefore,
           line.units,
@@ -548,6 +578,7 @@ export async function recordRefund(
           ...(saved === null || reversed.saved === undefined || commission.standardRateBps == null
             ? {}
             : { standardRateBps: commission.standardRateBps, savedAmount: reversed.saved }),
+          ...(reversed.reward === undefined ? {} : { rewardAmount: reversed.reward }),
         });
       }
       if (refund.shipping !== null) {
@@ -581,6 +612,8 @@ export async function recordRefund(
         if (row.sourceId === null || row.sourceId === refund.refundId) continue;
         const key = `${row.kind}/${row.orderLineId ?? ''}`;
         reversedBefore.set(key, (reversedBefore.get(key) ?? 0n) + row.amount.amount);
+        const reward = `reward/${row.orderLineId ?? ''}`;
+        reversedBefore.set(reward, (reversedBefore.get(reward) ?? 0n) + (row.rewardAmount ?? 0n));
       }
       const ORIGINAL_OF: Partial<Record<LedgerKind, LedgerKind>> = {
         'refund-sale': 'sale',
@@ -593,10 +626,15 @@ export async function recordRefund(
           (reversedBefore.get(`${entry.kind}/${entry.orderLineId ?? ''}`) ?? 0n) +
           entry.amount.amount;
         if (row === undefined || total > row.amount.amount) return inconsistent;
+        const reward =
+          (reversedBefore.get(`reward/${entry.orderLineId ?? ''}`) ?? 0n) +
+          (entry.rewardAmount ?? 0n);
+        if (entry.rewardAmount != null && reward > (row.rewardAmount ?? 0n)) return inconsistent;
       }
       if (entries.length === 0) return ok('nothing-to-post' as const);
       const inserted = await deps.ledger.append(context.market, entries);
       if (inserted > 0) {
+        await rewards.giveBack(refund.refundId, refund.lines, common.recordedAt);
         await publishPosting(deps, context, {
           sellerOrderId: refund.sellerOrderId,
           sellerId: refund.sellerId,

@@ -22,6 +22,17 @@ import type {
   PayoutTermsRepository,
 } from '../../src/modules/commission-payouts/application/ports/payout-terms.repository';
 import type { PayoutTermsPolicy } from '../../src/modules/commission-payouts/application/ports/payout-terms-policy';
+import type {
+  CommissionRewardRepository,
+  RewardHold,
+  RewardSource,
+} from '../../src/modules/commission-payouts/application/ports/commission-reward.repository';
+import type {
+  CommissionReward,
+  RewardCloseReason,
+  RewardEntry,
+  RewardHoldStatus,
+} from '../../src/modules/commission-payouts/domain/commission-reward';
 import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
 
 // In-memory stand-ins for the package 6b stores, keyed by Market like the real tables (a fake that
@@ -287,6 +298,137 @@ export class MemoryDisputeDecisions {
   }
 }
 
+/** The commission rewards of every Market; a lock is nothing here (test/db covers them). */
+export class MemoryRewards implements CommissionRewardRepository {
+  readonly sources = new Map<string, RewardCloseReason | null>();
+  readonly rewards = new Map<string, { market: string; reward: CommissionReward }>();
+  readonly holds = new Map<string, RewardHold>();
+  readonly entries: { market: string; entry: RewardEntry }[] = [];
+
+  private rewardsIn(market: MarketContext): CommissionReward[] {
+    return [...this.rewards.values()]
+      .filter((row) => row.market === market.marketId)
+      .map((row) => row.reward);
+  }
+  private change(id: string, change: Partial<CommissionReward>) {
+    const row = this.rewards.get(id)!;
+    this.rewards.set(id, { ...row, reward: { ...row.reward, ...change } });
+  }
+  lockSource(market: MarketContext, source: RewardSource) {
+    const at = key(market, source.id);
+    if (!this.sources.has(at)) this.sources.set(at, null);
+    return Promise.resolve({ closed: this.sources.get(at) !== null });
+  }
+  closeSource(market: MarketContext, source: RewardSource, reason: RewardCloseReason) {
+    this.sources.set(key(market, source.id), reason);
+    return Promise.resolve();
+  }
+  bySource(market: MarketContext, source: RewardSource) {
+    return Promise.resolve(this.rewardsIn(market).filter((one) => one.sourceId === source.id));
+  }
+  lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>) {
+    const ends = this.rewardsIn(market)
+      .filter((one) => one.sellerId === sellerId && one.kind === 'RATE' && one.cancelledAt === null)
+      .map((one) => one.endsAt)
+      .sort((a, b) => Temporal.Instant.compare(a, b));
+    return Promise.resolve(ends.at(-1) ?? null);
+  }
+  insert(market: MarketContext, rewards: readonly CommissionReward[]) {
+    for (const reward of rewards) {
+      this.rewards.set(reward.id, { market: market.marketId, reward });
+    }
+    return Promise.resolve();
+  }
+  cancel(
+    _market: MarketContext,
+    rewardIds: readonly Id<'CommissionReward'>[],
+    now: Temporal.Instant,
+  ) {
+    for (const id of rewardIds) this.change(id, { cancelledAt: now });
+    return Promise.resolve();
+  }
+  liveOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[], now: Temporal.Instant) {
+    return Promise.resolve(
+      this.rewardsIn(market).filter(
+        (one) =>
+          sellerIds.includes(one.sellerId) &&
+          one.cancelledAt === null &&
+          Temporal.Instant.compare(one.startsAt, now) <= 0 &&
+          Temporal.Instant.compare(now, one.endsAt) < 0,
+      ),
+    );
+  }
+  lock(market: MarketContext, rewardIds: readonly Id<'CommissionReward'>[]) {
+    return Promise.resolve(this.rewardsIn(market).filter((one) => rewardIds.includes(one.id)));
+  }
+  openHolds(
+    market: MarketContext,
+    holds: readonly Pick<RewardHold, 'sellerOrderId' | 'sellerId' | 'orderId'>[],
+    now: Temporal.Instant,
+  ) {
+    const fresh = holds.filter((one) => !this.holds.has(key(market, one.sellerOrderId)));
+    for (const { sellerOrderId, sellerId, orderId } of fresh) {
+      const hold = { sellerOrderId, sellerId, orderId, status: 'HELD' as const, heldAt: now };
+      this.holds.set(key(market, sellerOrderId), hold);
+    }
+    return Promise.resolve(fresh.length === holds.length);
+  }
+  lockHolds(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return Promise.resolve(sellerOrderIds.flatMap((id) => this.holds.get(key(market, id)) ?? []));
+  }
+  holdsOf(market: MarketContext, orderId: Id<'Order'>) {
+    return Promise.resolve(
+      [...this.holds]
+        .filter(([at, one]) => at === key(market, one.sellerOrderId) && one.orderId === orderId)
+        .map(([, one]) => one),
+    );
+  }
+  settleHold(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    status: Exclude<RewardHoldStatus, 'HELD'>,
+  ) {
+    const at = key(market, sellerOrderId);
+    this.holds.set(at, { ...this.holds.get(at)!, status });
+    return Promise.resolve();
+  }
+  ordersStillHeld(
+    market: MarketContext,
+    query: { before: Temporal.Instant; after: Id<'Order'> | null; limit: number },
+  ) {
+    const orders = [...this.holds]
+      .filter(
+        ([at, one]) =>
+          at === key(market, one.sellerOrderId) &&
+          one.status === 'HELD' &&
+          Temporal.Instant.compare(one.heldAt, query.before) < 0 &&
+          (query.after === null || one.orderId > query.after),
+      )
+      .map(([, one]) => one.orderId);
+    return Promise.resolve([...new Set(orders)].sort().slice(0, query.limit));
+  }
+  entriesOf(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return Promise.resolve(
+      this.entries
+        .filter(
+          (row) =>
+            row.market === market.marketId && sellerOrderIds.includes(row.entry.sellerOrderId),
+        )
+        .map((row) => row.entry),
+    );
+  }
+  move(market: MarketContext, entries: readonly RewardEntry[]) {
+    for (const entry of entries) {
+      this.entries.push({ market: market.marketId, entry });
+      const { takenMinor } = this.rewards.get(entry.rewardId)!.reward;
+      this.change(entry.rewardId, {
+        takenMinor: takenMinor + (entry.kind === 'HOLD' ? entry.amount : -entry.amount),
+      });
+    }
+    return Promise.resolve();
+  }
+}
+
 export function payoutStores(policy: PayoutTermsPolicy) {
   const termsOverrides = new MemoryTermsOverrides();
   return {
@@ -296,6 +438,7 @@ export function payoutStores(policy: PayoutTermsPolicy) {
     holds: new MemoryHolds(),
     disputes: new MemoryDisputeDecisions(),
     cursors: new MemoryCursors(),
+    rewards: new MemoryRewards(),
     outbox: new RecordingCpOutbox(),
     stepUp: new AllowingStepUp(),
   };

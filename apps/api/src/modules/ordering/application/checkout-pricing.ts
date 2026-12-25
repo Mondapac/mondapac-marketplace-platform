@@ -1,6 +1,11 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { lineCommission, type CommissionRateMap } from '../../commission-payouts';
+import {
+  applyRewards,
+  lineCommission,
+  rewardByLine,
+  type CommissionRateMap,
+} from '../../commission-payouts';
 import type {
   BuyerDiscount,
   CodeRefusal,
@@ -96,6 +101,11 @@ export interface OrderDiscounts {
   readonly gifts: readonly GiftOffer[];
   /** The lines a near-expiry sale sells units of, with the date on their pack, by {@link lineKeyOf}. */
   readonly packDates: ReadonlyMap<string, LinePackDate>;
+  /**
+   * What the sellers' commission rewards take off each line's commission, by {@link lineKeyOf}, as
+   * this quote counted it (marketing 3.6). The order holds at most this; the buyer never sees it.
+   */
+  readonly rewards: ReadonlyMap<string, bigint>;
   /** Whether the Market's promotions are on, so whether a code can give anything at all. */
   readonly codesOn: boolean;
 }
@@ -177,23 +187,38 @@ export async function quoteDiscounts(
   // The order's commission as the ledger will post it: on each line after the seller's share of
   // its discount. The first quote is given the commission with no discount; when the shares it
   // answers move the commission and the platform funds part of the discounts, the cart is quoted
-  // again with the commission those shares give (the platform's share is capped by it).
-  const commissionOf = (sellerShares: ReadonlyMap<string, bigint>): bigint =>
-    planLines.reduce(
-      (sum, { seller, line }, index) =>
-        sum +
-        lineCommission({
-          amount:
-            line.unitPrice.amount * BigInt(line.quantity) -
-            (sellerShares.get(`line-${index}`) ?? 0n),
-          taxInclusive: line.taxInclusive,
-          // The line's own tax rate by its category (0 when GST-free), as the ledger takes it out.
-          taxBps: lineTaxRates[index]!,
-          rateBps: input.rates.get(seller)!.rateBps,
-        }).commission,
+  // again with the commission those shares give (the platform's share is capped by it). What a
+  // seller's rewards take off its commission is not there to fund a discount (marketing 3.6).
+  const commissionOf = (
+    sellerShares: ReadonlyMap<string, bigint>,
+  ): { readonly net: bigint; readonly rewards: ReadonlyMap<string, bigint> } => {
+    const priced = planLines.map(({ seller, line }, index) => ({
+      seller,
+      key: lineKeyOf(line),
+      ...lineCommission({
+        amount:
+          line.unitPrice.amount * BigInt(line.quantity) - (sellerShares.get(`line-${index}`) ?? 0n),
+        taxInclusive: line.taxInclusive,
+        // The line's own tax rate by its category (0 when GST-free), as the ledger takes it out.
+        taxBps: lineTaxRates[index]!,
+        rateBps: input.rates.get(seller)!.rateBps,
+      }),
+    }));
+    const rewards = rewardByLine(
+      plan.sellers.flatMap(({ sellerId }) =>
+        applyRewards(
+          priced.filter((line) => line.seller === sellerId),
+          input.rates.get(sellerId)!.rewards ?? [],
+        ),
+      ),
+    );
+    const net = priced.reduce(
+      (sum, line) => sum + line.commission - (rewards.get(line.key) ?? 0n),
       0n,
     );
-  let commission = commissionOf(new Map());
+    return { net, rewards };
+  };
+  let commission = commissionOf(new Map()).net;
   let covered: OrderDiscounts | null = null;
   for (let attempt = 0; attempt < QUOTE_ATTEMPTS; attempt += 1) {
     const request: QuoteRequest = {
@@ -219,7 +244,7 @@ export async function quoteDiscounts(
     }
     const read = readQuote(quoted.value, plan.currency, lineIds, shippingIds);
     if (read === null) return unavailable();
-    const next = commissionOf(read.sellerShares);
+    const { net: next, rewards } = commissionOf(read.sellerShares);
     const discounts: OrderDiscounts = {
       request,
       summary: discountSummaryOf(quoted.value),
@@ -236,6 +261,7 @@ export async function quoteDiscounts(
           return line === undefined ? [] : [[line.key, entry] as const];
         }),
       ),
+      rewards,
       codesOn: quoted.value.enabled,
     };
     if (next === commission || quoted.value.totals.platformShare === 0n) return ok(discounts);

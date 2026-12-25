@@ -74,6 +74,7 @@ import {
   FakeOrderWallet,
   FakeInventory,
   FakeCommission,
+  FakeCommissionRewards,
   FakeTax,
   FakeTaxCategories,
   FakePickupAddresses,
@@ -274,6 +275,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     tax: new FakeTax(),
     taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
     commission: new FakeCommission(),
+    commissionRewards: new FakeCommissionRewards(),
     orderProducts: new FakeOrderProducts(),
     marketSettings: new StoredSettings(),
     // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.

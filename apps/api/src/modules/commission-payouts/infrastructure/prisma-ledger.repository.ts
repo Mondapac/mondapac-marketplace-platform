@@ -27,6 +27,7 @@ export interface Row {
   readonly baseAmount: bigint | null;
   readonly standardRateBps?: number | null;
   readonly savedAmount?: bigint | null;
+  readonly rewardAmount?: bigint | null;
   readonly sourceId: string | null;
   readonly occurredAt: Date;
   readonly recordedAt: Date;
@@ -46,6 +47,7 @@ export const toEntry = (row: Row): LedgerEntry => ({
   ...(row.savedAmount === undefined || row.savedAmount === null
     ? {}
     : { standardRateBps: row.standardRateBps ?? null, savedAmount: row.savedAmount }),
+  ...(row.rewardAmount == null ? {} : { rewardAmount: row.rewardAmount }),
   sourceId: row.sourceId as Id<'Refund'> | Id<'Dispute'> | null,
   occurredAt: toInstant(row.occurredAt),
   recordedAt: toInstant(row.recordedAt),
@@ -111,6 +113,7 @@ export class PrismaLedgerRepository implements LedgerRepository {
         baseAmount: entry.baseAmount,
         standardRateBps: entry.standardRateBps ?? null,
         savedAmount: entry.savedAmount ?? null,
+        rewardAmount: entry.rewardAmount ?? null,
         sourceId: entry.sourceId,
         occurredAt: toDate(entry.occurredAt),
         recordedAt: toDate(entry.recordedAt),
