@@ -26,7 +26,11 @@ import { PriceSeries } from '../../domain/price-series';
 import { ConfigPricingPolicyProvider } from '../../infrastructure/config-pricing-policy-provider';
 import { OfferSellUnitsUnavailableError } from '../ports/offer-sell-units';
 import { REFUSAL_ROWS_PER_ACTOR } from '../refusals/offer-write-refusal';
-import { SetRegularPrice, type SetRegularPriceInput } from './set-regular-price.use-case';
+import {
+  SetRegularPrice,
+  type SetRegularPriceInput,
+  type SetRegularPriceOutput,
+} from './set-regular-price.use-case';
 
 // `pricing.set-regular-price` in memory (pricing design 3.1, 4.4, 5.2, 8, 9; slice 1 part 3b),
 // on both Market fixtures: AU (AUD, GST-inclusive, T = 1/2 both ways) and the synthetic ZZ
@@ -289,7 +293,9 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
       let version: number | null = null;
       // A typing mistake far below, far above, and the price the seller means.
       for (const amount of [1n, fixture.max, fixture.base]) {
-        const written = valueOf(await t.useCase.execute(t.context, t.input(amount, version)));
+        const written: SetRegularPriceOutput = valueOf(
+          await t.useCase.execute(t.context, t.input(amount, version)),
+        );
         expect(written.status).toBe('accepted');
         version = written.seriesVersion;
         t.advance(1000);
