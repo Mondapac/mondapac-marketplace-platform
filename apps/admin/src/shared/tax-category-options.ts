@@ -36,3 +36,12 @@ export function useTaxCategoryOptions(
     label: t.has(labelKey) ? t(labelKey) : readable(code),
   }));
 }
+
+/**
+ * The name of a starting tax by its code alone, for an answer that carries no `labelKey`; null is
+ * the seller's own choice, in the caller's words.
+ */
+export function useTaxValueLabel(sellerChooses: string): (code: string | null) => string {
+  const t = useTranslations('catalog.tax');
+  return (code) => (code === null ? sellerChooses : t.has(code) ? t(code) : readable(code));
+}

@@ -1,7 +1,9 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import { ok } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { RevertOutcome, RevertRequest, SystemChangeReverter } from '../../system-requests';
+import { restructureTaxChanges } from '../domain/category-tax-rule';
+import { planMove } from '../domain/category-restructure';
 import { canDiscard, planReorder, type EditableCategory } from '../domain/category-edit';
 import { attributeIdOf, editorAccountOf as attributeEditorOf } from './attributes/attribute-editor';
 import {
@@ -28,6 +30,7 @@ import { AttributeDefinitionCreate } from './use-cases/attribute-definition-crea
 import { discardAttributeInUnit } from './use-cases/attribute-definition-discard.use-case';
 import { CategoryCreate } from './use-cases/category-create.use-case';
 import { CategoryMove, moveSpec } from './use-cases/category-move.use-case';
+import { readTaxTree } from './categories/category-tax-rules';
 import { CategoryReorder } from './use-cases/category-reorder.use-case';
 
 // The reverters of the creates and moves of area catalogue (Admin Inbox › System requests, owner
@@ -38,7 +41,8 @@ import { CategoryReorder } from './use-cases/category-reorder.use-case';
 //   product revision), else hidden (with its live descendants); one already hidden stays so;
 // - a moved category is moved back under its parent before, only while it is still under the new
 //   one (last among the old siblings: its old place is not kept), with the same plan and
-//   certification check as a move (`check`, before the unit);
+//   certification check as a move (`check`, before the unit), and never when that would change
+//   the tax a category inherits (`not-permitted`: that needs a two-step code, so a normal move);
 // - a reorder is swapped back while both categories still hold the places it gave them;
 // - a new attribute definition is discarded while it is still a draft; once published the revert
 //   is `not-permitted` (the request can only be approved: archiving is a separate action).
@@ -116,6 +120,11 @@ export class CategoryMoveReverter implements SystemChangeReverter {
       reason: MOVE_UNDONE_REASON,
       maxDepth: this.deps.policy.maxCategoryDepth(context.market),
       requestId: request.requestId,
+      // A decision carries no tax draft and no two-step code, so an undo never changes inherited
+      // tax (ADR-0073 decision 10.1 has no exception for an undo): the admin moves the category
+      // back in the panel, with a code. Asked under the tree lock, so a rule set after `check`
+      // is seen too.
+      confirmTax: (total) => Promise.resolve(err({ code: 'category.tax-changes', total })),
       opened: () => Promise.resolve(ok(null)),
     });
   }
@@ -123,6 +132,7 @@ export class CategoryMoveReverter implements SystemChangeReverter {
   /**
    * Before the unit: the decider holds the restructure key, and the move back passes the plan and
    * certification's check of the categories it would take off the products' paths (fail closed).
+   * A move back that changes inherited tax is refused here, and again in the unit.
    */
   async check(context: CallContext, request: RevertRequest): Promise<'ok' | 'not-permitted'> {
     this.#cleared.forget(request.requestId);
@@ -140,6 +150,7 @@ export class CategoryMoveReverter implements SystemChangeReverter {
       if (seen === undefined || seen.parentId !== now) return 'ok';
       const spec = this.#spec(context, request, back);
       if (spec === null) return 'ok';
+      if (await this.#changesTax(context, id.value, back)) return 'not-permitted';
       const cleared = await clearRestructure(this.deps, context, spec);
       if (!cleared.ok) return 'not-permitted';
       this.#cleared.put(context, request.requestId, cleared.value);
@@ -147,6 +158,36 @@ export class CategoryMoveReverter implements SystemChangeReverter {
     } catch {
       return 'not-permitted';
     }
+  }
+
+  /** Whether moving back changes the tax rule a live category inherits (ADR-0073 decision 10.1). */
+  async #changesTax(
+    context: CallContext,
+    id: Id<'Category'>,
+    parentId: Id<'Category'> | null,
+  ): Promise<boolean> {
+    const { market } = context;
+    const { deps } = this;
+    const read = await deps.unitOfWork.run<boolean, never>(
+      market,
+      async () => {
+        const tree = await readTaxTree(deps, market);
+        const node = tree?.nodes.find((entry) => entry.id === id);
+        if (tree === null || node === undefined) return ok(false); // the revert answers that
+        const plan = planMove(
+          tree.nodes,
+          node,
+          parentId,
+          deps.policy.maxCategoryDepth(market),
+          new Map(),
+        );
+        if (!plan.ok) return ok(false);
+        const offered = deps.policy.taxCategoryCodes(market);
+        return ok(restructureTaxChanges(tree.nodes, tree.rules, offered, plan.value).length > 0);
+      },
+      { readOnly: true },
+    );
+    return !read.ok || read.value;
   }
 
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
@@ -175,7 +216,8 @@ export class CategoryMoveReverter implements SystemChangeReverter {
       );
       // A plan the tree refuses now (a sibling took the name, the depth, a new certificate rule)
       // is a change since the move: nothing was written.
-      return moved.ok ? 'reverted' : 'changed-since';
+      if (moved.ok) return 'reverted';
+      return moved.error.code === 'category.tax-changes' ? 'not-permitted' : 'changed-since';
     } catch (error) {
       if (error instanceof StaleAggregateError) return 'changed-since';
       throw error;

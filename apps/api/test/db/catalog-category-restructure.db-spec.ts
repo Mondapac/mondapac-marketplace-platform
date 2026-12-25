@@ -10,17 +10,20 @@ import type { AuthorisationCheck } from '../../src/platform/authz';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
-import type { CategoryRestructureRouteDependencies } from '../../src/modules/catalog/application/categories/category-restructure';
 import { NO_PROPOSAL, NO_REVIEW } from '../../src/modules/catalog/application/catalogue-review';
 import { CategoryArchive } from '../../src/modules/catalog/application/use-cases/category-archive.use-case';
 import { CategoryMerge } from '../../src/modules/catalog/application/use-cases/category-merge.use-case';
-import { CategoryMove } from '../../src/modules/catalog/application/use-cases/category-move.use-case';
+import {
+  CategoryMove,
+  type CategoryMoveDependencies,
+} from '../../src/modules/catalog/application/use-cases/category-move.use-case';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaTagReevaluationRequests } from '../../src/modules/catalog/infrastructure/prisma-tag-reevaluation-requests';
 import { NO_COUNTS } from '../../src/modules/catalog/application/ports/tag-reevaluation-requests';
 import type { EditableCategory } from '../../src/modules/catalog/domain/category-edit';
 import { runStructural } from '../../src/modules/catalog/application/categories/category-editor';
+import { PrismaCategoryTaxRuleStore } from '../../src/modules/catalog/infrastructure/prisma-category-tax-rule.store';
 import { PrismaCategoryEditStore } from '../../src/modules/catalog/infrastructure/prisma-category-edit.store';
 import { PrismaPlatformCategoryRepository } from '../../src/modules/catalog/infrastructure/prisma-platform-category.repository';
 import { CATALOG_EVENTS } from '../../src/modules/catalog/domain/events';
@@ -551,7 +554,7 @@ describe.each(TEST_MARKETS)(
       let audits: AuditEntry[];
       let events: PendingEvent[];
       let asked: string[][];
-      let deps: CategoryRestructureRouteDependencies;
+      let deps: CategoryMoveDependencies;
       let requests: PrismaTagReevaluationRequests;
       const admin = (): CallContext =>
         testCallContext(
@@ -596,6 +599,10 @@ describe.each(TEST_MARKETS)(
             },
             retired: () => Promise.resolve(ok(undefined)),
           },
+          taxRules: new PrismaCategoryTaxRuleStore(db.service),
+          // No rule in these tests, so no move asks for a code (catalog-category-tax-rules.db-spec).
+          stepUp: { consume: () => Promise.reject(new Error('no code is asked')) },
+          taxProbe: { execute: () => Promise.resolve(ok({ held: true })) },
           offers: new PrismaOfferRepository(db.service, ids),
           requests,
           audit: {
