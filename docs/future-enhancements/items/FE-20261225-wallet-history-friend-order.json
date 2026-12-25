@@ -2,10 +2,10 @@
   "id": "FE-20261225-wallet-history-friend-order",
   "area": "users",
   "title": "The wallet history route gives the friend's order id for an invite reward",
-  "desc": "GET wallet/me/history answers the orderId of each journal. The credit a buyer gets for inviting a friend is written with the friend's qualifying order, so the inviter receives the id of somebody else's order. The id opens nothing (GET orders/:id answers 404 to another customer) and the buyer site does not use the route, but it should not be told. Fix: leave orderId out of promo grants in that answer, as GET promotions/rewards/history does.",
+  "desc": "GET wallet/me/history answers the orderId of each journal. The credit a buyer gets for inviting a friend is written with the friend's qualifying order, so the inviter receives the id of somebody else's order. The id opens nothing (GET orders/:id answers 404 to another customer) and the buyer site does not use the route, but it should not be told. Fix: leave orderId out of promo grants in that answer, as GET promotions/rewards/history does. Done on 25 Dec 2026: the customer's own history gives no order for a promo grant or a clawback; admins still see it.",
   "src": "Marketing PR 3.9 (savings and activity), 25 Dec 2026",
   "date": "2026-12-25",
   "trig": "before the first real buyer referral program that rewards with store credit",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

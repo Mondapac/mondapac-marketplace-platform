@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useMemo, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { formatDate } from '../format/date.ts';
 import { formatInstantDay } from '../format/instant.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
@@ -33,15 +33,30 @@ export function AccountArea({
     () => (source.live && customer ? { ...source, customer, mobile: '' } : source),
     [source, customer],
   );
+  // The session ended on an open page: what had the focus is gone, so the log-in's heading takes it.
+  const login = useRef<HTMLElement>(null);
+  const wasSignedIn = useRef(false);
+  const isSignedIn = customer !== null;
+  useLayoutEffect(() => {
+    const hasEnded = wasSignedIn.current && !isSignedIn;
+    wasSignedIn.current = isSignedIn;
+    if (hasEnded && document.activeElement === document.body) {
+      login.current?.querySelector('h1')?.focus();
+    }
+  }, [isSignedIn]);
   // The session is still being read: show neither the log-in page nor the account.
   if (!sessionReady) return null;
   if (!customer)
     return (
       <div className="ac">
-        <section className="ac-card ac-auth">
+        <section className="ac-card ac-auth" ref={login}>
           {source.live ? <SocialOutcomeNotice signedIn={false} /> : null}
           <AuthForms
-            heading={(title) => <h1 className="ac-ah">{title}</h1>}
+            heading={(title) => (
+              <h1 className="ac-ah" tabIndex={-1}>
+                {title}
+              </h1>
+            )}
             startMode={startMode}
             {...(source.live ? { signIn, finishCodeSignIn } : {})}
             onSignedIn={() => {

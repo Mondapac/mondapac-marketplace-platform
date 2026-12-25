@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../shell/store-context.tsx';
 import type { CartCoupon, DiscountCodeAnswer, Money } from '../../storefront/types.ts';
 import { call, isRecord, type ApiResult } from '../customer-api.ts';
+import { useSignedOut } from './use-signed-out.ts';
 
 // The buyer's own coupons and added codes (marketing plan PR 1.5): `GET promotions/coupons/mine` and
 // `POST promotions/coupons` through the same-origin relay. The API takes the buyer from the session
@@ -180,8 +181,10 @@ export function useMyRewards(): {
   const { live, customer } = useStore();
   const signedIn = live && customer !== null;
   const [state, setState] = useState<RewardsState>({ kind: signedIn ? 'loading' : 'off' });
+  const isSignedOut = useSignedOut();
   const reload = useCallback(async () => {
     const result = await readMyRewards();
+    if (isSignedOut(result)) return false;
     setState((before) =>
       result.kind === 'ok'
         ? { kind: 'ok', rewards: result.value }
@@ -190,7 +193,7 @@ export function useMyRewards(): {
           : { kind: 'failed' },
     );
     return result.kind === 'ok';
-  }, []);
+  }, [isSignedOut]);
   useEffect(() => {
     setState({ kind: signedIn ? 'loading' : 'off' });
     if (signedIn) void reload();
