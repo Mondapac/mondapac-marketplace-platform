@@ -842,7 +842,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.catalogOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-3)).toBe(`catalog.forget-reporter:${BUYER}`);
+      expect(facades.calls.at(-4)).toBe(`catalog.forget-reporter:${BUYER}`);
     });
 
     it('a failed lock-out of the sessions leaves the request executing and erases nothing', async () => {
