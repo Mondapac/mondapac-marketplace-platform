@@ -33,12 +33,14 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ConfirmCourierInvoice } from '../application/use-cases/confirm-courier-invoice.use-case';
 import { DecideCourierInvoiceLines } from '../application/use-cases/decide-courier-invoice-lines.use-case';
+import { EnterCourierInvoiceGst } from '../application/use-cases/enter-courier-invoice-gst.use-case';
 import { VoidCourierInvoice } from '../application/use-cases/void-courier-invoice.use-case';
 import {
   ConfirmCourierInvoiceRequest,
   CourierInvoiceStateBody,
   DecideCourierInvoiceLinesRequest,
   DecidedCourierInvoiceLinesBody,
+  EnterCourierInvoiceGstRequest,
   VoidCourierInvoiceRequest,
 } from './courier-invoice-decisions.dto';
 import { closedBody, refusal } from './http-answers';
@@ -74,7 +76,7 @@ const STEP_UP_UNAVAILABLE = { ...ERROR, description: 'access.unavailable' };
 /**
  * Deciding on the lines of a courier's invoice, confirming and voiding it (delivery cost report,
  * phase 3). Thin adapter. Every answer is `no-store`; a log line holds ids, counts and the outcome,
- * never the reason of a void or anything of a line.
+ * never a reason, an amount or anything of a line.
  */
 @ApiTags('shipping')
 @RoutePopulation('admin')
@@ -87,6 +89,7 @@ export class CourierInvoiceDecisionsController {
     private readonly decideLines: DecideCourierInvoiceLines,
     private readonly confirmInvoice: ConfirmCourierInvoice,
     private readonly voidInvoice: VoidCourierInvoice,
+    private readonly enterGst: EnterCourierInvoiceGst,
   ) {}
 
   @Post(':invoiceId/lines/decisions')
@@ -170,6 +173,32 @@ export class CourierInvoiceDecisionsController {
     const json = this.#body(request, response, body, ['version', 'reason']);
     const result = await this.voidInvoice.execute(context, { ...json, invoiceId });
     return this.#answer('shipping.void-courier-invoice-route', context, result);
+  }
+
+  // No `@RequiresStepUp`: only a confirmed invoice asks for a code, bound to that invoice.
+  @Post(':invoiceId/gst')
+  @Write(EnterCourierInvoiceGstRequest, 'shipping.courier-invoice-gst-known, -voided or -conflict')
+  @ApiOperation({
+    summary: 'Enter the GST of a courier invoice from its paper',
+    description:
+      KEYS +
+      'For an invoice with a line whose GST the file did not state; the lines stay unknown. It may ' +
+      'be corrected the same way. A confirmed invoice needs a fresh two-step code ' +
+      '(shipping.courier-invoice.enter-gst, subject `<invoice id>:<version>`); an open one does not.',
+  })
+  @ApiOkResponse({ type: CourierInvoiceStateBody })
+  @ApiForbiddenResponse(STEP_UP_FORBIDDEN)
+  @ApiServiceUnavailableResponse(STEP_UP_UNAVAILABLE)
+  async gst(
+    @Call() context: CallContext,
+    @Param('invoiceId') invoiceId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<CourierInvoiceStateBody> {
+    const json = this.#body(request, response, body, ['version', 'gstMinor', 'reason']);
+    const result = await this.enterGst.execute(context, { ...json, invoiceId });
+    return this.#answer('shipping.enter-courier-invoice-gst-route', context, result);
   }
 
   #body(

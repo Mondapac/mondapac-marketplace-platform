@@ -37,7 +37,7 @@ import type { PopupOfferFacts, PopupRewardFacts } from './ports/popup-offers';
 import type { SiteOffer, SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey, type SlideOfferRef } from '../domain/sliders';
 import type { SiteOfferList } from './ports/site-offers';
-import type { PopupOfferRef } from '../domain/popups';
+import { NO_END, type PopupOfferRef } from '../domain/popups';
 import type { PublishedPopupDependencies } from './storefront-dependencies';
 import { MemoryPopupSettingsStore } from './popup-settings/memory-popup-settings-store';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
@@ -434,6 +434,181 @@ describe.each([
     expect((await value<PopupDetailView>(put(bar('center')))).draft?.content?.alignment).toBe(
       'center',
     );
+  });
+
+  describe('a sign-up form (guest sign-up PR 1.1)', () => {
+    const signUp = (overrides: object = {}) => ({
+      internalName: 'Guest sign-up',
+      content: { layout: 'sign-up', headline: 'Make your next shop easier', benefits: ['One'] },
+      targeting: { audience: 'guests', holdoutPercent: 40, pages: [{ scope: 'home' }] },
+      timing: { trigger: 'page-number', pageNumber: 3, delaySeconds: 5, restDays: 14 },
+      endsAt: undefined,
+      noEnd: true,
+      ...overrides,
+    });
+    const put = (popup: PopupDetailView, input: Record<string, unknown>) =>
+      run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change(input) });
+    /** A sign-up form as approval will leave it once the site can show one (PR 1.3). */
+    const plantedForm = async (extra = {}) => {
+      const popup = await live({ internalName: 'Guest sign-up', ...extra });
+      const row = popups.versionRows.get(popup.live!.id)!;
+      const { content, targeting, timing } = signUp();
+      popups.versionRows.set(row.id, { ...row, content, targeting, timing, endsAt: NO_END });
+      popups.popups.set(popup.id, { ...popups.popups.get(popup.id)!, endsAt: NO_END });
+      return popup;
+    };
+
+    it('is saved without an end, copied without one and restored the same', async () => {
+      const popup = await made(editor, signUp());
+      expect(popup.endsAt).toEqual(NO_END);
+      expect(popup.draft).toMatchObject({
+        content: { layout: 'sign-up', benefits: ['One'] },
+        targeting: { audience: 'guests', holdoutPercent: 40 },
+        timing: { trigger: 'page-number', pageNumber: 3, delaySeconds: 5, restDays: 14 },
+      });
+      const copy = await value<PopupDetailView>(
+        run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+      );
+      expect(copy.endsAt).toEqual(NO_END);
+      expect(copy.draft?.content?.benefits).toEqual(['One']);
+      const content = { ...signUp().content, benefits: ['Two'] };
+      const changed = await value<PopupDetailView>(put(popup, signUp({ content })));
+      expect(changed.draft?.content?.benefits).toEqual(['Two']);
+      const back = await value<PopupDetailView>(
+        run(RestoreStorefrontPopupVersion, editor, { popup: popup.id, body: { versionNo: 1 } }),
+      );
+      expect(back.draft).toMatchObject({ content: { benefits: ['One'] }, endsAt: NO_END });
+    });
+
+    it('is never served, resumed or changed in kind while a part of its row is damaged', async () => {
+      const popup = await plantedForm();
+      const row = popups.versionRows.get(popup.live!.id)!;
+      const targeting = { audience: 'guests', pages: [{ scope: 'home' }] };
+      const everyone = { pages: [{ scope: 'home' }] };
+      const timing = { trigger: 'page-number', delaySeconds: 5, restDays: 14 };
+      const before = popups.popups.get(popup.id)!;
+      const damaged = [
+        { targeting },
+        { targeting: everyone },
+        { timing },
+        { timing: { trigger: 'delay' } },
+        { content: { headline: 'Card', ctaLabel: 'Go', ctaPath: '/offers' } },
+        { content: { ...signUp().content, look: 'picture' } },
+      ];
+      popups.popups.set(popup.id, { ...popups.popups.get(popup.id)!, state: 'paused' });
+      for (const part of damaged) {
+        popups.versionRows.set(row.id, { ...row, ...part });
+        expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
+          code: 'storefront.popup-version-unreadable',
+        });
+      }
+      // The last one is of a newer release: still a sign-up form, so a card may not replace it.
+      expect(await errorOf(put(popup, {}))).toMatchObject({
+        fields: [{ path: 'content.layout', code: 'fixed' }],
+      });
+      popups.popups.set(popup.id, before);
+      for (const part of damaged) {
+        popups.versionRows.set(row.id, { ...row, ...part });
+        expect((await ask()).popups).toEqual([]);
+      }
+    });
+
+    it('has no end in the calendar where two forms meet', async () => {
+      await plantedForm({ priority: 85 });
+      await plantedForm({ priority: 65 });
+      const query = { from: T0.toString(), to: T0.add({ hours: 7 * 24 }).toString() };
+      const calendar = await value<PopupCalendar>(
+        run(ViewStorefrontPopupCalendar, reader, { query }),
+      );
+      expect(calendar.overlaps.map(({ endsAt }) => endsAt)).toEqual([NO_END]);
+    });
+
+    it('never turns into another popup, nor another popup into one', async () => {
+      const fixed = {
+        code: 'validation.failed',
+        fields: [{ path: 'content.layout', code: 'fixed' }],
+      };
+      expect(await errorOf(put(await made(editor, signUp()), {}))).toEqual(fixed);
+      expect(await errorOf(put(await made(), signUp()))).toEqual(fixed);
+    });
+
+    it('cannot be approved or resumed before the site can show it, and is flagged if it is live', async () => {
+      const notServed = {
+        code: 'storefront.popup-target-not-served',
+        fields: [{ path: 'content.layout', code: 'not-served' }],
+      };
+      const popup = await submitted(editor, signUp());
+      expect(
+        await errorOf(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+        ),
+      ).toEqual(notServed);
+      const planted = await plantedForm();
+      const page = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      expect(page.items.find((row) => row.id === planted.id)?.attention).toEqual([
+        'target-not-served',
+      ]);
+      await value(run(PauseStorefrontPopup, pauser, { popup: planted.id }));
+      expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: planted.id }))).toEqual(
+        notServed,
+      );
+    });
+
+    it('comes to the buyer beside the three promotions, in its place, and never as `popup`', async () => {
+      const promos = [];
+      for (const priority of [90, 80, 70, 60]) promos.push(await live({ priority }));
+      const form = await plantedForm({ priority: 85 });
+      await plantedForm({ priority: 65 });
+      const answer = await ask();
+      expect(answer.popups.map(({ id: each }) => each)).toEqual([
+        promos[0]!.id,
+        form.id,
+        promos[1]!.id,
+        promos[2]!.id,
+      ]);
+      expect(answer.popup?.id).toBe(promos[0]!.id);
+      expect(answer.popups[0]).not.toHaveProperty('signUp');
+      expect(answer.popups[1]).toMatchObject({
+        layout: 'sign-up',
+        headline: 'Make your next shop easier',
+        ctaLabel: null,
+        href: null,
+        trigger: 'page-number',
+        delaySeconds: 5,
+        signUp: { benefits: ['One'], pageNumber: 3, holdoutPercent: 40 },
+      });
+      // Alone it is in the list, and an older site still reads "no popup".
+      for (const { id: each } of promos) {
+        await value(run(PauseStorefrontPopup, pauser, { popup: each }));
+      }
+      clock.set(T0.add({ minutes: 5 }));
+      expect(await ask()).toMatchObject({ popups: [{ id: form.id }], popup: null });
+      expect((await ask()).nextChangeAt).toBeNull();
+    });
+
+    it('is a kind of its own in the list, its counts and its export, and ends on no day', async () => {
+      await made(editor, { internalName: 'Window' });
+      await made(editor, signUp());
+      const names = async (query: object) =>
+        (await value<PopupListPage>(run(ListStorefrontPopups, reader, { query }))).items.map(
+          ({ internalName }) => internalName,
+        );
+      expect(await names({ kind: 'sign-up' })).toEqual(['Guest sign-up']);
+      expect(await names({ kind: 'modal' })).toEqual(['Window']);
+      expect(await names({ endsFrom: T0.toString() })).toEqual(['Window']);
+      expect(await names({ sort: 'ends', direction: 'desc' })).toEqual(['Guest sign-up', 'Window']);
+      expect(
+        await value(run(CountStorefrontPopups, reader, { query: { kind: 'sign-up' } })),
+      ).toMatchObject({ all: 1, draft: 1 });
+      const file = await new ExportStorefrontPopups(gate, {
+        ...deps,
+        sheetWriter: undefined as never,
+      }).execute(reader, { query: { kind: 'sign-up' } });
+      if (!file.ok) throw new Error('no file');
+      let out = '';
+      for await (const chunk of file.value.chunks) out += String(chunk);
+      expect(out).toMatch(/Guest sign-up,Sign-up form,Draft,[^,]+,No end date/u);
+    });
   });
 
   describe('the public read under failure and repetition', () => {

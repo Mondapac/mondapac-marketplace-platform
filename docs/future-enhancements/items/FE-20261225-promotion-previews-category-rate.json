@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-promotion-previews-category-rate",
+  "area": "admin",
+  "title": "Promotion previews use the tax rate of each product",
+  "desc": "The admin's promotion test cart works out the commission cap with the provisional tax rate for every line, and the sample of a seller's own discount asks for the default rate even when a product is named. For GST-free goods both show too little commission (a $24.00 line: $3.27 instead of $3.60). Display only: checkout and the ledger use the line's own rate. Read each named product's tax category and its rate in force; tax categoryRates refuses admins today, so the test cart needs a read of its own.",
+  "src": "Tax section PR 0.2, review by Hassan and Mohammad",
+  "date": "2026-12-25",
+  "trig": "With tax section PR 0.4, which touches the same previews",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -319,6 +319,15 @@ export interface PromotionsReportingFacade {
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
 
   /**
+   * The buyer referrals held for an admin, for the admin work queue. Key `promotions.referral.view`,
+   * platform admins only. None while promotions are off.
+   */
+  referralsToReview(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /**
    * The running discounts that used {@link BUDGET_WARNING_PERCENT}% of their budget or more, the
    * first-order discount against this month's. The same key; nothing here has a deadline or an
    * entry time.

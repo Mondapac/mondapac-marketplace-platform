@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import { writeChunks, type ExportFile } from '../../../platform/list-export';
 
 // What every marketing route shares: the error format `{ statusCode, code, details? }`, the closed
 // JSON body, the status of each refusal, `Cache-Control: no-store` and a log line of codes only. A
@@ -89,6 +90,32 @@ export function versionIn(request: Request): number | null {
 
 export function noStore(response: Response): void {
   response.setHeader('Cache-Control', 'no-store');
+}
+
+/** Sends an export as an attachment. */
+export async function sendFile(
+  logger: Logger,
+  msg: string,
+  context: CallContext,
+  response: Response,
+  file: ExportFile,
+): Promise<void> {
+  response.status(200);
+  response.setHeader('Content-Type', file.contentType);
+  response.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  try {
+    await writeChunks(response, file.chunks);
+  } catch {
+    // The status line is gone: end the connection, so the client sees a failed download.
+    logger.warn({
+      msg,
+      code: 'stream-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    response.destroy();
+  }
 }
 
 /** Logs the outcome and answers the value, or throws the refusal as its HTTP error. */

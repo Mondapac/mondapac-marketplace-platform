@@ -296,7 +296,9 @@ import { ProductGroupsQuery } from './application/use-cases/product-groups.use-c
 import { ProductGroupsSystemQuery } from './application/use-cases/product-groups-system.use-case';
 import { ProductsForLinkingQuery } from './application/use-cases/products-for-linking.use-case';
 import { SELLER_PRODUCT_OWNERS_READER } from './application/ports/seller-product-owners.reader';
+import { SELLERS_WITH_PRODUCTS_READER } from './application/ports/sellers-with-products.reader';
 import { SellerProductOwnersQuery } from './application/use-cases/seller-product-owners.use-case';
+import { SellersWithProductsQuery } from './application/use-cases/sellers-with-products.use-case';
 import {
   CATEGORY_TREE_READER,
   type CategoryTreeReader,
@@ -1021,6 +1023,7 @@ const PORT = {
   primaryCategoriesReader: OFFER_PRIMARY_CATEGORIES_READER,
   pendingRevisionsReader: PENDING_PRODUCT_REVISIONS_READER,
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
+  sellersWithProductsReader: SELLERS_WITH_PRODUCTS_READER,
   productLinkingReader: PRODUCT_LINKING_READER,
   productGroupsReader: PRODUCT_GROUPS_READER,
   productCardsReader: PUBLISHED_PRODUCT_CARDS_READER,
@@ -4744,6 +4747,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       productOwnersReader: true,
     }),
+    useCaseProvider(SellersWithProductsQuery, {
+      unitOfWork: true,
+      sellersWithProductsReader: true,
+    }),
     useCaseProvider(ProductGroupsQuery, { unitOfWork: true, productGroupsReader: true }),
     useCaseProvider(ProductGroupsSystemQuery, { unitOfWork: true, productGroupsReader: true }),
     useCaseProvider(ProductsForLinkingQuery, {
@@ -4871,6 +4878,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         PublishedProductImagesQuery,
         PendingProductRevisionsQuery,
         SellerProductOwnersQuery,
+        SellersWithProductsQuery,
         ProductsForLinkingQuery,
         ProductGroupsQuery,
         ProductGroupsSystemQuery,
@@ -4899,6 +4907,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         publishedProductImages: PublishedProductImagesQuery,
         pendingProductRevisions: PendingProductRevisionsQuery,
         sellerProductOwners: SellerProductOwnersQuery,
+        sellersWithProducts: SellersWithProductsQuery,
         productsForLinking: ProductsForLinkingQuery,
         productGroups: ProductGroupsQuery,
         productGroupsSystem: ProductGroupsSystemQuery,
@@ -4927,6 +4936,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           publishedProductImages,
           pendingProductRevisions,
           sellerProductOwners,
+          sellersWithProducts,
           productsForLinking,
           productGroups,
           productGroupsSystem,

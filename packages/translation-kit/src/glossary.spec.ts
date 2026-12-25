@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Glossary, GlossaryTerm } from './draft-checks';
+import { CERTIFICATE_NAMES } from './human-only';
 
 // The glossary files (docs/modules/languages/drafts.md): complete, and free of what a translation may
 // not hold. The claim words of the entries are checked by the API's test, which has the word lists.
@@ -19,12 +20,25 @@ it('holds each term once', () => {
 });
 
 it('leaves the names of certificate types to people', () => {
+  expect(certificateNames).toEqual(CERTIFICATE_NAMES);
   expect(terms.filter(({ term }) => certificateNames.includes(term))).toEqual([]);
+});
+
+it('writes the certificate names in Persian as the owner chose them', () => {
+  const fa = read('fa.json') as Record<string, unknown>;
+  expect(certificateNames.map((name) => fa[name])).toEqual([
+    ['حلال'],
+    ['کوشر'],
+    ['وگن'],
+    ['ارگانیک'],
+  ]);
 });
 
 it.each(languages)('%s translates every term, and nothing else', (name) => {
   const entries = read(name) as Record<string, unknown>;
-  expect(Object.keys(entries).sort()).toEqual(terms.map(({ term }) => term).sort());
+  // The name of a certificate type stands here once a person has chosen its word.
+  const translated = Object.keys(entries).filter((term) => !certificateNames.includes(term));
+  expect(translated.sort()).toEqual(terms.map(({ term }) => term).sort());
   for (const [term, words] of Object.entries(entries)) {
     if (!Array.isArray(words) || words.length === 0) throw new Error(`${term}: no translation`);
     for (const word of words as unknown[]) {

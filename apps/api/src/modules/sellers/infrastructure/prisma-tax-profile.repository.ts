@@ -8,14 +8,11 @@ import {
   type TaxRecorderKind,
   type TaxRegistrationPeriod,
 } from '../domain/tax-registration';
+import { fromLocalDate, toLocalDate } from './local-date';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
-/** A `date` column is read as midnight UTC of that calendar day. */
-const toLocalDate = (date: Date): Temporal.PlainDate =>
-  Temporal.PlainDate.from(date.toISOString().slice(0, 10));
-const fromLocalDate = (date: Temporal.PlainDate): Date => new Date(`${date.toString()}T00:00:00Z`);
 
 /** A stored row that breaks the domain's rules: a fault of the data, never a value to use. */
 export class StoredTaxPeriodError extends Error {

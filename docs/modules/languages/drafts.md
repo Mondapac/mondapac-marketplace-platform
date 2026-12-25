@@ -16,17 +16,22 @@ database. This tool cannot prepare them; slice 2.2s needs a way to export them f
 
 `HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):
 legal pages, what a user agrees to or declares, badge texts and the texts that name a certificate type or say its
-state. `prepare` leaves them out, and the import of AI drafts will refuse them. The cookie choice (`consent.`,
-`cookies.`) and the review policy (`review-policy.`) are ordinary site texts: drafted, then approved one by one. A text that only mentions a certificate type in a sentence is drafted and marked
-`certificate-name`; the reader puts the word that people chose.
+state. `prepare` leaves them out, and the import of AI drafts refuses them. The cookie choice (`consent.`,
+`cookies.`) and the review policy (`review-policy.`) are drafted, and two different people approve each one. A text that only mentions a certificate type in a sentence is drafted and marked
+`certificate-name`; the reader checks that it holds the word that people chose.
 
 ## The glossary
 `packages/translation-kit/glossary/terms.json` holds the terms with a note on their meaning here, the names that
-are never translated (`keep`) and the names of certificate types (`certificateNames`, no translation proposed).
+are never translated (`keep`) and the names of certificate types (`certificateNames`).
 `<language>.json` holds the translations of each term: the first is the one to write, the others are accepted by the
 check. `"check": false` marks a word that ordinary sentences also use in another sense ("in order to"): the
 translator gets it, and its absence is no doubt. To change a word, edit the language's file; the tests check that
 every language has every term and that no entry holds a claim word its English does not have.
+
+A model never proposes the word for a certificate type: a person chooses it, and it stands in the language's file only
+then (Persian: the owner, 25 December 2026). The translator then gets that word for a sentence that mentions the type,
+and another word is a `glossary` doubt. The mark `certificate-name` stays in every case, and the names themselves and
+the badge texts are still written by people.
 
 ## Steps
 Run `pnpm --filter "@mondapac/api^..." build` first, so that the manifest is that of your commit. `<job>` is an empty
@@ -54,8 +59,9 @@ Give the translator and the second reader **only their own files**, never the fo
    columns Key, Fingerprint, `AI draft: <language>`, Check (the doubts, or `ok`), Details, Model and Run. It
    refuses while a problem is left.
 
-Only the AI-draft mode of the import (the second part of plan 2.1) reads these files. The ordinary import records
-the person who uploads as the author, so the text column has a name that it refuses.
+Upload the files in the admin panel: Content › Translations › Translator file › Upload, and choose "AI drafts". Only
+that mode reads them. The ordinary import records the person who uploads as the author, so the text column has a
+name that it refuses. What happens then: "AI drafts" in [notes.md](notes.md).
 
 `pnpm build` runs the whole path once on the cart texts (`scripts/check-draft-tools.mjs`).
 

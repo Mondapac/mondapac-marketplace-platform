@@ -25,10 +25,15 @@ import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryTranslations } from './testing/in-memory-translations';
 import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import type { TranslationsDependencies } from './translations-dependencies';
+import { ApproveAiDrafts } from './use-cases/approve-ai-drafts.use-case';
+import { ListAiDraftParts } from './use-cases/list-ai-draft-parts.use-case';
+import { SampleAiDrafts } from './use-cases/sample-ai-drafts.use-case';
+import { ApproveTranslation } from './use-cases/approve-translation.use-case';
 import { ExportTranslations } from './use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from './use-cases/list-translation-file-parts.use-case';
 import { ImportTranslations } from './use-cases/import-translations.use-case';
 import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
+import { SaveTranslation } from './use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 
 // The translator's XLSX file (language module build phase 6) on both Market fixtures: what the
@@ -42,6 +47,7 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const ADMIN = id<'Account'>(0xad);
+const SECOND = id<'Account'>(0xae);
 
 class RecordingAudit implements AuditWriter {
   readonly rows: AuditEntry[] = [];
@@ -77,17 +83,26 @@ const SITE = {
   legal: { terms: 'Our terms of service' },
   footer: { copyright: 'Copyright {year} <b>Mondapac</b>' },
 };
+/** Panel texts: 30 of one area, one that names money (sensitive) and one of the other panel. */
+const ORDERS = Object.fromEntries(
+  Array.from({ length: 30 }, (_, i) => [`step${i}`, `Order step ${i}`]),
+);
+const PANELS = {
+  admin: { orders: ORDERS, tax: { save: 'Save the rate' } },
+  seller: { orders: { title: 'Orders' } },
+};
+const COOKIES = { cookies: { body: 'We remember your cart' } };
 
 const FILE_HEADER = ['#', 'Type', 'Key', 'English', 'Notes', 'Persian', 'Fingerprint', 'Status'];
 
 describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const admin = (population: 'admin' | 'customer' = 'admin') =>
+  const admin = (population: 'admin' | 'customer' = 'admin', accountId = ADMIN) =>
     testCallContext(
       market,
       testAuthenticatedActor(market, {
         population,
-        accountId: ADMIN,
+        accountId,
         sessionId: id<'Session'>(0x61),
         sellerId: null,
       }),
@@ -648,6 +663,446 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       const file = await filled(await exported(), texts);
       const report = ok(await importFile({ language: 'fa', data: asBase64(file) }));
       expect(report).toMatchObject({ reviewed: 450, refused: 0 });
+    });
+
+    describe('a file of AI drafts', () => {
+      const english: Readonly<Record<string, string>> = {
+        'header.search': SITE.header.search,
+        'assistant.quick-halal': SITE.assistant['quick-halal'],
+        'legal.terms': SITE.legal.terms,
+        'footer.copyright': SITE.footer.copyright,
+        'cookies.body': COOKIES.cookies.body,
+        ...Object.fromEntries(
+          Object.entries(ORDERS).map(([key, text]) => [`admin-panel.orders.${key}`, text]),
+        ),
+        'admin-panel.tax.save': PANELS.admin.tax.save,
+        'seller-panel.orders.title': PANELS.seller.orders.title,
+      };
+      type Marks = { check?: string; details?: string; model?: string; run?: string };
+      /** What scripts/translation/drafts.mjs writes: `[key, text, marks]` per row. */
+      type DraftRow = readonly [string, string, Marks?];
+      const draftFile = async (...rows: DraftRow[]) => {
+        const workbook = new ExcelJS.Workbook();
+        const sheet = workbook.addWorksheet('Persian');
+        sheet.addRow([
+          'Key',
+          'Fingerprint',
+          'AI draft: Persian',
+          'Check',
+          'Details',
+          'Model',
+          'Run',
+        ]);
+        for (const [key, text, marks = {}] of rows) {
+          sheet.addRow([
+            key,
+            fingerprintOf(english[key] ?? key),
+            text,
+            marks.check ?? 'ok',
+            marks.details ?? '',
+            marks.model ?? 'model-1',
+            marks.run ?? 'run-1',
+          ]);
+        }
+        return asBase64(new Uint8Array(await workbook.xlsx.writeBuffer()));
+      };
+      const importDrafts = async (...rows: DraftRow[]) =>
+        ok(await importFile({ language: 'fa', data: await draftFile(...rows), aiDrafts: true }));
+      const row = (key: string) => store.find(market, 'fa', key);
+      const save = (key: string, text: string, expectedVersion: number) =>
+        new SaveTranslation(gate, deps).execute(admin(), {
+          language: 'fa',
+          key,
+          text,
+          expectedVersion,
+        });
+      const approve = (key: string, expectedVersion: number, context = admin()) =>
+        new ApproveTranslation(gate, deps).execute(context, {
+          language: 'fa',
+          key,
+          expectedVersion,
+        });
+
+      it('saves drafts of nobody with their source, and nothing goes live', async () => {
+        const report = await importDrafts([
+          'header.search',
+          'جستجو',
+          { check: 'glossary meaning', details: 'meaning:\u202e other\nwords' },
+        ]);
+        expect(report).toMatchObject({ aiDrafts: true, asDraft: true, drafts: 1, doubtful: 1 });
+        expect(await row('header.search')).toMatchObject({
+          status: 'draft',
+          authorAccountId: null,
+          approvedByAccountId: null,
+          ai: {
+            model: 'model-1',
+            run: 'run-1',
+            doubts: ['glossary', 'meaning'],
+            note: 'meaning: other words',
+          },
+        });
+        expect(store.revisions.at(-1)).toMatchObject({
+          changedBy: null,
+          ai: { model: 'model-1', run: 'run-1' },
+        });
+        expect(
+          audit.rows.map(({ action, after }) => [
+            action,
+            (after as { author?: string } | null)?.author,
+          ]),
+        ).toEqual([
+          ['languages.translation.saved', 'ai'],
+          ['languages.translations.imported', 'ai'],
+        ]);
+        expect(ok(await catalogue('fa'))?.messages).toEqual({});
+      });
+
+      it('saves a draft also when the request says that it is no draft', async () => {
+        const data = await draftFile(['header.search', 'جستجو']);
+        ok(await importFile({ language: 'fa', data, aiDrafts: true, asDraft: false }));
+        expect((await row('header.search'))?.status).toBe('draft');
+      });
+
+      it('needs the right import for each of the two files', async () => {
+        const drafts = await draftFile(['header.search', 'جستجو']);
+        expect(failure(await importFile({ language: 'fa', data: drafts }))).toEqual({
+          code: 'translations.columns-invalid',
+          columns: ['Persian'],
+        });
+        const data = asBase64(await exported());
+        expect(failure(await importFile({ language: 'fa', data, aiDrafts: true })).code).toBe(
+          'translations.columns-invalid',
+        );
+      });
+
+      it('finds the doubts again that the file does not name, and refuses a wrong text', async () => {
+        const report = await importDrafts(
+          ['assistant.quick-halal', 'گوشت حلال را نشان بده'],
+          ['footer.copyright', 'حق نشر {year} <b>Mondapac</b>'],
+          ['header.search', 'جستجو\u200e'],
+        );
+        expect((await row('assistant.quick-halal'))?.ai?.doubts).toEqual([
+          'certificate-name',
+          'claim',
+        ]);
+        expect((await row('footer.copyright'))?.ai?.doubts).toEqual([]);
+        expect(report).toMatchObject({ drafts: 2, doubtful: 1 });
+        expect(report.refusedRows).toEqual([
+          {
+            rowNumber: 4,
+            key: 'header.search',
+            code: 'rejected',
+            problems: [{ code: 'draft.invisible' }],
+          },
+        ]);
+      });
+
+      it.each([
+        [{ check: '' }],
+        [{ check: 'fine' }],
+        [{ check: 'ok meaning' }],
+        [{ model: '' }],
+        [{ run: '<b>run</b>' }],
+      ] as const)('refuses a row with the marks %j', async (marks) => {
+        const report = await importDrafts(['header.search', 'جستجو', marks]);
+        expect(report.refusedRows).toEqual([
+          { rowNumber: 2, key: 'header.search', code: 'marks-invalid' },
+        ]);
+      });
+
+      it('refuses a text that only people translate', async () => {
+        const report = await importDrafts(['legal.terms', 'شرایط ما']);
+        expect(report.refusedRows).toEqual([
+          { rowNumber: 2, key: 'legal.terms', code: 'human-only' },
+        ]);
+        expect(await row('legal.terms')).toBeNull();
+      });
+
+      it('takes the place of an older draft, never of what a person wrote or approved', async () => {
+        await importDrafts(
+          ['header.search', 'بگرد'],
+          ['footer.copyright', '{year} <b>Mondapac</b>'],
+        );
+        ok(await approve('footer.copyright', 1));
+        const own = ok(await save('assistant.quick-halal', 'گوشت حلال', 0));
+        expect(own.row.status).toBe('needs-approval');
+        const again = [
+          ['header.search', 'جستجو'],
+          ['footer.copyright', 'حق {year} <b>Mondapac</b>'],
+          ['assistant.quick-halal', 'حلال'],
+        ] as const;
+        expect(await importDrafts(...again)).toMatchObject({ drafts: 1, replaced: 1, kept: 2 });
+        expect((await row('header.search'))?.text).toBe('جستجو');
+        expect((await row('footer.copyright'))?.text).toBe('{year} <b>Mondapac</b>');
+        expect(await importDrafts(...again)).toMatchObject({ drafts: 0, unchanged: 1, kept: 2 });
+      });
+
+      it('goes live when one person approves it, also a sensitive one', async () => {
+        await importDrafts(['assistant.quick-halal', 'گوشت حلال را نشان بده']);
+        const { row: approved } = ok(await approve('assistant.quick-halal', 1));
+        expect(approved).toMatchObject({ status: 'reviewed', sensitive: true, aiDraft: null });
+        expect(await row('assistant.quick-halal')).toMatchObject({
+          authorAccountId: null,
+          approvedByAccountId: ADMIN,
+          ai: { model: 'model-1' },
+        });
+        expect(audit.rows.at(-1)).toMatchObject({
+          before: { status: 'draft' },
+          after: { status: 'reviewed', author: 'ai' },
+        });
+        expect(failure(await approve('assistant.quick-halal', 2)).code).toBe(
+          'translations.not-awaiting-approval',
+        );
+      });
+
+      it('refuses a row with open braces and saves the others', async () => {
+        const report = await importDrafts(
+          ['footer.copyright', 'حق {year <b>Mondapac</b>'],
+          ['header.search', 'جستجو'],
+        );
+        expect(report).toMatchObject({ drafts: 1, refused: 1 });
+        expect(report.refusedRows).toMatchObject([
+          { code: 'rejected', problems: [{ code: 'icu.syntax' }] },
+        ]);
+      });
+
+      it('does not come back as a person’s text in a file made before another text took its place', async () => {
+        await importDrafts(['header.search', 'جستجو کن']);
+        const old = await exported();
+        await importDrafts(['header.search', 'جستجو']);
+        const back = asBase64(old);
+        for (const dryRun of [true, false]) {
+          const report = ok(await importFile({ language: 'fa', data: back, dryRun }));
+          expect(report).toMatchObject({ reviewed: 0, refused: 1 });
+          expect(report.refusedRows).toMatchObject([{ key: 'header.search', code: 'ai-draft' }]);
+        }
+        ok(await save('header.search', 'جستجوی کالا', 2));
+        expect(ok(await importFile({ language: 'fa', data: back }))).toMatchObject({ refused: 1 });
+        expect((await row('header.search'))?.text).toBe('جستجوی کالا');
+      });
+
+      it('may be taken over as it is once its English changed, but not by a file', async () => {
+        await importDrafts(['header.search', 'جستجو']);
+        manifest = manifestOf(102, { ...SITE, header: { ...SITE.header, search: 'Search here' } });
+        ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+        expect((await row('header.search'))?.status).toBe('changed');
+        const file = await exported();
+        expect(ok(await importFile({ language: 'fa', data: asBase64(file) }))).toMatchObject({
+          reviewed: 0,
+          unchanged: 1,
+        });
+        ok(await save('header.search', 'جستجو', 2));
+        expect(await row('header.search')).toMatchObject({
+          status: 'reviewed',
+          ai: null,
+          authorAccountId: ADMIN,
+        });
+      });
+
+      it('needs two different people for a text about consent, cookies or reviews', async () => {
+        manifest = manifestOf(101, { ...SITE, ...COOKIES });
+        ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+        await importDrafts(['cookies.body', 'سبد شما را به یاد داریم']);
+        expect(ok(await approve('cookies.body', 1)).row).toMatchObject({
+          status: 'needs-approval',
+          approvableByYou: false,
+          aiDraft: null,
+        });
+        expect(failure(await approve('cookies.body', 2)).code).toBe('translations.own-text');
+        expect(ok(await catalogue('fa'))?.messages).toEqual({});
+        expect(ok(await approve('cookies.body', 2, admin('admin', SECOND))).row.status).toBe(
+          'reviewed',
+        );
+        // A person's own translation waits for a second one too.
+        ok(await save('cookies.body', 'سبد خرید شما', 3));
+        expect((await row('cookies.body'))?.status).toBe('needs-approval');
+      });
+
+      describe('approved together', () => {
+        const part = { language: 'fa', kind: 'admin', area: 'orders' };
+        const step = (i: number) => `admin-panel.orders.step${i}`;
+        const sampleOf = async (input: object = part) =>
+          ok(await new SampleAiDrafts(gate, deps).execute(admin(), input));
+        const approveAll = (digest: unknown, input: object = part) =>
+          new ApproveAiDrafts(gate, deps).execute(admin(), { ...input, digest });
+
+        beforeEach(async () => {
+          manifest = manifestOf(103, SITE, PANELS);
+          ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+          await importDrafts(
+            ...Object.keys(ORDERS).map((key, i): DraftRow => [
+              `admin-panel.orders.${key}`,
+              `مرحلهٔ سفارش ${i}`,
+              { check: i === 7 ? 'meaning' : 'ok' },
+            ]),
+            ['admin-panel.tax.save', 'ذخیرهٔ نرخ'],
+            ['seller-panel.orders.title', 'سفارش‌ها'],
+            ['header.search', 'جستجو'],
+          );
+          audit.rows.length = 0;
+        });
+
+        it('takes only panel texts that are neither sensitive nor doubtful', async () => {
+          const { parts } = ok(
+            await new ListAiDraftParts(gate, deps).execute(admin(), { language: 'fa' }),
+          );
+          expect(parts).toEqual([
+            { kind: 'admin', area: 'orders', texts: 29, alone: 1 },
+            { kind: 'admin', area: 'tax', texts: 0, alone: 1 },
+            { kind: 'seller', area: 'orders', texts: 1, alone: 0 },
+          ]);
+          const { texts, more, digest, sample } = await sampleOf();
+          expect({ texts, more, shown: sample.length }).toEqual({
+            texts: 29,
+            more: false,
+            shown: 20,
+          });
+          expect(sample.map(({ key }) => key)).not.toContain(step(7));
+          expect(ok(await approveAll(digest))).toEqual({ approved: 29, skipped: 0 });
+          expect(await row(step(0))).toMatchObject({
+            status: 'reviewed',
+            authorAccountId: null,
+            ai: { model: 'model-1' },
+            approvedByAccountId: ADMIN,
+          });
+          for (const key of [
+            step(7),
+            'admin-panel.tax.save',
+            'header.search',
+            'seller-panel.orders.title',
+          ])
+            expect((await row(key))?.status).toBe('draft');
+          expect(audit.rows).toMatchObject([
+            {
+              action: 'languages.translations.approved-in-bulk',
+              after: { language: 'fa', kind: 'admin', approved: 29, sample: 20 },
+            },
+          ]);
+          expect(store.revisions.at(-1)).toMatchObject({ action: 'approve', changedBy: ADMIN });
+          // Nothing is left, so the digest of nothing approves nothing.
+          expect(failure(await approveAll((await sampleOf()).digest)).code).toBe(
+            'translations.conflict',
+          );
+        });
+
+        it('approves nothing when a text changed after the sample was read', async () => {
+          const { digest } = await sampleOf();
+          expect((await sampleOf()).digest).toBe(digest);
+          await importDrafts([step(3), 'گام سوم سفارش']);
+          expect(failure(await approveAll(digest)).code).toBe('translations.conflict');
+          expect((await row(step(0)))?.status).toBe('draft');
+        });
+
+        it('looks at each text again, whatever the store says about it', async () => {
+          // What a new claim word, or a stricter check, does to drafts that came in before it.
+          const change = async (i: number, text: string) => {
+            const draft = await row(step(i));
+            if (draft === null) throw new Error('no draft');
+            const revision = store.revisions.at(-1);
+            if (revision === undefined) throw new Error('no revision');
+            const saved = { ...draft, expectedVersion: draft.version, text, at: T0 };
+            await store.update(market, saved, revision);
+          };
+          await change(1, 'سفارش حلال');
+          await change(2, 'مرحلهٔ سفارش ۲');
+          const { texts, digest } = await sampleOf();
+          expect(texts).toBe(27);
+          ok(await approveAll(digest));
+          for (const i of [1, 2]) expect((await row(step(i)))?.status).toBe('draft');
+        });
+
+        it('reads on when the first page holds nothing that may go together', async () => {
+          const many = Object.fromEntries(
+            Array.from({ length: 1_010 }, (_, i) => [
+              `k${String(i).padStart(4, '0')}`,
+              i < 1_000 ? `Halal step ${i}` : `Step ${i}`,
+            ]),
+          );
+          manifest = manifestOf(104, SITE, { admin: { many }, seller: {} });
+          ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+          for (const [name, text] of Object.entries(many)) {
+            const now = { createdAt: T0, updatedAt: T0 };
+            const key = `admin-panel.many.${name}`;
+            const ai = { model: 'model-1', run: 'run-1', doubts: [], note: null };
+            const translationId = deps.ids.next<'Translation'>();
+            const words = {
+              language: 'fa',
+              key,
+              text: `گام ${name.slice(1)}`,
+              status: 'draft' as const,
+              englishFingerprint: fingerprintOf(text),
+              version: 1,
+              ai,
+            };
+            await store.insert(
+              market,
+              {
+                ...words,
+                ...now,
+                id: translationId,
+                sensitive: false,
+                authorAccountId: null,
+                approvedByAccountId: null,
+              },
+              {
+                ...words,
+                id: deps.ids.next<'TranslationRevision'>(),
+                translationId,
+                action: 'save',
+                changedAt: T0,
+                changedBy: null,
+              },
+            );
+          }
+          expect(await sampleOf({ ...part, area: 'many' })).toMatchObject({
+            texts: 10,
+            more: false,
+          });
+        });
+
+        it('refuses the site, a whole panel and a made-up digest', async () => {
+          for (const input of [
+            { ...part, kind: 'site' },
+            { ...part, kind: 'email' },
+            { ...part, area: undefined },
+            { ...part, language: 'xx' },
+          ]) {
+            expect(failure(await new SampleAiDrafts(gate, deps).execute(admin(), input)).code).toBe(
+              'validation.failed',
+            );
+            expect(failure(await approveAll('0'.repeat(64), input)).code).toBe('validation.failed');
+          }
+          expect(failure(await approveAll('x')).code).toBe('validation.failed');
+          expect(failure(await approveAll('0'.repeat(64))).code).toBe('translations.conflict');
+        });
+      });
+
+      it('is not a person’s text because a person saves the same words', async () => {
+        await importDrafts(['header.search', 'جستجو کن']);
+        expect(failure(await save('header.search', ' جستجو  کن ', 1)).code).toBe(
+          'translations.ai-draft',
+        );
+        const back = asBase64(await exported());
+        expect(ok(await importFile({ language: 'fa', data: back }))).toMatchObject({
+          reviewed: 0,
+          unchanged: 1,
+        });
+        expect((await row('header.search'))?.status).toBe('draft');
+      });
+
+      it('belongs to the person who edits it, and a sensitive one then needs somebody else', async () => {
+        await importDrafts(['header.search', 'بگرد'], ['assistant.quick-halal', 'حلال']);
+        ok(await save('header.search', 'جستجو', 1));
+        expect(await row('header.search')).toMatchObject({
+          status: 'reviewed',
+          authorAccountId: ADMIN,
+          ai: null,
+        });
+        ok(await save('assistant.quick-halal', 'گوشت حلال را نشان بده', 1));
+        expect(failure(await approve('assistant.quick-halal', 2)).code).toBe(
+          'translations.own-text',
+        );
+      });
     });
 
     describe('the file itself', () => {

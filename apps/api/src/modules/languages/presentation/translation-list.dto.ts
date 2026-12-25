@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { KEY_KINDS, TRANSLATION_LIST_STATUSES } from '../domain/translation';
 import { TRANSLATION_VIEWS } from '../domain/translation-list';
+import { AiDraftMarksBody } from './translations.dto';
 
 export class TranslationGroupKeyBody {
   @ApiProperty({ example: 'checkout.payment.button' }) key!: string;
@@ -21,6 +22,12 @@ export class TranslationGroupRowBody {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) updatedAt!: string | null;
   @ApiProperty() mine!: boolean;
   @ApiProperty() approvableByYou!: boolean;
+  @ApiProperty({
+    type: AiDraftMarksBody,
+    nullable: true,
+    description: 'Set while the text is an AI draft that nobody approved or edited',
+  })
+  aiDraft!: AiDraftMarksBody | null;
   @ApiProperty({
     description:
       'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',

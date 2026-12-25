@@ -24,12 +24,13 @@ import type { DiscountUseDependencies } from './discount-use-flow';
 import type { LiveDiscount } from './ports/discount-use.reader';
 import type { PromotionsPolicy } from './ports/promotions-policy';
 import { CountBudgetsNearLimit } from './use-cases/count-budgets-near-limit.use-case';
+import { CountReferralsToReview } from './use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './use-cases/discount-uses-of-orders.use-case';
 import { ListRunningDiscounts } from './use-cases/list-running-discounts.use-case';
 
-// The reads of Analytics > Marketing and the two work-queue counts (marketing plan PR 0.8) in
+// The reads of Analytics > Marketing and the work-queue counts (marketing plan PR 0.8) in
 // memory, on both Market fixtures: what runs now with the Market's own discounts only once its tax
 // ruling is confirmed, the budgets near their limit with the first order's of this month, the switch
 // off, and who may ask. The queries are in test/db/promotions-discount-uses.db-spec.ts.
@@ -128,6 +129,10 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
           read.push(staleBefore);
           return Promise.resolve({ count: 3, overdue: 1, oldestAt: NOW });
         },
+        heldReferrals: (_market: unknown, staleBefore: unknown) => {
+          read.push(staleBefore);
+          return Promise.resolve({ count: 2, overdue: 0, oldestAt: NOW });
+        },
       },
     } as unknown as DiscountUseDependencies;
   });
@@ -138,6 +143,8 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     new CountBudgetsNearLimit(openGate(), deps).execute(context, query);
   const toDecide = (context: CallContext = admin) =>
     new CountReviewsToDecide(openGate(), deps).execute(context, query);
+  const toReview = (context: CallContext = admin) =>
+    new CountReferralsToReview(openGate(), deps).execute(context, query);
 
   it('puts the ranked discounts first, then the newest, and counts them all', async () => {
     const out = await running([id(2), 'free-shipping', 'ended'], 3);
@@ -213,20 +220,36 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     expect(read).toEqual([query.staleBefore]);
   });
 
+  it('counts the held buyer referrals, and none while promotions are off', async () => {
+    expect(await toReview()).toEqual(ok({ count: 2, overdue: 0, oldestAt: NOW }));
+    expect(read).toEqual([query.staleBefore]);
+    settings.row = { status: 'off' } as never;
+    expect(await toReview()).toEqual(ok({ count: 0, overdue: 0, oldestAt: null }));
+    expect(read).toHaveLength(1);
+  });
+
   it('refuses everyone but a platform admin, and what cannot be read is unavailable', async () => {
     for (const name of ['customer', 'seller']) {
       for (const ask of [
         running([], 5, callers[name]),
         nearLimit(callers[name]),
         toDecide(callers[name]),
+        toReview(callers[name]),
       ]) {
         expect(await ask).toEqual(err({ code: 'access.denied' }));
       }
     }
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: id<'Account'>(9) } },
+    } as unknown as CallContext;
+    expect(await toDecide(loginAs)).toEqual(err({ code: 'access.denied' }));
+    expect(await toReview(loginAs)).toEqual(err({ code: 'access.denied' }));
     settings.find = () => Promise.reject(new TypeError('down'));
     expect(await running()).toEqual(err({ code: 'promotions.unavailable' }));
     expect(await nearLimit()).toEqual(err({ code: 'access.unavailable' }));
     expect(await toDecide()).toEqual(err({ code: 'access.unavailable' }));
+    expect(await toReview()).toEqual(err({ code: 'access.unavailable' }));
   });
 
   it('refuses a request out of its limits', async () => {

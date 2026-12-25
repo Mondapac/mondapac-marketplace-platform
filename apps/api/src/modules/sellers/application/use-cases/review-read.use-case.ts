@@ -33,6 +33,7 @@ import type { RevisionKind } from '../../domain/revision-kinds';
 import type { RevisionStatus } from '../../domain/business-file-revision';
 import type { AccessState } from '../../domain/seller-status';
 import type { SealedRevisionContent } from '../../domain/sealed';
+import type { SubmittedTaxAnswer } from '../../domain/tax-answer';
 import type {
   AccessUnavailable,
   DraftAccessDenied,
@@ -87,6 +88,11 @@ export interface ReviewRevisionView {
    */
   readonly serviceAreaOutside: boolean;
   readonly operatingTimezone: string;
+  /**
+   * The seller's answer to the indirect-tax question, shown beside the register result (ADR-0071
+   * decision 4); null for a submission older than the question.
+   */
+  readonly taxRegistration: SubmittedTaxAnswer | null;
   /** The register answer the submission recorded (design 3.4), never a register value. */
   readonly registerAtSubmission: {
     readonly outcome: RegisterSnapshotOutcome;
@@ -420,6 +426,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       serviceAreaName: areaNameOf(placed?.code ?? revision.serviceAreaCode),
       serviceAreaOutside: placed === null,
       operatingTimezone: revision.operatingTimezone,
+      taxRegistration: revision.taxRegistration,
       registerAtSubmission: {
         outcome: revision.register.outcome,
         mismatches: revision.register.mismatches,
@@ -540,6 +547,7 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
     serviceAreaName: revision.serviceAreaName,
     serviceAreaOutside: revision.serviceAreaOutside,
     operatingTimezone: revision.operatingTimezone,
+    taxRegistration: revision.taxRegistration,
     registerAtSubmission: revision.registerAtSubmission,
     storeNameClaimWords: revision.storeNameClaimWords,
     content: {

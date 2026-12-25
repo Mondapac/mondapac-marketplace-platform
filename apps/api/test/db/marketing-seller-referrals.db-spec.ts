@@ -9,16 +9,27 @@ import { Client } from 'pg';
 import type { SellerReferralDependencies } from '../../src/modules/marketing/application/seller-referral-dependencies';
 import { CheckSellerReferrals } from '../../src/modules/marketing/application/use-cases/check-seller-referrals.use-case';
 import { CloseReferralRewards } from '../../src/modules/marketing/application/use-cases/close-referral-rewards.use-case';
+import { CountShopReferralsToReview } from '../../src/modules/marketing/application/use-cases/count-referrals-to-review.use-case';
+import { CountShopReferrals } from '../../src/modules/marketing/application/use-cases/count-shop-referrals.use-case';
 import { DecideSellerReferral } from '../../src/modules/marketing/application/use-cases/decide-seller-referral.use-case';
 import { DrawOwnReferralLink } from '../../src/modules/marketing/application/use-cases/draw-own-referral-link.use-case';
+import { ExportShopReferrals } from '../../src/modules/marketing/application/use-cases/export-shop-referrals.use-case';
 import { JoinByReferralCode } from '../../src/modules/marketing/application/use-cases/join-by-referral-code.use-case';
+import { ListShopReferrals } from '../../src/modules/marketing/application/use-cases/list-shop-referrals.use-case';
 import { OpenReferralCode } from '../../src/modules/marketing/application/use-cases/open-referral-code.use-case';
+import { PreviewReferralTerms } from '../../src/modules/marketing/application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from '../../src/modules/marketing/application/use-cases/publish-referral-terms.use-case';
 import { ViewOwnReferralProgram } from '../../src/modules/marketing/application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferralProgress } from '../../src/modules/marketing/application/use-cases/view-own-referral-progress.use-case';
 import { ViewOwnReferrals } from '../../src/modules/marketing/application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from '../../src/modules/marketing/application/use-cases/view-referral-terms.use-case';
-import { viewOwnReferralProgram } from '../../src/modules/marketing/application/seller-referral-flow';
+import {
+  drawOwnReferralLink,
+  joinByReferralCode,
+  viewOwnReferralProgram,
+  viewOwnReferralProgress,
+  viewOwnReferrals,
+} from '../../src/modules/marketing/application/seller-referral-flow';
 import { ViewSellerReferral } from '../../src/modules/marketing/application/use-cases/view-seller-referral.use-case';
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import type {
@@ -32,6 +43,7 @@ import { RandomReferralCodes } from '../../src/modules/marketing/infrastructure/
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { ExceljsSheetWriter } from '../../src/platform/list-export';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { FakeStepUp } from '../support/promotions-fakes';
 import { RecordingModuleOutbox } from '../support/recording-module-outbox';
@@ -108,6 +120,10 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
   const accountChanges = new Map<string, Temporal.Instant>();
   const coolingOff = new Set<string>();
   let salesDown: boolean;
+  /** What sellers calls each shop, and whether it can be asked now. */
+  const names = new Map<string, string>();
+  let namesDown: boolean;
+  let namesCapped: boolean;
   let enabled: boolean;
   /** The Market's tax answer, and what commission-payouts holds of each referral. */
   let rewardsAllowed: boolean;
@@ -136,6 +152,21 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       sources: new PrismaSourceRepository(db.service),
       codes: new RandomReferralCodes(),
       shops: {
+        namesOf: (_context, sellerIds) =>
+          Promise.resolve(
+            namesDown ? 'unavailable' : new Map(sellerIds.map((id) => [id, names.get(id) ?? null])),
+          ),
+        named: (_context, term) =>
+          Promise.resolve(
+            namesDown
+              ? 'unavailable'
+              : {
+                  sellerIds: [...names].flatMap(([id, name]) =>
+                    name.toLowerCase().includes(term.toLowerCase()) ? [id as Id<'Seller'>] : [],
+                  ),
+                  capped: namesCapped,
+                },
+          ),
         storeOf: (_context, sellerId) =>
           Promise.resolve(facts(sellerId).selling ? { slug: 'al-noor', name: 'Al Noor' } : null),
         approvedAt: (_context, sellerId) => Promise.resolve(facts(sellerId).approvedAt),
@@ -218,6 +249,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         append: (context: CallContext, events: Parameters<RecordingModuleOutbox['append']>[1]) =>
           outbox.append(context, events),
       },
+      sheetWriter: new ExceljsSheetWriter(),
       ids,
       clock,
     };
@@ -234,6 +266,9 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     accountChanges.clear();
     coolingOff.clear();
     salesDown = false;
+    names.clear();
+    namesDown = false;
+    namesCapped = false;
     enabled = true;
     rewardsAllowed = false;
     rewardsDown = false;
@@ -1173,9 +1208,22 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       ];
       expect(answers.map((one) => one.ok)).toEqual([false, false, false, false, false]);
     }
-    // Past the gate, the flow of the page's switch refuses the login-as session itself, and only it.
-    expect(await viewOwnReferralProgram(deps, as('seller', sellerId))).toMatchObject({ ok: true });
-    expect(await viewOwnReferralProgram(deps, loginAs)).toEqual(err({ code: 'access.denied' }));
+    // Past the gate, each flow refuses the login-as session itself, and only it.
+    const flows: ((context: CallContext) => Promise<{ readonly ok: boolean }>)[] = [
+      (context) => viewOwnReferralProgram(deps, context),
+      (context) => viewOwnReferrals(deps, context),
+      (context) => viewOwnReferralProgress(deps, context),
+      (context) => drawOwnReferralLink(deps, context),
+    ];
+    for (const flow of flows) {
+      expect(await flow(as('seller', sellerId))).toMatchObject({ ok: true });
+      expect(await flow(loginAs)).toEqual(refusal('access.denied'));
+    }
+    const code = { code: '000000000000', termsVersion: await version() };
+    expect(await joinByReferralCode(deps, as('seller', sellerId), code)).toEqual(
+      refusal('marketing.referral-code-not-found'),
+    );
+    expect(await joinByReferralCode(deps, loginAs, code)).toEqual(refusal('access.denied'));
     // As identity answers for a shop nobody approved: the use case never runs.
     const pendingGate = createUseCaseGate(markets, {
       check: (_context, declaration) =>
@@ -1233,6 +1281,226 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     for (const table of ['seller_referrals', 'seller_referral_links', 'seller_referral_terms']) {
       expect(await refused(`DELETE FROM marketing.${table}`)).toBe(NO_PRIVILEGE);
     }
+  });
+
+  describe('the admin list', () => {
+    const list = async (query: object) => {
+      const page = valueOf(await new ListShopReferrals(gate, deps).execute(admin, { query }));
+      return { ...page, ids: page.items.map(({ referral }) => referral.sellerId) };
+    };
+    const file = async (query: object) => {
+      const made = await new ExportShopReferrals(gate, deps).execute(admin, { query });
+      if (!made.ok) return made.error;
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of made.value.chunks) chunks.push(Buffer.from(chunk));
+      return Buffer.concat(chunks)
+        .toString('utf8')
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .split(/\r?\n/);
+    };
+
+    it('finds, sorts, counts and names them, each with the terms of its own day', async () => {
+      const referrer = shop();
+      const first = await running(referrer, 0n);
+      clock.set(T0.add({ hours: 1 }));
+      owner = 'same';
+      const held = await running(referrer, 1000n);
+      await check();
+      await check();
+      const old = await version();
+      await publish({ goalMinor: '7000' });
+      clock.set(T0.add({ hours: 2 }));
+      const waiting = newShop();
+      valueOf(await join(waiting, (await mine(referrer)).link!.code));
+      valueOf(await decide(first, { decision: 'reject', reason: 'FRAUD' }));
+      names.set(referrer, `Al Noor ${referrer}`);
+      names.set(held, 'Zaytoun');
+
+      // The list is one of the whole Market, so every read names this test's referring shop.
+      const all = await list({ shop: referrer });
+      expect(all).toMatchObject({ view: 'all', total: 3, page: 1, hasNext: false });
+      expect(all.ids).toEqual([waiting, held, first]);
+      expect(all.items.map((row) => row.terms.version)).toEqual([old + 1, old, old]);
+      expect(all.items[1]).toMatchObject({
+        shopName: 'Zaytoun',
+        referringShopName: `Al Noor ${referrer}`,
+        terms: { goalMinor: 1000n },
+        referral: { status: 'HELD', holdReasons: ['OWNER_MAYBE_SAME'] },
+      });
+      expect(all.items[0]!.shopName).toBeNull();
+      const counts = {
+        all: 3,
+        waiting: 1,
+        running: 0,
+        review: 1,
+        reached: 0,
+        expired: 0,
+        rejected: 1,
+      };
+      const count = new CountShopReferrals(gate, deps);
+      expect(valueOf(await count.execute(admin, { query: { shop: referrer } }))).toEqual({
+        counts,
+        searchCapped: false,
+      });
+
+      // The dashboard's queue: this one is in it, waiting since its goal.
+      const queue = new CountShopReferralsToReview(gate, deps);
+      const asked = (staleBefore: string) => ({
+        now: clock.now(),
+        staleBefore: Temporal.Instant.from(staleBefore),
+        signal: new AbortController().signal,
+      });
+      const waits = valueOf(await queue.execute(admin, asked('2100-01-01T00:00:00Z')));
+      expect(waits.count).toBeGreaterThan(0);
+      expect(waits.overdue).toBe(waits.count);
+      expect(waits.oldestAt).not.toBeNull();
+      expect(valueOf(await queue.execute(admin, asked('2000-01-01T00:00:00Z')))).toEqual({
+        ...waits,
+        overdue: 0,
+      });
+      // Only an admin as themselves, and only of their own Market.
+      const loginAs = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+      } as unknown as CallContext;
+      for (const context of [as('seller', referrer), loginAs]) {
+        expect(await queue.execute(context, asked('2100-01-01T00:00:00Z'))).toEqual(
+          refusal('access.denied'),
+        );
+      }
+      const { rows } = await sql.query<{ market_id: string; held: number }>(
+        "SELECT market_id, count(*)::int AS held FROM marketing.seller_referrals WHERE status = 'HELD' GROUP BY 1",
+      );
+      const other = marketOf(otherMarketOf(code));
+      const heldIn = (id: string) => rows.find((row) => row.market_id === id)?.held ?? 0;
+      const theirWaits = await queue.execute(
+        as('admin', null, other),
+        asked('2100-01-01T00:00:00Z'),
+      );
+      expect([waits.count, valueOf(theirWaits).count]).toEqual([
+        heldIn(mk),
+        heldIn(other.marketId),
+      ]);
+
+      const only = async (query: object) => (await list({ shop: referrer, ...query })).ids;
+      expect(await only({ view: 'waiting' })).toEqual([waiting]);
+      expect(await only({ view: 'review' })).toEqual([held]);
+      expect(await only({ reason: 'OWNER_MAYBE_SAME,OWNER_UNKNOWN' })).toEqual([held]);
+      expect(await only({ reason: 'BUSINESS_UNKNOWN' })).toEqual([]);
+      expect(await only({ refusal: 'FRAUD' })).toEqual([first]);
+      // Without a date it comes last, whichever way it is sorted.
+      expect((await only({ sort: 'ends' })).at(-1)).toBe(waiting);
+      expect((await only({ sort: 'ends', direction: 'desc' })).at(-1)).toBe(waiting);
+      expect((await only({ sort: 'reached' }))[0]).toBe(held);
+      // Page by page.
+      const small = { shop: referrer, pageSize: '2', paging: 'prev-next' };
+      expect(await list(small)).toMatchObject({ total: null, hasNext: true });
+      expect(await list({ ...small, page: '2' })).toMatchObject({ ids: [first], hasNext: false });
+
+      // The search box: a name of either shop, or an id.
+      expect(await only({ q: 'zAYT' })).toEqual([held]);
+      expect((await list({ q: referrer })).ids).toEqual([waiting, held, first]);
+      expect((await list({ q: (await rowOf(held)).id })).ids).toEqual([held]);
+      expect((await list({ q: 'z' })).ids).toEqual([]);
+      namesDown = true;
+      expect((await list({ shop: referrer })).items[1]!.shopName).toBeNull();
+      expect(
+        await new ListShopReferrals(gate, deps).execute(admin, { query: { q: 'zayt' } }),
+      ).toEqual(refusal('marketing.unavailable'));
+      namesDown = false;
+      // A name of too many shops says so, and a file that would miss rows is not made.
+      namesCapped = true;
+      expect(await list({ q: 'zayt' })).toMatchObject({ ids: [held], searchCapped: true });
+      expect(await file({ format: 'csv', q: 'zayt' })).toMatchObject({
+        fields: [{ path: 'q', code: 'too-many' }],
+      });
+
+      // While the switch is off, too.
+      enabled = false;
+      expect(await only({ view: 'review' })).toEqual([held]);
+    });
+
+    it('writes the chosen rows, or what the filters match, to a file', async () => {
+      const referrer = shop();
+      const held = await running(referrer, 1000n);
+      owner = 'unknown';
+      await check();
+      await check();
+      names.set(held, '=Zaytoun');
+      const { id: referralId } = await rowOf(held);
+      const columns = 'invited-by,status,reasons,sales,reward';
+      const lines = await file({ format: 'csv', columns, ids: referralId });
+      expect(lines).toHaveLength(2);
+      expect(lines).toEqual(await file({ format: 'csv', columns, shop: referrer }));
+      const [header, row] = lines as string[];
+      expect(header).toContain('Referral ID,New shop,New shop (ID),Invited by');
+      expect(row).toContain(`${referralId},'=Zaytoun,${held}`);
+      expect(row).toContain('Needs review,Owner not compared');
+      expect(row).toContain('Not given,No');
+      expect(await file({ format: 'csv', ids: ids.next() })).toEqual({
+        code: 'marketing.not-found',
+      });
+      expect(await file({ format: 'pdf' })).toMatchObject({ code: 'validation.failed' });
+    });
+
+    it('refuses an unknown filter, a seller and another Market', async () => {
+      const referrer = shop();
+      const held = await running(referrer, 0n);
+      const listing = new ListShopReferrals(gate, deps);
+      for (const [query, path] of [
+        [{ view: 'soon' }, 'view'],
+        [{ reason: 'LUCK' }, 'reason'],
+        [{ refusal: 'LUCK' }, 'refusal'],
+        [{ shop: 'x' }, 'shop'],
+        [{ sort: 'money' }, 'sort'],
+        [{ status: 'HELD' }, 'status'],
+        [{ q: ['a', 'b'] }, 'q'],
+      ] as const) {
+        expect(await listing.execute(admin, { query })).toMatchObject({
+          error: { code: 'validation.failed', fields: [{ path }] },
+        });
+      }
+      const seller = as('seller', referrer);
+      const elsewhere = as('admin', null, marketOf(otherMarketOf(code)));
+      for (const UseCase of [ListShopReferrals, CountShopReferrals, ExportShopReferrals]) {
+        const useCase = new UseCase(gate, deps);
+        expect(await useCase.execute(seller, { query: {} })).toEqual(refusal('access.denied'));
+      }
+      const theirs = valueOf(await listing.execute(elsewhere, { query: { q: referrer } }));
+      expect(theirs.items).toEqual([]);
+      expect((await list({ q: referrer })).ids).toEqual([held]);
+    });
+  });
+
+  it('shows the terms and what they cost while the switch is off, but publishes none', async () => {
+    enabled = false;
+    const before = await terms();
+    expect(before).toMatchObject({
+      enabled: false,
+      rewardsAllowed: false,
+      maxRateBps: own.settings(market)!.commissionRateBps,
+    });
+    expect(before.versions.length).toBeGreaterThan(0);
+    const preview = new PreviewReferralTerms(gate, deps);
+    const cost = valueOf(await preview.execute(admin, { terms: TERMS }));
+    expect(cost).toMatchObject({
+      currency: before.currency,
+      lines: [
+        { part: 'REFERRER_AMOUNT', mostMinor: 5000n },
+        { part: 'SHOP_RATE', mostMinor: 900n },
+      ],
+      totalMinor: 5900n,
+      leftMinor: expect.any(BigInt) as unknown,
+      findings: ['MORE_THAN_LEFT'],
+    });
+    expect(await preview.execute(admin, { terms: { ...TERMS, goalDays: 1 } })).toMatchObject({
+      error: { code: 'validation.failed', fields: [{ path: 'goalDays', code: 'range' }] },
+    });
+    expect((await preview.execute(as('seller', shop()), { terms: TERMS })).ok).toBe(false);
+    expect(await publishAt(before.versions[0]!.version)).toEqual(refusal('marketing.unavailable'));
+    expect(await terms()).toEqual(before);
+    expect(audited).toEqual([]);
   });
 
   it('keeps no reward as a possible term', async () => {

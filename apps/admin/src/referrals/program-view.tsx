@@ -40,6 +40,7 @@ import { SideCard } from './side-card.tsx';
 import {
   PROGRAM_PATH,
   SIDES,
+  type CostCheck,
   type Program,
   type Side,
   type Terms,
@@ -193,7 +194,7 @@ function ProgramEditor({
   const enabled = current?.enabled ?? true;
   const answer = readProgramForm(form, program, enabled);
   const draft = answer.ok ? answer.draft : null;
-  const cost = useCostCheck(draft, csrfToken);
+  const cost = useCostCheck<CostCheck>(`${PROGRAM_PATH}/preview`, draft, csrfToken);
   const found = cost.state.kind === 'ready' ? programProblemsFromApi(cost.state.check.fields) : {};
   const local: ProgramProblems = answer.ok ? {} : answer.problems;
   const dirty = !isSameProgram(form, saved);

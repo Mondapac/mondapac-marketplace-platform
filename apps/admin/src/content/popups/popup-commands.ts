@@ -28,6 +28,7 @@ export type CommandMessage =
   | 'target-invalid'
   | 'area-invalid'
   | 'target-not-served'
+  | 'sign-up-not-served'
   | 'offer-invalid'
   | 'offer-ended'
   | 'offer-unverifiable'
@@ -68,6 +69,13 @@ export function messageOf(failure: ApiFailure): CommandMessage {
   // Only areas: a refused page as well keeps the text about pages.
   if (refused.length > 0 && refused.every((field) => field.path.startsWith('targeting.areas['))) {
     return 'area-invalid';
+  }
+  // A sign-up form, whatever else it is aimed at: nothing about its pages would let it through.
+  if (
+    failure.code === 'storefront.popup-target-not-served' &&
+    failure.details?.fields?.some((field) => field.path === 'content.layout') === true
+  ) {
+    return 'sign-up-not-served';
   }
   const known = BY_CODE[failure.code];
   if (known !== undefined) return known;

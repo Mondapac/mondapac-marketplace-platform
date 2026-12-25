@@ -102,6 +102,7 @@ export function PopupReviewChanges({
       const label = popup.offers[popupOfferKey(ref)]?.label ?? null;
       return label === null ? kind : t('offer', { kind, name: label });
     },
+    holdout: (percent) => t('holdout', { percent }),
     devices: (devices) => te(`device.${devices}`),
     area: (code) => areaNameOf(code) ?? code,
     everyArea: t('every-area'),
@@ -109,19 +110,26 @@ export function PopupReviewChanges({
     trigger: (timing) =>
       timing.trigger === 'delay'
         ? t('after-seconds', { seconds: timing.delaySeconds })
-        : te(`trigger-option.${timing.trigger}`),
+        : timing.trigger === 'page-number'
+          ? t('from-page', { page: timing.pageNumber ?? 0, seconds: timing.delaySeconds })
+          : te(`trigger-option.${timing.trigger}`),
     frequency: (timing) =>
       timing.restDays === null
         ? t('frequency-once-closed', { views: timing.maxViews })
         : t('frequency', { views: timing.maxViews, days: timing.restDays }),
     instant: (value) => shortInstantInZone(value, locale, zone),
+    noEnd: te('no-end'),
     withOffer: t('ends-with-offer'),
   };
-  // A picture-only popup's form calls the text that closes it by another name.
-  const labelOf = (field: ChangeField): string =>
-    field === 'dismissLabel' && draft.content?.layout === 'picture'
-      ? te('not-now')
-      : t(`field.${field}`);
+  // The form of a picture-only popup and of a sign-up form call the text that closes it by their own
+  // names.
+  const labelOf = (field: ChangeField): string => {
+    const layout = draft.content?.layout;
+    if (field !== 'dismissLabel' || layout === undefined || layout === 'card') {
+      return t(`field.${field}`);
+    }
+    return te(layout === 'picture' ? 'not-now' : 'keep-browsing');
+  };
   const { changes, unchanged, unreadable } = popupChanges(live, draft, words);
 
   return (

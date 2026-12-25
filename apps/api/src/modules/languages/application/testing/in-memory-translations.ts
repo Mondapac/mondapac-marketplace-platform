@@ -2,6 +2,8 @@ import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { areaOf } from '@mondapac/translation-kit';
 import {
   CATALOGUE_KINDS,
+  isAiDraft,
+  isUnapprovedAi,
   KEY_KINDS,
   keyFacts,
   TRANSLATION_LIST_STATUSES,
@@ -15,6 +17,8 @@ import { isSensitivePanelKey } from '../../domain/panel-sensitive';
 import type { TranslationKeyRow } from '../../domain/translation-list';
 import { surfaceOfKey, type LanguageSurface } from '../../domain/surfaces';
 import type {
+  AiDraftPart,
+  AiDraftQuery,
   CatalogueChange,
   CatalogueKey,
   KeySyncState,
@@ -258,7 +262,12 @@ export class InMemoryTranslations implements TranslationRepository {
           version: row?.version ?? 0,
           updatedAtMs: row?.updatedAt.epochMilliseconds ?? null,
           mine,
-          approvableByYou: row?.status === 'needs-approval' && !mine,
+          approvableByYou:
+            (row?.status === 'needs-approval' && !mine) || (row !== undefined && isAiDraft(row)),
+          aiDraft:
+            row !== undefined && row.ai !== null && isAiDraft(row)
+              ? { doubts: row.ai.doubts, note: row.ai.note }
+              : null,
         },
       ];
     });
@@ -342,6 +351,62 @@ export class InMemoryTranslations implements TranslationRepository {
     return (await this.ofLanguage(market, language)).filter((row) => keys.includes(row.key));
   }
 
+  async earlierAiTexts(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    const rows = await this.findMany(market, language, keys);
+    return new Map(
+      rows.map((row) => [
+        row.key,
+        this.revisions
+          .filter((revision) => revision.translationId === row.id && revision.ai !== null)
+          .map(({ text }) => text),
+      ]),
+    );
+  }
+
+  async aiDraftParts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly ('admin' | 'seller')[],
+  ): Promise<readonly AiDraftPart[]> {
+    const parts = new Map<string, AiDraftPart>();
+    for (const { key, row } of await this.aiDrafts(market, language, kinds)) {
+      const kind = key.kind as AiDraftPart['kind'];
+      const { area } = this.withFacts(market, key);
+      if (area === null) continue;
+      const part = parts.get(`${kind}:${area}`) ?? { kind, area, texts: 0, alone: 0 };
+      parts.set(`${kind}:${area}`, {
+        ...part,
+        ...(this.isPlain(row) ? { texts: part.texts + 1 } : { alone: part.alone + 1 }),
+      });
+    }
+    return [...parts.values()];
+  }
+
+  async plainAiDrafts(market: MarketContext, query: AiDraftQuery) {
+    const { language, kind, area, after, limit } = query;
+    return (await this.aiDrafts(market, language, [kind]))
+      .filter(({ key }) => after === null || key.key > after)
+      .filter(({ key, row }) => this.isPlain(row) && this.withFacts(market, key).area === area)
+      .slice(0, limit);
+  }
+
+  private isPlain(row: TranslationRecord): boolean {
+    return !row.sensitive && row.ai?.doubts.length === 0;
+  }
+
+  /** The active keys with an AI draft, in key order. */
+  private async aiDrafts(market: MarketContext, language: string, kinds: readonly KeyKind[]) {
+    const rows = new Map((await this.ofLanguage(market, language)).map((row) => [row.key, row]));
+    return (await this.keys(market, kinds)).flatMap((key) => {
+      const row = rows.get(key.key);
+      return key.state === 'active' && row !== undefined && isAiDraft(row) ? [{ key, row }] : [];
+    });
+  }
+
   async fileParts(
     market: MarketContext,
     kinds: readonly KeyKind[],
@@ -366,7 +431,11 @@ export class InMemoryTranslations implements TranslationRepository {
     const rows = await Promise.all(
       kept.slice(query.offset, query.offset + query.limit).map(async (key) => ({
         key,
-        translation: await this.find(market, query.language, key.key),
+        translation: await this.find(market, query.language, key.key).then((row) =>
+          row === null
+            ? null
+            : { text: row.text, status: row.status, aiDraft: isUnapprovedAi(row) },
+        ),
       })),
     );
     return { rows, total: kept.length };
@@ -430,6 +499,7 @@ export class InMemoryTranslations implements TranslationRepository {
         englishFingerprint: change.englishFingerprint,
         sensitive: change.sensitive,
         authorAccountId: change.authorAccountId,
+        ai: change.ai,
         approvedByAccountId: change.approvedByAccountId,
         version: change.expectedVersion + 1,
         updatedAt: change.at,

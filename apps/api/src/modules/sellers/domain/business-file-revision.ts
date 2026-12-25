@@ -21,6 +21,8 @@ import {
   type DraftRequirements,
   type SellerFileDraft,
 } from './seller-file';
+import type { SubmissionAgreement } from './submission-agreement';
+import { checkTaxAnswer, type SubmittedTaxAnswer } from './tax-answer';
 
 // The revisions of a seller's business file (sellers design 2.4, 3.1; data design 3.2; ADR-0009
 // V1). This file holds the value types, the canonical content the hash is computed over, the
@@ -82,7 +84,10 @@ export interface BusinessFileContent {
   /** Only when it differs from the operating address; null means "same". */
   readonly registeredAddress: Readonly<Record<string, string>> | null;
   readonly identifier: { readonly scheme: string; readonly value: string } | null;
-  /** The tax registration answer at submission; null when none was recorded. */
+  /**
+   * The tax answer at submission; null in a revision older than the question. Its date is kept
+   * beside the sealed content ({@link SubmissionSnapshot.taxRegistration}).
+   */
   readonly registeredForIndirectTax: boolean | null;
 }
 
@@ -225,11 +230,18 @@ export interface SubmissionPlace {
 export interface SubmissionSnapshot extends SubmissionPlace {
   /** The submitted identifier's keyed index, or null when the Market asks for none and none was given. */
   readonly identifierIndex: IdentifierIndexKey | null;
+  /**
+   * The answer to the indirect-tax question with the zone its date is read in, in clear so that the
+   * approval can write the first tax period without opening the content (ADR-0071 decision 4).
+   * Null only in a revision written before the question existed.
+   */
+  readonly taxRegistration: SubmittedTaxAnswer | null;
 }
 
 export type SubmissionRefused =
   | { readonly code: 'file.incomplete'; readonly missing: readonly DraftPart[] }
-  | { readonly code: 'service-area.outside' };
+  | { readonly code: 'service-area.outside' }
+  | { readonly code: 'tax.effective-from-future' };
 
 /**
  * Whether a draft may be submitted, against the Market's current configuration (design 3.1, AC 5;
@@ -238,12 +250,15 @@ export type SubmissionRefused =
  * and an address, and an address in a ServiceArea whose `sellerOnboardingEnabled` is true
  * (`areaOnboardingEnabled`, resolved by the caller from the draft's `serviceAreaCode`; `null`
  * when the draft has no area or the Market no longer lists it). Fail closed: anything but a
- * definite `true` for the area refuses.
+ * definite `true` for the area refuses. The date of the tax answer may not be after the day of the
+ * submission in the operating zone (ADR-0071 decision 4): the address, and so the zone, may have
+ * changed since the answer was saved.
  */
 export function evaluateSubmission(
   draft: SellerFileDraft,
   requirements: DraftRequirements,
   areaOnboardingEnabled: boolean | null,
+  now: Temporal.Instant,
 ): Result<SubmissionSnapshot, SubmissionRefused> {
   const missing = missingParts(draft, requirements);
   if (missing.length > 0) return err({ code: 'file.incomplete', missing });
@@ -254,15 +269,25 @@ export function evaluateSubmission(
     // Unreachable after missingParts, kept so the types and the data agree (fail closed).
     return err({ code: 'file.incomplete', missing: ['timezone'] });
   }
+  const answer = draft.taxRegistration;
+  if (answer === null) return err({ code: 'file.incomplete', missing: ['taxRegistration'] });
+  const zone = draft.zone.operatingTimezone;
+  const checked = checkTaxAnswer(answer, now, zone);
+  if (!checked.ok) {
+    return checked.error.code === 'tax.effective-from-future'
+      ? err({ code: 'tax.effective-from-future' })
+      : err({ code: 'file.incomplete', missing: ['taxRegistration'] });
+  }
   const identifier = draft.identifier;
   return ok({
-    operatingTimezone: draft.zone.operatingTimezone,
+    operatingTimezone: zone,
     serviceAreaCode: draft.serviceAreaCode,
     addressTimezone: draft.zone.addressTimezone,
     identifierIndex:
       identifier !== null && identifier.scheme === requirements.identifierScheme
         ? identifier.index
         : null,
+    taxRegistration: { ...answer, zone },
   });
 }
 
@@ -284,6 +309,8 @@ export interface BusinessFileRevision extends SubmissionSnapshot {
    * revision written before the column existed.
    */
   readonly operatingPostcode: string | null;
+  /** What the seller agreed to when sending it (VER-11). Null only in a revision older than that. */
+  readonly agreement: SubmissionAgreement | null;
   readonly createdAt: Temporal.Instant;
   readonly statusChangedAt: Temporal.Instant;
   readonly decidedAt: Temporal.Instant | null;
@@ -325,6 +352,7 @@ export interface NewPendingRevisionInput {
   readonly register: RegisterSnapshot;
   /** The operating address's postcode, opened from the draft at submission. */
   readonly operatingPostcode: string;
+  readonly agreement: SubmissionAgreement;
   readonly now: Temporal.Instant;
 }
 
@@ -350,6 +378,10 @@ export function newPendingRevision(input: NewPendingRevisionInput): BusinessFile
   if (register.mismatches.length > 0 && register.outcome !== 'active') {
     throw new TypeError('newPendingRevision: mismatches only on an active outcome');
   }
+  const { agreement } = input;
+  if (agreement.sellerTermsAcceptanceId === agreement.licenceStatementAcceptanceId) {
+    throw new TypeError('newPendingRevision: one acceptance per document');
+  }
   return {
     ...input.snapshot,
     id: input.id,
@@ -363,6 +395,7 @@ export function newPendingRevision(input: NewPendingRevisionInput): BusinessFile
     contentHash: input.contentHash,
     register,
     operatingPostcode: input.operatingPostcode,
+    agreement: input.agreement,
     createdAt: input.now,
     statusChangedAt: input.now,
     decidedAt: null,

@@ -176,6 +176,7 @@ import type { CouponFiguresDependencies } from './application/coupon-figures-flo
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
+import { CountReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './application/use-cases/discount-uses-of-orders.use-case';
@@ -881,8 +882,9 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     couponFiguresProvider(ViewCouponFigures),
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
+    discountUseProvider(CountReferralsToReview),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
-    // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the two counts.
+    // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the three counts.
     {
       provide: PROMOTIONS_REPORTING_FACADE,
       inject: [
@@ -897,6 +899,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ViewCouponFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
+        CountReferralsToReview,
       ],
       useFactory: (
         sumDiscountCost: SumDiscountCost,
@@ -910,13 +913,23 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         coupons: ViewCouponFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
+        heldReferrals: CountReferralsToReview,
       ) =>
         new PromotionsReportingFacadeImplementation(
           sumDiscountCost,
           cashback,
           referrals,
           referralsGiven,
-          { discountedOrders, usesOfOrders, running, codePromotions, coupons, reviews, budgets },
+          {
+            discountedOrders,
+            usesOfOrders,
+            running,
+            codePromotions,
+            coupons,
+            reviews,
+            budgets,
+            heldReferrals,
+          },
         ),
     },
   ],

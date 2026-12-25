@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-first-days-without-approval",
+  "area": "seller",
+  "title": "First-days mails for sellers of a Market without approval",
+  "desc": "A Market that does not approve sellers never publishes identity.seller-access-approved.v1, so its sellers get neither the first-product-live mail nor the no-product reminder. Record them when their account is confirmed instead.",
+  "src": "docs/modules/notifications/seller-first-days.md",
+  "date": "2026-12-25",
+  "trig": "The first Market without seller approval goes live",
+  "prio": "پایین",
+  "status": "موکول"
+}

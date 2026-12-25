@@ -263,6 +263,7 @@
   },
   "tax": {
     "defaultRateBps": 1000,
+    "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },
     "refundCredit": { "enabled": true },
     "invoice": { "enabled": false }
   },

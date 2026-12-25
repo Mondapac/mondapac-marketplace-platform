@@ -125,9 +125,18 @@ const shapeOf = (placements) =>
 
 /**
  * Makes a page's draft hold exactly the scenario's modules, slot by slot, and publishes it as the
- * reviewer. A page whose published version already matches is left alone.
+ * reviewer. A page whose published version already matches is left alone. `beforePublish` runs just
+ * before the publish (a legal page asks the reviewer for a fresh two-step code).
  */
-async function ensurePage(admin, reviewer, page, slots, pending, label) {
+export async function ensurePage(
+  admin,
+  reviewer,
+  page,
+  slots,
+  pending,
+  label,
+  beforePublish = async () => {},
+) {
   const path = `/storefront/admin/pages/${page}`;
   let detail = await admin.ok('GET', path);
   const wanted = shapeOf(slots);
@@ -169,6 +178,7 @@ async function ensurePage(admin, reviewer, page, slots, pending, label) {
     }
     detail = await admin.ok('GET', path);
   }
+  await beforePublish();
   await write(
     reviewer,
     'POST',

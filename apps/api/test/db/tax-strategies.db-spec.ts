@@ -128,34 +128,30 @@ describe.each(TEST_MARKETS)('tax strategy store in market %s (database)', (code)
       preview.execute(testCallContext(market, 'anonymous'), {
         lines: codes.map((categoryCode) => ({ amount: 1100n, categoryCode })),
       });
-    const rate = BigInt(settings.defaultRateBps);
+    const rate = BigInt(settings.builtIn.defaultRateBps);
     const inside = (2n * 1100n * rate + 10_000n + rate) / (2n * (10_000n + rate));
 
-    // No active strategy: the Market's built-in flat rate, for every category.
-    expect(await included(taxed, free)).toEqual(ok({ tax: 2n * inside }));
+    // No active strategy: the Market's built-in rate of each category, none on the tax-free one.
+    expect(await included(taxed, free)).toEqual(ok({ tax: inside }));
+    expect(await included(free)).toEqual(ok({ tax: 0n }));
 
     const id = ids.next<'TaxStrategy'>();
     await value(market, async () => {
       await strategies.insert(market, {
         id,
-        name: 'By category',
-        params: {
-          kind: 'by-category',
-          defaultRateBps: settings.defaultRateBps,
-          categoryRatesBps: { [free]: 0 },
-        },
+        name: 'Flat',
+        params: { kind: 'flat-rate', rateBps: settings.builtIn.defaultRateBps },
         createdAt: T0,
         updatedBy: by,
       });
       await strategies.activate(market, id, stamp(1));
     });
-    expect(await included(taxed, free)).toEqual(ok({ tax: inside }));
-    expect(await included(free)).toEqual(ok({ tax: 0n }));
+    // The stored strategy wins, on the tax-free category too, until it is switched off.
+    expect(await included(taxed, free)).toEqual(ok({ tax: 2n * inside }));
 
-    await value(market, async () => {
-      await strategies.deactivateAll(market, stamp(2));
-      await strategies.remove(market, id);
-    });
+    await value(market, () => strategies.deactivateAll(market, stamp(2)));
+    expect(await included(taxed, free)).toEqual(ok({ tax: inside }));
+    await value(market, () => strategies.remove(market, id));
   });
 
   it('keeps at most one active strategy per Market', async () => {

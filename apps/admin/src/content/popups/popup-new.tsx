@@ -96,6 +96,16 @@ function PopupStartDialog({
         };
       case 'announcement':
         return { ctaLabel: t('words.announcement.button') };
+      case 'sign-up':
+        return {
+          internalName: t('words.sign-up.name'),
+          headline: t('words.sign-up.headline'),
+          benefits: [
+            t('words.sign-up.benefit-1'),
+            t('words.sign-up.benefit-2'),
+            t('words.sign-up.benefit-3'),
+          ],
+        };
       case 'picture':
       case 'blank':
         return {};

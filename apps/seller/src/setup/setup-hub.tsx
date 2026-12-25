@@ -10,7 +10,7 @@ import type { MissingPart, MyFile } from './types.ts';
 // Which missing parts belong to which step. Until the API sends `onboardingSteps` the hub derives
 // each step's state from `missing` (sellers ux 3.1 S1 and 3.3).
 const PARTS: Readonly<Record<SetupStepKey, readonly MissingPart[]>> = {
-  business: ['storeName', 'businessName', 'phone'],
+  business: ['storeName', 'businessName', 'phone', 'taxRegistration'],
   activity: ['activity'],
   address: ['address', 'timezone'],
   number: ['identifier'],

@@ -318,6 +318,15 @@ export const adminNav: NavConfig = {
       anyOf: ['promotions.referral.view'],
     },
     {
+      // Marketing plan PR 3.7: the terms for a shop that invites a shop, and the referrals.
+      id: 'seller-referral',
+      icon: 'tag',
+      labelKey: 'nav.seller-referral',
+      href: '/seller-referral',
+      group: 'marketing',
+      anyOf: ['marketing.seller-referral.view'],
+    },
+    {
       // Marketing plan PR 6.2: the rates, rewards and name of the points.
       id: 'points-program',
       icon: 'tag',

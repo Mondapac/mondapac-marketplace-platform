@@ -2,6 +2,7 @@ import type { CallContext, Clock, Id, IdGenerator } from '@mondapac/shared-kerne
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
+import type { SheetWriter } from '../../../platform/list-export';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { SellerReferralRejected } from '../domain/events';
 import {
@@ -35,6 +36,8 @@ export interface SellerReferralDependencies {
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
+  /** Writes the XLSX file of the admin's list. */
+  readonly sheetWriter: SheetWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

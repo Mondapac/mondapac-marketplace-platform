@@ -105,6 +105,7 @@ import { CourierInvoiceListsController } from './presentation/courier-invoice-li
 import { AddCourierInvoice } from './application/use-cases/add-courier-invoice.use-case';
 import { ConfirmCourierInvoice } from './application/use-cases/confirm-courier-invoice.use-case';
 import { DecideCourierInvoiceLines } from './application/use-cases/decide-courier-invoice-lines.use-case';
+import { EnterCourierInvoiceGst } from './application/use-cases/enter-courier-invoice-gst.use-case';
 import { VoidCourierInvoice } from './application/use-cases/void-courier-invoice.use-case';
 import { SHIPPING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { CourierInvoiceDecisionsController } from './presentation/courier-invoice-decisions.controller';
@@ -394,6 +395,7 @@ function invoiceUseCaseProvider<U>(
     invoiceUseCaseProvider(DecideCourierInvoiceLines),
     invoiceUseCaseProvider(ConfirmCourierInvoice),
     invoiceUseCaseProvider(VoidCourierInvoice),
+    invoiceUseCaseProvider(EnterCourierInvoiceGst),
     invoiceUseCaseProvider(ListCourierInvoices),
     invoiceUseCaseProvider(ViewCourierInvoice),
     invoiceUseCaseProvider(ListCourierInvoiceLines),

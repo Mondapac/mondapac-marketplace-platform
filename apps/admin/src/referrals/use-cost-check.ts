@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { PROGRAM_PATH, type CostCheck, type TermsDraft } from './types.ts';
+import type { CostCheck } from './types.ts';
 
 const WAIT_MS = 500;
 
-export type CostState =
+export type CostState<Check = CostCheck> =
   /** The form has mistakes of its own: there is nothing to work out yet. */
   | { readonly kind: 'none' }
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed' }
-  | { readonly kind: 'ready'; readonly check: CostCheck };
+  | { readonly kind: 'ready'; readonly check: Check };
 
 /** What the terms in the form would cost, asked again half a second after the last change. */
-export function useCostCheck(draft: TermsDraft | null, csrfToken: string) {
-  const [state, setState] = useState<CostState>({ kind: 'none' });
+export function useCostCheck<Check>(path: string, draft: object | null, csrfToken: string) {
+  const [state, setState] = useState<CostState<Check>>({ kind: 'none' });
   const [again, setAgain] = useState(0);
   const latest = useRef(0);
   const text = draft === null ? null : JSON.stringify(draft);
@@ -28,17 +28,15 @@ export function useCostCheck(draft: TermsDraft | null, csrfToken: string) {
     }
     setState({ kind: 'loading' });
     const timer = setTimeout(() => {
-      void callApi<CostCheck>('POST', `${PROGRAM_PATH}/preview`, JSON.parse(text), csrfToken).then(
-        (result) => {
-          if (ticket !== latest.current) return;
-          if (result.ok) setState({ kind: 'ready', check: result.body });
-          else if (result.failure.status === 401) window.location.assign('/session-ended');
-          else setState({ kind: 'failed' });
-        },
-      );
+      void callApi<Check>('POST', path, JSON.parse(text), csrfToken).then((result) => {
+        if (ticket !== latest.current) return;
+        if (result.ok) setState({ kind: 'ready', check: result.body });
+        else if (result.failure.status === 401) window.location.assign('/session-ended');
+        else setState({ kind: 'failed' });
+      });
     }, WAIT_MS);
     return () => clearTimeout(timer);
-  }, [text, csrfToken, again]);
+  }, [path, text, csrfToken, again]);
 
   return { state, retry: useCallback(() => setAgain((count) => count + 1), []) };
 }

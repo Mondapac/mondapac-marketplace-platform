@@ -1,4 +1,4 @@
-import { draftFindings, isCopiedText, termsIn, type Glossary } from './draft-checks';
+import { addressesOf, draftFindings, isCopiedText, termsIn, type Glossary } from './draft-checks';
 
 const FA: Glossary = {
   terms: [
@@ -142,8 +142,28 @@ describe('draftFindings', () => {
     ['See https://example.com', 'https://example.com.evil.test'],
     ['See https://example.com', 'https://example.com و https://evil.test'],
     ['See /offers', '/offers-old'],
+    ['See /offers', '/offers.evil'],
+    ['Open the page', 'HTTPS://EVIL.TEST'],
+    ['Open the page', 'www.evil.test/login'],
+    ['Open the page', '//evil.test/a'],
+    ['Open the page', 'https://شر.test'],
+    ['See https://example.com', 'https://example.com@evil.test'],
   ])('refuses an address that the English does not have: %s, %s', (english, text) => {
     expect(errors(english, text)).toEqual(['link-changed']);
+  });
+
+  it('knows that a slash after a word is no address', () => {
+    expect(errors('Price/kg', 'قیمت/kg')).toEqual([]);
+    expect(errors('Price (see https://example.com)', '(https://example.com) قیمت')).toEqual([]);
+  });
+
+  it('reads a long text in one pass', () => {
+    // Quadratic matching takes many seconds here, and the server reads uploaded files with it.
+    const started = performance.now();
+    for (const piece of ['a', 'a.', '/a-', 'www.', '//', 'a@'])
+      addressesOf(piece.repeat(200_000 / piece.length));
+    addressesOf(`//${'.'.repeat(200_000)}a`);
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it('refuses letters that show nothing', () => {
@@ -185,5 +205,12 @@ describe('draftFindings', () => {
 
   it('reads a certificate name joined by a hyphen', () => {
     expect(doubts('A halal-meat shop', 'فروشگاه گوشت حلال')).toEqual(['certificate-name:Halal']);
+  });
+
+  it('wants the word that people chose for a certificate name, and still marks it', () => {
+    const chosen = of('fa', { ...FA.entries, Halal: ['حلال'], Organic: ['ارگانیک'] });
+    const found = (text: string) => doubts('An organic shop', text, 'fa', chosen);
+    expect(found('فروشگاه ارگانیک')).toEqual(['certificate-name:Organic']);
+    expect(found('فروشگاه زیستی')).toEqual(['certificate-name:Organic', 'glossary:Organic']);
   });
 });

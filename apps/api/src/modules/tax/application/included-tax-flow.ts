@@ -11,7 +11,7 @@ const MAX_AMOUNT = 2n ** 53n - 1n;
 
 /**
  * The tax inside the given tax-inclusive lines, as one sum, under the Market's strategy in force
- * (the active one, else the built-in flat strategy). Each line is worked out and rounded by the
+ * (the active one, else the built-in strategy). Each line is worked out and rounded by the
  * same rule as `calculateTax`, so the sum equals the checkout's for the same lines. Refuses rather
  * than guesses, and names no amount or code in a log.
  */
@@ -51,10 +51,7 @@ export async function includedTax(
         // A damaged stored strategy: the tax must not be guessed.
         return err({ code: 'tax.unavailable' } as const);
       }
-      const params: TaxStrategyParams = active?.params ?? {
-        kind: 'flat-rate',
-        rateBps: settings.defaultRateBps,
-      };
+      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
       return ok({ tax: lines.reduce((sum, line) => sum + computeLineTax(line, params).tax, 0n) });
     },
     { readOnly: true },

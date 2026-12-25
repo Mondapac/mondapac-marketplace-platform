@@ -174,4 +174,18 @@ export class PrismaDiscountUseReader implements DiscountUseReader {
       oldestAt: all._min.openedAt === null ? null : toInstant(all._min.openedAt),
     };
   }
+
+  async heldReferrals(market: MarketContext, staleBefore: Temporal.Instant) {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, status: 'HELD' };
+    const [all, overdue] = await Promise.all([
+      tx.promotionsReferral.aggregate({ where, _count: { _all: true }, _min: { heldAt: true } }),
+      tx.promotionsReferral.count({ where: { ...where, heldAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return {
+      count: all._count._all,
+      overdue: Math.min(overdue, all._count._all),
+      oldestAt: all._min.heldAt === null ? null : toInstant(all._min.heldAt),
+    };
+  }
 }

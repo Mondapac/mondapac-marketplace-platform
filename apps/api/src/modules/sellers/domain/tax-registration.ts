@@ -90,7 +90,7 @@ export class SellerTaxProfile {
   readonly #persistedVersion: number;
   #version: number;
   #periods: TaxRegistrationPeriod[];
-  readonly #events: PendingEvent[] = [];
+  readonly #recorded: { readonly version: number; readonly occurredAt: Temporal.Instant }[] = [];
   readonly #deleted: Id<'TaxRegistrationPeriod'>[] = [];
   readonly #validToChanged = new Map<Id<'TaxRegistrationPeriod'>, Temporal.Instant | null>();
   readonly #inserted: TaxRegistrationPeriod[] = [];
@@ -151,8 +151,20 @@ export class SellerTaxProfile {
     return [...this.#periods];
   }
 
-  get pendingEvents(): readonly PendingEvent[] {
-    return [...this.#events];
+  /**
+   * The events of the changes, under the aggregate id the caller gives. It is never the seller id:
+   * the profile counts its own versions, the seller file counts others under that id, and the outbox
+   * key (Market, aggregate id, aggregate version) is unique.
+   */
+  pendingEventsOf(aggregateId: Id<'SellerTaxProfile'>): readonly PendingEvent[] {
+    return this.#recorded.map(({ version, occurredAt }) =>
+      TaxRegistrationRecorded.record({
+        aggregateId,
+        aggregateVersion: version,
+        occurredAt,
+        payload: { sellerId: this.#sellerId },
+      }),
+    );
   }
 
   get changes(): TaxProfileChanges {
@@ -263,13 +275,6 @@ export class SellerTaxProfile {
 
   #changed(now: Temporal.Instant): void {
     this.#version += 1;
-    this.#events.push(
-      TaxRegistrationRecorded.record({
-        aggregateId: this.#sellerId,
-        aggregateVersion: this.#version,
-        occurredAt: now,
-        payload: { sellerId: this.#sellerId },
-      }),
-    );
+    this.#recorded.push({ version: this.#version, occurredAt: now });
   }
 }

@@ -15,6 +15,7 @@ import {
 } from '../../domain/seller-status';
 import type { Sealed, SealedField } from '../../domain/sealed';
 import type { DraftPart, DraftRequirements, SellerFile } from '../../domain/seller-file';
+import type { TaxAnswer } from '../../domain/tax-answer';
 import type { ZoneState } from '../../domain/zone';
 import {
   draftRequirementsOf,
@@ -56,6 +57,8 @@ export interface MyFileView {
     readonly phone: string | null;
     readonly contactEmail: string | null;
   };
+  /** The answer to the indirect-tax question, or null: not answered yet (ADR-0071 decision 4). */
+  readonly taxRegistration: TaxAnswer | null;
   /** The operating address's fields, in the Market format's order, or null. */
   readonly address: Readonly<Record<string, string>> | null;
   /** The registered address when it differs, or null. */
@@ -296,6 +299,7 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         phone,
         contactEmail,
       },
+      taxRegistration: draft.taxRegistration,
       address: address?.fields ?? null,
       registeredAddress: registered?.fields ?? null,
       serviceArea: area,

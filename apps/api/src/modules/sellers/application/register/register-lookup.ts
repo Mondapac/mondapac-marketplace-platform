@@ -338,19 +338,22 @@ async function draftValuesOf(
       postcode = null;
     }
   }
-  let registeredForIndirectTax: boolean | null = null;
-  try {
-    const now = deps.clock.now();
-    const read = await deps.unitOfWork.run(
-      market,
-      async () => ok(await deps.taxProfiles.findBySellerId(market, sellerId)),
-      { readOnly: true },
-    );
-    if (read.ok && read.value !== null) {
-      registeredForIndirectTax = read.value.asOf(now)?.registeredForIndirectTax ?? null;
+  // The seller's answer; a file older than the question is compared by its tax period, if any.
+  let registeredForIndirectTax: boolean | null = draft.taxRegistration?.registered ?? null;
+  if (registeredForIndirectTax === null) {
+    try {
+      const now = deps.clock.now();
+      const read = await deps.unitOfWork.run(
+        market,
+        async () => ok(await deps.taxProfiles.findBySellerId(market, sellerId)),
+        { readOnly: true },
+      );
+      if (read.ok && read.value !== null) {
+        registeredForIndirectTax = read.value.asOf(now)?.registeredForIndirectTax ?? null;
+      }
+    } catch {
+      registeredForIndirectTax = null;
     }
-  } catch {
-    registeredForIndirectTax = null;
   }
   return { businessName, registeredForIndirectTax, postcode };
 }

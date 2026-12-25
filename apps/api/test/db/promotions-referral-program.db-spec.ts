@@ -26,6 +26,7 @@ import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastruct
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
+import { PrismaDiscountUseReader } from '../../src/modules/promotions/infrastructure/prisma-discount-use.reader';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -66,7 +67,13 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../support/test-config';
-import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  modelMap,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import {
   referralProgramOwnerTestDatabaseUrl,
   referralProgramTestDatabaseUrl,
@@ -633,6 +640,29 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
         ),
       ),
     ).toBe(CHECK);
+  });
+
+  it('counts for the dashboard what the Needs review tab holds, of this Market only', async () => {
+    const reader = new PrismaDiscountUseReader(db.service);
+    const queue = async (staleBefore: string, target = market) =>
+      valueOf(
+        db.unitOfWork.run(
+          target,
+          async () => ok(await reader.heldReferrals(target, Temporal.Instant.from(staleBefore))),
+          { readOnly: true },
+        ),
+      );
+    const [LATE, EARLY] = ['2100-01-01T00:00:00Z', '2000-01-01T00:00:00Z'];
+    const other = marketOf(otherMarketOf(code));
+    const [before, elsewhere] = [await queue(LATE), await queue(LATE, other)];
+    await held();
+    const { review } = await valueOf(make(CountReferrals).execute(as('admin'), { query: {} }));
+    const after = await queue(LATE);
+    expect([after.count, after.overdue]).toEqual([review, review]);
+    expect(after.count).toBe(before.count + 1);
+    expect(after.oldestAt).not.toBeNull();
+    expect(await queue(EARLY)).toEqual({ ...after, overdue: 0 });
+    expect(await queue(LATE, other)).toEqual(elsewhere);
   });
 
   it('lists, sorts, filters and counts the referrals of one referrer', async () => {

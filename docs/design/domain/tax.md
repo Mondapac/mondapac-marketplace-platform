@@ -31,7 +31,7 @@ A design, not an implementation. Signatures appear only where the signature is t
 ### 1.2 What is built, and what ADR-0073 adds (2026-12-25)
 | Subject | Built today | Comes with (build brief of the tax section) |
 |---|---|---|
-| Rates | ADR-0039: strategies in `tax.tax_strategies`, one active, editable while active; one flat built-in rate | Built-in rate per category (PR 0.2); dated versions (0.3) |
+| Rates | ADR-0039: strategies in `tax.tax_strategies`, one active, editable while active; built-in rate per category (PR 0.2) | Dated versions (0.3) |
 | Calculation | `calculateTax`, `categoryRates`, `includedTax`, by category; no seller | The seller's registration (0.4); Mondapac's status for delivery (1.8) |
 | Refund | `reverseRefundTax` from frozen values; on in AU | Adjustment document (3.2) |
 | Invoice | An order confirmation without a number | Numbering and tax invoice (3.1) |

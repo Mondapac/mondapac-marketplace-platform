@@ -25,6 +25,7 @@ import { SellerFile, type SellerFileDraft } from '../../domain/seller-file';
 import { SellerAccountAccessRefused } from '../ports/seller-account-directory';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import { DraftProgressRead } from './draft-progress-read.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The admin seller page of a seller that has submitted nothing (5 Dec 2026), on both Market
 // fixtures, in memory: the status, the missing parts and the steps from the draft's set fields
@@ -131,6 +132,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
         'storeName',
         'businessName',
         'phone',
+        'taxRegistration',
         'activity',
         'address',
         'timezone',
@@ -140,7 +142,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       submitted: false,
     });
     expect(result.value.steps.map((step) => [step.titleKey, step.state, step.fieldsLeft])).toEqual([
-      ['sellers.steps.business', 'to-do', 3],
+      ['sellers.steps.business', 'to-do', 4],
       ['sellers.steps.activity', 'to-do', 1],
       ['sellers.steps.address', 'to-do', 2],
       ['sellers.steps.number', 'to-do', 1],
@@ -165,6 +167,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       identifier: { scheme, sealed: SEALED, index: SEALED },
       slug: 'r9-test-grocer' as never,
       activityRequested: true,
+      taxRegistration: { registered: false, effectiveFrom: null },
     });
 
     const result = await useCase().execute(admin(), { sellerId });
@@ -207,10 +210,12 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: null,
+          taxRegistration: null,
         },
         contentHash: `hmac-sha256:${'0'.repeat(64)}` as never,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       SEALED,

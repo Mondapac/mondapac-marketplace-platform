@@ -2495,6 +2495,36 @@ describe('loadMarketConfigs', () => {
       expect(zz?.sensitiveChanges.platformCategories).toBe(false);
     });
 
+    describe('with the built-in tax rates', () => {
+      const withRates = (categoryRatesBps: unknown, catalog: object = { catalog: VALID_CATALOG }) =>
+        directoryWith({
+          'QQ.json': { ...VALID, ...catalog, tax: { defaultRateBps: 1000, categoryRatesBps } },
+        });
+
+      it('loads a rate for every tax category, zero included', () => {
+        expect(
+          loadMarketConfigs([withRates({ standard: 0 })], [QQ]).get(QQ)?.tax?.categoryRatesBps,
+        ).toEqual({ standard: 0 });
+      });
+
+      it.each([
+        ['a category without a rate', {}, /no rate for the tax category standard/],
+        ['a category the catalog lacks', { standard: 1000, other: 0 }, /names other, which is not/],
+        ['no rates at all', undefined, /categoryRatesBps/],
+        ['a rate above 50 %', { standard: 5001 }, /categoryRatesBps/],
+        ['a negative rate', { standard: -1 }, /categoryRatesBps/],
+        ['a rate that is not whole basis points', { standard: 0.5 }, /categoryRatesBps/],
+      ])('rejects %s', (_case, rates, message) => {
+        expect(() => loadMarketConfigs([withRates(rates)], [QQ])).toThrow(message);
+      });
+
+      it('rejects rates of a Market without a catalog section', () => {
+        expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
+          /names standard, which is not/,
+        );
+      });
+    });
+
     const without = (key: string) => {
       const copy: Record<string, unknown> = { ...VALID_CATALOG };
       delete copy[key];

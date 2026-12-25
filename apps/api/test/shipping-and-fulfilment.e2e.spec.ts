@@ -135,6 +135,7 @@ it('maps every refusal code of the shipping and seller order routes to its exact
     'shipping.courier-invoice-undecided': 409,
     'shipping.courier-invoice-total-mismatch': 409,
     'shipping.courier-invoice-charge-taken': 409,
+    'shipping.courier-invoice-gst-known': 409,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'validation.failed': 400,

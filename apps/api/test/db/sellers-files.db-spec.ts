@@ -17,6 +17,7 @@ import { BackfillSellerFiles } from '../../src/modules/sellers/application/use-c
 import { MyFileValidateIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-validate-identifier.use-case';
 import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
 import { MyFileCheckSlug } from '../../src/modules/sellers/application/use-cases/my-file-check-slug.use-case';
 import { MyFileRead } from '../../src/modules/sellers/application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
@@ -1091,6 +1092,16 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         [code, sellerId, randomUUID(), randomUUID()],
       );
 
+    /** The seller answers the tax question with a no, over the version the file has now. */
+    const answerTax = async (context: CallContext, sellerId: string) => {
+      const saved = await app.get(MyFileSaveTaxRegistration).execute(context, {
+        registered: false,
+        effectiveFrom: null,
+        expectedVersion: (await row(sellerId)).version as number,
+      });
+      expect(saved.ok).toBe(true);
+    };
+
     /** A registered seller (AU: `pending`; ZZ: `approved` at registration) and its owner's context. */
     async function draftSeller(): Promise<{ sellerId: Id<'Seller'>; context: CallContext }> {
       const sellerId = await registerSeller(code);
@@ -1165,14 +1176,23 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           version: 2,
           draftComplete: false,
           submissionWithdrawn: false,
-          missing: parts('activity', 'address', 'timezone', 'identifier', 'slug'),
+          missing: parts(
+            'taxRegistration',
+            'activity',
+            'address',
+            'timezone',
+            'identifier',
+            'slug',
+          ),
         },
       });
       const saved = await app.get(MyFileSaveAddress).execute(context, {
         address: FIXTURE.address,
         timezone: FIXTURE.zones[1],
       });
-      expect(saved.ok && saved.value.missing).toEqual(parts('activity', 'identifier', 'slug'));
+      expect(saved.ok && saved.value.missing).toEqual(
+        parts('taxRegistration', 'activity', 'identifier', 'slug'),
+      );
       expect(saved.ok && saved.value.draftComplete).toBe(false);
 
       const stored = await row(sellerId);
@@ -1288,8 +1308,9 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       // Every other part is there: without the choice of activities the draft is not complete.
       expect(await row(sellerId)).toMatchObject({ draft_complete: false, version: 5 });
       await chooseActivity(sellerId);
+      await answerTax(context, sellerId);
       expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
-      expect(await row(sellerId)).toMatchObject({ draft_complete: true, version: 6 });
+      expect(await row(sellerId)).toMatchObject({ draft_complete: true, version: 7 });
 
       // `suspended` and `approved` do not freeze the draft by themselves either. (A suspended
       // seller has no session in identity; the draft rule is the file's alone.)
@@ -1297,7 +1318,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         await setAccessState(sellerId, state);
         expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
       }
-      expect((await row(sellerId)).version).toBe(8);
+      expect((await row(sellerId)).version).toBe(9);
     });
 
     it('proves only the read-to-write guard: a save writes over the version it read, a lost race is conflict.stale', async () => {
@@ -1386,6 +1407,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             'storeName',
             'businessName',
             'phone',
+            'taxRegistration',
             'activity',
             'address',
             'timezone',
@@ -1744,6 +1766,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
               'storeName',
               'businessName',
               'phone',
+              'taxRegistration',
               'activity',
               'address',
               'timezone',
@@ -1826,6 +1849,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       it('completes the draft with the number only where the Market requires it, and clears it', async () => {
         const { sellerId, context } = await draftSeller();
         await chooseActivity(sellerId);
+        await answerTax(context, sellerId);
         await app.get(MyFileSaveGeneral).execute(context, GENERAL);
         await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address });
         await app.get(MyFileSaveSlug).execute(context, { slug: `noor-${code.toLowerCase()}` });

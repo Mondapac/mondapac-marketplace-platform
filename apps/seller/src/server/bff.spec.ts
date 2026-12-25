@@ -151,13 +151,10 @@ describe('relay allowlist for the seller file', () => {
 
   it('relays the setup PUTs and refuses a PUT elsewhere', async () => {
     const upstream = upstreamOk();
-    const ok = await relay(
-      config,
-      put('sellers/my-file/slug'),
-      ['sellers', 'my-file', 'slug'],
-      upstream,
-    );
-    expect(ok.status).toBe(200);
+    for (const name of ['slug', 'tax-registration']) {
+      const path = ['sellers', 'my-file', name];
+      expect((await relay(config, put(path.join('/')), path, upstream)).status).toBe(200);
+    }
     const no = await relay(
       config,
       put('sellers/my-file/submit'),
@@ -165,7 +162,7 @@ describe('relay allowlist for the seller file', () => {
       upstream,
     );
     expect(no.status).toBe(404);
-    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
 });
 
