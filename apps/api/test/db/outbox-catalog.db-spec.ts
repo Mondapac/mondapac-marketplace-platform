@@ -609,6 +609,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Marketing PR 6.1: the points the settling job looks at again, by time.
   'loyalty.order_points_waiting_idx':
     "CREATE INDEX order_points_waiting_idx ON loyalty.order_points USING btree (market_id, check_at, seller_order_id) WHERE (state = 'WAITING'::text)",
+  // Marketing PR 6.3: the relay's claim index, the redemptions tried again by time, one reward each.
+  'loyalty.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON loyalty.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  'loyalty.redemptions_held_idx':
+    "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
+  'loyalty.redemptions_made_key':
+    'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':

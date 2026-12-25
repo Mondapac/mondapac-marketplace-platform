@@ -23815,12 +23815,14 @@
       "way": {
         "orders": "{plan}, by orders",
         "pass": "{plan}, by pass",
+        "points": "{plan}, taken with points",
         "admin": "{plan}, given by an admin",
         "invite": "{plan}, by invite"
       },
       "source": {
         "orders": "By orders",
         "pass": "Pass",
+        "points": "Taken with points",
         "admin": "Given by an admin",
         "invite": "Invite",
         "default": "Everyone",

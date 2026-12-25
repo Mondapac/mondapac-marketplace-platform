@@ -23,6 +23,7 @@ model LoyaltyProgramVersion {
   publishedAt          DateTime             @map("published_at") @db.Timestamptz(6)
   publishedByAccountId String               @map("published_by_account_id") @db.Uuid
   orderPoints          LoyaltyOrderPoints[]
+  redemptions          LoyaltyRedemption[]
   cancellation         LoyaltyProgramCancellation?
 
   @@id([marketId, version])
@@ -76,6 +77,7 @@ model LoyaltyAccount {
   closedAt    DateTime?            @map("closed_at") @db.Timestamptz(6)
   entries     LoyaltyPointEntry[]
   orderPoints LoyaltyOrderPoints[]
+  redemptions LoyaltyRedemption[]
 
   @@id([marketId, accountId])
   @@map("accounts")
@@ -151,11 +153,11 @@ model LoyaltyPointEntry {
   availableDelta BigInt              @map("available_delta")
   pendingAfter   BigInt              @map("pending_after")
   availableAfter BigInt              @map("available_after")
-  /// SELLER_ORDER (the part of an order) | ACCOUNT (the account itself)
+  /// SELLER_ORDER (the part of an order) | REDEMPTION (SPEND only) | ACCOUNT (the account itself)
   sourceKind     String              @map("source_kind")
   sourceId       String              @map("source_id") @db.Uuid
   /// Tells rows of one kind and source apart: for REVERSAL the total taken back after the row, for
-  /// an ACCOUNT source the `seq`, else 0.
+  /// SPEND 0 (the points taken) or 1 (given back), for an ACCOUNT source the `seq`, else 0.
   sourceStep     BigInt              @map("source_step")
   /// The six below are set for SELLER_ORDER only (CHECK); a plan is null when the buyer had none.
   orderId        String?             @map("order_id") @db.Uuid
@@ -164,13 +166,110 @@ model LoyaltyPointEntry {
   planId         String?             @map("plan_id") @db.Uuid
   planKey        String?             @map("plan_key") @db.VarChar(64)
   rate           Int?
+  /// Set for a REDEMPTION source only (CHECK): the same as `source_id`.
+  redemptionId   String?             @map("redemption_id") @db.Uuid
   recordedAt     DateTime            @map("recorded_at") @db.Timestamptz(6)
   account        LoyaltyAccount      @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
   orderPoints    LoyaltyOrderPoints? @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  redemption     LoyaltyRedemption?  @relation(fields: [marketId, redemptionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
 
   /// The same fact is never written twice.
   @@unique([marketId, sourceKind, sourceId, kind, sourceStep])
   @@unique([marketId, accountId, seq])
   @@map("point_entries")
+  @@schema("loyalty")
+}
+
+/// One time a buyer turned points into a reward (marketing PR 6.3). The points are taken when the row
+/// is written (HELD); the reward is then made by the module that owns it, once, under a key that comes
+/// from the id. A trigger checks at commit that the row says the same as its SPEND entries.
+model LoyaltyRedemption {
+  /// UUIDv7.
+  id             String                @db.Uuid
+  marketId       String                @map("market_id") @db.VarChar(8)
+  tenantId       String                @map("tenant_id")
+  accountId      String                @map("account_id") @db.Uuid
+  /// The buyer's request: sent again, it answers this row.
+  requestKey     String                @map("request_key") @db.Uuid
+  /// The published version the reward was read from, and its id there.
+  programVersion Int                   @map("program_version")
+  rewardId       String                @map("reward_id") @db.Uuid
+  /// COUPON | FREE_DELIVERY | STORE_CREDIT | PLAN
+  kind           String
+  points         Int
+  currency       String                @db.VarChar(3)
+  /// What was promised, as the version had it; read by `domain/rewards.ts`.
+  benefit        Json
+  /// HELD | DONE | RETURNED (the points went back) | ENDED (the buyer was erased while HELD)
+  state          String
+  /// Tries so far. A try that was overtaken by a later one never gives points back.
+  attempts       Int
+  /// When the reward was first asked for; from then on only its owner can say that there is none.
+  sentAt         DateTime?             @map("sent_at") @db.Timestamptz(6)
+  /// When a HELD one is tried (again); null otherwise (CHECK).
+  checkAt        DateTime?             @map("check_at") @db.Timestamptz(6)
+  /// What was made, in its own module; set for DONE only (CHECK).
+  madeId         String?               @map("made_id") @db.Uuid
+  /// Why the points went back; set for RETURNED only (CHECK).
+  refusal        String?
+  createdAt      DateTime              @map("created_at") @db.Timestamptz(6)
+  settledAt      DateTime?             @map("settled_at") @db.Timestamptz(6)
+  account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  program        LoyaltyProgramVersion @relation(fields: [marketId, programVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  entries        LoyaltyPointEntry[]
+
+  @@id([marketId, id])
+  /// The target of the entries' foreign key: an entry of a redemption belongs to its buyer.
+  @@unique([marketId, id, accountId])
+  @@unique([marketId, accountId, requestKey])
+  /// The buyer's newest, and the counts of the limits.
+  @@index([marketId, accountId, createdAt])
+  /// The partial index of the HELD ones by `check_at` is hand-written in the migration.
+  @@map("redemptions")
+  @@schema("loyalty")
+}
+
+/// Whether points can be turned into rewards: the highest version is the state now, no row is on. An
+/// admin's stop, beside the Market config. Never changed or deleted.
+model LoyaltyRedemptionSwitch {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version        Int
+  on             Boolean
+  setAt          DateTime @map("set_at") @db.Timestamptz(6)
+  setByAccountId String   @map("set_by_account_id") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("redemption_switches")
+  @@schema("loyalty")
+}
+
+/// Events of the loyalty module (ADR-0006 decisions 1 and 2), as every module's outbox. Ids only.
+model LoyaltyOutbox {
+  /// UUIDv7 stamped by the outbox writer.
+  eventId          String    @id @map("event_id") @db.Uuid
+  /// "loyalty.<subject>-<verb>.v<N>"; the CHECK refuses another module's type.
+  type             String
+  /// The instant the use case took from Clock (UTC).
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  /// Market of the unit that wrote the event (ADR-0003); stamped by the writer.
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// Tenant seam (ADR-0001); stamped by the writer, no database default.
+  tenantId         String    @map("tenant_id")
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  /// The aggregate's version after the change; unique per aggregate (P 10).
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String    @map("correlation_id")
+  /// The consumed event that caused this one, or null.
+  causationId      String?   @map("causation_id") @db.Uuid
+  payload          Json      @db.JsonB
+  /// Set by the relay when the event was handed to the bus; the only column that changes.
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
+  @@unique([marketId, aggregateId, aggregateVersion])
+  @@map("outbox")
   @@schema("loyalty")
 }

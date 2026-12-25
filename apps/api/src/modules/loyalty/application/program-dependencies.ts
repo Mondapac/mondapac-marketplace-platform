@@ -6,11 +6,13 @@ import type { FieldIssue } from '../domain/rewards';
 import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { ProgramPeers } from './ports/program-peers';
 import type { ProgramRepository } from './ports/program.repository';
+import type { RedemptionRepository } from './ports/redemption.repository';
 
 /** What the admin side of the points program needs (marketing plan PR 6.2). */
 export interface ProgramDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly programs: ProgramRepository;
+  readonly redemptions: RedemptionRepository;
   readonly peers: ProgramPeers;
   readonly policy: ProgramPolicy;
   readonly stepUp: StepUpProofConsumer;

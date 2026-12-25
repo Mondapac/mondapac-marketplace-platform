@@ -55,6 +55,19 @@ export interface PurchaseIds<K extends string> {
 
 export type PurchaseIdsFailure = AccessDenied | { readonly code: 'validation.failed' };
 
+export interface BuyerOrdersRequest {
+  readonly accountId: Id<'Account'>;
+  /** Orders placed before it are left out. */
+  readonly since: Temporal.Instant;
+}
+
+export interface MoneyOnItsWayBack {
+  /** A refund of one of the orders was asked for and has neither succeeded nor failed. */
+  readonly refundPending: boolean;
+  /** The paid orders, the newest first, at most {@link MAX_PURCHASE_IDS}. */
+  readonly orderIds: readonly Id<'Order'>[];
+}
+
 /** What the points program reads of paid orders. Every method is rule `system`; not over HTTP. */
 export interface OrderingPurchasesFacade {
   purchase(
@@ -74,6 +87,11 @@ export interface OrderingPurchasesFacade {
     context: CallContext,
     request: PurchaseIdsRequest,
   ): Promise<Result<PurchaseIds<'SellerOrder'>, PurchaseIdsFailure>>;
+  /** Whether money of a buyer's recent paid orders is on its way back, with their ids. */
+  moneyOnItsWayBack(
+    context: CallContext,
+    request: BuyerOrdersRequest,
+  ): Promise<Result<MoneyOnItsWayBack, PurchaseIdsFailure>>;
 }
 
 export const ORDERING_PURCHASES_FACADE = Symbol('ORDERING_PURCHASES_FACADE');
