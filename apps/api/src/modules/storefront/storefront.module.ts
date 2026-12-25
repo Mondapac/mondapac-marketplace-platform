@@ -8,6 +8,7 @@ import {
   IdentityModule,
 } from '../identity';
 import { LanguagesModule } from '../languages';
+import { LEGAL_PAGE_VERSIONS, LegalModule, type LegalPageVersionsRegistry } from '../legal';
 import { MembershipsModule } from '../memberships';
 import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
@@ -270,6 +271,7 @@ import { ViewLiveSlides } from './application/use-cases/view-live-slides.use-cas
 import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
 import { LiveShowcasesToCheck } from './application/use-cases/live-showcases-to-check.use-case';
 import { RecordShowcaseHealth } from './application/use-cases/record-showcase-health.use-case';
+import { ViewLegalPageVersion } from './application/use-cases/view-legal-page-version.use-case';
 import { ViewServedPlacements } from './application/use-cases/view-served-placements.use-case';
 import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-order.use-case';
 import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
@@ -678,6 +680,9 @@ function brandReferenceUseCaseProvider<U>(
 /** Storefront's answer in catalog's registry: catalog cannot import storefront (a module cycle). */
 const BRAND_CONTENT_USES_REGISTRATION = Symbol('STOREFRONT_BRAND_CONTENT_USES_REGISTRATION');
 
+/** The published legal pages in legal's registry: legal cannot import storefront (a module cycle). */
+const LEGAL_PAGE_VERSIONS_REGISTRATION = Symbol('STOREFRONT_LEGAL_PAGE_VERSIONS_REGISTRATION');
+
 /** The slider use cases share their own dependency object (CMS › Sliders). */
 function sliderUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: SliderDependencies) => U,
@@ -850,6 +855,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     IdentityModule,
     ListsModule,
     LanguagesModule,
+    LegalModule,
     MembershipsModule,
   ],
   controllers: [
@@ -965,6 +971,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ResumeStorefrontSlide,
       ReorderStorefrontSlides,
       SubmitStorefrontSlide,
+      ViewLegalPageVersion,
       ViewServedPlacements,
       ViewLiveShowcases,
       ViewLiveShowcasesSystem,
@@ -1184,6 +1191,21 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           usesOf: async (context, input) => {
             const uses = await view.execute(context, input);
             return uses.ok ? uses.value : null;
+          },
+        });
+        return true;
+      },
+    },
+    {
+      provide: LEGAL_PAGE_VERSIONS_REGISTRATION,
+      inject: [LEGAL_PAGE_VERSIONS, ViewLegalPageVersion],
+      useFactory: (registry: LegalPageVersionsRegistry, view: ViewLegalPageVersion) => {
+        registry.register({
+          publishedVersion: async (context, key) => {
+            const version = await view.execute(context, { key });
+            // Not "none is published": legal answers that it cannot say now.
+            if (!version.ok) throw new Error(`storefront: ${version.error.code}`);
+            return version.value;
           },
         });
         return true;

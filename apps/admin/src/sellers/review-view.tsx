@@ -5,6 +5,7 @@ import { formatInstantInZone } from '../shared/format.ts';
 import { ACCESS, ACCESS_TONE } from './access-tone.ts';
 import { addressLines, areaName, known } from './format.ts';
 import { DecisionPanel } from './decision-panel.tsx';
+import { RegisterRelookup } from './register-relookup.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
@@ -134,16 +135,25 @@ function Revision({
   );
 }
 
+/** What unblocks the approval: a register answer, a new manual check, or either. */
+function blocksKey({ state, manualCheck }: ReviewRead['register']): string {
+  if (state === 'negative') return 'blocks-negative';
+  return manualCheck === null ? 'blocks' : 'blocks-manual';
+}
+
 function RegisterPanel({
   t,
   locale,
   zone,
   review,
+  relookup,
 }: {
   readonly t: Translate;
   readonly locale: string;
   readonly zone: string;
   readonly review: ReviewRead;
+  /** The anti-forgery token when this reviewer may ask the register again, else null. */
+  readonly relookup: string | null;
 }) {
   const { register, current } = review;
   const snapshot = current.registerAtSubmission;
@@ -186,12 +196,19 @@ function RegisterPanel({
           {
             label: t('sellers.review.register.approval'),
             value: register.blocksApproval
-              ? t('sellers.review.register.blocks')
+              ? t(`sellers.review.register.${blocksKey(register)}`)
               : t('sellers.review.register.clear'),
           },
         ]}
         missing={t('sellers.review.not-given')}
       />
+      {relookup === null || register.lookup === 'none' ? null : (
+        <RegisterRelookup
+          sellerId={review.sellerId}
+          csrfToken={relookup}
+          disabled={review.decisionInProgress}
+        />
+      )}
     </Card>
   );
 }
@@ -288,7 +305,20 @@ export async function ReviewView({
           against={null}
         />
       )}
-      <RegisterPanel t={t} locale={locale} zone={zone} review={review} />
+      <RegisterPanel
+        t={t}
+        locale={locale}
+        zone={zone}
+        review={review}
+        relookup={
+          // The number of a waiting submission is the number the file holds: a change withdraws it.
+          decide?.canCheck === true &&
+          review.access === 'pending' &&
+          review.current.status === 'pending'
+            ? decide.csrfToken
+            : null
+        }
+      />
       {decide !== undefined &&
       review.access === 'pending' &&
       (decide.canDecide || decide.canCheck) ? (

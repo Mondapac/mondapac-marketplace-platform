@@ -27,6 +27,7 @@ import {
   type CommissionPayoutsReleasedSalesFacade,
 } from './contracts/commission-payouts-released-sales.facade';
 import { LedgerReportEntriesQuery } from './application/use-cases/ledger-report-entries.use-case';
+import { CommissionRewardCostQuery } from './application/use-cases/commission-reward-cost.use-case';
 import { LedgerEntriesRecordedQuery } from './application/use-cases/ledger-entries-recorded.use-case';
 import { CommissionPayoutsReportingFacadeImplementation } from './presentation/commission-payouts-reporting.facade';
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -610,20 +611,38 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       }),
     },
     {
+      provide: CommissionRewardCostQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, LEDGER_REPORT_READER, COMMISSION_POLICY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: LedgerReportReader,
+        policy: CommissionPolicy,
+      ) => new CommissionRewardCostQuery(gate, { unitOfWork, reader, policy }),
+    },
+    {
       provide: COMMISSION_PAYOUTS_REPORTING_FACADE,
       inject: [
         LedgerReportEntriesQuery,
         LedgerEntriesRecordedQuery,
         DeliveryCreditsQuery,
         LedgerNetRevenueEntriesQuery,
+        CommissionRewardCostQuery,
       ],
       useFactory: (
         entries: LedgerReportEntriesQuery,
         recorded: LedgerEntriesRecordedQuery,
         credits: DeliveryCreditsQuery,
         netRevenue: LedgerNetRevenueEntriesQuery,
+        rewardCost: CommissionRewardCostQuery,
       ) =>
-        new CommissionPayoutsReportingFacadeImplementation(entries, recorded, credits, netRevenue),
+        new CommissionPayoutsReportingFacadeImplementation(
+          entries,
+          recorded,
+          credits,
+          netRevenue,
+          rewardCost,
+        ),
     },
     PersistenceModule.outboxWriterFor('commission-payouts'),
     PersistenceModule.securityEventsFor('commission-payouts'),

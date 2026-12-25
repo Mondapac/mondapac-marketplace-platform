@@ -306,6 +306,8 @@ model IdentitySellerAccess {
   reapplyCount   Int                          @map("reapply_count") @db.SmallInt
   /// When identity.seller-registered.v1 was recorded (M4); NULL while the purge may delete it.
   registeredAt   DateTime?                    @map("registered_at") @db.Timestamptz(6)
+  /// When a never-approved seller was erased (sellers design R-9); the row stays for its decisions.
+  erasedAt       DateTime?                    @map("erased_at") @db.Timestamptz(6)
   /// Optimistic version of the aggregate (P 10); 1 at insert.
   version        Int
   createdAt      DateTime                     @map("created_at") @db.Timestamptz(6)
@@ -779,7 +781,7 @@ model IdentityStepUpProof {
 model IdentityExternalIdentity {
   marketId  String          @map("market_id") @db.VarChar(8)
   tenantId  String          @map("tenant_id")
-  /// google (more providers by name later).
+  /// google or facebook (more providers by name later).
   provider  String          @db.VarChar(16)
   /// Personal. The provider's `sub`: its stable id of the person.
   subject   String          @db.VarChar(255)

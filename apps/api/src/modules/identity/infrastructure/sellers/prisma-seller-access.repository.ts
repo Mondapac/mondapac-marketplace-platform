@@ -25,6 +25,7 @@ const SELECTED = {
   stateChangedAt: true,
   reapplyCount: true,
   registeredAt: true,
+  erasedAt: true,
   version: true,
   createdAt: true,
 } as const;
@@ -37,6 +38,7 @@ interface SellerAccessRow {
   readonly stateChangedAt: Date;
   readonly reapplyCount: number;
   readonly registeredAt: Date | null;
+  readonly erasedAt: Date | null;
   readonly version: number;
   readonly createdAt: Date;
 }
@@ -56,6 +58,7 @@ function restore(row: SellerAccessRow): SellerAccess {
     stateChangedAt: toInstant(row.stateChangedAt),
     reapplyCount: row.reapplyCount,
     registeredAt: row.registeredAt === null ? null : toInstant(row.registeredAt),
+    erasedAt: row.erasedAt === null ? null : toInstant(row.erasedAt),
     version: row.version,
     createdAt: toInstant(row.createdAt),
   });
@@ -92,6 +95,7 @@ export class PrismaSellerAccessRepository implements SellerAccessRepository {
         marketId: market.marketId,
         sellerId: { in: [...sellerIds] },
         registeredAt: { not: null },
+        erasedAt: null,
       },
       select: SELECTED,
     });
@@ -107,6 +111,7 @@ export class PrismaSellerAccessRepository implements SellerAccessRepository {
       where: {
         marketId: market.marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         ...(after === null ? {} : { sellerId: { gt: after } }),
       },
       select: { sellerId: true, origin: true },
@@ -182,6 +187,19 @@ export class PrismaSellerAccessRepository implements SellerAccessRepository {
         version: expected,
         registeredAt: null,
       },
+    });
+    if (count !== 1) throw new StaleAggregateError('seller-access', state.sellerId);
+  }
+
+  async saveErased(market: MarketContext, access: SellerAccess): Promise<void> {
+    const state = access.state;
+    const expected = access.persistedVersion;
+    if (expected === null) throw new Error('saveErased: the seller access was never stored');
+    if (!access.isErased) throw new Error('saveErased: the seller access is not erased');
+    await this.subjectKeys.destroyKey(market, state.sellerId);
+    const { count } = await this.prisma.tx(market).identitySellerAccess.updateMany({
+      where: { marketId: market.marketId, sellerId: state.sellerId, version: expected },
+      data: { erasedAt: toDate(state.erasedAt!), version: state.version },
     });
     if (count !== 1) throw new StaleAggregateError('seller-access', state.sellerId);
   }

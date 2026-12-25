@@ -44,7 +44,9 @@ export interface SendWelcomeMailDependencies {
  * The seller welcome mail (`ux.md` E2, F4 step 3; SEL-02; identity design 9; slice 5). Rule
  * `system`, from the subscription `identity.welcome-mail` on `identity.seller-registered.v1`,
  * which a self-registered seller records when its owner confirms the email. The body says
- * whether the seller waits for approval (`pending` at registration) or may start (`ux.md` 3.4).
+ * whether the seller must send an application for approval (`pending` at registration) or may start
+ * (`ux.md` 3.4). Nothing was submitted yet, so it leads to finishing the application; the receipt of
+ * a submitted one is `sellers`' (`sellers.send-application-receipt-mail`).
  * A seller created by an invitation (slice 8) gets no welcome here: its owner joins through the
  * invitation.
  *

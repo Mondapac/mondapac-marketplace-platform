@@ -833,6 +833,22 @@ export const SellerAccessReappliedAudit = defineAuditAction({
 });
 
 /**
+ * A seller that was never approved was erased (sellers design R-9): its accounts and invitations
+ * deleted, its key and theirs destroyed. Target: the seller access record, whose id stays
+ * meaningless afterwards. Written by the system actor; the state it was in and counts only.
+ */
+export const SellerAccessErasedAudit = defineAuditAction({
+  action: 'identity.seller-access.erased',
+  targetType: 'identity.seller-access',
+  actors: ['system'],
+  before: { state: auditField.enumOf(SELLER_ACCESS_STATES) },
+  after: {
+    erasedAccounts: auditField.integer(),
+    deletedInvitations: auditField.integer(),
+  },
+});
+
+/**
  * An admin asked to change a customer's sign-in email (customers admin email change). Target: the
  * customer's account. The admin is the row's actor; `stepUpSessionId` is the admin session whose
  * fresh two-step proof was spent in the same unit (Hassan R4, R10). Never an address.
@@ -987,4 +1003,5 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   SellerAccessSuspendedAudit,
   SellerAccessReinstatedAudit,
   SellerAccessReappliedAudit,
+  SellerAccessErasedAudit,
 ]);

@@ -6,33 +6,40 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { isSocialOutcome, type SocialOutcome } from '../storefront/social-outcomes.ts';
 import { readFollowIntent } from './follow-button.tsx';
-import { startProviderSignIn, takeReturnPath } from './social-sign-in.tsx';
+import {
+  isSocialProvider,
+  startProviderSignIn,
+  takeReturnPath,
+  type SocialProvider,
+} from './social-sign-in.tsx';
 
 /**
- * A "Connect Google" waiting for the buyer to prove the account is theirs: Google named an email
- * that already has an account (`link-required`), so the buyer logs in with a code or password
- * first, then connects. Kept in this tab for 30 minutes.
+ * A "Connect Google" (or Facebook) waiting for the buyer to prove the account is theirs: Google
+ * named an email that already has an account (`link-required`), or Facebook, which gives us no
+ * email, is new to us (`email-needed`). The buyer logs in or signs up with a code or password
+ * first, then connects. Kept in this tab for 30 minutes, as `<provider>:<time>`.
  */
 const LINK_KEY = 'mp.social-link';
 const LINK_MAX_AGE_MS = 30 * 60 * 1000;
 
-function keepPendingLink(): void {
+function keepPendingLink(provider: SocialProvider): void {
   try {
-    window.sessionStorage.setItem(LINK_KEY, String(Date.now()));
+    window.sessionStorage.setItem(LINK_KEY, `${provider}:${Date.now()}`);
   } catch {
-    // Storage is blocked: the buyer can press Continue with Google again after logging in.
+    // Storage is blocked: the buyer can press the provider's button again after logging in.
   }
 }
 
-function pendingLink(): boolean {
+function pendingLink(): SocialProvider | null {
   try {
-    const at = Number(window.sessionStorage.getItem(LINK_KEY));
-    if (Number.isFinite(at) && at > 0 && Date.now() - at < LINK_MAX_AGE_MS) return true;
+    const [provider = '', time] = (window.sessionStorage.getItem(LINK_KEY) ?? '').split(':');
+    const at = Number(time);
+    if (isSocialProvider(provider) && at > 0 && Date.now() - at < LINK_MAX_AGE_MS) return provider;
     window.sessionStorage.removeItem(LINK_KEY);
   } catch {
     // Nothing kept.
   }
-  return false;
+  return null;
 }
 
 function clearPendingLink(): void {
@@ -48,6 +55,7 @@ const REFUSALS: ReadonlySet<SocialOutcome> = new Set([
   'sign-in-required',
   'email-unverified',
   'email-mismatch',
+  'session-old',
   'already-linked',
   'account-disabled',
   'cancelled',
@@ -56,17 +64,43 @@ const REFUSALS: ReadonlySet<SocialOutcome> = new Set([
   'failed',
 ]);
 
+/** Outcomes after which a waiting connect is over: done, or not possible by pressing again. */
+const CONNECT_ENDED: ReadonlySet<SocialOutcome> = new Set([
+  'linked',
+  'already-linked',
+  'email-mismatch',
+  'session-old',
+  'not-configured',
+]);
+
+/** Outcomes with words of their own when a connect ended with them (the buyer is signed in). */
+const CONNECT_WORDS: ReadonlySet<SocialOutcome> = new Set([
+  'cancelled',
+  'expired',
+  'failed',
+  'not-configured',
+]);
+
+/** Outcomes that ask the buyer to log in first, then connect the provider. */
+const CONNECT_AFTER: ReadonlySet<SocialOutcome> = new Set([
+  'link-required',
+  'email-needed',
+  'sign-in-required',
+]);
+
 /**
- * The way back from Google (/account?social=<outcome>, set by the relay): reads the outcome once,
+ * The way back from a provider (/account?social=<outcome>&via=<provider>, set by the relay): reads the outcome once,
  * takes it out of the address (a reload does not repeat it), and shows what happened above the
- * log-in form or the account page. A sign-in goes back to the page Google was pressed on (or the
- * follow that waited). `link-required` keeps a "Connect Google" for after the buyer logs in.
+ * log-in form or the account page. A sign-in goes back to the page the button was pressed on (or the
+ * follow that waited). `link-required` and
+ * `email-needed` keep a "Connect" for after the buyer logs in.
  */
 export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }) {
-  const t = useTranslations('account.auth.google');
+  const t = useTranslations('account.auth');
   const router = useRouter();
   const [outcome, setOutcome] = useState<SocialOutcome | null>(null);
-  const [linkWaiting, setLinkWaiting] = useState(false);
+  const [provider, setProvider] = useState<SocialProvider>('google');
+  const [linkWaiting, setLinkWaiting] = useState<SocialProvider | null>(null);
   const [connecting, setConnecting] = useState(false);
 
   // Read the outcome from the address once, then drop it from the address.
@@ -74,20 +108,25 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
     const url = new URL(window.location.href);
     const value = url.searchParams.get('social');
     if (value === null) return;
+    const via = url.searchParams.get('via') ?? '';
+    const from = isSocialProvider(via) ? via : 'google';
     url.searchParams.delete('social');
+    url.searchParams.delete('via');
+    // Facebook adds #_=_ to the address it returns to; the browser carries it here.
+    if (url.hash === '#_=_') url.hash = '';
     window.history.replaceState(
       window.history.state,
       '',
       `${url.pathname}${url.search}${url.hash}`,
     );
     if (!isSocialOutcome(value)) return;
-    if (value === 'link-required' || value === 'sign-in-required') keepPendingLink();
-    if (value === 'linked' || value === 'already-linked' || value === 'email-mismatch')
-      clearPendingLink();
+    if (CONNECT_AFTER.has(value)) keepPendingLink(from);
+    if (CONNECT_ENDED.has(value)) clearPendingLink();
+    setProvider(from);
     setOutcome(value);
   }, []);
 
-  // Signed in by Google: back to where the buyer was.
+  // Signed in by the provider: back to where the buyer was.
   useEffect(() => {
     if (!signedIn || (outcome !== 'signed-in' && outcome !== 'signed-up')) return;
     const back = readFollowIntent()?.path ?? takeReturnPath();
@@ -95,30 +134,36 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
   }, [signedIn, outcome, router]);
 
   useEffect(() => {
-    setLinkWaiting(signedIn && pendingLink());
+    setLinkWaiting(signedIn ? pendingLink() : null);
   }, [signedIn, outcome]);
 
   const notes: ReactNode[] = [];
   if (outcome !== null) {
     const key = signedIn ? signedInMessage(outcome) : signedOutMessage(outcome);
+    const next = outcome === 'link-required' || outcome === 'email-needed';
     if (key !== null)
       notes.push(
         <p
           key="outcome"
           className={REFUSALS.has(outcome) ? 'ac-note ac-warn' : 'ac-note'}
-          role={REFUSALS.has(outcome) || outcome === 'link-required' ? 'alert' : 'status'}
+          role={REFUSALS.has(outcome) || next ? 'alert' : 'status'}
         >
-          <Icon name={REFUSALS.has(outcome) || outcome === 'link-required' ? 'info' : 'check'} />
-          <span>{t(key)}</span>
+          <Icon name={REFUSALS.has(outcome) || next ? 'info' : 'check'} />
+          <span>{t(`${provider}.${key}`)}</span>
         </p>,
       );
   }
-  if (linkWaiting)
+  if (linkWaiting !== null)
     notes.push(
-      <div key="link" className="ac-note" role="region" aria-label={t('connect-title')}>
+      <div
+        key="link"
+        className="ac-note"
+        role="region"
+        aria-label={t(`${linkWaiting}.connect-title`)}
+      >
         <Icon name="info" />
         <div className="ac-connect">
-          <span>{t('connect-body')}</span>
+          <span>{t(`${linkWaiting}.connect-body`)}</span>
           <div className="ac-connect-acts">
             <button
               className="btn"
@@ -127,21 +172,22 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
               onClick={() => {
                 if (connecting) return;
                 setConnecting(true);
-                clearPendingLink();
-                void startProviderSignIn('google', 'link');
+                // Waits afresh until it is connected: a cancelled try offers it again.
+                keepPendingLink(linkWaiting);
+                void startProviderSignIn(linkWaiting, 'link');
               }}
             >
-              {connecting ? t('connecting') : t('connect')}
+              {t(`${linkWaiting}.${connecting ? 'connecting' : 'connect'}`)}
             </button>
             <button
               className="btn ghost"
               type="button"
               onClick={() => {
                 clearPendingLink();
-                setLinkWaiting(false);
+                setLinkWaiting(null);
               }}
             >
-              {t('not-now')}
+              {t(`${linkWaiting}.not-now`)}
             </button>
           </div>
         </div>
@@ -162,7 +208,6 @@ function signedOutMessage(outcome: SocialOutcome): string | null {
 
 /** The message key for an outcome while signed in (above the account page), or none. */
 function signedInMessage(outcome: SocialOutcome): string | null {
-  if (outcome === 'signed-in' || outcome === 'link-required' || outcome === 'sign-in-required')
-    return null;
-  return outcome;
+  if (outcome === 'signed-in' || CONNECT_AFTER.has(outcome)) return null;
+  return CONNECT_WORDS.has(outcome) ? `connect-${outcome}` : outcome;
 }

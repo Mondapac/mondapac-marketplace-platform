@@ -413,6 +413,50 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     expect(notifier.calls).toHaveLength(1);
   });
 
+  it('sends the owner one receipt per submission, and none once it was withdrawn', async () => {
+    const receipts = () =>
+      transport.sent.filter(
+        (message) => message.subject === 'We have your Mondapac seller application',
+      );
+    const changes = () =>
+      transport.sent.filter(
+        (message) => message.subject === 'We have your Mondapac seller application again',
+      );
+    const before = receipts().length;
+    const changesBefore = changes().length;
+    const { sellerId, context } = await readySeller();
+    // The sign-up alone sends no receipt.
+    expect(receipts()).toHaveLength(before);
+    const { rows } = await sql.query<{ email_normalized: string }>(
+      `SELECT a.email_normalized FROM identity.seller_memberships m
+         JOIN identity.accounts a ON a.market_id = m.market_id AND a.id = m.account_id
+        WHERE m.market_id = $1 AND m.seller_id = $2`,
+      [code, sellerId],
+    );
+
+    expect((await submit(context)).ok).toBe(true);
+    await settle();
+    await settle();
+
+    const sent = receipts().slice(before);
+    expect(sent.map((message) => message.to.toLowerCase())).toEqual([rows[0]!.email_normalized]);
+
+    // Withdrawn before the handler ran: the receipt would tell an outdated state.
+    expect((await withdraw(context)).ok).toBe(true);
+    expect((await submit(context)).ok).toBe(true);
+    expect((await withdraw(context)).ok).toBe(true);
+    await settle();
+    expect(receipts()).toHaveLength(before + 1);
+    expect(changes()).toHaveLength(changesBefore);
+
+    // Submitted again and left pending: the second text, once.
+    expect((await submit(context)).ok).toBe(true);
+    await settle();
+    await settle();
+    expect(receipts()).toHaveLength(before + 1);
+    expect(changes()).toHaveLength(changesBefore + 1);
+  });
+
   it('releases both reservations when identity skips the notice (the guarded decrement)', async () => {
     const { context } = await readySeller();
     notifier.answers = ['skipped'];

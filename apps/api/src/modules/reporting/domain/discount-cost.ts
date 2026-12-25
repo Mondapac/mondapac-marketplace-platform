@@ -7,9 +7,10 @@ export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 
 /**
  * The rows the cost is split in (marketing plan PR 1.6). `coupon` is a promotion used with a code or
- * a coupon; `promotion` is then the other promotions, so each cent is in one row.
+ * a coupon; `promotion` is then the other promotions, so each cent is in one row. `seller-referral`
+ * (PR 3.6) is no discount: it is commission Mondapac did not take from a shop.
  */
-export const COST_KINDS = [...DISCOUNT_KINDS, 'coupon'] as const;
+export const COST_KINDS = [...DISCOUNT_KINDS, 'coupon', 'seller-referral'] as const;
 export type CostKind = (typeof COST_KINDS)[number];
 
 /** Money of a discount in minor units: the whole and who funded it. */
@@ -24,6 +25,15 @@ export interface CodeTotals extends DiscountAmounts {
   readonly uses: number;
   /** Of `uses`, those of a code anybody may type; the rest are generated codes and coupons. */
   readonly publicUses: number;
+}
+
+/** Commission rewards of the seller orders paid in a range, less what refunds gave back of them. */
+export interface RewardTotals {
+  /** False: the Market gives none now; without past cost the row is then left out (C8). */
+  readonly allowed: boolean;
+  readonly orders: number;
+  readonly uses: number;
+  readonly amount: bigint;
 }
 
 /** What one promotion's discounts that still stand came to. */
@@ -104,7 +114,9 @@ export interface DiscountKindCost {
  * `sellerShare` the sellers'), by kind, their share of GMV, the change against the period before,
  * and what those orders gave back since, by cancelling (`released`) and by refunds (`returned`),
  * both already left out of `amount`.
- * Below {@link MIN_COUNT_BASE} discounted orders the numbers are held back (`not-enough-data`);
+ * Commission rewards of shop referrals are in `amount` and `platformShare` too, already net of
+ * refunds, and in no count of discounted orders.
+ * Below {@link MIN_COUNT_BASE} discounted orders (without any: orders with such a reward) the numbers are held back (`not-enough-data`);
  * a kind with 1 to 4 uses and a `released` of 1 to 4 orders are held back alone.
  * Amounts include GST, as the prices they were taken from.
  */
@@ -123,8 +135,12 @@ export type DiscountCost =
       readonly gmvShareBp: number | null;
       /** amount against the period before; `na` below 100.00 of the currency before. */
       readonly change: Delta;
-      readonly previousAmount: bigint;
-      /** Every kind, zeros included, in {@link COST_KINDS} order. */
+      /** Null, and `change` is `na`: only one to four orders of the period before had a cost. */
+      readonly previousAmount: bigint | null;
+      /**
+       * Every kind, zeros included, in {@link COST_KINDS} order; `seller-referral` only where the
+       * Market gives such rewards or the period has some.
+       */
       readonly byKind: readonly DiscountKindCost[];
       /** Null when 1 to 4 orders gave a discount back (held back like a kind). */
       readonly released: { readonly orders: number; readonly amount: bigint } | null;
@@ -194,21 +210,43 @@ function checked(totals: DiscountTotals): DiscountTotals {
   return totals;
 }
 
-/** The discount cost of a period from its totals, those of the period before and its GMV. */
+function checkedRewards(rewards: RewardTotals): RewardTotals {
+  const { orders, uses, amount } = rewards;
+  if (amount < 0n || orders < 0 || uses < orders) throw new RangeError('rewards do not add up');
+  return rewards;
+}
+
+/** The marketing cost of a period from its totals, those of the period before and its GMV. */
 export function discountCostOf(
   current: DiscountTotals,
   previous: DiscountTotals,
+  rewards: { readonly current: RewardTotals; readonly previous: RewardTotals },
   gmv: bigint,
 ): DiscountCost {
   const now = checked(current);
   const before = checked(previous);
-  const { orders, amount, platformShare, sellerShare } = now.kept;
-  if (orders < MIN_COUNT_BASE) {
-    return { status: 'not-enough-data', orders, minimum: MIN_COUNT_BASE };
+  const given = checkedRewards(rewards.current);
+  const givenBefore = checkedRewards(rewards.previous);
+  const fewBefore =
+    heldBack(before.kept.orders) || (before.kept.orders === 0 && heldBack(givenBefore.orders));
+  const previousAmount = fewBefore ? null : before.kept.amount + givenBefore.amount;
+  const { orders, sellerShare } = now.kept;
+  const amount = now.kept.amount + given.amount;
+  const platformShare = now.kept.platformShare + given.amount;
+  // One to four discounted orders stay hidden however many rewards there are: the total less the
+  // rewards would tell their amount.
+  if (heldBack(orders) || (orders === 0 && given.orders < MIN_COUNT_BASE)) {
+    return { status: 'not-enough-data', orders: orders || given.orders, minimum: MIN_COUNT_BASE };
   }
   const byKind = new Map(now.byKind.map((row) => [row.kind, row]));
   const { codes } = now;
-  const rows = COST_KINDS.map((kind) => {
+  const kinds = COST_KINDS.filter(
+    (kind) => kind !== 'seller-referral' || given.allowed || given.uses > 0,
+  );
+  const rows = kinds.map((kind) => {
+    if (kind === 'seller-referral') {
+      return { kind, uses: given.uses, amount: given.amount, platformShare: given.amount };
+    }
     const row = kind === 'coupon' ? codes : byKind.get(kind);
     const apart = kind === 'promotion' ? codes : null;
     return {
@@ -230,8 +268,8 @@ export function discountCostOf(
     sellerShare,
     platformShareBp: ratioBp(platformShare, amount),
     gmvShareBp: ratioBp(amount, gmv),
-    change: delta(amount, before.kept.amount, MIN_MONEY_BASE),
-    previousAmount: before.kept.amount,
+    change: delta(amount, previousAmount ?? 0n, MIN_MONEY_BASE),
+    previousAmount,
     byKind: rows.map((row, index) =>
       heldBack(row.uses)
         ? { kind: row.kind, uses: null, amount: null, platformShare: null, shareBp: null }

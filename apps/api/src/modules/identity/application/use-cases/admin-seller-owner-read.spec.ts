@@ -81,6 +81,7 @@ function setUp() {
       decisions.fail !== null
         ? Promise.reject(decisions.fail)
         : fakes.decisionRepository.historyOf(m, id, limit),
+    wasEverApproved: (m, id) => fakes.decisionRepository.wasEverApproved(m, id),
     findByBasis: (m, basisIds) => fakes.decisionRepository.findByBasis(m, basisIds),
   };
   const read = new AdminSellerOwnerRead(gate, {

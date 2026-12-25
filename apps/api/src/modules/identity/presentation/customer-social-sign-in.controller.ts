@@ -55,16 +55,19 @@ const flowCookie = (marketId: MarketId, value: string, maxAge: number): string =
 /**
  * Where a callback sends the browser back: the storefront's customer sign-in page with
  * `?social=<outcome>`. Every outcome but `signed-in`, `signed-up` and `linked` is a refusal the
- * page explains; `link-required` asks the customer to sign in with the password, then connect.
+ * page explains; `link-required` asks the customer to sign in with the password, then connect;
+ * `email-needed` (a provider that vouches for no email) to sign in or up with an email code first.
  */
 export const SOCIAL_OUTCOMES = [
   'signed-in',
   'signed-up',
   'linked',
   'link-required',
+  'email-needed',
   'sign-in-required',
   'email-unverified',
   'email-mismatch',
+  'session-old',
   'already-linked',
   'account-disabled',
   'cancelled',
@@ -77,8 +80,10 @@ type SocialOutcome = (typeof SOCIAL_OUTCOMES)[number];
 /** A refusal code of the callback's use cases as the outcome the storefront shows. */
 const OUTCOME_OF: Readonly<Record<string, SocialOutcome>> = Object.freeze({
   'link-required': 'link-required',
+  'email-needed': 'email-needed',
   'email.unverified': 'email-unverified',
   'email.mismatch': 'email-mismatch',
+  'session.not-recent': 'session-old',
   'identity.taken': 'already-linked',
   'account.disabled': 'account-disabled',
   'access.unauthenticated': 'sign-in-required',

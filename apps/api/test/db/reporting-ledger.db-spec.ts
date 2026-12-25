@@ -111,6 +111,7 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
       deliveryCredits: (context, request) => deliveryCredits(flow, context, request),
       ledgerNetRevenueEntries: (context, request) =>
         ledgerNetRevenueEntries(flow, context, request),
+      commissionRewardCost: () => Promise.reject(new Error('not asked')),
     };
     const now = () => Temporal.Now.instant();
     orders = new OrderNetRevenueRecorder({

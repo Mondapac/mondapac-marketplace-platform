@@ -1,0 +1,279 @@
+// Machine drafts of the platform's own texts (ADR-0068 decision 5; docs/modules/languages/drafts.md):
+// cuts the English of one language and one place into parts for a machine translator that works
+// OUTSIDE the product, checks what it wrote, asks for a second reading, and writes the XLSX files the
+// admin imports as AI drafts. This script calls no model and reads no database: its only source is the
+// key manifest of the release, which holds the fixed texts of the code and no seller or customer data.
+//
+// Usage (first: pnpm --filter "@mondapac/api^..." build; run it with
+// node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON):
+//   drafts.mjs prepare --dir <folder> --language fa --kind site [--area cart]
+//   drafts.mjs check   --dir <folder>
+//   drafts.mjs compare --dir <folder>
+//   drafts.mjs package --dir <folder> --model <name> --run <name>
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const GLOSSARY = path.join(ROOT, 'packages/translation-kit/glossary');
+const REGISTRY = path.join(ROOT, 'apps/api/src/modules/languages/domain/supported-languages.ts');
+/** English words in one part: small enough for one careful answer. */
+const PART_WORDS = 3000;
+/** The most rows one import file may hold (IMPORT_LIMITS). */
+const FILE_ROWS = 5000;
+/** The model and the run are shown in the panel and kept in the history: plain short names. */
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
+
+const requireOfApi = createRequire(path.join(ROOT, 'apps/api/package.json'));
+
+class UsageError extends Error {}
+
+const readJson = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new UsageError(`${file}: ${error.message}`);
+  }
+};
+const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 1)}\n`);
+
+/** The JSON files of a folder that others fill, merged; a text answered in two files is a mistake. */
+function readFolder(folder) {
+  const all = new Map();
+  if (!existsSync(folder)) return all;
+  for (const name of readdirSync(folder).sort()) {
+    if (!name.endsWith('.json')) continue;
+    for (const [id, value] of Object.entries(readJson(path.join(folder, name)))) {
+      if (all.has(id)) throw new UsageError(`${name}: ${id} is in another file of ${folder} too`);
+      all.set(id, value);
+    }
+  }
+  return all;
+}
+
+function writeParts(folder, parts) {
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  parts.forEach((part, index) =>
+    writeJson(path.join(folder, `${String(index + 1).padStart(3, '0')}.json`), part),
+  );
+}
+
+async function loadLanguage(code) {
+  const { SUPPORTED_LANGUAGES } = await import(pathToFileURL(REGISTRY).href);
+  const language = SUPPORTED_LANGUAGES.find((entry) => entry.code === code && code !== 'en');
+  if (language === undefined) throw new UsageError(`--language ${code}: not a supported language`);
+  const glossary = {
+    ...readJson(path.join(GLOSSARY, 'terms.json')),
+    entries: readJson(path.join(GLOSSARY, `${code}.json`)),
+  };
+  return { language, glossary };
+}
+
+/**
+ * The texts of a job, always from this release's manifest: the folder keeps only the choice, so no file
+ * in it can bring in another text or key.
+ */
+async function planOf({ language: code, kind, area }) {
+  const kit = requireOfApi('@mondapac/translation-kit');
+  const { MANIFEST } = requireOfApi('@mondapac/translation-kit/manifest');
+  if (!kit.TRANSLATION_KINDS.includes(kind)) {
+    throw new UsageError(`--kind is one of ${kit.TRANSLATION_KINDS.join(', ')}`);
+  }
+  const { language, glossary } = await loadLanguage(code);
+  const keys = MANIFEST.keys.filter(
+    (entry) => entry.kind === kind && (area === undefined || kit.areaOf(entry.key) === area),
+  );
+  if (keys.length === 0) throw new UsageError('no texts there');
+  return { kit, language, glossary, kind, job: kit.planJob(keys, glossary) };
+}
+
+/** The drafts of the job's texts; an answer to a text that left the release is dropped with a word. */
+function readDrafts(dir, texts) {
+  const drafts = readFolder(path.join(dir, 'drafts'));
+  const known = new Set(texts.map(({ id }) => id));
+  const gone = [...drafts.keys()].filter((id) => !known.has(id));
+  for (const id of gone) drafts.delete(id);
+  if (gone.length > 0) console.warn(`${gone.length} drafts answer no text of this job: left out`);
+  return drafts;
+}
+
+/** Writes the texts that have no draft yet, so a later release or a new part of the work continues. */
+async function prepare(dir, { language: code, kind, area }) {
+  const file = path.join(dir, 'job.json');
+  const choice = { language: code, kind, ...(area === undefined ? {} : { area }) };
+  if (existsSync(file) && JSON.stringify(readJson(file)) !== JSON.stringify(choice)) {
+    throw new UsageError(`${dir} holds another job: use a new folder`);
+  }
+  const { kit, language, glossary, job } = await planOf(choice);
+  for (const name of ['drafts', 'verdicts']) mkdirSync(path.join(dir, name), { recursive: true });
+  writeJson(file, choice);
+  const drafts = readDrafts(dir, job.texts);
+  const open = job.texts.filter(({ id }) => !drafts.has(id));
+  const parts = kit.splitByWords(open, PART_WORDS);
+  writeParts(
+    path.join(dir, 'todo'),
+    parts.map((texts) => ({
+      language: language.englishName,
+      pluralForms: language.pluralCategories,
+      glossary: kit.glossaryFor(texts, glossary),
+      keepAsWritten: glossary.keep,
+      texts: texts.map(({ id, english, keys: places, note }) => ({ id, english, places, note })),
+    })),
+  );
+  console.log(
+    `${open.length} texts to draft in ${parts.length} parts, ${drafts.size} drafted before, ` +
+      `${job.copied.length} copied as they are, ${job.humanOnly.length} left to people`,
+  );
+}
+
+/** Reads the answers and judges every one. */
+async function judge(dir) {
+  const { kit, language, glossary, kind, job } = await planOf(readJson(path.join(dir, 'job.json')));
+  const { hasClaimWord, hasClaimWordIn } = requireOfApi('@mondapac/shared-kernel');
+  const drafts = readDrafts(dir, job.texts);
+  const verdicts = new Map();
+  for (const [id, verdict] of readFolder(path.join(dir, 'verdicts'))) {
+    if (verdict === 'same') verdicts.set(id, { same: true });
+    else if (typeof verdict === 'string' && verdict.trim() !== '') {
+      verdicts.set(id, { same: false, why: verdict });
+    } else throw new UsageError(`verdicts: ${id} is neither "same" nor what is different`);
+  }
+  const context = {
+    language: language.code,
+    pluralCategories: language.pluralCategories,
+    glossary,
+    claimsOf: (english, text) => ({
+      english: hasClaimWord(english),
+      text: hasClaimWordIn(language.code, text),
+    }),
+    panel: kit.PANELS.includes(kind),
+    verdicts,
+  };
+  const judged = [
+    ...job.texts.map((text) => kit.judgeDraft(text, drafts.get(text.id), context)),
+    ...job.copied.map((text) => kit.judgeDraft(text, text.english, context)),
+  ];
+  const all = (part) => judged.flatMap((entry) => entry[part]);
+  return {
+    kit,
+    language,
+    rows: all('rows'),
+    problems: all('problems'),
+    doubts: all('doubts'),
+    // Two texts can have the same words; they are read once.
+    readings: [...new Map(all('readings').map((entry) => [entry.id, entry])).values()],
+  };
+}
+
+const countBy = (entries) => {
+  const counts = {};
+  for (const { code } of entries) counts[code] = (counts[code] ?? 0) + 1;
+  return Object.entries(counts)
+    .map(([code, count]) => `${code} ${count}`)
+    .join(', ');
+};
+
+async function check(dir) {
+  const { rows, problems, doubts } = await judge(dir);
+  writeJson(path.join(dir, 'report.json'), { problems, doubts });
+  console.log(`${rows.length} rows ready; report.json has the details`);
+  if (doubts.length > 0) console.log(`doubts: ${countBy(doubts)}`);
+  if (problems.length > 0) {
+    console.error(`to repair: ${countBy(problems)}`);
+    process.exitCode = 1;
+  }
+}
+
+async function compare(dir) {
+  const { kit, language, readings } = await judge(dir);
+  const parts = kit.splitByWords(readings, PART_WORDS);
+  // Only the two texts and what to keep: no key, no doubt and no word of the first translator.
+  writeParts(
+    path.join(dir, 'compare'),
+    parts.map((texts) => ({ language: language.englishName, texts })),
+  );
+  console.log(`${readings.length} texts to read a second time in ${parts.length} parts`);
+}
+
+async function packageFiles(dir, { model, run }) {
+  for (const [name, value] of Object.entries({ model, run })) {
+    if (!NAME.test(value ?? '')) throw new UsageError(`--${name}: a plain name of up to 64 signs`);
+  }
+  const { kit, language, rows, problems } = await judge(dir);
+  if (problems.length > 0) {
+    throw new UsageError(`${problems.length} texts to repair first: run check`);
+  }
+  const ExcelJS = requireOfApi('exceljs');
+  const { guardCell } = requireOfApi('@mondapac/platform-import');
+  const out = path.join(dir, 'files');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const files = Math.ceil(rows.length / FILE_ROWS);
+  for (let index = 0; index < files; index += 1) {
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet(language.englishName);
+    // The name of the text column is not the one a translator's file has, so that the ordinary import,
+    // which records the person who uploads as the author, refuses this file.
+    const texts = `AI draft: ${language.englishName}`;
+    sheet.addRow(['Key', 'Fingerprint', texts, 'Check', 'Details', 'Model', 'Run']);
+    for (const row of rows.slice(index * FILE_ROWS, (index + 1) * FILE_ROWS)) {
+      sheet.addRow([
+        row.key,
+        row.fingerprint,
+        guardCell(row.text),
+        row.doubts.join(' ') || kit.NO_DOUBT,
+        guardCell(row.details),
+        model,
+        run,
+      ]);
+    }
+    await book.xlsx.writeFile(path.join(out, `${language.code}-${index + 1}.xlsx`));
+  }
+  const doubtful = rows.filter(({ doubts }) => doubts.length > 0).length;
+  console.log(`${rows.length} rows in ${files} files, ${doubtful} of them doubtful`);
+}
+
+/** The path with its links resolved, also when its last folders do not exist yet. */
+function realPathOf(wanted) {
+  if (existsSync(wanted)) return realpathSync(wanted);
+  return path.join(realPathOf(path.dirname(wanted)), path.basename(wanted));
+}
+
+const COMMANDS = { prepare, check, compare, package: packageFiles };
+
+async function main() {
+  const text = { type: 'string' };
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { dir: text, language: text, kind: text, area: text, model: text, run: text },
+  });
+  const command = Object.hasOwn(COMMANDS, positionals[0] ?? '') ? COMMANDS[positionals[0]] : null;
+  if (command === null || positionals.length !== 1 || values.dir === undefined) {
+    throw new UsageError('usage: drafts.mjs prepare|check|compare|package --dir <folder> …');
+  }
+  const dir = realPathOf(path.resolve(values.dir));
+  const root = realpathSync(ROOT);
+  if (dir === root || dir.startsWith(root + path.sep)) {
+    throw new UsageError('--dir: a folder outside the repository, so that no draft is committed');
+  }
+  await command(dir, values);
+}
+
+try {
+  await main();
+} catch (error) {
+  // A mistake in the call or in a file says what it is; anything else keeps its stack.
+  console.error(error instanceof UsageError ? error.message : error);
+  process.exitCode = 1;
+}
