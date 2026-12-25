@@ -21,5 +21,18 @@ export const CampaignBudgetAlerted = defineEvent({
   },
 });
 
+/**
+ * A shop referral was closed (PR 3.6), by an admin or by the check: marketing itself takes back what
+ * is left of its rewards. It names no shop and no reason.
+ */
+export const SellerReferralRejected = defineEvent({
+  type: 'marketing.seller-referral-rejected.v1',
+  aggregateType: 'seller-referral',
+  payload: { referralId: eventField.id() },
+});
+
 /** Every event marketing publishes, registered by `MarketingModule`. */
-export const MARKETING_EVENTS: readonly EventDefinition[] = [CampaignBudgetAlerted];
+export const MARKETING_EVENTS: readonly EventDefinition[] = [
+  CampaignBudgetAlerted,
+  SellerReferralRejected,
+];

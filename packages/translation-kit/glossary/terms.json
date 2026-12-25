@@ -1,0 +1,1363 @@
+{
+  "terms": [
+    {
+      "term": "Cart",
+      "group": "Shopping",
+      "note": "Where a buyer collects goods. Never two words for it on one page."
+    },
+    {
+      "term": "Checkout",
+      "group": "Shopping",
+      "note": "The page where a buyer gives the address and pays."
+    },
+    {
+      "term": "Order",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Buyer",
+      "group": "Shopping"
+    },
+    {
+      "term": "Customer",
+      "group": "Shopping"
+    },
+    {
+      "term": "Seller",
+      "group": "Shopping",
+      "note": "A shop that sells on the platform."
+    },
+    {
+      "term": "Store",
+      "group": "Shopping",
+      "note": "The public page and the shop of one seller.",
+      "check": false
+    },
+    {
+      "term": "Product",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Item",
+      "group": "Shopping",
+      "note": "One line of an order, or one thing in a list.",
+      "check": false
+    },
+    {
+      "term": "Offer",
+      "group": "Shopping",
+      "note": "One seller's product at a price: what a seller puts on sale. Not a discount.",
+      "check": false
+    },
+    {
+      "term": "Brand",
+      "group": "Shopping"
+    },
+    {
+      "term": "Category",
+      "group": "Shopping"
+    },
+    {
+      "term": "Subcategory",
+      "group": "Shopping"
+    },
+    {
+      "term": "Variant",
+      "group": "Shopping",
+      "note": "One size, weight or flavour of a product."
+    },
+    {
+      "term": "Quantity",
+      "group": "Shopping"
+    },
+    {
+      "term": "Saved list",
+      "group": "Shopping"
+    },
+    {
+      "term": "Saved for later",
+      "group": "Shopping"
+    },
+    {
+      "term": "Out of stock",
+      "group": "Shopping"
+    },
+    {
+      "term": "Stock",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Search",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Browse",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Review",
+      "group": "Shopping",
+      "check": false
+    },
+    {
+      "term": "Rating",
+      "group": "Shopping"
+    },
+    {
+      "term": "Shopping assistant",
+      "group": "Shopping"
+    },
+    {
+      "term": "Substitution",
+      "group": "Shopping"
+    },
+    {
+      "term": "Delivery",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Free delivery",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Same day delivery",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Pickup",
+      "group": "Orders and delivery",
+      "note": "The buyer collects the order at the store.",
+      "check": false
+    },
+    {
+      "term": "Pickup code",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Ready for pickup",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Address",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Postcode",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Suburb",
+      "group": "Orders and delivery",
+      "note": "The part of a city in an Australian address."
+    },
+    {
+      "term": "Service area",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Delivery window",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Delivery fee",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Courier",
+      "group": "Orders and delivery",
+      "note": "An outside delivery company."
+    },
+    {
+      "term": "Fleet",
+      "group": "Orders and delivery",
+      "note": "The seller's or the platform's own drivers."
+    },
+    {
+      "term": "Shipment",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Tracking",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Order placed",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Accepted",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Packed",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Out for delivery",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Delivered",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Collected",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Cancelled",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Fulfilment",
+      "group": "Orders and delivery",
+      "check": false
+    },
+    {
+      "term": "Return",
+      "group": "Orders and delivery",
+      "note": "Goods that come back, not the money.",
+      "check": false
+    },
+    {
+      "term": "Packing slip",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Order reference",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Store hours",
+      "group": "Orders and delivery"
+    },
+    {
+      "term": "Price",
+      "group": "Money"
+    },
+    {
+      "term": "Special price",
+      "group": "Money"
+    },
+    {
+      "term": "Payment",
+      "group": "Money"
+    },
+    {
+      "term": "Card",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Refund",
+      "group": "Money",
+      "note": "Money that goes back to the buyer."
+    },
+    {
+      "term": "Total",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Subtotal",
+      "group": "Money"
+    },
+    {
+      "term": "Tax",
+      "group": "Money"
+    },
+    {
+      "term": "Tax invoice",
+      "group": "Money"
+    },
+    {
+      "term": "Invoice",
+      "group": "Money"
+    },
+    {
+      "term": "Commission",
+      "group": "Money"
+    },
+    {
+      "term": "Commission rate",
+      "group": "Money"
+    },
+    {
+      "term": "Payout",
+      "group": "Money",
+      "note": "Money the platform sends to a seller."
+    },
+    {
+      "term": "Payout run",
+      "group": "Money"
+    },
+    {
+      "term": "Earnings",
+      "group": "Money"
+    },
+    {
+      "term": "Balance",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Bank account",
+      "group": "Money"
+    },
+    {
+      "term": "Dispute",
+      "group": "Money",
+      "note": "A buyer asks the bank to take a card payment back."
+    },
+    {
+      "term": "Hold",
+      "group": "Money",
+      "note": "Money or a price that is kept back until somebody decides.",
+      "check": false
+    },
+    {
+      "term": "Wallet",
+      "group": "Money"
+    },
+    {
+      "term": "Store credit",
+      "group": "Money",
+      "note": "Money in a buyer's wallet that can only be spent on the platform."
+    },
+    {
+      "term": "Cashback",
+      "group": "Money"
+    },
+    {
+      "term": "Cost",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Net revenue",
+      "group": "Money"
+    },
+    {
+      "term": "Sales",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Spend cap",
+      "group": "Money"
+    },
+    {
+      "term": "Budget",
+      "group": "Money"
+    },
+    {
+      "term": "Fee",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Paid",
+      "group": "Money",
+      "check": false
+    },
+    {
+      "term": "Overdue",
+      "group": "Money"
+    },
+    {
+      "term": "Catalogue",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Attribute",
+      "group": "Catalogue",
+      "note": "One property of a product, such as origin or cut."
+    },
+    {
+      "term": "Attribute set",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Tag",
+      "group": "Catalogue",
+      "note": "A topic word on products or blog posts.",
+      "check": false
+    },
+    {
+      "term": "Label",
+      "group": "Catalogue",
+      "note": "A short mark shown on a product.",
+      "check": false
+    },
+    {
+      "term": "Description",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Photo",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Photo studio",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Size",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Weight",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Barcode",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Pack",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Unit",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Ingredients",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Food facts",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Best before",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Use by",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Condition",
+      "group": "Catalogue",
+      "note": "The state of the goods, such as fresh or frozen.",
+      "check": false
+    },
+    {
+      "term": "Work queue",
+      "group": "Catalogue",
+      "note": "The list of things that wait for the admin team."
+    },
+    {
+      "term": "Request",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Proposal",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Merge",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Archive",
+      "group": "Catalogue",
+      "check": false
+    },
+    {
+      "term": "Business activity",
+      "group": "Catalogue"
+    },
+    {
+      "term": "Certificate",
+      "group": "Certificates"
+    },
+    {
+      "term": "Certification type",
+      "group": "Certificates"
+    },
+    {
+      "term": "Issuer",
+      "group": "Certificates",
+      "note": "The body that gives a certificate."
+    },
+    {
+      "term": "Badge",
+      "group": "Certificates",
+      "note": "The mark of a checked certificate on a product or a store."
+    },
+    {
+      "term": "Claim",
+      "group": "Certificates",
+      "note": "A statement about a product, such as a diet or a certificate.",
+      "check": false
+    },
+    {
+      "term": "Evidence",
+      "group": "Certificates",
+      "note": "Files that prove a statement or answer a dispute.",
+      "check": false
+    },
+    {
+      "term": "Declaration",
+      "group": "Certificates"
+    },
+    {
+      "term": "Expiry date",
+      "group": "Certificates"
+    },
+    {
+      "term": "Renewal",
+      "group": "Certificates"
+    },
+    {
+      "term": "Accreditation",
+      "group": "Certificates",
+      "note": "The official recognition of an issuer."
+    },
+    {
+      "term": "Allergen",
+      "group": "Certificates"
+    },
+    {
+      "term": "Diet",
+      "group": "Certificates",
+      "check": false
+    },
+    {
+      "term": "Seller panel",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Admin panel",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Buyer site",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Team",
+      "group": "Sellers and members",
+      "check": false
+    },
+    {
+      "term": "Role",
+      "group": "Sellers and members",
+      "check": false
+    },
+    {
+      "term": "Permission",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Access",
+      "group": "Sellers and members",
+      "check": false
+    },
+    {
+      "term": "Suspended",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Plan",
+      "group": "Sellers and members",
+      "note": "The paid level of a seller or a club member.",
+      "check": false
+    },
+    {
+      "term": "Membership",
+      "group": "Sellers and members"
+    },
+    {
+      "term": "Club",
+      "group": "Sellers and members",
+      "check": false
+    },
+    {
+      "term": "Performance",
+      "group": "Sellers and members",
+      "check": false
+    },
+    {
+      "term": "Promotion",
+      "group": "Marketing",
+      "note": "A discount rule with dates, made by a seller or the platform."
+    },
+    {
+      "term": "Discount",
+      "group": "Marketing"
+    },
+    {
+      "term": "Discount code",
+      "group": "Marketing"
+    },
+    {
+      "term": "Coupon",
+      "group": "Marketing",
+      "note": "A code or a personal right to a discount, kept by a buyer."
+    },
+    {
+      "term": "Campaign",
+      "group": "Marketing"
+    },
+    {
+      "term": "Referral",
+      "group": "Marketing",
+      "note": "Somebody brings a new buyer or seller."
+    },
+    {
+      "term": "Invite a friend",
+      "group": "Marketing"
+    },
+    {
+      "term": "Reward",
+      "group": "Marketing",
+      "check": false
+    },
+    {
+      "term": "Gift",
+      "group": "Marketing",
+      "check": false
+    },
+    {
+      "term": "Points",
+      "group": "Marketing",
+      "note": "What a buyer collects with purchases (Mondapoint).",
+      "check": false
+    },
+    {
+      "term": "Audience",
+      "group": "Marketing"
+    },
+    {
+      "term": "Popup",
+      "group": "Marketing"
+    },
+    {
+      "term": "Notification",
+      "group": "Marketing"
+    },
+    {
+      "term": "Subscription",
+      "group": "Marketing"
+    },
+    {
+      "term": "Page",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Home page",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Menu",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Mega menu",
+      "group": "Pages and content",
+      "note": "The large menu under the header."
+    },
+    {
+      "term": "Header",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Footer",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Slide",
+      "group": "Pages and content",
+      "note": "One picture of a slider."
+    },
+    {
+      "term": "Slider",
+      "group": "Pages and content",
+      "note": "The row of large pictures on a page."
+    },
+    {
+      "term": "Showcase",
+      "group": "Pages and content",
+      "note": "A block of chosen products on a page."
+    },
+    {
+      "term": "Blog post",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Draft",
+      "group": "Pages and content",
+      "note": "Saved and not shown to anybody outside the team."
+    },
+    {
+      "term": "Published",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Publish",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Schedule",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Preview",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Version",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Translation",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Language",
+      "group": "Pages and content",
+      "check": false
+    },
+    {
+      "term": "Blocked words",
+      "group": "Pages and content"
+    },
+    {
+      "term": "Account",
+      "group": "Account and security",
+      "check": false
+    },
+    {
+      "term": "Sign in",
+      "group": "Account and security"
+    },
+    {
+      "term": "Sign out",
+      "group": "Account and security"
+    },
+    {
+      "term": "Sign up",
+      "group": "Account and security"
+    },
+    {
+      "term": "Password",
+      "group": "Account and security"
+    },
+    {
+      "term": "Two-step code",
+      "group": "Account and security"
+    },
+    {
+      "term": "Two-step verification",
+      "group": "Account and security"
+    },
+    {
+      "term": "Authenticator app",
+      "group": "Account and security"
+    },
+    {
+      "term": "Email",
+      "group": "Account and security"
+    },
+    {
+      "term": "Phone number",
+      "group": "Account and security"
+    },
+    {
+      "term": "Device",
+      "group": "Account and security",
+      "check": false
+    },
+    {
+      "term": "Profile",
+      "group": "Account and security"
+    },
+    {
+      "term": "Settings",
+      "group": "Account and security",
+      "check": false
+    },
+    {
+      "term": "Privacy",
+      "group": "Account and security"
+    },
+    {
+      "term": "Cookies",
+      "group": "Account and security"
+    },
+    {
+      "term": "Consent",
+      "group": "Account and security",
+      "check": false
+    },
+    {
+      "term": "Audit log",
+      "group": "Account and security"
+    },
+    {
+      "term": "Administrator",
+      "group": "Account and security"
+    },
+    {
+      "term": "Senior admin",
+      "group": "Account and security"
+    },
+    {
+      "term": "Second person",
+      "group": "Account and security",
+      "note": "Somebody other than the author, who approves."
+    },
+    {
+      "term": "Save",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Cancel",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Delete",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Remove",
+      "group": "Actions",
+      "note": "Take something out of a list. Delete is for good.",
+      "check": false
+    },
+    {
+      "term": "Edit",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Add",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Create",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Change",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Close",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Open",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Continue",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Back",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Next",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Previous",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Undo",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Discard",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Restore",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Reset",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Apply",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Approve",
+      "group": "Actions",
+      "note": "A person of the team says yes.",
+      "check": false
+    },
+    {
+      "term": "Reject",
+      "group": "Actions",
+      "note": "A person of the team says no.",
+      "check": false
+    },
+    {
+      "term": "Confirm",
+      "group": "Actions",
+      "note": "The user says that something is right.",
+      "check": false
+    },
+    {
+      "term": "Submit",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Send",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Copy",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Duplicate",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Download",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Upload",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Import",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Export",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Print",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Share",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Select all",
+      "group": "Actions"
+    },
+    {
+      "term": "Filter",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Saved filter",
+      "group": "Actions"
+    },
+    {
+      "term": "Sort",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Column",
+      "group": "Actions"
+    },
+    {
+      "term": "Row",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Try again",
+      "group": "Actions"
+    },
+    {
+      "term": "Turn on",
+      "group": "Actions"
+    },
+    {
+      "term": "Turn off",
+      "group": "Actions"
+    },
+    {
+      "term": "Pause",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Resume",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Withdraw",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Assign",
+      "group": "Actions",
+      "check": false
+    },
+    {
+      "term": "Contact support",
+      "group": "Actions"
+    },
+    {
+      "term": "Active",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Paused",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Archived",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Expired",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Pending",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Needs approval",
+      "group": "States"
+    },
+    {
+      "term": "Approved",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Rejected",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "In progress",
+      "group": "States"
+    },
+    {
+      "term": "Done",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Failed",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Live",
+      "group": "States",
+      "note": "Shown to buyers now.",
+      "check": false
+    },
+    {
+      "term": "Hidden",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Optional",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Required",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Default",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Empty",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Missing",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Unavailable",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Loading",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Saved",
+      "group": "States",
+      "check": false
+    },
+    {
+      "term": "Dashboard",
+      "group": "General words"
+    },
+    {
+      "term": "Overview",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Analytics",
+      "group": "General words"
+    },
+    {
+      "term": "Report",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "History",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Details",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Note",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Reason",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Status",
+      "group": "General words",
+      "note": "The state of an order, a request or a text.",
+      "check": false
+    },
+    {
+      "term": "Date",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Time zone",
+      "group": "General words"
+    },
+    {
+      "term": "Market",
+      "group": "General words",
+      "note": "One country with its currency, tax and rules.",
+      "check": false
+    },
+    {
+      "term": "Platform",
+      "group": "General words"
+    },
+    {
+      "term": "File",
+      "group": "General words"
+    },
+    {
+      "term": "Link",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Limit",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Error",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Help",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Support",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Security centre",
+      "group": "General words"
+    },
+    {
+      "term": "Emergency stop",
+      "group": "General words"
+    },
+    {
+      "term": "Switch",
+      "group": "General words",
+      "note": "A control that is on or off.",
+      "check": false
+    },
+    {
+      "term": "Tab",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Field",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Characters",
+      "group": "General words",
+      "check": false
+    },
+    {
+      "term": "Per cent",
+      "group": "General words"
+    }
+  ],
+  "keep": [
+    "Mondapac",
+    "Mondapoint",
+    "Stripe",
+    "Google",
+    "Google Analytics",
+    "Google Maps",
+    "Google Pay",
+    "Apple",
+    "Apple Pay",
+    "Visa",
+    "Mastercard",
+    "Uber Direct",
+    "Zoom2u",
+    "DoorDash",
+    "Australia Post",
+    "Facebook",
+    "Instagram",
+    "TikTok",
+    "YouTube",
+    "WhatsApp",
+    "LinkedIn",
+    "Pinterest",
+    "Cloudflare",
+    "Mapbox",
+    "Claude",
+    "Anthropic",
+    "GST",
+    "ABN",
+    "ACN",
+    "ABR",
+    "BSB",
+    "SKU",
+    "GTIN",
+    "EAN",
+    "GS1",
+    "CSV",
+    "XLSX",
+    "PDF",
+    "PNG",
+    "JPG",
+    "JPEG",
+    "WebP",
+    "AVIF",
+    "SVG",
+    "HEIC",
+    "HTML",
+    "URL",
+    "API",
+    "SEO",
+    "SMS",
+    "QR",
+    "ID",
+    "AI",
+    "UTC",
+    "IP",
+    "JSON",
+    "RSS",
+    "kg",
+    "g",
+    "ml",
+    "L",
+    "cm",
+    "mm",
+    "KB",
+    "MB",
+    "px"
+  ],
+  "certificateNames": ["Halal", "Kosher", "Vegan", "Organic"]
+}

@@ -52,7 +52,7 @@ XML (SOAP or a form post) could carry the key in the body, but needs an XML pars
    periods 76 093 555 992. Correct the written fixtures in `abr.spec.ts` where they differ,
    above all the "not found" texts.
 3. Check that no proxy, trace or access log of the stack keeps outbound addresses with their query.
-4. A reviewer must be able to clear a wrong "not found" (the re-lookup of design 7.7 is not built; Hassan).
+4. A reviewer must be able to clear a wrong "not found" (Hassan). Built in seller sign-up PR 2.1b: "Ask the register again" on the seller page of the admin panel.
 5. The log lines `no-access-key` and `key-refused` reach an operator, and someone owns the register's
    notices about withdrawn data. PR 2.2 stores no name before it can delete one.
 6. Try the way back to `none` once.

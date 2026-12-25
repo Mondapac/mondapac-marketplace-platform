@@ -609,7 +609,7 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':
-    "CREATE INDEX seller_referrals_open_idx ON marketing.seller_referrals USING btree (market_id, id) WHERE (status = ANY (ARRAY['JOINED'::text, 'RUNNING'::text, 'HELD'::text]))",
+    "CREATE INDEX seller_referrals_open_idx ON marketing.seller_referrals USING btree (market_id, id) WHERE ((status = ANY (ARRAY['JOINED'::text, 'RUNNING'::text, 'HELD'::text])) OR ((status = 'REACHED'::text) AND (reward_state = 'NONE'::text)) OR ((status = 'REJECTED'::text) AND (reward_state = ANY (ARRAY['NONE'::text, 'CANCELLING'::text]))))",
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':

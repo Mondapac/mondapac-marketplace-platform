@@ -415,6 +415,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.second-factor.replaced',
       'identity.second-factor.reset',
       'identity.seller-access.approved',
+      'identity.seller-access.erased',
       'identity.seller-access.founded',
       'identity.seller-access.reapplied',
       'identity.seller-access.reinstated',

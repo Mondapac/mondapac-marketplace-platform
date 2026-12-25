@@ -16,6 +16,7 @@ import {
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerEvents } from '../../platform/events/event-catalogue';
+import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { SHEET_WRITER } from '../../platform/list-export';
@@ -100,6 +101,7 @@ import { ViewPopupCampaigns } from './application/use-cases/view-popup-campaigns
 import { ViewShowcaseCampaigns } from './application/use-cases/view-showcase-campaigns.use-case';
 import { ViewSlideCampaigns } from './application/use-cases/view-slide-campaigns.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
+import { CloseReferralRewards } from './application/use-cases/close-referral-rewards.use-case';
 import { CAMPAIGN_MAIL_REGISTRY, CampaignMailRegistry } from './contracts/campaign-mail';
 import { CAMPAIGN_PUSH_REGISTRY, CampaignPushRegistry } from './contracts/campaign-push';
 import { DecideSellerReferral } from './application/use-cases/decide-seller-referral.use-case';
@@ -118,6 +120,7 @@ import {
   REFERRAL_SALES,
   REFERRAL_SHOPS,
 } from './application/ports/referral-facts';
+import { REFERRAL_REWARDS } from './application/ports/referral-rewards';
 import {
   REFERRAL_CODES,
   SELLER_REFERRAL_REPOSITORY,
@@ -126,6 +129,7 @@ import { AdminSellerReferralsController } from './presentation/admin-seller-refe
 import { checkSellerReferralsJob } from './presentation/jobs/check-seller-referrals.job';
 import { SellerReferralCodeController } from './presentation/seller-referral-code.controller';
 import { SellerReferralsController } from './presentation/seller-referrals.controller';
+import { sellerReferralSubscriptions } from './presentation/subscribers/seller-referral.subscriptions';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
 import { MARKETING_REPORT_FACADE } from './contracts/marketing-report.facade';
 import type { SourceDependencies } from './application/source-flow';
@@ -201,9 +205,11 @@ const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken
   ['shops', REFERRAL_SHOPS],
   ['sales', REFERRAL_SALES],
   ['bankAccounts', REFERRAL_BANK_ACCOUNTS],
+  ['rewards', REFERRAL_REWARDS],
   ['policy', MARKETING_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
+  ['outbox', OUTBOX_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -443,6 +449,10 @@ function sourceUseCaseProvider<U>(
     registerJobsFrom('marketing', [CheckSellerReferrals], (check: CheckSellerReferrals) => [
       checkSellerReferralsJob(check),
     ]),
+    referralUseCaseProvider(CloseReferralRewards),
+    registerSubscriptionsFrom('marketing', [CloseReferralRewards], (close: CloseReferralRewards) =>
+      sellerReferralSubscriptions(close),
+    ),
     {
       provide: MARKETING_SOURCES_FACADE,
       inject: [ClaimOwnSellerSource, ReadSellerSource],

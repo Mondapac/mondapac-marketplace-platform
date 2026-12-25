@@ -11,6 +11,7 @@ import { requireSession } from '../../../../src/server/session.ts';
 import { localZone } from '../../../../src/shared/format.ts';
 import {
   LANGUAGE_COOKIE,
+  languageToOpen,
   TRANSLATION_EDIT_PERMISSION,
   TRANSLATION_LANGUAGES_PATH,
   type TranslationLanguage,
@@ -65,11 +66,9 @@ export default async function TranslationsPage({
     );
   }
   const languages: readonly [TranslationLanguage, ...TranslationLanguage[]] = [first, ...others];
-  // The language of the address, else the one this admin used last (a cookie), else the first.
   const asked = (await searchParams)['language'];
   const remembered = (await cookies()).get(LANGUAGE_COOKIE)?.value;
-  const known = (code: unknown) => languages.find((language) => language.code === code)?.code;
-  const initial = known(Array.isArray(asked) ? asked[0] : asked) ?? known(remembered) ?? first.code;
+  const initial = languageToOpen(languages, asked, remembered).code;
   // List paging (settings): page numbers only when the Market says so; unreadable means Previous and next.
   const mode = await serverGet<{ readonly listPaging: string }>('settings/admin/list-paging');
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';

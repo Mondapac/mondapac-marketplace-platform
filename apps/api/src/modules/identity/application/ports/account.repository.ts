@@ -192,7 +192,7 @@ export interface AccountRepository {
    * Erases a loaded account (data design 3.3, A2 under H5): destroys its data key, then deletes
    * the row, which takes its credential, sessions and links with it (C8). The delete is
    * conditional on the version read; otherwise `StaleAggregateError`, so the unit rolls back and
-   * the key survives. In Phase 2 only the unverified purge calls it.
+   * the key survives. Called by the unverified purge and the two erasures only.
    */
   remove(market: MarketContext, account: Account): Promise<void>;
 }

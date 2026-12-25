@@ -260,6 +260,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The keys of one language, one row per key (languages, phase 5; query: `language`, `area`,
     // `search`, `pageSize`): a showcase's Translations window reads its own texts with it.
     'languages/admin/translations',
+    // The translator's file (languages, translation plan 0.6): the parts it can be made for with
+    // their text counts, and the file of one part (query: `language`, `kind`, `area`, `part`).
+    'languages/admin/translations/file-parts',
+    'languages/admin/translations/export',
     // The Translations super list of one language (languages, build phase 7; query: `language`,
     // `view`, `q`, `area`, `status`, `claim`, `placeholders`, `sort`, `direction`, `paging`,
     // `page`, `pageSize`), the counts of its views and its export as a file (the chosen row ids
@@ -347,6 +351,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals',
     'promotions/admin/referrals/counts',
     'promotions/admin/referrals/export',
+    // The automatic emails to customers, their switches and counts (notifications, marketing plan
+    // PR 5.4).
+    'notifications/admin/automatic-emails',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -509,6 +516,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
+    'settings/admin/sign-in-methods',
     // The Food data page (settings; keys settings.food-data.view / .manage).
     'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
@@ -555,6 +564,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
+    // version seen (notifications, marketing plan PR 5.4). A closed list, each path spelled out.
+    'notifications/admin/automatic-emails/welcome',
+    'notifications/admin/automatic-emails/coupon-ending',
+    'notifications/admin/automatic-emails/win-back',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
@@ -645,6 +659,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Buyer sign-in page (settings): every changed switch with its `expectedVersion`;
+    // protected key settings.sign-in-methods.manage, a fresh two-step code each save.
+    'settings/admin/sign-in-methods',
     // The Food data page (settings): every changed setting with its `expectedVersion`,
     // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
     'settings/admin/food-data',
@@ -815,6 +832,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // One translation saved, and a sensitive one approved by a second person (languages, phase 5).
     'languages/admin/translations/save',
     'languages/admin/translations/approve',
+    // The translator's file that comes back: `dryRun` answers what it would do (languages, 0.6).
+    'languages/admin/translations/import',
     // Start a staff preview of a language on the buyer site (languages, phase 8): the answer holds
     // a one-time address, so it is never cached.
     'languages/admin/preview',
@@ -1130,6 +1149,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/sellers/:id/reinstate',
     // Queue a recount of one seller's health (sellers, seller health package 5).
     'sellers/admin/:id/health/recalculate',
+    // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
+    'sellers/admin/:id/register-check',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
@@ -2581,6 +2602,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   // One language's keys, one row per key: the showcase Translations window (the API checks again).
   'languages/admin/translations': ['language', 'area', 'search', 'pageSize'],
+  // The translator's file of one part.
+  'languages/admin/translations/export': ['language', 'kind', 'area', 'part'],
   // The Translations super list of one language (the API validates every value again).
   'languages/admin/translation-list': [
     'language',
@@ -4198,6 +4221,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     search: /^.{1,200}$/s,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'languages/admin/translations/export': {
+    language: /^[a-z]{2,3}$/,
+    kind: /^(site|email|page|admin|seller)$/,
+    // The first part of a key, as the key itself is written: capitals too.
+    area: /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/,
+    part: /^[1-9][0-9]{0,3}$/,
+  },
   'languages/admin/translation-list': {
     language: /^[a-z]{2,3}$/,
     view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
@@ -5429,6 +5459,8 @@ export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = 
  * a wider file than the one asked for.
  */
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The translator's file: a bad place, area or file number refuses, never makes a wider file.
+  'languages/admin/translations/export',
   // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
   'promotions/admin/promotions',
   // The Promotions list, its counts and its file: a bad filter refuses, never widens the answer.
@@ -5857,6 +5889,14 @@ const MAX_IMAGE_BODY_BYTES = 5_800 * 1024;
  */
 const CERT_DOCUMENT_PATH =
   /^certification\/admin\/product-certificates\/[0-9a-f-]{36}\/documents$/i;
+/**
+ * The translator's file (languages, translation plan 0.6): at most 10 MiB as base64. The API
+ * accepts 14500 kB for this one route and checks the real size itself.
+ */
+const TRANSLATIONS_IMPORT_PATH = 'languages/admin/translations/import';
+/** The upload paths whose body is read only for a request that carries an admin session cookie. */
+const needsCookieBeforeBody = (target: string): boolean =>
+  target === TRANSLATIONS_IMPORT_PATH || CERT_DOCUMENT_PATH.test(target);
 /** A platform product photo upload (catalog, P1): the same base64 photo cap. */
 const PRODUCT_IMAGE_PATH = /^catalog\/admin\/platform-products\/[0-9a-f-]{36}\/images$/i;
 /** A blog media library upload (blog): the same base64 picture cap. */
@@ -5931,6 +5971,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
+  if (method === 'POST' && target === TRANSLATIONS_IMPORT_PATH) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === SITE_LOGO_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
@@ -6061,12 +6102,12 @@ export async function relay(
       return jsonError(403, 'request.csrf');
     if (request.headers.get('origin') !== host.origin) return jsonError(403, 'request.csrf');
   }
-  // A cheap filter, not an authentication check: the large document body is read only for a
+  // A cheap filter, not an authentication check: a large upload body is read only for a
   // request that carries an admin session cookie, so a caller with no cookie at all cannot make
   // the relay buffer 14.5 MB. A forged cookie still passes here; the API checks the session.
   if (
     request.method === 'POST' &&
-    CERT_DOCUMENT_PATH.test(target) &&
+    needsCookieBeforeBody(target) &&
     !/(?:^|;\s*)__Host-session-admin-[^=;]*=/.test(request.headers.get('cookie') ?? '')
   ) {
     return jsonError(401, 'session.invalid');

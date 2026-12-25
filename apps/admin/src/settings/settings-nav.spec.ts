@@ -45,6 +45,7 @@ describe('settings map', () => {
             '/settings/storefront/site-search',
           ],
         ],
+        ['buyers', ['/settings/buyer-sign-in']],
         ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
         ['marketing', ['/settings/promotions']],
         [
@@ -163,9 +164,10 @@ describe('settings map', () => {
     expect(keys('site-search')).toEqual(['storefront.search-settings.view']);
     expect(keys('business-details')).toEqual(['settings.business-details.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
+    expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(37);
+    expect(settingsViewKeys).toHaveLength(38);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -186,6 +188,7 @@ describe('visibleSettings', () => {
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
+      ['buyers', ['buyer-sign-in']],
       ['money', ['tax', 'wallet', 'refund-limits']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

@@ -69,7 +69,7 @@ describe('customer social sign-in over HTTP (integration)', () => {
   async function start(code: string, intent?: string, headers: Record<string, string> = {}) {
     const response = await http()
       .get(
-        `/identity/customer/social/google/start${intent === undefined ? '' : `?intent=${intent}`}`,
+        `/identity/customer/social/${fakes.provider.name}/start${intent === undefined ? '' : `?intent=${intent}`}`,
       )
       .set({ 'x-market-id': code, ...headers });
     expect(response.status).toBe(302);
@@ -85,7 +85,7 @@ describe('customer social sign-in over HTTP (integration)', () => {
 
   function callback(code: string, query: string, cookie: string) {
     return http()
-      .get(`/identity/customer/social/google/callback?${query}`)
+      .get(`/identity/customer/social/${fakes.provider.name}/callback?${query}`)
       .set({ 'x-market-id': code, cookie });
   }
 
@@ -151,6 +151,43 @@ describe('customer social sign-in over HTTP (integration)', () => {
         .get('/identity/customer/social/providers')
         .set({ 'x-market-id': code });
       expect(configured.body).toEqual({ providers: ['google'] });
+    });
+
+    it('refuses a provider the admin switched off, on the page, at the start and on the way back', async () => {
+      await boot();
+      fakes.provider.configured = true;
+      seed(code);
+      const signedIn = await http()
+        .post('/identity/customer/sign-in')
+        .set({ 'x-market-id': code })
+        .send({ email: EMAIL, password: PASSWORD });
+      const sessionPair = cookiesOf(signedIn.headers['set-cookie'])[session]!.pair;
+      // Both began while the provider was on.
+      const signIn = await start(code);
+      const link = await start(code, 'link');
+      fakes.provider.switchedOn = false;
+
+      const providers = await http()
+        .get('/identity/customer/social/providers')
+        .set({ 'x-market-id': code });
+      expect(providers.body).toEqual({ providers: [] });
+      const started = await http()
+        .get('/identity/customer/social/google/start')
+        .set({ 'x-market-id': code });
+      expect(started.status).toBe(404);
+      expect(started.body).toEqual({ statusCode: 404, code: 'sign-in-provider.not-configured' });
+      for (const { state, cookie } of [
+        { state: signIn.state, cookie: signIn.flow },
+        { state: link.state, cookie: `${link.flow}; ${sessionPair}` },
+      ]) {
+        const response = await callback(code, `code=c&state=${state}`, cookie);
+        expect(outcomeOf(code, response)).toBe('not-configured');
+        expect(cookiesOf(response.headers['set-cookie'])[session]).toBeUndefined();
+      }
+      // Nothing was asked of the provider and nobody was let in.
+      expect(fakes.provider.exchanges).toHaveLength(0);
+      expect(fakes.accounts.size).toBe(1);
+      expect(fakes.externalIdentities.size).toBe(0);
     });
 
     it('starts: the flow cookie (ten minutes, __Host-, Lax) and a redirect with state and PKCE', async () => {
@@ -372,6 +409,129 @@ describe('customer social sign-in over HTTP (integration)', () => {
 
       expect(outcomeOf(code, response)).toBe('account-disabled');
       expect(fakes.sessions.size).toBe(0);
+    });
+
+    describe('with a provider that vouches for no email (Facebook)', () => {
+      const FACEBOOK = { subject: '9988776655', email: null, emailVerified: false };
+      const useFacebook = () => {
+        fakes.provider.name = 'facebook';
+        fakes.provider.configured = true;
+        fakes.provider.identity = FACEBOOK;
+      };
+      const logIn = async () => {
+        const signedIn = await http()
+          .post('/identity/customer/sign-in')
+          .set({ 'x-market-id': code })
+          .send({ email: EMAIL, password: PASSWORD });
+        return cookiesOf(signedIn.headers['set-cookie'])[session]!.pair;
+      };
+      const connect = async (sessionPair: string) => {
+        const link = await start(code, 'link');
+        return outcomeOf(
+          code,
+          await callback(code, `code=c&state=${link.state}`, `${link.flow}; ${sessionPair}`),
+        );
+      };
+      const enter = async () => {
+        const { flow, state } = await start(code);
+        return callback(code, `code=c&state=${state}`, flow);
+      };
+
+      it('opens and joins no account for a person not connected yet: email-needed', async () => {
+        await boot();
+        useFacebook();
+        seed(code);
+
+        const response = await enter();
+
+        expect(outcomeOf(code, response)).toBe('email-needed');
+        expect(cookiesOf(response.headers['set-cookie'])[session]).toBeUndefined();
+        expect(fakes.accounts.size).toBe(1);
+        expect(fakes.externalIdentities.size).toBe(0);
+        expect(fakes.records.map((r) => [r.outcome, r.accountId])).toEqual([
+          ['provider.email-needed', null],
+        ]);
+      });
+
+      it('connects to the account just logged in to, then signs in with it', async () => {
+        await boot();
+        useFacebook();
+        const accountId = seed(code);
+
+        expect(await connect(await logIn())).toBe('linked');
+
+        expect([...fakes.externalIdentities.values()]).toEqual([
+          expect.objectContaining({ accountId, provider: 'facebook', subject: '9988776655' }),
+        ]);
+        expect(fakes.signInChanges.has(accountId)).toBe(true);
+        expect(outcomeOf(code, await enter())).toBe('signed-in');
+        expect(fakes.accounts.size).toBe(1);
+      });
+
+      it('connects nothing to a session older than an hour', async () => {
+        await boot();
+        useFacebook();
+        seed(code);
+        const sessionPair = await logIn();
+        for (const [key, row] of fakes.sessions) {
+          fakes.sessions.set(key, {
+            ...row,
+            session: {
+              ...row.session,
+              createdAt: row.session.createdAt.subtract({ minutes: 61 }),
+            },
+          });
+        }
+
+        expect(await connect(sessionPair)).toBe('session-old');
+        expect(fakes.externalIdentities.size).toBe(0);
+      });
+
+      it('connects nothing to a session that ended while Facebook answered', async () => {
+        await boot();
+        useFacebook();
+        seed(code);
+        const sessionPair = await logIn();
+        // "Sign out everywhere" (or a password reset) lands during the exchange.
+        fakes.provider.onExchange = () => {
+          for (const [key, row] of fakes.sessions) {
+            fakes.sessions.set(key, {
+              ...row,
+              session: { ...row.session, revokedAt: Temporal.Now.instant() },
+            });
+          }
+        };
+
+        expect(await connect(sessionPair)).toBe('session-old');
+        expect(fakes.externalIdentities.size).toBe(0);
+      });
+
+      it('is refused on the way back when the admin switched it off meanwhile', async () => {
+        await boot();
+        useFacebook();
+        const { flow, state } = await start(code);
+        fakes.provider.switchedOn = false;
+
+        const response = await callback(code, `code=c&state=${state}`, flow);
+
+        expect(outcomeOf(code, response)).toBe('not-configured');
+        expect(fakes.provider.exchanges).toHaveLength(0);
+      });
+
+      it('never moves a Facebook user from one account to another', async () => {
+        await boot();
+        useFacebook();
+        seed(code);
+        fakes.externalIdentities.set(`${code}|facebook|9988776655`, {
+          marketId: code,
+          accountId: '0199cccc-0000-7000-8000-000000000009' as Id<'Account'>,
+          provider: 'facebook',
+          subject: '9988776655',
+          createdAt: Temporal.Instant.from('2026-10-01T00:00:00Z'),
+        });
+
+        expect(await connect(await logIn())).toBe('already-linked');
+      });
     });
   });
 });

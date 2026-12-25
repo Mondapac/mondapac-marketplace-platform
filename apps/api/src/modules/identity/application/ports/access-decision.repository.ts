@@ -68,6 +68,13 @@ export interface AccessDecisionRepository {
   /** The decision with this id, or null (another Market's is null). */
   findById(market: MarketContext, id: Id<'AccessDecision'>): Promise<StoredAccessDecision | null>;
 
+  /**
+   * Whether a recorded decision shows that the seller was approved at some time: an approval, or
+   * a suspension or reinstatement, which only an approved seller can get (an automatic approval
+   * at registration leaves no decision). Nothing is decrypted.
+   */
+  wasEverApproved(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
+
   /** The seller's latest decision, or null when none was ever taken. */
   latestOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoredAccessDecision | null>;
 

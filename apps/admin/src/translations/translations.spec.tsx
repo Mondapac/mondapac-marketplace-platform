@@ -310,7 +310,7 @@ describe('Translations list', () => {
     click(first as HTMLElement);
     type(await screen.findByRole('textbox', { name: /Translation of “Pay/ }), 'پرداخت');
     press('Enter');
-    expect(await screen.findByText(/Missing placeholder amount\./)).toBeTruthy();
+    expect(await screen.findByText(/Missing placeholder “amount”\./)).toBeTruthy();
     expect(screen.getByRole('textbox', { name: /Translation of “Pay/ })).toBeTruthy();
   });
 
@@ -495,5 +495,27 @@ describe('the texts of the panels in the list', () => {
     expect(within(opened).getByText('Save rate')).toBeTruthy();
     expect(within(opened).queryByText('Your bank account')).toBeNull();
     expect(within(opened).getByText(/1 text with a new claim word was left out/)).toBeTruthy();
+  });
+});
+
+describe('the Translator file menu', () => {
+  it('leads to the download and the upload of the open language, for an editor only', async () => {
+    const others = call.getMockImplementation();
+    call.mockImplementation((method, path, ...rest) =>
+      path === 'languages/admin/translations/file-parts'
+        ? Promise.resolve({ ok: true, status: 200, body: { maxRows: 5000, parts: [] } } as never)
+        : (others?.(method, path, ...rest) as never),
+    );
+    mount([TRANSLATION_EDIT_PERMISSION]);
+    click(await screen.findByRole('button', { name: 'Translator file' }));
+    expect(screen.getByRole('menuitem', { name: 'Upload translator file…' })).toBeTruthy();
+    click(screen.getByRole('menuitem', { name: 'Download translator file…' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Download the Persian translator file' }),
+    ).toBeTruthy();
+    cleanup();
+    mount([TRANSLATION_APPROVE_PERMISSION]);
+    await screen.findByText(/87% done/);
+    expect(screen.queryByRole('button', { name: 'Translator file' })).toBeNull();
   });
 });

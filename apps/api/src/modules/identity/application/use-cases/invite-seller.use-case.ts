@@ -122,7 +122,8 @@ export interface InviteSellerDependencies {
  *    `approved` (AC 5, AC 31), registered at once (`identity.seller-registered.v1`, no owner yet),
  *    with its subject key. An existing seller: of this Market, and its access never had a member
  *    (HF5 (a)); its pending seller-owner invitation, if any, is replaced when stale (M7) and is
- *    `invitation.already-pending` otherwise (M12).
+ *    `invitation.already-pending` otherwise (M12). Its row is locked before the invitation rows of
+ *    step 5, so an erasure at the same time (`identity.erase-seller-access`) leaves no invitation.
  * 7. The invitation, without a token: `identity.invitation-issued.v1`, which the mail handler
  *    dispatches (E9); audit `identity.invitation.issued` (`seller-owner`) as the actor.
  *
@@ -236,6 +237,11 @@ export class InviteSeller extends UseCase<
           if (!verdict.allowed) {
             return err({ code: 'request.throttled', retryAfterSeconds: verdict.retryAfterSeconds });
           }
+          // A seller that exists already: its row before any invitation row, the order of the
+          // erasure of a never-approved seller (R-9). Without it an invitation written meanwhile
+          // would outlive the erasure, with the invitee's address and name.
+          const named = input.sellerId ?? null;
+          if (named !== null) await sellerAccess.lockForSession(market, named);
           const sameAddress = await invitations.findPendingOwnerInvitationByEmail(
             market,
             email.value.normalized,
@@ -245,7 +251,7 @@ export class InviteSeller extends UseCase<
           }
 
           let sellerId: Id<'Seller'>;
-          if (input.sellerId === undefined || input.sellerId === null) {
+          if (named === null) {
             const access = SellerAccess.forInvitation({
               sellerId: this.deps.ids.next<'Seller'>(),
               marketId: market.marketId,
@@ -257,7 +263,7 @@ export class InviteSeller extends UseCase<
             await outbox.append(context, access.pendingEvents);
             sellerId = access.state.sellerId;
           } else {
-            sellerId = input.sellerId;
+            sellerId = named;
             const access = await sellerAccess.findById(market, sellerId);
             if (access === null || !access.isRegistered) return err({ code: 'seller.unknown' });
             if (await this.deps.memberships.sellerHasMembers(market, sellerId)) {

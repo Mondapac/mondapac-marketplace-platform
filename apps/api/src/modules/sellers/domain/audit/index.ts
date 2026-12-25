@@ -2,6 +2,7 @@ import { ORDER_ALERT_TONES, ORDER_ALERT_VOLUMES } from '../order-alerts';
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
+import { REGISTER_OUTCOMES, REGISTER_STATES } from '../register-check';
 import { OBSERVED_REGISTER_OUTCOMES } from '../review-check';
 import { PAUSE_REASONS, STORE_STATUS_KINDS } from '../store-status';
 import { HANDLED_ALLERGENS_MAX } from '../handled-allergens';
@@ -50,6 +51,23 @@ export const ManualRegisterCheckRecorded = defineAuditAction({
   after: {
     revisionId: auditField.id(),
     observedOutcome: auditField.enumOf(OBSERVED_REGISTER_OUTCOMES),
+  },
+});
+
+/**
+ * A reviewer asked the register again for a seller's current identifier (design 7.7): where the
+ * identifier stood before, what the register answered and where it stands now. Codes only, never
+ * the identifier or a register value. The identifier is opened on the server for the call; this
+ * row is also the record of that (a call whose row could not be written is an error in the log).
+ */
+export const RegisterRelookupRequested = defineAuditAction({
+  action: 'sellers.register.relookup-requested',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: { state: auditField.enumOf(REGISTER_STATES) },
+  after: {
+    answer: auditField.enumOf(REGISTER_OUTCOMES),
+    state: auditField.enumOf(REGISTER_STATES),
   },
 });
 
@@ -528,6 +546,7 @@ export const ActivityChangeRequestsExported = defineAuditAction({
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
+  RegisterRelookupRequested,
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,

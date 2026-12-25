@@ -219,11 +219,10 @@ describe('Continue with Google', () => {
     const connect = await screen.findByRole('button', { name: 'Connect Google' });
     fireEvent.click(connect);
     expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/google/start?intent=link');
-    expect(window.sessionStorage.getItem('mp.social-link')).toBeNull();
   });
 
   it('"Not now" drops the waiting connect', async () => {
-    window.sessionStorage.setItem('mp.social-link', String(Date.now()));
+    window.sessionStorage.setItem('mp.social-link', `google:${Date.now()}`);
     signedIn = true;
     renderLive();
     await screen.findByText('the account');
@@ -244,5 +243,82 @@ describe('Continue with Google', () => {
     await settle();
     expect(main().textContent).toContain(words);
     expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+  });
+});
+
+describe('Continue with Facebook', () => {
+  it('shows under Google once an admin switched it on, and leaves for its own start', async () => {
+    answers['GET identity/customer/social/providers'] = {
+      status: 200,
+      body: { providers: ['google', 'facebook'] },
+    };
+    renderLive();
+    await logInPage();
+    const buttons = await within(main()).findAllByRole('button', { name: /Continue with/ });
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Continue with Google',
+      'Continue with Facebook',
+    ]);
+    fireEvent.click(buttons[1]!);
+    expect(assign).toHaveBeenCalledWith(
+      '/api/identity/customer/social/facebook/start?intent=sign-in',
+    );
+  });
+
+  it('email-needed: confirm an email first, then connect Facebook to the account', async () => {
+    // Facebook adds #_=_ to the address it sends the browser back to.
+    window.history.replaceState(null, '', '/account?social=email-needed&via=facebook#_=_');
+    renderLive();
+    await logInPage();
+    await settle();
+    expect(screen.getByRole('alert').textContent).toContain('Facebook does not give us your email');
+    expect(window.location.search + window.location.hash).toBe('');
+    fireEvent.change(within(main()).getByLabelText('Email'), {
+      target: { value: 'jo.citizen@example.com' },
+    });
+    fireEvent.click(within(main()).getByRole('button', { name: 'Continue' }));
+    const code = await screen.findByRole('group', { name: '6-digit code' });
+    fireEvent.change(within(code).getAllByRole('textbox')[0]!, { target: { value: '123456' } });
+    await screen.findByText('the account');
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Facebook' }));
+    expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/facebook/start?intent=link');
+  });
+
+  it.each([
+    ['linked', 'Facebook is now connected'],
+    ['session-old', 'we need a recent log-in'],
+    ['not-configured', 'Facebook cannot be connected right now'],
+    ['already-linked', 'That Facebook account is connected to another'],
+  ])('signed in: says %s in its own name', async (outcome, words) => {
+    signedIn = true;
+    window.history.replaceState(null, '', `/account?social=${outcome}&via=facebook`);
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    expect(main().textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
+  });
+
+  it.each([
+    ['cancelled', 'Facebook was not connected'],
+    ['expired', 'That took too long'],
+    ['failed', 'We could not connect Facebook'],
+  ])('a connect that ended as %s can be tried again', async (outcome, words) => {
+    signedIn = true;
+    window.sessionStorage.setItem('mp.social-link', `facebook:${Date.now()}`);
+    window.history.replaceState(null, '', `/account?social=${outcome}&via=facebook`);
+    renderLive();
+    await screen.findByText('the account');
+    expect((await screen.findByRole('alert')).textContent).toContain(words);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Facebook' }));
+    expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/facebook/start?intent=link');
+  });
+
+  it('reads an unknown provider in the address as Google', async () => {
+    window.history.replaceState(null, '', '/account?social=cancelled&via=myspace');
+    renderLive();
+    await logInPage();
+    await settle();
+    expect(screen.getByRole('alert').textContent).toContain('Google sign-in was cancelled');
   });
 });
