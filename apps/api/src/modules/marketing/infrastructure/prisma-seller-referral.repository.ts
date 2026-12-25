@@ -4,18 +4,22 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   ReferralUpdate,
   SellerReferralRepository,
+  ShopReferralCriteria,
+  ShopReferralSort,
+  ShopReferralWindow,
 } from '../application/ports/seller-referral.repository';
-import type {
-  IdentityHoldReason,
-  PublishedReferralTerms,
-  ReferralHoldReason,
-  ReferralRejectReason,
-  ReferralReward,
-  ReferralRewardState,
-  ReferralStatus,
-  RateStart,
-  SellerReferral,
-  SellerReferralLink,
+import {
+  REFERRAL_STATUSES,
+  type IdentityHoldReason,
+  type PublishedReferralTerms,
+  type ReferralHoldReason,
+  type ReferralRejectReason,
+  type ReferralReward,
+  type ReferralRewardState,
+  type ReferralStatus,
+  type RateStart,
+  type SellerReferral,
+  type SellerReferralLink,
 } from '../domain/seller-referral';
 import { fromDate, toDate } from './instants';
 
@@ -123,6 +127,47 @@ const stateOf = (referral: SellerReferral) => ({
   version: referral.version,
 });
 
+/** Both sides of a referral, each a lookup under its own index. */
+const eitherShop = (shops: readonly string[]): Prisma.MarketingSellerReferralWhereInput[] => [
+  { sellerId: { in: [...shops] } },
+  { referringSellerId: { in: [...shops] } },
+];
+
+const criteriaWhere = (
+  market: MarketContext,
+  criteria: ShopReferralCriteria,
+): Prisma.MarketingSellerReferralWhereInput => {
+  const { holdReasons, rejectReasons, shop, search, onlyIds } = criteria;
+  const all: Prisma.MarketingSellerReferralWhereInput[] = [];
+  if (shop !== null) all.push({ OR: eitherShop([shop]) });
+  if (search !== null) {
+    all.push({ OR: [...(search.id ? [{ id: search.id }] : []), ...eitherShop(search.shops)] });
+  }
+  return {
+    marketId: market.marketId,
+    AND: all,
+    ...(holdReasons.length === 0 ? {} : { holdReasons: { hasSome: [...holdReasons] } }),
+    ...(rejectReasons.length === 0 ? {} : { rejectReason: { in: [...rejectReasons] } }),
+    ...(onlyIds === null ? {} : { id: { in: [...onlyIds] } }),
+  };
+};
+
+const orderOf = ({
+  sort,
+  descending,
+}: ShopReferralWindow): Prisma.MarketingSellerReferralOrderByWithRelationInput[] => {
+  const direction = descending ? 'desc' : 'asc';
+  const orNone = { sort: direction, nulls: 'last' } as const;
+  const by: Readonly<
+    Record<ShopReferralSort, Prisma.MarketingSellerReferralOrderByWithRelationInput>
+  > = {
+    joined: { joinedAt: direction },
+    ends: { goalEndsAt: orNone },
+    reached: { goalReachedAt: orNone },
+  };
+  return [by[sort], { id: direction }];
+};
+
 const isUniqueViolation = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
@@ -139,6 +184,14 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
       where: { marketId: market.marketId, version },
     });
     return row === null ? null : toTerms(row);
+  }
+
+  async termsIn(market: MarketContext, versions: readonly number[]) {
+    if (versions.length === 0) return [];
+    const rows = await this.prisma.tx(market).marketingSellerReferralTerms.findMany({
+      where: { marketId: market.marketId, version: { in: [...versions] } },
+    });
+    return rows.map(toTerms);
   }
 
   async termsHistory(market: MarketContext, limit: number) {
@@ -275,6 +328,36 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     });
     const total = rows.length < limit ? rows.length : await referrals.count({ where });
     return { items: rows.map(toReferral), total };
+  }
+
+  async search(market: MarketContext, criteria: ShopReferralCriteria, window: ShopReferralWindow) {
+    const referrals = this.prisma.tx(market).marketingSellerReferral;
+    const where = {
+      ...criteriaWhere(market, criteria),
+      ...(criteria.status === null ? {} : { status: criteria.status }),
+    };
+    const total = await referrals.count({ where });
+    const rows = await referrals.findMany({
+      where,
+      orderBy: orderOf(window),
+      skip: window.offset,
+      take: window.limit,
+    });
+    return { items: rows.map(toReferral), total };
+  }
+
+  async countByStatus(market: MarketContext, criteria: ShopReferralCriteria) {
+    const groups = await this.prisma.tx(market).marketingSellerReferral.groupBy({
+      by: ['status'],
+      where: criteriaWhere(market, criteria),
+      _count: { _all: true },
+    });
+    return Object.fromEntries(
+      REFERRAL_STATUSES.map((status) => [
+        status,
+        groups.find((group) => group.status === status)?._count._all ?? 0,
+      ]),
+    ) as Record<ReferralStatus, number>;
   }
 
   async open(market: MarketContext, after: Id<'SellerReferral'> | null, limit: number) {

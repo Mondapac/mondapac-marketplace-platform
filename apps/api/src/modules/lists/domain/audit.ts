@@ -77,6 +77,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.promotions.referrals',
   'seller.promotions.promotions',
   'admin.marketing.campaigns',
+  'admin.marketing.seller-referrals',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

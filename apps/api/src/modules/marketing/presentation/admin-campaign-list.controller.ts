@@ -19,7 +19,6 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { writeChunks } from '../../../platform/list-export';
 import { CountCampaigns } from '../application/use-cases/count-campaigns.use-case';
 import { ExportCampaigns } from '../application/use-cases/export-campaigns.use-case';
 import {
@@ -29,7 +28,7 @@ import {
   ListCampaigns,
 } from '../application/use-cases/list-campaigns.use-case';
 import { CAMPAIGN_GOALS, CAMPAIGN_KINDS } from '../domain/campaign';
-import { DOCS, noStore, settle } from './http-answers';
+import { DOCS, noStore, sendFile, settle } from './http-answers';
 import {
   CampaignListCountsBody,
   CampaignListPageBody,
@@ -166,21 +165,6 @@ export class AdminCampaignListController {
     noStore(response);
     const result = await this.exportList.execute(context, { query: request.query });
     const file = settle(this.#logger, 'marketing.export-route', context, result);
-    response.status(200);
-    response.setHeader('Content-Type', file.contentType);
-    response.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-    try {
-      await writeChunks(response, file.chunks);
-    } catch {
-      // The status line is gone: end the connection, so the client sees a failed download.
-      this.#logger.warn({
-        msg: 'marketing.export-route',
-        code: 'stream-failed',
-        marketId: context.market.marketId,
-        correlationId: context.correlationId,
-      });
-      response.destroy();
-    }
+    await sendFile(this.#logger, 'marketing.export-route', context, response, file);
   }
 }

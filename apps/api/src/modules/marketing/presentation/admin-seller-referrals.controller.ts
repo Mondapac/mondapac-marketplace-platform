@@ -22,6 +22,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { DecideSellerReferral } from '../application/use-cases/decide-seller-referral.use-case';
+import { PreviewReferralTerms } from '../application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from '../application/use-cases/publish-referral-terms.use-case';
 import { ViewReferralTerms } from '../application/use-cases/view-referral-terms.use-case';
 import { ViewSellerReferral } from '../application/use-cases/view-seller-referral.use-case';
@@ -31,16 +32,19 @@ import {
   ReferralDecisionRequest,
   ReferralTermsBody,
   ReferralTermsHistoryBody,
+  ReferralTermsPreviewRequest,
   ReferralTermsRequest,
   SellerReferralBody,
   referralTermsBody,
   referralTermsHistoryBody,
   sellerReferralBody,
 } from './seller-referral.dto';
+import { ShopReferralCostBody, shopReferralCostBody } from './shop-referral-list.dto';
 
 /**
  * The shop referral program for admins (marketing plan PR 3.5): its terms as published versions,
- * and one referral with its decision. Shops are named by id; the page asks sellers for the names.
+ * their cost check, and one referral with its decision. The list, with the names of the shops, is
+ * AdminShopReferralListController.
  */
 @ApiTags('marketing')
 @RoutePopulation('admin')
@@ -51,6 +55,7 @@ export class AdminSellerReferralsController {
 
   constructor(
     private readonly terms: ViewReferralTerms,
+    private readonly preview: PreviewReferralTerms,
     private readonly publish: PublishReferralTerms,
     private readonly view: ViewSellerReferral,
     private readonly decide: DecideSellerReferral,
@@ -59,7 +64,8 @@ export class AdminSellerReferralsController {
   @Get('seller-referral-terms')
   @ApiOperation({
     summary: 'The terms of the shop referral program and their history (admin)',
-    description: 'Needs marketing.seller-referral.view. The newest 50 versions.',
+    description:
+      'Needs marketing.seller-referral.view. The newest 50 versions, also while it is off.',
   })
   @ApiOkResponse({ type: ReferralTermsHistoryBody })
   @ApiUnauthorizedResponse(DOCS.unauthenticated)
@@ -73,6 +79,35 @@ export class AdminSellerReferralsController {
     const result = await this.terms.execute(context, undefined);
     return referralTermsHistoryBody(
       settle(this.#logger, 'marketing.referral-terms-route', context, result),
+    );
+  }
+
+  @Post('seller-referral-terms/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'What terms of the shop referral program can cost at most (admin)',
+    description:
+      'Needs marketing.seller-referral.view. Saves nothing. The most one referral can cost, next to ' +
+      "what the goal's sales leave after card fees; free delivery is not counted (`leftOut`).",
+  })
+  @ApiHeader(DOCS.csrf)
+  @ApiBody({ type: ReferralTermsPreviewRequest })
+  @ApiOkResponse({ type: ShopReferralCostBody })
+  @ApiBadRequestResponse(DOCS.invalid)
+  @ApiUnauthorizedResponse(DOCS.unauthenticated)
+  @ApiForbiddenResponse(DOCS.denied)
+  @ApiServiceUnavailableResponse(DOCS.unavailable)
+  async previewTerms(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ): Promise<ShopReferralCostBody> {
+    noStore(response);
+    const terms = bodyOf(request, requestBody, REFERRAL_TERM_KEYS);
+    const result = await this.preview.execute(context, { terms });
+    return shopReferralCostBody(
+      settle(this.#logger, 'marketing.referral-terms-preview-route', context, result),
     );
   }
 

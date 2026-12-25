@@ -1,6 +1,10 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CommissionPayoutsReleasedSalesFacade } from '../../commission-payouts';
-import type { SellersBusinessMatchFacade, SellersFacade } from '../../sellers';
+import {
+  readAdminStoreNames,
+  type SellersBusinessMatchFacade,
+  type SellersFacade,
+} from '../../sellers';
 import type {
   ReferralBankAccounts,
   ReferralSales,
@@ -13,6 +17,15 @@ export class FacadeReferralShops implements ReferralShops {
     private readonly sellers: SellersFacade,
     private readonly businesses: SellersBusinessMatchFacade,
   ) {}
+
+  namesOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return readAdminStoreNames(this.sellers, context, sellerIds);
+  }
+
+  async named(context: CallContext, term: string) {
+    const read = await this.sellers.searchStoreNames(context, term);
+    return read.ok ? read.value.sellerIds : ('unavailable' as const);
+  }
 
   async storeOf(context: CallContext, sellerId: Id<'Seller'>) {
     const read = await this.sellers.publishedStoreCards(context, [sellerId]);

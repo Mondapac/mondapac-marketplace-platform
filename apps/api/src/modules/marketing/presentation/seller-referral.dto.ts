@@ -39,9 +39,7 @@ export class ReferralRewardBody {
   @ApiProperty({ nullable: true, type: ReferralAmountBody }) amount!: ReferralAmountBody | null;
 }
 
-export class ReferralTermsRequest {
-  @ApiProperty({ description: 'The version in force when it was read; 0 before the first.' })
-  expectedVersion!: number;
+export class ReferralTermsPreviewRequest {
   @ApiProperty({ description: 'Off: no new shop is invited; the others go on.' }) open!: boolean;
   @ApiProperty({ description: 'What the new shop must sell: above zero.' }) goalMinor!: string;
   @ApiProperty({ minimum: 7, maximum: 365, description: 'Days after its approval.' })
@@ -51,6 +49,11 @@ export class ReferralTermsRequest {
   @ApiProperty({ type: ReferralRewardBody }) shop!: ReferralRewardBody;
   @ApiProperty({ enum: [...RATE_STARTS], description: 'APPROVAL needs a rate for the shop.' })
   shopRateStart!: string;
+}
+
+export class ReferralTermsRequest extends ReferralTermsPreviewRequest {
+  @ApiProperty({ description: 'The version in force when it was read; 0 before the first.' })
+  expectedVersion!: number;
 }
 
 /** What a shop is told of the terms. */
@@ -71,7 +74,12 @@ export class ReferralTermsBody extends ReferralOfferBody {
 }
 export class ReferralTermsHistoryBody {
   @ApiProperty() currency!: string;
-  @ApiProperty() maxRateBps!: number;
+  @ApiProperty({ description: 'False: the Market does not let shops invite shops; read only.' })
+  enabled!: boolean;
+  @ApiProperty({ description: "False while the Market's tax answer is open: rewards wait." })
+  rewardsAllowed!: boolean;
+  @ApiProperty({ nullable: true, type: Number, description: 'The commission rate of the Market.' })
+  maxRateBps!: number | null;
   @ApiProperty({ type: [ReferralTermsBody], description: 'Newest first; the first is in force.' })
   versions!: ReferralTermsBody[];
 }
@@ -194,6 +202,8 @@ export const referralTermsBody = (terms: PublishedReferralTerms): ReferralTermsB
 });
 export const referralTermsHistoryBody = (view: ReferralTermsView): ReferralTermsHistoryBody => ({
   currency: view.currency,
+  enabled: view.enabled,
+  rewardsAllowed: view.rewardsAllowed,
   maxRateBps: view.maxRateBps,
   versions: view.versions.map(referralTermsBody),
 });
