@@ -857,7 +857,17 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "legal.set-push-consent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "legal.view-email-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "legal.view-push-consent",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1003,11 +1013,21 @@
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   { "name": "memberships.view-own-club", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
+    "name": "notifications.confirm-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  {
+    "name": "notifications.list-own-customer-push-devices",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "notifications.list-own-notices",
     "rule": "own-resources",
@@ -1044,9 +1064,24 @@
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
   {
+    "name": "notifications.stop-own-customer-push",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "notifications.turn-off-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.turn-off-push-device",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "notifications.turn-on-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
   { "name": "notifications.view-campaign-mail-readiness-system", "rule": "system" },
@@ -1147,6 +1182,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "ordering.view-own-savings",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "ordering.view-pickup-addresses",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1204,6 +1244,7 @@
   { "name": "promotions.claw-back-on-refund", "rule": "system" },
   { "name": "promotions.confirm-redemptions", "rule": "system" },
   { "name": "promotions.count-ending-coupons", "rule": "system" },
+  { "name": "promotions.decide-due-referrals", "rule": "system" },
   { "name": "promotions.describe-offer", "rule": "anonymous" },
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },
@@ -1270,6 +1311,11 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "promotions.view-referral-offer", "rule": "anonymous" },
+  {
+    "name": "promotions.view-reward-history",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.view-store-follow-gift", "rule": "anonymous" },
   { "name": "reporting.backfill-delivery-costs", "rule": "system" },
   { "name": "reporting.backfill-discount-uses", "rule": "system" },
@@ -1660,6 +1706,16 @@
   { "name": "wallet.grant-credit", "rule": "system" },
   { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "wallet.own-credit-movements",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "wallet.own-spendable-credit",
     "rule": "own-resources",

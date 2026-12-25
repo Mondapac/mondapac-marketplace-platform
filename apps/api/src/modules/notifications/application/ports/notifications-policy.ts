@@ -51,6 +51,9 @@ export interface NotificationsPolicy {
    */
   marketingQuietHours(market: MarketContext): QuietHours | null;
 
+  /** Whether customers can turn marketing notifications on for their devices (off when unset). */
+  customerPushEnabled(market: MarketContext): boolean;
+
   /** The Market's cart reminder settings; null when it configures none (no reminder). */
   cartReminders(market: MarketContext): CartReminderSettings | null;
 

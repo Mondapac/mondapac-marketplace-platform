@@ -59,6 +59,11 @@ import {
   PUSH_DELIVERY_REPOSITORY,
   type PushDeliveryRepository,
 } from '../application/ports/push-delivery.repository';
+import {
+  CUSTOMER_PUSH_DEVICE_REPOSITORY,
+  type CustomerPushDeviceRepository,
+} from '../application/ports/customer-push-devices';
+import { PrismaCustomerPushDeviceRepository } from './prisma-customer-push-device.repository';
 import { PrismaPushDeliveryRepository } from './prisma-push-delivery.repository';
 import { PrismaPushDeviceRepository } from './prisma-push-device.repository';
 import { SubjectKeyPushSubscriptionSealer } from './subject-key-push-subscription-sealer';
@@ -128,6 +133,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PushDeviceRepository =>
       new PrismaPushDeviceRepository(prisma),
+  },
+  {
+    provide: CUSTOMER_PUSH_DEVICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CustomerPushDeviceRepository =>
+      new PrismaCustomerPushDeviceRepository(prisma),
   },
   {
     provide: PUSH_DELIVERY_REPOSITORY,

@@ -205,6 +205,6 @@ export function programProblemsFromApi(
 export const isSameProgram = (form: ProgramForm, saved: ProgramForm): boolean =>
   JSON.stringify(form) === JSON.stringify(saved);
 
-/** Friends who joined a test are paid once the newest version is real. */
+/** The program becomes real: friends who joined the test stay a test and are paid nothing. */
 export const leavesTestMode = (current: Terms | null, draft: TermsDraft): boolean =>
   current?.testMode === true && !draft.testMode;

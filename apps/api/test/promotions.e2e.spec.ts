@@ -61,6 +61,7 @@ import { GrantCoupon } from '../src/modules/promotions/application/use-cases/gra
 import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
 import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
 import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
+import { ViewRewardHistory } from '../src/modules/promotions/application/use-cases/view-reward-history.use-case';
 import { ViewReceivedInvite } from '../src/modules/promotions/application/use-cases/view-received-invite.use-case';
 import { ViewReferralOffer } from '../src/modules/promotions/application/use-cases/view-referral-offer.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
@@ -213,6 +214,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['customer-coupons', ListCustomerCoupons],
     ['my-coupons', ListMyCoupons],
     ['save-code', SaveCode],
+    ['reward-history', ViewRewardHistory],
     ['coupon-list', ListAdminCoupons],
     ['coupon-counts', CountAdminCoupons],
     ['coupon-export', ExportAdminCoupons],
@@ -1361,6 +1363,40 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(actors.at(-1)).toBe('customer');
     });
 
+    it('answers the customer’s reward history, page by page, no-store', async () => {
+      await boot();
+      const history = (query: string, headers: Record<string, string> = customer()) =>
+        http()
+          .get(`/promotions/rewards/history${query}`)
+          .set({ 'x-market-id': code, ...headers });
+      next = ok({
+        currency: 'AUD',
+        items: [{ id: COUPON, kind: 'coupon-used', at: START, amountMinor: -500n, orderId: null }],
+        nextCursor: 'abc',
+      });
+      const page = await history('?limit=3&cursor=xyz');
+      expect(page.status).toBe(200);
+      expect(page.headers['cache-control']).toBe('no-store');
+      expect(page.body).toEqual({
+        currency: 'AUD',
+        items: [
+          {
+            id: COUPON,
+            kind: 'coupon-used',
+            at: START.toString(),
+            amountMinor: '-500',
+            orderId: null,
+          },
+        ],
+        nextCursor: 'abc',
+      });
+      expect(calls.at(-1)).toEqual({ name: 'reward-history', input: { limit: 3, cursor: 'xyz' } });
+      expect(actors.at(-1)).toBe('customer');
+      expect((await history('?customerAccountId=1')).status).toBe(400);
+      next = err({ code: 'promotions.unavailable' });
+      expect((await history('')).status).toBe(503);
+    });
+
     it('adds a code to the customer’s account, with CSRF, a closed body and Retry-After', async () => {
       await boot();
       const session = customer();
@@ -1826,6 +1862,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             joinedAt: START,
             expiresAt: START.add({ hours: 24 }),
             heldAt: START,
+            dueAt: null,
             lastCheck: { at: START, findings: ['SAME_CARD'] },
             terms: TERMS,
           },
@@ -1843,6 +1880,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             joinedAt: START.toString(),
             expiresAt: START.add({ hours: 24 }).toString(),
             heldAt: START.toString(),
+            dueAt: null,
             lastCheck: { at: START.toString(), findings: ['SAME_CARD'] },
             terms: { version: 3, testMode: true, minFirstOrderMinor: '5000', ...REWARDS_BODY },
           },
@@ -2065,7 +2103,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         status: 'PENDING',
         expiresAt: START.add({ hours: 24 }).toString(),
       });
-      expect(calls.at(-1)).toEqual({ name: 'apply-referral', input: { code: 'ABCDEFGH2345' } });
+      expect(calls.at(-1)).toEqual({
+        name: 'apply-referral',
+        input: { code: 'ABCDEFGH2345', clientOrigin: expect.any(String) as string },
+      });
       expect((await send({ cookie: session.cookie }, { code: 'X' })).status).toBe(403);
       const stray = await send(session, { code: 'X', accountId: CUSTOMER });
       expect(stray.status).toBe(400);
@@ -2081,6 +2122,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         next = err(error);
         expect((await send(session, { code: 'ABCDEFGH2345' })).status).toBe(status);
       }
+      next = err({ code: 'request.throttled', retryAfterSeconds: 42 });
+      const throttled = await send(session, { code: 'ABCDEFGH2345' });
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('42');
     });
 
     it('lists the credits of a promotion for an admin, closed query, digits for amounts', async () => {

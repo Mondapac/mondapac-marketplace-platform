@@ -119,6 +119,29 @@ export interface SpendableCredit {
   readonly held: Money;
 }
 
+/**
+ * Why a customer's credit moved: `given` (promo credit), `refund` (an order refunded as credit),
+ * `used` (an order took it), `returned` (that order was refunded or cancelled), `expired`, or
+ * `taken-back` (the order it came from was refunded).
+ */
+export type CreditMovementKind =
+  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back';
+
+export interface CreditMovement {
+  readonly id: Id<'WalletJournal'>;
+  readonly kind: CreditMovementKind;
+  /** Signed: what came is positive, what left negative. In the Market's currency. */
+  readonly amountMinor: bigint;
+  readonly orderId: Id<'Order'> | null;
+  readonly at: Temporal.Instant;
+}
+
+export interface CreditMovementsPage {
+  readonly limit: number;
+  /** Rows older than this instant, or of the same instant with a lower id; null for the newest. */
+  readonly before: { readonly at: Temporal.Instant; readonly id: string } | null;
+}
+
 export interface HoldResult {
   readonly holdId: Id<'WalletHold'>;
   readonly journalId: Id<'WalletJournal'>;
@@ -209,6 +232,26 @@ export interface WalletFacade {
    * of the Market or of the customer is not active). Rule and refusals as {@link holdOwnCredit}.
    */
   ownSpendableCredit(context: CallContext): Promise<Result<SpendableCredit | null, WalletFailure>>;
+
+  /**
+   * What came to the calling customer's credit and what left it, newest first (marketing plan PR 3.9).
+   * Rule and refusal of an acting-as session as {@link holdOwnCredit}; reads work in every state but
+   * off (`wallet.disabled`). `limit` is 1 to 100. A row can be zero: credit given back after it expired.
+   */
+  ownCreditMovements(
+    context: CallContext,
+    page: CreditMovementsPage,
+  ): Promise<Result<readonly CreditMovement[], WalletFailure>>;
+
+  /**
+   * The promo credit the calling customer's orders took in `[from, to)`, less what the refunds of those
+   * orders gave back since. Credit from refunds is the customer's own money and is not in it. Rule and
+   * refusals as {@link ownCreditMovements}.
+   */
+  ownPromoCreditSpent(
+    context: CallContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  ): Promise<Result<Money, WalletFailure>>;
 
   captureHold(
     context: CallContext,

@@ -20,6 +20,7 @@ import {
   MARKET_SETTING_REPOSITORY,
   type MarketSettingRepository,
 } from '../application/ports/market-setting.repository';
+import { OWN_CREDIT_READER, type OwnCreditReader } from '../application/ports/own-credit.reader';
 import { WALLET_POLICY, type WalletPolicy } from '../application/ports/wallet-policy';
 import { WALLET_REPOSITORY, type WalletRepository } from '../application/ports/wallet.repository';
 import { ConfigWalletPolicy } from './config-wallet-policy';
@@ -27,6 +28,7 @@ import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
 import { PrismaAdminCreditReportReader } from './prisma-admin-credit-report.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
+import { PrismaOwnCreditReader } from './prisma-own-credit.reader';
 import { PrismaWalletRepository } from './prisma-wallet.repository';
 
 /** Binds the ports of wallet. Only this layer may reach `PrismaService`. */
@@ -54,6 +56,11 @@ export const walletProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCreditListReader =>
       new PrismaAdminCreditListReader(prisma),
+  },
+  {
+    provide: OWN_CREDIT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OwnCreditReader => new PrismaOwnCreditReader(prisma),
   },
   {
     provide: ADMIN_CREDIT_REPORT_READER,
